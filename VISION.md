@@ -138,7 +138,7 @@ places, not the frame around them.
 | Writing | ARCHOS drafts file notes, minutes, checklists, area schedules and reports into the project. A person approves them, ARCHOS revises them from a reviewer's comment, and an approved document counts as office knowledge. ARCHOS proposes moves, renames and folders, and nothing changes until someone accepts. |
 | Working as a team | Shared conversations, mentions, an inbox, issues with an assignee, live presence, custom roles and folder access per role, a download log. |
 | What the office knows | Project memory, the office's standing instructions, similar closed projects, what an authority asked for before, and the experience a closed project leaves behind. Closing a project proposes what to clear out and records what the office learned. |
-| Building law and standards | The regulations, laws and standards of the project's country, read from that country's records, and standards an office uploads itself, cited at the passage. One capability among the others, and a deep one. |
+| Building law and standards | The regulations, laws and standards released for one country so far, read from that country's records, and standards an office uploads itself, cited at the passage. Each further country is a set of records, not a new product ([`country-extensibility.md`](docs/architecture/country-extensibility.md)). One capability among the others, and a deep one. |
 
 Every capability, with where it lives in the app and whether a person confirms
 it: [`docs/product/capabilities.md`](docs/product/capabilities.md).
@@ -198,8 +198,9 @@ These are directions with a document behind them, not promises:
    An action leaves a trace a person can follow. What ARCHOS cannot ground, it
    does not present as fact.
 4. **A person at every one-way door.** Today ARCHOS proposes and a person
-   confirms anything that changes the office's record. That is the first rung
-   of a ladder, and each kind of action climbs it on a measured error rate:
+   confirms almost every change to the office's record. That is the first rung
+   of a ladder, and each kind of action climbs it on a measured error rate; the
+   few kinds already on the second rung are named where the ladder is kept:
    - *propose, then confirm*: where every kind of action starts;
    - *do, then show*: a reversible action, done, shown and undoable;
    - *a person, always*: a one-way door for the office, such as approving a

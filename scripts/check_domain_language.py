@@ -17,7 +17,7 @@ COUNTRY_CHECK = Path(__file__).with_name("check_country_in_code.py")
 DOMAIN_FILE = "CONTEXT.md"
 PROSE_FILES = ("AGENTS.md", "CONTEXT.md", "VISION.md")
 
-ENTRY = re.compile(r"^\*\*([^*\n]+)\*\*(?: \([^)]*\))?:", re.MULTILINE)
+ENTRY = re.compile(r"^\*\*([^*\n]+)\*\*((?: and \*\*[^*\n]+\*\*)*)(?: \([^)]*\))?:", re.MULTILINE)
 SECTION = re.compile(r"^## ", re.MULTILINE)
 ORIGIN = re.compile(r"^_(?:From|Ours)_: \S", re.MULTILINE)
 COPY = re.compile(
@@ -65,7 +65,8 @@ def entries(text: str) -> list[tuple[str, str]]:
     for index, head in enumerate(heads):
         end = heads[index + 1].start() if index + 1 < len(heads) else len(text)
         section = SECTION.search(text, head.end(), end)
-        found.append((head.group(1), text[head.end() : section.start() if section else end]))
+        name = head.group(1) + head.group(2).replace("**", "")
+        found.append((name, text[head.end() : section.start() if section else end]))
     return found
 
 
@@ -81,6 +82,7 @@ def measure(root: Path, german: German, countries) -> dict:
             prose[name] = counts
     return {
         "german_names": sorted(name for name, _ in listed if german.found(name)),
+        "country_names": sorted(name for name, _ in listed if countries(name)),
         "without_origin": sorted(name for name, body in listed if not ORIGIN.search(body)),
         "prose": prose,
     }
@@ -101,7 +103,13 @@ def check_names(current: dict, baseline: dict) -> list[str]:
                 f"`_From_: <the standard or product whose concept and word this is>`, or `_Ours_: <why nothing "
                 f"that exists fits>` (docs/contributing/naming.md, The concept before the name)."
             )
-    for key in ("german_names", "without_origin"):
+    for name in current["country_names"]:
+        if name not in baseline.get("country_names", []):
+            findings.append(
+                f"{DOMAIN_FILE}: the entry „{name}“ is named after one country. Name the concept that holds in "
+                f"any country; the country is a record under it."
+            )
+    for key in ("german_names", "country_names", "without_origin"):
         for name in baseline.get(key, []):
             if name not in current[key]:
                 findings.append(f"{DOMAIN_FILE}: „{name}“ no longer counts under {key}; lock it in (run --update).")
@@ -134,6 +142,7 @@ def tightened(current: dict, baseline: dict) -> dict:
             prose[name] = counts
     return {
         "german_names": [name for name in baseline.get("german_names", []) if name in current["german_names"]],
+        "country_names": [name for name in baseline.get("country_names", []) if name in current["country_names"]],
         "without_origin": [name for name in baseline.get("without_origin", []) if name in current["without_origin"]],
         "prose": prose,
     }

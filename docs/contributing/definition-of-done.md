@@ -116,8 +116,9 @@ person can observe by using it:
   agent does is acknowledged at once, shows its first step within seconds, and
   says how long the rest takes. The seconds are in the golden run
   ([which run](testing-and-verification.md#which-run-gates-a-change)).
-- **It speaks one language.** No word of another language in a screen, a
-  system message or a file it produces.
+- **It speaks one language.** No word of another language in what the product
+  itself writes: a screen, a system message, the prose of a file it produces.
+  A quotation from a source stays in the source's language.
 - **What it produces can be sent unchanged**: in the office's template, at the
   length asked for, every page different.
 - **It says what it did not do**, as the product does for an office: what was

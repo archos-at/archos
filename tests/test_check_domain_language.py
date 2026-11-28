@@ -30,7 +30,7 @@ def measured(checker, tmp_path, context: str, vision: str = "The workspace.\n") 
     return checker.measure(tmp_path, checker.German(GERMAN), countries)
 
 
-EMPTY = {"german_names": [], "without_origin": [], "prose": {}}
+EMPTY = {"german_names": [], "country_names": [], "without_origin": [], "prose": {}}
 
 
 def test_an_entry_named_in_english_with_its_source_passes(checker, tmp_path):
@@ -54,6 +54,24 @@ def test_a_new_entry_without_its_source_fails_and_a_baselined_one_passes(checker
     findings = checker.check_names(current, {**EMPTY, "without_origin": ["Shelf"]})
 
     assert len(findings) == 1 and "„Issue“" in findings[0] and "_From_:" in findings[0]
+
+
+def test_names_joined_by_and_are_one_entry_and_need_their_source(checker, tmp_path):
+    current = measured(
+        checker, tmp_path, "**Revision**:\nA state.\n_From_: Git.\n\n**Memory** and **knowledge**:\nWhat is kept.\n"
+    )
+
+    assert current["without_origin"] == ["Memory and knowledge"]
+    assert "„Memory and knowledge“" in checker.check_names(current, EMPTY)[0]
+
+
+def test_an_entry_named_after_a_country_fails_and_german_copy_in_parentheses_is_free(checker, tmp_path):
+    named = measured(checker, tmp_path, "**Austria**:\nA country.\n_From_: ISO 3166.\n")
+    copy = measured(checker, tmp_path, "**Revision** (Fassung in Austria):\nA state.\n_From_: Git.\n")
+
+    assert named["country_names"] == ["Austria"]
+    assert "named after one country" in checker.check_names(named, EMPTY)[0]
+    assert copy["country_names"] == [] and checker.check_names(copy, EMPTY) == []
 
 
 def test_an_entry_ends_at_the_next_section_so_a_later_source_line_is_not_its_own(checker, tmp_path):
