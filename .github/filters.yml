@@ -159,6 +159,7 @@ backend:
   - 'ci/ast_guard_specs.txt'
   - 'ci/brand_names_baseline.json'
   - 'ci/comment_baseline.json'
+  - 'ci/domain_language_baseline.json'
   - 'ci/english_names_baseline_py.json'
   - 'ci/size_baseline.json'
   - 'contracts/cards/schemas.json'
