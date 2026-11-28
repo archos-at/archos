@@ -102,6 +102,37 @@ renderers import a wrapping `Text`, because a function applied at twenty call
 sites works until the twenty-first. When work is split across people, agents or
 pull requests, name the joining field up front and have both sides pin it.
 
+## Finished, for a staple
+
+Everything above makes a change correct. A **staple** is a part of the product
+every office relies on ([`VISION.md`](../../VISION.md#staying-necessary), 8),
+and it reaches an office only when it is finished as well. Finished is what a
+person can observe by using it:
+
+- **A person used it** on the deployed version, with documents like an
+  office's, through the whole job it is for, first run and empty state
+  included. A capture shows it rendered; only use shows it works.
+- **It kept its time.** Moving through the workspace does not wait. Work the
+  agent does is acknowledged at once, shows its first step within seconds, and
+  says how long the rest takes. The seconds are in the golden run
+  ([which run](testing-and-verification.md#which-run-gates-a-change)).
+- **It speaks one language.** No word of another language in a screen, a
+  system message or a file it produces.
+- **What it produces can be sent unchanged**: in the office's template, at the
+  length asked for, every page different.
+- **It says what it did not do**, as the product does for an office: what was
+  not checked, not read or not finished is listed.
+
+A **bet** is held to the rest of this page and to its trial: the office that
+asked for it and the date it is kept or removed. A capability no office uses
+by that date is removed or goes back behind its switch, the same rule as a
+symbol nobody calls.
+
+The case: in the autumn of 2026 pilot offices met an export whose six pages
+showed one image, an upload that used up a day's allowance, and a
+two-minute wait nobody announced. Each change behind them had cleared this
+page. None had been used by a person first.
+
 ## Documentation is part of the change
 
 Update the docs your change makes wrong in the same change:
@@ -157,7 +188,7 @@ evidence or by "not verified because …":
 - Docs updated: <files | none needed because …>
 - What we learned: <each fact found while working, re-checked in code, and the file it went to | none, because …>
 - Context used: <guides and skills read; any line that was wrong, stale or missing, and what changed | none misled>
-- Product signal (product changes only): <the usage or user evidence behind building it on (VISION.md "Staying necessary" 5–6), or "a bet to try, unmeasured" | n/a, no product change>
+- Product signal (product changes only): <the usage or user evidence behind building it on (VISION.md "Staying necessary" 5–6), or "a bet to try, unmeasured"; for a staple, who used it on the deployed version and what they met | n/a, no product change>
 - Independent verification: <who or what re-checked which claims>
 - Committed and pushed: <commit hashes, branch>
 ```

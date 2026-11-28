@@ -94,6 +94,13 @@ repos:
         pass_filenames: false
         files: \.md$|^scripts/check_agent_docs\.py$
 
+      - id: domain-language
+        name: the domain language names concepts in English, for any country, and says where each comes from
+        entry: python3 scripts/check_domain_language.py
+        language: system
+        pass_filenames: false
+        files: ^(VISION|CONTEXT|AGENTS)\.md$|^scripts/check_domain_language\.py$|^ci/(domain_language_baseline|german_stems|country_tokens)\.json$
+
       - id: adr-check
         name: the ADR directory and its index tell the same story
         entry: python3 scripts/check_adrs.py
