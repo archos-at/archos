@@ -32,7 +32,7 @@
     "cross-env": "10.1.0",
     "github-slugger": "2.0.0",
     "graphql": "16.15.0",
-    "jose": "6.2.17",
+    "jose": "6.2.18",
     "next": "16.4.6",
     "payload": "3.94.2",
     "react": "19.3.1",
