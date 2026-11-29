@@ -48,8 +48,8 @@ RUN curl -fsSL -o /tmp/python.tar.gz "https://github.com/actions/python-versions
  && (cd /tmp/python && RUNNER_TOOL_CACHE=/opt/hostedtoolcache bash ./setup.sh) \
  && rm -rf /tmp/python /tmp/python.tar.gz /root/.cache
 
-ARG NODE_VERSION=22.23.4
-ARG NODE_SHA256=1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce
+ARG NODE_VERSION=22.23.5
+ARG NODE_SHA256=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
 RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
  && install -d "/opt/hostedtoolcache/node/${NODE_VERSION}/x64" \
