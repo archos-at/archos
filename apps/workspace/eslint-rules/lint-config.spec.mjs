@@ -143,8 +143,6 @@ describe('.oxlintrc.json', () => {
     const { overrides } = JSON.parse(
       execFileSync(process.execPath, [OXLINT, '-c', path.join(UI, '.oxlintrc.json'), '--print-config'], { encoding: 'utf8' }),
     )
-    // oxlint 1.94 prints the configured `typescript/no-restricted-imports: "off"`
-    // as `no-restricted-imports: "allow"`.
     const exempt = overrides.filter(
       (o) => o.rules?.['no-restricted-imports'] === 'allow' && !o.files.some((f) => f.includes('spec')),
     )
