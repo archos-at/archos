@@ -1,5 +1,5 @@
 FROM node:22.23.5-bookworm-slim AS base
-COPY --from=oven/bun:1.4.3-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.4.4-slim /usr/local/bin/bun /usr/local/bin/bun
 
 FROM base AS builder
 WORKDIR /app
