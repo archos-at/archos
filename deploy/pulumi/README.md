@@ -570,25 +570,21 @@ src/data/                postgres (CNPG), dragonfly, seaweedfs, qdrant
 src/app/                 config (Secret + env), migrations Job,
                          audit-schemas Job, backend, frontend (+HPA),
                          workers, httproutes
-src/names.ts             every object name, legacy and brand-free (ADR-0147)
+src/names.ts             every object name the program creates. The running
+                         project `grid-oib` takes the legacy column; the second
+                         column is the brand-free set ADR-0147 plans and is not
+                         a second stack
 scripts/                 deploy.yml's helpers: GHCR tag lookup, the staging
                          image resolver + downgrade guard (reads the
                          `deployedImages` output), CR schema validation,
                          inbound-mail-smoke.ts (project mail's launch
-                         gates G0–G9, below),
-                         the workspace stack file and ESC environment
-workspace/               the `workspace` project (ADR-0147): this program
-                         again, for the namespace `workspace`
+                         gates G0–G9, below)
 ```
 
-**Two projects, one program (ADR-0147).** While the namespace moves from `grid`
-to `workspace`, this directory is the project `grid-oib` (the running stacks)
-and `workspace/` is the project `workspace`, whose `Pulumi.yaml` points `main`
-back here. `src/names.ts` gives each project its own object names. The
-workspace stack files are generated at deploy time from `Pulumi.<stack>.yaml`
-by `scripts/workspace-stack-file.mjs` and are never committed; edit the legacy
-file and both stacks get the change. Until the expand step, the deploy job only
-**previews** the workspace stack.
+This directory is the only Pulumi project CI deploys: `grid-oib`, stacks
+`matthiasbigl/grid-oib/dev` and `matthiasbigl/grid-oib/prod`. ADR-0147 plans a
+later move of the namespace; that second project is not in the tree, and the
+deploy workflow does not select, create or preview it.
 
 ## Notes
 

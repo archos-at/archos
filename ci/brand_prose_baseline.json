@@ -217,7 +217,6 @@
   "deploy/pulumi/policy/PulumiPolicy.yaml": 1,
   "deploy/pulumi/policy/index.ts": 1,
   "deploy/pulumi/policy/package.json": 2,
-  "deploy/pulumi/scripts/esc-workspace-env.spec.ts": 2,
   "deploy/pulumi/scripts/find-published-tag.sh": 2,
   "deploy/pulumi/scripts/resolve-image-refs.sh": 1,
   "deploy/pulumi/scripts/resolve-image-refs.spec.ts": 14,
