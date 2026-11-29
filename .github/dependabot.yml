@@ -60,10 +60,15 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     groups:
-      # Every minor and patch bump in one weekly PR; a major stays its own
-      # PR, the one kind that needs reading. First matching group wins.
-      ui-minor-patch:
+      # Minor and patch bumps in two weekly PRs, runtime and dev; a major
+      # stays its own PR, the one kind that needs reading. First match wins.
+      ui-runtime-minor-patch:
         applies-to: version-updates
+        dependency-type: production
+        update-types: ["minor", "patch"]
+      ui-dev-minor-patch:
+        applies-to: version-updates
+        dependency-type: development
         update-types: ["minor", "patch"]
       ui-security:
         applies-to: security-updates

@@ -723,14 +723,15 @@ def test_source_maps_are_uploaded_after_ci_by_a_workflow_nothing_waits_on():
 
 
 def test_the_upload_runs_the_cli_the_build_injected_with():
-    package = json.loads((WORKFLOWS.parents[1] / "apps/workspace/package.json").read_text(encoding="utf-8"))
     steps = load("sourcemaps.yml")["jobs"]["upload"]["steps"]
     upload = next(s for s in steps if s.get("name") == "Upload to PostHog")
     fetch = next(s for s in steps if s.get("name") == "Fetch the run's source maps")
     assert "continue-on-error" not in fetch
     assert fetch["if"] == upload["if"] == "steps.maps.outputs.exported == 'true'"
 
-    assert upload["env"]["POSTHOG_CLI_VERSION"] == package["devDependencies"]["@posthog/cli"]
+    assert "POSTHOG_CLI_VERSION" not in upload["env"]
+    assert "contents/apps/workspace/package.json?ref=$RELEASE_VERSION" in upload["run"]
+    assert """.devDependencies["@posthog/cli"]""" in upload["run"]
     assert "--release-name workspace-ui" in upload["run"] and '--release-version "$RELEASE_VERSION"' in upload["run"]
 
 
