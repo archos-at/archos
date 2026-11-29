@@ -8,6 +8,14 @@ informed: everyone who deploys or operates the stack
 
 # Infrastructure names carry no brand: namespace `workspace`, Pulumi project `workspace`, moved by expand, switch and contract
 
+The second project this ADR plans is not in the repository, and CI does not
+select, create or preview it. An early copy was added ahead of the move and
+removed on 2026-11-29: its preview failed on every push to `develop`, and the
+product owner decided that stack is not part of the deploy. The running
+deploys stay `grid-oib` (`Pulumi up (dev)`, `Pulumi up (prod)`). `src/names.ts`
+stays, because the running program reads its legacy column. The layout below
+is the plan for the PR that starts the move, not a description of the tree.
+
 ## Context and Problem Statement
 
 Every Kubernetes object the Pulumi program creates lives in the namespace
@@ -147,28 +155,29 @@ secrets key survives the project change. So we do not rename. We create:
 
 1. **Program layout.** The old project stays where it is, so nothing about
    the running deployment moves while the new one is built: `deploy/pulumi/`
-   with `name: grid-oib` and its stack files. The new project lives in
-   `deploy/pulumi/workspace/`: a `Pulumi.yaml` with `name: workspace` and
-   `main: ..`, and stack files keyed `workspace:*`. Both projects run **the
-   same program**. `new pulumi.Config()` reads the running project's
-   namespace, and `src/names.ts` picks each object name by the running
-   project (today's names for `grid-oib`, brand-free ones for `workspace`), so
-   neither stack file says which set it gets. The old stack keeps its
-   history. The new stack's history starts at its first deploy. The cleanup
-   step moves `workspace/` up to `deploy/pulumi/` once the old project is
-   gone.
-2. **ESC.** The deploy workflow runs `pulumi env clone grid-oib/<stack>
+   with `name: grid-oib` and its stack files. The PR that starts the move adds
+   the new project beside it: a `Pulumi.yaml` with `name: workspace` whose
+   `main` points at this program, and stack files keyed `workspace:*`. Both
+   projects run **the same program**. `new pulumi.Config()` reads the running
+   project's namespace, and `src/names.ts` picks each object name by the
+   running project (today's names for `grid-oib`, brand-free ones for
+   `workspace`), so neither stack file says which set it gets. The old stack
+   keeps its history. The new stack's history starts at its first deploy. The
+   cleanup step moves that project up to `deploy/pulumi/` once the old project
+   is gone. That directory is not in the tree today.
+2. **ESC.** The move's workflow runs `pulumi env clone grid-oib/<stack>
    workspace/<stack>`, which re-encrypts every secret under the new
    environment. It then exports the definition (ciphertext only), rewrites
    `pulumiConfig.grid-oib:` to `pulumiConfig.workspace:` and saves it back with
    `pulumi env edit --file -`. Ciphertext stays bound to the environment that
    holds it, so a key rename inside one environment leaves every value
    decryptable. No plaintext leaves ESC. The step runs only when
-   `workspace/<stack>` does not exist yet.
+   `workspace/<stack>` does not exist yet. It is not in the deploy workflow
+   today.
 3. **The three stack-encrypted values.** `Pulumi.dev.yaml` still holds three
    `secure:` values (`pgRuntimePassword`, `seaweedfsBackendReadSecretKey`,
    `cloudflareApiToken`; `Pulumi.prod.yaml` holds none). They are encrypted by the **old** stack's key and
-   cannot be copied as text. A workflow step reads each one with
+   cannot be copied as text. The move's workflow reads each one with
    `pulumi config get --show-secrets` on the old stack and writes it with
    `pulumi env set workspace/<stack> pulumiConfig.workspace:<key> --secret`,
    only when that key is unset. The new stack file has no `secure:` block at
@@ -176,7 +185,8 @@ secrets key survives the project change. So we do not rename. We create:
 4. **The proof.** Before its first `up`, the new stack runs
    `pulumi config --show-secrets --json`, piped into a check that every key
    the program requires resolves to a non-empty value. A missing or
-   undecryptable key fails `preview`. That is today's guard, unchanged.
+   undecryptable key fails `preview`. That is the guard the running stacks
+   already have.
 
 Prerequisite: the identity behind the deploy workflow's Pulumi token needs
 **Environment Open** on `grid-oib/<stack>`, which it already uses to resolve
@@ -186,11 +196,13 @@ the legacy organization settings that is the Member role's default
 environment permission set to Write. Under RBAC it is a permission set
 granting Environment Write on `workspace/*`. The product owner grants it once
 in the Pulumi Cloud console. That is a permission, not a cluster step.
-The first `expand` run is not where we find out: step 1 adds
-a workflow preflight that creates and deletes a probe environment
-`workspace/preflight-probe`. If either call is refused, the run fails with
+The first `expand` run is not where we find out: the PR that starts the move
+adds a workflow preflight that creates and deletes a probe environment
+`workspace/preflight-probe`. Until expand, a refused call warns and the deploy
+continues, so an ordinary deploy is never stopped by a missing grant. Expand
+switches that same preflight to fail: a refused call then stops the run with
 "the Pulumi token needs Environment Write on workspace/* (ADR-0147)" before
-any stack is touched.
+any stack is touched. That preflight is not in the deploy workflow today.
 
 ### Edge: Gateway, TLS, DNS
 
@@ -254,15 +266,17 @@ two updates overlap.
 | # | PR (dev, then a separate prod PR) | Old stack `grid-oib` | New stack `workspace` | Outage |
 |---|---|---|---|---|
 | 0 | this ADR | | | |
-| 1 | names table (`src/names.ts`) and its spec, ESC write preflight (warns) | unchanged, no-op preview | does not exist yet | none |
-| 1b | `deploy/pulumi/workspace/` project and stack files, ESC clone and key re-prefix, the `stack-files.spec.ts` case; the workflow **previews** the new stack and applies nothing | unchanged | preview only: proves `main: ..`, the ESC clone and every secret resolving | none |
+| 1 | names table (`src/names.ts`) and its spec. In the tree. The ESC write preflight is not: it lands with the PR that starts the move | unchanged, no-op preview | does not exist yet | none |
+| 1b | not in the tree. An early second project, ESC clone and preview-only workflow step were removed on 2026-11-29. They return in the PR that starts expand, and that PR applies nothing | unchanged | does not exist | none |
 | 2 | **expand** | `move: source`: copier NetworkPolicy, retainOnDelete on shared | `move: expand`: replica cluster, SeaweedFS + `rclone sync`, Qdrant rehearsal, apps at 0, no Gateway | none |
 | 3 | **switch** | `move: standby`: app tiers at 0, CronJobs suspended, Gateway deleted, Postgres left running | `move: active`: catch-up gate, promote, final sync, Qdrant copy, ClickHouse restore, migrations Job, apps up, Gateway, verify Job | **yes** |
 | 4 | **contract**, after the product owner confirms | `move: retired`: `grid` deleted | `move: off`, `sharedPlatform: owned`: imports shared pieces | none |
 | 5 | cleanup: move `workspace/` up to `deploy/pulumi/`, fold `src/names.ts` into its brand-free column, delete the move code and the workflow steps | gone | | none |
 
-Step 1's preflight only warns, so a missing grant never stops an ordinary
-deploy. Expand switches it to fail.
+No deploy step touches the new project until the move starts. The preflight
+that PR adds warns until expand, so a missing grant never stops an ordinary
+deploy. Expand switches that same preflight to fail, and a refused probe then
+stops the run before any stack is touched.
 
 Expected outage on `dev`: stopping the old tiers about 1 minute; catch-up
 gate and promotion about 2; the last `rclone` delta and the ClickHouse restore
@@ -346,9 +360,10 @@ normal disaster path: restore the new cluster from its own backups.
   run as the `workspace` project, gives no logical name, `metadata.name`,
   namespace, label value or annotation key containing `grid` or `piloti`.
   Run as `grid-oib` it finds 372, which is what shows the check bites.
-* `stack-files.spec.ts` gains a case, in step 1b, that fails a `secure:` block
-  in any stack file that imports an ESC environment. Nothing checks that
-  today, which is how three of them stayed in `Pulumi.dev.yaml`.
+* `stack-files.spec.ts` gains a case, with the PR that starts the move, that
+  fails a `secure:` block in any stack file that imports an ESC environment.
+  Nothing checks that today, which is how three of them stayed in
+  `Pulumi.dev.yaml`. The case is not in the tree.
 * The switch PRs need their deploy run and verify log before merge. Review is
   that gate. Nothing in CI blocks a merge on a deploy that has not run yet.
 
