@@ -98,7 +98,7 @@ describe('the image build wiring', () => {
   const copies = instructions.filter((i) => i.getKeyword() === 'COPY').map(copyOf)
   const exportIf = "inputs.export-sourcemaps == 'true'"
 
-  it('emits maps and injects chunk ids into both served trees, without a release, so offline', () => {
+  it('emits maps and injects chunk ids into both served trees, without a release name', () => {
     expect(buildStep).toContain('EMIT_SOURCE_MAPS=1 bun run build')
     expect(buildStep).toContain('posthog-cli sourcemap inject --directory .next/static')
     expect(buildStep).toContain('posthog-cli sourcemap inject --directory .next/server')
