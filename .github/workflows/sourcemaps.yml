@@ -50,7 +50,7 @@ jobs:
           POSTHOG_CLI_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
           POSTHOG_CLI_HOST: ${{ vars.POSTHOG_CLI_HOST || 'https://eu.posthog.com' }}
           RELEASE_VERSION: ${{ github.event.workflow_run.head_sha }}
-          POSTHOG_CLI_VERSION: "0.18.11"
+          POSTHOG_CLI_VERSION: "0.20.0"
         run: |
           if [ -z "$POSTHOG_CLI_API_KEY" ] || [ -z "$POSTHOG_CLI_PROJECT_ID" ]; then
             echo "::notice::no PostHog key or project here; source maps not uploaded"

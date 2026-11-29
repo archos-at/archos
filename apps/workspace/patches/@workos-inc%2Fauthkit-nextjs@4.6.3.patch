@@ -1,8 +1,8 @@
 diff --git a/dist/esm/auth.js b/dist/esm/auth.js
-index 640f6865f3011688f4064e917d35e9b4e5d768c5..65e81f7192566dec27d0263d8ed980b1c53fc10b 100644
+index d5d7adf767d97b999906d4ff3a7c1b6320ed4fe8..39514ffe6688c66485d66a451c40f434ec7afcdc 100644
 --- a/dist/esm/auth.js
 +++ b/dist/esm/auth.js
-@@ -8,6 +8,7 @@ import { getCookieOptions, getPKCECookieOptions, originUrlsFromHeaders } from '.
+@@ -8,6 +8,7 @@ import { forwardedOriginUrl, getCookieOptions, getPKCECookieOptions, originUrlsF
  import { getAuthorizationUrl } from './get-authorization-url.js';
  import { PKCE_COOKIE_NAME, setPKCECookie } from './pkce.js';
  import { getSessionFromCookie, refreshSession, withAuth } from './session.js';
@@ -10,7 +10,7 @@ index 640f6865f3011688f4064e917d35e9b4e5d768c5..65e81f7192566dec27d0263d8ed980b1
  import { getWorkOS } from './workos.js';
  /**
   * A wrapper around revalidateTag to provide compatibility with previous versions.
-@@ -81,6 +82,9 @@ export async function signOut({ returnTo } = {}) {
+@@ -87,6 +88,9 @@ export async function signOut({ returnTo } = {}) {
              // Some environments (e.g., vinext) only accept a string cookie name
              nextCookies.delete(cookieName);
          }
@@ -21,7 +21,7 @@ index 640f6865f3011688f4064e917d35e9b4e5d768c5..65e81f7192566dec27d0263d8ed980b1
          // flows don't accumulate toward HTTP 431 or confuse future sign-ins.
          const pkceOptions = getPKCECookieOptions(originUrls);
 diff --git a/dist/esm/authkit-callback-route.js b/dist/esm/authkit-callback-route.js
-index a0c92a45d531c6c70d14a58443f350c150cbd71f..3639c4e0b538d1f2af34ba23b304d7e99c8967bc 100644
+index d0adc9ae8d5bd57873dbe6862d28f31c349c0cc2..256a2d4cc256141570bb7b95e7b0a1d40129f384 100644
 --- a/dist/esm/authkit-callback-route.js
 +++ b/dist/esm/authkit-callback-route.js
 @@ -8,6 +8,7 @@ import { CallbackError } from './errors.js';
@@ -32,7 +32,7 @@ index a0c92a45d531c6c70d14a58443f350c150cbd71f..3639c4e0b538d1f2af34ba23b304d7e9
  import { errorResponseWithFallback, redirectWithFallback, setCachePreventionHeaders } from './utils.js';
  import { getWorkOS } from './workos.js';
  const AuthStartSchema = v.strictObject({
-@@ -148,7 +149,7 @@ export function handleAuth(options = {}) {
+@@ -149,7 +150,7 @@ export function handleAuth(options = {}) {
                      const redirectUrl = getURLFromRedirectError(error);
                      if (redirectUrl === null) {
                          const nextCookies = await cookies();
@@ -43,7 +43,7 @@ index a0c92a45d531c6c70d14a58443f350c150cbd71f..3639c4e0b538d1f2af34ba23b304d7e9
                  }
 diff --git a/node_modules/@workos-inc/authkit-nextjs/dist/esm/session-cookie.js b/dist/esm/session-cookie.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..44111a0557c6e3a74508d39865f98b9abb0ed72c
+index 0000000000000000000000000000000000000000..ad218c4494cc98f6d367f62516725e607a042805
 --- /dev/null
 +++ b/dist/esm/session-cookie.js
 @@ -0,0 +1,88 @@
@@ -136,7 +136,7 @@ index 0000000000000000000000000000000000000000..44111a0557c6e3a74508d39865f98b9a
 +    }
 +}
 diff --git a/dist/esm/session.js b/dist/esm/session.js
-index 7d5d1ce38b94016a5cd45091984c010014ba432f..a1287a6cdbe4505ff75692b8e266c4c9d58e3a8d 100644
+index 8feac4722545339e2050fed075345cfc3c388778..552e83016ba33e94786a06d89c87b37427456391 100644
 --- a/dist/esm/session.js
 +++ b/dist/esm/session.js
 @@ -8,6 +8,7 @@ import { WORKOS_CLIENT_ID, WORKOS_COOKIE_NAME, WORKOS_COOKIE_PASSWORD, WORKOS_IS
@@ -181,16 +181,16 @@ index 7d5d1ce38b94016a5cd45091984c010014ba432f..a1287a6cdbe4505ff75692b8e266c4c9
          if (verificationError) {
              throw verificationError;
          }
-@@ -357,7 +358,7 @@ async function refreshSession({ organizationId: nextOrganizationId, ensureSigned
-         throw new TokenRefreshError(`Failed to refresh session: ${error instanceof Error ? error.message : String(error)}`, error, { ...getSessionErrorContext(session), isTransient: isTransientRefreshError(error) });
+@@ -358,7 +359,7 @@ async function refreshSession({ organizationId: nextOrganizationId, ensureSigned
      }
      const { sealed, error } = await encryptRefreshedSession(session, refreshResult);
--    (await cookies()).set(WORKOS_COOKIE_NAME || 'wos-session', sealed, getCookieOptions(originUrlsFromHeaders(await headers())));
-+    setSessionCookies(await cookies(), WORKOS_COOKIE_NAME || 'wos-session', sealed, getCookieOptions(originUrlsFromHeaders(await headers())));
+     const headersList = await headers();
+-    (await cookies()).set(WORKOS_COOKIE_NAME || 'wos-session', sealed, getCookieOptions([...originUrlsFromHeaders(headersList), forwardedOriginUrl(headersList)]));
++    setSessionCookies(await cookies(), WORKOS_COOKIE_NAME || 'wos-session', sealed, getCookieOptions([...originUrlsFromHeaders(headersList), forwardedOriginUrl(headersList)]));
      if (error) {
          throw new TokenRefreshError(`Failed to refresh session: ${error.message}`, error, {
              ...getSessionErrorContext(session),
-@@ -596,16 +597,9 @@ export function isTransientRefreshError(error) {
+@@ -597,16 +598,9 @@ export function isTransientRefreshError(error) {
  }
  export async function getSessionFromCookie(request) {
      const cookieName = WORKOS_COOKIE_NAME || 'wos-session';
@@ -209,7 +209,7 @@ index 7d5d1ce38b94016a5cd45091984c010014ba432f..a1287a6cdbe4505ff75692b8e266c4c9
              password: WORKOS_COOKIE_PASSWORD,
          }));
      }
-@@ -700,7 +694,7 @@ export async function setSessionCookie(sessionOrResponse, originUrls) {
+@@ -705,7 +699,7 @@ export async function setSessionCookie(sessionOrResponse, originUrls) {
      const cookieName = WORKOS_COOKIE_NAME || 'wos-session';
      const encryptedSession = await encryptSession(sessionOrResponse);
      const nextCookies = await cookies();

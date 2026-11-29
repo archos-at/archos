@@ -57,7 +57,7 @@ a user's access token"; the feature-flag runtime client evaluates flags without
 the claim but does not stop WorkOS minting it (workos/authkit-nextjs#404, open).
 
 So the cookie is split, the way Auth.js and `@supabase/ssr` keep theirs: a bun
-patch on AuthKit (`apps/workspace/patches/@workos-inc%2Fauthkit-nextjs@4.6.2.patch`,
+patch on AuthKit (`apps/workspace/patches/@workos-inc%2Fauthkit-nextjs@4.6.3.patch`,
 module `session-cookie.js`) reads and writes the session through every path
 AuthKit has (the proxy's refresh, `saveSession`, `refreshSession` behind the
 client's token refresh and `switchToOrganization`, the callback, sign-out). A

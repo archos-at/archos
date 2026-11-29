@@ -219,6 +219,7 @@
     ]
   },
   "patchedDependencies": {
-    "@workos-inc/authkit-nextjs@4.6.2": "patches/@workos-inc%2Fauthkit-nextjs@4.6.2.patch"
+    "@workos-inc/authkit-nextjs@4.6.3": "patches/@workos-inc%2Fauthkit-nextjs@4.6.3.patch",
+    "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch"
   }
 }
