@@ -202,7 +202,7 @@ The build (`build/build.mjs`) bundles each manifest library with esbuild into on
 then bundles `src/worker.js` with those modules inlined as text into `dist/worker.js`, which
 `config.capnp` embeds. workerd needs `--experimental` for the worker loader; `bin/slot.mjs` passes it.
 
-`Dockerfile` builds on `node:22.23.4-bookworm-slim`, takes the workerd binary from the pinned
+`Dockerfile` builds on `node:22.23.5-bookworm-slim`, takes the workerd binary from the pinned
 `workerd` npm package, runs as the non-root user `runner`, and starts `node bin/server.mjs` on 8080.
 
 | Environment variable | Default | Meaning |
