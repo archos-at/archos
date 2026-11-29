@@ -246,14 +246,22 @@ Why it is built this way:
   Source maps workflow uploads it when CI completes, beside the deploy. It is a
   workflow of its own and not a job in `ci.yml` because the deploy follows the
   CI run as a whole.
-- **No key in the build, so every build is the same build.** `posthog-cli
-  sourcemap inject` without a release name contacts nobody; it only insists
-  that credentials exist, and the Dockerfile gives it placeholders (measured on
-  0.18.11: with `--release-*` it calls the API, without them it logs "injecting
-  chunk ids only"). A pull request build therefore injects exactly as a push
-  does, and an image no longer differs by whether its builder held the secret.
-  The release is linked at upload (`--release-name workspace-ui --release-version
-  <commit>`), so unmerged code still never creates one.
+- **No key in the build, so every build is the same build.** On `@posthog/cli`
+  0.18.11, `sourcemap inject` without `--release-*` contacted nobody. It only
+  insisted that credentials exist, and with the Dockerfile's placeholders it
+  logged "injecting chunk ids only". Measured again on 0.20.0 (2026-11-29, one
+  `chunk.js` plus a one-line map, `POSTHOG_CLI_API_KEY=phx_offline_inject`,
+  `POSTHOG_CLI_PROJECT_ID=0`, no `POSTHOG_CLI_HOST`): that no longer holds.
+  Inject calls
+  `GET https://us.i.posthog.com/api/projects/0/error_tracking/releases/hash/<hash>`
+  and exits 1 on the 401, with or without `--release-name` / `--release-version`,
+  and in both `--release-mode event` and `symbol-set`. The chunk is left
+  unchanged; the log does not say "injecting chunk ids only". Without the two
+  variables it still exits 1, after failing to read `~/.posthog/credentials.json`.
+  The Dockerfile still passes those placeholders and no release name, so an
+  image build on 0.20.0 fails at inject. The release is linked at upload
+  (`--release-name workspace-ui --release-version <commit>`), so unmerged code
+  still never creates one there.
 - **The maps are kept aside and not served.** Next serves `.next/static/**/*.map`,
   original source included, to anyone. `next.config.ts` turns browser and
   server maps on only for the image build (`EMIT_SOURCE_MAPS=1`); the RUN
@@ -261,9 +269,11 @@ Why it is built this way:
   with the `sourceMappingURL` comments that pointed at them, and fails if a map
   survives or a chunk carries no id. The `sourcemaps` stage sits before the
   runner, which stays the default target.
-- **`symbol-set` release mode**, the CLI's default: the maps are bound to the
-  release. The newer `event` mode injects a release id for posthog-js to send
-  per event, which the pinned posthog-js is not known to read.
+- **`symbol-set` release mode** was the CLI's default through 0.18.11: the maps
+  are bound to the release. On 0.20.0 `--help` the default is `event`
+  (`--release-mode`, or `POSTHOG_RELEASE_MODE`). `event` injects a release id
+  for posthog-js to send per event, which the pinned posthog-js is not known to
+  read. The Dockerfile does not set the mode, so 0.20.0 uses `event`.
 - **Why the release is a build commit.** An image whose inputs did not change is
   re-tagged, not rebuilt (above), and its run exports no maps: its chunks kept
   their ids, and PostHog has their maps from the build that made them. The

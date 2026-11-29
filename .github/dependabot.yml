@@ -81,6 +81,12 @@ updates:
         patterns:
           - "@opentelemetry/*"
     ignore:
+      # ext-apps 2.0.4 grows proposal-card.html by about 124 KiB
+      # (react-with-deps.js) and pushes it over the 2 MiB budget in
+      # view-build.spec.ts. A later release can still arrive; that test
+      # refuses one that is still too big.
+      - dependency-name: "@modelcontextprotocol/ext-apps"
+        versions: ["2.0.4"]
       # A2UI is pinned exactly (ADR-0065): nearly every 0.x minor has broken its
       # API (0.13 moved every component into a custom element and changed the
       # catalog), so an upgrade is its own change gated by the `features/a2ui`

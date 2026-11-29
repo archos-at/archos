@@ -152,11 +152,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 # Source maps for PostHog error tracking, on every build, with no key: `next
 # build` emits them (EMIT_SOURCE_MAPS, next.config.ts), and the PostHog CLI
-# injects a chunk id into each shipped chunk and its map. Without a release
-# name the injection contacts nobody; it only insists that credentials exist, so
-# placeholders stand in (measured on 0.18.11: with `--release-*` it calls the
-# API, without them it logs "injecting chunk ids only" and is done). The ids are
-# UUIDv5 of the chunk's content, so an unchanged chunk keeps its id.
+# injects a chunk id into each shipped chunk and its map. On 0.18.11, without a
+# release name the injection contacted nobody and logged "injecting chunk ids
+# only", so placeholders stood in. Measured on 0.20.0, inject calls the releases
+# API even without `--release-*` and exits 1 on the placeholder key
+# (docs/contributing/ci.md). The ids are UUIDv5 of the chunk's content, so an
+# unchanged chunk keeps its id.
 #
 # Maps and their chunks are copied to /sourcemaps, which only the `sourcemaps`
 # stage below reads; CI exports that stage and the Source maps workflow uploads
