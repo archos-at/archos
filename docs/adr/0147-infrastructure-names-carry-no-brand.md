@@ -198,7 +198,9 @@ granting Environment Write on `workspace/*`. The product owner grants it once
 in the Pulumi Cloud console. That is a permission, not a cluster step.
 The first `expand` run is not where we find out: the PR that starts the move
 adds a workflow preflight that creates and deletes a probe environment
-`workspace/preflight-probe`. If either call is refused, the run fails with
+`workspace/preflight-probe`. Until expand, a refused call warns and the deploy
+continues, so an ordinary deploy is never stopped by a missing grant. Expand
+switches that same preflight to fail: a refused call then stops the run with
 "the Pulumi token needs Environment Write on workspace/* (ADR-0147)" before
 any stack is touched. That preflight is not in the deploy workflow today.
 
@@ -272,8 +274,9 @@ two updates overlap.
 | 5 | cleanup: move `workspace/` up to `deploy/pulumi/`, fold `src/names.ts` into its brand-free column, delete the move code and the workflow steps | gone | | none |
 
 No deploy step touches the new project until the move starts. The preflight
-added in that PR only warns, so a missing grant never stops an ordinary
-deploy. Expand switches it to fail.
+that PR adds warns until expand, so a missing grant never stops an ordinary
+deploy. Expand switches that same preflight to fail, and a refused probe then
+stops the run before any stack is touched.
 
 Expected outage on `dev`: stopping the old tiers about 1 minute; catch-up
 gate and promotion about 2; the last `rclone` delta and the ClickHouse restore
