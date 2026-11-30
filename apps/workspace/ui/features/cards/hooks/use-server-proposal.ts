@@ -28,6 +28,7 @@ export interface ServerProposal<K extends ProposedChangeKind> {
   busy: ProposalBusy | null
   overtaken: boolean
   decide: (action: 'apply' | 'dismiss', body?: ApplyProposalRequest) => Promise<void>
+  refresh: () => void
 }
 
 const isConflict = (error: unknown): boolean =>
@@ -173,5 +174,5 @@ export function useServerProposal<K extends ProposedChangeKind>(
     [proposalId, accept, settle, transport]
   )
 
-  return { proposal, problem, refusalCode, busy, overtaken, decide }
+  return { proposal, problem, refusalCode, busy, overtaken, decide, refresh: reread }
 }

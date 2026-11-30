@@ -14,40 +14,13 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import FunctionRef
 from nat.plugin_api import register_function
 
-from ..documents.draft_store import DRAFT_ROOT
 from .code_tools import NOT_CALLABLE
 from .code_tools import callable_tools
+from .description import execute_description
 from .run import execute
+from .turn_scope import offer_to_code
 
 RUNNER_URL_ENV = "CODE_RUNNER_URL"
-
-EXECUTE_DESCRIPTION = (
-    "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it "
-    "writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real "
-    "files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and "
-    "how data gets in and files get out. `code` is "
-    "`export default async function () { … }`; its return value comes back as `value` and must be plain JSON. "
-    f"{DRAFT_ROOT} is /workspace/ inside the run; `documents` named here appear read-only under "
-    "/workspace/in/ (the report names each path). `data` takes the references other tools name on their "
-    "'Data for execute:' line (e.g. [\"r3\"]) and puts each result, exact and with its provenance, read-only at "
-    "/workspace/in/<tool>-<ref>.json: compute on that instead of typing figures into the code. "
-    f"Files written under /workspace/ are kept in {DRAFT_ROOT}. Errors come back on stderr: fix and run again, "
-    "at most three times per file."
-)
-
-
-def tools_sentence(names: list[str]) -> str:
-    return (
-        f' A run may call {", ".join(names)}: `import tools from "agent-tools"`; `await tools.<name>(args)` '
-        "(direct-call args) returns `{ text, data }`, data being what execute(data=[...]) reads "
-        "({ result, provenance, rows }) or null; a refusal throws. For fan-out over many items, or chains needing "
-        "only the last answer's data, not your judgement; a single look-up is a direct call. A write is only "
-        "proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls."
-    )
-
-
-def execute_description(tools: dict[str, Any]) -> str:
-    return EXECUTE_DESCRIPTION + (tools_sentence(sorted(tools)) if tools else "")
 
 
 class ExecuteConfig(FunctionBaseConfig, name="execute"):
@@ -58,6 +31,10 @@ class ExecuteConfig(FunctionBaseConfig, name="execute"):
             "Tools and tool groups a script may call while it runs, by their names in the config. Empty: a run "
             "calls none. execute itself is never callable: a run holds the conversation's run lock."
         ),
+    )
+    exclude_tools: list[str] = Field(
+        default_factory=list,
+        description="Tools of a listed group a script may not call, by their full name (workspace__report_missing).",
     )
 
     @field_validator("tools")
@@ -78,16 +55,18 @@ async def execute_tool(tool_config: ExecuteConfig, builder: Builder):
     async def load_pending() -> None:
         for ref in list(pending):
             try:
-                tools.update(callable_tools(await load_agent_tools(builder, [ref])))
+                tools.update(callable_tools(await load_agent_tools(builder, [ref]), tool_config.exclude_tools))
             except ValueError:
                 continue
             pending.remove(ref)
 
     await load_pending()
+    offer_to_code(tools)
 
     async def run_execute(code: str, documents: list[str] | None = None, data: list[str] | None = None) -> str:
         if pending:
             await load_pending()
+            offer_to_code(tools)
         return await execute(runner_url, code, documents=documents, data=data, tools=tools)
 
-    yield FunctionInfo.from_fn(run_execute, description=execute_description(tools))
+    yield FunctionInfo.from_fn(run_execute, description=execute_description(sorted(tools)))

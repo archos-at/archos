@@ -27,20 +27,30 @@ const card = (id: string): AnswerCard =>
   ({ type: 'operation_proposal', title: `Confirm ${id.slice(-2)}`, operation: 'bim-check-confirm', input: {}, proposal_id: id }) as AnswerCard
 
 const serveAll = (stored: Record<string, OperationProposal>) => {
-  for (const [id, value] of Object.entries(stored)) {
-    server.use(
-      http.get(`/api/proposals/${id}`, () => HttpResponse.json({ proposal: value })),
-      http.post(`/api/proposals/${id}/apply`, () =>
-        HttpResponse.json({ proposal: { ...value, ...decidedByAnna('applied', [{ label: 'x', ok: true }]) } })
-      )
-    )
+  const current = { ...stored }
+  for (const id of Object.keys(stored)) {
+    server.use(http.get(`/api/proposals/${id}`, () => HttpResponse.json({ proposal: current[id] })))
   }
+  server.use(
+    http.post('/api/proposals/apply-many', async ({ request }) => {
+      const { proposalIds } = (await request.json()) as { proposalIds: string[] }
+      applied.push(proposalIds)
+      const results = proposalIds.map((id) => {
+        current[id] = { ...current[id], ...decidedByAnna('applied', [{ label: 'x', ok: true }]) }
+        return { id, proposal: current[id] }
+      })
+      return HttpResponse.json({ results })
+    })
+  )
 }
+
+const applied: string[][] = []
 
 const posts = () => requests.filter((line) => line.startsWith('POST')).sort()
 
 beforeEach(() => {
   startRecording()
+  applied.length = 0
 })
 
 afterEach(() => {
@@ -49,7 +59,7 @@ afterEach(() => {
 })
 
 describe('several operation proposals of one answer', () => {
-  it('stand under one heading, and „Apply all“ applies each one that can be applied as it stands', async () => {
+  it('stand under one heading, and „Apply all“ asks the server once to apply each one that can be applied as it stands', async () => {
     serveAll({
       [SHORT]: proposal(SHORT, { rule: 'OIB 2.3' }),
       [ALSO_SHORT]: proposal(ALSO_SHORT, { rule: 'OIB 4' }),
@@ -64,10 +74,9 @@ describe('several operation proposals of one answer', () => {
 
     await user.click(screen.getByTestId('operation-proposal-apply-all'))
 
-    await waitFor(() =>
-      expect(posts()).toEqual([`POST /api/proposals/${SHORT}/apply`, `POST /api/proposals/${ALSO_SHORT}/apply`].sort())
-    )
-    expect(screen.getAllByRole('button', { name: 'Apply' })).toHaveLength(1)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Apply' })).toHaveLength(1))
+    expect(posts()).toEqual(['POST /api/proposals/apply-many'])
+    expect(applied).toEqual([[SHORT, ALSO_SHORT]])
   })
 
   it('groups only neighbouring operation proposals', () => {

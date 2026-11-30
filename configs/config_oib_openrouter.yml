@@ -332,6 +332,8 @@ functions:
       - ifc_query
       - ifc_measure
       - workspace
+    exclude_tools:
+      - workspace__report_missing
 
   create_task:
     _type: create_task

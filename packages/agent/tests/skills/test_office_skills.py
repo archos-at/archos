@@ -81,7 +81,7 @@ def test_the_entry_skill_is_in_the_chat_catalog_and_readable() -> None:
 
 
 def test_the_execute_tool_points_at_the_entry_skill() -> None:
-    from agent.tools.execute.register import EXECUTE_DESCRIPTION
+    from agent.tools.execute.description import EXECUTE_DESCRIPTION
 
     assert f"`{ENTRY}`" in EXECUTE_DESCRIPTION
 

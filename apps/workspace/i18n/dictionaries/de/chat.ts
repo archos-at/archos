@@ -800,6 +800,8 @@ export const chat: typeof en.chat = {
       group: {
         title: '{count, plural, one {# Aktion vorgeschlagen} other {# Aktionen vorgeschlagen}}',
         acceptAll: 'Alle übernehmen',
+        applying: 'Wird übernommen …',
+        refused: '{count, plural, one {# Aktion konnte nicht übernommen werden; sie sagt, warum.} other {# Aktionen konnten nicht übernommen werden; jede sagt, warum.}}',
         note: 'Jede Aktion wird einzeln übernommen; eine Aktion mit gekürztem Wert wartet, bis du ihn gelesen hast.',
       },
       targetsLabel: 'Betrifft',

@@ -13,9 +13,12 @@ from agent.tools.execute import run
 from agent.tools.execute import runner_client
 from agent.tools.execute.code_tools import CodeTools
 from agent.tools.execute.code_tools import callable_tools
+from agent.tools.execute.description import execute_description
 from agent.tools.execute.register import ExecuteConfig
-from agent.tools.execute.register import execute_description
 from agent.tools.execute.tool_data import HandedData
+from agent.tools.execute.turn_scope import describe_for_turn
+from agent.tools.execute.turn_scope import in_turn_scope
+from agent.tools.execute.turn_scope import offer_to_code
 
 CONVERSATION = "conv-code-tools"
 
@@ -99,6 +102,8 @@ class TestCodeTools:
 
     def test_execute_is_never_callable_from_a_run(self) -> None:
         assert list(callable_tools([_tool("execute", ""), _tool("ifc_query", "")])) == ["ifc_query"]
+        named = [_tool("workspace__call", ""), _tool("workspace__report_missing", "")]
+        assert list(callable_tools(named, ["workspace__report_missing"])) == ["workspace__call"]
         with pytest.raises(ValidationError, match="cannot call execute"):
             ExecuteConfig(tools=["ifc_query", "execute"])
         assert [str(name) for name in ExecuteConfig(tools=["ifc_query", "workspace"]).tools] == [
@@ -107,8 +112,8 @@ class TestCodeTools:
         ]
 
     def test_the_description_names_the_loaded_tools_only_when_there_are_some(self) -> None:
-        assert "agent-tools" not in execute_description({})
-        description = execute_description({"workspace__call": object(), "ifc_query": object()})
+        assert "agent-tools" not in execute_description([])
+        description = execute_description(["ifc_query", "workspace__call"])
         assert "A run may call ifc_query, workspace__call: " in description
         assert 'import tools from "agent-tools"`; `await tools.<name>(args)`' in description
 
@@ -139,6 +144,7 @@ class TestExecuteHandsTheToolsToTheRunner:
             return runner_client.RunResult(status="ok", value=3)
 
         monkeypatch.setattr(run, "run_code", run_code)
+        monkeypatch.setattr(run, "in_turn_scope", lambda tools: tools)
 
         report = await run.execute(
             "http://code-runner:8080",
@@ -224,3 +230,57 @@ class TestRunnerSocket:
                 )
 
         assert attempts == runner_client.BUSY_RETRIES + 1
+
+
+class TestTheTurnDecidesWhatARunMayCall:
+    def test_the_description_names_only_the_callable_tools_this_turn_offers(self) -> None:
+        offer_to_code(["ifc_measure", "ifc_query", "workspace__call"])
+        execute = _tool("execute", "").model_copy(
+            update={"description": execute_description(["ifc_measure", "ifc_query", "workspace__call"])}
+        )
+        turn = describe_for_turn([execute, _tool("workspace__call", "")])
+
+        described = next(tool for tool in turn if tool.name == "execute").description
+        assert "A run may call workspace__call: " in described
+        assert "ifc_query" not in described
+        assert "ifc_query" in execute.description
+
+    def test_a_run_cannot_call_a_tool_the_turn_hides(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from agent.core import turn_tools
+
+        monkeypatch.setattr(turn_tools, "get_project_id_from_context", lambda: "p-1")
+        turn_tools.set_project_models(frozenset())
+        try:
+            kept = in_turn_scope({"ifc_query": _tool("ifc_query", ""), "workspace__call": _tool("workspace__call", "")})
+        finally:
+            turn_tools.set_project_models(None)
+        assert list(kept) == ["workspace__call"]
+
+    async def test_a_run_that_may_call_tools_gets_the_longest_time(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from langgraph.store.memory import InMemoryStore
+
+        from agent.tools.documents.draft_store import DraftBackend
+        from nat.plugin_api import Context
+
+        memory = InMemoryStore()
+
+        async def backend(conversation_id: str, dsn: str | None = None) -> DraftBackend:
+            return DraftBackend(store=memory, conversation_id=conversation_id)
+
+        context = type("C", (), {"metadata": type("M", (), {"headers": {}})(), "conversation_id": CONVERSATION})()
+        monkeypatch.setattr(Context, "get", staticmethod(lambda: context))
+        monkeypatch.setattr(run, "get_draft_backend", backend)
+        monkeypatch.setattr(run, "in_turn_scope", lambda tools: tools)
+        timeouts: list[int] = []
+
+        async def run_code(*args: Any, timeout_ms: int, **kwargs: Any) -> Any:
+            timeouts.append(timeout_ms)
+            return runner_client.RunResult(status="ok")
+
+        monkeypatch.setattr(run, "run_code", run_code)
+        await run.execute("http://code-runner:8080", "export default () => 1")
+        await run.execute(
+            "http://code-runner:8080", "export default () => 1", tools={"ifc_query": _tool("ifc_query", "")}
+        )
+
+        assert timeouts == [run.DEFAULT_TIMEOUT_S * 1000, run.TOOL_RUN_TIMEOUT_S * 1000]

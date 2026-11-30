@@ -41,6 +41,7 @@ from agent.skills import SkillResolver
 from agent.skills import SkillRuntime
 from agent.skills.events import emit_skills_offered
 from agent.tools.documents.tools import filesystem_tools_for_turn
+from agent.tools.execute.turn_scope import describe_for_turn
 from agent.turn.admission import spanned
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -417,7 +418,7 @@ async def _run_turn(deployment: _Deployment, state: ResearchAgentState) -> Resea
     if runtime is not None:
         emit_skills_offered(runtime)
         record_trace_metadata(skills_offered=len(runtime.skills), skills_pinned=list(runtime.pinned) or None)
-    turn_tools = tools_in_scope(list(deployment.tools) + draft_tools)
+    turn_tools = describe_for_turn(tools_in_scope(list(deployment.tools) + draft_tools))
     turn = TurnConfig(
         llm_provider=llm_provider,
         tools=turn_tools,

@@ -31,8 +31,9 @@ class RunProposal:
     summary: str
 
 
-def callable_tools(tools: list[Any]) -> dict[str, Any]:
-    return {tool.name: tool for tool in tools if getattr(tool, "name", "") and tool.name not in NOT_CALLABLE}
+def callable_tools(tools: list[Any], exclude: list[str] | None = None) -> dict[str, Any]:
+    refused = NOT_CALLABLE | set(exclude or ())
+    return {tool.name: tool for tool in tools if getattr(tool, "name", "") and tool.name not in refused}
 
 
 def _text(output: Any) -> str:

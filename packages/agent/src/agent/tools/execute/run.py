@@ -36,6 +36,7 @@ from .tool_data import is_erased
 from .trace import KeptFile
 from .trace import RunFacts
 from .trace import record_run
+from .turn_scope import in_turn_scope
 from .workspace_files import MAX_FILE_BYTES
 from .workspace_files import content_hash
 from .workspace_files import derived_origin
@@ -58,6 +59,8 @@ MAX_TEXT_BACK = 8_000
 DEFAULT_TIMEOUT_S = 60
 
 MAX_TIMEOUT_S = 180
+
+TOOL_RUN_TIMEOUT_S = MAX_TIMEOUT_S
 
 
 @dataclass
@@ -341,7 +344,8 @@ async def _execute(
     if not conversation_id:
         facts.stop("refused", "no_conversation")
         return NO_CONVERSATION
-    timeout_s = min(max(timeout_seconds or DEFAULT_TIMEOUT_S, 1), MAX_TIMEOUT_S)
+    tools = in_turn_scope(tools) if tools else tools
+    timeout_s = min(max(timeout_seconds or (TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S), 1), MAX_TIMEOUT_S)
     async with _lock(conversation_id):
         backend = await get_draft_backend(conversation_id)
         try:

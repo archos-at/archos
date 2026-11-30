@@ -140,7 +140,11 @@ round per call. Which tools: `execute.tools` in the config (today `ifc_query`, `
 `workspace` group); `execute` itself never, because a run holds the conversation's run lock. The
 tools stay directly callable, so their schemas are already in the model's tool list and the
 description only names them; a copied TypeScript API would cost every model call about 800 tokens
-more and would name tools a turn does not have.
+more. Each turn names only the callable tools it offers (`turn_scope.describe_for_turn`, after
+`tools_in_scope`), and a run is held to the same set, so a project without a model offers no IFC
+tool to a script either. `exclude_tools` keeps a group's meta tools out (`workspace__report_missing`).
+A run that may call tools gets the longest time, 180 s, because a cold IFC model can take two
+minutes to load before its first answer.
 
 The agent drives the connection: `execute` opens a WebSocket to the runner and answers each tool
 call inside the turn's own task, so the call has the turn's envelope, cards, trace and answer id,
@@ -158,8 +162,9 @@ nothing twice. A write's effect is not visible inside the run ("Nothing was chan
 needs it is a direct call in the next turn. The agent, not the script, lists every proposal the run
 made in the report (`proposed by this run …`, one line each), so a script that loops wrongly cannot
 under-report what the person is asked to accept.
-Proposals of one answer stand under one heading with „Alle übernehmen“, which applies each one that
-can be applied as it stands (`OperationProposalGroup.tsx`).
+Proposals of one answer stand under one heading with „Alle übernehmen“: one request,
+`POST /api/proposals/apply-many`, in which the server applies each one that can be applied as it stands
+and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-many.ts`).
 
 ## The runner
 

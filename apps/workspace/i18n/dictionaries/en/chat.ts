@@ -791,6 +791,8 @@ export const chat = {
       group: {
         title: '{count, plural, one {# action proposed} other {# actions proposed}}',
         acceptAll: 'Apply all',
+        applying: 'Applying …',
+        refused: '{count, plural, one {# action could not be applied; it says why.} other {# actions could not be applied; each says why.}}',
         note: 'Each action is applied on its own; an action with a shortened value waits until you read it.',
       },
       targetsLabel: 'Applies to',
