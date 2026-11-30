@@ -24,8 +24,11 @@ ships when. A product decision that changes the architecture still gets its ADR.
 3. **Revisiting.** Each decided row names what would reopen it. Usage
    overrules opinion, including the owner's ([`VISION.md`](../../../VISION.md#staying-necessary)).
 
-The work that follows a decision is an issue in the GitHub Project, not a line
-here.
+The work that follows a decision is an issue in the
+[ARCHOS Roadmap](https://github.com/orgs/archos-at/projects/1) project, not a
+line here. Its `Kind` field says whether the issue is a staple, a bet, a fix or
+a decision; a bet carries the `Review date` on which it is kept or dropped, and
+`Cycle` is the two-week cycle it is planned for.
 
 ## Open
 
