@@ -248,6 +248,7 @@ def test_a_ui_change_selects_its_files_and_every_disk_reader(mod):
         "apps/workspace/ui/features/documents/types.ts",
         "taskfiles/workspace.yml",
         ".github/actions/setup-bun/action.yml",
+        ".github/actions/setup-workspace/action.yml",
         "ci/pr_selection.py",
     ],
 )

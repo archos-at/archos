@@ -172,6 +172,13 @@ Smaller decisions in `ci.yml`, each with the measurement behind it:
   writes ~900 MB (~20 s) even when every wheel is cached. The key holds the exact
   interpreter and the checkout path, because a venv names both (a venv cached
   before the repository was renamed left `pre-commit: command not found`).
+  Its uv cache is off: it misses exactly when the venv does, and restoring it
+  cost ~11 s in every Python job.
+- `setup-workspace` caches the workspace's `node_modules` (2 GB, ~550 MB
+  packed) on self-hosted runners only; GitHub's install in ~8 s. On a cluster runner `bun install` downloaded all 1,321 packages in
+  204 s of a 6-minute test shard (2026-11-30); on a hit it checks the tree and
+  runs the postinstall in under a second. Only a push saves it, so pull requests
+  read develop's entry and a Dependabot bump cannot crowd the 10 GB budget.
 - The weekly link sweep (`docs-links.yml`) runs markdown-link-check directly with
   its own config, because a hook's `args` cannot be overridden per run; the gate's
   hook ignores `^https?://` and checks relative links only. Its version follows
@@ -570,7 +577,7 @@ Checked against GitHub's feature set on 2026-10-09.
 | Environments, deployments | Used | `staging` and `production`, with the stack's `appUrl` as the deployment URL; production has required reviewers |
 | Actions pinned by commit SHA | Used | A tag can be moved after review (tj-actions/changed-files, March 2025). Dependabot bumps the SHA and its version comment, workflows and composite actions both. A test and Semgrep's `github-actions-mutable-action-tag` rule refuse a tag |
 | Job-scoped `GITHUB_TOKEN` permissions | Used | Read-only by default; only `image-push` and `publish` can write packages |
-| Caching | Used where measured | pre-commit envs, uv, npm, Astro assets, trivy layers. Not `bun install`: 8 seconds cold, so a cache restore would buy nothing |
+| Caching | Used where measured | pre-commit envs, the venv, the workspace's `node_modules`, npm, Astro assets, trivy layers. `node_modules` was left out while `bun install` took 8 s on hosted runners; on the cluster's it takes 204 s |
 | Merge queue | **Ready, off until an owner enables it** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset |
 | Artifact attestations | **Not used: plan** | Signed provenance for the images. Private repositories need GitHub Enterprise Cloud |
 | OIDC to Pulumi Cloud | **Not used: your setting** | Would replace the stored `PULUMI_ACCESS_TOKEN` with a short-lived token per job. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) has the steps |
