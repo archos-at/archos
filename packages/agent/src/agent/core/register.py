@@ -41,7 +41,7 @@ from agent.skills import SkillResolver
 from agent.skills import SkillRuntime
 from agent.skills.events import emit_skills_offered
 from agent.tools.documents.tools import filesystem_tools_for_turn
-from agent.tools.execute.turn_scope import describe_for_turn
+from agent.tools.execute.turn_scope import describe_once
 from agent.turn.admission import spanned
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -68,7 +68,8 @@ from .reference_fit import FIT_THRESHOLD
 from .reference_fit import MIN_LINES as MIN_FIT_LINES
 from .reference_fit import ReferenceFit
 from .reference_fit import fit_references
-from .turn_tools import tools_in_scope
+from .turn_tools import scope_refusals
+from .turn_tools import sorted_by_name
 
 logger = logging.getLogger(__name__)
 
@@ -215,7 +216,7 @@ async def _load_tools(config: ResearchAgentConfig, builder: Builder) -> list[Any
             "Startup check: no tools available for research. "
             "All queries will fail until at least one tool is properly configured.",
         )
-    return tools
+    return sorted_by_name(tools)
 
 
 def _tool_availability(deployment: _Deployment, tools: Sequence[Any]) -> tuple[bool, list[str]]:
@@ -418,10 +419,11 @@ async def _run_turn(deployment: _Deployment, state: ResearchAgentState) -> Resea
     if runtime is not None:
         emit_skills_offered(runtime)
         record_trace_metadata(skills_offered=len(runtime.skills), skills_pinned=list(runtime.pinned) or None)
-    turn_tools = describe_for_turn(tools_in_scope(list(deployment.tools) + draft_tools))
+    turn_tools = sorted_by_name(list(deployment.tools) + draft_tools)
     turn = TurnConfig(
         llm_provider=llm_provider,
         tools=turn_tools,
+        out_of_scope=scope_refusals(turn_tools),
         disabled_sources=disabled_sources,
         prefetch=_turn_prefetch(decisions, facts, state, enabled=config.prefetch),
     )
@@ -500,7 +502,7 @@ def _chat_bound(tools: list[Any], config: ResearchAgentConfig, builder: Builder)
 @register_function(config_type=ResearchAgentConfig, framework_wrappers=[LLMFrameworkEnum.LANGCHAIN])
 async def research_agent(config: ResearchAgentConfig, builder: Builder):
     llm = await get_langchain_llm(builder, config.llm)
-    tools = _chat_bound(await _load_tools(config, builder), config, builder)
+    tools = describe_once(sorted_by_name(_chat_bound(await _load_tools(config, builder), config, builder)))
 
     provider = LLMProvider()
     provider.set_default(llm, group=AgentGroup.RESEARCH)

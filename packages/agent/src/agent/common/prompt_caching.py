@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from contextvars import Token
+from dataclasses import dataclass
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -34,13 +35,18 @@ _AUTOMATIC_CACHE = {"type": "ephemeral"}
 
 EXPLICIT_CACHE_FAMILIES = ("anthropic",)
 
-BLOCK_BREAKPOINT_FAMILIES = ("anthropic", "openai", "google")
-
 _KEY_PREFIX = "grid"
 
 _DIGEST_CHARS = 24
 
-_STABLE_PREFIX: ContextVar[str | None] = ContextVar("prompt_cache_stable_prefix", default=None)
+
+@dataclass(frozen=True)
+class CacheScope:
+    prefix: str
+    session: str | None = None
+
+
+_STABLE_PREFIX: ContextVar[CacheScope | None] = ContextVar("prompt_cache_stable_prefix", default=None)
 
 
 _ONE_SHOT: ContextVar[bool] = ContextVar("prompt_cache_one_shot", default=False)
@@ -69,19 +75,19 @@ def writes_automatically(model: str | None) -> bool:
     return bool(match) and (int(match.group(1)), int(match.group(2) or 0)) >= _AUTOMATIC_WRITES_FROM
 
 
-def begin_stable_prefix(prefix: str | None) -> Token[str | None]:
-    return _STABLE_PREFIX.set(prefix or None)
+def begin_stable_prefix(prefix: str | None, *, session: str | None = None) -> Token[CacheScope | None]:
+    return _STABLE_PREFIX.set(CacheScope(prefix, session or None) if prefix else None)
 
 
-def end_stable_prefix(token: Token[str | None]) -> None:
+def end_stable_prefix(token: Token[CacheScope | None]) -> None:
     _STABLE_PREFIX.reset(token)
 
 
-def _cacheable_prefix(system_prompt: str) -> str:
-    prefix = _STABLE_PREFIX.get()
-    if prefix and system_prompt.startswith(prefix):
-        return prefix
-    return system_prompt
+def _scope_of(system_prompt: str | None) -> CacheScope | None:
+    scope = _STABLE_PREFIX.get()
+    if scope is None or system_prompt is None or not system_prompt.startswith(scope.prefix):
+        return None
+    return scope
 
 
 def _canonical(value: Any) -> str:
@@ -111,9 +117,9 @@ def prompt_cache_key(
     return f"{_KEY_PREFIX}-{digest}"
 
 
-def with_prompt_cache_routing(extra_body: Any, key: str) -> dict[str, Any]:
+def with_prompt_cache_routing(extra_body: Any, key: str, *, session: str | None = None) -> dict[str, Any]:
     merged: dict[str, Any] = dict(extra_body) if isinstance(extra_body, Mapping) else {}
-    merged.setdefault(SESSION_ID_FIELD, key)
+    merged.setdefault(SESSION_ID_FIELD, session or key)
     merged.setdefault(PROMPT_CACHE_KEY_FIELD, key)
     return merged
 
@@ -146,8 +152,60 @@ def _without_breakpoint(content: Any) -> Any:
     return blocks
 
 
-def strip_block_breakpoints(messages: Any, model: str | None, *, openrouter: bool = True) -> Any:
-    if openrouter and _family(model) in BLOCK_BREAKPOINT_FAMILIES:
+def _with_breakpoint(content: Any) -> Any:
+    if isinstance(content, str):
+        return [{"type": "text", "text": content, CACHE_CONTROL_FIELD: dict(_AUTOMATIC_CACHE)}] if content else None
+    if not isinstance(content, list) or not content or not isinstance(content[-1], dict):
+        return None
+    if CACHE_CONTROL_FIELD in content[-1]:
+        return content
+    if content[-1].get("type") == "text" and not content[-1].get("text"):
+        return None
+    return [*content[:-1], {**content[-1], CACHE_CONTROL_FIELD: dict(_AUTOMATIC_CACHE)}]
+
+
+def _ends_on_breakpoint(messages: Any) -> bool:
+    if not isinstance(messages, list) or not messages:
+        return False
+    content = getattr(messages[-1], "content", None)
+    return (
+        isinstance(content, list)
+        and bool(content)
+        and isinstance(content[-1], dict)
+        and (CACHE_CONTROL_FIELD in content[-1])
+    )
+
+
+def with_tail_breakpoint(messages: Any) -> Any:
+    if _ONE_SHOT.get() or not isinstance(messages, list) or not messages:
+        return messages
+    if _scope_of(_system_text(messages)) is None:
+        return messages
+    last = messages[-1]
+    marked = _with_breakpoint(getattr(last, "content", None))
+    if marked is None or marked is last.content:
+        return messages
+    return [*messages[:-1], last.model_copy(update={"content": marked})]
+
+
+def keep_tool_breakpoint(messages: Any, payload: Any) -> Any:
+    if not isinstance(messages, list) or not messages or not isinstance(payload, dict):
+        return payload
+    last = messages[-1]
+    wire = payload.get("messages")
+    if getattr(last, "type", None) != "tool" or not _ends_on_breakpoint(messages) or not wire:
+        return payload
+    sent = wire[-1]
+    content = sent.get("content") if isinstance(sent, dict) else None
+    if sent.get("role") != "tool" or not isinstance(content, list) or not content or not isinstance(content[-1], dict):
+        return payload
+    marker = last.content[-1][CACHE_CONTROL_FIELD]
+    sent["content"] = [*content[:-1], {**content[-1], CACHE_CONTROL_FIELD: marker}]
+    return payload
+
+
+def strip_block_breakpoints(messages: Any, *, openrouter: bool = True) -> Any:
+    if openrouter:
         return messages
     if not isinstance(messages, list):
         return messages
@@ -195,13 +253,20 @@ def prompt_cache_extra_body(
 ) -> dict[str, Any] | None:
     if _ONE_SHOT.get():
         return _without_cache_writes(extra_body, model)
+    marked = _ends_on_breakpoint(messages)
     system_prompt = _system_text(messages)
     if system_prompt is None:
-        return with_cache_marker(extra_body, model) if needs_cache_marker(model) else None
-    key = prompt_cache_key(
-        system_prompt=_cacheable_prefix(system_prompt),
-        tools=(kwargs.get("tools"), kwargs.get("response_format")),
-        organization_id=organization_id,
-        model=model,
-    )
-    return with_cache_marker(with_prompt_cache_routing(extra_body, key), model)
+        return with_cache_marker(extra_body, model) if needs_cache_marker(model) and not marked else None
+    scope = _scope_of(system_prompt)
+    if scope is not None:
+        key = prompt_cache_key(system_prompt=scope.prefix, organization_id=organization_id, model=model)
+        routed = with_prompt_cache_routing(extra_body, key, session=scope.session)
+    else:
+        key = prompt_cache_key(
+            system_prompt=system_prompt,
+            tools=(kwargs.get("tools"), kwargs.get("response_format")),
+            organization_id=organization_id,
+            model=model,
+        )
+        routed = with_prompt_cache_routing(extra_body, key)
+    return routed if marked else with_cache_marker(routed, model)

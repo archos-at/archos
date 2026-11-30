@@ -14,22 +14,47 @@ _MODEL_KIND_OF_TOOL = {"ifc_query": "ifc", "ifc_measure": "ifc", "dxf_measure": 
 
 _KINDS_STATED_ONLY = frozenset({"pdf"})
 
+NO_PROJECT = (
+    "Not run: this conversation is not in a project, so there is no building model to read. "
+    "Answer without it, or say that the question needs a project."
+)
+
+NO_FILE_OF_KIND = {
+    "ifc": "Not run: this project holds no IFC model, so there is nothing to query or measure.",
+    "dxf": "Not run: this project holds no DXF drawing, so there is nothing to measure.",
+    "pdf": "Not run: measuring a PDF drawing is not available in this project.",
+}
+
+NOT_ON_THIS_PAGE = "Not run: the page this question was asked from cannot show anything in the viewer."
+
 
 def set_project_models(kinds: frozenset[str] | None) -> None:
     turn_file_kinds.set_stated(kinds)
 
 
-def tools_in_scope(tools: list[Any]) -> list[Any]:
+def scope_refusals(tools: list[Any]) -> dict[str, str]:
     in_project = bool(get_project_id_from_context())
     models = turn_file_kinds.stated()
 
-    def runs_here(tool: Any) -> bool:
+    def refusal(tool: Any) -> str | None:
         name = tool_basename(getattr(tool, "name", "") or "")
         if name in KNOWN_CLIENT_TOOLS:
-            return client_tool_declared(name)
+            return None if client_tool_declared(name) else NOT_ON_THIS_PAGE
         kind = _MODEL_KIND_OF_TOOL.get(name)
         if kind is not None and (models is not None or kind in _KINDS_STATED_ONLY):
-            return kind in (models or ())
-        return in_project or name not in _PROJECT_MODEL_TOOLS
+            if kind in (models or ()):
+                return None
+            return NO_FILE_OF_KIND[kind] if in_project or name not in _PROJECT_MODEL_TOOLS else NO_PROJECT
+        return None if in_project or name not in _PROJECT_MODEL_TOOLS else NO_PROJECT
 
-    return [tool for tool in tools if runs_here(tool)]
+    refused = {getattr(tool, "name", "") or "": refusal(tool) for tool in tools}
+    return {name: sentence for name, sentence in refused.items() if sentence is not None}
+
+
+def tools_in_scope(tools: list[Any]) -> list[Any]:
+    refused = scope_refusals(tools)
+    return [tool for tool in tools if (getattr(tool, "name", "") or "") not in refused]
+
+
+def sorted_by_name(tools: list[Any]) -> list[Any]:
+    return sorted(tools, key=lambda tool: getattr(tool, "name", "") or "")

@@ -122,7 +122,18 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   `llm_factory.prepare_request`, on every OpenRouter call of an agent: a
   `session_id` + `prompt_cache_key` so a turn's calls land on the endpoint that
   holds the cache, and for `anthropic/*` models a top-level `cache_control`,
-  because Claude caches nothing unless asked. Until 2026-10-27 that field was
+  because Claude caches nothing unless asked. A chat turn (`ChatAgent.run`
+  opens the scope with `begin_stable_prefix`) is keyed by the org, the model
+  and the static system prompt alone, never the tools or the turn, and its
+  `session_id` is the conversation id, so every round and every turn of a
+  conversation routes to the same endpoint and every conversation of an org
+  shares the key. Its requests carry block `cache_control` breakpoints on the
+  system prompt, on the conversation context and on the last message (moved
+  each round; `with_tail_breakpoint`, and `keep_tool_breakpoint` puts it back on
+  a tool result after langchain-openai's sanitizer drops it), three of
+  Anthropic's four; OpenRouter translates them per provider. They go to every
+  OpenRouter family and are stripped only off OpenRouter; the top-level marker is
+  left out where the last message carries one. Until 2026-10-27 that field was
   missing and 60 M Claude prompt tokens in 30 days were all billed at full
   price; the OpenAI models, which cache on their own, were at 51 %. Read the
   share per model from `llm_usage_hourly` (`cached_tokens / prompt_tokens`);
@@ -211,8 +222,10 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   OpenRouter's `supported_parameters` has no token for it. The measurements
   are in the ADR; a new tool search starts from them rather than re-deriving
   them. Since ADR-0052 the agent binds its full tool set on every turn, greetings
-  included; scope (`turn_tools.tools_in_scope`) is what keeps the BIM schemas
-  off a turn without a project.
+  included, and since 2026-11-30 scope no longer narrows it: a tool the turn
+  cannot use (`ifc_*` without a project or model) stays bound and its call is
+  refused with the reason (`turn_tools.scope_refusals`), so every turn of an
+  org sends byte-identical tools.
 - `reasoning_effort` is a **native** `ChatOpenAI` field
   (`langchain_openai`'s `BaseChatOpenAI.reasoning_effort`), not something
   routed through `extra_body`: the runtime's `OpenAIModelConfig` allows extra YAML

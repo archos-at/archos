@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -29,6 +31,7 @@ class TurnConfig:
     tools: Sequence[BaseTool] | None = None
     disabled_sources: frozenset[str] = frozenset()
     prefetch: tuple[dict[str, Any], ...] = ()
+    out_of_scope: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,7 @@ class TurnBinding:
     max_calls_per_round: int = 0
     prefetch: tuple[dict[str, Any], ...] = ()
     disabled_sources: frozenset[str] = frozenset()
+    out_of_scope: Mapping[str, str] = field(default_factory=dict)
 
 
 def _recursion_limit(ceiling: int) -> int:

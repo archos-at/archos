@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
@@ -20,6 +21,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt import tools_condition
 
+from agent import project_context
 from agent.citations.registry import SourceRegistry
 from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
@@ -145,6 +147,12 @@ PREFETCH_NOTE = (
 )
 
 
+def _in_scope_info(tools_info: list[dict[str, str]], out_of_scope: Mapping[str, str]) -> list[dict[str, str]]:
+    if not out_of_scope:
+        return tools_info
+    return [info for info in tools_info if info.get("name") not in out_of_scope]
+
+
 class ChatAgent:
     state_model = ResearchAgentState
 
@@ -220,9 +228,15 @@ class ChatAgent:
         tools = tuple(self.tools if turn.tools is None else turn.tools)
         boot = provider is self.llm_provider and tools == self._boot.tools
         base = self._boot if boot else self._bind_turn(provider, tools)
-        if turn.disabled_sources == base.disabled_sources and not turn.prefetch:
+        if turn.disabled_sources == base.disabled_sources and not turn.prefetch and not turn.out_of_scope:
             return base
-        return replace(base, disabled_sources=frozenset(turn.disabled_sources), prefetch=tuple(turn.prefetch))
+        return replace(
+            base,
+            disabled_sources=frozenset(turn.disabled_sources),
+            prefetch=tuple(turn.prefetch),
+            out_of_scope=dict(turn.out_of_scope),
+            tools_info=_in_scope_info(base.tools_info, turn.out_of_scope),
+        )
 
     def _build_graph(self) -> CompiledStateGraph:
         builder = StateGraph(ResearchAgentState)
@@ -260,7 +274,12 @@ class ChatAgent:
         if _starts_synthesis(response, state):
             emit_synthesis()
         rounds, retrieval_round, round_record = _charge_tool_calls(
-            response, state, binding.ceiling, binding.disabled_sources, binding.max_calls_per_round
+            response,
+            state,
+            binding.ceiling,
+            binding.disabled_sources,
+            binding.max_calls_per_round,
+            binding.out_of_scope,
         )
         update: dict[str, Any] = {
             "messages": [response],
@@ -331,7 +350,7 @@ class ChatAgent:
 
     async def _tools_node(self, state: ResearchAgentState, config: RunnableConfig) -> dict[str, Any]:
         binding = self._turn_binding(config)
-        split = _split_round(state, binding.disabled_sources, binding.max_calls_per_round)
+        split = _split_round(state, binding.disabled_sources, binding.max_calls_per_round, binding.out_of_scope)
         executing_round = _executing_retrieval_round(state, split.ran)
         split = _hold_writes_for_steer(state, split)
         withheld = split.withheld
@@ -419,7 +438,7 @@ class ChatAgent:
             return {}
         announcement = AIMessage(content=PREFETCH_NOTE, tool_calls=calls)
         announced = state.model_copy(update={"messages": [*state.messages, announcement]})
-        split = _split_round(announced, binding.disabled_sources, binding.max_calls_per_round)
+        split = _split_round(announced, binding.disabled_sources, binding.max_calls_per_round, binding.out_of_scope)
         if not split.ran or not is_retrieval_round(split.ran):
             return {}
         searched = emit_retrieval(split.ran, round_index=state.retrieval_round, conclusion=None, prefetch=True)
@@ -455,7 +474,10 @@ class ChatAgent:
     ) -> ResearchAgentState:
         binding = self._resolve_turn(turn)
         prompt_link = begin_turn_prompt_link()
-        stable_prefix = begin_stable_prefix(await stamp_static_prompt_for_turn(state.messages))
+        stable_prefix = begin_stable_prefix(
+            await stamp_static_prompt_for_turn(state.messages),
+            session=project_context.get_conversation_id_from_context(),
+        )
         registry, registry_token = _bind_registry()
         turn_capture = begin_turn_capture()
         measurement_capture = begin_measurement_capture()

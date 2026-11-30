@@ -17,7 +17,7 @@ def offer_to_code(names: Iterable[str]) -> None:
     _offered_to_code.update(names)
 
 
-def describe_for_turn(tools: list[Any]) -> list[Any]:
+def describe_once(tools: list[Any]) -> list[Any]:
     offered = {getattr(tool, "name", "") for tool in tools}
     if EXECUTE not in offered or not _offered_to_code:
         return tools

@@ -257,6 +257,37 @@ class TestWhatARefusedRoundCosts:
         assert [step for step in steps.steps if step.id.startswith("status:refused")] == []
 
 
+class TestAToolOutsideTheTurnsScopeIsRefusedAtCallTime:
+    """A tool the turn cannot use stays bound, so every turn sends the same tools; the call is answered with why."""
+
+    REASON = "Not run: this conversation is not in a project, so there is no building model to read."
+
+    async def _run_scoped(self, agent: ChatAgent):
+        return await agent.run(
+            ResearchAgentState(messages=[HumanMessage(content="Wie hoch ist das Haus?")]),
+            turn=TurnConfig(tools=_TOOLS, out_of_scope={"emit_card": self.REASON}),
+        )
+
+    async def test_it_stays_bound(self):
+        agent, llm = _agent(AIMessage(content="Die Antwort [1]."))
+
+        await self._run_scoped(agent)
+
+        assert [t.name for t in llm.bind_tools.call_args_list[-1].args[0]] == [t.name for t in _TOOLS]
+
+    async def test_a_call_to_it_does_not_run_and_is_told_why(self, steps):
+        agent, _llm = _agent(
+            _batch(_call("emit_card", "c", kind="x"), _call("knowledge_search", "k", query="OIB 2")),
+            AIMessage(content="Die Antwort [1]."),
+        )
+
+        result = await self._run_scoped(agent)
+
+        assert RAN == ["knowledge_search:OIB 2"]
+        assert _answer_for(result, "c") == self.REASON
+        assert [step.id for step in steps.steps if step.id.startswith("status:refused")] == ["status:refused:0"]
+
+
 class TestOneCacheShardPerOrgAndModel:
     async def test_two_turns_with_different_toggles_share_a_prompt_cache_key(self):
         agent_a, llm_a = _agent(AIMessage(content="Die Antwort [1]."))

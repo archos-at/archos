@@ -16,7 +16,7 @@ from agent.tools.execute.code_tools import callable_tools
 from agent.tools.execute.description import execute_description
 from agent.tools.execute.register import ExecuteConfig
 from agent.tools.execute.tool_data import HandedData
-from agent.tools.execute.turn_scope import describe_for_turn
+from agent.tools.execute.turn_scope import describe_once
 from agent.tools.execute.turn_scope import in_turn_scope
 from agent.tools.execute.turn_scope import offer_to_code
 
@@ -233,14 +233,14 @@ class TestRunnerSocket:
 
 
 class TestTheTurnDecidesWhatARunMayCall:
-    def test_the_description_names_only_the_callable_tools_this_turn_offers(self) -> None:
+    def test_the_description_names_only_the_callable_tools_the_agent_binds(self) -> None:
         offer_to_code(["ifc_measure", "ifc_query", "workspace__call"])
         execute = _tool("execute", "").model_copy(
             update={"description": execute_description(["ifc_measure", "ifc_query", "workspace__call"])}
         )
-        turn = describe_for_turn([execute, _tool("workspace__call", "")])
+        bound = describe_once([execute, _tool("workspace__call", "")])
 
-        described = next(tool for tool in turn if tool.name == "execute").description
+        described = next(tool for tool in bound if tool.name == "execute").description
         assert "A run may call workspace__call: " in described
         assert "ifc_query" not in described
         assert "ifc_query" in execute.description
