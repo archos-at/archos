@@ -5,6 +5,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.provider_usage import PROVIDER_GENERATION_ID_KEY
+from agent.common.provider_usage import PROVIDER_USAGE_KEY
 from agent.observability.responses_cost import with_cost
 from agent.observability.usage_details import normalize_langchain_usage as _normalize_langchain_usage
 from agent.observability.usage_details import usage_observation_attributes
@@ -249,6 +251,23 @@ def _find_provider_usage(node: Any, depth: int = 0) -> dict[str, Any] | None:
     return with_cost(_normalize_langchain_usage(normalized), responses, depth) if normalized is not None else None
 
 
+def _has_generation_id(node: dict[str, Any]) -> bool:
+    return isinstance(node.get(PROVIDER_USAGE_KEY), dict) and isinstance(node.get(PROVIDER_GENERATION_ID_KEY), str)
+
+
+def extract_provider_generation_id(metadata_json: Any) -> str | None:
+    if not isinstance(metadata_json, str) or not metadata_json:
+        return None
+    try:
+        import json
+
+        responses = json.loads(metadata_json).get(RESPONSE_METADATA_KEY)
+        carrier = _find_usage(responses, _has_generation_id)
+    except Exception:
+        return None
+    return carrier[PROVIDER_GENERATION_ID_KEY] if carrier is not None else None
+
+
 def extract_provider_usage(metadata_json: Any) -> dict[str, int | float] | None:
     if not isinstance(metadata_json, str) or not metadata_json:
         return None
@@ -448,11 +467,13 @@ try:
                 if not is_generation_span(attributes):
                     return item
                 counts: dict[str, Any] | None = None
+                generation_id: str | None = None
                 for key, value in attributes.items():
                     if not key.endswith(".metadata") or not isinstance(value, str):
                         continue
                     counts = extract_provider_usage(value)
                     if counts is not None:
+                        generation_id = extract_provider_generation_id(value)
                         break
                 if counts is None:
                     counts = extract_span_token_counts(attributes)
@@ -468,6 +489,7 @@ try:
                     reasoning_tokens=int(counts.get("reasoning_tokens") or 0),
                     cost_usd=counts.get("cost_usd"),
                     model=model,
+                    generation_id=generation_id,
                 ).items():
                     item.set_attribute(key, value)
             except Exception:

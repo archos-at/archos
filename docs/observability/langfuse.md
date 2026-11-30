@@ -25,7 +25,7 @@ the Fachbereich): [`analyst-guide.md`](analyst-guide.md).
 | User | the verified WorkOS subject, only with `TRACE_IDENTITY_ATTRIBUTES=true` | WorkOS user id |
 | Observation type | `nat.span.kind` mapped by `trace_context.observation_type` | `agent` (the turn), `generation` (a model call), `tool`, `retriever` (`retrieve.*`), `chain`, `embedding`, `guardrail`, `evaluator` |
 | Prompt | `PromptLinkProcessor`, generations only | `piloti-system-static` and its version |
-| Usage and cost | `UsageAttributeProcessor` (agent runtime), `observed_generation` (auxiliary) | input, output, cached and reasoning tokens; the provider's cost when it reports one |
+| Usage and cost | `UsageAttributeProcessor` (agent runtime), `observed_generation` (auxiliary) | usage details `input` (uncached), `input_cache_read`, `input_cache_creation`, `output`, `output_reasoning_tokens`, `total`; cost details `total`, the provider's billed cost, when it reports one; metadata `provider_generation_id`, OpenRouter's `gen-…` id (see [Usage on a generation](#usage-on-a-generation)) |
 
 **A trace never holds image bytes.** A page crop reaches the chat model as a `data:image/...;base64,...`
 block, and from there it is copied into the tool span's `output.value` and the next generation's
@@ -33,6 +33,34 @@ block, and from there it is copied into the tool span's `output.value` and the n
 every such URL in every string attribute of every span to `[image, N chars, sha256:<8>]`; auxiliary calls
 go through the same helper, `common/image_redaction.redact_inline_images`. A trace says that an image was
 sent, how large and which one, never the customer's drawing.
+
+### Usage on a generation
+
+A generation's numbers are the provider's own, from the `usage` object of its
+reply: cached reads, cache writes and the billed `cost`, so a turn's cache hit
+rate reads per call. The runtime's span exporter forwards only
+`llm.token_count.prompt/completion/total` and dumps the reply as a message
+whose `usage_metadata` is dropped, so the usage has to arrive in
+`response_metadata`, the part of `chat_responses` that survives. Every path
+puts the provider-shaped object there as `token_usage` and the provider's id
+as `id`: a chat-completions reply does so itself (langchain merges its
+`llm_output`), a streamed one through `provider_usage.install_chat_stream_cost_carrier`
+(from the final chunk, which carries the usage), a Responses reply through
+`cost_tracking.install_responses_cost_carrier`.
+`UsageAttributeProcessor` reads it from `chat_responses` only and falls back to
+the bare `llm.token_count.*`, which have no cache bucket and no cost.
+
+The detail keys are the ones Langfuse's model definitions price:
+`input_cache_read` and `input_cache_creation`. In the dev project's managed
+definitions (2026-11-30) `input_cache_read` is priced wherever its alias
+`input_cached_tokens` is, and `input_cache_creation` on many more than the alias
+`input_cache_write_tokens`, which only the newest OpenAI ones carry. `input` is the uncached rest, so the buckets add
+up to the prompt. With a `cost_details.total` Langfuse shows the billed cost
+instead of pricing the tokens itself. The same `gen-…` id is the ledger's
+`generationId` (`cost_tracking.extract_usage_event`), so a generation, its
+usage row and `GET /api/v1/generation?id=` on OpenRouter name the same call.
+`test_generation_cache_usage.py` runs a streamed, a non-streamed and a Responses
+call through the runtime's LLM_END callback into these attributes.
 
 ### A chat turn's root observation
 

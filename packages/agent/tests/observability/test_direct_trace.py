@@ -121,7 +121,7 @@ async def test_a_call_becomes_one_root_generation_with_usage_cost_and_content(ex
         "input": 100,
         "output": 30,
         "total": 160,
-        "input_cached_tokens": 20,
+        "input_cache_read": 20,
         "output_reasoning_tokens": 10,
     }
     assert json.loads(attributes["langfuse.observation.cost_details"]) == {"total": 0.00042}
