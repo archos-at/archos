@@ -17,7 +17,6 @@ vi.mock('./client', () => ({
 }))
 
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { LEGACY_FLAG_KEYS } from '@/lib/authz/legacy-feature-flags'
 import {
   _clearFeatureFlagCache,
   enabledPostAnswerStages,
@@ -101,13 +100,13 @@ describe('isOrgFeatureEnabled', () => {
     FEATURE_FLAGS.agentActs,
     FEATURE_FLAGS.agentNotices,
     FEATURE_FLAGS.agentAsk,
-  ])('%s is on for its new key, and for the key it had before the rename', async (flag) => {
+  ])('%s is on for its registry key and off when WorkOS serves only another slug', async (flag) => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: flag }]))
     await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(true)
 
     await _clearFeatureFlagCache('org-1')
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: String(LEGACY_FLAG_KEYS[flag]) }]))
-    await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(true)
+    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'agent-ask' }]))
+    await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(false)
   })
 })
 

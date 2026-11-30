@@ -577,7 +577,7 @@ one question.
 The agent answers in each mark's thread with `canvas__reply`, „In Fassung 3
 behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
 name from the turn's inventory). It changes no status: the question says so,
-and the `canvas` tools' descriptions hold it on every path, `piloti-acts` on or
+and the `canvas` tools' descriptions hold it on every path, `agent-direct-edits` on or
 off (`update`: a request to check what is fixed asks for no change; `reply`: the
 verdict's form, and no status change; `packages/agent/tests/tools/canvas/test_parity.py`).
 Closing stays the person's: „Erledigt“ in the mark's thread, or for B's marks
@@ -755,10 +755,10 @@ mark; `update` only when they asked for that change to that mark; `delete`
 only on explicit request.
 
 **Only where the office switched it on.** Acting is the organization's choice:
-the WorkOS flag `piloti-acts`, an entitlement off by default, so a pilot office
+the WorkOS flag `agent-direct-edits`, an entitlement off by default, so a pilot office
 starts with the agent proposing only. With it off, `runAgentAnnotationRequest`
 refuses `create`, `update` and `delete` before reading or writing anything, a
-403 with code `PILOTI_ACTS_OFF` and `details.reason` `piloti-acts-off`; the
+403 with code `AGENT_DIRECT_EDITS_OFF` and `details.reason` `agent-direct-edits-off`; the
 canvas tools turn it into a sentence (`tools/canvas/calls.py`): a mark the
 person asked for is proposed instead (`canvas__mark` without `open`), and a
 change or a deletion is left to the person, in the document. Reads, the room,
