@@ -813,6 +813,9 @@ def test_the_staging_preview_runs_on_a_pull_request_from_this_repository_only():
 CLUSTER = {"CI_RUNNER": "dev-cluster"}
 ON_CLUSTER = "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"
 CLUSTER_WORKFLOWS = ["ci.yml", "testmon.yml", "sourcemaps.yml"]
+# The run's first and last job: on the cluster each waited up to 1.6 min for a cold runner
+# at both ends of every run, for under a minute of work.
+GATE_JOBS = {"changes", "ci-ok"}
 ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
@@ -889,6 +892,9 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
 @pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
 def test_a_job_runs_on_github_exactly_when_it_needs_docker_root_a_secret_or_a_write_token(workflow):
     for name, job in load(workflow)["jobs"].items():
+        if workflow == "ci.yml" and name in GATE_JOBS:
+            assert job["runs-on"] == "ubuntu-latest", name
+            continue
         reasons = github_only(job)
         if reasons:
             assert job["runs-on"] == "ubuntu-latest", f"{workflow} {name} could land on the cluster: {reasons}"
@@ -926,7 +932,7 @@ def test_the_cluster_path_swaps_each_container_for_the_runner_images_binary():
 def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {"packages", "hatchet", "image", "image-push", "publish", "infra-preview"}
+    assert hosted == {"packages", "hatchet", "image", "image-push", "publish", "infra-preview", *GATE_JOBS}
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 
