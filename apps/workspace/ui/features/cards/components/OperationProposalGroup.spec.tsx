@@ -88,8 +88,30 @@ describe('several operation proposals of one answer', () => {
     expect(screen.getByTestId('operation-proposal-apply-all')).toBeDisabled()
   })
 
-  it('groups only neighbouring operation proposals', () => {
+  it('groups only neighbouring operation proposals, at most 50 under one heading', () => {
     const cards = [card(SHORT), card(ALSO_SHORT), { type: 'formula' } as unknown as AnswerCard, card(LONG)]
     expect(groupProposals(cards, [0, 1, 2, 3])).toEqual([[0, 1], [2], [3]])
+    const many = Array.from({ length: 51 }, () => card(SHORT))
+    expect(groupProposals(many, many.map((_, index) => index)).map((group) => group.length)).toEqual([50, 1])
+  })
+
+  it('shows why an action was refused, and a lost answer as unknown rather than refused', async () => {
+    serveAll({ [SHORT]: proposal(SHORT, { rule: 'OIB 2.3' }), [ALSO_SHORT]: proposal(ALSO_SHORT, { rule: 'OIB 4' }) })
+    server.use(
+      http.post('/api/proposals/apply-many', () =>
+        HttpResponse.json({ results: [{ id: SHORT, error: 'This proposal was already decided.', code: 'CONFLICT' }] })
+      )
+    )
+    const user = userEvent.setup()
+    render(<AnswerCards cards={[card(SHORT), card(ALSO_SHORT)]} projectId="proj-1" messageId="msg-1" />)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Apply' })).toHaveLength(2))
+
+    await user.click(screen.getByTestId('operation-proposal-apply-all'))
+    expect(await screen.findByTestId('operation-proposal-group-refused')).toHaveTextContent('This proposal was already decided.')
+
+    server.use(http.post('/api/proposals/apply-many', () => HttpResponse.error()))
+    await user.click(screen.getByTestId('operation-proposal-apply-all'))
+    expect(await screen.findByTestId('operation-proposal-group-unknown')).toBeInTheDocument()
+    expect(screen.queryByTestId('operation-proposal-group-refused')).toBeNull()
   })
 })

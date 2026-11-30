@@ -284,3 +284,47 @@ class TestTheTurnDecidesWhatARunMayCall:
         )
 
         assert timeouts == [run.DEFAULT_TIMEOUT_S * 1000, run.TOOL_RUN_TIMEOUT_S * 1000]
+
+
+class TestARunThatBreaksOff:
+    async def test_the_tool_calls_it_made_are_still_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from langgraph.store.memory import InMemoryStore
+
+        from agent.tools.documents.draft_store import DraftBackend
+        from nat.plugin_api import Context
+
+        memory = InMemoryStore()
+
+        async def backend(conversation_id: str, dsn: str | None = None) -> DraftBackend:
+            return DraftBackend(store=memory, conversation_id=conversation_id)
+
+        context = type("C", (), {"metadata": type("M", (), {"headers": {}})(), "conversation_id": CONVERSATION})()
+        monkeypatch.setattr(Context, "get", staticmethod(lambda: context))
+        monkeypatch.setattr(run, "get_draft_backend", backend)
+        monkeypatch.setattr(run, "in_turn_scope", lambda tools: tools)
+
+        async def run_code(*args: Any, on_tool_call: Any = None, **kwargs: Any) -> Any:
+            await on_tool_call("workspace__call", {"operation": "folder-rename"})
+            raise runner_client.RunnerUnavailable("the code runner could not be reached", "unreachable")
+
+        monkeypatch.setattr(run, "run_code", run_code)
+        proposal = "Proposal 6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f: Rename the folder."
+        report = await run.execute(
+            "http://code-runner:8080",
+            "export default () => 1",
+            tools={"workspace__call": _tool("workspace__call", proposal)},
+        )
+
+        assert report.startswith("The run broke off: the code runner could not be reached.")
+        assert "do not repeat a write listed here" in report
+        assert "- Rename the folder (workspace__call)" in report
+
+
+class TestACallbackThatRaises:
+    async def test_the_run_gets_a_failed_result_instead_of_waiting(self) -> None:
+        async def broken(name: str, args: Any) -> dict[str, Any]:
+            raise RuntimeError("store down")
+
+        reply = await runner_client._reply_to({"id": 3, "name": "ifc_query", "args": {}}, broken)
+
+        assert reply == {"ok": False, "error": "the call to ifc_query failed in the agent"}

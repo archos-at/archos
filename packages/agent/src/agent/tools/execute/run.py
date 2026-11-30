@@ -316,6 +316,19 @@ async def _with_data(sent: _Sent, conversation_id: str, data: list[str]) -> _Sen
     return sent
 
 
+def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
+    if not tools.calls:
+        return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
+    return "\n".join(
+        [
+            f"The run broke off: {exc}. Its tool calls before that did take place; run it again only for what is "
+            "missing, and do not repeat a write listed here.",
+            tools.summary(),
+            *tools.proposed(),
+        ]
+    )
+
+
 async def _run(runner_url: str, code: str, sent: _Sent, timeout_s: int, tools: CodeTools) -> RunResult:
     return await run_code(
         runner_url,
@@ -364,7 +377,7 @@ async def _execute(
             logger.warning("execute: %s", exc)
             facts.stop("unavailable", exc.code)
             progress.finish("unavailable", kept=[], elapsed_ms=0)
-            return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
+            return _unavailable(exc, callable_here)
         facts.ran(result.status, result.duration_ms, result.stderr)
         facts.called(callable_here.calls, callable_here.failures, len(callable_here.proposals))
         if await is_erased(conversation_id):

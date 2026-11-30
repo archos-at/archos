@@ -34,6 +34,21 @@ describe('applying several proposals in one request', () => {
     ])
   })
 
+  it('answers an unexpected failure for its own id and goes on with the rest', async () => {
+    applyProposal.mockImplementation(async (_session: unknown, id: string) => {
+      if (id === A) throw new Error('settle failed')
+      return { id, status: 'applied' }
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const { results } = await applyProposals(session, { proposalIds: [A, B] }, request, 'de')
+
+    expect(results).toEqual([
+      { id: A, error: 'The outcome is not known; read the proposal again.', code: 'OUTCOME_UNKNOWN' },
+      { id: B, proposal: { id: B, status: 'applied' } },
+    ])
+  })
+
   it('refuses more than 50 proposals, or none', () => {
     const ids = Array.from({ length: 51 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`)
     expect(applyManyRequestSchema.safeParse({ proposalIds: ids }).success).toBe(false)

@@ -5,6 +5,7 @@ import { ProjectProfilePatchCard } from './ProjectProfilePatchCard'
 import { MemoryProposalCard } from './MemoryProposalCard'
 import { OperationReceipt } from './ProposalReceipts'
 import { OperationProposalGroup } from './OperationProposalGroup'
+import { APPLY_MANY_LIMIT } from '@/lib/proposals/apply-many-wire'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
 import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
 import { FileOperationProposalCard } from './FileOperationProposalCard'
@@ -563,7 +564,8 @@ export function groupProposals(cards: readonly (AnswerCard | undefined)[], posit
   const groups: number[][] = []
   for (const index of positions) {
     const last = groups.at(-1)
-    if (last && isGroupedProposal(cards[index]) && isGroupedProposal(cards[last[last.length - 1]])) last.push(index)
+    const joins = last && last.length < APPLY_MANY_LIMIT && isGroupedProposal(cards[last[last.length - 1]])
+    if (last && joins && isGroupedProposal(cards[index])) last.push(index)
     else groups.push([index])
   }
   return groups

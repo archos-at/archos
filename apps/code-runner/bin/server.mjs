@@ -304,10 +304,9 @@ export async function startServer({
   }
 
   async function handleSocketRun(ws) {
-    const first = await firstMessage(ws, bodyTimeoutMs);
-    if (first === null) return finishSocket(ws, 408, { error: `The run did not arrive within ${bodyTimeoutMs} ms.` });
-    if (!budget.take(first.length)) return finishSocket(ws, 503, { error: "busy" });
     try {
+      const first = await firstMessage(ws, bodyTimeoutMs);
+      if (first === null) return finishSocket(ws, 408, { error: `The run did not arrive within ${bodyTimeoutMs} ms.` });
       let message;
       try {
         message = JSON.parse(first.toString("utf8"));
@@ -340,7 +339,7 @@ export async function startServer({
       if (!(error instanceof RequestRefused)) throw error;
       finishSocket(ws, error.status, { error: error.message });
     } finally {
-      budget.release(first.length);
+      budget.release(MAX_BODY_BYTES);
     }
   }
 
@@ -362,8 +361,15 @@ export async function startServer({
   server.on("upgrade", (req, socket, head) => {
     const { pathname } = new URL(req.url, "http://runner");
     if (pathname !== "/run") return socket.end("HTTP/1.1 404 Not Found\r\nconnection: close\r\ncontent-length: 0\r\n\r\n");
-    if (!freeSlot()) return socket.end('HTTP/1.1 503 Service Unavailable\r\nconnection: close\r\ncontent-type: application/json\r\ncontent-length: 16\r\n\r\n{"error":"busy"}');
+    const busy = 'HTTP/1.1 503 Service Unavailable\r\nconnection: close\r\ncontent-type: application/json\r\ncontent-length: 16\r\n\r\n{"error":"busy"}';
+    if (!freeSlot() || !budget.take(MAX_BODY_BYTES)) return socket.end(busy);
+    let accepted = false;
+    socket.once("close", () => {
+      if (!accepted) budget.release(MAX_BODY_BYTES);
+    });
     runSockets.handleUpgrade(req, socket, head, (ws) => {
+      accepted = true;
+      ws.on("error", () => ws.terminate());
       handleSocketRun(ws).catch((error) => {
         console.error(JSON.stringify({ message: "run failed", error: String(error) }));
         finishSocket(ws, 500, { error: "internal" });

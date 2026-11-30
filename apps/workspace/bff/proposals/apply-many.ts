@@ -26,7 +26,8 @@ async function applyOne(
   try {
     return { id, proposal: await applyProposal(session, id, request, { locale }) }
   } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-    return { id, error: error.message, code: error.code }
+    if (error instanceof ApiError) return { id, error: error.message, code: error.code }
+    console.error('[proposals] apply-many: an unexpected failure', id, error)
+    return { id, error: 'The outcome is not known; read the proposal again.', code: 'OUTCOME_UNKNOWN' }
   }
 }

@@ -26,7 +26,8 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
   const [readiness, setReadiness] = useState<ReadonlyMap<string, ProposalReadiness>>(() => new Map())
   const [applied, setApplied] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [refused, setRefused] = useState(0)
+  const [refusals, setRefusals] = useState<readonly string[]>([])
+  const [unknown, setUnknown] = useState(false)
   const report = useCallback((proposalId: string, state: ProposalReadiness) => {
     setReadiness((now) => (now.get(proposalId) === state ? now : new Map(now).set(proposalId, state)))
   }, [])
@@ -37,12 +38,13 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
   const applyAll = async () => {
     if (busy || ids.length === 0 || !transport.applyMany) return
     setBusy(true)
-    setRefused(0)
+    setRefusals([])
+    setUnknown(false)
     try {
       const { results } = await transport.applyMany(ids)
-      setRefused(results.filter((result) => 'error' in result).length)
+      setRefusals(results.flatMap((result) => ('error' in result ? [result.error] : [])))
     } catch {
-      setRefused(ids.length)
+      setUnknown(true)
     } finally {
       setBusy(false)
       setApplied((now) => now + 1)
@@ -65,9 +67,19 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
           {t('cards.operationProposal.group.nothingReady')}
         </p>
       )}
-      {refused > 0 && (
-        <p role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-refused">
-          {t('cards.operationProposal.group.refused', { count: refused })}
+      {refusals.length > 0 && (
+        <div role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-refused">
+          <p>{t('cards.operationProposal.group.refused', { count: refusals.length })}</p>
+          <ul className="list-disc pl-4">
+            {[...new Set(refusals)].map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {unknown && (
+        <p role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-unknown">
+          {t('cards.operationProposal.group.unknown')}
         </p>
       )}
       <ProposalGroupContext.Provider value={group}>{children}</ProposalGroupContext.Provider>

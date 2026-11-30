@@ -126,8 +126,17 @@ async def _send_quietly(ws: Any, sending: asyncio.Lock, body: str) -> None:
         return
 
 
+async def _reply_to(message: dict[str, Any], on_tool_call: ToolCaller) -> dict[str, Any]:
+    name = str(message.get("name") or "")
+    try:
+        return await on_tool_call(name, message.get("args"))
+    except Exception:
+        logger.warning("execute: answering the run's call to %s failed", name, exc_info=True)
+        return {"ok": False, "error": f"the call to {name} failed in the agent"}
+
+
 async def _answer_call(ws: Any, sending: asyncio.Lock, message: dict[str, Any], on_tool_call: ToolCaller) -> None:
-    reply = await on_tool_call(str(message.get("name") or ""), message.get("args"))
+    reply = await _reply_to(message, on_tool_call)
     body = json.dumps({"type": "tool_result", "id": message.get("id"), **reply}, ensure_ascii=False, default=str)
     await _send_quietly(ws, sending, body)
 

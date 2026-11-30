@@ -58,7 +58,8 @@ async def execute_tool(tool_config: ExecuteConfig, builder: Builder):
                 tools.update(callable_tools(await load_agent_tools(builder, [ref]), tool_config.exclude_tools))
             except ValueError:
                 continue
-            pending.remove(ref)
+            if ref in pending:
+                pending.remove(ref)
 
     await load_pending()
     offer_to_code(tools)

@@ -105,3 +105,24 @@ test("a malformed first message is a 400 result", async () => {
   assert.equal(result.type, "result");
   assert.equal(result.status, 400);
 });
+
+test("an invalid frame closes that connection and leaves the runner serving", async () => {
+  const { connect } = await import("node:net");
+  const port = new URL(runner.url).port;
+  await new Promise((resolve) => {
+    const socket = connect(Number(port), "127.0.0.1", () => {
+      socket.write(
+        "GET /run HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+          "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+      );
+      setTimeout(() => socket.write(Buffer.from([0x8f, 0x80, 0, 0, 0, 0])), 100);
+    });
+    socket.on("close", resolve);
+    socket.on("error", resolve);
+    setTimeout(() => socket.destroy(), 2000);
+  });
+  const { body } = await runner.runWhenFree({ source: "export default () => 7" });
+  assert.equal(body.value, 7);
+  const again = await runner.runWithTools({ tools: ["ifc_query"], source: "export default () => 8" }, async () => ({ ok: true }));
+  assert.equal(again.body.value, 8);
+});

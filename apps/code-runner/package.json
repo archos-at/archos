@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "workerd": "1.20261112.1",
-    "ws": "8.18.3"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@cloudflare/computer": "0.11.2",

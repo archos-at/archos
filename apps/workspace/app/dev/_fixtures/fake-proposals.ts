@@ -239,7 +239,7 @@ export function installFakeProposalClient(listed: readonly ListedProposal[] = []
     }
     if (url.pathname === '/api/proposals/apply-many' && init?.method === 'POST') {
       const { proposalIds } = JSON.parse(String(init.body)) as { proposalIds: string[] }
-      const results = proposalIds.map((proposalId) => {
+      const results = [...new Set(proposalIds)].map((proposalId) => {
         const current = proposals.get(proposalId)
         if (!current || current.status !== 'proposed') return { id: proposalId, error: 'Already decided', code: 'CONFLICT' }
         const next = decide(current, 'applied')
