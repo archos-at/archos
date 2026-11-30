@@ -122,7 +122,18 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   `llm_factory.prepare_request`, on every OpenRouter call of an agent: a
   `session_id` + `prompt_cache_key` so a turn's calls land on the endpoint that
   holds the cache, and for `anthropic/*` models a top-level `cache_control`,
-  because Claude caches nothing unless asked. Until 2026-10-27 that field was
+  because Claude caches nothing unless asked. A chat turn (`ChatAgent.run`
+  opens the scope with `begin_stable_prefix`) is keyed by the org, the model
+  and the static system prompt alone, never the tools or the turn, and its
+  `session_id` is the conversation id, so every round and every turn of a
+  conversation routes to the same endpoint and every conversation of an org
+  shares the key. Its requests carry block `cache_control` breakpoints on the
+  system prompt, on the conversation context and on the last message (moved
+  each round; `with_tail_breakpoint`, and `keep_tool_breakpoint` puts it back on
+  a tool result after langchain-openai's sanitizer drops it), three of
+  Anthropic's four; OpenRouter translates them per provider. They go to every
+  OpenRouter family and are stripped only off OpenRouter; the top-level marker is
+  left out where the last message carries one. Until 2026-10-27 that field was
   missing and 60 M Claude prompt tokens in 30 days were all billed at full
   price; the OpenAI models, which cache on their own, were at 51 %. Read the
   share per model from `llm_usage_hourly` (`cached_tokens / prompt_tokens`);

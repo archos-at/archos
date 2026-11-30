@@ -21,6 +21,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt import tools_condition
 
+from agent import project_context
 from agent.citations.registry import SourceRegistry
 from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
@@ -473,7 +474,10 @@ class ChatAgent:
     ) -> ResearchAgentState:
         binding = self._resolve_turn(turn)
         prompt_link = begin_turn_prompt_link()
-        stable_prefix = begin_stable_prefix(await stamp_static_prompt_for_turn(state.messages))
+        stable_prefix = begin_stable_prefix(
+            await stamp_static_prompt_for_turn(state.messages),
+            session=project_context.get_conversation_id_from_context(),
+        )
         registry, registry_token = _bind_registry()
         turn_capture = begin_turn_capture()
         measurement_capture = begin_measurement_capture()

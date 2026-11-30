@@ -106,10 +106,13 @@ def _request_organization_id() -> str | None:
 def prepare_request(llm: Any, messages: Any, kwargs: dict[str, Any]) -> Any:
     from agent.common.prompt_caching import prompt_cache_extra_body
     from agent.common.prompt_caching import strip_block_breakpoints
+    from agent.common.prompt_caching import with_tail_breakpoint
 
     model = getattr(llm, "model_name", None) or getattr(llm, "model", None)
     on_openrouter = llm_targets_openrouter(llm)
-    normalized = strip_block_breakpoints(normalize_chat_request(messages), model, openrouter=on_openrouter)
+    normalized = strip_block_breakpoints(
+        with_tail_breakpoint(normalize_chat_request(messages)), openrouter=on_openrouter
+    )
     if not on_openrouter:
         return normalized
 
@@ -310,6 +313,16 @@ def _contract_astream(base: type) -> Any:
     return _astream
 
 
+def _contract_payload(base: type) -> Any:
+
+    def _get_request_payload(self, input_, *, stop=None, **kwargs):
+        from agent.common.prompt_caching import keep_tool_breakpoint
+
+        return keep_tool_breakpoint(input_, base._get_request_payload(self, input_, stop=stop, **kwargs))
+
+    return _get_request_payload
+
+
 def _contract_subclass(base: type) -> type:
     cached = _CONTRACT_SUBCLASSES.get(base)
     if cached is not None:
@@ -323,6 +336,8 @@ def _contract_subclass(base: type) -> type:
     _astream = _contract_astream(base)
 
     namespace: dict[str, Any] = {_CONTRACT_MARKER: True, "_generate": _generate, "_agenerate": _agenerate}
+    if hasattr(base, "_get_request_payload"):
+        namespace["_get_request_payload"] = _contract_payload(base)
     if base._stream is not BaseChatModel._stream:
         namespace["_stream"] = _stream
     if base._astream is not BaseChatModel._astream:
