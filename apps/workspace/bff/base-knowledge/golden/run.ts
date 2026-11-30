@@ -55,7 +55,7 @@ async function casesFor(body: { countryId: string; changeRequestId?: string }): 
 export async function startGoldenRun(session: UserSession | null, body: { countryId: string; changeRequestId?: string; caseKeys?: string[] }): Promise<GoldenRunView> {
   const operator = await requireOperator(session)
   if (!isAgentAskEnabled(operator)) {
-    throw new ConflictError('A golden run asks through the ask door, which is off for your organization (the agent-ask feature flag). Switch it on for the platform organization, then run again.', {
+    throw new ConflictError('A golden run asks through the ask door, which is off for your organization (the agent-requests feature flag). Switch it on for the platform organization, then run again.', {
       reason: 'golden-run-ask-off',
     })
   }
