@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && rm -rf /var/lib/apt/lists/*
 # Bun is the toolchain, Node the runtime (ADR-0103); the version is the one
 # .github/actions/setup-bun pins (tests/test_bun_version_pin.py).
-COPY --from=oven/bun:1.4.4-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 
 FROM base AS deps
 WORKDIR /app

@@ -95,7 +95,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # has none), so that suffix breaks the build on an ordinary version bump.
 # The version is the one `.github/actions/setup-bun` pins;
 # `tests/test_bun_version_pin.py` fails when they differ.
-COPY --from=oven/bun:1.4.4-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 
 # =============================================================================
 # Stage 2: Dependencies

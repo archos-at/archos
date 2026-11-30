@@ -9,7 +9,7 @@ inputs:
   version:
     description: Bun version to install. Pinned so a runner change can't move the toolchain.
     required: false
-    default: "1.4.4"
+    default: "1.4.5"
 
 runs:
   using: composite

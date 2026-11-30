@@ -60,8 +60,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     groups:
-      # Minor and patch bumps in two weekly PRs, runtime and dev; a major
-      # stays its own PR, the one kind that needs reading. First match wins.
+      # Minor and patch in two weekly PRs, runtime and dev; a major is its own PR.
       ui-runtime-minor-patch:
         applies-to: version-updates
         dependency-type: production
@@ -257,10 +256,12 @@ updates:
       chromium:
         patterns: ["ghcr.io/puppeteer/puppeteer"]
       browser-renderer-build:
-        patterns: ["node", "oven/bun"]
+        patterns: ["node"]
     ignore:
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+      # Bun is pinned in setup-bun and seven Dockerfiles (tests/test_bun_version_pin.py); a bump moves them all at once.
+      - dependency-name: "oven/bun"
 
   - package-ecosystem: docker
     directory: "/deploy/ci-runner"
