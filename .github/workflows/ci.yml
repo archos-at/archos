@@ -21,7 +21,7 @@ env:
 jobs:
   changes:
     name: Plan
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -514,7 +514,7 @@ jobs:
           TEST_POSTGRES_REQUIRED: "1"
 
   workspace:
-    name: Workspace (cards, lint, types, tenant isolation)
+    name: Workspace (cards, lint, types)
     needs: changes
     if: needs.changes.outputs.workspace == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -530,6 +530,18 @@ jobs:
       - run: task workspace:lint -- --format=github
       - run: task workspace:types
       - run: task workspace:blast-radius
+
+  workspace-rls:
+    name: Tenant isolation (row-level security, real Postgres)
+    needs: changes
+    if: needs.changes.outputs.workspace == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
       - name: Tenant isolation (row-level security, real Postgres)
         run: task db:test:rls
         env:
@@ -907,7 +919,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, backend, backend-coverage, backend-suites, workspace, workspace-test, site, cms, infra, packages, agent-engine, runner-e2e, hatchet, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, site, cms, infra, packages, agent-engine, runner-e2e, hatchet, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -947,8 +959,8 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-test, site, cms, infra, infra-preview, packages, agent-engine, runner-e2e, hatchet, trivy, image, image-push, publish]
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    needs: [changes, repo, repo-tests, release-notes, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, site, cms, infra, infra-preview, packages, agent-engine, runner-e2e, hatchet, trivy, image, image-push, publish]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require needed jobs to have passed (skipped is fine)
