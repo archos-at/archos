@@ -25,6 +25,8 @@ BUSY_BACKOFF_S = 0.5
 
 SOCKET_MAX_BYTES = 128 * 1024 * 1024
 
+MAX_TOOL_REPLY_BYTES = 16 * 1024 * 1024
+
 SOCKET_OPEN_TIMEOUT_S = 10
 
 ToolCaller = Callable[[str, Any], Awaitable[dict[str, Any]]]
@@ -135,10 +137,20 @@ async def _reply_to(message: dict[str, Any], on_tool_call: ToolCaller) -> dict[s
         return {"ok": False, "error": f"the call to {name} failed in the agent"}
 
 
+def _tool_result(call_id: Any, reply: dict[str, Any]) -> str:
+    body = json.dumps({"type": "tool_result", "id": call_id, **reply}, ensure_ascii=False, default=str)
+    if len(body.encode("utf-8")) <= MAX_TOOL_REPLY_BYTES:
+        return body
+    value = reply.get("value")
+    if reply.get("ok") and isinstance(value, dict) and value.get("data") is not None:
+        return _tool_result(call_id, {**reply, "value": {**value, "data": None}})
+    refused = f"The tool answered more than {MAX_TOOL_REPLY_BYTES} bytes. Ask for less per call."
+    return json.dumps({"type": "tool_result", "id": call_id, "ok": False, "error": refused})
+
+
 async def _answer_call(ws: Any, sending: asyncio.Lock, message: dict[str, Any], on_tool_call: ToolCaller) -> None:
     reply = await _reply_to(message, on_tool_call)
-    body = json.dumps({"type": "tool_result", "id": message.get("id"), **reply}, ensure_ascii=False, default=str)
-    await _send_quietly(ws, sending, body)
+    await _send_quietly(ws, sending, _tool_result(message.get("id"), reply))
 
 
 async def _read_until_result(ws: Any, on_tool_call: ToolCaller, calls: set[asyncio.Task[None]]) -> tuple[int, dict]:

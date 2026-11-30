@@ -341,3 +341,33 @@ class TestACallbackThatRaises:
         reply = await runner_client._reply_to({"id": 3, "name": "ifc_query", "args": {}}, broken)
 
         assert reply == {"ok": False, "error": "the call to ifc_query failed in the agent"}
+
+
+class TestAReplyTheRunnerWouldRefuse:
+    def test_the_cap_is_the_runners(self) -> None:
+        from pathlib import Path
+
+        limits = Path(__file__).parents[5] / "apps" / "code-runner" / "src" / "limits.js"
+        assert "maxToolResultBytes: 16 * MiB," in limits.read_text()
+        assert runner_client.MAX_TOOL_REPLY_BYTES == 16 * 1024 * 1024
+
+    def test_too_much_data_is_dropped_and_the_text_kept(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(runner_client, "MAX_TOOL_REPLY_BYTES", 200)
+        reply = {"ok": True, "value": {"text": "312 rooms.", "data": {"rows": "x" * 500}}}
+
+        sent = json.loads(runner_client._tool_result(4, reply))
+
+        assert sent == {"type": "tool_result", "id": 4, "ok": True, "value": {"text": "312 rooms.", "data": None}}
+
+    def test_text_too_large_alone_is_refused_with_the_reason(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(runner_client, "MAX_TOOL_REPLY_BYTES", 200)
+        reply = {"ok": True, "value": {"text": "ä" * 150, "data": None}}
+
+        sent = json.loads(runner_client._tool_result(4, reply))
+
+        assert sent["ok"] is False
+        assert "Ask for less per call" in sent["error"]
+
+    def test_a_reply_that_fits_is_sent_unchanged(self) -> None:
+        reply = {"ok": True, "value": {"text": "3 rooms.", "data": {"rooms": 3}}}
+        assert json.loads(runner_client._tool_result(1, reply)) == {"type": "tool_result", "id": 1, **reply}
