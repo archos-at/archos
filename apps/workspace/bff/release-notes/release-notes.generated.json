@@ -46,6 +46,14 @@
             "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
             "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
           }
+        },
+        {
+          "section": "fixes",
+          "area": "bim",
+          "text": {
+            "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
+            "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
+          }
         }
       ]
     },
