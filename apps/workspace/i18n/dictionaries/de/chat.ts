@@ -797,6 +797,15 @@ export const chat: typeof en.chat = {
       showAll: 'Ganz anzeigen ({length} Zeichen)',
       showLess: 'Weniger anzeigen',
       readAllFirst: '{count, plural, one {Lies den gekürzten Wert ganz, bevor du übernimmst.} other {Lies die # gekürzten Werte ganz, bevor du übernimmst.}}',
+      group: {
+        title: '{count, plural, one {# Aktion vorgeschlagen} other {# Aktionen vorgeschlagen}}',
+        acceptAll: 'Alle übernehmen',
+        applying: 'Wird übernommen …',
+        nothingReady: 'Noch nichts übernehmbar: lies zuerst die gekürzten Werte unten.',
+        refused: '{count, plural, one {# Aktion konnte nicht übernommen werden:} other {# Aktionen konnten nicht übernommen werden:}}',
+        unknown: 'Die Anfrage kam nicht zurück; jede Aktion unten zeigt, was mit ihr geschehen ist.',
+        note: 'Jede Aktion wird einzeln übernommen; eine Aktion mit gekürztem Wert wartet, bis du ihn gelesen hast.',
+      },
       targetsLabel: 'Betrifft',
       target: {
         project: 'Projekt {name}',

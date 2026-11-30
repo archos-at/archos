@@ -49,7 +49,7 @@ deciding person's session, and the decision is one row every reader sees.
 | What differs per kind: payload, gate, refusal when proposed, summary, applier | `src/lib/proposals/kinds.ts` |
 | The appliers of a note and a profile change | `src/lib/proposals/appliers.ts` |
 | The four file verbs, ported to the server | `src/lib/proposals/executors.ts` |
-| Person routes | `GET /api/proposals` (a shelf's open proposals), `GET /api/proposals/[id]`, `POST …/apply`, `POST …/dismiss` |
+| Person routes | `GET /api/proposals` (a shelf's open proposals), `GET /api/proposals/[id]`, `POST …/apply`, `POST …/dismiss`, `POST /api/proposals/apply-many` (at most 50 ids, each through `applyProposal` in order, an answer per id: „Alle übernehmen“ on one answer's operation proposals, the hand-picked set ADR-0121 allows in one request) |
 | Typed client for those routes (the card, the specs) | `src/lib/proposals/client.ts` |
 | The agent's route | `POST /api/internal/proposals` |
 | The agent's client, for the first three kinds | `packages/agent/src/agent/tools/proposals_client.py` (`add_card`); the callers are `propose_file_change` (`tools/files/cards.py`), `remember` (`memory/register.py`) and `register_envelope_card` (`cards/envelope.py`) |

@@ -131,6 +131,41 @@ chosen instead: a run already reads its inputs from `/workspace/in/`, the read-o
 report's paths cover them unchanged, and a script reads several results by name rather than by
 position in one argument.
 
+## Tools called from a run
+
+A script can call some of the agent's tools itself (`import tools from "agent-tools"`), as
+Anthropic's programmatic tool calling and Cloudflare's Code Mode do: a loop over many elements, or a
+chain whose next call needs only the last answer's data, runs as one `execute` instead of one model
+round per call. Which tools: `execute.tools` in the config (today `ifc_query`, `ifc_measure` and the
+`workspace` group); `execute` itself never, because a run holds the conversation's run lock. The
+tools stay directly callable, so their schemas are already in the model's tool list and the
+description only names them; a copied TypeScript API would cost every model call about 800 tokens
+more. Each turn names only the callable tools it offers (`turn_scope.describe_for_turn`, after
+`tools_in_scope`), and a run is held to the same set, so a project without a model offers no IFC
+tool to a script either. `exclude_tools` keeps a group's meta tools out (`workspace__report_missing`).
+A run that may call tools gets the longest time, 180 s, because a cold IFC model can take two
+minutes to load before its first answer.
+
+The agent drives the connection: `execute` opens a WebSocket to the runner and answers each tool
+call inside the turn's own task, so the call has the turn's envelope, cards, trace and answer id,
+and a write becomes a proposal like any other. The runner gets no secret and no egress
+([runner README](../../apps/code-runner/README.md#a-run-that-calls-tools)). A call returns
+`{ text, data }`: the tool's text, and the result `execute(data=[...])` would read when the tool keeps
+one (`tools/execute/code_tools.py`). At most 50 calls per run. The report's `tools called:` line
+counts them, and the `execute.run` step carries `tool_calls`, `tools_called`, `tool_failures` and
+`tool_proposals`.
+
+**Writes from a run.** A write from a script is a proposal, as a direct one is (`policy.ts`), so a
+run can confirm a finding per measured element or move documents by a rule, and the person accepts
+the result once. Identical calls fold into one open proposal (migration `0178`), so a rerun proposes
+nothing twice. A write's effect is not visible inside the run ("Nothing was changed"): a step that
+needs it is a direct call in the next turn. The agent, not the script, lists every proposal the run
+made in the report (`proposed by this run …`, one line each), so a script that loops wrongly cannot
+under-report what the person is asked to accept.
+Proposals of one answer stand under one heading with „Alle übernehmen“: one request,
+`POST /api/proposals/apply-many`, in which the server applies each one that can be applied as it stands
+and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-many.ts`).
+
 ## The runner
 
 - **One workerd process per slot, 4 slots per pod** (`CODE_RUNNER_SLOTS`). Self-hosted workerd

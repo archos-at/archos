@@ -55,6 +55,24 @@ and answers `200` with
   144 MiB, or the run failed because every browser of the renderer was in use. The
   caller retries; the run left nothing behind.
 
+### A run that calls tools
+
+A caller that lets the script call its tools opens a WebSocket on `/run` instead of posting. The
+first message is the run, as in a POST, plus `"type": "run"` and `"tools"`: the tool names the
+script may call (at most 32, each `[a-z][a-z0-9_]*`). While it runs, the runner sends
+`{"type": "tool_call", "id", "name", "args"}`; the caller answers
+`{"type": "tool_result", "id", "ok": true, "value"}` or `{"ok": false, "error"}`, on the same
+connection. The last message is `{"type": "result", "status", "body"}`, with the status and body a
+POST would have got, and the runner closes. A caller that closes early stops the run.
+
+The script imports `agent-tools` (`src/tools/client.js`): `await tools.<name>(args)` resolves to
+the caller's `value` and throws its `error`. The host module `codemode:tools` (`src/tools/host.js`)
+runs in the run's Durable Object, refuses a name the run was not started with and a 51st call, and
+sends the call through the `TOOL_RELAY` binding to a Unix socket the front opens per slot
+(`bin/server.mjs`), which passes it to the run's WebSocket. The runner itself reaches no service: the
+caller holds the connection, so the pod keeps no secret and no egress. A POST run that imports
+`agent-tools` gets "can call no tools" as a thrown error.
+
 ## Limits
 
 | Limit | Value | Where |
@@ -70,6 +88,7 @@ and answers `200` with
 | Entries under `/workspace/` after a run | 10000 | `src/limits.js` |
 | Network | none: `globalOutbound: null` for the run, and the front worker's outbound is a network service that allows nothing | `src/runner.js`, `config.capnp` |
 | Browsers per run | 2, each with 10 pages and 190 s; 2 per renderer pod, then `503 busy` | `src/browser/host.js`, `apps/browser-renderer` |
+| Tool calls per run | 50, arguments 1 MiB each, an answer 16 MiB | `src/limits.js`, `bin/server.mjs` |
 | Memory per run | 768 MiB of anonymous resident memory per slot (`CODE_RUNNER_SLOT_MEMORY_MIB`); above it the run ends in `status: error` and the slot restarts | `bin/server.mjs`, [below](#memory-per-run) |
 
 ## How a run is held

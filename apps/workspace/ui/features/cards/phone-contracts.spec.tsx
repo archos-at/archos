@@ -210,6 +210,7 @@ function ReceiptFixture(): ReactElement {
     busy: null,
     overtaken: false,
     decide: async () => {},
+    refresh: () => undefined,
   }
   return (
     <ProposalReceipt<'memory'>

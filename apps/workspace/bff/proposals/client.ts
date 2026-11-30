@@ -1,4 +1,5 @@
 import type { ZodType } from 'zod'
+import { applyManyResponseSchema, type ApplyManyResponse } from './apply-many-wire'
 import {
   proposalListResponseSchema,
   proposalResponseSchema,
@@ -89,6 +90,10 @@ export function applyProposal(
   const body = typeof bodyOrRun === 'function' ? undefined : bodyOrRun
   const run = (typeof bodyOrRun === 'function' ? bodyOrRun : maybeRun) ?? defaultFetch
   return request(run, `${proposalPath(id)}/apply`, 'POST', body)
+}
+
+export function applyProposals(ids: string[], run: ProposalFetch = defaultFetch): Promise<ApplyManyResponse> {
+  return requestAs(applyManyResponseSchema, run, '/api/proposals/apply-many', 'POST', { proposalIds: ids })
 }
 
 export function dismissProposal(id: string, run: ProposalFetch = defaultFetch): Promise<ProposalResponse> {

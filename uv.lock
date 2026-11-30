@@ -119,6 +119,7 @@ dependencies = [
     { name = "redis" },
     { name = "shapely" },
     { name = "validators" },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
@@ -197,6 +198,7 @@ requires-dist = [
     { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=2.0" },
     { name = "sphinxcontrib-mermaid", marker = "extra == 'docs'", specifier = ">=2.0.3" },
     { name = "validators", specifier = ">=0.35,<0.37" },
+    { name = "websockets", specifier = ">=15,<16" },
     { name = "yapf", marker = "extra == 'dev'", specifier = ">=0.40.0" },
 ]
 provides-extras = ["dev", "docs", "viz"]

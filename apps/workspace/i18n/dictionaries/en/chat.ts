@@ -788,6 +788,15 @@ export const chat = {
       showAll: 'Show all ({length} characters)',
       showLess: 'Show less',
       readAllFirst: '{count, plural, one {Read the shortened value in full before you apply.} other {Read the # shortened values in full before you apply.}}',
+      group: {
+        title: '{count, plural, one {# action proposed} other {# actions proposed}}',
+        acceptAll: 'Apply all',
+        applying: 'Applying …',
+        nothingReady: 'Nothing can be applied yet: read the shortened values below first.',
+        refused: '{count, plural, one {# action could not be applied:} other {# actions could not be applied:}}',
+        unknown: 'The request did not come back; each action below shows what happened to it.',
+        note: 'Each action is applied on its own; an action with a shortened value waits until you read it.',
+      },
       targetsLabel: 'Applies to',
       target: {
         project: 'Project {name}',

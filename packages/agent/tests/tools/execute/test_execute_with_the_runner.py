@@ -397,3 +397,58 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     ]
     assert sheet[301][1:] == ("Summe", "", "=SUM(D2:D301)")
     assert sum(Decimal(str(row[3])) for row in sheet[1:301]) == total
+
+
+PER_STOREY = """
+import tools from "agent-tools";
+
+export default async function () {
+  const overview = await tools.ifc_query({ operation: "schedule" });
+  const storeys = overview.data.result.schedule.storeys.map((storey) => storey.storeyName);
+  const again = await Promise.all(storeys.map(() => tools.ifc_query({ operation: "schedule" })));
+  const small = overview.data.result.schedule.storeys
+    .flatMap((storey) => storey.rooms.map((room) => ({ storey: storey.storeyName, room })))
+    .filter(({ room }) => room.netFloorArea < 10).length;
+  const perAnswer = again.map((answer) => answer.data.result.schedule.storeys.length).sort();
+  return { storeys, calls: 1 + again.length, small, perAnswer, sawText: overview.text.includes("Data for execute") };
+}
+"""
+
+
+async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
+    runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from langchain_core.tools import StructuredTool
+
+    result = _three_hundred_rooms()
+    monkeypatch.setattr(ifc_query, "get_organization_id_from_context", lambda: "org_e2e")
+    monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
+    answered = iter(range(4))
+
+    def run_bim_query(**_: Any) -> dict[str, Any]:
+        keep = 3 - next(answered)
+        schedule = {**result["schedule"], "storeys": result["schedule"]["storeys"][: max(keep, 1)]}
+        return {**result, "schedule": schedule}
+
+    monkeypatch.setattr(ifc_query, "run_bim_query", run_bim_query)
+
+    async def query(**kwargs: Any) -> str:
+        return await ifc_query._query(ifc_query.IfcQueryInput(**kwargs), 25)
+
+    tool = StructuredTool.from_function(
+        coroutine=query, name="ifc_query", description="ifc_query", args_schema=ifc_query.IfcQueryInput
+    )
+
+    report = await execute(runner_url, PER_STOREY, tools={"ifc_query": tool})
+
+    assert report.startswith("status: ok"), report
+    assert "tools called: 4 (ifc_query ×4)" in report
+    value = json.loads(report.split("value: ", 1)[1].splitlines()[0])
+    small = sum(1 for storey in result["schedule"]["storeys"] for room in storey["rooms"] if room["netFloorArea"] < 10)
+    assert value == {
+        "storeys": ["EG", "OG1", "OG2"],
+        "calls": 4,
+        "small": small,
+        "perAnswer": [1, 1, 2],
+        "sawText": True,
+    }

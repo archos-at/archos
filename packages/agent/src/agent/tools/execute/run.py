@@ -8,6 +8,7 @@ from collections.abc import Container
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from dataclasses import field
+from typing import Any
 
 from agent import project_context
 from agent.common import bff_http
@@ -22,6 +23,7 @@ from ..documents.draft_store import DRAFT_ROOT
 from ..documents.draft_store import DraftBackend
 from ..documents.draft_store import get_draft_backend
 from ..look.resolve import resolve_document
+from .code_tools import CodeTools
 from .progress import FileRunProgress
 from .project_state import changed_in_project
 from .runner_client import WORKSPACE
@@ -34,6 +36,7 @@ from .tool_data import is_erased
 from .trace import KeptFile
 from .trace import RunFacts
 from .trace import record_run
+from .turn_scope import in_turn_scope
 from .workspace_files import MAX_FILE_BYTES
 from .workspace_files import content_hash
 from .workspace_files import derived_origin
@@ -56,6 +59,8 @@ MAX_TEXT_BACK = 8_000
 DEFAULT_TIMEOUT_S = 60
 
 MAX_TIMEOUT_S = 180
+
+TOOL_RUN_TIMEOUT_S = MAX_TIMEOUT_S
 
 
 @dataclass
@@ -249,8 +254,13 @@ def _clip(text: str) -> str:
     return text if len(text) <= MAX_TEXT_BACK else text[:MAX_TEXT_BACK] + "\n… (cut)"
 
 
-def _report(result: RunResult, sent: _Sent, kept: list[KeptFile], refused: dict[str, str]) -> str:
+def _report(
+    result: RunResult, sent: _Sent, kept: list[KeptFile], refused: dict[str, str], tools: CodeTools | None = None
+) -> str:
     lines = [f"status: {result.status} ({result.duration_ms} ms)"]
+    if tools is not None and tools.calls:
+        lines.append(tools.summary())
+        lines.extend(tools.proposed())
     if sent.inputs:
         lines.append("documents read: " + ", ".join(f"'{name}' at {path}" for name, path in sent.inputs))
     if sent.not_loaded:
@@ -279,10 +289,13 @@ async def execute(
     documents: list[str] | None = None,
     data: list[str] | None = None,
     timeout_seconds: int = 0,
+    tools: dict[str, Any] | None = None,
 ) -> str:
     facts = RunFacts.of(code, documents, data)
     try:
-        return await _execute(facts, runner_url, code, list(documents or []), list(data or []), timeout_seconds)
+        return await _execute(
+            facts, runner_url, code, list(documents or []), list(data or []), timeout_seconds, dict(tools or {})
+        )
     finally:
         record_run(facts)
 
@@ -303,8 +316,39 @@ async def _with_data(sent: _Sent, conversation_id: str, data: list[str]) -> _Sen
     return sent
 
 
+def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
+    if not tools.calls:
+        return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
+    return "\n".join(
+        [
+            f"The run broke off: {exc}. Its tool calls before that did take place; run it again only for what is "
+            "missing, and do not repeat a write listed here.",
+            tools.summary(),
+            *tools.proposed(),
+        ]
+    )
+
+
+async def _run(runner_url: str, code: str, sent: _Sent, timeout_s: int, tools: CodeTools) -> RunResult:
+    return await run_code(
+        runner_url,
+        code,
+        language="ts",
+        files=sent.files,
+        timeout_ms=timeout_s * 1000,
+        tools=tools.names,
+        on_tool_call=tools.call,
+    )
+
+
 async def _execute(
-    facts: RunFacts, runner_url: str, code: str, documents: list[str], data: list[str], timeout_seconds: int
+    facts: RunFacts,
+    runner_url: str,
+    code: str,
+    documents: list[str],
+    data: list[str],
+    timeout_seconds: int,
+    tools: dict[str, Any],
 ) -> str:
     if not runner_url:
         facts.stop("unavailable", "no_runner")
@@ -313,7 +357,8 @@ async def _execute(
     if not conversation_id:
         facts.stop("refused", "no_conversation")
         return NO_CONVERSATION
-    timeout_s = min(max(timeout_seconds or DEFAULT_TIMEOUT_S, 1), MAX_TIMEOUT_S)
+    tools = in_turn_scope(tools) if tools else tools
+    timeout_s = min(max(timeout_seconds or (TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S), 1), MAX_TIMEOUT_S)
     async with _lock(conversation_id):
         backend = await get_draft_backend(conversation_id)
         try:
@@ -324,14 +369,17 @@ async def _execute(
         facts.sent(sent.files, timeout_s)
         stale = await changed_in_project(backend, [_to_drafts(path) for path in sent.files if path in sent.existing])
         progress = FileRunProgress.begin(code, sent.existing, sent.documents)
+        callable_here = CodeTools(tools, conversation_id)
         try:
-            result = await run_code(runner_url, code, language="ts", files=sent.files, timeout_ms=timeout_s * 1000)
+            result = await _run(runner_url, code, sent, timeout_s, callable_here)
         except RunnerUnavailable as exc:
+            facts.called(callable_here.calls, callable_here.failures, len(callable_here.proposals))
             logger.warning("execute: %s", exc)
             facts.stop("unavailable", exc.code)
             progress.finish("unavailable", kept=[], elapsed_ms=0)
-            return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
+            return _unavailable(exc, callable_here)
         facts.ran(result.status, result.duration_ms, result.stderr)
+        facts.called(callable_here.calls, callable_here.failures, len(callable_here.proposals))
         if await is_erased(conversation_id):
             facts.stop("refused", "erased")
             return NO_CONVERSATION
@@ -346,4 +394,4 @@ async def _execute(
             result.status, kept=kept, elapsed_ms=result.duration_ms, value=result.value, refused=tuple(refused)
         )
     later = [*(f"removed from the working directory: {path}" for path in removed), *stale]
-    return "\n".join([_report(result, sent, kept, refused), *later])
+    return "\n".join([_report(result, sent, kept, refused, callable_here), *later])

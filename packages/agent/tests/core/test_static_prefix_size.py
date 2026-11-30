@@ -14,10 +14,10 @@ from agent.core import prompt as prompt_module
 from agent.core import turn_tools
 
 SYSTEM_CEILING = 8_300
-TOOLS_CEILING = 21_700
-TOOLS_WITHOUT_A_MODEL_CEILING = 11_200
+TOOLS_CEILING = 21_850
+TOOLS_WITHOUT_A_MODEL_CEILING = 11_350
 #: Inside a project that holds a PDF and no model, in an organization with the `drawing-measure` entitlement.
-TOOLS_WITH_A_PDF_CEILING = 12_600
+TOOLS_WITH_A_PDF_CEILING = 12_750
 
 _ENCODING = tiktoken.get_encoding("o200k_base")
 

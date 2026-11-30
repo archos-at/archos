@@ -14,12 +14,33 @@ import asyncio, json, os
 from pathlib import Path
 os.environ.setdefault("OPENROUTER_API_KEY", "schema-generation-only")
 from nat.builder.workflow_builder import WorkflowBuilder
+from nat.data_models.component_ref import FunctionGroupRef, FunctionRef
 from nat.data_models.config import Config
 from nat.runtime.loader import PluginTypes, discover_and_register_plugins
 from nat.utils.io.yaml_tools import yaml_load
 
 discover_and_register_plugins(PluginTypes.ALL)
 raw = yaml_load(Path("configs/config_oib_openrouter.yml"))
+
+
+def refs_of(config):
+    found = set()
+    for value in vars(config).values():
+        for item in value if isinstance(value, list) else [value]:
+            if isinstance(item, (FunctionRef, FunctionGroupRef)):
+                found.add(str(item))
+    return found
+
+
+def in_dependency_order(functions, groups):
+    built, order = set(groups), []
+    while len(order) < len(functions):
+        ready = [n for n in functions if n not in built and refs_of(functions[n]) & set(functions) <= built]
+        if not ready:
+            raise RuntimeError("a cycle among function references")
+        order += ready
+        built |= set(ready)
+    return order
 
 
 async def main():
@@ -39,8 +60,8 @@ async def main():
             group = await builder.add_function_group(name, c)
             for key, fn in (await group.get_all_functions()).items():
                 out[key] = [fn.description, fn.input_schema.model_json_schema()]
-        for name, c in cfg.functions.items():
-            fn = await builder.add_function(name, c)
+        for name in in_dependency_order(cfg.functions, set(cfg.function_groups)):
+            fn = await builder.add_function(name, cfg.functions[name])
             out[name] = [fn.description, fn.input_schema.model_json_schema()]
     print("@@" + json.dumps(out))
 
