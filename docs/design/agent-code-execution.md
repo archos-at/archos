@@ -151,7 +151,10 @@ call inside the turn's own task, so the call has the turn's envelope, cards, tra
 and a write becomes a proposal like any other. The runner gets no secret and no egress
 ([runner README](../../apps/code-runner/README.md#a-run-that-calls-tools)). A call returns
 `{ text, data }`: the tool's text, and the result `execute(data=[...])` would read when the tool keeps
-one (`tools/execute/code_tools.py`). At most 50 calls per run. The report's `tools called:` line
+one (`tools/execute/code_tools.py`). That result goes to the script only and takes none of the
+conversation's 20 kept references (`held_for_run` in `tool_data.py`): a run of 15 calls once pushed out
+`r1` and `r3`, and the model's next run, which named them, was refused. A reply over the runner's
+16 MiB answer cap drops `data` and keeps the text (`_tool_result` in `runner_client.py`). At most 50 calls per run. The report's `tools called:` line
 counts them, and the `execute.run` step carries `tool_calls`, `tools_called`, `tool_failures` and
 `tool_proposals`.
 

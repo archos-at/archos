@@ -410,7 +410,7 @@ export default async function () {
     .flatMap((storey) => storey.rooms.map((room) => ({ storey: storey.storeyName, room })))
     .filter(({ room }) => room.netFloorArea < 10).length;
   const perAnswer = again.map((answer) => answer.data.result.schedule.storeys.length).sort();
-  return { storeys, calls: 1 + again.length, small, perAnswer, sawText: overview.text.includes("Data for execute") };
+  return { storeys, calls: 1 + again.length, small, perAnswer, noRef: !overview.text.includes("Data for execute") };
 }
 """
 
@@ -450,5 +450,5 @@ async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
         "calls": 4,
         "small": small,
         "perAnswer": [1, 1, 2],
-        "sawText": True,
+        "noRef": True,
     }

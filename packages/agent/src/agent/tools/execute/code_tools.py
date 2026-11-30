@@ -10,16 +10,14 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .tool_data import DataRefused
-from .tool_data import hand_over
+from .tool_data import held_for_run
+from .tool_data import run_data
 
 logger = logging.getLogger(__name__)
 
 NOT_CALLABLE = frozenset({"execute"})
 
 MAX_ERROR_CHARS = 1_000
-
-_DATA_LINE = re.compile(r"Data for execute: (r\d+)\b")
 
 _PROPOSAL = re.compile(r"Proposal ([0-9a-f-]{36}): (.+?)\.?$", re.MULTILINE)
 
@@ -54,7 +52,6 @@ def _failed(message: str) -> dict[str, Any]:
 @dataclass
 class CodeTools:
     tools: dict[str, Any]
-    conversation_id: str
     calls: list[str] = field(default_factory=list)
     failures: int = 0
     proposals: list[RunProposal] = field(default_factory=list)
@@ -77,7 +74,8 @@ class CodeTools:
         if not isinstance(args, dict):
             return _failed("the arguments must be an object of the tool's fields")
         try:
-            output = await tool.ainvoke(args)
+            with held_for_run() as held:
+                output = await tool.ainvoke(args)
         except ValidationError as exc:
             return _failed(f"invalid arguments: {exc}")
         except Exception as exc:
@@ -85,7 +83,7 @@ class CodeTools:
             return _failed(f"the tool failed: {exc}")
         text = _text(output)
         self._note_proposals(name, text)
-        return {"ok": True, "value": {"text": text, "data": await self._data(text)}}
+        return {"ok": True, "value": {"text": text, "data": run_data(held)}}
 
     def _note_proposals(self, tool: str, text: str) -> None:
         known = {proposal.proposal_id for proposal in self.proposals}
@@ -93,16 +91,6 @@ class CodeTools:
             if proposal_id not in known:
                 known.add(proposal_id)
                 self.proposals.append(RunProposal(tool, proposal_id, summary.strip()))
-
-    async def _data(self, text: str) -> Any:
-        match = _DATA_LINE.search(text)
-        if match is None:
-            return None
-        try:
-            handed = await hand_over(self.conversation_id, [match.group(1)], ())
-        except DataRefused:
-            return None
-        return json.loads(handed[0].data) if handed else None
 
     def summary(self) -> str:
         counts = Counter(self.calls)

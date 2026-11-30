@@ -6,7 +6,10 @@ import logging
 import re
 from collections.abc import AsyncIterator
 from collections.abc import Container
+from collections.abc import Iterator
 from contextlib import asynccontextmanager
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -39,6 +42,8 @@ WORKSPACE_ABOUT: dict[str, str] = {
 _REFERENCE = re.compile(r"r[1-9][0-9]{0,6}")
 
 _locks: dict[str, tuple[asyncio.Lock, int]] = {}
+
+_held_for_run: ContextVar[list[ToolData] | None] = ContextVar("execute_held_for_run", default=None)
 
 
 def data_namespace(conversation_id: str) -> tuple[str, str, str]:
@@ -94,7 +99,7 @@ def file_name(tool: str, reference: str) -> str:
     return f"{tool}-{reference}.json"
 
 
-def _document(data: ToolData, reference: str) -> bytes:
+def _document(data: ToolData, reference: str | None) -> bytes:
     document = {
         "reference": reference,
         "tool": data.tool,
@@ -113,7 +118,25 @@ def _count(data: ToolData, size: int) -> str:
     return f"{rows}{_size(size)}"
 
 
+@contextmanager
+def held_for_run() -> Iterator[list[ToolData]]:
+    held: list[ToolData] = []
+    token = _held_for_run.set(held)
+    try:
+        yield held
+    finally:
+        _held_for_run.reset(token)
+
+
+def run_data(held: list[ToolData]) -> dict[str, Any] | None:
+    return json.loads(_document(held[-1], None)) if held else None
+
+
 async def keep_tool_data(data: ToolData) -> str:
+    held = _held_for_run.get()
+    if held is not None:
+        held.append(data)
+        return ""
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id or current_step_scope() != "chat":
         return ""
