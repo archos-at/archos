@@ -171,7 +171,8 @@ browser" and the `office-html-pdf` skill sends the agent to Typst.
 once a release is seven days old, the repository's cooldown for every ecosystem. Merge it within the
 week. When the Chrome release notes name a security fix rated High or Critical, bump the digest by
 hand the same day, after `task browser:test` passes. The build finds the new Chrome by itself; the
-`node` and `oven/bun` build stages come in the same weekly pull requests. Between Puppeteer releases,
+`node` build stage comes in the same weekly pull requests. The `oven/bun` stage moves by hand with
+setup-bun and every other Dockerfile in one change (`tests/test_bun_version_pin.py`). Between Puppeteer releases,
 check monthly that the pinned Chrome is no more than one stable release behind.
 
 **Off at once:** `kubectl -n grid annotate scaledobject browser-renderer autoscaling.keda.sh/paused-replicas="0"`;
