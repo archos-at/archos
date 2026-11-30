@@ -20,7 +20,7 @@
 FROM node:22-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=oven/bun:1.4.4-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 
 FROM base AS deps
 WORKDIR /app
