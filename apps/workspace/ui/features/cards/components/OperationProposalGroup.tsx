@@ -1,14 +1,16 @@
 'use client'
 
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useProposalTransport } from '../hooks/proposal-transport'
 
+export type ProposalReadiness = 'ready' | 'waiting' | 'decided'
+
 interface ProposalGroup {
-  report: (proposalId: string, ready: boolean) => void
+  report: (proposalId: string, readiness: ProposalReadiness) => void
   applied: number
 }
 
@@ -21,17 +23,18 @@ export function useProposalGroup(): ProposalGroup | null {
 export function OperationProposalGroup({ count, children }: { count: number; children: ReactNode }) {
   const t = useTranslations(chatCopy)
   const transport = useProposalTransport()
-  const ready = useRef(new Map<string, boolean>())
+  const [readiness, setReadiness] = useState<ReadonlyMap<string, ProposalReadiness>>(() => new Map())
   const [applied, setApplied] = useState(0)
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState(0)
-  const group = useMemo<ProposalGroup>(
-    () => ({ report: (proposalId, isReady) => ready.current.set(proposalId, isReady), applied }),
-    [applied]
-  )
+  const report = useCallback((proposalId: string, state: ProposalReadiness) => {
+    setReadiness((now) => (now.get(proposalId) === state ? now : new Map(now).set(proposalId, state)))
+  }, [])
+  const group = useMemo<ProposalGroup>(() => ({ report, applied }), [report, applied])
+  const ids = [...readiness].filter(([, state]) => state === 'ready').map(([id]) => id)
+  const waiting = [...readiness.values()].includes('waiting')
 
   const applyAll = async () => {
-    const ids = [...ready.current].filter(([, isReady]) => isReady).map(([id]) => id)
     if (busy || ids.length === 0 || !transport.applyMany) return
     setBusy(true)
     setRefused(0)
@@ -51,12 +54,17 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionLabel>{t('cards.operationProposal.group.title', { count })}</SectionLabel>
         {transport.applyMany && (
-          <Button size="sm" onClick={applyAll} disabled={busy} data-testid="operation-proposal-apply-all">
+          <Button size="sm" onClick={applyAll} disabled={busy || ids.length === 0} data-testid="operation-proposal-apply-all">
             {busy ? t('cards.operationProposal.group.applying') : t('cards.operationProposal.group.acceptAll')}
           </Button>
         )}
       </div>
       <p className="card-caption text-muted-foreground">{t('cards.operationProposal.group.note')}</p>
+      {ids.length === 0 && waiting && (
+        <p className="card-caption text-muted-foreground" data-testid="operation-proposal-group-waiting">
+          {t('cards.operationProposal.group.nothingReady')}
+        </p>
+      )}
       {refused > 0 && (
         <p role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-refused">
           {t('cards.operationProposal.group.refused', { count: refused })}

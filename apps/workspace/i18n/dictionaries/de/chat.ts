@@ -801,6 +801,7 @@ export const chat: typeof en.chat = {
         title: '{count, plural, one {# Aktion vorgeschlagen} other {# Aktionen vorgeschlagen}}',
         acceptAll: 'Alle übernehmen',
         applying: 'Wird übernommen …',
+        nothingReady: 'Noch nichts übernehmbar: lies zuerst die gekürzten Werte unten.',
         refused: '{count, plural, one {# Aktion konnte nicht übernommen werden; sie sagt, warum.} other {# Aktionen konnten nicht übernommen werden; jede sagt, warum.}}',
         note: 'Jede Aktion wird einzeln übernommen; eine Aktion mit gekürztem Wert wartet, bis du ihn gelesen hast.',
       },

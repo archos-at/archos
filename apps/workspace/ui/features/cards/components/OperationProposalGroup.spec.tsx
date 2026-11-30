@@ -77,6 +77,15 @@ describe('several operation proposals of one answer', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Apply' })).toHaveLength(1))
     expect(posts()).toEqual(['POST /api/proposals/apply-many'])
     expect(applied).toEqual([[SHORT, ALSO_SHORT]])
+    expect(screen.getByTestId('operation-proposal-group-waiting')).toHaveTextContent('Nothing can be applied yet')
+  })
+
+  it('says nothing can be applied yet while every proposal still has a shortened value to read', async () => {
+    serveAll({ [LONG]: proposal(LONG, { note: 'Fluchtweg '.repeat(60) }), [SHORT]: proposal(SHORT, { note: 'Treppe '.repeat(60) }) })
+    render(<AnswerCards cards={[card(LONG), card(SHORT)]} projectId="proj-1" messageId="msg-1" />)
+
+    expect(await screen.findByTestId('operation-proposal-group-waiting')).toHaveTextContent('Nothing can be applied yet')
+    expect(screen.getByTestId('operation-proposal-apply-all')).toBeDisabled()
   })
 
   it('groups only neighbouring operation proposals', () => {

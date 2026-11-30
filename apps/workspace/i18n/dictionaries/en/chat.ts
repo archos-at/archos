@@ -792,6 +792,7 @@ export const chat = {
         title: '{count, plural, one {# action proposed} other {# actions proposed}}',
         acceptAll: 'Apply all',
         applying: 'Applying …',
+        nothingReady: 'Nothing can be applied yet: read the shortened values below first.',
         refused: '{count, plural, one {# action could not be applied; it says why.} other {# actions could not be applied; each says why.}}',
         note: 'Each action is applied on its own; an action with a shortened value waits until you read it.',
       },

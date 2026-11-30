@@ -200,10 +200,10 @@ export function OperationReceipt({
   }
   const unread = rows.filter((row, index) => row.long && !read.has(rowKey(row, index))).length
   const group = useProposalGroup()
-  const readyToApply = proposal?.status === 'proposed' && unread === 0
+  const readiness = proposal?.status !== 'proposed' ? 'decided' : unread === 0 ? 'ready' : 'waiting'
   useEffect(() => {
-    group?.report(proposalId, readyToApply)
-  }, [group, proposalId, readyToApply])
+    group?.report(proposalId, readiness)
+  }, [group, proposalId, readiness])
   const refresh = useRef(server.refresh)
   refresh.current = server.refresh
   const applied = group?.applied ?? 0
