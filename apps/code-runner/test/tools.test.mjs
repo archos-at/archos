@@ -160,7 +160,13 @@ test("a caller that leaves a message unfinished and never closes holds its budge
     first.socket.write(unfinished);
     second.socket.write(unfinished);
     assert.equal((await rawUpgrade(held.url)).status, "503", "two unfinished messages hold the whole receive budget");
-    await new Promise((resolve) => setTimeout(resolve, 300 + 2_500));
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    assert.equal(
+      (await rawUpgrade(held.url)).status,
+      "503",
+      "after the timeout answer, the budget stays held while the callers leave the close unanswered",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
     const { body } = await held.runWithTools({ tools: ["ifc_query"], source: "export default () => 9" }, async () => ({ ok: true }));
     assert.equal(body.value, 9, "the budget comes back once the server has terminated both sockets");
   } finally {
