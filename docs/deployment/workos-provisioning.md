@@ -709,7 +709,9 @@ actually gets; prefer it over reading `flagEnabled` per flag.
 
 One WorkOS toggle, per organization or for all, effective at the reader's next
 sign-in (the claim rides the AuthKit JWT). No deploy. That is the point of
-enforcing.
+enforcing. The one exception is a renamed flag while the code still reads its old
+slug: until the release after 2026-W50 the four agent flags in the table above
+take two toggles, the new slug and the old one.
 
 There is no stack key to change alongside: the scheduling tasks of `bff-jobs` always run
 and the BFF skips a schedule whose organization lacks `skills`, so re-enabling
