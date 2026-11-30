@@ -107,6 +107,13 @@ repos:
         language: system
         types: [text]
 
+      - id: product-decisions
+        name: every question for the product owner is listed in the product decision log
+        entry: python3 scripts/check_product_decisions.py
+        language: system
+        pass_filenames: false
+        files: \.md$|^scripts/check_product_decisions\.py$
+
       - id: doc-paths
         name: paths in the concept index, the AGENTS.md guides and the docs exist, and every task they name
         entry: .venv/bin/python scripts/check_doc_paths.py
