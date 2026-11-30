@@ -1,0 +1,7 @@
+---
+# area: bim
+fixes:
+  - >
+    A model question answered in several calculations in a row no longer
+    stops with "nothing was run" when the first calculation queried many
+    elements: those queries no longer push the earlier model results out.

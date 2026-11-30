@@ -369,7 +369,7 @@ async def _execute(
         facts.sent(sent.files, timeout_s)
         stale = await changed_in_project(backend, [_to_drafts(path) for path in sent.files if path in sent.existing])
         progress = FileRunProgress.begin(code, sent.existing, sent.documents)
-        callable_here = CodeTools(tools, conversation_id)
+        callable_here = CodeTools(tools)
         try:
             result = await _run(runner_url, code, sent, timeout_s, callable_here)
         except RunnerUnavailable as exc:

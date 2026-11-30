@@ -8,14 +8,15 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 from pydantic import ValidationError
 
-from agent.tools.execute import code_tools
 from agent.tools.execute import run
 from agent.tools.execute import runner_client
+from agent.tools.execute import tool_data
 from agent.tools.execute.code_tools import CodeTools
 from agent.tools.execute.code_tools import callable_tools
 from agent.tools.execute.description import execute_description
 from agent.tools.execute.register import ExecuteConfig
-from agent.tools.execute.tool_data import HandedData
+from agent.tools.execute.tool_data import ToolData
+from agent.tools.execute.tool_data import keep_tool_data
 from agent.tools.execute.turn_scope import describe_for_turn
 from agent.tools.execute.turn_scope import in_turn_scope
 from agent.tools.execute.turn_scope import offer_to_code
@@ -38,23 +39,36 @@ def _tool(name: str, answer: Any) -> StructuredTool:
 
 
 class TestCodeTools:
-    async def test_a_call_returns_the_tool_text_and_the_data_it_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        async def hand_over(conversation_id: str, references: list[str], taken: Any) -> list[HandedData]:
-            assert (conversation_id, references) == (CONVERSATION, ["r7"])
-            body = json.dumps({"tool": "ifc_query", "result": {"rooms": 3}}).encode()
-            return [HandedData("r7", "Raumdaten", "/workspace/in/ifc_query-r7.json", body)]
+    async def test_a_call_hands_its_data_to_the_script_and_keeps_none_in_the_conversation(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        async def never_kept(conversation_id: str, data: ToolData) -> str:
+            raise AssertionError("a call from a run must not take one of the conversation's kept results")
 
-        monkeypatch.setattr(code_tools, "hand_over", hand_over)
-        text = '3 rooms.\nData for execute: r7 (3 rooms, 0.1 KB). execute(data=["r7"]) reads every row'
-        tools = CodeTools({"ifc_query": _tool("ifc_query", text)}, CONVERSATION)
+        monkeypatch.setattr(tool_data, "_keep", never_kept)
+
+        async def schedule(args: dict[str, Any]) -> str:
+            data = ToolData("ifc_query", "schedule", "Raumdaten", {"rooms": 3}, rows=3, provenance="declared")
+            return "3 rooms." + await keep_tool_data(data)
+
+        tools = CodeTools(
+            {
+                "ifc_query": StructuredTool.from_function(
+                    coroutine=lambda **kwargs: schedule(kwargs), name="ifc_query", description="q", args_schema=_Query
+                )
+            }
+        )
 
         answer = await tools.call("ifc_query", {"operation": "schedule"})
 
-        assert answer == {"ok": True, "value": {"text": text, "data": {"tool": "ifc_query", "result": {"rooms": 3}}}}
+        assert answer["value"]["text"] == "3 rooms."
+        assert answer["value"]["data"]["result"] == {"rooms": 3}
+        assert answer["value"]["data"]["rows"] == 3
+        assert answer["value"]["data"]["provenance"] == "declared"
         assert tools.calls == ["ifc_query"]
 
     async def test_a_tool_without_a_data_line_gives_null_data(self) -> None:
-        tools = CodeTools({"ifc_measure": _tool("ifc_measure", "2.41 m")}, CONVERSATION)
+        tools = CodeTools({"ifc_measure": _tool("ifc_measure", "2.41 m")})
         assert await tools.call("ifc_measure", {"operation": "measure"}) == {
             "ok": True,
             "value": {"text": "2.41 m", "data": None},
@@ -63,7 +77,6 @@ class TestCodeTools:
     async def test_refusals_come_back_as_errors_and_are_counted(self) -> None:
         tools = CodeTools(
             {"ifc_query": _tool("ifc_query", "x"), "broken": _tool("broken", RuntimeError("engine down"))},
-            CONVERSATION,
         )
 
         answers = [
@@ -89,7 +102,7 @@ class TestCodeTools:
             proposal = first if args["storey"] == "EG" else second
             return f"Proposed — the person decides. Nothing was changed. Proposal {proposal}: Confirm {args['storey']}."
 
-        tools = CodeTools({"workspace__call": _tool("workspace__call", propose)}, CONVERSATION)
+        tools = CodeTools({"workspace__call": _tool("workspace__call", propose)})
         for storey in ("EG", "OG", "EG"):
             await tools.call("workspace__call", {"operation": "bim-check-confirm", "storey": storey})
 
