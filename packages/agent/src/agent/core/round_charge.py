@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 
@@ -64,11 +65,12 @@ def _charge_tool_calls(
     ceiling: int,
     disabled: frozenset[str] = frozenset(),
     max_calls: int = 0,
+    out_of_scope: Mapping[str, str] | None = None,
 ) -> tuple[int, int, dict[str, Any] | None]:
     calls = getattr(response, "tool_calls", None) or []
     if not calls:
         return state.tool_iterations, state.retrieval_round, None
-    calls = _drop_withheld(calls, state, disabled, max_calls)
+    calls = _drop_withheld(calls, state, disabled, max_calls, out_of_scope)
     if not calls:
         return _charge_empty_round(state, ceiling)
     rounds = state.tool_iterations + 1

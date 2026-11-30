@@ -6,8 +6,8 @@ How a turn runs, and each rule in full: [`chat-agent.md`](../../../../../docs/ar
 
 - Build at boot: anything that reads a file, compiles a graph or builds an index goes in
   `register.py`, and a turn varies only through `TurnConfig`. `test_build_once.py`.
-- A switched-off data source stays bound and is refused at the `ToolNode`, so the tool
-  payload stays one prompt-cache shard per org.
+- Bind every tool, sorted by name, every turn; a switched-off source or an out-of-scope tool
+  is refused at the `ToolNode`, so the tool payload is byte-identical per org.
 - Leave the wire names (`research_agent`, `shallow_research`, `chat_researcher`, `researcher`, …)
   alone: they are stored per turn. [The list](../../../../../docs/architecture/chat-agent.md#the-names-that-stay).
 - Scope a scan of `state.messages` for this turn with `answer_pipeline.this_turn`.

@@ -132,7 +132,8 @@ async def test_two_skills_turns_build_one_agent_read_the_prompt_once_and_compile
     assert llm.bind_tools.call_count == 1 + 2
     bound_names = [[t.name for t in call.args[0]] for call in llm.bind_tools.call_args_list]
     assert bound_names[0] == ["web_search_tool"]
-    assert bound_names[1] == ["web_search_tool", "read_file"]
+    assert bound_names[1] == ["read_file", "web_search_tool"]
+    assert bound_names[2] == bound_names[1]
 
 
 @pytest.mark.asyncio

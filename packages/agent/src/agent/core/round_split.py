@@ -64,19 +64,25 @@ def _over_width(running: Sequence[Any], max_calls: int) -> list[Any]:
     return list(running[max_calls:])
 
 
+def _refusal(call: Any, disabled: frozenset[str], out_of_scope: Mapping[str, str]) -> str | None:
+    name = _call_name(call)
+    return out_of_scope.get(name) or disabled_source_notice(name, disabled, _call_args(call))
+
+
 def _withheld_calls(
     calls: Sequence[Any],
     state: ResearchAgentState,
     disabled: frozenset[str],
     max_calls: int = 0,
+    out_of_scope: Mapping[str, str] | None = None,
 ) -> tuple[list[Any], list[tuple[Any, str]], list[Any]]:
+    scope = out_of_scope or {}
     repeats = repeat_fetches(calls, state.executed_fetches)
     seen = {id(call) for call in repeats}
     refused = [
         (call, sentence)
         for call in calls
-        if id(call) not in seen
-        and (sentence := disabled_source_notice(_call_name(call), disabled, _call_args(call))) is not None
+        if id(call) not in seen and (sentence := _refusal(call, disabled, scope)) is not None
     ]
     seen |= {id(call) for call, _ in refused}
     over_width = _over_width([call for call in calls if id(call) not in seen], max_calls)
@@ -88,8 +94,9 @@ def _drop_withheld(
     state: ResearchAgentState,
     disabled: frozenset[str],
     max_calls: int = 0,
+    out_of_scope: Mapping[str, str] | None = None,
 ) -> list[Any]:
-    repeats, refused, over_width = _withheld_calls(calls, state, disabled, max_calls)
+    repeats, refused, over_width = _withheld_calls(calls, state, disabled, max_calls, out_of_scope)
     if repeats:
         emit_repeat_fetch(round_index=state.retrieval_round, withheld=len(repeats))
         logger.info(
@@ -101,7 +108,7 @@ def _drop_withheld(
     if refused:
         emit_refused_source(round_index=state.retrieval_round, withheld=len(refused))
         logger.info(
-            "Disabled source: %d call(s) answered with the refusal notice (round=%d)",
+            "Disabled source or out of scope: %d call(s) answered with the refusal notice (round=%d)",
             len(refused),
             state.retrieval_round,
         )
@@ -189,9 +196,14 @@ class _RoundSplit:
         ]
 
 
-def _split_round(state: ResearchAgentState, disabled: frozenset[str], max_calls: int = 0) -> _RoundSplit:
+def _split_round(
+    state: ResearchAgentState,
+    disabled: frozenset[str],
+    max_calls: int = 0,
+    out_of_scope: Mapping[str, str] | None = None,
+) -> _RoundSplit:
     calls = _last_tool_calls(state)
-    repeats, refused, over_width = _withheld_calls(calls, state, disabled, max_calls)
+    repeats, refused, over_width = _withheld_calls(calls, state, disabled, max_calls, out_of_scope)
     withheld = {id(call) for call in (*repeats, *(call for call, _ in refused), *over_width)}
     return _RoundSplit(
         ran=[call for call in calls if id(call) not in withheld],

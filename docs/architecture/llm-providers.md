@@ -211,8 +211,10 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   OpenRouter's `supported_parameters` has no token for it. The measurements
   are in the ADR; a new tool search starts from them rather than re-deriving
   them. Since ADR-0052 the agent binds its full tool set on every turn, greetings
-  included; scope (`turn_tools.tools_in_scope`) is what keeps the BIM schemas
-  off a turn without a project.
+  included, and since 2026-11-30 scope no longer narrows it: a tool the turn
+  cannot use (`ifc_*` without a project or model) stays bound and its call is
+  refused with the reason (`turn_tools.scope_refusals`), so every turn of an
+  org sends byte-identical tools.
 - `reasoning_effort` is a **native** `ChatOpenAI` field
   (`langchain_openai`'s `BaseChatOpenAI.reasoning_effort`), not something
   routed through `extra_body`: the runtime's `OpenAIModelConfig` allows extra YAML

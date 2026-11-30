@@ -115,7 +115,7 @@ async def test_research_turn_resolves_allows_and_folds_skill_tool():
 
         assert len(stub.built) == 1
         turn = stub.built[0].run.await_args.kwargs["turn"]
-        assert [getattr(t, "name", None) for t in turn.tools] == ["web_search_tool", "read_file"]
+        assert [getattr(t, "name", None) for t in turn.tools] == ["read_file", "web_search_tool"]
         assert state.skills_block == "## Skills"
         assert result.skills_activated == ["forecast-analysis"]
         await gen.aclose()
