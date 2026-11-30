@@ -136,7 +136,7 @@ answers as you, with your rights, and may file a document while it answers
 ([ADR-0124](../adr/0124-agents-consult-piloti-over-mcp-and-a2a.md)).
 
 - **Your organization switches it on.** Asking ARCHOS is a second switch,
-  `piloti-ask`, beside agent access. Each question is an ARCHOS answer like one
+  `agent-requests`, beside agent access. Each question is an ARCHOS answer like one
   you type, paid from your and your organization's AI budget. Without the
   switch the agent is told „Asking ARCHOS from another agent is not enabled for
   this organization“.
@@ -167,7 +167,7 @@ ARCHOS account and asks for the token for `https://<your ARCHOS address>/api/a2a
 (a token for `…/api/mcp` works too).
 A task is one question to ARCHOS; its `contextId` is the conversation, so a
 follow-up sends it back; the answer is an artifact, and so is each document
-ARCHOS filed. Agent access (`agent-mcp`) and `piloti-ask` must both be on.
+ARCHOS filed. Agent access (`agent-mcp`) and `agent-requests` must both be on.
 
 ## What stays with you
 
@@ -211,7 +211,7 @@ ARCHOS filed. Agent access (`agent-mcp`) and `piloti-ask` must both be on.
 | **403** „You are not a member of this organization“ | You are no longer a member of the organization the connection was made for | Check your membership. If you belong to another organization now, remove the connector and connect again, choosing that one |
 | **403** „The token is not bound to an organization“ | You signed in without choosing an organization | Connect again and choose the organization when asked |
 | **503** | The external sign-in is not set up on this installation | Tell whoever operates ARCHOS |
-| **403** „Asking ARCHOS from another agent is not enabled for this organization“ | Agent access is on, asking ARCHOS is not | Ask an administrator to switch on `piloti-ask` |
+| **403** „Asking ARCHOS from another agent is not enabled for this organization“ | Agent access is on, asking ARCHOS is not | Ask an administrator to switch on `agent-requests` |
 | An ask ends „rejected“ with „budget“ | Your, the project's or the organization's AI budget is spent | An administrator raises it under Organization → Usage & budgets |
 | An ask ends „rejected“: „ARCHOS is still answering in this conversation“ | The agent asked again in a conversation where ARCHOS had not finished | Wait for the first answer (`agent-ask-get`), then ask again, or ask in a new conversation by leaving out `conversationId`. An ask never interrupts a running answer |
 | A proposal arrives as text, not as a card | Your assistant does not render MCP Apps, or it showed the text first | Ask it to show the proposal with `proposal-get`, or decide it in ARCHOS |
