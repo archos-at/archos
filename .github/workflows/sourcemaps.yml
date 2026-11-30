@@ -50,12 +50,15 @@ jobs:
           POSTHOG_CLI_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
           POSTHOG_CLI_HOST: ${{ vars.POSTHOG_CLI_HOST || 'https://eu.posthog.com' }}
           RELEASE_VERSION: ${{ github.event.workflow_run.head_sha }}
-          POSTHOG_CLI_VERSION: "0.20.0"
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$POSTHOG_CLI_API_KEY" ] || [ -z "$POSTHOG_CLI_PROJECT_ID" ]; then
             echo "::notice::no PostHog key or project here; source maps not uploaded"
             exit 0
           fi
+          POSTHOG_CLI_VERSION="$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GITHUB_REPOSITORY/contents/apps/workspace/package.json?ref=$RELEASE_VERSION" \
+            | jq -er '.devDependencies["@posthog/cli"]')"
           npm install --prefix "$RUNNER_TEMP/posthog" --no-save --ignore-scripts "@posthog/cli@$POSTHOG_CLI_VERSION"
           "$RUNNER_TEMP/posthog/node_modules/.bin/posthog-cli" sourcemap upload \
             --directory sourcemaps --release-name workspace-ui --release-version "$RELEASE_VERSION"

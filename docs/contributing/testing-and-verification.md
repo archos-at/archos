@@ -584,7 +584,9 @@ Findings inside those upstream images that no digest bump can clear go in
 
 Dependabot ([`dependabot.yml`](../../.github/dependabot.yml)) opens the
 dependency fix PRs, every Monday at 06:00 Vienna time. Each ecosystem gets one
-PR for all its minor and patch bumps and one for its security fixes; a major
+PR for all its minor and patch bumps and one for its security fixes (the
+workspace UI splits the first into runtime and dev dependencies, so one red
+package holds back half the bumps, not all 60); a major
 is its own PR, the only kind that needs reading. Package families that only
 build at matching versions (`@aws-sdk/*`, `@opentelemetry/*`, `@pulumi/*`)
 take their majors together, and majors the
