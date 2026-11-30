@@ -1,0 +1,44 @@
+name: Setup workspace
+description: >-
+  Node, Bun, task and the workspace's node_modules. node_modules comes from the
+  Actions cache, keyed on everything that decides its contents, so a hit skips
+  the download of every package (204 s of 6 min in a test shard on 2026-11-30)
+  and bun install only checks it and runs the postinstall.
+
+inputs:
+  save-cache:
+    description: >-
+      "true" in one job per runner kind: it saves node_modules after a miss on a
+      push. Every job saving would archive 2 GB each for one entry, and a pull
+      request saving would spend ~550 MB of the 10 GB Actions budget per
+      lockfile bump.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .node-version
+    - uses: ./.github/actions/setup-bun
+    - uses: ./.github/actions/setup-task
+
+    - name: Restore node_modules
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: apps/workspace/node_modules
+        key: workspace-node-modules-${{ runner.os }}-${{ github.workspace }}-${{ hashFiles('.node-version', '.github/actions/setup-bun/action.yml', 'apps/workspace/bun.lock', 'apps/workspace/package.json', 'apps/workspace/patches/**') }}
+
+    - name: Install the workspace's packages
+      shell: bash
+      run: task workspace:install
+
+    - name: Save node_modules
+      if: inputs.save-cache == 'true' && github.event_name == 'push' && steps.restore.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: apps/workspace/node_modules
+        key: ${{ steps.restore.outputs.cache-primary-key }}

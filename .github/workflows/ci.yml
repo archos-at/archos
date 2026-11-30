@@ -523,12 +523,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup-workspace
         with:
-          node-version-file: .node-version
-      - uses: ./.github/actions/setup-bun
-      - uses: ./.github/actions/setup-task
-      - run: task workspace:install
+          save-cache: "true"
       - run: task workspace:cards:check
       - run: task workspace:lint -- --format=github
       - run: task workspace:types
@@ -553,12 +550,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - uses: ./.github/actions/setup-bun
-      - uses: ./.github/actions/setup-task
-      - run: task workspace:install
+      - uses: ./.github/actions/setup-workspace
       - name: All specs, shard ${{ matrix.shard }}/8
         if: github.event_name == 'push' || needs.changes.outputs.ui_mode == 'full'
         run: task workspace:test:shard SHARD=${{ matrix.shard }}/8 COVERAGE=false
@@ -786,12 +778,9 @@ jobs:
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup-workspace
         with:
-          node-version-file: .node-version
-      - uses: ./.github/actions/setup-bun
-      - uses: ./.github/actions/setup-task
-      - run: task workspace:install
+          save-cache: "true"
       - name: Start a Hatchet engine (hatchet-lite)
         id: engine
         run: bash ci/hatchet_engine.sh start

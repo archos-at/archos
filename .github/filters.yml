@@ -226,6 +226,7 @@ workspace:
   - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
+  - '.github/actions/setup-workspace/**'
   # `scripts/rls-test-db.sh` IS the tenant-isolation gate. Without
   # this line a change to it leaves `workspace` false, the gate job
   # is skipped, and `ci-ok` counts skipped as passed — so a broken
@@ -460,3 +461,4 @@ hatchet:
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
+  - '.github/actions/setup-workspace/**'
