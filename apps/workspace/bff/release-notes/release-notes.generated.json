@@ -24,6 +24,32 @@
   ],
   "releases": [
     {
+      "id": "2026-W49",
+      "kind": "week",
+      "version": null,
+      "date": "2026-11-30",
+      "dateEnd": "2026-12-06",
+      "summary": null,
+      "notes": [
+        {
+          "section": "improvements",
+          "area": "bim",
+          "text": {
+            "en": "Questions that walk through a model step by step, such as every window, its wall and the light it gets, or each storey in turn, are now worked through in one calculation instead of many single queries, so the answer comes faster and the check covers every element.",
+            "de": "Fragen, die ein Modell Schritt für Schritt durchgehen, etwa jedes Fenster, seine Wand und den Lichteinfall oder nacheinander jedes Geschoss, werden jetzt in einer Berechnung statt in vielen einzelnen Abfragen verarbeitet. Dadurch liegt die Antwort schneller vor und die Prüfung umfasst jedes Element."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "bim",
+          "text": {
+            "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
+            "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
+          }
+        }
+      ]
+    },
+    {
       "id": "2026-W48",
       "kind": "week",
       "version": null,

@@ -3980,6 +3980,10 @@
     "de": "Fragen zu bewilligungsfreien und anzeigepflichtigen Bauvorhaben in Salzburg werden aus dem Baupolizeigesetz beantwortet, und die Tiroler Bauordnung wird nach Paragraphen gelesen."
   },
   {
+    "en": "Questions that walk through a model step by step, such as every window, its wall and the light it gets, or each storey in turn, are now worked through in one calculation instead of many single queries, so the answer comes faster and the check covers every element.",
+    "de": "Fragen, die ein Modell Schritt für Schritt durchgehen, etwa jedes Fenster, seine Wand und den Lichteinfall oder nacheinander jedes Geschoss, werden jetzt in einer Berechnung statt in vielen einzelnen Abfragen verarbeitet. Dadurch liegt die Antwort schneller vor und die Prüfung umfasst jedes Element."
+  },
+  {
     "en": "Quotes from a passage Piloti opened directly now stay in the answer. Before, a check rejected them and left the answer without evidence.",
     "de": "Zitate aus einer Stelle, die Piloti direkt geöffnet hat, bleiben jetzt in der Antwort. Bisher hat eine Prüfung sie verworfen, sodass die Antwort ohne Beleg blieb."
   },
@@ -5874,6 +5878,10 @@
   {
     "en": "When an answer numbers its sources without listing them, each number now points to the passage this answer read that says what the sentence says, and the source list is added for you, instead of an unrelated source from earlier in the conversation.",
     "de": "Wenn eine Antwort ihre Quellen nummeriert, ohne sie aufzulisten, verweist nun jede Nummer auf die gelesene Passage, die die jeweilige Aussage belegt, und die Quellenliste wird automatisch ergänzt – statt auf eine unpassende Quelle aus dem früheren Gespräch."
+  },
+  {
+    "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
+    "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
   },
   {
     "en": "When an answer rests on one place in a document, Piloti now opens it beside the chat once the answer is there, at that page with the passage or area marked, and a row under the answer undoes it in one click. It opens only what you may see yourself and never while you are typing, and a switch under the answer or on your profile page turns it off.",
