@@ -77,7 +77,7 @@ describe('several operation proposals of one answer', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Apply' })).toHaveLength(1))
     expect(posts()).toEqual(['POST /api/proposals/apply-many'])
     expect(applied).toEqual([[SHORT, ALSO_SHORT]])
-    expect(screen.getByTestId('operation-proposal-group-waiting')).toHaveTextContent('Nothing can be applied yet')
+    expect(await screen.findByTestId('operation-proposal-group-waiting')).toHaveTextContent('Nothing can be applied yet')
   })
 
   it('says nothing can be applied yet while every proposal still has a shortened value to read', async () => {
