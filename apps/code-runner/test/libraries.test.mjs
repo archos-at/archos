@@ -256,6 +256,18 @@ const CASES = {
     return result;
   },
 
+  async "agent-tools"() {
+    const result = await ok({
+      source: `import tools, { callTool } from "agent-tools";
+        export default async () => ({
+          shape: [typeof callTool, typeof tools.ifc_query],
+          refused: await tools.ifc_query({}).then(() => "called", (error) => error.message),
+        });`,
+    });
+    assert.deepEqual(result.value.shape, ["function", "function"]);
+    assert.match(result.value.refused, /can call no tools/, "test/tools.test.mjs drives a run with tools");
+    return result;
+  },
   async "house-style"() {
     const result = await ok({
       source: `import PptxGenJS from "pptxgenjs";

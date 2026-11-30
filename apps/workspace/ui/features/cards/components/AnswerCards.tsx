@@ -4,6 +4,7 @@ import { cardKey } from '../card-decision'
 import { ProjectProfilePatchCard } from './ProjectProfilePatchCard'
 import { MemoryProposalCard } from './MemoryProposalCard'
 import { OperationReceipt } from './ProposalReceipts'
+import { OperationProposalGroup } from './OperationProposalGroup'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
 import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
 import { FileOperationProposalCard } from './FileOperationProposalCard'
@@ -524,22 +525,46 @@ export const AnswerCards: FC<AnswerCardsProps> = ({
     return null
   }
 
+  const item = (index: number) => {
+    const card = cards[index]
+    if (!card) return null
+    return (
+      <AnswerCardItem
+        key={cardKey(card, index)}
+        card={card}
+        index={index}
+        projectId={projectId}
+        messageId={messageId}
+        decisionsMustPersist={decisionsMustPersist}
+      />
+    )
+  }
+
   return (
     <div className="flex w-full flex-col gap-3">
-      {positions.map((index) => {
-        const card = cards[index]
-        if (!card) return null
-        return (
-          <AnswerCardItem
-            key={cardKey(card, index)}
-            card={card}
-            index={index}
-            projectId={projectId}
-            messageId={messageId}
-            decisionsMustPersist={decisionsMustPersist}
-          />
+      {groupProposals(cards, positions).map((group) =>
+        group.length > 1 ? (
+          <OperationProposalGroup key={`proposals:${group.join(',')}`} count={group.length}>
+            {group.map(item)}
+          </OperationProposalGroup>
+        ) : (
+          item(group[0])
         )
-      })}
+      )}
     </div>
   )
+}
+
+function isGroupedProposal(card: AnswerCard | undefined): boolean {
+  return card?.type === 'operation_proposal' && !isCalibrationProposal(card.operation)
+}
+
+export function groupProposals(cards: readonly (AnswerCard | undefined)[], positions: readonly number[]): number[][] {
+  const groups: number[][] = []
+  for (const index of positions) {
+    const last = groups.at(-1)
+    if (last && isGroupedProposal(cards[index]) && isGroupedProposal(cards[last[last.length - 1]])) last.push(index)
+    else groups.push([index])
+  }
+  return groups
 }

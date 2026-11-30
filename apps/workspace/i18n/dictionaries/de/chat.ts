@@ -797,6 +797,11 @@ export const chat: typeof en.chat = {
       showAll: 'Ganz anzeigen ({length} Zeichen)',
       showLess: 'Weniger anzeigen',
       readAllFirst: '{count, plural, one {Lies den gekürzten Wert ganz, bevor du übernimmst.} other {Lies die # gekürzten Werte ganz, bevor du übernimmst.}}',
+      group: {
+        title: '{count, plural, one {# Aktion vorgeschlagen} other {# Aktionen vorgeschlagen}}',
+        acceptAll: 'Alle übernehmen',
+        note: 'Jede Aktion wird einzeln übernommen; eine Aktion mit gekürztem Wert wartet, bis du ihn gelesen hast.',
+      },
       targetsLabel: 'Betrifft',
       target: {
         project: 'Projekt {name}',

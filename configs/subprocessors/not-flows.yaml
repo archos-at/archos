@@ -319,6 +319,7 @@ packages:
     - 'py:pyjwt'
     - 'py:redis'
     - 'py:sqlalchemy'
+    - 'py:websockets'
   'DNS lookups of a mail sender''s domain (DKIM, DMARC, SPF) through the cluster''s resolver; no message content':
     - 'js:mailauth'
   'the agent runtime and its frameworks: network only through the models and exporters the rows above name':

@@ -328,6 +328,10 @@ functions:
   execute:
     _type: execute
     runner_url: ${CODE_RUNNER_URL:-}
+    tools:
+      - ifc_query
+      - ifc_measure
+      - workspace
 
   create_task:
     _type: create_task

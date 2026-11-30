@@ -10,7 +10,8 @@
     "test": "node build/build.mjs && node --test --test-concurrency=1 'test/*.test.mjs'"
   },
   "dependencies": {
-    "workerd": "1.20261112.1"
+    "workerd": "1.20261112.1",
+    "ws": "8.18.3"
   },
   "devDependencies": {
     "@cloudflare/computer": "0.11.2",

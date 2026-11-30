@@ -114,6 +114,14 @@
       "version": "1.0.0",
       "license": "first-party",
       "purpose": "The office's house style for every file the agent makes: colours from the brand tokens (packages/brand), a PowerPoint master, CSS for HTML to PDF, a Typst preamble, Word and Excel styles, a Vega-Lite config, German number and date formats."
+    },
+    {
+      "name": "agent-tools",
+      "local": true,
+      "entry": "src/tools/client.js",
+      "version": "1.0.0",
+      "license": "first-party",
+      "purpose": "Call the agent's tools from a run: `import tools from \"agent-tools\"; await tools.ifc_query({...})` returns { text, data }. Only the tools the agent started the run with, at most 50 calls per run."
     }
   ],
   "typst": {

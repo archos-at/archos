@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
+from collections.abc import Awaitable
+from collections.abc import Callable
+from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
@@ -18,6 +22,12 @@ WORKSPACE = "/workspace/"
 BUSY_RETRIES = 3
 
 BUSY_BACKOFF_S = 0.5
+
+SOCKET_MAX_BYTES = 128 * 1024 * 1024
+
+SOCKET_OPEN_TIMEOUT_S = 10
+
+ToolCaller = Callable[[str, Any], Awaitable[dict[str, Any]]]
 
 
 @dataclass(frozen=True)
@@ -65,10 +75,13 @@ def _result(body: dict[str, Any]) -> RunResult:
     )
 
 
+def _refused(detail: object) -> RunResult:
+    return RunResult(status="error", stderr=f"The runner refused the run: {detail or 'bad request'}")
+
+
 def _refusal(response: httpx.Response) -> RunResult:
     is_json = response.headers.get("content-type", "").startswith("application/json")
-    detail = response.json().get("error") if is_json else ""
-    return RunResult(status="error", stderr=f"The runner refused the run: {detail or 'bad request'}")
+    return _refused(response.json().get("error") if is_json else "")
 
 
 async def _post(client: httpx.AsyncClient, url: str, payload: dict[str, Any]) -> httpx.Response:
@@ -97,10 +110,116 @@ async def _post_until_free(client: httpx.AsyncClient, url: str, payload: dict[st
     return response
 
 
+def _socket_url(runner_url: str) -> str:
+    base = runner_url.rstrip("/")
+    scheme, _, rest = base.partition("://")
+    return f"{'wss' if scheme == 'https' else 'ws'}://{rest}{RUN_PATH}"
+
+
+async def _send_quietly(ws: Any, sending: asyncio.Lock, body: str) -> None:
+    from websockets.exceptions import ConnectionClosed
+
+    try:
+        async with sending:
+            await ws.send(body)
+    except ConnectionClosed:
+        return
+
+
+async def _answer_call(ws: Any, sending: asyncio.Lock, message: dict[str, Any], on_tool_call: ToolCaller) -> None:
+    reply = await on_tool_call(str(message.get("name") or ""), message.get("args"))
+    body = json.dumps({"type": "tool_result", "id": message.get("id"), **reply}, ensure_ascii=False, default=str)
+    await _send_quietly(ws, sending, body)
+
+
+async def _read_until_result(ws: Any, on_tool_call: ToolCaller, calls: set[asyncio.Task[None]]) -> tuple[int, dict]:
+    sending = asyncio.Lock()
+    async for raw in ws:
+        message = json.loads(raw)
+        if message.get("type") == "result":
+            return int(message.get("status") or 500), dict(message.get("body") or {})
+        if message.get("type") == "tool_call":
+            task = asyncio.create_task(_answer_call(ws, sending, message, on_tool_call))
+            calls.add(task)
+            task.add_done_callback(calls.discard)
+    raise RunnerUnavailable("the code runner closed the run without a result", "http_error")
+
+
+async def _socket_exchange(url: str, payload: dict[str, Any], on_tool_call: ToolCaller) -> tuple[int, dict[str, Any]]:
+    from websockets.asyncio.client import connect
+
+    async with connect(url, max_size=SOCKET_MAX_BYTES, open_timeout=SOCKET_OPEN_TIMEOUT_S, ping_interval=None) as ws:
+        await ws.send(json.dumps({"type": "run", **payload}))
+        return await _read_cancelling_calls(ws, on_tool_call)
+
+
+async def _read_cancelling_calls(ws: Any, on_tool_call: ToolCaller) -> tuple[int, dict[str, Any]]:
+    calls: set[asyncio.Task[None]] = set()
+    try:
+        return await _read_until_result(ws, on_tool_call, calls)
+    finally:
+        _cancel(calls)
+
+
+def _cancel(calls: set[asyncio.Task[None]]) -> None:
+    for task in list(calls):
+        task.cancel()
+
+
+async def _socket_run(url: str, payload: dict[str, Any], on_tool_call: ToolCaller) -> tuple[int, dict[str, Any]]:
+    from websockets.exceptions import InvalidStatus
+    from websockets.exceptions import WebSocketException
+
+    try:
+        return await _socket_exchange(url, payload, on_tool_call)
+    except InvalidStatus as exc:
+        return exc.response.status_code, {"error": "busy"} if exc.response.status_code == 503 else {}
+    except (OSError, WebSocketException, TimeoutError, json.JSONDecodeError) as exc:
+        raise RunnerUnavailable("the code runner could not be reached", "unreachable") from exc
+
+
+async def _socket_run_until_free(url: str, body: dict[str, Any], on_tool_call: ToolCaller) -> tuple[int, dict]:
+    status, answer = await _socket_run(url, body, on_tool_call)
+    for attempt in range(BUSY_RETRIES):
+        if status != 503:
+            return status, answer
+        await asyncio.sleep(BUSY_BACKOFF_S * (attempt + 1))
+        status, answer = await _socket_run(url, body, on_tool_call)
+    return status, answer
+
+
+async def _run_with_tools(
+    runner_url: str, payload: dict[str, Any], tools: Sequence[str], on_tool_call: ToolCaller, timeout_s: float
+) -> RunResult:
+    body = {**payload, "tools": list(tools)}
+    async with asyncio.timeout(timeout_s):
+        status, answer = await _socket_run_until_free(_socket_url(runner_url), body, on_tool_call)
+    if status == 503:
+        raise RunnerUnavailable("the code runner is busy", "busy")
+    if status == 400:
+        return _refused(answer.get("error"))
+    if status != 200:
+        logger.warning("Code runner answered %s", status)
+        raise RunnerUnavailable(f"the code runner answered {status}", "http_error")
+    return _result(answer)
+
+
 async def run_code(
-    runner_url: str, source: str, *, language: str, files: dict[str, bytes], timeout_ms: int
+    runner_url: str,
+    source: str,
+    *,
+    language: str,
+    files: dict[str, bytes],
+    timeout_ms: int,
+    tools: Sequence[str] = (),
+    on_tool_call: ToolCaller | None = None,
 ) -> RunResult:
     payload = _payload(source, language, files, timeout_ms)
+    if tools and on_tool_call is not None:
+        try:
+            return await _run_with_tools(runner_url, payload, tools, on_tool_call, timeout_ms / 1000 + 30)
+        except TimeoutError as exc:
+            raise RunnerUnavailable("the code runner did not answer in time", "unreachable") from exc
     async with httpx.AsyncClient(timeout=timeout_ms / 1000 + 30) as client:
         response = await _post_until_free(client, f"{runner_url.rstrip('/')}{RUN_PATH}", payload)
     if response.status_code == 503:

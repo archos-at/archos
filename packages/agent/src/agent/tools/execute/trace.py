@@ -48,6 +48,9 @@ class RunFacts:
     stderr: str = ""
     kept: list[KeptFile] = field(default_factory=list)
     files_refused: int = 0
+    tool_calls: list[str] = field(default_factory=list)
+    tool_failures: int = 0
+    tool_proposals: int = 0
 
     @classmethod
     def of(cls, code: str, documents: list[str] | None, data: list[str] | None = None) -> RunFacts:
@@ -66,6 +69,9 @@ class RunFacts:
 
     def ran(self, status: str, duration_ms: int, stderr: str) -> None:
         self.status, self.runner_ms, self.stderr = status, duration_ms, stderr
+
+    def called(self, calls: list[str], failures: int, proposals: int = 0) -> None:
+        self.tool_calls, self.tool_failures, self.tool_proposals = list(calls), failures, proposals
 
     @property
     def files_new(self) -> int:
@@ -109,6 +115,11 @@ def span_output(facts: RunFacts, ended_at: float) -> dict[str, Any]:
         "file_types": sorted({file_type(kept.path) for kept in facts.kept}),
         "files_refused": facts.files_refused,
     }
+    if facts.tool_calls:
+        output["tool_calls"] = len(facts.tool_calls)
+        output["tools_called"] = sorted(set(facts.tool_calls))
+        output["tool_failures"] = facts.tool_failures
+        output["tool_proposals"] = facts.tool_proposals
     if facts.reason:
         output["reason"] = facts.reason
     if facts.status in ("error", "timeout"):
