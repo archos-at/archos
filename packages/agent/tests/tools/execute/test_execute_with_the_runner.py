@@ -406,10 +406,11 @@ export default async function () {
   const overview = await tools.ifc_query({ operation: "schedule" });
   const storeys = overview.data.result.schedule.storeys.map((storey) => storey.storeyName);
   const again = await Promise.all(storeys.map(() => tools.ifc_query({ operation: "schedule" })));
-  const small = again[0].data.result.schedule.storeys
+  const small = overview.data.result.schedule.storeys
     .flatMap((storey) => storey.rooms.map((room) => ({ storey: storey.storeyName, room })))
     .filter(({ room }) => room.netFloorArea < 10).length;
-  return { storeys, calls: 1 + again.length, small, sawText: overview.text.includes("Data for execute") };
+  const perAnswer = again.map((answer) => answer.data.result.schedule.storeys.length).sort();
+  return { storeys, calls: 1 + again.length, small, perAnswer, sawText: overview.text.includes("Data for execute") };
 }
 """
 
@@ -422,7 +423,14 @@ async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
     result = _three_hundred_rooms()
     monkeypatch.setattr(ifc_query, "get_organization_id_from_context", lambda: "org_e2e")
     monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
-    monkeypatch.setattr(ifc_query, "run_bim_query", lambda **_: result)
+    answered = iter(range(4))
+
+    def run_bim_query(**_: Any) -> dict[str, Any]:
+        keep = 3 - next(answered)
+        schedule = {**result["schedule"], "storeys": result["schedule"]["storeys"][: max(keep, 1)]}
+        return {**result, "schedule": schedule}
+
+    monkeypatch.setattr(ifc_query, "run_bim_query", run_bim_query)
 
     async def query(**kwargs: Any) -> str:
         return await ifc_query._query(ifc_query.IfcQueryInput(**kwargs), 25)
@@ -437,4 +445,10 @@ async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
     assert "tools called: 4 (ifc_query ×4)" in report
     value = json.loads(report.split("value: ", 1)[1].splitlines()[0])
     small = sum(1 for storey in result["schedule"]["storeys"] for room in storey["rooms"] if room["netFloorArea"] < 10)
-    assert value == {"storeys": ["EG", "OG1", "OG2"], "calls": 4, "small": small, "sawText": True}
+    assert value == {
+        "storeys": ["EG", "OG1", "OG2"],
+        "calls": 4,
+        "small": small,
+        "perAnswer": [1, 1, 2],
+        "sawText": True,
+    }

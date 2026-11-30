@@ -20,6 +20,7 @@ const DEFAULT_SLOT_MEMORY_MIB = 768;
 const RECYCLE_ABOVE_MIB = 128;
 const MEMORY_POLL_MS = 25;
 const MAX_TOOL_ARGS_BYTES = 1 * MiB;
+const CLOSE_GRACE_MS = 2_000;
 const MAX_TOOL_RESULT_BYTES = 16 * MiB;
 
 function log(entry) {
@@ -301,6 +302,7 @@ export async function startServer({
     if (ws.readyState !== ws.OPEN) return;
     const payload = Buffer.isBuffer(body) ? body.toString("utf8") : JSON.stringify(body);
     ws.send(`{"type":"result","status":${status},"body":${payload}}`, () => ws.close(1000));
+    setTimeout(() => ws.terminate(), CLOSE_GRACE_MS).unref();
   }
 
   async function handleSocketRun(ws) {
@@ -338,8 +340,6 @@ export async function startServer({
     } catch (error) {
       if (!(error instanceof RequestRefused)) throw error;
       finishSocket(ws, error.status, { error: error.message });
-    } finally {
-      budget.release(MAX_BODY_BYTES);
     }
   }
 
@@ -369,6 +369,7 @@ export async function startServer({
     });
     runSockets.handleUpgrade(req, socket, head, (ws) => {
       accepted = true;
+      ws.once("close", () => budget.release(MAX_BODY_BYTES));
       ws.on("error", () => ws.terminate());
       handleSocketRun(ws).catch((error) => {
         console.error(JSON.stringify({ message: "run failed", error: String(error) }));
