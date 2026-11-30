@@ -175,7 +175,7 @@ Smaller decisions in `ci.yml`, each with the measurement behind it:
   Its uv cache is off: it misses exactly when the venv does, and restoring it
   cost ~11 s in every Python job.
 - `setup-workspace` caches the workspace's `node_modules` (2 GB, ~550 MB
-  packed). On a cluster runner `bun install` downloaded all 1,321 packages in
+  packed) on self-hosted runners only; GitHub's install in ~8 s. On a cluster runner `bun install` downloaded all 1,321 packages in
   204 s of a 6-minute test shard (2026-11-30); on a hit it checks the tree and
   runs the postinstall in under a second. Only a push saves it, so pull requests
   read develop's entry and a Dependabot bump cannot crowd the 10 GB budget.

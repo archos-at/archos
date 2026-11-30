@@ -779,8 +779,6 @@ jobs:
         with:
           python-version: "3.14"
       - uses: ./.github/actions/setup-workspace
-        with:
-          save-cache: "true"
       - name: Start a Hatchet engine (hatchet-lite)
         id: engine
         run: bash ci/hatchet_engine.sh start
