@@ -563,6 +563,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
+      - name: Restore the compiled modules
+        id: modules
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/workspace/node_modules/.vitest-cache
+          key: vitest-modules-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock') }}-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: vitest-modules-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock') }}-${{ matrix.shard }}-
       - name: All specs, shard ${{ matrix.shard }}/8
         if: github.event_name == 'push' || needs.changes.outputs.ui_mode == 'full'
         run: task workspace:test:shard SHARD=${{ matrix.shard }}/8 COVERAGE=false
@@ -572,6 +579,13 @@ jobs:
           SHARD: ${{ matrix.shard }}/8
           FILES_JSON: ${{ needs.changes.outputs.ui_files }}
         run: task workspace:test:related SHARD="$SHARD" FILES="$(jq -r 'join(" ")' <<<"$FILES_JSON")"
+      - name: Save the compiled modules
+        if: github.event_name == 'push' && success()
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/workspace/node_modules/.vitest-cache
+          key: ${{ steps.modules.outputs.cache-primary-key }}
 
   site:
     name: Website (Astro check, tests, build, a11y)

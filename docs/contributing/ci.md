@@ -180,6 +180,13 @@ Smaller decisions in `ci.yml`, each with the measurement behind it:
   204 s of a 6-minute test shard (2026-11-30); on a hit it checks the tree and
   runs the postinstall in under a second. Only a push saves it, so pull requests
   read develop's entry and a Dependabot bump cannot crowd the 10 GB budget.
+- Each UI test shard restores Vitest's compiled modules (`node_modules/.vitest-cache`,
+  ~34 MB packed for the whole suite) from the last push's run of the same shard,
+  keyed on the lockfile, and a push saves them. Warm, a sixteenth of the suite took
+  40 s against 67 s cold, the transform share falling from 23 % to 7 % (2026-11-30).
+  Running the specs without isolation was measured too and not adopted: 294 of
+  2,468 spec files fail, 200 of them because a `vi.mock` only applies to a module
+  its file loads first.
 - The weekly link sweep (`docs-links.yml`) runs markdown-link-check directly with
   its own config, because a hook's `args` cannot be overridden per run; the gate's
   hook ignores `^https?://` and checks relative links only. Its version follows
