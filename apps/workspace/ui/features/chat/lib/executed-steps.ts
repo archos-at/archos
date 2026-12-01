@@ -57,8 +57,7 @@ const TOOL_LABEL_KEYS: Record<string, string> = {
   assign_document: 'fileProposal',
   set_doc_class: 'fileProposal',
   call: 'workspace',
-  write_todos: 'plan',
-  task: 'deepResearch',
+  deep_research: 'deepResearch',
 }
 
 export const stepNameLabel = (tool: string, t: (key: string) => string): string | null => {
@@ -88,13 +87,16 @@ const ESTATE_LABEL_KEYS: Record<string, string> = {
   grep: 'documents',
 }
 
-const OFF_ESTATE: ReadonlySet<string> = new Set(['drafts', 'skills'])
+const OWN_FILE_LABEL_KEYS: Readonly<Record<string, string | undefined>> = {
+  drafts: 'draft',
+  skills: undefined,
+  results: 'results',
+  history: 'history',
+}
 
 const toolLabelKey = (tool: string, mount: unknown): string | undefined => {
   if (typeof mount === 'string' && ESTATE_LABEL_KEYS[tool]) {
-    if (mount === 'skills') return undefined
-    if (mount === 'results') return 'results'
-    return OFF_ESTATE.has(mount) ? 'draft' : ESTATE_LABEL_KEYS[tool]
+    return mount in OWN_FILE_LABEL_KEYS ? OWN_FILE_LABEL_KEYS[mount] : ESTATE_LABEL_KEYS[tool]
   }
   return TOOL_LABEL_KEYS[tool]
 }

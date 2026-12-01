@@ -68,7 +68,6 @@ const KNOWN_NAMES: Readonly<Record<string, string>> = {
   'writer-agent': 'writer',
   'source-router-agent': 'sourceRouter',
   'general-purpose': 'generalPurpose',
-  'deep-research': 'deepResearch',
 }
 
 type Translate = ReturnType<typeof useTranslations>
