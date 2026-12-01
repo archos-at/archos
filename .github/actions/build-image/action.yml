@@ -37,7 +37,7 @@ inputs:
     description: >-
       "true" (the frontend, on a push) also exports the Dockerfile's
       `sourcemaps` stage, the PostHog source maps the build injected chunk ids
-      into, as the artifact `sourcemaps-frontend` for the Source maps workflow
+      into, as one tar in the artifact `sourcemaps-frontend` for the Source maps workflow
       to upload after CI. The build itself never uploads and needs no key.
     required: false
     default: "false"
@@ -108,6 +108,6 @@ runs:
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: sourcemaps-frontend
-        path: ${{ runner.temp }}/sourcemaps
+        path: ${{ runner.temp }}/sourcemaps/sourcemaps.tar
         retention-days: 3
         if-no-files-found: error
