@@ -29,13 +29,13 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
-  'GET /api/feedback/reports/[reportId]/screenshots/[index]': {
+  'POST /api/feedback/images': {
     category: 'other',
-    reason: 'the image bytes an <img> in „Mein Feedback“ loads; feedback-thread-get names each screenshot by its URL, and an agent reads no pixels through the API',
+    reason: 'the image bytes the feedback editor uploads on paste or drop; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
   },
-  'GET /api/platform/feedback/[reportId]/screenshots/[index]': {
+  'GET /api/feedback/images/[mediaId]': {
     category: 'other',
-    reason: 'the image bytes an <img> on Platform → Feedback loads; the platform report view names each screenshot by its URL, and an agent reads no pixels through the API',
+    reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
   },
   'POST /api/proposals/apply-many': {
     category: 'other',

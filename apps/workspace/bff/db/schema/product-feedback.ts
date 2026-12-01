@@ -7,18 +7,6 @@ export type ProductFeedbackKind = (typeof PRODUCT_FEEDBACK_KINDS)[number]
 export const PRODUCT_FEEDBACK_MESSAGE_MAX = 5000
 export const PRODUCT_FEEDBACK_PAGE_MAX = 500
 
-export const PRODUCT_FEEDBACK_SCREENSHOTS_MAX = 3
-export const PRODUCT_FEEDBACK_SCREENSHOT_BYTES_MAX = 5_000_000
-export const PRODUCT_FEEDBACK_SCREENSHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
-export type ProductFeedbackScreenshotType = (typeof PRODUCT_FEEDBACK_SCREENSHOT_TYPES)[number]
-
-export interface ProductFeedbackScreenshot {
-  bucket: string
-  key: string
-  contentType: ProductFeedbackScreenshotType
-  bytes: number
-}
-
 export interface ProductFeedbackContext {
   userAgent?: string
   viewport?: string
@@ -40,7 +28,6 @@ export const productFeedback = pgTable(
     pagePath: text('page_path'),
     context: jsonb('context').$type<ProductFeedbackContext>().notNull().default({}),
     allowContact: boolean('allow_contact').notNull().default(true),
-    screenshots: jsonb('screenshots').$type<ProductFeedbackScreenshot[]>().notNull().default([]),
     posthogTicketId: text('posthog_ticket_id'),
     posthogWidgetSessionId: text('posthog_widget_session_id'),
     reporterSeenAt: timestamp('reporter_seen_at', { withTimezone: true }),

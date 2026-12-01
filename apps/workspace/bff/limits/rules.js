@@ -332,6 +332,16 @@ const FEEDBACK_REPORT_LIMIT = { name: 'feedback-report', limit: 10, windowMs: 60
 const FEEDBACK_REPLY_LIMIT = { name: 'feedback-reply', limit: 60, windowMs: 60 * 60 * 1000 }
 
 /**
+ * An image a member puts into feedback, uploaded to PostHog's media store.
+ *
+ * Each upload is a file in the platform's PostHog project that nothing deletes,
+ * so this rule bounds what one member can leave there. Ten images a report and
+ * a few reports an hour stay well inside it.
+ * @type {LimitRule}
+ */
+const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 * 60 * 1000 }
+
+/**
  * Dictating into the chat composer.
  *
  * Every call is a paid transcription the member is never billed for and no
@@ -458,6 +468,7 @@ module.exports = {
   DICTATION_LIMIT,
   FEEDBACK_REPORT_LIMIT,
   FEEDBACK_REPLY_LIMIT,
+  FEEDBACK_IMAGE_LIMIT,
   POSTHOG_SUPPORT_POKE_LIMIT,
   POSTHOG_SUPPORT_POKE_TICKET_LIMIT,
   BIM_QUERY_LIMIT,

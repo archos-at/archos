@@ -18,7 +18,6 @@ import {
 } from '@/lib/posthog-support/types'
 import { getProductFeedback, getProductFeedbackByTicketIds, type ProductFeedbackRow } from './repository'
 import { toReportView, withOrganizationNames } from './report-views'
-import { screenshotResponse } from './screenshots'
 import { supportConfig } from './support-config'
 import { oneTicketView } from './ticket-views'
 import type { ProductFeedbackReportView } from './types'
@@ -43,17 +42,6 @@ export async function getProductFeedbackForPlatform(
   const config = supportConfig()
   const [[named], ticket] = await Promise.all([withOrganizationNames([row]), ticketFor(row, config)])
   return toReportView(named ?? row, config ? await oneTicketView(config, ticket, session) : null, config)
-}
-
-export async function getProductFeedbackScreenshotForPlatform(
-  session: UserSession | null,
-  id: string,
-  index: number
-): Promise<Response> {
-  await requirePlatformPermission(session, PLATFORM_PERMISSIONS.settingsView)
-  const row = await withPlatformAccess('product feedback: one screenshot', () => getProductFeedback(id))
-  if (!row) throw new NotFoundError('Unknown feedback report.')
-  return screenshotResponse(row, index)
 }
 
 export async function triageProductFeedback(

@@ -7,18 +7,20 @@ entity_country: US
 processing_countries: [DE]
 transfer: eu_storage_us_access
 contract: unknown
-data_classes: [telemetry, operational_log, support_text, trace_metadata]
+data_classes: [telemetry, operational_log, support_text, tenant_content, trace_metadata]
 purposes: [product_improvement, customer_support, operations]
 holds_tenant_text: true
 deletion:
   status: gap
   de: >-
     Ereignisse bleiben bis zu 12 Monate, Sitzungsaufzeichnungen bis zu 30 Tage. Support-Tickets tragen den Text einer
-    Rückmeldung (maskiert durch die Inhaltsprüfung der Organisation) und bleiben, bis wir sie löschen. Bei Vertragsende
+    Rückmeldung (maskiert durch die Inhaltsprüfung der Organisation) und die Bilder, die ein Mitglied einfügt (nicht
+    maskiert, für jeden mit dem Link abrufbar), und bleiben, bis wir sie löschen. Bei Vertragsende
     werden Personen, Ereignisse und Tickets einer Organisation nicht automatisch gelöscht.
   en: >-
     Events are kept up to 12 months, session recordings up to 30 days. Support tickets carry a report's text (masked by
-    the organization's content screening) and stay until we delete them. At contract end an organization's persons,
+    the organization's content screening) and the images a member adds (not masked, readable by anyone holding the
+    link), and stay until we delete them. At contract end an organization's persons,
     events and tickets are not deleted automatically.
 hosts: [eu.i.posthog.com, eu.posthog.com, posthog.com]
 env:
@@ -65,12 +67,12 @@ copy:
     de: >-
       Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und
       Browserangaben, Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und
-      Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und
+      Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation, eingefügte Bilder unmaskiert); KI-Metadaten und
       Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name
     en: >-
       User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser
       details, error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text
-      masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address,
+      masked by your organization's content screening, added images unmasked); AI metadata and answer ratings from Langfuse. No email address,
       no name
   location:
     de: EU (Frankfurt); Konzern mit Sitz in den USA
@@ -91,8 +93,8 @@ flows:
     purposes: [operations]
     processing_location: [DE]
   - id: support
-    what: {de: Support-Tickets mit dem maskierten Text einer Rückmeldung, en: Support tickets with a report's masked text}
-    data_classes: [support_text]
+    what: {de: 'Support-Tickets mit dem maskierten Text einer Rückmeldung und den Bildern, die ein Mitglied einfügt', en: "Support tickets with a report's masked text and the images a member adds"}
+    data_classes: [support_text, tenant_content]
     purposes: [customer_support]
     processing_location: [DE]
   - id: langfuse-export

@@ -32,14 +32,15 @@ vi.mock('@/lib/posthog-support/client', () => ({
   memberByEmail: (members: Array<{ email: string }>, email: string) =>
     members.find((member) => member.email.toLowerCase() === email.toLowerCase()) ?? null,
 }))
-vi.mock('./screenshots', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./screenshots')>()),
-  storeScreenshots: vi.fn(),
+vi.mock('@/lib/posthog-support/media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/posthog-support/media')>()),
+  addInternalNote: vi.fn(),
+  uploadSupportImage: vi.fn(),
+  readSupportImage: vi.fn(),
 }))
 vi.mock('./repository', () => ({
   PRODUCT_FEEDBACK_LIST_LIMIT: 2,
   insertProductFeedback: vi.fn(),
-  setProductFeedbackScreenshots: vi.fn(),
   setProductFeedbackTicket: vi.fn(),
   listProductFeedback: vi.fn(),
   getProductFeedback: vi.fn(),
@@ -78,10 +79,10 @@ import {
   type PosthogSupportConfig,
   type SupportTicket,
 } from '@/lib/posthog-support/types'
+import { addInternalNote, readSupportImage, uploadSupportImage } from '@/lib/posthog-support/media'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { announceProductFeedback } from './announce'
 import * as repository from './repository'
-import { readScreenshotUploads, storeScreenshots } from './screenshots'
 import {
   claimProductFeedbackTicket,
   decodeCursor,
@@ -92,8 +93,10 @@ import {
   listOwnProductFeedbackThreads,
   listProductFeedbackForPlatform,
   replyToOwnProductFeedback,
+  feedbackImageResponse,
   submitProductFeedback,
   supportTicketText,
+  uploadFeedbackImage,
   triageProductFeedback,
 } from './service'
 
@@ -136,7 +139,6 @@ function stored(overrides: Partial<ProductFeedback> = {}): ProductFeedback & { o
     pagePath: '/app/projects',
     context: { viewport: '1440x900' },
     allowContact: true,
-    screenshots: [],
     posthogTicketId: null,
     posthogWidgetSessionId: null,
     reporterSeenAt: null,
@@ -212,7 +214,7 @@ describe('submitProductFeedback', () => {
     const view = await submitProductFeedback(session, input)
 
     expect(announceProductFeedback).toHaveBeenCalledWith(stored(), 'Büro Nord')
-    expect(view).toEqual({ id: REPORT_ID, kind: 'bug', createdAt: at.toISOString(), screenshots: 0 })
+    expect(view).toEqual({ id: REPORT_ID, kind: 'bug', createdAt: at.toISOString() })
   })
 
   it('opens a tagged ticket in a conversations session of its own, and remembers both', async () => {
@@ -229,51 +231,74 @@ describe('submitProductFeedback', () => {
     expect(repository.setProductFeedbackTicket).toHaveBeenCalledWith(REPORT_ID, 'ticket-1', opened?.widgetSessionId)
   })
 
-  describe('with screenshots', () => {
-    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])
-    const shot = {
-      bucket: 'grid-org-tenant',
-      key: `org/org_tenant/product-feedback/${REPORT_ID}/1.png`,
-      contentType: 'image/png' as const,
-      bytes: PNG.byteLength,
-    }
+  describe('with images', () => {
+    const IMAGE = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
+    const withImage = { ...input, message: `Der Upload bleibt stehen:\n\n![Fehler](/api/feedback/images/${IMAGE})` }
 
-    it('reads an image by its bytes, not by what the browser called it', async () => {
-      const disguised = new File([PNG], 'x.txt', { type: 'text/plain' })
-      await expect(readScreenshotUploads([disguised])).resolves.toEqual([{ bytes: PNG, contentType: 'image/png' }])
+    it('sends the team the PostHog image, and shows it in the ticket as an internal note', async () => {
+      await submitProductFeedback(session, withImage)
 
-      const script = new File(['<svg onload="alert(1)"/>'], 'x.png', { type: 'image/png' })
-      await expect(readScreenshotUploads([script])).rejects.toThrow('PNG, JPEG or WebP')
-    })
-
-    it('refuses a fourth screenshot', async () => {
-      const files = Array.from({ length: 4 }, () => new File([PNG], 'x.png', { type: 'image/png' }))
-      await expect(readScreenshotUploads(files)).rejects.toThrow('At most 3')
-    })
-
-    it('stores them in the reporting office, keeps them on the report and names them in the ticket without sending them', async () => {
-      vi.mocked(storeScreenshots).mockResolvedValue([shot])
-
-      const view = await submitProductFeedback(session, input, [{ bytes: PNG, contentType: 'image/png' }])
-
-      expect(storeScreenshots).toHaveBeenCalledWith('org_tenant', REPORT_ID, [{ bytes: PNG, contentType: 'image/png' }])
-      expect(repository.setProductFeedbackScreenshots).toHaveBeenCalledWith(REPORT_ID, [shot])
-      expect(view.screenshots).toBe(1)
       const opened = vi.mocked(openFeedbackTicket).mock.calls[0]?.[1]
-      expect(opened?.message).toBe(
-        `${supportTicketText('bug', REPORT_ID, '/app/projects', input.message)}\n\n` +
-          `📎 1 screenshot (kept out of PostHog): https://app.piloti.at/app/platform/feedback?report=${REPORT_ID}`
+      expect(opened?.message).toContain(`![Fehler](https://eu.posthog.com/uploaded_media/${IMAGE})`)
+      expect(maskChatText).not.toHaveBeenCalledWith('org_tenant', expect.stringContaining('/api/feedback/images'))
+      expect(addInternalNote).toHaveBeenCalledWith(
+        config,
+        'ticket-1',
+        expect.objectContaining({
+          richContent: expect.objectContaining({
+            content: expect.arrayContaining([
+              { type: 'image', attrs: { src: `https://eu.posthog.com/uploaded_media/${IMAGE}`, alt: 'Bild 1' } },
+            ]),
+          }),
+        })
       )
     })
 
-    it('keeps the report when the screenshots cannot be stored', async () => {
-      vi.mocked(storeScreenshots).mockRejectedValue(new Error('store down'))
+    it('refuses an image from anywhere else before storing anything', async () => {
+      const foreign = { ...input, message: 'Seht her: ![x](https://tracker.test/pixel.gif)' }
 
-      const view = await submitProductFeedback(session, input, [{ bytes: PNG, contentType: 'image/png' }])
+      await expect(submitProductFeedback(session, foreign)).rejects.toMatchObject({ status: 400 })
+      expect(repository.insertProductFeedback).not.toHaveBeenCalled()
+    })
 
-      expect(view).toMatchObject({ id: REPORT_ID, screenshots: 0 })
-      expect(repository.setProductFeedbackScreenshots).not.toHaveBeenCalled()
-      expect(vi.mocked(openFeedbackTicket).mock.calls[0]?.[1].message).not.toContain('📎')
+    it('keeps the ticket when the image note cannot be written', async () => {
+      vi.mocked(addInternalNote).mockRejectedValue(new PosthogSupportUnavailableError('down', 503))
+
+      await submitProductFeedback(session, withImage)
+
+      expect(repository.setProductFeedbackTicket).toHaveBeenCalled()
+    })
+  })
+
+  describe('uploading an image', () => {
+    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])
+
+    it('decides the type by the bytes and hands back the path the member’s browser can show', async () => {
+      vi.mocked(uploadSupportImage).mockResolvedValue('0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70')
+
+      const uploaded = await uploadFeedbackImage(new File([PNG], 'x.txt', { type: 'text/plain' }))
+
+      expect(uploaded).toEqual({
+        id: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70',
+        src: '/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70',
+      })
+      expect(vi.mocked(uploadSupportImage).mock.calls[0]?.[1]).toMatchObject({ contentType: 'image/png' })
+    })
+
+    it('refuses what PostHog would refuse: no SVG, nothing over 4 MB', async () => {
+      await expect(uploadFeedbackImage(new File(['<svg onload="x()"/>'], 'x.svg', { type: 'image/svg+xml' }))).rejects.toMatchObject({ status: 400 })
+      await expect(uploadFeedbackImage(new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'big.png'))).rejects.toMatchObject({ status: 413 })
+      expect(uploadSupportImage).not.toHaveBeenCalled()
+    })
+
+    it('serves an image back from PostHog, sandboxed, and nothing for an id that is not one', async () => {
+      vi.mocked(readSupportImage).mockResolvedValue({ bytes: PNG, contentType: 'image/png' })
+
+      const response = await feedbackImageResponse('0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70')
+
+      expect(response.headers.get('content-type')).toBe('image/png')
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+      await expect(feedbackImageResponse('../../api/secrets')).rejects.toMatchObject({ status: 404 })
     })
   })
 
@@ -957,6 +982,31 @@ describe("the reporter's own threads", () => {
     expect(captureServer).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'product_feedback_reply_sent', properties: expect.objectContaining({ ticket_id: 'ticket-1' }) }),
     )
+  })
+
+  it('sends a reply with an image as a PostHog link, and shows the image to the team as a note', async () => {
+    const IMAGE = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
+
+    await replyToOwnProductFeedback(session, REPORT_ID, `So sieht es aus:\n\n![](/api/feedback/images/${IMAGE})`)
+
+    expect(vi.mocked(replyAsCustomer).mock.calls[0]?.[1].message).toContain(`https://eu.posthog.com/uploaded_media/${IMAGE}`)
+    expect(addInternalNote).toHaveBeenCalledWith(config, 'ticket-1', expect.anything())
+  })
+
+  it('shows the team’s PostHog images through the BFF, never from PostHog directly', async () => {
+    vi.mocked(listCustomerVisibleMessages).mockResolvedValue([
+      {
+        id: 'm2',
+        author: 'team',
+        authorName: 'Matthias',
+        content: '![Screenshot](https://eu.posthog.com/uploaded_media/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70)',
+        createdAt: '2026-10-22T09:00:00Z',
+      },
+    ])
+
+    const thread = await getOwnProductFeedbackThread(session, REPORT_ID)
+
+    expect(thread.messages.at(-1)?.content).toBe('![Screenshot](/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70)')
   })
 
   it('sends nothing when the policy cannot mask the reply', async () => {

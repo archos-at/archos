@@ -124,7 +124,6 @@ const CONVERSATION: OwnProductFeedbackMessage[] = [
     author: 'reporter',
     authorName: null,
     content: FEEDBACK_PREVIEW_REPORTS[0]!.excerpt,
-    screenshotUrls: [],
     createdAt: minutesAgo(180),
   },
   {
@@ -133,7 +132,6 @@ const CONVERSATION: OwnProductFeedbackMessage[] = [
     authorName: 'Matthias',
     content:
       'Danke für die genaue Beschreibung! Wir sehen den Abbruch in den Logs. Passiert das auch mit kleineren Dateien, oder nur ab einer bestimmten Größe?',
-    screenshotUrls: [],
     createdAt: minutesAgo(42),
   },
 ]
@@ -148,7 +146,6 @@ const LONG: OwnProductFeedbackMessage[] = [
       index % 2 === 0
         ? `Nachtrag ${index / 2 + 1}: Es passiert auch in Safari, und nur mit Plänen über 50 MB. Der Upload-Dialog zeigt dabei keine Fehlermeldung.`
         : 'Danke, das hilft. Wir haben die Grenze im Upload gefunden und testen gerade einen Fix.',
-    screenshotUrls: [],
     createdAt: minutesAgo(40 - index * 5),
   })),
 ]
@@ -166,13 +163,12 @@ function listOf(reports: OwnProductFeedbackSummary[], canViewOffice: boolean): O
 function threadFor(id: string, view: FeedbackPreviewView, extra: OwnProductFeedbackMessage[]): OwnProductFeedbackThread {
   const colleague = COLLEAGUES.find((candidate) => candidate.id === id)
   if (colleague) {
-    const first: OwnProductFeedbackMessage = { id: 'c1', author: 'reporter', authorName: null, content: colleague.excerpt, screenshotUrls: [], createdAt: colleague.createdAt }
+    const first: OwnProductFeedbackMessage = { id: 'c1', author: 'reporter', authorName: null, content: colleague.excerpt, createdAt: colleague.createdAt }
     const answer: OwnProductFeedbackMessage = {
       id: 'c2',
       author: 'team',
       authorName: 'Matthias',
       content: 'Danke, Jakob! Wir können das mit Ihrem Plan nachstellen und sehen uns die Erkennung an.',
-      screenshotUrls: [],
       createdAt: colleague.lastActivityAt,
     }
     return { report: colleague, messages: [first, answer], live: true }
@@ -230,7 +226,7 @@ export function feedbackPreviewApi(
       await wait(250)
       const own = sent.find((report) => report.id === id)
       if (own) {
-        const first: OwnProductFeedbackMessage = { id: `${id}-1`, author: 'reporter', authorName: null, content: own.excerpt, screenshotUrls: [], createdAt: own.createdAt }
+        const first: OwnProductFeedbackMessage = { id: `${id}-1`, author: 'reporter', authorName: null, content: own.excerpt, createdAt: own.createdAt }
         return { report: own, messages: [first], live: true }
       }
       return threadFor(id, view, extra)
@@ -240,13 +236,13 @@ export function feedbackPreviewApi(
       if (failSubmit) return { ok: false, reason: 'failed' }
       const report = filed(request, sent.length + 1)
       sent = [report, ...sent]
-      return { ok: true, report: { id: report.id, kind: report.kind, createdAt: report.createdAt, screenshots: request.screenshots?.length ?? 0 } }
+      return { ok: true, report: { id: report.id, kind: report.kind, createdAt: report.createdAt } }
     },
     reply: async (id, message) => {
       await wait(400)
       extra = [
         ...extra,
-        { id: `r${extra.length}`, author: 'reporter', authorName: null, content: message, screenshotUrls: [], createdAt: new Date().toISOString() },
+        { id: `r${extra.length}`, author: 'reporter', authorName: null, content: message, createdAt: new Date().toISOString() },
       ]
       return { ok: true, thread: threadFor(id, view, extra) }
     },

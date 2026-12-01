@@ -40,41 +40,48 @@ team answers in PostHog ──▶ PostHog workflow ──▶ POST /api/webhooks/
 | Taking a ticket from Slack | `app/api/platform/feedback/claim/route.ts`, `claimProductFeedbackTicket` in `apps/workspace/bff/product-feedback/platform-triage.ts` |
 
 The page, the browser and the screen size are captured when the form is sent
-and shown to the reporter before sending. The reporter can attach screenshots
+and shown to the reporter before sending. The message is rich text with images
 (see below). The reporter's email reaches the
 platform page only when they ticked "you may contact me".
 
-## Screenshots
+## Rich text and images
 
-A report carries up to three images (`PRODUCT_FEEDBACK_SCREENSHOTS_MAX`), each
-at most 5 MB (`PRODUCT_FEEDBACK_SCREENSHOT_BYTES_MAX`), in PNG, JPEG or WebP.
+The form's message and the reply box in „Mein Feedback" are one editor,
+`RichTextEditor` (`apps/workspace/ui/components/ui/rich-text-editor.tsx`, Tiptap):
+bold, italic, strikethrough, inline code, links, lists, quotes, code blocks,
+and images pasted, dropped or picked into the text where they belong. Its value
+is Markdown, so the stored report, the agent operations and PostHog all carry
+plain, readable text. ⌘/Ctrl+Enter sends; Enter starts a new line.
 
-- **Attached in the form** by pasting into it (⌘/Ctrl+V of a screenshot), by
-  dropping onto the screenshot box, or with „Hinzufügen". The browser draws
-  each image onto a canvas and encodes it again (WebP, else JPEG; at most
-  2560 px on the long edge), so a phone photo's location and other metadata
-  never leave it (`apps/workspace/ui/features/product-feedback/lib/screenshot-files.ts`).
-- **Sent with the report** as `multipart/form-data` to the same
-  `POST /api/feedback/reports`: a `payload` field holding the JSON body, and one
-  `screenshot` part per image. Without images the form sends JSON, as agents
-  (`feedback-report-submit`) always do. The server decides the type by the
-  bytes (`file-type`), never by the browser's word, and refuses anything else
-  with a 400 before storing the report.
-- **Stored in the reporting office's bucket**, at
-  `org/<org id>/product-feedback/<report id>/<n>.<ext>`, and listed on the row
-  (`product_feedback.screenshots`, migration `0273`). Storing them is best
-  effort like the ticket: a store failure keeps the report without them, logs
-  why, and the answer's `screenshots` count says how many landed.
-- **Never sent to PostHog.** An image cannot be masked against the office's
-  „Sensible Daten" policy the way the text is, so the ticket's first message
-  only ends in `📎 <n> screenshot(s) (kept out of PostHog): <app origin>/app/platform/feedback?report=<id>`.
-- **Read through the BFF**, never a presigned URL:
-  `GET /api/feedback/reports/<id>/screenshots/<n>` for the reporter and, with
-  `org:settings:manage`, their office (`readableReport`);
-  `GET /api/platform/feedback/<id>/screenshots/<n>` for `platform:settings:view`.
-  Both answer the stored type with `nosniff` and a sandboxing CSP. The thread
-  shows them under the reporter's first message, Platform → Feedback under the
-  report's text; each opens in full in a new tab.
+- **Images go to PostHog, and only there.** Each one is uploaded on insert
+  through `POST /api/feedback/images` (any member, `FEEDBACK_IMAGE_LIMIT`, 60 an
+  hour) to the project's media store (`POST /api/projects/<id>/uploaded_media/`,
+  scope `uploaded_media:write`). Nothing of it is stored on our side. PostHog's
+  own rules apply: PNG, JPEG, GIF, WebP, AVIF or BMP, at most 4 MB, at most 10
+  images a message (`PRODUCT_FEEDBACK_IMAGES_MAX`). The BFF decides the type by
+  the bytes before sending anything.
+- **PostHog serves an uploaded image to anyone holding its link**, without a
+  login, and an image cannot be masked against „Sensible Daten" the way the
+  text is. The data-flow register says so (`configs/subprocessors/posthog.yaml`,
+  flow `support`). An image a member uploads and then removes, or never sends,
+  stays in PostHog.
+- **In the Markdown** an image is `![alt](/api/feedback/images/<media id>)`,
+  the BFF's own path. A message naming any other image source is refused (400)
+  before anything is stored, so a report cannot make the team's or a
+  colleague's browser fetch a third party. Masking runs on the words between
+  the images (`maskAroundImages` in
+  `apps/workspace/bff/product-feedback/feedback-images.ts`).
+- **Towards PostHog** the paths become PostHog's own
+  `<app host>/uploaded_media/<id>` URLs in the customer message, and the images
+  are also posted as an internal note (`is_private`, TipTap `rich_content`
+  image nodes) so the ticket shows them inline. The widget API takes plain text
+  only, which is why the note exists. A failed note keeps the ticket.
+- **Back from PostHog** the thread rewrites PostHog image URLs, the team's
+  included, to `/api/feedback/images/<id>`, which reads the image from PostHog
+  and answers it sandboxed (`nosniff`, `sandbox` CSP). The member's browser
+  never talks to PostHog for it.
+- **Excerpts** (the case list, the inbox rows) read the Markdown as plain words,
+  an image as its alt text.
 
 ## Who is told
 
@@ -121,7 +128,7 @@ report text to PostHog.
   platform page lists the report as not in PostHog yet.
 
 The server needs `POSTHOG_PERSONAL_API_KEY` (secret; scopes `ticket:read`,
-`ticket:write`) and `POSTHOG_PROJECT_ID`, from the Pulumi keys
+`ticket:write`, and `uploaded_media:write` for images) and `POSTHOG_PROJECT_ID`, from the Pulumi keys
 `grid-oib:posthogPersonalApiKey` and `grid-oib:posthogProjectId`. The widget
 token is read keyless from the project's public remote config, and the ticket
 call carries this deployment's origin, which must be listed in PostHog's

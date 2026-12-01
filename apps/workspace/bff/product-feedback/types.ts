@@ -3,9 +3,6 @@ import {
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
   PRODUCT_FEEDBACK_PAGE_MAX,
-  PRODUCT_FEEDBACK_SCREENSHOT_BYTES_MAX,
-  PRODUCT_FEEDBACK_SCREENSHOT_TYPES,
-  PRODUCT_FEEDBACK_SCREENSHOTS_MAX,
   type ProductFeedbackContext,
   type ProductFeedbackKind,
 } from '@/lib/db/schema/product-feedback'
@@ -20,14 +17,17 @@ export {
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
   PRODUCT_FEEDBACK_PAGE_MAX,
-  PRODUCT_FEEDBACK_SCREENSHOT_BYTES_MAX,
-  PRODUCT_FEEDBACK_SCREENSHOT_TYPES,
-  PRODUCT_FEEDBACK_SCREENSHOTS_MAX,
   SUPPORT_TICKET_STATUSES,
 }
 export type { ProductFeedbackContext, ProductFeedbackKind, SupportTicketStatus }
 
 export const PRODUCT_FEEDBACK_MESSAGE_MIN = 10
+
+export const PRODUCT_FEEDBACK_IMAGES_MAX = 10
+
+export const PRODUCT_FEEDBACK_IMAGE_BYTES_MAX = 4 * 1024 * 1024
+
+export const PRODUCT_FEEDBACK_IMAGE_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp'
 
 const contextString = (max: number) => z.string().trim().max(max).optional()
 
@@ -68,11 +68,15 @@ export const submitProductFeedbackSchema = z.object({
 
 export type SubmitProductFeedbackInput = z.infer<typeof submitProductFeedbackSchema>
 
+export interface UploadedFeedbackImageView {
+  id: string
+  src: string
+}
+
 export interface SubmittedProductFeedbackView {
   id: string
   kind: ProductFeedbackKind
   createdAt: string
-  screenshots: number
 }
 
 export const PLATFORM_FEEDBACK_PAGE_MAX = 50
@@ -144,7 +148,6 @@ export interface ProductFeedbackReportView {
   pagePath: string | null
   context: ProductFeedbackContext
   allowContact: boolean
-  screenshotUrls: string[]
   organizationId: string
   organizationName: string | null
   reporter: { userId: string; name: string | null; email: string | null }
@@ -209,7 +212,6 @@ export interface OwnProductFeedbackMessage {
   author: 'reporter' | 'team'
   authorName: string | null
   content: string
-  screenshotUrls: string[]
   createdAt: string
 }
 

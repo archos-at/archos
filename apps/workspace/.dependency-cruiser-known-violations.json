@@ -4352,23 +4352,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/product-feedback/components/feedback-threads/thread-messages.tsx",
-    "to": "ui/features/documents/components/review/composer.tsx",
-    "unresolvedTo": "@/features/documents/components/review/composer",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/product-feedback/components/feedback-triage.tsx",
     "to": "ui/features/platform/components/section-card.tsx",
     "unresolvedTo": "@/features/platform/components/section-card",

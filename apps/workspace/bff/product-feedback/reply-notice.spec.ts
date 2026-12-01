@@ -56,7 +56,6 @@ function report(overrides: Partial<ProductFeedback> = {}): ProductFeedback {
     pagePath: '/app/projects',
     context: {},
     allowContact: true,
-    screenshots: [],
     posthogTicketId: TICKET,
     posthogWidgetSessionId: null,
     reporterSeenAt: new Date('2026-10-22T08:00:00Z'),

@@ -89,15 +89,15 @@ const threadMessageSchema = z
 const ticketsUrl = (config: PosthogSupportConfig): string =>
   `${config.appHost}/api/projects/${config.projectId}/conversations/tickets/`
 
-const ticketUrl = (config: PosthogSupportConfig, id: string): string =>
+export const ticketUrl = (config: PosthogSupportConfig, id: string): string =>
   `${ticketsUrl(config)}${encodeURIComponent(id)}/`
 
-const privateHeaders = (config: PosthogSupportConfig): Record<string, string> => ({
+export const privateHeaders = (config: PosthogSupportConfig): Record<string, string> => ({
   Authorization: `Bearer ${config.personalApiKey}`,
   Accept: 'application/json',
 })
 
-async function send(
+export async function send(
   fetchImpl: typeof fetch,
   what: string,
   url: string,
@@ -111,7 +111,7 @@ async function send(
   }
 }
 
-async function jsonOf(response: Response, what: string): Promise<unknown> {
+export async function jsonOf(response: Response, what: string): Promise<unknown> {
   if (!response.ok) {
     throw new PosthogSupportUnavailableError(
       `PostHog Support ${what}: HTTP ${response.status}`,
@@ -128,7 +128,7 @@ async function jsonOf(response: Response, what: string): Promise<unknown> {
   }
 }
 
-function parseOrThrow<T>(
+export function parseOrThrow<T>(
   schema: z.ZodType<T, unknown>,
   body: unknown,
   what: string

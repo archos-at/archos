@@ -78,7 +78,6 @@ export function ThreadView({
         author: 'reporter',
         authorName: null,
         content: message,
-        screenshotUrls: [],
         createdAt: new Date().toISOString(),
       }
       setEchoes((current) => [...current, { message: echo, baseline: before }])

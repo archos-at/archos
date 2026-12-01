@@ -2,13 +2,7 @@ import 'server-only'
 import { and, desc, eq, gte, inArray, isNull, lt, or, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { organizations } from '@/lib/db/schema/organizations'
-import {
-  productFeedback,
-  type NewProductFeedback,
-  type ProductFeedback,
-  type ProductFeedbackKind,
-  type ProductFeedbackScreenshot,
-} from '@/lib/db/schema/product-feedback'
+import { productFeedback, type NewProductFeedback, type ProductFeedback, type ProductFeedbackKind } from '@/lib/db/schema/product-feedback'
 
 export const PRODUCT_FEEDBACK_LIST_LIMIT = 50
 
@@ -33,11 +27,6 @@ export async function setProductFeedbackTicket(
       updatedAt: new Date(),
     })
     .where(and(eq(productFeedback.id, id), isNull(productFeedback.posthogTicketId)))
-}
-
-export async function setProductFeedbackScreenshots(id: string, screenshots: ProductFeedbackScreenshot[]): Promise<void> {
-  const db = getDb()
-  await db.update(productFeedback).set({ screenshots, updatedAt: new Date() }).where(eq(productFeedback.id, id))
 }
 
 export const OWN_PRODUCT_FEEDBACK_LIMIT = 20

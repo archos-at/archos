@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import * as React from 'react'
-import { Bug, ChevronDown, CircleHelp, Heart, ImagePlus, Lightbulb, type LucideIcon, X } from 'lucide-react'
+import { Bug, ChevronDown, CircleHelp, Heart, Lightbulb, type LucideIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -14,26 +14,27 @@ import { Label } from '@/components/ui/label'
 import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
+import { RichTextEditor, type RichTextImageRefusal } from '@/components/ui/rich-text-editor'
 import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useTranslations } from '@/i18n'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { capturePosthog, getPosthogSupportContext } from '@/lib/analytics/posthog'
 import {
   captureFeedbackContext,
+  uploadFeedbackImage,
   type SubmitProductFeedbackRequest,
   type SubmitProductFeedbackResult,
 } from '@/lib/product-feedback/client'
 import {
   type SubmittedProductFeedbackView,
+  PRODUCT_FEEDBACK_IMAGE_ACCEPT,
+  PRODUCT_FEEDBACK_IMAGES_MAX,
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
   PRODUCT_FEEDBACK_MESSAGE_MIN,
-  PRODUCT_FEEDBACK_SCREENSHOTS_MAX,
   type ProductFeedbackKind,
 } from '@/lib/product-feedback/types'
 import { cn } from '@/lib/utils'
-import { imageFilesOf, prepareScreenshot, SCREENSHOT_ACCEPT } from '../lib/screenshot-files'
 
 export const FEEDBACK_KIND_ICONS: Record<ProductFeedbackKind, LucideIcon> = {
   bug: Bug,
@@ -77,12 +78,8 @@ export function FeedbackForm({
   const [error, setError] = React.useState<string | null>(null)
   const [showLengthHint, setShowLengthHint] = React.useState(false)
   const [captured] = React.useState(() => captureFeedbackContext())
-  const screenshots = useScreenshots()
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
-
-  React.useEffect(() => {
-    if (!isCoarsePointer()) textareaRef.current?.focus()
-  }, [])
+  const [focusEditor] = React.useState(() => !isCoarsePointer())
+  const [imageNote, setImageNote] = React.useState<RichTextImageRefusal | null>(null)
 
   const setBusy = (next: boolean): void => {
     setSending(next)
@@ -91,14 +88,15 @@ export function FeedbackForm({
 
   const trimmedLength = message.trim().length
   const tooShort = trimmedLength < PRODUCT_FEEDBACK_MESSAGE_MIN
+  const tooLong = message.length > PRODUCT_FEEDBACK_MESSAGE_MAX
 
   async function send(): Promise<void> {
     if (sending) return
     if (tooShort) {
       setShowLengthHint(true)
-      textareaRef.current?.focus()
       return
     }
+    if (tooLong) return
     setError(null)
     setBusy(true)
     const result = await submit({
@@ -108,7 +106,6 @@ export function FeedbackForm({
       pagePath: captured.pagePath,
       context: captured.context,
       posthog: getPosthogSupportContext(),
-      screenshots: screenshots.items.map((item) => item.file),
     })
     setBusy(false)
     if (result.ok) {
@@ -125,24 +122,17 @@ export function FeedbackForm({
   }
 
   function handleKeyDown(event: React.KeyboardEvent): void {
+    if ((event.target as HTMLElement).isContentEditable) return
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
       void send()
     }
   }
 
-  function handlePaste(event: React.ClipboardEvent): void {
-    const images = imageFilesOf(event.clipboardData?.files)
-    if (images.length === 0 || sending) return
-    event.preventDefault()
-    void screenshots.add(images)
-  }
-
   return (
     <form
       onSubmit={handleSubmit}
       onKeyDown={handleKeyDown}
-      onPaste={handlePaste}
       className="flex min-h-0 flex-1 flex-col"
       data-testid="feedback-form"
     >
@@ -181,20 +171,32 @@ export function FeedbackForm({
                 {t('dialog.counter', { count: message.length, max: PRODUCT_FEEDBACK_MESSAGE_MAX })}
               </span>
             </div>
-            <Textarea
+            <RichTextEditor
               id={messageId}
-              ref={textareaRef}
               value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              onBlur={() => trimmedLength > 0 && setShowLengthHint(true)}
+              onChange={(next) => {
+                setMessage(next)
+                setImageNote(null)
+              }}
               placeholder={t(`kinds.${kind}.placeholder`)}
-              maxLength={PRODUCT_FEEDBACK_MESSAGE_MAX}
               disabled={sending}
-              aria-invalid={showLengthHint && tooShort}
-              aria-describedby={`${messageId}-hint`}
-              className="max-h-[40dvh] min-h-32"
-              data-testid="feedback-message"
+              autoFocus={focusEditor}
+              invalid={(showLengthHint && tooShort) || tooLong}
+              ariaLabel={t('dialog.messageLabel')}
+              ariaDescribedBy={`${messageId}-hint`}
+              className="max-h-[50dvh]"
+              testId="feedback-message"
+              uploadImage={uploadFeedbackImage}
+              acceptImages={PRODUCT_FEEDBACK_IMAGE_ACCEPT}
+              maxImages={PRODUCT_FEEDBACK_IMAGES_MAX}
+              onImageRefused={setImageNote}
+              onSubmitShortcut={() => void send()}
             />
+            {imageNote && (
+              <p role="status" className="text-warning text-xs" data-testid="feedback-image-note">
+                {t(`dialog.images.${imageNote}`, { max: PRODUCT_FEEDBACK_IMAGES_MAX })}
+              </p>
+            )}
             {showLengthHint && tooShort ? (
               <FieldError id={`${messageId}-hint`}>{t('dialog.tooShort', { min: PRODUCT_FEEDBACK_MESSAGE_MIN })}</FieldError>
             ) : (
@@ -204,11 +206,11 @@ export function FeedbackForm({
                   <Kbd>↵</Kbd>
                 </KbdGroup>
                 {t('dialog.shortcut')}
+                <span aria-hidden>·</span>
+                {t('dialog.imagesHint')}
               </FieldDescription>
             )}
           </Field>
-
-          <ScreenshotField screenshots={screenshots} disabled={sending} />
 
           <CapturedContext pagePath={captured.pagePath} context={captured.context} />
 
@@ -249,141 +251,6 @@ export function FeedbackForm({
         </Button>
       </div>
     </form>
-  )
-}
-
-interface ScreenshotItem {
-  file: File
-  url: string
-}
-
-type ScreenshotNote = 'unreadable' | 'tooMany' | null
-
-function useScreenshots() {
-  const [items, setItems] = React.useState<ScreenshotItem[]>([])
-  const [note, setNote] = React.useState<ScreenshotNote>(null)
-  const itemsRef = React.useRef(items)
-  itemsRef.current = items
-
-  React.useEffect(() => () => itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url)), [])
-
-  const add = React.useCallback(async (files: File[]): Promise<void> => {
-    const room = PRODUCT_FEEDBACK_SCREENSHOTS_MAX - itemsRef.current.length
-    const taken = files.slice(0, Math.max(0, room))
-    const prepared = await Promise.all(taken.map(prepareScreenshot))
-    const added = prepared.filter((file): file is File => file !== null)
-    setNote(added.length < taken.length ? 'unreadable' : files.length > room ? 'tooMany' : null)
-    if (added.length === 0) return
-    setItems((current) =>
-      [...current, ...added.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(
-        0,
-        PRODUCT_FEEDBACK_SCREENSHOTS_MAX
-      )
-    )
-  }, [])
-
-  const remove = React.useCallback((url: string): void => {
-    URL.revokeObjectURL(url)
-    setNote(null)
-    setItems((current) => current.filter((item) => item.url !== url))
-  }, [])
-
-  return { items, note, add, remove }
-}
-
-function ScreenshotField({
-  screenshots,
-  disabled,
-}: {
-  screenshots: ReturnType<typeof useScreenshots>
-  disabled: boolean
-}): JSX.Element {
-  const t = useTranslations(feedbackCopy)
-  const inputRef = React.useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = React.useState(false)
-  const full = screenshots.items.length >= PRODUCT_FEEDBACK_SCREENSHOTS_MAX
-
-  function handleDrop(event: React.DragEvent): void {
-    event.preventDefault()
-    setDragging(false)
-    if (!disabled) void screenshots.add(imageFilesOf(event.dataTransfer.files))
-  }
-
-  return (
-    <div
-      className={cn(
-        'flex flex-col gap-2 rounded-lg border border-dashed p-3 transition-colors duration-quick motion-reduce:transition-none',
-        dragging && 'border-primary bg-primary/5'
-      )}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes('Files')) return
-        event.preventDefault()
-        setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={handleDrop}
-      data-testid="feedback-screenshots"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-medium">{t('dialog.screenshots.label')}</span>
-          <span className="text-muted-foreground text-xs">
-            {t('dialog.screenshots.hint', { max: PRODUCT_FEEDBACK_SCREENSHOTS_MAX })}
-          </span>
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => inputRef.current?.click()}
-          disabled={disabled || full}
-          data-testid="feedback-screenshot-add"
-        >
-          <ImagePlus aria-hidden className="size-4" />
-          {t('dialog.screenshots.add')}
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={SCREENSHOT_ACCEPT}
-          multiple
-          hidden
-          onChange={(event) => {
-            void screenshots.add(imageFilesOf(event.target.files))
-            event.target.value = ''
-          }}
-          data-testid="feedback-screenshot-input"
-        />
-      </div>
-      {screenshots.items.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={t('dialog.screenshots.label')}>
-          {screenshots.items.map((item, index) => (
-            <li key={item.url} className="relative">
-              {/* oxlint-disable-next-line nextjs/no-img-element -- a blob: URL of the member's own file; the optimizer cannot fetch it */}
-              <img
-                src={item.url}
-                alt={t('dialog.screenshots.alt', { number: index + 1 })}
-                className="bg-muted size-20 rounded-md border object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => screenshots.remove(item.url)}
-                disabled={disabled}
-                aria-label={t('dialog.screenshots.remove', { number: index + 1 })}
-                className="bg-background text-muted-foreground hover:text-foreground touch-target absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full shadow-sm"
-              >
-                <X aria-hidden className="size-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {screenshots.note && (
-        <p role="status" className="text-warning text-xs">
-          {t(`dialog.screenshots.${screenshots.note}`, { max: PRODUCT_FEEDBACK_SCREENSHOTS_MAX })}
-        </p>
-      )}
-    </div>
   )
 }
 

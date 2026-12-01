@@ -8,8 +8,10 @@ import type {
   ProductFeedbackReportView,
   ProductFeedbackStatusFilter,
   SubmittedProductFeedbackView,
+  UploadedFeedbackImageView,
   SupportTicketStatus,
 } from './types'
+import { PRODUCT_FEEDBACK_IMAGE_BYTES_MAX } from './types'
 
 export interface SubmitProductFeedbackRequest {
   kind: ProductFeedbackKind
@@ -18,21 +20,20 @@ export interface SubmitProductFeedbackRequest {
   allowContact: boolean
   context: ProductFeedbackContext
   posthog: { sessionId: string | null }
-  screenshots?: File[]
 }
 
 export type SubmitProductFeedbackResult =
   | { ok: true; report: SubmittedProductFeedbackView }
   | { ok: false; reason: 'rate-limited' | 'failed' }
 
-function submitBody({ screenshots = [], ...report }: SubmitProductFeedbackRequest): RequestInit {
-  if (screenshots.length === 0) {
-    return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) }
-  }
+export async function uploadFeedbackImage(file: File): Promise<{ src: string; alt?: string }> {
+  if (file.size > PRODUCT_FEEDBACK_IMAGE_BYTES_MAX) throw new Error('feedback image too large')
   const form = new FormData()
-  form.set('payload', JSON.stringify(report))
-  for (const screenshot of screenshots) form.append('screenshot', screenshot)
-  return { body: form }
+  form.set('image', file)
+  const response = await fetch('/api/feedback/images', { method: 'POST', credentials: 'same-origin', body: form })
+  if (!response.ok) throw new Error(`feedback image upload failed: ${response.status}`)
+  const { src } = (await response.json()) as UploadedFeedbackImageView
+  return { src }
 }
 
 export async function submitProductFeedback(
@@ -42,7 +43,8 @@ export async function submitProductFeedback(
     const response = await fetch('/api/feedback/reports', {
       method: 'POST',
       credentials: 'same-origin',
-      ...submitBody(request),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
     })
     if (response.status === 429) return { ok: false, reason: 'rate-limited' }
     if (!response.ok) return { ok: false, reason: 'failed' }
