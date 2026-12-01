@@ -510,6 +510,31 @@ describe('fireJob', () => {
     expect(repository.touchDefinitionLastRun).toHaveBeenCalledWith(DEFINITION, run.createdAt)
   })
 
+  it('names the attached skill in the prompt, as the chat composer does', async () => {
+    await fireJob(
+      definitionRow({ plan: { prompt: 'Prüf das', skill: skillSnapshot, dataSources: ['knowledge_layer'] } }),
+      'manual',
+      'user_1',
+    )
+
+    const submitted = vi.mocked(submitJob).mock.calls[0][0]
+    expect(submitted.input.startsWith('/submission-check Prüf das')).toBe(true)
+    expect(submitted.skills).toEqual(['submission-check'])
+  })
+
+  it('names the attached skill once when the prompt already invokes it', async () => {
+    await fireJob(
+      definitionRow({
+        plan: { prompt: '/submission-check Prüf das', skill: skillSnapshot, dataSources: ['knowledge_layer'] },
+      }),
+      'manual',
+      'user_1',
+    )
+
+    expect(vi.mocked(submitJob).mock.calls[0][0].input.startsWith('/submission-check Prüf das')).toBe(true)
+    expect(vi.mocked(submitJob).mock.calls[0][0].input).not.toContain('/submission-check /submission-check')
+  })
+
   it('gives the run a message in the definition thread and stores its id on the row', async () => {
     await fireJob(definitionRow(), 'schedule', 'scheduler')
 

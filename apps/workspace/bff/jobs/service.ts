@@ -17,6 +17,7 @@ import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { DefinitionTrigger, TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { snapshotOf, type SkillSnapshot } from '@/lib/skills/types'
+import { canonicalSkillName } from '@/lib/skills/legacy-names'
 import { nextOccurrence, validateCron, validateDueAt, minIntervalMinutesFromEnv } from './schedule'
 import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backend-client'
 import * as repository from '@/lib/tasks/repository'
@@ -284,10 +285,15 @@ export async function runJobNow(
 
 export interface FirePromptInput {
   prompt: string
+  skillName?: string | null
 }
 
-export function buildFirePrompt({ prompt }: FirePromptInput): string {
-  return prompt.trim()
+export function buildFirePrompt({ prompt, skillName }: FirePromptInput): string {
+  const text = prompt.trim()
+  if (!skillName) return text
+  const first = text.match(/^\/(\S+)/)?.[1]
+  if (first !== undefined && canonicalSkillName(first) === canonicalSkillName(skillName)) return text
+  return `/${skillName} ${text}`
 }
 
 export interface AgentRunSpec {
@@ -372,7 +378,8 @@ export async function fireJob(
 
   try {
     const decisions = await previousDecisionsBlock(definition)
-    const firePrompt = [buildFirePrompt({ prompt: definition.plan.prompt }), decisions]
+    const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
+    const firePrompt = [fired, decisions]
       .filter(Boolean)
       .join('\n\n')
     const thread = await createTaskThread(definition)

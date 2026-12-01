@@ -32,13 +32,13 @@ class SkillSubmitPayload(BaseModel):
         ...,
         min_length=1,
         max_length=SUBMIT_INPUT_MAX_CHARS,
-        description="Composed job prompt (job prompt + the attached skill's body, when a skill is attached)",
+        description="Composed job prompt, led by the attached skill's `/<name>` mention when a skill is attached",
     )
     skills: list[str] = Field(
         default_factory=list,
         description=(
-            "Names of the skills attached to this job, for the log. The skill BODY travels "
-            "composed into `input`; nothing is forced on the worker. Empty = no skill attached."
+            "Names of the skills attached to this job, for the log. `input` names the skill as a "
+            "`/<name>` mention; nothing is forced on the worker. Empty = no skill attached."
         ),
     )
     output: Literal["chat", "deep-research"] | None = Field(
