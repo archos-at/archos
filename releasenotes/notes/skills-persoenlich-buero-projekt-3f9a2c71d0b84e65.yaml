@@ -2,11 +2,10 @@
 # area: tasks
 features:
   - >
-    Skills have their own place: Skills in your account menu holds your own
-    and your office's, and every project has a Skills section beside
-    Automatisierung. A skill can now be personal, for the whole office or for
-    one project; when two share a name, the project's is used, then yours,
-    then the office's.
+    A skill can now be personal, for the whole office or for one project, and
+    each stands where it belongs: yours on your profile, the office's on the
+    Organisation page, a project's under its settings. When two share a name,
+    the project's is used, then yours, then the office's.
 upgrade:
   - >
     The built-in skills now describe a way of working and read the rules of

@@ -2,20 +2,35 @@ import type { en } from '../en'
 
 export const skills: typeof en.skills = {
   title: 'Skills',
-  backToApp: 'Zurück',
   subtitle:
     'Wie Sie, Ihr Büro und Ihre Projekte arbeiten: die Schritte, was zu prüfen ist, was abzugeben ist. {productName} folgt einem Skill, wenn die Arbeit ihn braucht, oder wenn Sie ihn mit „/“ aufrufen. Die Regeln selbst kommen aus dem Wissen des Standorts, nie aus einem Skill.',
-  projectSubtitle:
-    'Die Skills, die in diesem Projekt gelten: die des Projekts, Ihre eigenen und die des Büros. Tragen zwei denselben Namen, gilt der des Projekts, dann Ihrer, dann der des Büros.',
+
+  section: {
+    rowActions: 'Aktionen für „{name}“',
+    user: {
+      title: 'Meine Skills',
+      description:
+        'Wie Sie eine Arbeit erledigt haben wollen: die Schritte, was zu prüfen ist, was abzugeben ist. Nur Sie sehen sie, und {productName} folgt ihnen in Ihrer ganzen Arbeit.',
+      empty: 'Noch keine eigenen Skills.',
+    },
+    organization: {
+      title: 'Skills des Büros',
+      description:
+        'Wie das Büro arbeitet, für alle Mitglieder. Ein Skill gleichen Namens einer Person oder eines Projekts gilt vor dem des Büros. Die Regeln selbst kommen aus dem Wissen des Standorts, nie aus einem Skill.',
+      empty: 'Das Büro hat noch keine eigenen Skills.',
+    },
+    project: {
+      title: 'Skills des Projekts',
+      description:
+        'Wie in diesem Projekt gearbeitet wird, für alle darin. Ein Projekt-Skill gilt vor einem persönlichen oder einem des Büros gleichen Namens.',
+      empty: 'Dieses Projekt hat noch keine eigenen Skills.',
+      alsoInReach: 'Außerdem in Verwendung',
+    },
+  },
 
   toolbox: {
     ownHeading: 'Ihre Skills',
     newSkill: 'Neuer Skill',
-    newFor: {
-      user: 'Für mich',
-      organization: 'Für das Büro',
-      project: 'Für dieses Projekt',
-    },
     loadError: 'Ihre Skills konnten nicht geladen werden.',
     empty: {
       title: 'Noch keine Skills',

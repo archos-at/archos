@@ -181,14 +181,23 @@ when it was made.
 
 ### Skills leave the automations
 
-Skills have their own places now:
+A skill stands on the page of whoever holds it, not on a page of its own (the
+owner's review of the first cut: "it does not deserve its own page"):
 
-- `/app/skills`: the person's own skills and the office's, with the platform's
-  offers; reached from the user menu.
-- `/app/projects/[id]/skills`: everything in reach in this project, and the
-  project's own skills; a section of the project rail.
-- The project's Automatisierung section holds tasks only. Its old `?tab=skills`
-  link and `?skill=` deep link land on the project's skills section.
+- a person's skills: a section of their profile (`/app/profile`);
+- the office's skills, with the platform's offers it switches: a section of
+  the Organisation page, beside the office's standing instructions, readable
+  by every member;
+- a project's skills: a tab of the project settings
+  (`/app/projects/[id]/settings/skills`), which also lists the office's and
+  the person's skills in use there.
+
+Each is the same `SkillsSection` (`ui/features/skills/components/skills-section.tsx`):
+rows with a switch and a row menu, not the card grid the toolbox had. Memory is
+not a home for skills: memory is what is known, a skill is how work is done.
+The project's Automatisierung section holds tasks only; its old `?tab=skills`
+link, its `?skill=` deep link and `/app/projects/[id]/skills` land on the
+project's skills tab.
 
 The API stays one resource, `/api/skills`: `GET ?projectId=` lists what is in
 reach, `POST` takes `scope` and `projectId`, and `PATCH`/`DELETE` on a row

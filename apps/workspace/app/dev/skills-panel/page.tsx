@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 import type { SkillCategoryListItem, SkillListItem } from '@/adapters/api/skills-client'
 
 import { I18nProvider } from '@/i18n'
-import { SkillsPanel } from '@/features/skills/components/skills-panel'
+import { SkillsSection } from '@/features/skills/components/skills-section'
 
 const CATEGORIES: SkillCategoryListItem[] = [
   {
@@ -66,6 +66,19 @@ const SKILLS: SkillListItem[] = [
     categoryId: 'cat-eigene',
   },
   {
+    ...own,
+    id: 'skill-4',
+    name: 'uebergabe-bauherr',
+    description: 'Wie in diesem Projekt Unterlagen an die Bauherrschaft übergeben werden.',
+    body: '1. Mappe nach Planliste.\n2. Übergabe mit Protokoll.',
+    scope: 'project',
+    projectId: 'p1',
+    shadowedBy: null,
+    canEdit: false,
+    enabled: true,
+    categoryId: null,
+  },
+  {
     ...offer,
     id: null,
     name: 'submission-check',
@@ -105,7 +118,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       const method = (init?.method ?? 'GET').toUpperCase()
-      if (url === '/api/skills') {
+      if (url === '/api/skills' || url.startsWith('/api/skills?')) {
         return Response.json({ skills: SKILLS, categories })
       }
       if (url === '/api/skill-categories' && method === 'GET') {
@@ -149,8 +162,10 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 export default function SkillsDevPage(): JSX.Element {
   return (
     <I18nProvider initialLocale="de" fixedLocale>
-      <main className="mx-auto flex flex-col gap-6 p-8" data-testid="skills-panel-preview">
-        <SkillsPanel canManageOrgSkills />
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8" data-testid="skills-panel-preview">
+        <SkillsSection holder="user" canWrite />
+        <SkillsSection holder="organization" canWrite />
+        <SkillsSection holder="project" projectId="p1" canWrite={false} />
       </main>
     </I18nProvider>
   )

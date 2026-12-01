@@ -1022,3 +1022,32 @@ describe('three scopes: a person, the office, a project (ADR-0203)', () => {
     expect(shared.find((skill) => skill.id === 'u')).toMatchObject({ shadowedBy: null, canEdit: true })
   })
 })
+
+describe('a switched-off skill shadows nothing (ADR-0203)', () => {
+  const PROJECT = '6f0c2f8e-6a4e-4a3e-9f6a-1c2d3e4f5a6b'
+
+  it('lets the office skill win in the list, for the agent and in a snapshot alike', async () => {
+    const rows = [
+      makeSkill({ id: 'p', name: 'shared', body: 'project', scope: 'project', projectId: PROJECT, enabled: false }),
+      makeSkill({ id: 'o', name: 'shared', body: 'office' }),
+    ]
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue(rows)
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue(rows)
+    const reach = { userId: 'user_1', projectId: PROJECT }
+
+    const { skills } = await listSkills(session, { projectId: PROJECT })
+    expect(skills.find((skill) => skill.id === 'o')).toMatchObject({ shadowedBy: null })
+    expect((await resolveSkillsForAgent('org_1', undefined, reach)).skills.find((s) => s.name === 'shared')?.body).toBe('office')
+    expect((await resolveSkillSnapshot('shared', 'org_1', reach)).body).toBe('office')
+  })
+
+  it('keeps a platform offer switchable when only a person or a project shadows it', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ id: 'u', name: 'oib-fire-check', scope: 'user', ownerUserId: 'user_1' }),
+    ])
+    const { skills } = await listSkills(session)
+    expect(skills.find((skill) => skill.scope === 'platform' && skill.name === 'oib-fire-check')).toMatchObject({
+      shadowedBy: 'user',
+    })
+  })
+})

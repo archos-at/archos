@@ -1,19 +1,34 @@
 export const skills = {
   title: 'Skills',
-  backToApp: 'Back',
   subtitle:
     'How you, your office and your projects work: the steps, what to check, what to deliver. {productName} follows a skill when the work calls for it, or when you invoke it with “/”. The rules themselves come from the knowledge of the site, never from a skill.',
-  projectSubtitle:
-    'The skills in reach in this project: the project’s own, yours and the office’s. When two share a name, the project’s wins, then yours, then the office’s.',
+
+  section: {
+    rowActions: 'Actions for “{name}”',
+    user: {
+      title: 'My skills',
+      description:
+        'How you like a job done: the steps, what to check, what to deliver. Only you see them, and {productName} follows them in all your work.',
+      empty: 'No skills of your own yet.',
+    },
+    organization: {
+      title: 'Office skills',
+      description:
+        'How the office works, shared with every member. A person’s or a project’s skill of the same name wins over the office’s. The rules themselves come from the knowledge of the site, never from a skill.',
+      empty: 'The office has no skills of its own yet.',
+    },
+    project: {
+      title: 'Project skills',
+      description:
+        'How this project works, for everyone in it. A project skill wins over a personal or an office skill of the same name.',
+      empty: 'This project has no skills of its own yet.',
+      alsoInReach: 'Also in use here',
+    },
+  },
 
   toolbox: {
     ownHeading: 'Your skills',
     newSkill: 'New skill',
-    newFor: {
-      user: 'For me',
-      organization: 'For the office',
-      project: 'For this project',
-    },
     loadError: 'Your skills could not be loaded.',
     empty: {
       title: 'No skills yet',

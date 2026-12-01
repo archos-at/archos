@@ -181,15 +181,16 @@ function fileOfferCategoryId(
 
 function markShadows(items: SkillListItem[]): SkillListItem[] {
   const winner = new Map<string, SkillHolderScope>()
+  const officeNames = new Set(items.filter((item) => item.scope === 'organization').map((item) => item.name))
   for (const item of items) {
-    const key = canonicalSkillName(item.name)
-    const current = winner.get(key)
-    if (!current || narrower(item.scope, current)) winner.set(key, item.scope)
+    if (!item.enabled) continue
+    const current = winner.get(item.name)
+    if (!current || narrower(item.scope, current)) winner.set(item.name, item.scope)
   }
   return items.flatMap((item) => {
-    const top = winner.get(canonicalSkillName(item.name))!
-    if (top === item.scope) return [item]
-    if (item.scope === 'platform') return []
+    if (item.scope === 'platform' && officeNames.has(item.name)) return []
+    const top = winner.get(item.name)
+    if (!top || top === item.scope || !narrower(top, item.scope)) return [item]
     return [{ ...item, shadowedBy: top as SkillScope }]
   })
 }

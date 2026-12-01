@@ -67,7 +67,6 @@ export interface SidebarUserMenuProps {
   canManageOrganization?: boolean
   canViewOrganization?: boolean
   canManagePlatform?: boolean
-  showSkills?: boolean
   organizations?: readonly SwitchableOrganization[]
   avatarSizeClass?: string
   organizationName?: string | null
@@ -93,7 +92,6 @@ export function SidebarUserMenu({
   canManageOrganization = false,
   canViewOrganization = false,
   canManagePlatform = false,
-  showSkills = false,
   organizations = [],
   avatarSizeClass = 'size-[30px]',
   organizationName = null,
@@ -209,14 +207,7 @@ export function SidebarUserMenu({
             {t('userMenu.memory')}
           </Link>
         </DropdownMenuItem>
-        {showSkills && (
-          <DropdownMenuItem asChild className="gap-2">
-            <Link href="/app/skills" data-testid="user-menu-skills">
-              <Sparkles className="size-4 text-muted-foreground" aria-hidden />
-              {t('userMenu.skills')}
-            </Link>
-          </DropdownMenuItem>
-        )}
+
         {(canViewOrganization || canManageOrganization) && (
           <DropdownMenuItem asChild className="gap-2">
             <Link href="/app/organization">

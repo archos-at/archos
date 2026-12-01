@@ -9,14 +9,12 @@ import {
   MessageSquare,
   LayoutDashboard,
   Search,
-  Sparkles,
   Zap,
 } from 'lucide-react'
 
 export type ProjectSectionKey =
   | 'chat'
   | 'automation'
-  | 'skills'
   | 'files'
   | 'knowledge'
   | 'officeShelf'
@@ -89,16 +87,6 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     gate: 'showSkills',
     inRail: true,
     shortcutKey: 'j',
-    group: 'work',
-  },
-  {
-    key: 'skills',
-    segment: 'skills',
-    icon: Sparkles,
-    i18nKey: 'skills',
-    gate: 'showSkills',
-    inRail: true,
-    shortcutKey: 'l',
     group: 'work',
   },
   {

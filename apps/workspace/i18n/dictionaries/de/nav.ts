@@ -130,7 +130,6 @@ export const nav: typeof en.nav = {
     authNotConfigured: 'Authentifizierung nicht konfiguriert',
     profile: 'Profil',
     memory: 'Mein Gedächtnis',
-    skills: 'Skills',
     organization: 'Organisation',
     platform: 'Plattform',
     switchOrganization: 'Organisation wechseln',

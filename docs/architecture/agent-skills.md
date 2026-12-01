@@ -1199,20 +1199,22 @@ there is no deployment to ease off them.
 
 ## UI
 
-**Skills have their own places, apart from the tasks (ADR-0203).** Both sit
-under the `skills` flag.
+**A skill stands on the page of whoever holds it (ADR-0203)**, under the
+`skills` flag, as one `SkillsSection` (`features/skills/components/skills-section.tsx`):
+a card of rows, each with a switch and a menu (Bearbeiten, Löschen) where the
+server says `canEdit`, the name opening `skill-detail.tsx`, „Neuer Skill"
+opening `skill-editor-dialog.tsx` with the section's holder.
 
-- `/app/skills` — the person's own skills and the office's, with the
-  platform's offers; from the user menu („Skills").
-- `/app/projects/[id]/skills` — everything in reach in the project, and its own
-  skills; the project rail's „Skills" (`G` then `L`). „Neuer Skill" asks for
-  whom: „Für mich", „Für das Büro" (`org:skills:manage`), „Für dieses Projekt"
-  (`project:skills:manage`). Each card names its holder and says when another
-  of its name wins. Both pages are `features/skills/components/skills-panel.tsx`
-  → `skill-toolbox.tsx`, `skill-editor-dialog.tsx`; a row is editable where
-  the server says `canEdit`.
+- a person's skills: the profile page;
+- the office's skills and the platform's offers: the Organisation page, beside
+  the standing instructions, for every member (writing needs
+  `org:skills:manage`), with the category manager;
+- a project's skills: the project settings tab `settings/skills`
+  (`project:skills:manage` to write), listing the office's and the person's
+  skills in use there below its own.
 - `/app/projects/[id]/automation` holds tasks only. Its old `?tab=skills` and
-  `?skill=` links redirect to the project's skills (`skillsHrefFor`).
+  `?skill=` links and `/app/projects/[id]/skills` redirect to the project's
+  skills tab (`skillsHrefFor`).
 
   The builder is a **stepped form**, wearing the schedule wizard's `Stepper`
   and nav (both now `components/ui/step-form.tsx`, so the two cannot drift):

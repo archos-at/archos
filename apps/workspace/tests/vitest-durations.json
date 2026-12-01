@@ -1828,7 +1828,6 @@
  "ui/features/similar-passages/components/similar-passages-panel.spec.tsx": 620,
  "ui/features/skills/components/markdown-editor.spec.ts": 10,
  "ui/features/skills/components/skill-editor-dialog.spec.tsx": 3870,
- "ui/features/skills/components/skills-panel.spec.tsx": 1530,
  "ui/features/skills/components/skills-transparency.spec.tsx": 110,
  "ui/features/skills/hooks/use-skill-review.spec.ts": 20,
  "ui/features/skills/lib/agent-scope.spec.ts": 10,
