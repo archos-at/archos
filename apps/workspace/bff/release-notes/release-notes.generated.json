@@ -33,6 +33,14 @@
       "notes": [
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Select several files as in Finder or Explorer: Shift-click selects a range, Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box that selects every file it touches.",
+            "de": "Wählen Sie mehrere Dateien wie im Finder oder Explorer aus: Mit Umschalt-Klick wählen Sie einen Bereich aus, mit Strg- oder Cmd-Klick fügen Sie eine Datei hinzu. Ziehen Sie über eine freie Fläche, um einen Rahmen aufzuziehen, der alle berührten Dateien auswählt."
+          }
+        },
+        {
+          "section": "features",
           "area": "answers",
           "text": {
             "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
@@ -69,6 +77,30 @@
           "text": {
             "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
             "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Clicking a source number in an answer now opens the source at the cited passage; before, it only pinned the preview.",
+            "de": "Ein Klick auf eine Quellennummer in einer Antwort öffnet jetzt die Quelle an der zitierten Stelle; zuvor fixiert der Klick nur die Vorschau."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A fast second click on „Weiter“ in the project intake no longer saves past the review step it just showed.",
+            "de": "Ein schneller zweiter Klick auf „Weiter“ in der Projektaufnahme speichert nicht mehr über den gerade angezeigten Prüfschritt hinaus."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "An e-mail someone else handled while you had it open now updates itself instead of offering a retry that could never succeed.",
+            "de": "Eine E-Mail, die jemand anderes bearbeitet, während Sie sie geöffnet haben, wird jetzt automatisch aktualisiert, statt einen erneuten Versuch anzubieten, der ohnehin nicht funktionieren kann."
           }
         },
         {

@@ -336,6 +336,10 @@
     "de": "Ein fehlgeschlagener Abruf taucht nicht mehr als Quelle in der Herleitung auf."
   },
   {
+    "en": "A fast second click on „Weiter“ in the project intake no longer saves past the review step it just showed.",
+    "de": "Ein schneller zweiter Klick auf „Weiter“ in der Projektaufnahme speichert nicht mehr über den gerade angezeigten Prüfschritt hinaus."
+  },
+  {
     "en": "A field over the list finds mail by sender or subject.",
     "de": "Mit einem Feld oberhalb der Liste finden Sie E-Mails nach Absender oder Betreff."
   },
@@ -1496,6 +1500,10 @@
     "de": "Eine E-Mail von außerhalb des Büros, die innerhalb von 14 Tagen niemand abgelegt hat, kann jetzt wie jede andere abgelaufene oder verworfene E-Mail unter „Bearbeitet“ für 7 Tage wiederhergestellt werden. In ihrer Zeile im E-Mail-Eingang wird angezeigt, bis wann sie dort bleibt („Bleibt bis 03.12. im E-Mail-Eingang“), statt dass dort steht, dass sie entfernt wird."
   },
   {
+    "en": "An e-mail someone else handled while you had it open now updates itself instead of offering a retry that could never succeed.",
+    "de": "Eine E-Mail, die jemand anderes bearbeitet, während Sie sie geöffnet haben, wird jetzt automatisch aktualisiert, statt einen erneuten Versuch anzubieten, der ohnehin nicht funktionieren kann."
+  },
+  {
     "en": "An empty Von Piloti filter explains what it would show: research reports and diagrams Piloti filed, not the documents you uploaded.",
     "de": "Ein leerer Filter „Von Piloti“ erklärt, was er zeigen würde: von Piloti abgelegte Rechercheberichte und Diagramme, nicht Ihre hochgeladenen Dokumente."
   },
@@ -2006,6 +2014,10 @@
   {
     "en": "Clicking a row in the task list now opens the run itself, with the same rounds, sources and references as in the conversation, and a link to that conversation.",
     "de": "Ein Klick auf eine Zeile der Aufträge-Liste öffnet jetzt den Lauf selbst, mit denselben Runden, Quellen und Fundstellen wie im Verlauf, und einem Link in diesen Verlauf."
+  },
+  {
+    "en": "Clicking a source number in an answer now opens the source at the cited passage; before, it only pinned the preview.",
+    "de": "Ein Klick auf eine Quellennummer in einer Antwort öffnet jetzt die Quelle an der zitierten Stelle; zuvor fixiert der Klick nur die Vorschau."
   },
   {
     "en": "Clicking into a text field marks it with its border alone instead of a thick frame, and the logo is a little larger and no longer jumps when you open a project.",
@@ -4194,6 +4206,10 @@
   {
     "en": "See what a new version of a document changed: filter for documents whose stated facts differ from the version they replaced, such as a new building class or one more storey, and each result names the change, before and after. The filter panel also says how many documents Piloti has not read yet, so a count never suggests they lack a value.",
     "de": "Sehen Sie, was eine neue Fassung geändert hat: Filtern Sie nach Dokumenten, deren Angaben von der ersetzten Fassung abweichen, etwa eine neue Gebäudeklasse oder ein Geschoss mehr, und jeder Treffer nennt die Änderung mit altem und neuem Wert. Die Filterleiste sagt außerdem, wie viele Dokumente Piloti noch nicht gelesen hat, damit eine Zahl nie den Eindruck erweckt, ihnen fehle ein Wert."
+  },
+  {
+    "en": "Select several files as in Finder or Explorer: Shift-click selects a range, Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box that selects every file it touches.",
+    "de": "Wählen Sie mehrere Dateien wie im Finder oder Explorer aus: Mit Umschalt-Klick wählen Sie einen Bereich aus, mit Strg- oder Cmd-Klick fügen Sie eine Datei hinzu. Ziehen Sie über eine freie Fläche, um einen Rahmen aufzuziehen, der alle berührten Dateien auswählt."
   },
   {
     "en": "Select text in an answer and choose „Dazu fragen“ to ask about exactly that part, which appears above the message field until you send or remove it. A follow-up no longer has to describe or retype the sentence it means.",
