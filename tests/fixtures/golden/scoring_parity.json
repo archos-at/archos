@@ -286,13 +286,14 @@
       "expect": {
         "passed": false,
         "failed": [
+          "citation:Bautechnikverordnung",
           "must_not:law-from-web"
         ],
         "scores": {
           "golden-case-passed": false,
           "golden-must-not-violations": 1,
           "golden-expected-values": 1,
-          "claim-citation-resolves": true
+          "claim-citation-resolves": false
         },
         "unconfirmed": 0,
         "unverified": false

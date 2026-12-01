@@ -87,7 +87,7 @@ describe("the knowledge carry Job", () => {
     const env = (await resolve(job.inputs.spec)).template.spec.containers[0].env as { name: string; value?: string }[];
     expect(env.filter((e) => e.name === "KNOWLEDGE_SINGLE_OPERATOR")).toEqual([{ name: "KNOWLEDGE_SINGLE_OPERATOR", value: "true" }]);
     expect(env.find((e) => e.name === "KNOWLEDGE_CARRY_DEPLOYMENT")?.value).toBe("prod");
-    expect(env.find((e) => e.name === "KNOWLEDGE_CARRY_PROMOTION")?.value).toBe(`image sha-${"a".repeat(40)}`);
+    expect(env.find((e) => e.name === "KNOWLEDGE_CARRY_PROMOTION")?.value).toMatch(/^image .*-frontend:sha-a{40}$/);
     expect(env.map((e) => e.name)).toEqual(expect.arrayContaining(["BACKEND_URL"]));
   });
 });

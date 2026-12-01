@@ -75,12 +75,6 @@ class SourceRef:
 
 
 @dataclass(frozen=True)
-class BindingRecord:
-    citation_key: str
-    line: str
-
-
-@dataclass(frozen=True)
 class EditionUse:
     work_id: str
     edition_id: str | None
@@ -102,7 +96,6 @@ class EditionUse:
     role_since: str | None = None
     language: str | None = None
     text_status: str | None = None
-    record: BindingRecord | None = None
 
 
 MAX_SOURCES = 8
@@ -189,19 +182,6 @@ def _route(raw: object) -> UseRoute | None:
     )
 
 
-MAX_RECORD_KEY_CHARS = 200
-MAX_RECORD_LINE_CHARS = 2000
-
-
-def _record(raw: object) -> BindingRecord | None:
-    if not isinstance(raw, dict):
-        return None
-    key, line = _text(raw.get("citationKey")), _text(raw.get("line"))
-    if key is None or line is None or len(key) > MAX_RECORD_KEY_CHARS or len(line) > MAX_RECORD_LINE_CHARS:
-        return None
-    return BindingRecord(citation_key=key.strip(), line=line.strip())
-
-
 def _language(value: object) -> str | None:
     text = _text(value)
     return text.strip() if text and len(text.strip()) <= 35 else None
@@ -240,7 +220,6 @@ def _use(raw: object) -> EditionUse | None:
         role_since=_day(raw.get("roleSince")),
         language=_language(raw.get("language")),
         text_status=raw.get("textStatus") if raw.get("textStatus") in TEXT_STATUSES else None,
-        record=_record(raw.get("record")) if role == "binding" else None,
     )
 
 

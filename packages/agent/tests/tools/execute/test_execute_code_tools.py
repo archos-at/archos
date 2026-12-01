@@ -323,3 +323,14 @@ class TestACallbackThatRaises:
         reply = await runner_client._reply_to({"id": 3, "name": "ifc_query", "args": {}}, broken)
 
         assert reply == {"ok": False, "error": "the call to ifc_query failed in the agent"}
+
+
+class TestTheReportSaysWhatARunRegistered:
+    def test_a_run_whose_calls_registered_nothing_says_zero(self) -> None:
+        tools = CodeTools({}, CONVERSATION)
+        assert tools.cited() == []
+        tools.calls.append("law_lookup")
+        assert tools.cited() == ["sources this run registered: 0. Nothing it read can be cited."]
+
+    def test_the_description_says_a_run_cannot_call_the_file_tools(self) -> None:
+        assert "never the file tools (read_file," in execute_description([_tool("law_lookup", "")])

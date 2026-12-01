@@ -185,6 +185,7 @@ RUN EMIT_SOURCE_MAPS=1 bun run build \
     && if find .next/static .next/server -name '*.map' | grep -q .; then echo "error: a source map would ship" >&2; exit 1; fi \
     && if [ ! -d /sourcemaps/static ] || grep -rL 'chunkId=' --include='*.js' /sourcemaps | grep -q .; then \
       echo "error: a source-mapped chunk carries no PostHog chunk id; its stack frames could not be matched" >&2; exit 1; fi \
+    && tar -C /sourcemaps -cf /sourcemaps.tar . && rm -rf /sourcemaps \
     && rm -rf .next/cache
 
 # The deploy-time WorkOS Jobs (deploy/pulumi/src/app/workos-authz-jobs.ts) run
@@ -203,13 +204,15 @@ RUN for script in provision-workos-authz; do \
 RUN bun scripts/build-jobs-bundle.ts
 
 # =============================================================================
-# Source maps: the maps and chunks the builder kept aside, for CI to export
-# (`--target sourcemaps --output type=local`) and upload after the run. Never
+# Source maps: the maps and chunks the builder kept aside, as one tar, for CI
+# to export (`--target sourcemaps --output type=local`) and upload after the
+# run. One file, because exporting the ~7,000 loose files hung the local
+# exporter for 38 minutes (CI run 46665737292). Never
 # part of the runtime image; it sits before the runner so the runner stays the
 # default target.
 # =============================================================================
 FROM scratch AS sourcemaps
-COPY --from=builder /sourcemaps /
+COPY --from=builder /sourcemaps.tar /
 
 # =============================================================================
 # Stage 4: Production Runner

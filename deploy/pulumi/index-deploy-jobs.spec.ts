@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, forProject } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
 import { onlineIndexScript } from "./src/app/online-indexes-job";
+import { migrationsDigest } from "./src/app/migrations-job";
 
 const JOB = "kubernetes:batch/v1:Job";
 const CRONJOB = "kubernetes:batch/v1:CronJob";
@@ -33,6 +34,7 @@ pulumi.runtime.setMocks(
   false,
 );
 
+const MIGRATE = `app-migrate-${migrationsDigest()}`;
 const job = (name: string): JobInputs => {
   const hit = RESOURCES.find((r) => r.type === JOB && r.name === name);
   expect(hit, `${JOB} ${name}`).toBeDefined();
@@ -53,8 +55,8 @@ describe("deploy Jobs around the migrations and the rollout", () => {
 
   describe("the online index Job", () => {
     it("runs before the migration Job", () => {
-      expect(graph.waitsOn(JOB, "app-migrate", JOB, "app-online-indexes")).toBe(true);
-      expect(graph.waitsOn(JOB, "app-online-indexes", JOB, "app-migrate")).toBe(false);
+      expect(graph.waitsOn(JOB, MIGRATE, JOB, "app-online-indexes")).toBe(true);
+      expect(graph.waitsOn(JOB, "app-online-indexes", JOB, MIGRATE)).toBe(false);
     });
 
     it("builds each index concurrently and only when absent, with psql, as the migration's owner", () => {

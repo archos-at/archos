@@ -106,3 +106,49 @@ def test_akn_eids_are_the_anchors_at_any_unit_the_record_names():
     subsection = document.passage("art_16_b/para_2")
     assert subsection is not None and subsection.number == "2"
     assert subsection.text.startswith("Wurde die Bewilligung befristet")
+
+
+@pytest.mark.parametrize(
+    ("url", "instrument", "provision", "terms", "reference"),
+    [
+        ("https://www.ris.bka.gv.at/eli/lgbl/SA/2026/83/P1", "/eli/lgbl/sa/2026/83/", "1", "83/2026", ""),
+        (
+            "https://ris.bka.gv.at/eli/lgbl/SA/2026/83/P0/LSB40031524",
+            "/eli/lgbl/sa/2026/83/",
+            "",
+            "83/2026",
+            "LSB40031524",
+        ),
+        (
+            "https://www.ris.bka.gv.at/eli/bgbl/1994/450/P1/NOR12108898",
+            "/eli/bgbl/1994/450/",
+            "1",
+            "450/1994",
+            "NOR12108898",
+        ),
+        ("https://www.ris.bka.gv.at/eli/bgbl/I/2005/34/P12a", "/eli/bgbl/i/2005/34/", "12a", "34/2005", ""),
+    ],
+)
+def test_ris_xml_reads_an_eli_as_its_instrument_and_paragraph(url, instrument, provision, terms, reference):
+    link = RisXml().provision_link(url)
+
+    assert link is not None
+    assert (link.instrument, link.provision, link.sign, link.terms, link.reference) == (
+        instrument,
+        provision,
+        "§",
+        terms,
+        reference,
+    )
+
+
+def test_a_ris_link_that_is_no_eli_names_no_provision():
+    engine = RisXml()
+
+    assert (
+        engine.provision_link("https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006")
+        is None
+    )
+    assert engine.provision_link("LSB40031524") is None
+    assert engine.provision_link("https://ris.bka.gv.at/eli/lgbl/WI/1930/11/A1/LWI40000064") is None
+    assert engine.provision_link("https://www.ris.bka.gv.at/eli/bgbl/1951/265/A1P1/NOR12092881") is None

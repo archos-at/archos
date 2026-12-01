@@ -12,6 +12,7 @@ class LookupTrace:
     candidates: list[Any] = field(default_factory=list)
     fetched: list[str] = field(default_factory=list)
     headings: list[str] = field(default_factory=list)
+    listings: dict[str, str] = field(default_factory=dict)
     as_of: str = ""
     as_of_today: str = ""
     versions_dropped: int = 0

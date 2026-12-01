@@ -71,7 +71,11 @@ def _check(kind: str, name: str, passed: bool, grounding: str | None = None) -> 
 
 def _citation_resolves(citation: dict[str, Any], answer: dict[str, Any]) -> bool:
     names = [citation["designation"], *citation.get("alsoKnownAs", [])]
-    cited = [source for source in answer["sources"] if _holds_any(_source_text(source), names)]
+    cited = [
+        source
+        for source in answer["sources"]
+        if source.get("kind") == "building_law" and _holds_any(_source_text(source), names)
+    ]
     locus = citation.get("locus")
     located = (
         locus is None

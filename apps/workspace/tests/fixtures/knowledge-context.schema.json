@@ -497,33 +497,6 @@
                     "type": "null"
                   }
                 ]
-              },
-              "record": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "citationKey": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      "line": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000
-                      }
-                    },
-                    "required": [
-                      "citationKey",
-                      "line"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
               }
             },
             "required": [
@@ -547,8 +520,7 @@
               "sourceUrl",
               "language",
               "textStatus",
-              "applicability",
-              "record"
+              "applicability"
             ],
             "additionalProperties": false
           }

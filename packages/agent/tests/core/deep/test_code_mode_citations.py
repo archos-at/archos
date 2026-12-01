@@ -10,6 +10,7 @@ from agent_testing.deep_turn import tool_call
 from agent_testing.scripted_chat import ScriptedChatModel
 from agent_testing.scripted_chat import batch
 from agent_testing.scripted_chat import call
+from langchain.agents.middleware import ToolErrorMiddleware
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
@@ -22,6 +23,7 @@ from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
 from agent.common.licensed_text import LicenceTerms
+from agent.core.deep.middleware.guards import _tool_error
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.execute import run
 from agent.tools.execute import runner_client
@@ -98,7 +100,7 @@ async def _program(*args: Any, on_tool_call: Any = None, **kwargs: Any) -> runne
 
 @tool(description="Run a program.")
 async def execute(code: str) -> str:
-    return await run.execute(
+    return await run.execute_or_raise(
         "http://code-runner:8080",
         code,
         tools={"law_lookup": law_lookup, "knowledge_search": knowledge_search, "broken": broken},
@@ -135,10 +137,11 @@ ANSWER = (
 )
 
 
-async def _turn(callbacks: list[Any] | None = None):
+async def _turn(callbacks: list[Any] | None = None, outer: tuple[Any, ...] = ()):
     return await run_deep_turn(
         [tool_call("execute", {"code": "export default async () => {}"}), AIMessage(ANSWER)],
         [execute, law_lookup, knowledge_search, broken],
+        outer=outer,
         licensed_text=True,
         callbacks=callbacks or [],
     )
@@ -147,9 +150,13 @@ async def _turn(callbacks: list[Any] | None = None):
 class _Spans(AsyncCallbackHandler):
     def __init__(self) -> None:
         self.tools: list[tuple[str, Any, Any, str]] = []
+        self.errors: list[Any] = []
 
     async def on_tool_start(self, serialized, input_str, *, run_id, parent_run_id=None, **kwargs) -> None:
         self.tools.append((serialized.get("name"), run_id, parent_run_id, input_str))
+
+    async def on_tool_error(self, error, *, run_id, parent_run_id=None, **kwargs) -> None:
+        self.errors.append(run_id)
 
 
 async def test_a_program_s_two_look_ups_are_cited_and_verified_as_direct_calls_would_be():
@@ -211,3 +218,29 @@ async def test_every_call_a_program_makes_is_a_child_span_of_the_run_with_its_ar
     nested = [(name, args) for name, _, parent, args in spans.tools if parent == run_id]
     assert [name for name, _ in nested] == ["law_lookup", "law_lookup", "knowledge_search", "broken"]
     assert "Steiermark" in nested[1][1]
+
+
+async def _failing_program(*args: Any, on_tool_call: Any = None, **kwargs: Any) -> runner_client.RunResult:
+    for state in LAWS:
+        await on_tool_call("law_lookup", {"question": "Fluchtweglänge", "jurisdiction": state})
+    stderr = 'Error: This run cannot call "read_file".'
+    return runner_client.RunResult(status="error", value=None, stderr=stderr)
+
+
+async def test_a_failed_run_is_an_error_to_the_model_and_the_trace_and_its_look_ups_still_count(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(run, "run_code", _failing_program)
+    spans = _Spans()
+
+    turn = await _turn([spans], outer=(ToolErrorMiddleware(on_error=_tool_error),))
+
+    (report,) = [m for m in turn.messages if isinstance(m, ToolMessage) and m.name == "execute"]
+    assert report.status == "error"
+    assert report.content.startswith("status: error"), "the model reads the report itself, not a wrapped error"
+    assert 'This run cannot call "read_file".' in report.content
+    assert "sources this run registered: 2." in report.content
+    (run_id,) = [run_ for name, run_, _, _ in spans.tools if name == "execute"]
+    assert spans.errors == [run_id], "the execute span is marked as an error"
+    cited = [source["citation_key"] for source in turn.answer_result["verified_sources"]]
+    assert cited == ["Bauordnung für Wien, § 106", "Steiermärkisches Baugesetz, § 30"]

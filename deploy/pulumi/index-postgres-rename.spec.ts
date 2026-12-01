@@ -2,12 +2,13 @@ import { describe, it, expect, beforeAll } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
+import { migrationsDigest } from "./src/app/migrations-job";
 
 const JOB = "kubernetes:batch/v1:Job";
 const CLUSTER = "kubernetes:postgresql.cnpg.io/v1:Cluster";
 const STATEFULSET = "kubernetes:apps/v1:StatefulSet";
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
-const MIGRATE_JOB = "grid-app-migrate";
+const MIGRATE_JOB = `grid-app-migrate-${migrationsDigest()}`;
 
 const INPUTS = new Map<string, Record<string, unknown>>();
 let graph: DependencyGraph;

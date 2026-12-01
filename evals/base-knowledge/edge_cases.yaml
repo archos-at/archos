@@ -151,7 +151,7 @@ cases:
       uses:
         work:bo-wien: { role: binding, editionId: edition:bo-wien-2023, freshness: newer_known }
       textContains:
-        - 'Bauordnung für Wien, edition Fassung 2023: law of AT-9, in force by the records, this edition since 2023-01-01; a newer edition is known at its source; citation key „Bauordnung für Wien, Fassung 2023 (Rechtsstand)“'
+        - 'Bauordnung für Wien, edition Fassung 2023: law of AT-9, in force by the records, this edition since 2023-01-01; a newer edition is known at its source'
       textLacks: ['AT-9, in force;', "AT-9, in force\n"]
 
   - id: E-undetermined

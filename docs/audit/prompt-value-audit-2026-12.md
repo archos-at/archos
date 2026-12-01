@@ -7,6 +7,14 @@ succeeds [`prompt-value-audit-2026-10.md`](prompt-value-audit-2026-10.md),
 which stays as the record of the cut from 13,780 tokens. Read this one before
 adding a line.
 
+> **Under measurement, 2026-12-01.** To compare the two prompts on dev, develop
+> carries the prompt as it was before this rewrite (`deb1bd1d9^`), with only its
+> stale paths mapped to today's layout: `/memory/` to `/context/`, the
+> building-law block to `/context/project/law.md`, and `/memory/office.md` to the
+> `<office_instructions>` block. The tests of that prompt's contract are back
+> with it. [A/B measurement](#ab-measurement-2026-12-01) records the runs and the
+> prompt develop keeps.
+
 ## Why a rewrite
 
 The owner's verdict on the prompt of 2026-11 was "the prompt is terrible". Four
@@ -192,8 +200,8 @@ and status words with `common/answer_dialect.py` and `status-marks.ts`.
 | The header: `---`, `topic` before `verdict`, `---`, before any prose; what the app does with it | `common/answer_markdown_stream.py` reads it first (ADR-0066) |
 | `topic` and `verdict`, their parts, when `verdict` is left out | Our format. A verdict the answer does not earn is shown as the result |
 | The card fence, one JSON object with its `type`, at most two, no repeated table; `{{ card_index }}` | Our card contract and catalog |
-| `[N]` inline, the sources heading, the two line forms, the key as the tool or the building-law record gives it | `citations/references.py` reads a fixed list of headings, and the verifier matches the key |
-| Other records, model values and measurements have no key | Only passages and the binding lines of the building-law record (`citations/law_records.py`) are registered as sources |
+| `[N]` inline, the sources heading, the two line forms, the key as returned | `citations/references.py` reads a fixed list of headings, and the verifier matches the key |
+| Records, model values and measurements have no key | Only passages are registered as sources |
 | Code checks every `[N]` and removes one that does not hold | Our verifier. It is the reason not to number an unsupported statement |
 
 ## Cut
@@ -276,3 +284,9 @@ This change was not measured: the build container has no model access.
 | Translated column headers or status words fall outside the renderer's lists | a `:::check` and a `:::actions` answer in German, read on dev |
 | The push toward visuals adds cards, viewer calls or blocks to answers that need none | rounds, input tokens and cards per case on `at-b10`, `pw01`, `pw04` |
 | The longer prompt costs more per call | `medianCostUsd` and `medianSeconds` of both runs |
+
+## A/B measurement, 2026-12-01
+
+The old and the new prompt are measured on dev with the AT golden set and the
+project-work cases of `configs/knowledge-packs/at-project-work-golden-cases.json`.
+The results land here when the runs are done.

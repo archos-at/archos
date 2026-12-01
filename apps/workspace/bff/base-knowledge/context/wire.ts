@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { useApplicabilitySchema } from '../wire/project-law'
 import { CONNECTING_FACTORS, COVERAGE_LEVELS, EDITION_ROLES, GATE_STATES, SITE_UNKNOWN_REASONS, TEXT_STATUSES } from '../wire/vocab'
 import { MAX_SOURCE_REFS, sourceRefSchema } from '../chain/source-refs'
-import { MAX_RECORD_KEY_CHARS } from '../chain/text'
 
 export const MAX_CONTEXT_USES = 500
 
@@ -49,15 +48,6 @@ export const useRouteSchema = z
   })
   .strict()
 
-export const MAX_RECORD_LINE_CHARS = 2000
-
-export const bindingRecordSchema = z
-  .object({
-    citationKey: z.string().min(1).max(MAX_RECORD_KEY_CHARS),
-    line: z.string().min(1).max(MAX_RECORD_LINE_CHARS),
-  })
-  .strict()
-
 export const contextUseSchema = z
   .object({
     workId: z.string(),
@@ -81,7 +71,6 @@ export const contextUseSchema = z
     language: z.string().max(35).nullable(),
     textStatus: z.enum(TEXT_STATUSES).nullable(),
     applicability: useApplicabilitySchema.nullable(),
-    record: bindingRecordSchema.nullable(),
   })
   .strict()
 

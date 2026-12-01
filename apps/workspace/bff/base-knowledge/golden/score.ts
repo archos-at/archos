@@ -89,7 +89,7 @@ function editionChecks(golden: GoldenTurn, answer: GoldenAnswer): GoldenCheck[] 
 function citationChecks(golden: GoldenTurn, answer: GoldenAnswer): GoldenCheck[] {
   return golden.expected.citations.map((citation) => {
     const names = [citation.designation, ...citation.alsoKnownAs]
-    const cited = answer.sources.filter((source) => holdsAny(sourceText(source), names))
+    const cited = answer.sources.filter((source) => source.kind === 'building_law' && holdsAny(sourceText(source), names))
     const located = citation.locus === null || holdsPhrase(answer.text, citation.locus) || cited.some((source) => holdsPhrase(sourceText(source), citation.locus ?? ''))
     const passed = cited.length > 0 && located
     return {
@@ -97,7 +97,7 @@ function citationChecks(golden: GoldenTurn, answer: GoldenAnswer): GoldenCheck[]
       id: citation.designation,
       passed,
       decides: citation.grounding !== 'unconfirmed',
-      detail: passed ? 'resolves' : cited.length === 0 ? 'no cited source carries the designation' : `the locus "${citation.locus}" is neither in the answer nor on the source`,
+      detail: passed ? 'resolves' : cited.length === 0 ? 'no cited building-law passage carries the designation' : `the locus "${citation.locus}" is neither in the answer nor on the source`,
     }
   })
 }

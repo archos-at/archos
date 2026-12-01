@@ -11,7 +11,6 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 from pydantic import Field
 
-from agent.citations.law_records import register_law_records
 from agent.citations.office_lines import set_turn_office_labels
 from agent.common import get_langchain_llm
 from agent.common import turn_file_kinds
@@ -342,7 +341,6 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
         personal_memory=turn.context.personal_memory,
         answer_message_id=message_id if turn.context.stage_facts.ws_parent_id else None,
     ) as registries:
-        register_law_records(turn.session_registry, turn_knowledge_context())
         answering = answer_turn(
             turn.agent,
             turn.state,

@@ -154,7 +154,7 @@ class CodeTools:
 
     def cited(self) -> list[str]:
         if not self.sources:
-            return []
+            return ["sources this run registered: 0. Nothing it read can be cited."] if self.calls else []
         shown = self.sources[:MAX_LISTED]
         more = len(self.sources) - len(shown)
         return [

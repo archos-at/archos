@@ -121,37 +121,15 @@ function noteWords(notes: UseNotes | undefined): string {
 const inForceWords = (notes: UseNotes | undefined): string =>
   notes?.freshness === 'newer_known' || notes?.freshness === 'superseded' ? 'in force by the records' : 'in force'
 
-export const RECORD_KEY_SUFFIX = '(Rechtsstand)'
-
-export const MAX_RECORD_KEY_CHARS = 200
-
-export interface BindingRecord {
-  citationKey: string
-  line: string
-}
-
-const NAMES_A_WORK = /[A-ZÄÖÜ][\p{L}.-]*[A-ZÄÖÜ]/u
-
-const SECTION_HEAD = /^(?:§§?|Art\.?|Artikel|Article|Pkt\.?|Punkt)\s*\d/i
-
 export function routeAddressOf(graph: KnowledgeGraph, step: RouteStep): string | null {
   const work = graph.works.get(step.workId)
-  const name = nameOf(work?.designation) || nameOf(work?.title)
-  const head = nameOf(step.provision).split(',')[0]?.trim() ?? ''
-  if (!head) return name || null
-  if (!SECTION_HEAD.test(head) || !name || head.includes(name) || NAMES_A_WORK.test(head)) return head
-  return `${head} ${name}`
+  const names = [nameOf(work?.designation), nameOf(work?.title)].filter((name) => name.length > 0)
+  const provision = nameOf(step.provision)
+  if (!provision) return names[0] ?? null
+  return names.length === 0 || names.some((name) => provision.includes(name)) ? provision : `${names[0]}, ${provision}`
 }
 
-export function recordKeyOf(graph: KnowledgeGraph, use: Pick<EditionUse, 'workId' | 'editionId'>): string {
-  const work = graph.works.get(use.workId)
-  const name = nameOf(work?.designation) || nameOf(work?.title) || nameOf(use.workId)
-  const label = use.editionId ? nameOf(graph.editions.get(use.editionId)?.label ?? use.editionId) : ''
-  const key = `${name}${label ? `, ${label}` : ''}`.slice(0, MAX_RECORD_KEY_CHARS - RECORD_KEY_SUFFIX.length - 1)
-  return `${key} ${RECORD_KEY_SUFFIX}`
-}
-
-export function bindingRecord(graph: KnowledgeGraph, use: EditionUse, chain: readonly string[], notes?: UseNotes): BindingRecord {
+function bindingLine(graph: KnowledgeGraph, use: EditionUse, chain: readonly string[], notes?: UseNotes): string[] {
   const work = graph.works.get(use.workId)
   const kind = work ? KIND_WORDS[work.kind] : 'instrument'
   const last = use.route.at(-1)
@@ -161,15 +139,7 @@ export function bindingRecord(graph: KnowledgeGraph, use: EditionUse, chain: rea
   const since = !day ? '' : !last || last.via === 'territory' ? `, this edition since ${day}` : ` since ${day}`
   const address = last?.via === 'relation' ? routeAddressOf(graph, last) : null
   const routeAddress = address ? `; route address „${address}“` : ''
-  return {
-    citationKey: recordKeyOf(graph, use),
-    line: `${workName(graph, use.workId)}, ${editionName(graph, use.editionId)}: ${why}${since}${noteWords(notes)}${applicabilityWords(use)}${routeAddress}`,
-  }
-}
-
-function bindingLine(graph: KnowledgeGraph, use: EditionUse, chain: readonly string[], notes?: UseNotes): string[] {
-  const record = bindingRecord(graph, use, chain, notes)
-  const lines = [`- ${record.line}; citation key „${record.citationKey}“`]
+  const lines = [`- ${workName(graph, use.workId)}, ${editionName(graph, use.editionId)}: ${why}${since}${noteWords(notes)}${applicabilityWords(use)}${routeAddress}`]
   for (const displaced of use.displaced) {
     const target = displaced.anchor ?? 'the whole instrument'
     const by = workName(graph, displaced.byWorkId)

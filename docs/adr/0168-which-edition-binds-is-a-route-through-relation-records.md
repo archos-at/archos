@@ -99,6 +99,19 @@ Fassung, not the law's own entry into force; the header says which is which. The
 `<building_law>` block and in `project-base-get` for an `asOf` day, rather than a
 line in `chat_static.md`, which sits at its 5,000-token budget.
 
+Amended 2026-12-01: a binding line states facts and no instruction. The
+platform's check reads "never checked against its source by the platform" or
+"last checked … on <day>", a scope still open reads "which the project does not
+state yet", and nothing in the line says "say so" or "ask for it": an
+instruction inside the records made the model try to verify the line itself
+(golden case b14: ten guessed `law_lookup` calls, nothing cited). A line whose
+route runs through a relation ends with `route address „…“`, the relation's
+provision verbatim, led by the declaring work's designation where the provision
+does not name it (`routeAddressOf`); `law_lookup` reads it as its `instrument`
+in one call (`test_route_address.py` parses every Austrian route). The line
+stays a record, not a source: it is never registered for citation, so an answer
+cites the ordinance's passage and names the record in its prose.
+
 **Austria is pack 1, the EU pack 0.** `configs/knowledge-packs/{eu,at}.json`
 are proposals in the records format, generated once from the OIB's own table
 of in-force dates and checked Land by Land against it in `chain/packs.spec.ts`.

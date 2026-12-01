@@ -42,7 +42,6 @@ const editionUse = (workId: string, editionId: string | null, corpusFiles: strin
   language: null,
   textStatus: null,
   applicability: null,
-  record: null,
 })
 
 const CONTEXT: KnowledgeContext = {
