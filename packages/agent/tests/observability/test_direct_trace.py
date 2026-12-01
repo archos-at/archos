@@ -16,6 +16,7 @@ _MESSAGES = [
 ]
 
 _RESPONSE = {
+    "id": "gen-1764561600-abc",
     "model": "openai/gpt-6-luna-20260901",
     "choices": [{"message": {"content": '{"title": "Brandschutz Stiegenhaus"}'}, "finish_reason": "stop"}],
     "usage": {
@@ -125,6 +126,7 @@ async def test_a_call_becomes_one_root_generation_with_usage_cost_and_content(ex
         "output_reasoning_tokens": 10,
     }
     assert json.loads(attributes["langfuse.observation.cost_details"]) == {"total": 0.00042}
+    assert attributes["langfuse.observation.metadata.provider_generation_id"] == "gen-1764561600-abc"
     assert json.loads(attributes["langfuse.observation.input"]) == _MESSAGES
     assert attributes["langfuse.observation.output"] == '{"title": "Brandschutz Stiegenhaus"}'
     assert "langfuse.observation.level" not in attributes

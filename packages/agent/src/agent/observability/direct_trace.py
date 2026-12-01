@@ -166,7 +166,7 @@ def generation_start_attributes(
     return attributes
 
 
-def _usage_attributes(usage: Any) -> dict[str, Any]:
+def _usage_attributes(usage: Any, generation_id: Any = None) -> dict[str, Any]:
     if not isinstance(usage, Mapping):
         return {}
     cost = usage.get("cost")
@@ -178,13 +178,14 @@ def _usage_attributes(usage: Any) -> dict[str, Any]:
         cache_write_tokens=_count(_mapping(usage.get("prompt_tokens_details")).get("cache_write_tokens")),
         reasoning_tokens=_count(_mapping(usage.get("completion_tokens_details")).get("reasoning_tokens")),
         cost_usd=cost if isinstance(cost, int | float) and not isinstance(cost, bool) else None,
+        generation_id=generation_id if isinstance(generation_id, str) and generation_id else None,
     )
 
 
 def generation_result_attributes(response: Any) -> dict[str, Any]:
     if not isinstance(response, Mapping):
         return {}
-    attributes = _usage_attributes(response.get("usage"))
+    attributes = _usage_attributes(response.get("usage"), response.get("id"))
     served = response.get("model")
     if isinstance(served, str) and served:
         attributes[GEN_AI_RESPONSE_MODEL] = served

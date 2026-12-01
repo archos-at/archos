@@ -3,6 +3,6 @@
 operators:
   - >
     Every model call in the traces now shows how many input tokens came
-    from the provider's cache, how many were written to it, and the cost
-    the provider actually billed, with the provider's generation id. Before,
-    streamed calls showed only total tokens, priced at the full input rate.
+    from the provider's cache and how many were written to it. Where the
+    provider reports them, it also shows the billed cost and the provider's
+    generation id. Before, streamed calls showed only total tokens, priced at the full input rate.
