@@ -410,11 +410,15 @@ skill onto a turn: not the request, not the deployment, not a job.
   instead — the model reads the mention and decides, exactly as it decides
   whether to search.
 - Remote submissions: `/v1/internal/skills/submit` still takes a `skills` name
-  list, for the log. The attached skill's BODY is already inside the composed
-  `input` the BFF sends, so the run has the instruction without a tool call and
-  the worker's agent state carries no force list. Agent selection follows the
-  JOB's `output`, never anything read off the skill. Deep-research runs get
-  their skills the deepagents-native way (see Config).
+  list, for the log. A task's attached skill reaches its run as the same
+  MENTION the composer writes: `buildFirePrompt` (`bff/jobs/service.ts`) puts
+  `/<name>` in front of the task's prompt unless the prompt already starts with
+  it. The run resolves the catalog exactly as a chat turn by the task's
+  requester in the task's project does (`_resolve_skill_runtime`, through the
+  `ResearchAgentConfig` the worker hands `DeepChatJob` in
+  `jobs/agent_construction.py`), so the mention names a skill the model can
+  read. The worker's agent state carries no force list. Agent selection follows
+  the JOB's `output`, never anything read off the skill.
 - Standing instructions are not skills. What must hold on every answer is
   prompt text: the platform prompt, and the office's own bounded block
   (`X-Grid-Org-Instructions` → `## Office instructions`, rendered in the

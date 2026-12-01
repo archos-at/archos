@@ -50,6 +50,7 @@ def _create_agent_instance(
 
 def _configured_agent(agent_cls, llm_provider, tools, fn_config, verbose, callbacks, job_id) -> Any:
     from agent.agents.intake.register import ProjectIntakeAgentConfig
+    from agent.core.register import ResearchAgentConfig
 
     if isinstance(fn_config, ProjectIntakeAgentConfig):
         return agent_cls(
@@ -60,6 +61,11 @@ def _configured_agent(agent_cls, llm_provider, tools, fn_config, verbose, callba
             max_tool_steps=fn_config.max_tool_steps,
             max_run_seconds=fn_config.max_run_seconds,
             job_id=job_id,
+        )
+
+    if isinstance(fn_config, ResearchAgentConfig):
+        return agent_cls(
+            llm_provider=llm_provider, tools=tools, verbose=verbose, callbacks=callbacks, research_config=fn_config
         )
 
     return None

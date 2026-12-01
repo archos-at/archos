@@ -51,15 +51,17 @@ class DeepChatJob:
         tools: Sequence[BaseTool],
         verbose: bool = False,  # noqa: FBT001, FBT002 - the job worker's construction convention
         callbacks: list[Any] | None = None,
+        research_config: Any = None,
     ) -> None:
         graph, bound, backend = compose_deep_chat(
             model=llm_provider.get(LLMRole.RESEARCHER),
             tools=list(tools),
             store=InMemoryStore(),
             checkpointer=InMemorySaver(),
+            research_config=research_config,
         )
         self.harness = DeepChatHarness(
-            DeepChat(graph=graph, provider=llm_provider, tools=bound, backend=backend, research_config=None)
+            DeepChat(graph=graph, provider=llm_provider, tools=bound, backend=backend, research_config=research_config)
         )
 
     async def run(self, state: ResearchAgentState) -> ResearchAgentState:
