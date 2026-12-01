@@ -78,8 +78,6 @@ TOOLS: dict[str, tuple[str, str]] = {
     ),
     "ifc_measure": ("no_collection_content", "same model data as ifc_query"),
     "data_source_registry": ("no_collection_content", "configuration only"),
-    "deep_research_skills": ("no_collection_content", "configuration only"),
-    "deep_research_sandbox": ("no_collection_content", "configuration only"),
     "ris_search": ("external", "the Austrian legal information system"),
     "ris_catalog_lookup": ("external", "the RIS catalog"),
     "ris_fetch_document": ("external", "the Austrian legal information system"),
@@ -88,8 +86,6 @@ TOOLS: dict[str, tuple[str, str]] = {
     "tavily_web_search": ("external", "the web"),
     "research_agent": ("agent", "the agent; admits every tool round in its tools node"),
     "chat_deepresearcher_agent": ("agent", "the chat workflow around the agent"),
-    "deep_research_agent": ("agent", "a restricted collection is never signed into a run's scope (ADR-0087)"),
-    "deep_research_workflow": ("agent", "wraps deep_research_agent"),
     "project_intake_agent": (
         "agent",
         "packages/agent/tests/agents/intake/test_reading.py::test_a_restricted_folders_collection_is_never_read",

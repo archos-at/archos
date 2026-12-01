@@ -68,7 +68,6 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         reference_projects="- Wohnbau Graz (id p1): 2019",
         in_flight_documents=["Schnitt_AA.pdf"],
         confined=True,
-        deep_research_allowed=False,
     )
     sent = "".join(content_to_text(m.content) for m in turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES))
     for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf", "GK 4"):

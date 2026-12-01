@@ -81,17 +81,7 @@ logger = logging.getLogger(__name__)
 
 DEEP_THREAD_SUFFIX = ":deep"
 ANSWER_RESULT_KEY = "answer_result"
-HANDOFF_KEYS = (
-    "run_id",
-    "run_message_id",
-    "routing_decision",
-    "escalation_reason",
-    "deep_research_declined",
-    "job_admission_rejected",
-    "retry_after_seconds",
-    "citations_removed",
-    "research_truncated",
-)
+STATE_KEYS = ("research_truncated",)
 ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
     ("observed_routing", "routing_decision"),
     ("verified_sources", "verified_sources"),
@@ -173,13 +163,13 @@ def assembled_state(
     messages: list[BaseMessage] = list(values.get("messages") or [])
     research = answer_research_state(values)
     lifted = {field: getattr(research, source) for source, field in ANSWER_LIFTS} if research is not None else {}
-    handoff = {name: values[name] for name in HANDOFF_KEYS if values.get(name) is not None}
+    kept = {name: values[name] for name in STATE_KEYS if values.get(name) is not None}
     if skills is not None and research is not None and research.skills_applied:
         skills.record_applied(research.skills_applied)
     update: dict[str, Any] = {
         "routing_decision": "shallow",
         **{field: value for field, value in lifted.items() if value is not None},
-        **handoff,
+        **kept,
         "reasoning_effort": effort_of(provider.get(LLMRole.RESEARCHER)),
     }
     update["retrieval_ledger"] = (
@@ -307,7 +297,7 @@ class DeepChatHarness:
             yield body
 
     def _hand_over_check(self, state: ConversationState, values: Mapping[str, Any], final: ConversationState) -> bool:
-        if final.run_id or final.pending_interaction is not None or final.routing_decision in ("deep", "error"):
+        if final.pending_interaction is not None or final.routing_decision == "error":
             return False
         pending = deep_pending_check(values, turn_check(state, self.chat.models.get("claim_judge")).judge)
         research = answer_research_state(values)

@@ -93,7 +93,6 @@ class TestTheTurnLearnsIt:
         settled = settle_restriction(_context(), request)
 
         assert settled.confined
-        assert not settled.deep_research_allowed
         assert not settled.tasks_allowed
 
 

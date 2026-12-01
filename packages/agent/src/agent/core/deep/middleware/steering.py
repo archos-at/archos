@@ -78,8 +78,6 @@ class SteeringMiddleware(AgentMiddleware):
         return delivered
 
     async def abefore_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
-        if state.get("run_id") or state.get("handoff_answer"):
-            return None
         delivered = self._drain(state, runtime)
         return {"messages": delivered} if delivered else None
 

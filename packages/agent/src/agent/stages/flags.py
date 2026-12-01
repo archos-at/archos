@@ -12,13 +12,10 @@ logger = logging.getLogger(__name__)
 
 MEMORY_REFLECTION_FLAG_SLUG = "memory-reflection"
 
-DEEP_RESEARCH_FLAG_SLUG = "deep-research"
-
 
 @dataclass(frozen=True)
 class TurnFlags:
     enabled_stages: frozenset[str]
-    deep_research_allowed: bool = True
     tasks_allowed: bool = True
     folder_cards_allowed: bool = False
     licensed_text_allowed: bool = False
@@ -50,7 +47,6 @@ def fetch_turn_flags(*, organization_id: str | None, project_id: str | None = No
     features = body.get("features") if isinstance(body.get("features"), dict) else {}
     return TurnFlags(
         enabled_stages=frozenset(item for item in enabled if isinstance(item, str) and item),
-        deep_research_allowed=features.get("deepResearch") is not False,
         tasks_allowed=features.get("tasks") is not False,
         folder_cards_allowed=features.get("folderCards") is True,
         licensed_text_allowed=features.get("licensedSeam") is True,
@@ -67,7 +63,6 @@ async def resolve_turn_flags(
         logger.warning("Live per-turn flags unavailable; features follow the turn decision", exc_info=True)
         return TurnFlags(
             enabled_stages=legacy_enabled_stages(memory_reflection_enabled=memory_reflection_enabled),
-            deep_research_allowed=decision is not None and decision.deep_research,
             tasks_allowed=decision is not None and decision.tasks,
         )
 

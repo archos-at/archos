@@ -26,9 +26,6 @@ class ConversationState(BaseModel):
     reply_in_thread: bool = False
     trigger: TurnTrigger | None = None
     answer_excerpt: str | None = None
-    skip_clarifier: bool = False
-    deep_research_declined: bool | None = None
-    deep_research_allowed: bool = True
     tasks_allowed: bool = True
     licensed_text_allowed: bool = False
     confined: bool = False

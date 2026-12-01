@@ -606,29 +606,6 @@ class TestSharedWireFixturesAreCurrent:
         assert {source["lane"] for source in wire} <= set(keys)
 
 
-class TestBatchToolOutputContract:
-    def batch(self, *results: tuple[str, str | None, str | None]) -> str:
-        from agent.agents.deep_researcher.tools.source_tool_batching import _format_batch_tool_output
-
-        return _format_batch_tool_output(list(results))
-
-    def test_a_batch_where_every_query_failed_cites_nothing(self):
-        output = self.batch(("alpha", None, "connection refused"), ("beta", None, "timeout"))
-        assert extract_sources_from_tool_result("ris_search_tool", output) == []
-
-    def test_a_batch_where_every_query_found_nothing_cites_nothing(self):
-        output = self.batch(("alpha", "No RIS documents found for query alpha.", None))
-        assert extract_sources_from_tool_result("ris_search_tool", output) == []
-
-    def test_one_good_query_survives_alongside_a_failed_one(self):
-        output = self.batch(
-            ("alpha", None, "connection refused"),
-            ("beta", "Title: Bauordnung\nhttps://ris.bka.gv.at/eli/lgbl/W/1930/11", None),
-        )
-        entries = extract_sources_from_tool_result("ris_search_tool", output)
-        assert [entry.url for entry in entries] == ["https://ris.bka.gv.at/eli/lgbl/W/1930/11"]
-
-
 class TestPassageBodyCannotForgeHeaderFields:
     POISONED = Hit(
         file_name="einreichplan_og.pdf",

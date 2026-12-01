@@ -43,7 +43,7 @@ def test_it_keeps_the_sections_and_teaches_markdown_not_the_envelope():
         "deep-research",
     ):
         assert retired not in text, retired
-    assert "call `deep_research`" in text
+    assert "deep_research" not in text
     assert "```card" in text and "**Quellen:**" in text and "**References:**" in text
 
 

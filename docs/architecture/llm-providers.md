@@ -55,24 +55,12 @@ Every agent names its models by `llms:` key, never by model id, so pointing a
 role at another model is a config edit and never a Python one. Each key must
 exist under `llms:`.
 
-Deep research (`deep_research_agent`, `packages/agent/src/agent/agents/deep_researcher/register.py`)
-binds one model per role:
-
-| Config field | `LLMRole` | Agent group an admin re-points |
-|---|---|---|
-| `orchestrator_llm` (required) | `ORCHESTRATOR`, and the default for every role left unset | `deep_research` |
-| `source_router_llm` | `ROUTER` | `deep_research_router` |
-| `researcher_llm` | `RESEARCHER` | `deep_research` |
-| `planner_llm` | `PLANNER` | `deep_research` |
-| `writer_llm` | `REPORT_WRITER` | `deep_research` |
-
-There is no generic `llm` field on deep research, so changing
-`orchestrator_llm` moves every role you did not set. The agent reads `llm:`
-(`research_llm`), and `claim_judge_llm` (`follow_ups_llm`) for the answer check
+The chat agent and the background job read `llm:` (`research_llm`) on the `shallow_research`
+agent group, and `claim_judge_llm` (`follow_ups_llm`) for the answer check
 that grades each answer against everything its turn registered (ADR-0139),
 resolved per turn on the `follow_ups` agent group and bound to temperature 0.
-The clarify step is retired (ADR-0201): the chat agent's own model writes the research
-plan as the `deep_research` tool's `plan`, and the person approves it.
+The clarify step and deep research are retired (ADR-0201); their agent groups stay stored
+and unread.
 
 ## Runtime per-org model overrides (ADR-0014)
 
@@ -188,10 +176,10 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   client-level `max_retries` in the YAML dropped from 5–10 to a uniform `2`
   across every role (`configs/config_oib_openrouter.yml`). The deep-research
   middleware retry predicates were also narrowed: `ModelRetryMiddleware`
-  (`agents/deep_researcher/factory.py`) now retries only rate limits,
+  (the retired deep researcher's factory) now retries only rate limits,
   timeouts, transport errors, and 5xx (`_is_transient_model_error`) instead
   of any exception, and `SelectiveToolRetryMiddleware`
-  (`agents/deep_researcher/custom_middleware.py`) retries on anything except
+  (its custom middleware) retries on anything except
   `ValueError` — the model's own "invalid input" signal, which a retry can
   never fix. Retries across the three layers (client, model middleware, tool
   middleware) are still independent and uncoordinated (no shared budget or

@@ -46,57 +46,7 @@ def emit_input_budget_exhausted(
     )
 
 
-DEEP_BUDGET_SLOT = "budget:deep"
-
-
-CUTOFF_WALL_CLOCK = "wall_clock"
-
-
-CUTOFF_STEP_LIMIT = "step_limit"
-
-
-CUTOFF_RUN_BUDGET = "run_budget"
-
-
-CUTOFF_UPSTREAM_TIMEOUT = "upstream_timeout"
-
-
-CUTOFF_USER_REQUESTED = "user_requested"
-
-
-DEGRADED_NO_REPORT_FILE = "no_report_file"
-
-
-DEGRADED_NO_VALID_CITATIONS = "no_valid_citations"
-
-
-DEGRADED_UNVERIFIED_QUOTES = "unverified_quotes"
-
-
 DEGRADED_CARDS_GENERATION_FAILED = "cards_generation_failed"
-
-
-DEGRADED_BASIS_UNREAD = "basis_unread"
-
-
-def emit_deep_research_cutoff(
-    *,
-    reason: str,
-    salvaged: bool,
-    source_count: int,
-    report_chars: int,
-    elapsed_seconds: float | None = None,
-) -> None:
-    turn_status.emit_technical(
-        DEEP_BUDGET_SLOT,
-        truncated=True,
-        agent="deep",
-        reason=reason,
-        salvaged=salvaged,
-        source_count=source_count,
-        report_chars=report_chars,
-        elapsed_seconds=round(elapsed_seconds, 1) if elapsed_seconds is not None else None,
-    )
 
 
 def emit_answer_degraded(*, agent: str, reasons: list[str]) -> None:

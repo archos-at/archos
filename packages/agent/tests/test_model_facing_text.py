@@ -72,9 +72,6 @@ def test_every_mechanism_is_enumerated(entries: dict) -> None:
     assert {
         "tool:chat",
         "tool:chat.files.estate+drafts+skills",
-        "tool:deep_research.researcher",
-        "tool:deep_research.orchestrator",
-        "tool:deep_research.source_router",
         "tool:intake",
         "tool:web_search_without_key",
         "backend_tool",

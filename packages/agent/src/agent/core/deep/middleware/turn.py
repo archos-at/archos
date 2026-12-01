@@ -10,6 +10,7 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware import AgentState
 from langchain.agents.middleware import ModelRequest
 from langchain.agents.middleware import ModelResponse
+from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
 from langgraph.runtime import Runtime
 
@@ -59,13 +60,19 @@ class TurnModelMiddleware(AgentMiddleware[Any, ChatTurnContext]):
 
 
 def turn_fresh() -> dict[str, Any]:
-    from .handoff import TURN_FIELDS
     from .rounds import TURN_FRESH
 
-    return {**TURN_FRESH, **dict.fromkeys(TURN_FIELDS), "answer_result": None}
+    return {**TURN_FRESH, "answer_result": None}
+
+
+def transient_model_error(exc: Exception) -> bool:
+    import openai
+
+    if isinstance(exc, (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError)):
+        return True
+    return isinstance(exc, openai.APIStatusError) and 500 <= exc.status_code < 600
 
 
 def middleware(build: BuildContext) -> list[Any]:
-    from agent.agents.deep_researcher.factory import model_retry_middleware
-
-    return [TurnStartMiddleware(turn_fresh()), model_retry_middleware(), TurnModelMiddleware()]
+    retry = ModelRetryMiddleware(max_retries=2, backoff_factor=2.0, initial_delay=1.0, retry_on=transient_model_error)
+    return [TurnStartMiddleware(turn_fresh()), retry, TurnModelMiddleware()]

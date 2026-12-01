@@ -1245,8 +1245,7 @@ history surfaces, and the run-history link and job-glyph rendering that
   up.
 - `packages/agent/tests/tools/documents/test_draft_tools.py` — the one `read_file`
   reading drafts and skills, and a skill path never writable;
-  `packages/agent/tests/agents/deep_researcher/test_factory.py` — the office's skills
-  go to the writer alone; `packages/agent/tests/test_deepagents_contract.py` — the
+  `packages/agent/tests/test_deepagents_contract.py` — the
   Deep Agents internals the backend and the catalog render rest on.
 - `packages/agent/tests/turn/test_payload.py` and
   `packages/agent/tests/turn/test_payload_parsing.py` — the envelope parsing,

@@ -22,7 +22,6 @@ class ResearchAgentState(BaseModel):
     user_info: dict[str, Any] | None = None
     available_documents: list[AvailableDocument] | None = None
     in_flight_documents: list[str] | None = None
-    deep_research_allowed: bool = True
     tasks_allowed: bool = True
     licensed_text_allowed: bool = False
     confined: bool = False

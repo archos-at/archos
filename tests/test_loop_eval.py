@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from agent.core.deep.handoff import PLAN_DECLINE
 from scripts import loop_eval_flags
 from scripts import loop_eval_report
 from scripts import loop_eval_rows
@@ -443,22 +442,6 @@ class TestTheSocket:
             turn.message_id,
             {"text": loop_eval_socket.CLARIFICATION_ANSWER},
         )
-
-    def test_a_research_plan_is_declined_by_its_option_so_the_turn_answers_in_chat(self):
-        from agent.common import wire_v2
-        from agent.common.wire_interaction import InteractionOption
-        from agent.core.deep.handoff import PLAN_APPROVE
-
-        labels = (PLAN_APPROVE, PLAN_DECLINE)
-        plan = wire_v2.InteractionRequestValue(
-            interaction_id="i1",
-            input="choice",
-            text="Wiener Abweichungen zur OIB-RL 2",
-            options=[InteractionOption(id=str(n), label=label) for n, label in enumerate(labels, 1)],
-            expires_at=0,
-        )
-
-        assert loop_eval_socket.interaction_answer(plan) == wire_v2.OptionAnswer(option_id="2")
 
     def test_a_failed_turn_raises_rather_than_writing_an_empty_row(self):
         with pytest.raises(RuntimeError, match="workflow_error"):

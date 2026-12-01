@@ -196,10 +196,3 @@ async def test_the_judges_evidence_is_kept_for_the_stage_after_the_answer():
     assert PASSAGE_A in [passage["text"] for passage in evidence["passages"]]
     assert PASSAGE_A in evidence["quotes_found"] and evidence["quotes_not_found"] == []
     assert evidence["confidence_reason"] == ""
-
-
-async def test_nothing_is_settled_on_a_run_handoff():
-    middleware = AnswerSettleMiddleware()
-    state = {"messages": [HumanMessage("?"), AIMessage("Ich gebe das an die Recherche.")], "run_id": "r1"}
-
-    assert await middleware.aafter_agent(state, None) == {"answer_result": None}

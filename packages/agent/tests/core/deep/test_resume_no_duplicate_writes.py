@@ -9,13 +9,8 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 
-from agent.agents.deep_researcher.models import DeepResearchAgentState
 from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import deep_ask_user_tool
-from agent.core.deep.handoff import DEEP_RESEARCH
-from agent.core.deep.handoff import PLAN_APPROVE as APPROVE
-from agent.core.deep.handoff import deep_research_tool
-from agent.turn.commission import CommissionedRun
 
 FILED: list[str] = []
 
@@ -50,32 +45,6 @@ class TestAProposalBesideAQuestionIsFiledOnce:
         assert len(_results(values, "p1")) == 1
         assert "EG" in _results(values, "a1")[0].content
         assert values["messages"][-1].content == "Fertig."
-
-
-class TestAProposalBesideAPlanIsFiledOnce:
-    async def test_approval_commissions_once_and_files_once(self, emitted):
-        FILED.clear()
-        commissioned: list[str] = []
-
-        async def commission(question: str, *, data_sources=None) -> CommissionedRun:
-            commissioned.append(question)
-            return CommissionedRun(run_id="run-1", run_message_id=None, conversation_id="c1")
-
-        async def inline(_state: DeepResearchAgentState) -> DeepResearchAgentState:
-            raise AssertionError("never in process")
-
-        research = call(DEEP_RESEARCH, "r1", brief="Holzbau", plan=["lesen"])
-        model = scripted(_round(call("workspace__propose_file_change", "p1", path="plan.pdf"), research))
-
-        values = await run_turn(
-            outer_agent(model, [propose, deep_research_tool(inline, commission=commission)]),
-            "Änder den Plan und recherchier.",
-            person=Person(APPROVE),
-        )
-
-        assert FILED == ["plan.pdf"]
-        assert commissioned == ["Holzbau"]
-        assert values["run_id"] == "run-1"
 
 
 class TestTheResumedLegKeepsTheTurnsBindings:

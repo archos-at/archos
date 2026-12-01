@@ -29,7 +29,7 @@ def _bound_tool_types(config: dict, agent: str) -> dict[str, str]:
     return {name: declared[name]["_type"] for name in config["functions"][agent]["tools"] if name in declared}
 
 
-@pytest.mark.parametrize("agent", ["shallow_research_agent", "deep_research_agent"])
+@pytest.mark.parametrize("agent", ["shallow_research_agent"])
 def test_the_worker_supplies_what_every_bound_tool_needs(config: dict, agent: str):
     missing = {
         name: [header for header in TOOL_CONTEXT_REQUIREMENTS.get(kind, ()) if header not in WORKER_SUPPLIED_HEADERS]

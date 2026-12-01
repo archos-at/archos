@@ -12,7 +12,6 @@ from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_SET
 from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_UPDATE
 from agent.common.status_keys import KEY_ACTION_CARD
 from agent.common.status_keys import KEY_ACTION_CODE_RUN
-from agent.common.status_keys import KEY_ACTION_DEEP_RESEARCH
 from agent.common.status_keys import KEY_ACTION_DRAFT_EDIT
 from agent.common.status_keys import KEY_ACTION_DRAFT_FILED
 from agent.common.status_keys import KEY_ACTION_DRAFT_LIST
@@ -39,9 +38,6 @@ READ_PASSAGE_TOOL = "read_passage"
 
 
 READ_FILE_TOOL = "read_file"
-
-
-DEEP_RESEARCH_TOOL = "deep_research"
 
 
 _LEGAL_DATABASE_CORPUS = "ris"
@@ -79,7 +75,6 @@ _ACTION_KEYS = {
     "delete": KEY_ACTION_ANNOTATIONS_DELETE,
     "reply": KEY_ACTION_ANNOTATIONS_REPLY,
     "look": KEY_ACTION_LOOK,
-    DEEP_RESEARCH_TOOL: KEY_ACTION_DEEP_RESEARCH,
 }
 
 

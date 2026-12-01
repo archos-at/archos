@@ -52,11 +52,7 @@ def read_event(turn: SocketTurn, event: object) -> object | None:
 
 def interaction_answer(value: object) -> object:
     from agent.common import wire_v2
-    from agent.core.deep.handoff import PLAN_DECLINE
 
-    for option in value.options:
-        if option.label == PLAN_DECLINE:
-            return wire_v2.OptionAnswer(option_id=option.id)
     return wire_v2.TextAnswer(text=CLARIFICATION_ANSWER)
 
 

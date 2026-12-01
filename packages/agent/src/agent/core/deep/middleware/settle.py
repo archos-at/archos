@@ -65,8 +65,6 @@ from agent.core.retrieval_attempts import _source_lookup_attempted
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.tools.bim.measurement_sources import get_measurement_captures
 
-RUN_ID_KEY = "run_id"
-
 
 class SettleState(AgentState):
     answer_result: NotRequired[Annotated[dict[str, Any] | None, PrivateStateAttr]]
@@ -111,7 +109,7 @@ class AnswerSettleMiddleware(AgentMiddleware):
     async def aafter_agent(self, state: Any, runtime: Runtime[Any]) -> dict[str, Any] | None:
         messages = list(state["messages"])
         index = answer_index(messages)
-        if state.get(RUN_ID_KEY) or index is None or not messages[index].content:
+        if index is None or not messages[index].content:
             return {"answer_result": None}
         asked = getattr(getattr(runtime, "context", None), "turn", None)
         settled = await settle_answer(

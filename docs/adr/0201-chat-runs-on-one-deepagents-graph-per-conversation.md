@@ -43,10 +43,12 @@ Chosen option: one `create_deep_agent` graph, built once per process
 append-only thread per conversation (`<conversation>:deep`). It supersedes these parts of
 earlier records:
 
-* **ADR-0052, the escalation in the envelope.** The agent still decides its own depth, but
-  by calling the `deep_research` tool with a brief and a plan, which the person approves,
-  changes or declines through `interrupt()`. There is no `escalate_to_deep` field, no
-  `[ESCALATE_TO_DEEP]` marker and no clarifier step; the answer has no envelope.
+* **ADR-0052, the escalation in the envelope.** There is no escalation: deep research is
+  retired with the loop (owner decision, 2026-12-01). The chat agent answers every question
+  in its own turn, within the turn's budget; there is no handoff tool, no plan to approve,
+  no research run, no `escalate_to_deep` field, no `[ESCALATE_TO_DEEP]` marker and no
+  clarifier step, and the answer has no envelope. Long work will be the same agent with a
+  larger budget, not a second agent.
 * **ADR-0066, the envelope that streams.** The answer is Markdown. An optional header
   between `---` lines (`topic:`, `verdict:`) is written first, so the masthead still arrives
   before the first word, and a card is a ```card fence. The kind is derived by code. The
@@ -67,8 +69,11 @@ grounding and citation settle, and the turn note and conversation head.
 * Good, because a question is the thread's state: the turn ends on it, and the person's
   next message resumes it after a reload.
 * Good, because the legacy loop, its envelope parser, its decision model and its clarifier
-  are gone (about 5,000 lines), and the background `researcher` job runs the same graph
-  (`core/deep/job.DeepChatJob`).
+  are gone (about 5,000 lines), the deep researcher with them (about 4,300 more), and the
+  background `researcher` job runs the same graph (`core/deep/job.DeepChatJob`).
+* Bad, because a question that needed a long report now gets what one turn's budget buys;
+  the stored runs, their run blocks and the `deep_researcher` skill scope are read as stored
+  and produced by nothing.
 * Bad, because the turn-start decision model's prefetch, pinned skill and reference reorder
   are gone with it; their effect on answer quality is visible only to the answer suite and
   the golden run on dev, which gate the deploy.
@@ -77,7 +82,7 @@ grounding and citation settle, and the turn note and conversation head.
 * Bad, because `AgentGroup.CLARIFIER` and an org's pinned clarifier model are no longer
   read; the group is left in place, unread, since it is stored.
 * Neutral, because the stored wire names stay (`shallow_research_agent`,
-  `shallow_research`, `chat_researcher`, `researcher`).
+  `shallow_research`, `chat_researcher`, `researcher`, `deep_researcher` as a skill scope).
 
 ### Confirmation
 

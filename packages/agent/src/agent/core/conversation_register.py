@@ -11,7 +11,6 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 from pydantic import Field
 
-from agent.auth.request_identity import skip_clarifier_requested
 from agent.citations.office_lines import set_turn_office_labels
 from agent.common import AgentGroup
 from agent.common import get_langchain_llm
@@ -162,7 +161,6 @@ def _turn_state(
     header_scope,
     *,
     request: RequestContext,
-    skip_clarifier: bool,
 ) -> ConversationState:
     return ConversationState(
         messages=[HumanMessage(content=inputs.query_text)],
@@ -177,13 +175,11 @@ def _turn_state(
         reply_in_thread=inputs.reply_in_thread,
         trigger=inputs.trigger,
         answer_excerpt=inputs.answer_excerpt,
-        skip_clarifier=skip_clarifier,
         project_context=context.project_context,
         platform_lessons=context.platform_lessons,
         org_instructions=context.org_instructions,
         reference_projects=context.reference_projects,
         workspace_block=context.workspace,
-        deep_research_allowed=context.deep_research_allowed,
         tasks_allowed=context.tasks_allowed,
         licensed_text_allowed=context.licensed_text_allowed,
         confined=context.confined,
@@ -311,7 +307,6 @@ async def _prepare_turn(
     if (waiting := pending_uploads(inventory)) is not None:
         yield StepFinishedBody(step=waiting)
         inventory = await wait_for_uploads(without_restricted(scope), inventory)
-    skip_clarifier = skip_clarifier_requested()
     set_turn_documents(inventory.all_documents or inventory.available_documents)
     set_norm_families(inventory.norm_families)
     set_inventory_drops(inventory.inventory_drops)
@@ -319,7 +314,7 @@ async def _prepare_turn(
     set_turn_knowledge_context(context.knowledge_context)
     set_turn_office_labels(context.base_knowledge_labels)
     record_trace_metadata(**knowledge_trace_metadata(turn_knowledge_context()))
-    state = _turn_state(inputs, context, inventory, header_scope, request=request, skip_clarifier=skip_clarifier)
+    state = _turn_state(inputs, context, inventory, header_scope, request=request)
     yield _Turn(agent, state, session_registry, context, inputs, request, runtime, shown_notes)
 
 

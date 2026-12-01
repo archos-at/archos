@@ -18,11 +18,10 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.middleware.guards import ToolGuardMiddleware
-from agent.core.deep.middleware.handoff import TURN_FIELDS
-from agent.core.deep.middleware.handoff import HandoffMiddleware
 from agent.core.deep.middleware.resume import FollowUpAfterUnansweredMiddleware
 from agent.core.deep.middleware.steering import SteeringMiddleware
 from agent.core.deep.middleware.turn import TurnStartMiddleware
+from agent.core.deep.middleware.turn import turn_fresh
 from agent.core.deep.resume import Reply
 from agent.core.deep.resume import bind_reply
 from agent.core.deep.resume import open_interrupts
@@ -75,10 +74,9 @@ def outer_agent(model: ScriptedModel, tools: Sequence[Any], *, middleware: Seque
         model,
         tools=list(tools),
         middleware=[
-            TurnStartMiddleware(dict.fromkeys(TURN_FIELDS)),
+            TurnStartMiddleware(turn_fresh()),
             FollowUpAfterUnansweredMiddleware(),
             SteeringMiddleware(),
-            HandoffMiddleware(),
             ToolGuardMiddleware(),
             *middleware,
         ],

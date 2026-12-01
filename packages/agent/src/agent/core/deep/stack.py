@@ -18,7 +18,6 @@ class BuildContext:
 def our_middleware(build: BuildContext) -> list[Any]:
     from .middleware import grounding
     from .middleware import guards
-    from .middleware import handoff
     from .middleware import prompt
     from .middleware import resume
     from .middleware import rounds
@@ -32,7 +31,6 @@ def our_middleware(build: BuildContext) -> list[Any]:
         *prompt.middleware(build),
         *rounds.middleware(build),
         *steering.middleware(build),
-        *handoff.middleware(build),
         *guards.middleware(build),
         *grounding.middleware(build),
         *settle.middleware(build),

@@ -21,6 +21,7 @@ from agent.skills.models import preferred_cards
 from agent.skills.models import skill_hidden
 from agent.skills.models import split_metadata_list
 from agent.skills.resolver import KNOWN_AGENTS
+from agent.skills.resolver import RETIRED_AGENTS
 from agent.skills.resolver import canonical_agent
 
 SEED_IDS = [tag for tag, _ in SEEDS]
@@ -112,8 +113,6 @@ def test_the_generic_card_seed_carries_the_craft_the_tool_no_longer_states():
 
 
 CHAT_PROMPT_FILES = (REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md",)
-DEEP_WRITER_PROMPT = REPO_ROOT / "packages/agent/src/agent/agents/deep_researcher/prompts/writer.j2"
-DEEP_AGENT = REPO_ROOT / "packages/agent/src/agent/agents/deep_researcher/agent.py"
 
 
 def _chat_prompt_text() -> str:
@@ -128,16 +127,11 @@ def _prompt_section(name: str) -> str:
 
 
 def _agents_with_a_delivery_surface() -> set[str]:
-    from agent.agents.deep_researcher.agent import SKILL_AGENT as DEEP_SKILL_AGENT
-
-    agents = {
+    return {
         agent
         for path in (REPO_ROOT / "packages" / "agent" / "src").rglob("*.py")
         for agent in re.findall(r'SkillResolver\(agent="([a-z_]+)"\)', path.read_text(encoding="utf-8"))
     }
-    if "resolve_served_skills(" in DEEP_AGENT.read_text(encoding="utf-8"):
-        agents.add(DEEP_SKILL_AGENT)
-    return agents
 
 
 def _unwrapped(text: str) -> str:
@@ -230,10 +224,10 @@ def test_the_voice_carries_the_certainty_split_the_confidence_field_cannot():
 @pytest.mark.parametrize(("tag", "row"), SEEDS, ids=SEED_IDS)
 def test_seeded_agents_all_have_a_surface_that_delivers_the_skill(tag: str, row: dict[str, str]):
     delivering = _agents_with_a_delivery_surface()
-    assert delivering == KNOWN_AGENTS, "an agent the resolver knows has nowhere to deliver a skill"
+    assert delivering == KNOWN_AGENTS - RETIRED_AGENTS, "an agent the resolver knows has nowhere to deliver a skill"
     metadata = json.loads(row["metadata"])
     named = {canonical_agent(name) for name in split_metadata_list(metadata.get("grid-agents", ""))}
-    assert named <= delivering
+    assert named <= KNOWN_AGENTS
 
 
 def test_the_reachable_shapes_migration_added_the_two_redirect_targets():
@@ -280,37 +274,6 @@ def test_retiring_the_card_takes_its_craft_and_its_inlined_shape_together():
     assert _guard_hashes("0062_piloti_cards_retire_follow_ups") == [
         hashlib.md5(previous["body"].encode("utf-8")).hexdigest()
     ]
-
-
-def test_the_card_skill_is_not_promised_to_a_surface_that_emits_no_cards():
-    from agent.agents.deep_researcher.custom_middleware import SourceRegistryMiddleware
-    from agent.agents.deep_researcher.factory import build_deep_research_tool_set
-
-    tool_set = build_deep_research_tool_set(
-        [],
-        source_registry_middleware=SourceRegistryMiddleware(source_tool_names=set()),
-        max_concurrent_source_tool_calls=1,
-        max_source_tool_batch_size=1,
-    )
-    assert "emit_card" not in {tool.name for tool in tool_set.writer_tools}
-
-    metadata = json.loads(_effective_row("piloti-cards")["metadata"])
-    assert "deep_researcher" not in split_metadata_list(metadata["grid-agents"])
-    voice = json.loads(_effective_row("piloti-voice")["metadata"])
-    assert "deep_researcher" in split_metadata_list(voice["grid-agents"])
-
-
-def test_the_deep_writer_carries_the_report_sized_voice():
-    writer = DEEP_WRITER_PROMPT.read_text(encoding="utf-8")
-    assert "- Open with the answer." in writer
-    assert "must still leave with the right answer" in writer
-    assert "Caveats come after the finding they qualify" in writer
-    assert "per PART" in writer
-    assert "the correction IS the lead" in writer
-    assert "Assess, do not recommend" in writer
-    assert "Dezimalkomma" in writer
-    assert "REI 90, GK 4" in writer
-    assert "must still be produced when the voice cannot be fetched" not in writer
 
 
 def test_the_card_seed_names_the_failure_of_recognising_a_card_and_not_emitting_it():

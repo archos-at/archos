@@ -47,12 +47,10 @@ through `ModelRetryMiddleware`. The history compacts through deepagents' summari
 (`core/deep/summarization.ChatSummarization`, below). There is no rounds ceiling, no per-round
 width cap and no repeat-fetch cache: the append-only history already holds an earlier result.
 
-**The agent decides its own depth** (ADR-0052, as amended by ADR-0201). It calls the
-`deep_research` tool (`core/deep/handoff.py`) with a brief and a plan; the person approves,
-changes or declines the plan through `interrupt()`, and the tool commissions a run
-(`turn/commission.commission_research_run`). A run that cannot be commissioned (no project, no
-signed envelope, the task API down) researches in process and its report is the answer. A
-refusal (confined, not entitled, declined before) is a note the model answers around.
+**There is no deep research.** The chat agent answers every question in its own turn, within
+the turn's budget; there is no handoff tool, no plan to approve and no research run (ADR-0201).
+`status.action.deepResearch`, a stored turn's `deep_research_job_id` and a skill scoped to
+`deep_researcher` are read as they were stored and produced by nothing.
 
 **Confidence is a check of the answer's citations and its statements of law** (ADR-0139, ADR-0197),
 run after the answer, never in front of it (ADR-0139's amendment of 2026-12-01).
@@ -114,8 +112,7 @@ rules back in front of the grader: five rounds of word lists, sentence classes
 and aggregation each moved the errors to the other side (ADR-0139). Do not widen
 what it judges either: a statement whose source the grader was not shown is not
 unbacked, and grading every sentence put „Aussagen ohne Beleg" on correct
-answers from memory (ADR-0197). Deep
-research keeps rule 1, the answer-level floors.
+answers from memory (ADR-0197).
 
 ## The turn
 
@@ -165,7 +162,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   turn binds the same set (`test_deep_harness_resume.py`). The full results live in a turn
   ContextVar only, so a turn resumed in another process settles from the (possibly evicted)
   messages in the checkpoint.
-- **A question ends the turn.** `ask_user` and `deep_research` call `interrupt()`; the
+- **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
   typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open
   interrupt with `pending_interaction` (outcome `awaiting_input`). There is no in-turn wait.
@@ -191,7 +188,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
 | Add a per-turn value the deep graph reads | Put it in `ChatTurnContext.extras`, built by `core/deep/harness.py`, never in graph state | A checkpoint grows a pydantic type and restores it as a dict, or one conversation's value reaches another (`test_deep_checkpoint_roundtrip.py`, `test_turn_routes.py`) |
 | Add middleware to the graph | Prefer a langchain or deepagents middleware; add ours in `core/deep/middleware/<name>.py` and keep `core/deep/stack.py`'s order (a hook's `after_model` runs in reverse list order) | A middleware lands twice, or a guard's answer is charged as a call that ran (`test_deep_build_once.py`, `test_deep_disabled_sources.py`) |
 | Rename a config key, a graph node, or `PROFILE_AGENT_NAME` | Leave the wire names in [the names that stay](#the-names-that-stay) as they are | Nothing local. Stored turns re-render wrong, or a checkpoint stops resuming. A comment at each site names the reader |
-| Add a field the reader sees | Put it on `answer_result` in the settle middleware (or on the handoff fields) and lift it through `harness.ANSWER_LIFTS` / `turn.response` | Silence. `research_truncated` was set, declared by the frontend, and reached nobody for months |
+| Add a field the reader sees | Put it on `answer_result` in the settle middleware and lift it through `harness.ANSWER_LIFTS` / `turn.response` | Silence. `research_truncated` was set, declared by the frontend, and reached nobody for months |
 | Change what a turn of tool calls COSTS or RUNS | Use the library's bound where one fits (`ToolCallLimitMiddleware`, `ModelRetryMiddleware`, `ToolErrorMiddleware`) and keep ours to what none does: the input-token budget with a forced answer (`middleware/rounds.py`), and the refusals and the steer hold (`middleware/guards.py`). A withheld call is answered in `aafter_model` with a `ToolMessage`, so the ToolNode skips it and nothing runs; the round's charge and announcement (`rounds.aafter_model`, which runs after the guards') read only the calls no `ToolMessage` answered, and set the `executing_round` the tools' `retrieval_round_scope` reads. Each withheld kind leaves its own technical record — `status:refused:N`, `status:steered:N` — because a withheld call runs and announces nothing | A test through the compiled graph that asserts both the spend and the executed calls (`test_deep_disabled_sources.py`, `test_deep_budget.py`, `test_deep_tool_limits.py`, `test_steering_deep.py`) |
 | Read `state.messages` for what THIS turn did (a lookup, a handed marker, a measurement) | Scope the scan with `answer_pipeline.this_turn` — everything after the last question (a steer, the head and the turn note are not questions). The thread is append-only, so the transcript carries every earlier turn's tool calls and results until summarization compacts it | Nothing local: a scan over the whole list still passes every single-turn test. In production a follow-up answered from the transcript against an empty registry ships the „nothing retrieved" refusal, and a `[[card:1]]` a tool handed out last turn shifts this turn's card numbering |
 | Withhold a tool call the model asked for | Leave it on the AIMessage and answer it with a `ToolMessage` saying why. Never delete it from `tool_calls` | A provider rejects a tool result with no matching call, and an un-answered call too. The turn dies on the NEXT request, not on this one |
@@ -218,11 +215,11 @@ site naming the reader that would break.
 | `shallow_research_agent` | the runtime's function *instance* name; the frontend persists it as `functionName` on every stored turn and the live-trace rules match the substring `shallow` | `configs/config_oib_openrouter.yml` |
 | `shallow_research` | the graph's name and profiler span, and the `AgentGroup` id stored in `platform_models.agent_group` for every org that re-pointed this agent's model | `core/deep/build.py`, `common/model_overrides.py` |
 | `chat_researcher` | `PROFILE_AGENT_NAME`, the profiler span the reasoning view labels by | `turn/admission.py` |
-| `research_llm` | config key. `researcher_llm` is deep research's own role field and cannot be reused | `register.py` |
-| `researcher` (skill scope) | `platform_skills.grid_agents` and every skill's frontmatter; both resolvers IGNORE a name they do not know, so a rename without a migration serves chat-scoped skills to deep research in silence | `skills/resolver.py`, `register.py` |
+| `research_llm` | config key | `register.py` |
+| `researcher` (skill scope) | `platform_skills.grid_agents` and every skill's frontmatter; both resolvers IGNORE a name they do not know, so a rename without a migration serves every skill to chat in silence; `deep_researcher` stays known (`RETIRED_AGENTS`) so a skill scoped to it alone is never served to chat | `skills/resolver.py`, `register.py` |
 | `researcher` (job agent type) | `AGENT_REGISTRY`, a schedule's stored `agent_type` | `apps/agent-host/src/agent_host/registry.py` |
 | `researcher_conversation` | `nat.plugins` entry-point name, carried in the installed dist metadata | `pyproject.toml` |
-| `LLMRole.RESEARCHER` | a semantic LLM role shared with deep research | `common/llm_provider.py` |
+| `LLMRole.RESEARCHER` | the semantic LLM role the chat model is read by | `common/llm_provider.py` |
 
 The ADRs and the dated audits under `docs/` still say `researcher`,
 `shallow_researcher` and `chat_researcher` in their prose. That is deliberate:

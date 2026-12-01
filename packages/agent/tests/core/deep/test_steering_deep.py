@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-from agent_testing.deep_outer import Person
 from agent_testing.deep_outer import call
 from agent_testing.deep_outer import outer_agent
 from agent_testing.deep_outer import run_turn
@@ -11,7 +10,6 @@ from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 
-from agent.agents.deep_researcher.models import DeepResearchAgentState
 from agent.common import turn_status
 from agent.common.message_utils import is_steer
 from agent.common.steering import HELD_FOR_STEER
@@ -23,10 +21,6 @@ from agent.common.steering import unbind_steer_inbox
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import SteerAppliedBody
 from agent.core.answer_pipeline import this_turn
-from agent.core.deep.handoff import DEEP_RESEARCH
-from agent.core.deep.handoff import PLAN_APPROVE as APPROVE
-from agent.core.deep.handoff import deep_research_tool
-from agent.turn.commission import CommissionedRun
 
 QUESTION = "Markier die Tür im Erdgeschoss."
 NOTE = "nicht die Tür, die Treppe"
@@ -182,24 +176,6 @@ class TestTheFinalCall:
         assert RAN == ["mark:Treppe"]
         assert values["messages"][-1].content == "Die Treppe ist markiert."
         assert not inbox.has_pending()
-
-    async def test_a_note_typed_while_a_run_is_commissioned_is_left_for_the_next_question(self, inbox, emitted):
-        async def commission(question: str, *, data_sources=None) -> CommissionedRun:
-            inbox.offer(_note())
-            return CommissionedRun(run_id="run-1", run_message_id=None, conversation_id="c1")
-
-        async def inline(_state: DeepResearchAgentState) -> DeepResearchAgentState:
-            raise AssertionError("never in process")
-
-        model = scripted(AIMessage(content="", tool_calls=[call(DEEP_RESEARCH, "r1", brief="Holzbau", plan=["x"])]))
-
-        values = await run_turn(
-            outer_agent(model, [deep_research_tool(inline, commission=commission)]), QUESTION, person=Person(APPROVE)
-        )
-
-        assert values["run_id"] == "run-1"
-        assert not [m for m in values["messages"] if is_steer(m)]
-        assert inbox.has_pending() and inbox.applied == []
 
 
 class TestAcrossTurns:

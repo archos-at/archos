@@ -35,7 +35,6 @@ from agent.tools.execute.turn_scope import describe_once
 
 from .backend import chat_backend
 from .context import ChatTurnContext
-from .handoff import deep_research_tool
 from .middleware.prompt import sentinel_system_message
 from .stack import BuildContext
 from .stack import our_middleware
@@ -134,8 +133,7 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     provider = LLMProvider()
     provider.set_default(llm, group=AgentGroup.RESEARCH)
     loaded = _chat_bound(await _load_tools(research_config, builder), research_config, builder)
-    deep_research = deep_research_tool((await builder.get_function("deep_research_agent")).ainvoke)
-    tools = describe_once([*loaded, deep_research, deep_ask_user_tool])
+    tools = describe_once([*loaded, deep_ask_user_tool])
     models: dict[str, BaseChatModel] = {}
     if research_config.card_repair_llm:
         repair = await get_langchain_llm(builder, research_config.card_repair_llm)

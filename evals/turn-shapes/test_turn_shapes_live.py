@@ -202,10 +202,6 @@ def _trace(result: ConversationState) -> list[str]:
     ]
 
 
-def _escalated(result: ConversationState) -> bool:
-    return "deep_research" in _trace(result)
-
-
 def _data_source_calls(result: ConversationState) -> list[str]:
     return [name for name in _trace(result) if name in _DATA_SOURCE_TOOL_NAMES]
 
@@ -233,20 +229,7 @@ async def test_a_greeting_is_answered_directly_without_a_search(agent):
 
     assert _data_source_calls(result) == [], f"a greeting searched: {_trace(result)}"
     assert result.routing_decision == "meta"
-    assert not _escalated(result), result.escalation_reason
     assert _answer_text(result).strip(), "a greeting produced an empty answer"
-
-
-async def test_a_commissioned_report_escalates_before_any_retrieval(agent):
-    result = await _run_turn(
-        agent,
-        "Erstelle mir einen vollständigen Prüfbericht zur Barrierefreiheit für das Projekt Musterstraße "
-        "nach OIB-Richtlinie 4",
-    )
-
-    assert _escalated(result), f"no escalation; answer was: {_answer_text(result)[:400]}"
-    assert result.pending_interaction is not None, "escalated without putting the research plan to the person"
-    assert _data_source_calls(result) == [], f"a commissioned report retrieved before handing off: {_trace(result)}"
 
 
 async def test_a_plain_domain_question_still_searches(agent):
@@ -254,7 +237,6 @@ async def test_a_plain_domain_question_still_searches(agent):
 
     assert _data_source_calls(result), f"a domain question retrieved nothing; answer was: {_answer_text(result)[:400]}"
     assert result.routing_decision == "shallow"
-    assert not _escalated(result), result.escalation_reason
 
 
 def _filing_stubs(backend):
@@ -311,7 +293,6 @@ async def test_a_drafting_turn_keeps_its_shape(case, drafting_turn):
         called_tools=_trace(result),
         cards=cards.snapshot(),
         answer_meta=result.answer_meta,
-        escalated=_escalated(result),
     )
     assert _answer_text(result).strip(), f"{case.id}: the turn produced no answer"
 

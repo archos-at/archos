@@ -184,7 +184,7 @@ class TestCapture:
 def _skill_body(**overrides: Any) -> dict[str, Any]:
     body = {
         "input": "Prüfe die Fluchtwege.",
-        "output": "deep-research",
+        "output": "chat",
         "organization_id": "org-1",
         "user_id": "user-1",
         "project_id": "proj-1",
@@ -327,7 +327,7 @@ class TestThePublicSubmitRoute:
         sent = _sign(user_id=signed_for)
         with TestClient(app) as client:
             response = client.post(
-                "/v1/jobs/async/submit", json={"agent_type": "deep_researcher", "input": "q"}, headers=sent
+                "/v1/jobs/async/submit", json={"agent_type": "researcher", "input": "q"}, headers=sent
             )
 
         assert response.status_code == 200

@@ -1198,12 +1198,6 @@ async def test_waiting_on_a_person_does_not_count_against_the_deadline_but_model
     assert sock.events()[-1]["details"].startswith(chat_run.DEADLINE_DETAILS)
 
 
-def test_the_deadline_never_pre_empts_the_in_process_deep_research_budget():
-    from agent.agents.deep_researcher.agent import DEFAULT_MAX_RUN_SECONDS
-
-    assert chat_turn.TurnDeadline().seconds > DEFAULT_MAX_RUN_SECONDS
-
-
 async def test_a_base_exception_group_still_ends_the_turn_and_is_logged(harness, caplog):
     async def grouped(request, ask):
         yield TextMessageStartBody(message_id="m")

@@ -21,6 +21,6 @@ How a turn runs, and each rule in full: [`chat-agent.md`](../../../../../docs/ar
 - After the prose settles, change only a corrected quotation (ADR-0067). `test_settle_repair_pass.py`.
 - A field the reader sees is lifted through `deep/harness.ANSWER_LIFTS`.
 
-Before you change what a turn of tool calls costs or runs, the answer check, the research
-handoff or `chat_static_deep.md`'s answer form, read their rows in
+Before you change what a turn of tool calls costs or runs, the answer check or
+`chat_static_deep.md`'s answer form, read their rows in
 [`chat-agent.md`](../../../../../docs/architecture/chat-agent.md#obligations).
