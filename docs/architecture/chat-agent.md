@@ -8,7 +8,8 @@ both together.
 
 Two plugin entry points (`nat.plugins` in `packages/agent/pyproject.toml`): `core/register.py`
 holds the chat agent's configuration (`research_agent`, instance `shallow_research_agent`) and
-its loaders; `core/conversation_register.py` (`chat_deepresearcher_agent`) builds the graph at
+its loaders, and binds every tool declared for the chat (`ToolDeclaration.chat`, ADR-0205; adding one:
+[how to add a tool](agent-tool-surface.md#how-to-add-a-tool)); `core/conversation_register.py` (`chat_deepresearcher_agent`) builds the graph at
 boot and runs every turn through it. A background run with `output: chat` runs the same graph
 through `core/deep/job.DeepChatJob`.
 
