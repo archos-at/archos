@@ -9,8 +9,8 @@ fakeredis = pytest.importorskip("fakeredis")
 import fakeredis.aioredis as fa  # noqa: E402
 from fakeredis import FakeServer  # noqa: E402
 
+from agent_host.conversation_bus import CANCEL  # noqa: E402
 from agent_host.conversation_bus import FRAME  # noqa: E402
-from agent_host.conversation_bus import HITL_ANSWER  # noqa: E402
 from agent_host.conversation_bus import ConversationBus  # noqa: E402
 from agent_host.conversation_bus import RedisTransport  # noqa: E402
 
@@ -70,7 +70,7 @@ async def test_frames_fan_out_over_real_pubsub():
 
 
 @pytest.mark.asyncio
-async def test_hitl_answer_over_real_pubsub():
+async def test_a_stop_over_real_pubsub():
     owner, relay = _redis_replicas()
     inbox: list = []
 
@@ -81,9 +81,9 @@ async def test_hitl_answer_over_real_pubsub():
 
     task = asyncio.ensure_future(_collect())
     await asyncio.sleep(0.1)
-    await relay.publish_input(CONV, HITL_ANSWER, {"message": {"type": "interaction_response"}, "subject": "u1"})
+    await relay.publish_input(CONV, CANCEL, {"message": {"type": "cancel_turn"}, "subject": "u1"})
     await asyncio.wait_for(task, 3.0)
-    assert inbox[0].type == HITL_ANSWER
+    assert inbox[0].type == CANCEL
     assert inbox[0].payload["subject"] == "u1"
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import uuid
 from collections.abc import Awaitable
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -35,6 +36,7 @@ from agent.common.wire_v2 import to_frame
 from agent.conversation_context import ContextOnlyMessage
 from agent.conversation_context import append_conversation_context
 from agent.conversation_context import format_context_turn
+from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
 from agent.tools.documents.filing import SignedEnvelope
 from agent.turn.admission import TurnRefusal
@@ -55,7 +57,6 @@ from agent_host.chat_wire import TurnWire
 from agent_host.chat_wire import _now_ms
 from agent_host.chat_wire import for_open_tabs
 from agent_host.conversation_bus import CANCEL
-from agent_host.conversation_bus import HITL_ANSWER
 from agent_host.conversation_bus import STEER
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import is_multi_replica_bus
@@ -78,8 +79,17 @@ BUSY_REFUSAL = "The conversation is running another turn; ask again once it has 
 _NOT_ASKER_STOP = "Only the person who asked can stop this turn."
 
 
-def _relayable(message: InteractionResponse | CancelTurn | Steer) -> dict[str, Any]:
+def _relayable(message: CancelTurn | Steer) -> dict[str, Any]:
     return message.model_dump(mode="json", exclude={"shown"} if isinstance(message, CancelTurn) else None)
+
+
+def reply_turn(message: InteractionResponse) -> tuple[UserMessage, Reply]:
+    text = message.answer.text if isinstance(message.answer, TextAnswer) else message.answer.option_id
+    key = f"grid:reply:{message.conversation_id}:{message.turn_id}:{message.interaction_id}"
+    question = UserMessage(
+        conversation_id=message.conversation_id, message_id=str(uuid.uuid5(uuid.NAMESPACE_URL, key)), text=text
+    )
+    return question, Reply(interaction_id=message.interaction_id, text=text)
 
 
 def _client_type(raw: object) -> str | None:
@@ -185,7 +195,7 @@ class ChatSocket:
         with contextlib.suppress(Exception):
             await self.socket.send_json(to_frame(event))
 
-    async def on_user_message(self, message: UserMessage) -> None:
+    async def on_user_message(self, message: UserMessage, reply: Reply | None = None) -> None:
         fields = ("text", "focus_file_name", "answer_excerpt")
         update = {name: await self._masked(value, message) for name in fields if (value := getattr(message, name))}
         if any(getattr(message, field) != value for field, value in update.items()):
@@ -220,6 +230,7 @@ class ChatSocket:
             envelope=self.signed,
             envelope_user_id=self.signed_user_id,
             origin=answer_finished.origin_of(message.trigger, self.socket.scope["headers"], headless=headless),
+            reply=reply,
         )
         await wire.send(RunStartedBody(message_id=turn.message_id))
         if fence.refusal is not None:
@@ -274,11 +285,11 @@ class ChatSocket:
             text = await self._masked(message.answer.text, message)
             if text != message.answer.text:
                 message = message.model_copy(update={"answer": TextAnswer(text=text)})
-        self.registry.set_socket(message.conversation_id, self.socket)
         turn = self.registry.running(message.conversation_id, message.turn_id)
         if turn is None:
-            await self._to_owner(HITL_ANSWER, message)
+            await self.on_user_message(*reply_turn(message))
             return
+        self.registry.set_socket(message.conversation_id, self.socket)
         refusal = turn.answer(message, subject=self.subject, internal=self.internal)
         if refusal is not None:
             await self._reject(message.model_dump(), "interaction_response", refusal)
@@ -315,7 +326,7 @@ class ChatSocket:
         if not known:
             await self._reject(message.model_dump(), "attach", "turn_not_found")
 
-    async def _to_owner(self, input_type: str, message: InteractionResponse | CancelTurn | Steer) -> None:
+    async def _to_owner(self, input_type: str, message: CancelTurn | Steer) -> None:
         of = message.type
         if not is_multi_replica_bus():
             await self._reject(message.model_dump(), of, "turn_not_found")

@@ -7,6 +7,7 @@ from typing import Any
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
 from agent.common.wire_v2 import ConfidenceCheck
+from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import QuoteStamp
 from agent.common.wire_v2 import RunFinishedBody
@@ -48,11 +49,16 @@ def _run_handoff(state: ConversationState) -> RunHandoff | None:
     return None
 
 
+def _pending_interaction(state: ConversationState) -> InteractionRequestValue | None:
+    return InteractionRequestValue.model_validate(state.pending_interaction) if state.pending_interaction else None
+
+
 def build_result(state: ConversationState, cards: list[dict[str, Any]], message_id: str) -> TurnResult:
     skills_activated = list(state.skills_activated or [])
+    pending = _pending_interaction(state)
     return TurnResult(
         message_id=message_id,
-        text=answer_text(state),
+        text=pending.text if pending is not None else answer_text(state),
         cards=[KeyedCard(key=card_key(card), card=card) for card in cards],
         sources=list(state.verified_sources or []),
         read_sources=list(state.read_sources or []),
@@ -75,10 +81,13 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
         lookup_found_nothing=bool(state.lookup_found_nothing),
         run=_run_handoff(state),
         reasoning_effort=state.reasoning_effort,
+        pending_interaction=pending,
     )
 
 
 def finished(result: TurnResult) -> RunFinishedBody:
+    if result.pending_interaction is not None:
+        return RunFinishedBody(outcome="awaiting_input", result=result)
     if result.run is not None:
         return RunFinishedBody(outcome="handed_off", result=result)
     if result.job_admission_rejected:

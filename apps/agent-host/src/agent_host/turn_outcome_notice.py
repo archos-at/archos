@@ -6,7 +6,13 @@ from typing import Any
 from agent.common.wire_v2 import RunErrorBody
 from agent.common.wire_v2 import RunFinishedBody
 
-OUTCOME_OF_TERMINAL = {"answered": "answered", "refused": "refused", "handed_off": "handed_off", "cancelled": "stopped"}
+OUTCOME_OF_TERMINAL = {
+    "answered": "answered",
+    "refused": "refused",
+    "handed_off": "handed_off",
+    "cancelled": "stopped",
+    "awaiting_input": "answered",
+}
 
 OUTCOME_REASON_CHARS = 500
 

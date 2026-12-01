@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from contextvars import ContextVar
+from contextvars import Token
+from dataclasses import dataclass
+from dataclasses import field
+from typing import Any
+
+from langchain_core.messages import HumanMessage
+from langgraph.types import Command
+from langgraph.types import Interrupt
+
+from agent.common.wire_interaction import InteractionOption
+from agent.common.wire_v2 import InteractionRequestValue
+
+OPEN_UNTIL_ANSWERED = 0
+
+NOT_ANSWERED = "The person did not answer this question. Their next message follows; decide whether it answers it."
+
+FOLLOW_UP = "follow_up_after_unanswered"
+
+
+@dataclass(frozen=True)
+class Reply:
+    interaction_id: str
+    text: str
+
+
+@dataclass(frozen=True)
+class TurnStart:
+    graph_input: dict[str, Any] | Command
+    extras: dict[str, Any] = field(default_factory=dict)
+
+
+_REPLY: ContextVar[Reply | None] = ContextVar("interaction_reply", default=None)
+
+
+def bind_reply(reply: Reply | None) -> Token[Reply | None]:
+    return _REPLY.set(reply)
+
+
+def reset_reply(token: Token[Reply | None]) -> None:
+    _REPLY.reset(token)
+
+
+async def open_interrupts(graph: Any, config: Mapping[str, Any]) -> tuple[Interrupt, ...]:
+    snapshot = await graph.aget_state(config)
+    return tuple(snapshot.interrupts or ())
+
+
+async def turn_input(graph: Any, config: Mapping[str, Any], text: str) -> TurnStart:
+    pending = await open_interrupts(graph, config)
+    reply = _REPLY.get()
+    answered = next((interrupt for interrupt in pending if reply and interrupt.id == reply.interaction_id), None)
+    if answered is not None and reply is not None:
+        return TurnStart(Command(resume={answered.id: resume_value(answered, reply.text)}))
+    message = HumanMessage(content=text)
+    if not pending:
+        return TurnStart({"messages": [message]})
+    follow_up = HumanMessage(content=text, id=f"after-unanswered:{pending[0].id}")
+    return TurnStart(Command(resume={interrupt.id: NOT_ANSWERED for interrupt in pending}), {FOLLOW_UP: follow_up})
+
+
+async def awaiting_input(graph: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
+    pending = await open_interrupts(graph, config)
+    return open_question(pending[0]).model_dump(mode="json") if pending else None
+
+
+def open_question(interrupt: Interrupt) -> InteractionRequestValue:
+    value = interrupt.value if isinstance(interrupt.value, Mapping) else {"question": str(interrupt.value)}
+    labels = [str(label) for label in value.get("options") or ()]
+    return InteractionRequestValue(
+        interaction_id=interrupt.id,
+        input="choice" if labels else "text",
+        text=str(value.get("question") or ""),
+        options=[InteractionOption(id=str(index), label=label) for index, label in enumerate(labels, start=1)],
+        expires_at=OPEN_UNTIL_ANSWERED,
+    )
+
+
+def resume_value(interrupt: Interrupt, reply: str) -> str:
+    said = reply.strip()
+    options = open_question(interrupt).options
+    chosen = next((option for option in options if said.casefold() in {option.id, option.label.casefold()}), None)
+    return chosen.label if chosen is not None else said

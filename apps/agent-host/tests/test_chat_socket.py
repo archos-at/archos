@@ -25,15 +25,19 @@ from langgraph.checkpoint.memory import InMemorySaver
 from starlette.datastructures import QueryParams
 from starlette.websockets import WebSocketDisconnect
 
+from agent.auth.request_identity import get_current_user
 from agent.common.content_screen import ScreeningRules
 from agent.common.fenced_checkpointer import FencedCheckpointer
 from agent.common.human_prompt import build_human_prompt
 from agent.common.human_prompt import extract_user_response
+from agent.common.steering import current_steer_inbox
+from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import AnswerSnapshot
 from agent.common.wire_v2 import CancelTurn
+from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import ShownAnswer
@@ -49,6 +53,8 @@ from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WireSource
 from agent.common.write_fence import TurnFenced
 from agent.common.write_fence import current_write_fence
+from agent.core.deep import resume
+from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
 from agent.observability import posthog_client
 from agent.observability.langfuse_trace_attributes import IDENTITY_ATTRIBUTES_ENV
@@ -833,6 +839,97 @@ async def test_a_stop_while_asking_resolves_the_question_as_cancelled(harness):
 
     assert _types(sock.events())[-2:] == ["interaction_resolved", "RUN_FINISHED"]
     assert sock.events()[-2]["value"]["outcome"] == "cancelled"
+
+
+_OPEN_QUESTION = InteractionRequestValue(
+    interaction_id="ask_01",
+    input="choice",
+    text="Welches Modell?",
+    options=[InteractionOption(id="1", label="Castle.ifc"), InteractionOption(id="2", label="Institute.ifc")],
+    expires_at=0,
+)
+
+
+def _stops_on_a_question(seen: list[dict]):
+    async def turn(request, ask):
+        seen.append(
+            {
+                "request": request,
+                "reply": resume._REPLY.get(),
+                "inbox": current_steer_inbox(),
+                "fence": current_write_fence(),
+                "user": get_current_user(),
+            }
+        )
+        if resume._REPLY.get() is None and request.message_id == "t1":
+            yield _finished(
+                request, text=_OPEN_QUESTION.text, outcome="awaiting_input", pending_interaction=_OPEN_QUESTION
+            )
+            return
+        yield _finished(request, text="Gewählt.")
+
+    return turn
+
+
+async def test_a_question_left_open_ends_its_turn_and_its_row_keeps_the_question(harness, persisted):
+    sock = harness(_stops_on_a_question([])).connect()
+
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+    await until(lambda: bool(persisted))
+
+    assert sock.events()[-1]["outcome"] == "awaiting_input"
+    assert persisted[0]["text"] == "Welches Modell?"
+    assert persisted[0]["message_type"] == "prompt"
+    assert persisted[0]["metadata"]["pending_interaction"]["interaction_id"] == "ask_01"
+
+
+async def test_a_reply_to_an_ended_turn_runs_as_a_turn_of_its_own_with_every_turn_binding(harness):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
+    await until(lambda: len(seen) == 2)
+    reply_id = seen[1]["request"].message_id
+    await until(lambda: _last(sock, reply_id) == "RUN_FINISHED")
+
+    assert sock.rejected() == []
+    assert seen[1]["reply"] == Reply(interaction_id="ask_01", text="2")
+    assert seen[1]["request"].text == "2"
+    assert seen[1]["inbox"] is not None and seen[1]["inbox"] is not seen[0]["inbox"]
+    assert seen[1]["user"] == seen[0]["user"]
+    assert sock.events(reply_id)[0]["type"] == "RUN_STARTED"
+    assert sock.events(reply_id)[-1]["outcome"] == "answered"
+
+
+async def test_a_reply_sent_twice_runs_once(harness):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    for _ in range(2):
+        sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
+    await until(lambda: sock.rejected())
+    await until(lambda: len(seen) == 2 and _last(sock, seen[1]["request"].message_id) == "RUN_FINISHED")
+
+    assert sock.rejected() == [{"of": "user_message", "code": "duplicate_turn"}]
+    assert len(seen) == 2
+
+
+async def test_a_typed_message_while_a_question_is_open_is_an_ordinary_turn(harness):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    sock.client(type="user_message", message_id="t2", text="Andere Frage")
+    await until(lambda: _last(sock, "t2") == "RUN_FINISHED")
+
+    assert seen[1]["reply"] is None
+    assert seen[1]["request"].text == "Andere Frage"
 
 
 async def test_attach_replays_after_the_cursor_and_then_goes_live(harness):

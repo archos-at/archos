@@ -104,6 +104,13 @@ class TestFinished:
         assert finished(_result(run_id="r", run_message_id="m")).outcome == "handed_off"
         assert finished(_result(job_admission_rejected=True)).outcome == "refused"
 
+    def test_a_question_left_open_ends_the_turn_awaiting_input_with_the_question_as_its_text(self):
+        question = {"interaction_id": "i1", "input": "text", "text": "Welche Bauklasse?", "expires_at": 0}
+        result = _result(messages=[HumanMessage(content="Frage?")], pending_interaction=question)
+        assert finished(result).outcome == "awaiting_input"
+        assert result.text == "Welche Bauklasse?"
+        assert result.pending_interaction.interaction_id == "i1"
+
     def test_the_terminal_frame_carries_the_result(self):
         frame = to_frame(stamp(finished(_result()), conversation_id="c", turn_id="t", seq=1, ts=0))
         assert frame["result"] == {"message_id": "m1", "text": "Mindestens 100 cm."}

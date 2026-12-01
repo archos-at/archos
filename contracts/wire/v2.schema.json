@@ -1243,7 +1243,7 @@
       "additionalProperties": false,
       "properties": {
         "expires_at": {
-          "description": "Epoch ms; after it the turn ends with RUN_ERROR interaction_expired.",
+          "description": "Epoch ms; 0: open until the next message (awaiting_input).",
           "minimum": 0,
           "title": "Expires At",
           "type": "integer"
@@ -2158,7 +2158,8 @@
             "answered",
             "refused",
             "handed_off",
-            "cancelled"
+            "cancelled",
+            "awaiting_input"
           ],
           "title": "Outcome",
           "type": "string"
@@ -3904,6 +3905,18 @@
           "minLength": 1,
           "title": "Message Id",
           "type": "string"
+        },
+        "pending_interaction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InteractionRequestValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set on awaiting_input."
         },
         "quote_stamps": {
           "items": {

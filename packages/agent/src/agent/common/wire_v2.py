@@ -17,6 +17,7 @@ from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionVerb
 from agent.common.wire_action import MeasuredShape
+from agent.common.wire_interaction import InteractionRequestValue
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
 
@@ -278,6 +279,7 @@ class TurnResult(_Model):
     lookup_found_nothing: bool = False
     run: RunHandoff | None = None
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
+    pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
 
 
 class Envelope(_Model):
@@ -364,7 +366,7 @@ class SubagentErrorBody(_Model):
 
 class RunFinishedBody(_Model):
     type: Literal["RUN_FINISHED"] = "RUN_FINISHED"
-    outcome: Literal["answered", "refused", "handed_off", "cancelled"]
+    outcome: Literal["answered", "refused", "handed_off", "cancelled", "awaiting_input"]
     result: TurnResult
 
 
@@ -401,20 +403,6 @@ class StageValue(_Model):
     stage: Literal["follow_ups", "memory_reflection"]
     status: Literal["ready", "empty", "failed"]
     payload: dict[str, Any] | None = Field(default=None, description="Only on `ready`.")
-
-
-class InteractionOption(_Model):
-    id: str = Field(min_length=1)
-    label: str = Field(min_length=1)
-
-
-class InteractionRequestValue(_Model):
-    interaction_id: str = Field(min_length=1)
-    input: Literal["text", "choice"]
-    text: str
-    options: list[InteractionOption] = Field(default_factory=list)
-    placeholder: str | None = None
-    expires_at: int = Field(ge=0, description="Epoch ms; after it the turn ends with RUN_ERROR interaction_expired.")
 
 
 class InteractionResolvedValue(_Model):

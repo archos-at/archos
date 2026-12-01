@@ -231,7 +231,7 @@ are the models. What follows is the decision, per event.
 | `SUBAGENT_STARTED` | `subagent_run_id`, `name`, `description?` (≤ 160 chars, the model's words), `parent_subagent_run_id?`, `parent_tool_call_id?` | AG-UI 1.0's names and fields, snake case. A subagent invocation began inside this turn: today an in-process deep research (`deep_researcher`), the orchestrator's `task` calls (`planner-agent`, `writer-agent`, `source-router-agent`, `general-purpose`) and each `run_research_batch` worker (`researcher-agent`, its query as `description`). Every step it takes carries its `subagent_run_id`; a nested one names its parent. A run the turn **commissions** is not a subagent: it is a separate run, `result.run` (ADR-0062) |
 | `SUBAGENT_FINISHED` | `subagent_run_id` | The invocation completed. AG-UI's `outcome` is omitted, which AG-UI reads as success; `suspended` arrives with pausing a run ([ADR-0140](../adr/0140-a-turn-that-needs-the-person-pauses-and-a-new-run-resumes-it.md)) |
 | `SUBAGENT_ERROR` | `subagent_run_id`, `message` (a fixed sentence, never the exception), `code?` (the exception class, or `tool_error`) | The invocation failed and the turn goes on, which is why it is not `RUN_ERROR`. An invocation ends exactly once: no `SUBAGENT_FINISHED` follows its error |
-| `RUN_FINISHED` | `outcome: answered \| refused \| handed_off \| cancelled`, `result: TurnResult` | AG-UI's name. The result is authoritative and is what the server persists: text, keyed cards, sources, read_sources, masthead, confidence and its reasons, routing, escalation reason, citations removed, truncation, queue refusal and retry hint, skills, retrieval ledger, the thinking level the answering call ran at (`reasoning_effort`), and the `run` hand-off `{run_id, run_message_id}` (both or neither, structurally) |
+| `RUN_FINISHED` | `outcome: answered \| refused \| handed_off \| cancelled \| awaiting_input`, `result: TurnResult` | AG-UI's name. The result is authoritative and is what the server persists: text, keyed cards, sources, read_sources, masthead, confidence and its reasons, routing, escalation reason, citations removed, truncation, queue refusal and retry hint, skills, retrieval ledger, the thinking level the answering call ran at (`reasoning_effort`), and the `run` hand-off `{run_id, run_message_id}` (both or neither, structurally) |
 | `RUN_ERROR` | `code: workflow_error \| auth_error \| interaction_expired`, `message`, `details?` | AG-UI's name, used only for failures that **end** the turn. Nothing is persisted, and the client asks the server for a finished answer before it shows the banner |
 | `CUSTOM` `masthead` | `{answer_meta}` | ADR-0066's masthead before the first word. A custom event, not a state delta, because it is set once and the text does not change |
 | `CUSTOM` `card` | `{index, key, card}` | One card, the moment its JSON closes. `index` is its position in the terminal's order (`[[card:N]]` is index N−1). `key` is `card_key(card)`, a hash of its canonical JSON, and the terminal carries the same key, so the client reconciles cards by key rather than by comparing trees. The event may arrive before its marker, which lets the UI pre-size the slot (§f) |
@@ -589,7 +589,7 @@ still cancels a stale turn, as `set_workflow_task` does today.
 interaction, with the subject it is addressed to, and sends
 `interaction_request` with `expires_at = now + HITL_RESPONSE_TIMEOUT_SECONDS`.
 It awaits the answer, sends `interaction_resolved`, and converts the answer into
-The runtime's response. A relay replica publishes the answer on the bus as today.
+The runtime's response. With no turn waiting on this replica, the answer runs as a reply turn of its own (`awaiting_input`, [websocket-protocol.md](../api/websocket-protocol.md)); nothing is relayed.
 Expiry sends `interaction_resolved{expired}`, then `RUN_ERROR{interaction_expired}`.
 
 ## d. Replay, resume, spectators, persistence
@@ -644,7 +644,7 @@ interface TurnView {
   turnId: string; conversationId: string; messageId?: string
   lastSeq: number; gap: boolean
   phase: 'running' | 'finished' | 'failed'
-  outcome?: 'answered' | 'refused' | 'handed_off' | 'cancelled'
+  outcome?: 'answered' | 'refused' | 'handed_off' | 'cancelled' | 'awaiting_input'
   streaming: boolean                            // between TEXT_MESSAGE_START and END or the terminal
   text: string; sources: WireSource[]; answerMeta?: Record<string, unknown>
   cards: (KeyedCard | null | undefined)[]       // by index: null = refused, undefined = not arrived

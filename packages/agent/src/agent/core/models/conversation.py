@@ -55,6 +55,7 @@ class ConversationState(BaseModel):
     answer_confidence_version: int | None = None
     lookup_found_nothing: bool = False
     reasoning_effort: str | None = None
+    pending_interaction: dict[str, Any] | None = None
     routing_decision: RoutingDecision | None = None
     escalation_reason: str | None = None
     answer_confidence_capped_reason: (
