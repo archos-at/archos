@@ -5420,6 +5420,10 @@
     "de": "Die Upload-Übersicht zeigt jetzt, welche Dateien eine neue Version eines bereits vorhandenen Dokuments waren (Geändert), und welche in einen Ordner mit eigener Zugriffsliste kamen (Geschützt). Sie zählt beides und markiert jede betroffene Datei."
   },
   {
+    "en": "The usage limit dialog in a project's settings keeps what you typed when the page refreshes in the background.",
+    "de": "Der Dialog zum Nutzungslimit in den Projekteinstellungen behält Ihre Eingabe bei, wenn die Seite im Hintergrund aktualisiert wird."
+  },
+  {
     "en": "The usage overview now includes the AI requests that sort search results before Piloti answers. Until now, those requests were not counted in the usage overview or any budget.",
     "de": "Die Nutzungsübersicht erfasst jetzt auch die KI-Anfragen, mit denen Piloti Suchergebnisse sortiert, bevor es antwortet. Bisher wurden diese Anfragen weder in der Nutzungsübersicht noch in einem Budget gezählt."
   },
@@ -5866,6 +5870,10 @@
   {
     "en": "When a file is still being processed, Piloti says so in its answer instead of presenting an incomplete answer as complete.",
     "de": "Ist eine Datei noch in Bearbeitung, sagt Piloti das in der Antwort, statt eine unvollständige Antwort wie eine vollständige aussehen zu lassen."
+  },
+  {
+    "en": "When a file's preview fails twice in a row, it now offers to reload the page instead of the same „Erneut versuchen“ again.",
+    "de": "Wenn die Dateivorschau zweimal hintereinander fehlschlägt, wird jetzt angeboten, die Seite neu zu laden, statt erneut „Erneut versuchen“ anzuzeigen."
   },
   {
     "en": "When a filter in Dateien matches nothing, the list now names the filter and offers a way back to the full list, instead of saying the project has no documents.",

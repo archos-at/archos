@@ -168,6 +168,22 @@
           }
         },
         {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "When a file's preview fails twice in a row, it now offers to reload the page instead of the same „Erneut versuchen“ again.",
+            "de": "Wenn die Dateivorschau zweimal hintereinander fehlschlägt, wird jetzt angeboten, die Seite neu zu laden, statt erneut „Erneut versuchen“ anzuzeigen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "The usage limit dialog in a project's settings keeps what you typed when the page refreshes in the background.",
+            "de": "Der Dialog zum Nutzungslimit in den Projekteinstellungen behält Ihre Eingabe bei, wenn die Seite im Hintergrund aktualisiert wird."
+          }
+        },
+        {
           "section": "deprecations",
           "area": "tasks",
           "text": {
