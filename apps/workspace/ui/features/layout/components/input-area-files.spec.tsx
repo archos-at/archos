@@ -105,18 +105,21 @@ const mockToggleDataSource = vi.fn()
 const mockSetEnabledDataSources = vi.fn()
 const mockFetchDataSources = vi.fn()
 
+let mockKnowledgeLayerAvailable = true
+let mockSourceCatalog: { phase: 'loading' | 'ready' } = { phase: 'ready' }
+
 const mockLayoutState = () => ({
   setDataSourcesPanelTab: mockSetDataSourcesPanelTab,
   setDataSourcePanelTab: mockSetDataSourcePanelTab,
   enabledDataSourceIds: mockEnabledDataSourceIds,
-  knowledgeLayerAvailable: true,
+  knowledgeLayerAvailable: mockKnowledgeLayerAvailable,
   availableDataSources: mockAvailableDataSources,
   activeSourcePreset: mockActiveSourcePreset,
   applySourcePreset: mockApplySourcePreset,
   toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
-  sourceCatalog: { phase: 'ready' as const },
+  sourceCatalog: mockSourceCatalog,
 })
 
 type MockLayoutState = ReturnType<typeof mockLayoutState>
@@ -217,6 +220,8 @@ describe('InputArea', () => {
     mockComposerSubject = null
     mockDrafts = {}
     mockActiveSourcePreset = null
+    mockKnowledgeLayerAvailable = true
+    mockSourceCatalog = { phase: 'ready' }
     mockIsStreaming = false
     mockAvailableDataSources = [
       { id: 'source-1', name: 'Quelle eins' },
@@ -420,6 +425,29 @@ describe('InputArea', () => {
     )
 
     expect(lastDropZone()).toMatchObject({ disabled: false, refusal: null })
+  })
+
+  test('takes files while the source catalog loads, so it does not flash refused on arrival', () => {
+    mockKnowledgeLayerAvailable = false
+    mockSourceCatalog = { phase: 'loading' }
+    render(
+      <ChatDropZone>
+        <InputArea isAuthenticated={true} />
+      </ChatDropZone>
+    )
+
+    expect(lastDropZone()).toMatchObject({ refusal: null })
+  })
+
+  test('refuses files once the catalog says this office has no knowledge layer', () => {
+    mockKnowledgeLayerAvailable = false
+    render(
+      <ChatDropZone>
+        <InputArea isAuthenticated={true} />
+      </ChatDropZone>
+    )
+
+    expect(lastDropZone()?.refusal).toEqual(expect.any(String))
   })
 
   test('says why a drop is refused while the agent answers, instead of letting it vanish', () => {

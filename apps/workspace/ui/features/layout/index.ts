@@ -25,6 +25,7 @@ export {
 export type { DataSource, DataSourceCategory } from './data-sources'
 
 export { useLayoutStore } from './store'
+export { selectSourceCatalogSettled } from './lib/source-catalog'
 
 export type {
   LayoutState,

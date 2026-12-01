@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useLayoutStore } from '@/features/layout/store'
+import { selectSourceCatalogSettled } from '@/features/layout/lib/source-catalog'
 import { useDocumentsStore } from '@/features/documents/store'
 import { useChatStore } from '../store'
 
@@ -23,7 +24,7 @@ export const NoSourcesBanner: FC<NoSourcesBannerProps> = ({ isAuthenticated = fa
 
   const enabledDataSourceIds = useLayoutStore((state) => state.enabledDataSourceIds)
   const knowledgeLayerAvailable = useLayoutStore((state) => state.knowledgeLayerAvailable)
-  const catalogReady = useLayoutStore((state) => state.sourceCatalog.phase === 'ready')
+  const catalogSettled = useLayoutStore(selectSourceCatalogSettled)
   const sessionId = useChatStore((state) => state.currentConversation?.id)
 
   const hasAvailableFiles = useDocumentsStore((state) =>
@@ -33,7 +34,7 @@ export const NoSourcesBanner: FC<NoSourcesBannerProps> = ({ isAuthenticated = fa
   )
 
   const hasAnySources = enabledDataSourceIds.length > 0 || knowledgeLayerAvailable
-  const shouldShow = catalogReady && !hasAnySources && !hasAvailableFiles
+  const shouldShow = catalogSettled && !hasAnySources && !hasAvailableFiles
 
   const prevShouldShowRef = useRef(shouldShow)
 

@@ -17,9 +17,10 @@ import { useAuth } from '@/adapters/auth'
 import { useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { useLayoutStore } from '../../store'
+import { selectSourceCatalogSettled } from '../../lib/source-catalog'
 import type { SourceSignal } from '@/lib/source-kinds'
 import { iconForTint } from '../SourceSignalChip'
-import { buildSourceBasis, summariseBasis, type BasisSummary } from './source-basis-model'
+import { buildSourceBasis, PENDING_SUMMARY, summariseBasis, type BasisSummary } from './source-basis-model'
 
 const SIGNAL_TEXT: Record<SourceSignal, string> = {
   law: 'text-source-law-text',
@@ -67,8 +68,10 @@ export const SourceBasisTrigger = forwardRef<HTMLButtonElement, SourceBasisTrigg
     const availableDataSources = useLayoutStore((s) => s.availableDataSources)
     const knowledgeLayerAvailable = useLayoutStore((s) => s.knowledgeLayerAvailable)
     const activeSourcePreset = useLayoutStore((s) => s.activeSourcePreset)
+    const catalogSettled = useLayoutStore(selectSourceCatalogSettled)
 
     const summary: BasisSummary = useMemo(() => {
+      if (!catalogSettled) return PENDING_SUMMARY
       const basis = buildSourceBasis({
         sources: availableDataSources,
         enabledIds: enabledDataSourceIds,
@@ -84,6 +87,7 @@ export const SourceBasisTrigger = forwardRef<HTMLButtonElement, SourceBasisTrigg
       })
       return summariseBasis(basis, activeSourcePreset)
     }, [
+      catalogSettled,
       availableDataSources,
       enabledDataSourceIds,
       knowledgeLayerAvailable,
@@ -97,12 +101,15 @@ export const SourceBasisTrigger = forwardRef<HTMLButtonElement, SourceBasisTrigg
     const [receipt, setReceipt] = useState(0)
     useEffect(() => {
       if (previousSignature.current === signature) return
+      const arriving = previousSignature.current.startsWith('pending:')
       previousSignature.current = signature
-      if (!pickerOpen) setReceipt((n) => n + 1)
+      if (!pickerOpen && !arriving) setReceipt((n) => n + 1)
     }, [signature, pickerOpen])
 
     const label =
-      summary.kind === 'all'
+      summary.kind === 'pending'
+        ? t('dataSources.loading')
+        : summary.kind === 'all'
         ? t('sourceBasis.allSources')
         : summary.kind === 'internalOnly'
           ? t('sourceBasis.internalOnly')
@@ -128,7 +135,12 @@ export const SourceBasisTrigger = forwardRef<HTMLButtonElement, SourceBasisTrigg
           className="inline-flex items-center gap-2"
         >
           <AnimatePresence mode="popLayout" initial={false}>
-            {summary.kind === 'all' ? (
+            {summary.kind === 'pending' ? (
+              <span key="pending" className="inline-flex items-center gap-1.5" data-testid="source-basis-pending">
+                <Layers className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="invisible truncate">{t('sourceBasis.allSources')}</span>
+              </span>
+            ) : summary.kind === 'all' ? (
               <span key="all" className="inline-flex items-center gap-1.5">
                 <Layers className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{t('sourceBasis.allSources')}</span>

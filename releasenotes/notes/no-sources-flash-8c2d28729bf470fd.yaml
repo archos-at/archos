@@ -3,4 +3,5 @@
 fixes:
   - >
     Opening a chat no longer flashes the warning that no data sources are
-    selected while the sources are still loading.
+    selected, the label „Project knowledge only“ on the sources button, or a
+    greyed-out attach button while the sources are still loading.
