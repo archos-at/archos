@@ -13,7 +13,6 @@ from agent.observability.trace_context import deployment_tags
 from agent.observability.trace_context import langfuse_environment
 from agent.observability.trace_context import langfuse_release
 from agent.observability.trace_context import observation_type
-from agent.observability.trace_context import organization_tags
 from agent.observability.trace_context import process_trace_attributes
 from agent.observability.trace_context import trace_name_for_root
 from agent.observability.turn_outcome import begin_turn_outcome
@@ -72,32 +71,6 @@ class TestDeploymentTag:
         monkeypatch.setenv("POSTHOG_DEPLOYMENT", raw)
         assert deployment() is None
         assert deployment_tags() == []
-
-
-class TestOrganizationTag:
-    def test_the_turns_office_is_tagged_beside_the_deployment(self, monkeypatch):
-        monkeypatch.setenv("POSTHOG_APP_HOST", "app.example.test")
-        monkeypatch.delenv("POSTHOG_DEPLOYMENT", raising=False)
-        monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_42")
-
-        assert organization_tags() == ["organization:org_42"]
-        assert process_trace_attributes()[TAGS_ATTRIBUTE] == ["app_host:app.example.test", "organization:org_42"]
-
-    def test_a_run_without_an_office_adds_no_tag(self, monkeypatch):
-        monkeypatch.delenv("POSTHOG_APP_HOST", raising=False)
-        monkeypatch.delenv("POSTHOG_DEPLOYMENT", raising=False)
-        monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: None)
-
-        assert organization_tags() == []
-        assert TAGS_ATTRIBUTE not in process_trace_attributes()
-
-    def test_an_unreadable_context_adds_no_tag(self, monkeypatch):
-        def broken() -> str:
-            raise RuntimeError("no context")
-
-        monkeypatch.setattr("agent.project_context.get_organization_id_from_context", broken)
-
-        assert organization_tags() == []
 
 
 class TestObservationType:

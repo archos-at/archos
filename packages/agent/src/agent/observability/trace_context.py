@@ -18,7 +18,6 @@ APP_HOST_ENV = "POSTHOG_APP_HOST"
 APP_HOST_TAG_PREFIX = "app_host:"
 DEPLOYMENT_ENV = "POSTHOG_DEPLOYMENT"
 DEPLOYMENT_TAG_PREFIX = "deployment:"
-ORGANIZATION_TAG_PREFIX = "organization:"
 
 _ENVIRONMENT_INVALID = re.compile(r"[^a-z0-9_-]+")
 _ENVIRONMENT_MAX = 40
@@ -78,16 +77,6 @@ def deployment_tags() -> list[str]:
     ]
 
 
-def organization_tags() -> list[str]:
-    try:
-        from agent.project_context import get_organization_id_from_context
-
-        organization_id = get_organization_id_from_context()
-    except Exception:  # noqa: BLE001 - no run context (a script, a timer) is not an error
-        return []
-    return [f"{ORGANIZATION_TAG_PREFIX}{organization_id}"] if organization_id else []
-
-
 def process_trace_attributes() -> dict[str, Any]:
     attributes: dict[str, Any] = {}
     environment = langfuse_environment()
@@ -96,7 +85,7 @@ def process_trace_attributes() -> dict[str, Any]:
     release = langfuse_release()
     if release:
         attributes[RELEASE_ATTRIBUTE] = release
-    tags = [*deployment_tags(), *organization_tags()]
+    tags = deployment_tags()
     if tags:
         attributes[TAGS_ATTRIBUTE] = tags
     return attributes
