@@ -31,8 +31,6 @@ vi.mock('../store', () => ({
   }),
 }))
 
-vi.mock('@/adapters/api', () => ({ cancelJob: vi.fn() }))
-
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
 
 vi.mock('next/navigation', () => ({

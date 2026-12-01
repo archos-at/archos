@@ -50,9 +50,7 @@ export const errors: typeof en.errors = {
     'Dieser Entwurf beruht auf vertraulichen Unterlagen, die nicht alle lesen dürfen, die den gewählten Ordner sehen. Prüfen Sie, ob er davon etwas Vertrauliches enthält, und bestätigen Sie es, um ihn dort abzulegen.',
   confinement: {
     personalShelf:
-      'Dieser Chat hat aus „Meine Ablage“ gelesen. Deshalb sind in ihm gesperrt: Ablegen außerhalb Ihrer Ablage, Aufgaben, Tiefenrecherchen, Gedächtnis, Änderungen am Projektprofil und Anmerkungen an Dokumenten außerhalb Ihrer Ablage. Eine Datei aus Ihrer Ablage kommt nur durch einen eigenen Schritt in ein Projekt.',
-    deepResearch:
-      'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm keine Tiefenrecherche starten: Recherche, Titel und Bericht wären für alle im Projekt sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
+      'Dieser Chat hat aus „Meine Ablage“ gelesen. Deshalb sind in ihm gesperrt: Ablegen außerhalb Ihrer Ablage, Aufgaben, Gedächtnis, Änderungen am Projektprofil und Anmerkungen an Dokumenten außerhalb Ihrer Ablage. Eine Datei aus Ihrer Ablage kommt nur durch einen eigenen Schritt in ein Projekt.',
     task: 'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm keine Aufgabe anlegen: Aufgaben sind für alle im Projekt sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
     memory:
       'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm nichts ins Gedächtnis übernehmen: Das Gedächtnis ist für alle im Projekt oder im Büro sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',

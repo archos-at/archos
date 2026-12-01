@@ -49,6 +49,7 @@ export function AnswerFooter({
     answerConfidenceReason: controller.answerConfidenceReason,
     confidenceCheck: controller.confidenceCheck,
     answerConfidenceVersion: controller.answerConfidenceVersion,
+    confidencePending: controller.confidencePending,
     skillsActivated: controller.skillsActivated,
     skillsHidden: controller.skillsHidden,
     showReasoning: controller.showReasoning,

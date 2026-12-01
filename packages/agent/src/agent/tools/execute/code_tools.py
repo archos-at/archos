@@ -10,14 +10,16 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .tool_data import held_for_run
-from .tool_data import run_data
+from agent.tools.documents.draft_store import get_draft_store
+from agent.tools.documents.scratch import read_scratch
 
 logger = logging.getLogger(__name__)
 
 NOT_CALLABLE = frozenset({"execute"})
 
 MAX_ERROR_CHARS = 1_000
+
+_DATA_LINE = re.compile(r"Full result \([^)]*\) at (/large_tool_results/\S+\.json)")
 
 _PROPOSAL = re.compile(r"Proposal ([0-9a-f-]{36}): (.+?)\.?$", re.MULTILINE)
 
@@ -52,6 +54,7 @@ def _failed(message: str) -> dict[str, Any]:
 @dataclass
 class CodeTools:
     tools: dict[str, Any]
+    conversation_id: str
     calls: list[str] = field(default_factory=list)
     failures: int = 0
     proposals: list[RunProposal] = field(default_factory=list)
@@ -74,8 +77,7 @@ class CodeTools:
         if not isinstance(args, dict):
             return _failed("the arguments must be an object of the tool's fields")
         try:
-            with held_for_run() as held:
-                output = await tool.ainvoke(args)
+            output = await tool.ainvoke(args)
         except ValidationError as exc:
             return _failed(f"invalid arguments: {exc}")
         except Exception as exc:
@@ -83,7 +85,7 @@ class CodeTools:
             return _failed(f"the tool failed: {exc}")
         text = _text(output)
         self._note_proposals(name, text)
-        return {"ok": True, "value": {"text": text, "data": run_data(held)}}
+        return {"ok": True, "value": {"text": text, "data": await self._data(text)}}
 
     def _note_proposals(self, tool: str, text: str) -> None:
         known = {proposal.proposal_id for proposal in self.proposals}
@@ -91,6 +93,13 @@ class CodeTools:
             if proposal_id not in known:
                 known.add(proposal_id)
                 self.proposals.append(RunProposal(tool, proposal_id, summary.strip()))
+
+    async def _data(self, text: str) -> Any:
+        match = _DATA_LINE.search(text)
+        if match is None:
+            return None
+        body = await read_scratch(await get_draft_store(), self.conversation_id, match.group(1))
+        return json.loads(body) if body is not None else None
 
     def summary(self) -> str:
         counts = Counter(self.calls)

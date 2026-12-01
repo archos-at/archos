@@ -14,11 +14,9 @@ import { minIntervalMinutesFromEnv, nextOccurrence, validateCron } from '@/lib/j
 import { syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { AGENT_RUN_INPUT_MAX_CHARS, emptySkillSnapshot } from '@/lib/jobs/types'
 import { formatCount } from '@/lib/format'
-import { isEmptyPlanDocuments, type PlanDocuments } from '@/lib/runs/plan-documents'
 import {
   AGENT_REFUSAL_LOCALE,
   requireMayLeaveConversation,
-  requirePlanDocumentsOpen,
 } from '@/lib/conversations/restricted-egress'
 import type { Locale } from '@/i18n/config'
 import * as repository from './repository'
@@ -238,106 +236,6 @@ export async function delegateTask(
     }
   }
   return { definition, run: await dispatchRun(definition, run, input.conversationId ?? null) }
-}
-
-export interface CommissionResearchInput {
-  projectId: string
-  conversationId: string
-  question: string
-  context?: string | null
-  dataSources?: string[] | null
-  documents?: PlanDocuments | null
-  locale?: Locale
-}
-
-export interface CommissionedResearchRun {
-  runId: string
-  runMessageId: string | null
-  conversationId: string
-  status: TaskRun['status']
-}
-
-export async function commissionResearchRun(
-  session: AuthorizedSession,
-  input: CommissionResearchInput,
-): Promise<CommissionedResearchRun> {
-  await requireProjectAccess(session, input.projectId, [...COMMISSION_PERMISSIONS])
-  await requireMayLeaveConversation(
-    {
-      conversationId: input.conversationId,
-      locale: input.locale ?? AGENT_REFUSAL_LOCALE,
-    },
-    session.organizationId,
-    'deepResearch',
-  )
-  const documents = input.documents ?? null
-  if (documents) {
-    await requirePlanDocumentsOpen(
-      session.organizationId,
-      input.projectId,
-      [...documents.basis, ...documents.excluded],
-      input.locale ?? AGENT_REFUSAL_LOCALE,
-    )
-  }
-
-  const question = input.question.trim()
-  if (!question) throw new UnprocessableError('A research run needs a question')
-  if (question.length > TASK_GOAL_MAX_CHARS) {
-    throw new UnprocessableError(`A question is at most ${TASK_GOAL_MAX_CHARS} characters`)
-  }
-
-  const context = input.context?.trim()
-  const plan: TaskPlan = {
-    prompt: context ? `${question}\n\n${CONTEXT_HEADING}\n${context}` : question,
-    skill: emptySkillSnapshot(),
-    dataSources: input.dataSources ?? null,
-    goal: question,
-    subject: null,
-    ...(context ? { context } : {}),
-    ...(documents && !isEmptyPlanDocuments(documents) ? { documents } : {}),
-  }
-  const queued = await repository.insertRun({
-    organizationId: session.organizationId,
-    projectId: input.projectId,
-    definitionId: null,
-    kind: 'deep-research',
-    title: researchTitle(question),
-    plan,
-    requesterUserId: session.userId,
-    requesterEmail: session.email,
-    trigger: 'delegated',
-    triggeredBy: session.userId,
-    status: 'queued',
-    skillSnapshot: emptySkillSnapshot(),
-  })
-
-  await recordAuditEvent({
-    organizationId: session.organizationId,
-    actor: { userId: session.userId, email: session.email },
-    action: 'task.created',
-    targetType: 'task',
-    targetId: queued.id,
-    metadata: { projectId: input.projectId, kind: 'deep-research', trigger: 'delegated' },
-  })
-
-  const run = await submitQueuedRun(queued, {
-    thread: () => Promise.resolve(input.conversationId),
-    output: 'deep-research',
-  })
-  return {
-    runId: run.id,
-    runMessageId: run.runMessageId,
-    conversationId: run.conversationId ?? input.conversationId,
-    status: run.status,
-  }
-}
-
-const CONTEXT_HEADING = 'Was in der Unterhaltung bereits geklärt wurde:'
-
-function researchTitle(question: string): string {
-  const firstSentence = question.split(/(?<=[.?!])\s/)[0]?.trim() || question
-  const shown = firstSentence.length > 0 ? firstSentence : question
-  return shown.length > 200 ? `${shown.slice(0, 199).trimEnd()}…` : shown
 }
 
 async function dispatchRun(

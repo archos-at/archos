@@ -2148,6 +2148,10 @@
     "de": "Deep-Research-Antworten werden jetzt als vorläufig gekennzeichnet, wenn die Recherchezeit abläuft, statt den Eindruck vollständig verifizierter Ergebnisse zu vermitteln."
   },
   {
+    "en": "Deep research is gone: the chat no longer starts research runs, and the Clarify button on a finding and the update of a finished report are gone with it. Ask a long question in the chat, where long work will later run with a larger budget.",
+    "de": "Die Tiefenrecherche gibt es nicht mehr: Der Chat startet keine Recherchen mehr, und die Schaltfläche „Klären“ an einem Befund sowie das Fortschreiben eines fertigen Berichts entfallen damit. Stellen Sie eine lange Frage im Chat, wo lange Arbeit später mit einem größeren Budget läuft."
+  },
+  {
     "en": "Deep research no longer has a side panel: each run is a block in the chat that started it, with its status, findings per round, Jetzt schreiben, Abbrechen and finally the report.",
     "de": "Die Tiefenrecherche hat kein Seitenpanel mehr: Jeder Lauf erscheint als Block in dem Chat, in dem er gestartet wurde, mit seinem Status, den Befunden je Runde, „Jetzt schreiben“, „Abbrechen“ und am Ende dem Bericht."
   },
@@ -4068,6 +4072,10 @@
     "de": "Berichte, die Piloti schreibt, werden erst als Quelle zitiert, wenn jemand sie freigegeben und veröffentlicht hat. Wenn Sie einen Bericht früher nutzen möchten, laden Sie ihn nach Prüfung selbst hoch."
   },
   {
+    "en": "Reports from earlier deep research runs stay readable in the chats they were asked in, and a report filed in a project is an ordinary document there. Nothing was deleted.",
+    "de": "Berichte früherer Tiefenrecherchen bleiben in den Chats lesbar, in denen sie angefragt wurden, und ein im Projekt abgelegter Bericht ist dort ein gewöhnliches Dokument. Nichts wurde gelöscht."
+  },
+  {
     "en": "Reports from runs finished before this change stay where they were, in their conversation. Nothing was filed retroactively.",
     "de": "Berichte aus vor dieser Änderung abgeschlossenen Durchläufen bleiben dort, in ihrer Konversation. Nichts wurde rückwirkend abgelegt."
   },
@@ -4142,6 +4150,10 @@
   {
     "en": "Scheduled tasks are no longer skipped when research capacity is full: a run that has to wait shows as waiting in Aufgaben and starts as soon as capacity is free. An office's scheduled runs go after its own questions and never ahead of another office's work.",
     "de": "Geplante Aufgaben werden nicht mehr übersprungen, wenn die Recherchekapazität ausgelastet ist: Ein Lauf, der warten muss, wird in Aufgaben als wartend angezeigt und startet, sobald wieder Kapazität frei ist. Die geplanten Läufe eines Büros kommen nach dessen eigenen Fragen und nie vor der Arbeit eines anderen Büros."
+  },
+  {
+    "en": "Scheduled tasks keep running, now as a chat answer that files its result like any task.",
+    "de": "Geplante Aufgaben laufen weiter, jetzt als Chat-Antwort, die ihr Ergebnis wie jede Aufgabe ablegt."
   },
   {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",

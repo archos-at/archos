@@ -616,7 +616,7 @@ ceiling.
 |---|---|
 | `remember` | `project-memory-create`, `organization-memory-create` |
 | `knowledge_search` | `knowledge-search` |
-| `create_task` | `task-create`, `task-run-commission` |
+| `create_task` | `task-create` |
 | `canvas__mark`, `canvas__update`, `canvas__delete`, `canvas__reply` | `annotation-create`, `annotation-update`, `annotation-delete`, `annotation-reply-create` |
 | `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
@@ -1317,7 +1317,7 @@ What the agent knows before its first call, and how it reports
   question about filing or finding it closes with the office's conventions,
   counted from its projects and stated as "usually" (ADR-0129, behind
   the `office-conventions` flag).
-- **The prompt's `<workspace>` facts** (`chat_static.md`): queries in English,
+- **The prompt's `<workspace>` facts** (`chat_static_deep.md`): queries in English,
   in the catalog's words; search and describe in one round, call in the next;
   a record is named, never cited; files and memory have their own native doors.
 - **Native tools first.** What the agent does with a tool of its own (memory,

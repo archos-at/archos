@@ -413,44 +413,6 @@ export async function claimRunsToReconcile(
     .returning()
 }
 
-export async function listRunsWithStaleQueuedFiling(before: Date, limit: number): Promise<TaskRun[]> {
-  const db = getDb()
-  const aliveJob = sql`EXISTS (
-    SELECT 1 FROM bff_job_queue j
-    WHERE j.kind = 'file_research_report'
-      AND j.lane = ${taskRuns.organizationId}
-      AND j.payload ->> 'runId' = ${taskRuns.backendJobId}
-      AND j.status <> 'dead'
-  )`
-  return db
-    .select()
-    .from(taskRuns)
-    .where(
-      and(
-        eq(taskRuns.filingStatus, 'queued'),
-        lt(sql`COALESCE(${taskRuns.finishedAt}, ${taskRuns.updatedAt})`, before.toISOString()),
-        sql`NOT ${aliveJob}`,
-      ),
-    )
-    .orderBy(sql`COALESCE(${taskRuns.finishedAt}, ${taskRuns.updatedAt})`)
-    .limit(limit)
-}
-
-export async function settleQueuedFiling(
-  runId: string,
-  organizationId: string,
-  patch: Pick<NewTaskRun, 'filingStatus' | 'filingDetail' | 'filedDocumentId'>,
-): Promise<TaskRun | null> {
-  const [row] = await getDb()
-    .update(taskRuns)
-    .set({ ...patch, updatedAt: new Date() })
-    .where(
-      and(eq(taskRuns.id, runId), eq(taskRuns.organizationId, organizationId), eq(taskRuns.filingStatus, 'queued')),
-    )
-    .returning()
-  return row ?? null
-}
-
 export async function claimClosedRunsToHeal(limit: number): Promise<TaskRun[]> {
   const db = getDb()
   const ended = sql`COALESCE(${taskRuns.finishedAt}, ${taskRuns.updatedAt})`

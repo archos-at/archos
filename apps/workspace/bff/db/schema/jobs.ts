@@ -13,7 +13,7 @@ import { skillCategories } from './skill-categories'
 export const SKILL_ORIGINS = ['org', 'platform-clone'] as const
 export type SkillOrigin = (typeof SKILL_ORIGINS)[number]
 
-export const JOB_OUTPUTS = ['chat', 'deep-research'] as const
+export const JOB_OUTPUTS = ['chat'] as const
 export type JobOutput = (typeof JOB_OUTPUTS)[number]
 
 export const skills = pgTable(

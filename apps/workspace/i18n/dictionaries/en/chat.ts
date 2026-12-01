@@ -191,9 +191,6 @@ export const chat = {
       not_applicable: 'not applicable',
     },
     grounding: { sourced: 'sourced', derived: 'derived', open: 'unsourced' },
-    clarify: 'Clarify',
-    clarifyClosed: 'Closed project: no new research to clarify open findings.',
-    commissioned: 'Task created',
     change: {
       new: 'new',
       changed: 'changed',
@@ -1349,6 +1346,9 @@ export const chat = {
           annotationsReply: 'Replying to an annotation …',
           look: 'Looking at the document …',
           workspaceCall: 'Working in the workspace …',
+          deepResearch: 'Handing the question to deep research …',
+          resultsRead: 'Reading an earlier result in parts …',
+          historyRead: 'Rereading the earlier conversation …',
         },
         synthesis: 'Composing the answer …',
         citations: 'Checking every citation against the sources …',
@@ -1446,6 +1446,9 @@ export const chat = {
       note: 'Note',
       card: 'Card',
       compliance: 'Compliance check',
+      deepResearch: 'Deep research',
+      results: 'Earlier result',
+      history: 'Earlier conversation',
     },
     nodeName: {
       clarification: 'Clarifying question',
@@ -1896,6 +1899,9 @@ export const chat = {
         'Which edition binds at this site is not yet settled by reviewed records, so the level is at most medium.',
       openPoint:
         'Capped by the answer itself: an open point it names, or its own lower assessment. The check does not raise the level above it.',
+      pending: 'Checking evidence …',
+      pendingTooltip:
+        'The answer is complete. {productName} is still checking whether its sources back it; the level appears here once the check is done.',
       unavailable: 'Evidence check unavailable',
       unavailableTooltip:
         'The evidence check could not run for this answer, so {productName} shows no level; the answer itself is unchanged.',

@@ -10,14 +10,8 @@ from pydantic import Field
 logger = logging.getLogger(__name__)
 
 
-class JobDocumentRequest(BaseModel):
-    name: str = Field(..., min_length=1, max_length=256, description="The file name, as the inventory lists it")
-    title: str | None = Field(None, max_length=256, description="The document's display title")
-    shelf: str | None = Field(None, max_length=64, description="Where it sits: office_shelf / project / session / base")
-
-
 class JobSubmitRequest(BaseModel):
-    agent_type: str = Field(..., description="Agent type (e.g., 'deep_researcher')")
+    agent_type: str = Field(..., description="Agent type (e.g., 'researcher')")
     input: str = Field(..., min_length=1, max_length=32000, description="Input query for the agent")
     job_id: str | None = Field(
         None,
@@ -46,7 +40,7 @@ JOB_SUBMIT_EXAMPLES: dict[str, dict] = {
     "default": {
         "summary": "Default (all data sources)",
         "value": {
-            "agent_type": "deep_researcher",
+            "agent_type": "researcher",
             "input": "What are the latest advances in quantum computing?",
             "expiry_seconds": 86400,
         },
@@ -54,7 +48,7 @@ JOB_SUBMIT_EXAMPLES: dict[str, dict] = {
     "scoped": {
         "summary": "Scoped to specific data sources",
         "value": {
-            "agent_type": "deep_researcher",
+            "agent_type": "researcher",
             "input": "What are the latest advances in quantum computing?",
             "data_sources": ["web_search"],
         },
@@ -69,7 +63,7 @@ class JobStatusResponse(BaseModel):
                 {
                     "job_id": "abc123",
                     "status": "submitted",
-                    "agent_type": "deep_researcher",
+                    "agent_type": "researcher",
                     "error": None,
                     "created_at": "2026-02-12T10:30:00Z",
                 }

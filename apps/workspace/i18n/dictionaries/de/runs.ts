@@ -56,8 +56,6 @@ export const runs: typeof en.runs = {
     openInThread: 'Im Verlauf öffnen',
     cancel: 'Abbrechen',
     writeNow: 'Jetzt schreiben',
-    continue: 'Bericht fortschreiben',
-    continueClosed: 'Abgeschlossenes Projekt: keine neue Recherche',
   },
   documents: {
     receiptLabel: 'Für diesen Lauf benannte Unterlagen',
@@ -102,11 +100,6 @@ export const runs: typeof en.runs = {
     acceptedAnon: 'Angenommen',
     rejected: 'Zurückgeschickt: {reason}',
     rejectedAnon: 'Zurückgeschickt',
-  },
-  connection: {
-    reconnecting:
-      'Die Live-Ansicht hat die Verbindung verloren und verbindet neu. Der Lauf geht weiter.',
-    lost: 'Die Live-Ansicht ist getrennt. Der Lauf geht weiter — zum Mitlesen neu laden.',
   },
   block: {
     aria: 'Lauf {title}: {status}',

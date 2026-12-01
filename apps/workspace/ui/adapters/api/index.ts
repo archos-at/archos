@@ -41,28 +41,3 @@ export type {
 
 export { conversationsClient } from './conversations-client'
 export type { ConversationsClient, ConversationSummary } from './conversations-client'
-
-export { createDeepResearchClient, getJobStatus, getJobState, getJobReport, cancelJob } from './deep-research-client'
-export type { JobReportFiling, JobReportResponse } from './deep-research-client'
-export type {
-  DeepResearchJobStatus,
-  DeepResearchEventType,
-  ArtifactType,
-  DeepResearchSSEEvent,
-  StreamStartEvent,
-  JobStatusEvent,
-  WorkflowStartEvent,
-  WorkflowEndEvent,
-  LLMStartEvent,
-  LLMChunkEvent,
-  LLMEndEvent,
-  ToolStartEvent,
-  ToolEndEvent,
-  TodoItem,
-  ArtifactUpdateEvent,
-  DeepResearchEvent,
-  DeepResearchCallbacks,
-  DeepResearchStreamOptions,
-  DeepResearchClient,
-  JobStateResponse,
-} from './deep-research-client'

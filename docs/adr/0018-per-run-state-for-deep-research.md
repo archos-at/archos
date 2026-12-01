@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0202
 ---
 
 # ADR-0018: Per-run construction of deep research run state

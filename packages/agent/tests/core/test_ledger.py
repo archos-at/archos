@@ -3,8 +3,19 @@ from langchain_core.messages import AIMessage
 from agent.citations.entries import SourceEntry
 from agent.core.answer_pipeline import CitedSource
 from agent.core.answer_pipeline import FinalAnswer
-from agent.core.ledger import assemble_result
+from agent.core.ledger import answer_fields
 from agent.core.ledger import read_but_uncited
+from agent.core.ledger import record_answer
+from agent.core.models import ResearchAgentState
+
+
+def assemble_result(_graph, final, *, turn_sources, turn_measurements):
+    fields = answer_fields(
+        final, turn_sources=turn_sources, turn_measurements=turn_measurements, measurement_grounded=False
+    )
+    state = ResearchAgentState(messages=[], **fields)
+    record_answer(final, state, turn_sources=turn_sources)
+    return state
 
 
 def _kb(

@@ -19,13 +19,13 @@ describe('rejection codes', () => {
 
   it('renders a 422 body per group in the reader’s language, never the English server message', () => {
     const details = {
-      deep_research: [{ code: 'not_zdr', message: "model 'vendor/x' has no zero-data-retention endpoint", params: { model: 'vendor/x' } }],
+      follow_ups: [{ code: 'not_zdr', message: "model 'vendor/x' has no zero-data-retention endpoint", params: { model: 'vendor/x' } }],
       bogus: 'a legacy string detail is dropped',
     }
     expect(describeRejections(details, tDe, () => 'Tiefenrecherche')).toEqual([
       'Tiefenrecherche: vendor/x hat keinen Zero-Data-Retention-Endpunkt.',
     ])
-    expect(Object.keys(readRejectionDetails(details))).toEqual(['deep_research'])
+    expect(Object.keys(readRejectionDetails(details))).toEqual(['follow_ups'])
   })
 })
 

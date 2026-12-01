@@ -9,10 +9,6 @@ vi.mock('@/features/layout/store', () => ({
     }),
   },
 }))
-vi.mock('@/adapters/api/deep-research-client', () => ({
-  getJobStatus: vi.fn(),
-  cancelJob: vi.fn().mockResolvedValue(undefined),
-}))
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
 }))

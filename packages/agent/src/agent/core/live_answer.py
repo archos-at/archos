@@ -5,13 +5,11 @@ from collections.abc import Collection
 from dataclasses import replace
 from typing import Any
 
-from pydantic import ValidationError
-
 from agent.citations.registry import SourceRegistry
 from agent.citations.session import get_turn_captures
 from agent.citations.source_identity import agent_authored_document_names
 from agent.citations.trailer_values import drop_ungrounded_trailer_values
-from agent.common.answer_envelope import AnswerMeta
+from agent.common.answer_envelope import MASTHEAD_FIELDS
 from agent.common.envelope_gates import gate_answer_meta
 
 from .answer_check import prose_without_references
@@ -29,11 +27,10 @@ class LiveAnswer:
         self._tool_cards: list[dict[str, Any]] | None = None
 
     def masthead(self, fields: dict[str, Any], prose: str = "") -> dict[str, Any] | None:
-        from agent.common.envelope_schema import MASTHEAD_FIELDS
+        from agent.common.answer_markdown import answer_meta_from_fields
 
-        try:
-            meta = AnswerMeta.model_validate({key: value for key, value in fields.items() if key in MASTHEAD_FIELDS})
-        except ValidationError:
+        meta = answer_meta_from_fields({key: value for key, value in fields.items() if key in MASTHEAD_FIELDS})
+        if meta is None:
             return None
         gated = gate_answer_meta(
             meta,
@@ -81,7 +78,7 @@ class LiveAnswer:
         return _CARD_MARKER_NUMBER_RE.sub(substitute, text)
 
     def card(self, payload: Any) -> dict[str, Any] | None:
-        from agent.cards.envelope import validate_model_card
+        from agent.cards.model_cards import validate_model_card
         from agent.cards.surface_citations import recite_surface
 
         card, _refusal = validate_model_card(payload)

@@ -86,10 +86,11 @@ was run", and the agent may try once more.
 
 ## Tool results as data
 
-A tool whose answer is rows worth computing on keeps that answer whole and names it on the last line of
-its text: `Data for execute: r3 (312 rooms, 41.2 KB). execute(data=["r3"]) reads every row of it
-exactly, as JSON at /workspace/in/ifc_query-r3.json`. The model passes `data: ["r3"]`, and the run
-reads `/workspace/in/ifc_query-r3.json` with `readFile`. The figures go from the tool to the script
+A tool whose answer is rows worth computing on keeps that answer whole in the conversation's scratch and
+names it on the last line of its text: `Full result (312 rooms, 41.2 KB) at
+/large_tool_results/ifc_query-schedule-1a2b3c4d.json: read_file reads it, and execute(data=[...])
+reads every row of it exactly` (`keep_tool_data` in `tool_data.py`). The model passes that path in
+`data`, and the run reads the file under `/workspace/in/` with `readFile`; `read_file` reads it too. The figures go from the tool to the script
 without passing through the model, so a long list costs no tokens and cannot be mistyped, and the
 text result can stay clipped (30 rooms per storey) while the file holds every row.
 
@@ -102,29 +103,28 @@ text result can stay clipped (30 rooms per storey) while the file holds every ro
 A table in a document has no tool of its own: the document goes in through `documents` and the run
 reads it (`unpdf`, `exceljs`, `papaparse`).
 
-The file is `{reference, tool, operation, about, model, provenance, rows, result}`: `provenance` says
+The file is `{path, tool, operation, about, model, provenance, rows, result}`: `provenance` says
 in a sentence what the values are (declared by the model's property sets, measured with a tolerance,
 or as the workspace answered), so a script, and the file it writes, can state it. A measurement in
 it is still not a source: it travels to the answer through `measurement_sources.py` as before.
 
 **Kept for the conversation, not the turn.** Earlier turns' tool messages are in the next turn's
-history, so the model can see `r3` there when the person says „mach daraus das Raumbuch“. A
-`ContextVar` per turn would answer that with "unknown"; so a result is a row of the draft store's
-LangGraph store under `("conversation", <id>, "tool-data")` (`tools/execute/tool_data.py`), beside
-the working directory but not in it: it is not a file the person sees, files or downloads, and it
-does not count against the 25 MB. References count up per conversation (`r1`, `r2`, …) under a
-per-conversation lock, and only the latest 20 are kept; the agent host's drafts route deletes them
-with the conversation. Erasure first writes an `erased` marker into the namespace and keeps it; a
-tool still running then keeps nothing, because a write checks the marker before and after and removes
-what it wrote when the conversation was erased meanwhile, whichever process it runs in. Deep research binds no `execute`, so a tool there keeps nothing and names
-nothing (`current_step_scope() != "chat"`).
+history, so the model can see the path there when the person says „mach daraus das Raumbuch“. A
+result is a file in the conversation's scratch, `/large_tool_results/` (`tools/documents/scratch.py`),
+a row of the draft store's LangGraph store under `("conversation", <id>, "scratch", …)`: beside the
+working directory but not in it, not a file the person sees, files or downloads, and not counted
+against the 25 MB. The agent host's drafts route deletes the scratch with the conversation. Erasure
+first writes an `erased` marker and keeps it; a tool still running then keeps nothing, because a
+write checks the marker before and after and removes what it wrote when the conversation was erased
+meanwhile, whichever process it runs in. A tool outside the chat step keeps nothing and names nothing
+(`current_step_scope() != "chat"`).
 
 **Limits, said out loud.** A result over 8 MB is not kept, and the tool's text says so and asks
 for a narrower query. A run takes at most 10 results; more is refused before anything runs. The
-results count against the run's 50 MB of inputs. An unknown or dropped reference is refused with the
-references the conversation holds and what to do: run the tool again and pass the reference it
-names. The script's report has a `data read:` line; the Herleitung names each input in words under
-„Grundlage:“ (the step's `documents`, with no document id), never the reference or the JSON.
+results count against the run's 50 MB of inputs. A path that names no kept result is refused with
+what to do: pass the path exactly as the tool result printed it (`NO_SCRATCH_RESULT` in `run.py`).
+The script's report has a `data read:` line; the Herleitung names each input in words under
+„Grundlage:“ (the step's `documents`, with no document id), never the path or the JSON.
 
 **Files, not `input`.** The runner's contract has an `input` the default export receives. Files were
 chosen instead: a run already reads its inputs from `/workspace/in/`, the read-only check and the
@@ -151,9 +151,8 @@ call inside the turn's own task, so the call has the turn's envelope, cards, tra
 and a write becomes a proposal like any other. The runner gets no secret and no egress
 ([runner README](../../apps/code-runner/README.md#a-run-that-calls-tools)). A call returns
 `{ text, data }`: the tool's text, and the result `execute(data=[...])` would read when the tool keeps
-one (`tools/execute/code_tools.py`). That result goes to the script only and takes none of the
-conversation's 20 kept references (`held_for_run` in `tool_data.py`): a run of 15 calls once pushed out
-`r1` and `r3`, and the model's next run, which named them, was refused. A reply over the runner's
+one (`tools/execute/code_tools.py` reads it from the path the text names). A kept result is a scratch
+file, not one of a bounded set of references, so a run of many calls pushes nothing out. A reply over the runner's
 16 MiB answer cap drops `data` and keeps the text (`_tool_result` in `runner_client.py`). At most 50 calls per run. The report's `tools called:` line
 counts them, and the `execute.run` step carries `tool_calls`, `tools_called`, `tool_failures` and
 `tool_proposals`.

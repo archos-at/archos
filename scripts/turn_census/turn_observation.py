@@ -76,15 +76,21 @@ def final_answer(log_text: str) -> str:
 
 
 def _entry_envelope(entry: dict) -> dict | None:
-    from agent.common.envelope_parsing import extract_answer_envelope
+    from agent.common.answer_markdown import answer_meta_from_fields
+    from agent.common.answer_markdown import derive_answer_kind
+    from agent.common.answer_markdown_stream import read_answer
 
     found = None
     for item in (entry.get("resp") or {}).get("output", []):
         if item.get("type") != "message":
             continue
-        _, meta = extract_answer_envelope("".join(part.get("text", "") for part in item.get("content", [])))
-        if meta is not None:
-            found = meta.model_dump(mode="json")
+        answer = read_answer("".join(part.get("text", "") for part in item.get("content", [])))
+        meta = answer_meta_from_fields(answer.fields)
+        if meta is None and not answer.cards:
+            continue
+        kind = derive_answer_kind(meta, handed_off=False, proposed=False, retrieved=True)
+        fields = meta.model_dump(mode="json", exclude_none=True) if meta is not None else {}
+        found = {**fields, "kind": kind, "cards": [card for card in answer.cards if card is not None]}
     return found
 
 

@@ -128,6 +128,41 @@ export const stepBodies = (): { bodies: TimedBody[]; answerStart: number } => {
   return { bodies, answerStart: synthesis + 300 }
 }
 
+const toolCall = (at: number, id: string, tool: string, ms: number, extra: Record<string, unknown> = {}): TimedBody[] => [
+  { at, body: { type: 'STEP_STARTED', step: { id, kind: 'tool', tool, ...extra } } },
+  { at: at + ms, body: { type: 'STEP_FINISHED', step: { id, kind: 'tool', tool, status: 'ok', ...extra } } },
+]
+
+const actionStatus = (at: number, action: string): TimedBody => ({
+  at,
+  body: { type: 'STEP_FINISHED', step: { id: `status:action:${action}`, kind: 'status', slot: `action:${action}`, key: `status.action.${action}` } },
+})
+
+const DEEP_RUN = 'sa_deep_research_1'
+
+/** A turn of the deep-agent harness: a search, an offloaded result read back, deep research run inline. */
+export const deepStepBodies = (): { bodies: TimedBody[]; answerStart: number } => {
+  const query = 'OIB-RL 2 zweiter Fluchtweg Außentreppe GK 4'
+  const search = { id: 'tool:call_search', kind: 'tool', tool: 'knowledge_search' }
+  const research = { id: 'tool:call_deep_1', kind: 'tool', tool: 'deep_research' }
+  const bodies: TimedBody[] = [
+    { at: 200, body: { type: 'STEP_FINISHED', step: { id: 'status:retrieval:1', kind: 'retrieval', round: 1, key: 'status.retrieval.withQuery', values: { corpus: 'knowledge', query }, tools: ['knowledge_search'] } } },
+    { at: 500, body: { type: 'STEP_STARTED', step: search } },
+    { at: 1_800, body: { type: 'STEP_FINISHED', step: { id: 'sources:1:knowledge_search:1', kind: 'sources', round: 1, tool: 'knowledge_search', lanes: lanes(1) } } },
+    { at: 1_805, body: { type: 'STEP_FINISHED', step: { ...search, status: 'ok' } } },
+    actionStatus(2_200, 'resultsRead'),
+    ...toolCall(2_250, 'tool:call_results_1', 'read_file', 500, { mount: 'results' }),
+    actionStatus(3_000, 'deepResearch'),
+    { at: 3_050, body: { type: 'STEP_STARTED', step: research } },
+    { at: 3_100, body: { type: 'SUBAGENT_STARTED', subagent_run_id: DEEP_RUN, name: 'deep_researcher', description: 'Wiener Abweichungen zur OIB-RL 2 beim zweiten Fluchtweg', parent_tool_call_id: 'call_deep_1' } },
+    ...toolCall(3_500, 'tool:call_ris_1', 'ris_search_tool', 1_400).map(({ at, body }) => ({ at, body: { ...body, subagent_run_id: DEEP_RUN } })),
+    { at: 6_700, body: { type: 'SUBAGENT_FINISHED', subagent_run_id: DEEP_RUN } },
+    { at: 6_720, body: { type: 'STEP_FINISHED', step: { ...research, status: 'ok' } } },
+    { at: 7_000, body: { type: 'STEP_FINISHED', step: { id: 'status:synthesis', kind: 'status', slot: 'synthesis', key: 'status.synthesis' } } },
+  ]
+  return { bodies, answerStart: 7_300 }
+}
+
 export const v2Turn = (
   turn: RecordedTurn,
   ids: { conversationId: string; turnId: string; messageId: string },

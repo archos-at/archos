@@ -10,7 +10,7 @@ const at = (offsetHours: number): string => new Date(NOW + offsetHours * 3600_00
 
 const run = (overrides: Partial<TaskRunView> & Pick<TaskRunView, 'id' | 'status' | 'createdAt'>): TaskRunView => ({
   taskId: 'j1',
-  kind: 'deep-research',
+  kind: 'compliance_check',
   title: 'Wöchentlicher OIB-Brandschutz-Scan',
   goal: null,
   review: null,

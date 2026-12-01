@@ -376,9 +376,7 @@ def test_job_routes_under_auth_through_the_middleware_chain(db_url, auth_on, mon
 
     assert call("GET", "/v1/jobs/async/job/job-1", OWNER, owner_envelope) == 200
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, project_envelope) == 200
-    assert call("POST", "/v1/jobs/async/job/job-1/write-now", TEAMMATE, project_envelope) == 200
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, conversation_envelope) == 200
-    assert call("POST", "/v1/jobs/async/job/job-1/write-now", TEAMMATE, conversation_envelope) == 404
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, other_project_envelope) == 404
     assert call("GET", "/v1/jobs/async/job/job-1", OWNER, None) == 200
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, None) == 404

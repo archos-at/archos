@@ -2,15 +2,6 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CollaborationEvent } from '@/lib/events/types'
 
-const mockDeepResearchApi = vi.hoisted(() => ({
-  getJobStatus: vi.fn().mockResolvedValue(undefined),
-  cancelJob: vi.fn().mockResolvedValue(undefined),
-}))
-vi.mock('@/adapters/api/deep-research-client', () => ({
-  getJobStatus: mockDeepResearchApi.getJobStatus,
-  cancelJob: mockDeepResearchApi.cancelJob,
-}))
-
 const hub = vi.hoisted(() => ({
   listeners: new Set<(event: CollaborationEvent) => void>(),
   subscribeToEvents: vi.fn(),

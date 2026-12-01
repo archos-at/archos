@@ -45,10 +45,7 @@ export interface Session {
   id: string
   title: string
   date: Date
-  hasActiveDeepResearch?: boolean
   hasCompletedReport?: boolean
-  hasFailedResearch?: boolean
-  hasResearch?: boolean
   contentLocked?: boolean
   temporary?: boolean
   activity?: 'working' | 'waiting' | 'answered' | 'failed' | null

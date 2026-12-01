@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import html
 import logging
 from collections.abc import Mapping
@@ -94,6 +95,10 @@ class SkillRuntime:
 
     def mounted(self) -> CompositeBackend:
         return CompositeBackend(default=self.backend, routes={SKILLS_ROOT: self.backend})
+
+    @functools.cached_property
+    def catalog(self) -> str | None:
+        return self.catalog_block()
 
     def catalog_block(self) -> str | None:
         if not self._sources:
