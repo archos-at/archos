@@ -177,10 +177,10 @@ def test_state_backend_still_reads_through_the_one_hook_the_skills_backend_overr
     from agent.skills.models import Skill
 
     assert callable(getattr(StateBackend, "_read_files", None)), "StateBackend._read_files is gone"
-    backend = SkillsBackend({"office": (Skill(name="x", description="d", body="b"),)})
-    assert [e["path"] for e in backend.ls("/office/").entries or []] == ["/office/x/"]
+    backend = SkillsBackend((Skill(name="x", description="d", body="b"),))
+    assert [e["path"] for e in backend.ls("/").entries or []] == ["/x/"]
     assert backend.glob("**/SKILL.md").matches
-    assert backend.download_files(["/office/x/SKILL.md"])[0].content
+    assert backend.download_files(["/x/SKILL.md"])[0].content
 
 
 def test_skills_middleware_takes_our_template_and_renders_outside_an_agent() -> None:
@@ -194,9 +194,9 @@ def test_skills_middleware_takes_our_template_and_renders_outside_an_agent() -> 
     assert {"backend", "sources", "system_prompt"} <= parameters
     for slot in ("{skills_locations}", "{skills_load_warnings}", "{skills_list}"):
         assert slot in SKILLS_PROMPT
-    block = SkillRuntime.office((Skill(name="x", description="the d", body="b"),)).catalog_block() or ""
+    block = SkillRuntime((Skill(name="x", description="the d", body="b"),)).catalog_block() or ""
     assert "- **x**: the d" in block, "the middleware's catalog line changed shape; the skills tests read it"
-    assert "/skills/office/x/SKILL.md" in block
+    assert "/skills/x/SKILL.md" in block
 
 
 def test_store_backend_still_has_the_helpers_the_draft_backend_calls() -> None:

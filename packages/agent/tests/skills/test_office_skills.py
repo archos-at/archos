@@ -74,9 +74,9 @@ def test_deep_research_is_not_offered_the_office_skills() -> None:
 
 
 def test_the_entry_skill_is_in_the_chat_catalog_and_readable() -> None:
-    runtime = SkillRuntime.office(SkillResolver(agent="researcher").resolve(None))
-    assert f"/skills/office/{ENTRY}/SKILL.md" in (runtime.catalog_block() or "")
-    read = runtime.mounted().read(f"/skills/office/{ENTRY}/SKILL.md", limit=1000)
+    runtime = SkillRuntime(SkillResolver(agent="researcher").resolve(None))
+    assert f"/skills/{ENTRY}/SKILL.md" in (runtime.catalog_block() or "")
+    read = runtime.mounted().read(f"/skills/{ENTRY}/SKILL.md", limit=1000)
     assert "export default async function" in str(read)
 
 

@@ -74,8 +74,8 @@ def test_work_is_what_the_turn_proposed():
 
 def test_the_skills_applied_are_the_skills_whose_method_was_read():
     calls = [
-        {"name": "read_file", "args": {"file_path": "/skills/office/brandschutz/SKILL.md", "limit": 1000}},
-        {"name": "read_file", "args": {"file_path": "/skills/office/brandschutz/SKILL.md"}},
+        {"name": "read_file", "args": {"file_path": "/skills/brandschutz/SKILL.md", "limit": 1000}},
+        {"name": "read_file", "args": {"file_path": "/skills/brandschutz/SKILL.md"}},
         {"name": "read_file", "args": {"file_path": "/drafts/brief.md"}},
         {"name": "knowledge_search", "args": {"query": "SKILL.md"}},
     ]

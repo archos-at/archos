@@ -38,7 +38,7 @@ async def test_the_allowlist_narrows_the_resolved_set_and_a_dropped_name_is_not_
         await _resolve_skill_runtime(_config(skill_allowlist=["forecast-analysis"]))
 
     resolver.return_value.resolve.assert_called_once_with("org-1", project_id="p-1", user_id="u-1")
-    runtime.office.assert_called_once_with((resolved[0],))
+    runtime.assert_called_once_with((resolved[0],))
 
 
 async def test_a_turn_without_skills_has_no_runtime():

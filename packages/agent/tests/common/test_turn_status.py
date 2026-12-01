@@ -197,7 +197,7 @@ class TestRetrieval:
         assert payload.values == {"corpus": "knowledge"}
 
     def test_loading_a_skill_is_not_a_retrieval(self, steps) -> None:
-        read = {"name": "read_file", "args": {"file_path": "/skills/office/x/SKILL.md", "limit": 1000}}
+        read = {"name": "read_file", "args": {"file_path": "/skills/x/SKILL.md", "limit": 1000}}
         retrieval_status.emit_retrieval([read], round_index=0)
         retrieval_status.emit_retrieval([], round_index=1)
         retrieval_status.emit_retrieval(None, round_index=2)

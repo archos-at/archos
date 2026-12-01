@@ -59,8 +59,8 @@ async def test_offloaded_results_and_history_stay_in_their_conversation_and_go_w
 async def test_skills_of_one_turn_are_not_offered_to_another():
     store = InMemoryStore()
     backend = chat_backend(store)
-    runtime = SkillRuntime.office([parse_skill_md(SKILL)])
-    path = "/skills/office/brandschutz/SKILL.md"
+    runtime = SkillRuntime([parse_skill_md(SKILL)])
+    path = "/skills/brandschutz/SKILL.md"
     read = await in_turn(_turn(store, "conv-a", skills=runtime), lambda: backend.aread(path))
     assert read.error is None and "Schritt eins" in str(read.file_data)
     assert (await in_turn(_turn(store, "conv-b"), lambda: backend.aread(path))).error == NO_SKILLS

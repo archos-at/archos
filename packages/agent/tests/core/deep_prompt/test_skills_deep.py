@@ -18,7 +18,7 @@ FIRE = Skill(name="fire-safety", description="Brandschutz.", body="# BS", origin
 def _with_skills(*skills: Skill, conversation: str = "conv-1"):
     context = turn_context(conversation)
     if skills:
-        context.extras[SKILLS_KEY] = SkillRuntime.office(skills)
+        context.extras[SKILLS_KEY] = SkillRuntime(skills)
     return context
 
 
@@ -38,7 +38,7 @@ async def test_the_catalog_rides_the_head_and_only_a_read_activates(stack):
     (request, *_) = await stack.turn(context, "hallo")
     (head,) = _heads(request)
     assert "- **building-class**: Die GK." in head
-    assert "/skills/office/building-class/SKILL.md" in head
+    assert "/skills/building-class/SKILL.md" in head
     assert "Zuerst die Geschosse." not in head
     runtime = context.extras[SKILLS_KEY]
     assert runtime.activated == ()

@@ -301,8 +301,9 @@ The split is enforced on both tiers, and both must agree:
   `resolveSkillsForAgent` and `resolveSkillSnapshot` gate offers on the
   activation; `setCuratedSkillEnabled` 404s anything that is not an offer, so
   the machinery cannot be switched off by hand-crafting a request.
-- Backend — `_is_curated` and `SkillResolver.always_on`
-  (`packages/agent/src/agent/skills/resolver.py`). `resolve()` starts from `always_on`
+- Backend — `_is_curated`, `is_machinery` and `SkillResolver.always_on`
+  (`packages/agent/src/agent/skills/resolver.py`). Machinery is a non-curated builtin FILE
+  or a served row with `delivery: always` (ADR-0206). `resolve()` starts from `always_on`
   rather than every builtin, because the BFF payload can only ADD to that
   baseline: a curated skill left in it would be on for every tenant regardless
   of what any of them decided. An activated one arrives through the org payload
@@ -319,18 +320,31 @@ must not expose an internal instruction to every tenant as something switchable.
 `SkillResolver(agent)` in `packages/agent/src/agent/skills/resolver.py` produces the
 effective skill set for one run:
 
-1. Builtin set is discovered once per resolver instance (never per turn).
-2. Org rows are fetched per organization from the BFF fail-open:
+1. Builtin set is discovered once per resolver instance (never per turn); its
+   non-curated files are the starting machinery.
+2. Served rows are fetched from `GET /api/internal/skills/resolve` fail-open, with or
+   without an organization (ADR-0206). Without one the route answers the published
+   `always` platform skills, so an org-less run gets them too. Each row carries its
+   `SKILL.md` body inline plus `id`, `delivery`, `revision` and a manifest
+   `files: [{path, size, sha256, is_text}]`; only a platform row (`origin: platform`)
+   keeps `delivery` and `files` (`Skill.files`, `SkillFile`), an office, person or
+   project row never does. A row replaces a builtin of its name, so an `always` row
+   overrides the file it was seeded from.
    - Cached in the shared Dragonfly/Redis cache
      (`agent.common.cache`, ADR-0020) keyed
-     `skills:{organization_id}:{project_id}:{user_id}:{agent}` (ADR-0203: the
-     turn's project and person, from the signed request context) for
-     `SKILLS_CACHE_TTL_SECONDS` (default 60s).
-   - Any failure (no `INTERNAL_API_TOKEN`, timeout, non-2xx, malformed
-     payload) degrades to the builtin set — skills are an additive
-     capability and must never take chat down.
+     `skills:{organization_id}:{project_id}:{user_id}:{agent}` (`_` for an absent
+     part; ADR-0203: the turn's project and person, from the signed request context)
+     for `SKILLS_CACHE_TTL_SECONDS` (default 60s).
+   - **Last known good.** Every successful fetch also stores its `always` platform
+     rows, never an office row, under `skills:always:{agent}` for 24 h. Any failure (no
+     `INTERNAL_API_TOKEN`, timeout, non-2xx, malformed payload) degrades to the
+     builtin machinery plus that copy — skills are an additive capability and must
+     never take chat down, and an `always` skill should outlive a BFF outage.
 3. Per-agent filtering (below).
 4. The runtime config's `skills_enabled` / `skill_allowlist` (see Config).
+
+`resolve_served_skills(agent, org)` answers what was served minus machinery, by the
+same rule: no non-curated builtin name, no `always` row.
 
 ### Agent targeting
 
@@ -448,20 +462,30 @@ one measured shortcut (ADR-0063 as amended, ADR-0064).
 
 **One backend.** `SkillRuntime` (`packages/agent/src/agent/skills/runtime.py`) is built
 per run from the skills already resolved for this tenant and agent (see
-Resolution), laid out as sources on one `SkillsBackend`
-(`packages/agent/src/agent/skills/backend.py`): an in-memory, read-only filesystem that
-serves each skill as `/<source>/<name>/SKILL.md`, rendered from the validated
-model (frontmatter, then body), mounted at `/skills/` behind a
-`CompositeBackend`. Nothing is on disk behind it, and every write verb refuses.
-The sources are the gate on who sees what:
+Resolution), on one `SkillsBackend` (`packages/agent/src/agent/skills/backend.py`):
+an in-memory, read-only filesystem mounted at `/skills/` behind a
+`CompositeBackend`, one source for every skill (ADR-0206). Every write verb refuses.
 
-| Agent | Sources it lists | What is in them |
-|---|---|---|
-| The agent | `/skills/office/` | everything `SkillResolver(agent="researcher")` resolved: machinery, the offers the office took up, its own rows, after `skill_allowlist` |
-| Deep research, researcher | `/skills/oib/`, `/skills/bim/` (`deep_research_skills.agents`) | the non-curated builtins of each assigned collection |
-| Deep research, writer | `/skills/synthesis/`, then `/skills/office/` | the assigned collection, then what `resolve_served_skills("deep_researcher", org)` served: offers taken up and the office's rows |
+| Path | What it serves |
+|---|---|
+| `/skills/<name>/SKILL.md` | the validated model rendered back (frontmatter, then body); the catalog lists this path |
+| `/skills/<name>/<path>` | any other file of the skill's folder, fetched on first read |
+| `/skills/office/<name>/…` | the old layout, an alias for one release (`skills/legacy_paths.py`, `drop after release 2026-W51`): checkpointed conversations still name it |
 
-A later source wins a name clash, which is the middleware's own layering.
+- **The folder.** `ls` and `glob` under `/skills/<name>/` list the manifest, without
+  fetching: a platform row's `files`, a builtin's folder on disk (`examples/*.mjs` and the
+  rest), an office row's `SKILL.md` alone. A platform row's files come from
+  `GET /api/internal/skills/files?skill_id=&revision=` (`skills/files.py`), cached under
+  `skillfiles:{skill_id}:{revision}` for 24 h; the revision is a hash of the folder, so the
+  key never goes stale. A fetch that fails (409 when the skill changed after the turn
+  began, 404, unreachable) answers the read with an error naming why and the turn goes
+  on. A binary file reads as one line: its path, its size, and that execute has it at
+  `/workspace/skills/<name>/<path>`.
+- **The mount in execute.** A run receives the folders of the platform skills this turn
+  read or pinned, at `/workspace/skills/<name>/`, and drops whatever it writes there
+  ([`agent-code-execution.md`](../design/agent-code-execution.md#one-run)). The turn's
+  runtime reaches the tool through a `ContextVar` (`skills.runtime.bound_skills`), set by
+  `ToolGuardMiddleware.awrap_tool_call` around every tool call.
 
 - **L1 — the catalog.** One entry per skill (name, description, the path to
   read), rendered by the middleware with our template (`SKILLS_PROMPT`, English,
@@ -474,7 +498,8 @@ A later source wins a name clash, which is the middleware's own layering.
   (`test_turn_note_deep.py`); `SkillRuntime.catalog_block` therefore runs
   the middleware's own `before_agent` (load from the backend) and
   `modify_request` (render) and puts the section in the turn context
-  (`system.j2` `skills_block`). Same text, same loader, both agents. Nothing a
+  (`system.j2` `skills_block`). The one source is labelled `Office`, so the
+  section reads ``**Office Skills**: `/skills/` ``. Nothing a
   person sets takes a row out: `grid-auto-invoke: false` still parses and
   decides nothing.
 - **L2 — the body.** The model reads `SKILL.md` with `read_file`. In deep
@@ -568,9 +593,10 @@ contract and panel as `MentionPicker`) and `components/InvokedSkillChip.tsx`
 
 ## Activation transparency (`skills_activated`)
 
-The runtime records which skills were actually **loaded** — the ones whose
-`SKILL.md` the model read (`SkillsBackend.read`, not the catalog's own
-download), plus a pinned body the envelope named, in order, deduped — and the
+The runtime records which skills were actually **loaded** — the ones any of
+whose files the model read (`SkillsBackend.read`, not the catalog's own
+download; a script or reference counts as much as `SKILL.md`), plus a pinned
+body the envelope named, in order, deduped — and the
 agent lifts that list onto the terminal `system_response_message` as
 `skills_activated`. It is also Langfuse trace metadata (`skills_activated`, with
 `skills_offered` and `skills_pinned` for the turn,

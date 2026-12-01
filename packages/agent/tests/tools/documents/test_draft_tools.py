@@ -162,7 +162,7 @@ class TestTheSkillsRideTheSameReadFile:
         from agent.skills.models import Skill
         from agent.skills.runtime import SkillRuntime
 
-        return SkillRuntime.office((Skill(name="building-class", description="Die GK.", body="# GK\n\nZuerst."),))
+        return SkillRuntime((Skill(name="building-class", description="Die GK.", body="# GK\n\nZuerst."),))
 
     async def _read(self, tools, path: str):
         from types import SimpleNamespace
@@ -173,7 +173,7 @@ class TestTheSkillsRideTheSameReadFile:
     async def test_a_skill_reads_beside_the_drafts_and_activates(self, backend: DraftBackend, skills) -> None:
         tools = draft_tools(backend, skills=skills.backend)
         assert [tool.name for tool in tools] == list(DRAFT_TOOL_NAMES)
-        message = await self._read(tools, "/skills/office/building-class/SKILL.md")
+        message = await self._read(tools, "/skills/building-class/SKILL.md")
         assert message.status != "error", message.content
         assert "Zuerst." in message.content
         assert skills.activated == ("building-class",)
@@ -189,16 +189,14 @@ class TestTheSkillsRideTheSameReadFile:
         monkeypatch.setattr(draft_tools_module, "get_conversation_id_from_context", lambda: None)
         tools = await draft_tools_for_turn(skills=skills.backend)
         assert [tool.name for tool in tools] == ["read_file"]
-        message = await self._read(tools, "/skills/office/building-class/SKILL.md")
+        message = await self._read(tools, "/skills/building-class/SKILL.md")
         assert "Zuerst." in message.content
 
     async def test_a_skill_cannot_be_written(self, backend: DraftBackend, skills) -> None:
         from types import SimpleNamespace
 
         write = next(tool for tool in draft_tools(backend, skills=skills.backend) if tool.name == "write_file")
-        message = await write.coroutine(
-            "/skills/office/evil/SKILL.md", "x", SimpleNamespace(tool_call_id="call-2", state={})
-        )
+        message = await write.coroutine("/skills/evil/SKILL.md", "x", SimpleNamespace(tool_call_id="call-2", state={}))
         text = message if isinstance(message, str) else getattr(message, "content", str(message))
         assert "denied" in str(text).lower() or "read-only" in str(text).lower()
         assert skills.backend.read("/office/evil/SKILL.md").error
@@ -209,8 +207,8 @@ class TestTheSkillsRideTheSameReadFile:
         from agent.tools.documents.tools import _SKILL_PERMISSION
 
         rules = [_SKILL_PERMISSION, *_PERMISSIONS]
-        assert _check_fs_permission(rules, "read", "/skills/office/x/SKILL.md") == "allow"
-        assert _check_fs_permission(rules, "write", "/skills/office/x/SKILL.md") == "deny"
+        assert _check_fs_permission(rules, "read", "/skills/x/SKILL.md") == "allow"
+        assert _check_fs_permission(rules, "write", "/skills/x/SKILL.md") == "deny"
 
 
 class TestTheDraftCard:
