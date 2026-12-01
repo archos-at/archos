@@ -4,82 +4,55 @@ from pathlib import Path
 
 import yaml
 
+from agent.common.data_source_registry import with_declared_tools
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ThroughMounts
+from agent.common.tool_declaration import declared
+from agent.common.tool_declaration import declared_tools
+
 CONFIG = Path(__file__).resolve().parents[4] / "configs" / "config_oib_openrouter.yml"
 
 PASSAGE_TOOLS = {"knowledge_search", "read_passage", "law_lookup", "project_lookup"}
 
-NOT_SOURCES = {
-    "remember": "writes project memory; its confirmation is not evidence",
-    "surface_documents": "shows documents as a card; the documents are read through knowledge_search",
-    "propose_file_change": "proposes an edit for a person to accept",
-    "file_draft": "files a draft from the working directory",
-    "present_draft": "shows a draft from the working directory as a card",
-    "execute": "runs code the answer wrote; its values and files are the answer's own work, never evidence",
-    "create_task": "hands work over; the confirmation is not evidence",
-    "canvas": (
-        "the review canvas (a function group): reads and proposes marks, points; a mark is a person's note, "
-        "never a passage a reader cites"
-    ),
-    "workspace": (
-        "The agent's own MCP server (a function group): finds and runs workspace operations as the asker, a write "
-        "comes back as a proposal; its results are records of the office's own state, not passages a reader cites. "
-        "They ground sentences through their own channel (common/workspace_records, ADR-0125), never the registry"
-    ),
-    "ask_user": "asks the reader a question",
-    "ifc_query": "answers from the building model through cards, not passages",
-    "ifc_measure": "measures in the building model; its numbers arrive through cards",
-    "dxf_measure": "measures a DXF drawing's geometry; its answers are records the answer check reads, not passages",
-    "drawing_measure": (
-        "reads and measures a page of a PDF drawing from the file; its answers are records the answer check "
-        "reads, not passages"
-    ),
-    "look": "shows a page, a region of it or an image of a document already searchable; an image is no passage",
-    "show_in_viewer": "proposes to open a place in the asker's viewer (ADR-0144); its confirmation is not evidence",
-}
+
+def _sources() -> list[dict]:
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    return with_declared_tools(config["functions"]["data_sources"]["sources"])
 
 
-def _config() -> dict:
-    return yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
-
-
-def _source_tools(config: dict) -> set[str]:
-    sources = config["functions"]["data_sources"]["sources"]
-    return {tool for source in sources for tool in source.get("tools") or []}
-
-
-def _chat_tools(config: dict) -> list[str]:
-    return list(config["functions"]["shallow_research_agent"]["tools"])
+def _source_tools() -> set[str]:
+    return {tool for source in _sources() for tool in source.get("tools") or []}
 
 
 def test_every_tool_that_returns_passages_is_a_data_source():
-    missing = PASSAGE_TOOLS - _source_tools(_config())
+    missing = PASSAGE_TOOLS - _source_tools()
 
     assert not missing, (
         f"These tools return citable passages but are no data source, so nothing they find is cited: {missing}"
     )
 
 
-def test_every_chat_tool_is_a_data_source_or_knowingly_not_one():
-    config = _config()
-    sources = _source_tools(config)
-    unclassified = [tool for tool in _chat_tools(config) if tool not in sources and tool not in NOT_SOURCES]
-
-    assert not unclassified, (
-        f"Classify {unclassified}: add each to a source in `data_sources` (its results become citable) "
-        "or to NOT_SOURCES here with the reason it is never evidence."
-    )
+def test_every_chat_tool_says_whether_it_is_evidence_and_why_not():
+    for declaration in declared_tools():
+        evidence = declaration.evidence
+        assert isinstance(evidence, Source | NotASource | ThroughMounts), declaration.name
+        if not isinstance(evidence, Source):
+            assert evidence.reason.strip(), f"{declaration.name}: say why its output is never a cited passage"
 
 
-def test_nothing_is_both():
-    both = _source_tools(_config()) & set(NOT_SOURCES)
+def test_a_tool_that_is_not_a_source_is_in_no_data_source():
+    not_sources = {declaration.name for declaration in declared_tools() if not isinstance(declaration.evidence, Source)}
 
-    assert not both, f"{both} cannot be a data source and declared not one"
+    assert not (_source_tools() & not_sources)
 
 
 def test_every_record_tool_is_a_chat_data_source():
-    from agent.core.retrieval_attempts import RECORD_TOOLS
+    from agent.core.retrieval_attempts import record_tools
 
-    config = _config()
-    stale = RECORD_TOOLS - (_source_tools(config) & set(_chat_tools(config)))
+    stale = {name for name in record_tools() if not ((found := declared(name)) and found.chat)} | (
+        record_tools() - _source_tools()
+    )
 
-    assert not stale, f"{stale} in RECORD_TOOLS is no data-source tool the chat binds"
+    assert record_tools() == {"project_lookup"}
+    assert not stale, f"{stale} in record_tools() is no data-source tool the chat binds"

@@ -9,6 +9,12 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.common.turn_status import record_lane_hit
 from agent.drawings import site_ops
 from agent.drawings import site_reading
@@ -129,6 +135,28 @@ async def run_dxf_measure(arguments: DxfMeasureInput) -> str:
     except BaseException:
         row.finish("error")
         raise
+
+
+declare(
+    ToolDeclaration(
+        name="dxf_measure",
+        nat_type="dxf_measure",
+        chat=True,
+        evidence=NotASource(
+            "measures a DXF drawing's geometry; its answers are records the answer check reads, not passages"
+        ),
+        corpus="documents",
+        status=None,
+        step="measure",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
+        ),
+    )
+)
 
 
 class DxfMeasureConfig(FunctionBaseConfig, name="dxf_measure"): ...

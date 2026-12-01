@@ -14,6 +14,12 @@ from agent.cards.surface_targets import _filename_mentioned_in_query
 from agent.cards.surface_targets import _match_known_filename
 from agent.cards.surface_targets import _target_collections
 from agent.cards.surface_targets import _target_shelves
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -24,6 +30,26 @@ logger = logging.getLogger(__name__)
 _CHUNK_TOP_K = 40
 
 _SHELF_OF_SOURCE: dict[str, str] = {"project": "project", "office": "office_shelf"}
+
+
+declare(
+    ToolDeclaration(
+        name="surface_documents",
+        nat_type="surface_documents",
+        chat=True,
+        evidence=NotASource("shows documents as a card; the documents are read through knowledge_search"),
+        corpus="documents",
+        status=None,
+        step="documents",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.LISTS_NOTHING_RESTRICTED,
+            "packages/agent/tests/cards/test_surface_documents.py::test_a_restricted_folders_collection_is_never_listed",
+        ),
+    )
+)
 
 
 class SurfaceDocumentsConfig(FunctionBaseConfig, name="surface_documents"): ...

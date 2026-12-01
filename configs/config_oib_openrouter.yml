@@ -126,21 +126,14 @@ functions:
         name: "Web Search"
         description: "Search the web for real-time information."
         tools:
-          - web_search_tool
           - advanced_web_search_tool
       - id: knowledge_layer
         name: "Knowledge Base"
         description: "Search uploaded documents and files."
-        tools:
-          - knowledge_search
-          - read_passage
-          - list_files
-          - project_lookup
       - id: ris
         name: "RIS – Österreichisches Recht"
         description: "Search Austrian federal/state law and case law in the official RIS (Rechtsinformationssystem des Bundes) and fetch entire documents on demand."
         tools:
-          - law_lookup
           - ris_search_tool
           - ris_fetch_tool
           - ris_catalog_lookup_tool
@@ -268,11 +261,6 @@ functions:
   execute:
     _type: execute
     runner_url: ${CODE_RUNNER_URL:-}
-    tools:
-      - ifc_query
-      - ifc_measure
-      - present_draft
-      - workspace
     exclude_tools:
       - workspace__report_missing
 
@@ -301,27 +289,6 @@ functions:
     _type: research_agent
     llm: research_llm
     filesystem: knowledge_search
-    tools:
-      - web_search_tool
-      - knowledge_search
-      - list_files
-      - look
-      - show_in_viewer
-      - law_lookup
-      - remember
-      - surface_documents
-      - propose_file_change
-      - file_draft
-      - present_draft
-      - execute
-      - create_task
-      - project_lookup
-      - canvas
-      - workspace
-      - ifc_query
-      - ifc_measure
-      - dxf_measure
-      - drawing_measure
     verbose: true
     max_input_tokens_per_turn: 600000
     max_tool_calls_per_turn: 120

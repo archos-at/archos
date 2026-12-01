@@ -2681,7 +2681,7 @@
             }
           ],
           "default": null,
-          "description": "i18n id (ALL_STATUS_KEYS); absent on technical records.",
+          "description": "i18n id (all_status_keys()); absent on technical records.",
           "title": "Key"
         },
         "kind": {

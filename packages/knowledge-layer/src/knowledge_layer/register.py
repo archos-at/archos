@@ -10,6 +10,12 @@ from pydantic import model_validator
 
 from agent.common.tool_calls import CONCLUSION_ARG
 from agent.common.tool_calls import CONCLUSION_DESCRIPTION
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from knowledge_layer.search import KnowledgeSearch
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -92,6 +98,26 @@ def result_budget(top_k: int, max_per_document: int) -> str:
 
 
 BACKEND = "llamaindex"
+
+
+declare(
+    ToolDeclaration(
+        name="knowledge_search",
+        nat_type="knowledge_retrieval",
+        chat=True,
+        evidence=Source(source="knowledge_layer"),
+        corpus="knowledge",
+        status=None,
+        step="corpus",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "tests/knowledge_layer_tests/test_restricted_reads.py::test_exact_search_reports_every_collection_its_match_table_names",
+        ),
+    )
+)
 
 
 class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):

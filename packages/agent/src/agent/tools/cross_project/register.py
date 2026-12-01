@@ -9,6 +9,13 @@ from pydantic import BeforeValidator
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -84,6 +91,26 @@ _DESCRIPTION = (
     "is available: documents of other projects cannot be opened further. The whole office may read closed "
     "projects; content from RUNNING projects makes the chat shareable only with people who may open those "
     "projects, and shuts project memory, tasks, deep research and filing."
+)
+
+
+declare(
+    ToolDeclaration(
+        name="project_lookup",
+        nat_type="project_lookup",
+        chat=True,
+        evidence=Source(source="knowledge_layer", records=True),
+        corpus="otherProjects",
+        status=None,
+        step="otherProjects",
+        writes_project_state=False,
+        needs=frozenset({Needs.PERSON}),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "packages/agent/tests/tools/cross_project/test_project_lookup.py::test_project_lookup_admits_what_the_bff_handed_out_and_shuts_the_turns_doors",
+        ),
+    )
 )
 
 

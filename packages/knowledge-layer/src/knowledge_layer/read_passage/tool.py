@@ -8,6 +8,12 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import Context
 from nat.plugin_api import FunctionBaseConfig
@@ -138,6 +144,26 @@ _READ_PASSAGE_DESCRIPTION = (
     "in a `knowledge_search` result lists, opens here by its number (`clause=`). An unknown document name is refused, "
     "with up to three labelled guesses from this turn's readable inventory when anything is close.\n"
     "`conclusion=` is optional: one line on what you are looking for; it has no effect on the call."
+)
+
+
+declare(
+    ToolDeclaration(
+        name="read_passage",
+        nat_type="read_passage",
+        chat=False,
+        evidence=Source(source="knowledge_layer"),
+        corpus="knowledge",
+        status=None,
+        step="reading",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "tests/knowledge_layer_tests/test_restricted_reads.py::test_read_passage_reports_a_restricted_passage_and_it_is_admitted",
+        ),
+    )
 )
 
 

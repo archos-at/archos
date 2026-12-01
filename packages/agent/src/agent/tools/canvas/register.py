@@ -3,6 +3,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from agent.common.tool_declaration import Member
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.turn.annotation_reply import note_thread_post
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionGroup
@@ -114,6 +122,45 @@ DESCRIPTIONS = {
         f"{_DOCUMENT}"
     ),
 }
+
+
+declare(
+    ToolDeclaration(
+        name="canvas",
+        nat_type="document_canvas",
+        chat=True,
+        evidence=NotASource(
+            "the review canvas: reads and proposes marks, points; a mark is a person's note, never a passage "
+            "a reader cites"
+        ),
+        corpus=None,
+        status=None,
+        step=None,
+        writes_project_state=False,
+        needs=frozenset({Needs.PERSON}),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "returns Anmerkungen and room presence the BFF admitted for the turn; no page content of a collection",
+        ),
+        members=(
+            Member(name="room", status=None, step="annotations", writes_project_state=False),
+            Member(name="point", status=None, step="annotations", writes_project_state=True),
+            Member(name="highlight", status=None, step="annotations", writes_project_state=True),
+            Member(
+                name="marks", status="status.action.annotationsRead", step="annotations", writes_project_state=False
+            ),
+            Member(
+                name="mark", status="status.action.annotationsPropose", step="annotations", writes_project_state=True
+            ),
+            Member(name="update", status="status.action.annotationsUpdate", step=None, writes_project_state=True),
+            Member(name="delete", status="status.action.annotationsDelete", step=None, writes_project_state=True),
+            Member(
+                name="reply", status="status.action.annotationsReply", step="annotations", writes_project_state=True
+            ),
+        ),
+    )
+)
 
 
 class DocumentCanvasConfig(FunctionGroupBaseConfig, name="document_canvas"): ...

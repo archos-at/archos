@@ -520,7 +520,7 @@ class TestChannels:
         assert [payload.kind for payload in payloads] == ["status", "retrieval", "status", "status"]
         for payload in payloads:
             assert getattr(payload, "channel", "live") == turn_status.CHANNEL_LIVE
-            assert payload.key in status_keys.ALL_STATUS_KEYS
+            assert payload.key in status_keys.all_status_keys()
 
 
 _ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[._,][A-Za-z0-9]+)*$")
@@ -664,11 +664,11 @@ class TestNothingEmittedIsLanguageSpecific:
 
     def test_every_key_emitted_is_one_the_frontend_declares(self, steps) -> None:
         emitted = {payload.key for payload in _every_live_payload(steps)}
-        assert emitted <= set(status_keys.ALL_STATUS_KEYS)
-        assert set(status_keys.ALL_STATUS_KEYS) == emitted
+        assert emitted <= set(status_keys.all_status_keys())
+        assert set(status_keys.all_status_keys()) == emitted
 
     def test_the_two_registries_do_not_overlap(self) -> None:
-        assert not set(status_keys.ALL_STATUS_KEYS) & set(ALL_SKILL_KEYS)
+        assert not set(status_keys.all_status_keys()) & set(ALL_SKILL_KEYS)
 
 
 class TestTheRepairRecordCarriesItsCounts:

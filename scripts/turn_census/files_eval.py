@@ -92,7 +92,10 @@ def configured_tools(config: Path | None = None) -> list[str]:
 
     config = config or ROOT / "configs" / "config_oib_openrouter.yml"
     loaded = yaml.safe_load(config.read_text(encoding="utf-8"))
-    return [str(name) for name in loaded["functions"]["shallow_research_agent"]["tools"]]
+    from agent.common.tool_declaration import chat_tool_refs
+
+    listed = loaded["functions"]["shallow_research_agent"].get("tools")
+    return [str(name) for name in listed or chat_tool_refs()]
 
 
 def recorded_calls(items: list[dict]) -> list[dict[str, Any]]:

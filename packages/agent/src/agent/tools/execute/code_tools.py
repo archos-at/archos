@@ -6,10 +6,13 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
+from functools import cache
 from typing import Any
 
 from pydantic import ValidationError
 
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import declared_tools
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
 
@@ -17,7 +20,13 @@ logger = logging.getLogger(__name__)
 
 NOT_CALLABLE = frozenset({"execute"})
 
-AFTER_THE_RUN = frozenset({"present_draft"})
+
+@cache
+def after_the_run() -> frozenset[str]:
+    return frozenset(
+        declaration.name for declaration in declared_tools() if declaration.scripts is Scripts.AFTER_THE_RUN
+    )
+
 
 DEFERRED_ANSWER = "Done once this run has ended and its files are kept; the run's report says how it went."
 
@@ -81,7 +90,7 @@ class CodeTools:
             return _failed(f"no tool {name} in this run")
         if not isinstance(args, dict):
             return _failed("the arguments must be an object of the tool's fields")
-        if name in AFTER_THE_RUN:
+        if name in after_the_run():
             self.deferred.append((name, dict(args)))
             return {"ok": True, "value": {"text": DEFERRED_ANSWER, "data": None}}
         return await self._invoke(name, tool, args)

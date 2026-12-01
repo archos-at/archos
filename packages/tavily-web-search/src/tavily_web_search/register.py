@@ -8,6 +8,12 @@ from typing import Any
 from pydantic import Field
 from pydantic import SecretStr
 
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -46,6 +52,23 @@ except ImportError:
 
 
 _missing_key_warned = False
+
+
+declare(
+    ToolDeclaration(
+        name="web_search_tool",
+        nat_type="tavily_web_search",
+        chat=True,
+        evidence=Source(source="web_search"),
+        corpus="web",
+        status=None,
+        step="webSearch",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(RestrictedKind.EXTERNAL, "the web"),
+    )
+)
 
 
 class TavilyWebSearchToolConfig(FunctionBaseConfig, name="tavily_web_search"):

@@ -14,6 +14,12 @@ from agent.common.action_outcome import ActionOutcome
 from agent.common.action_outcome import SettledStatus
 from agent.common.action_rows import ActionRow
 from agent.common.passage_fence import fence
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
@@ -257,6 +263,29 @@ async def run_drawing_measure(arguments: DrawingMeasureInput) -> str:
     except BaseException:
         row.finish("error")
         raise
+
+
+declare(
+    ToolDeclaration(
+        name="drawing_measure",
+        nat_type="drawing_measure",
+        chat=True,
+        evidence=NotASource(
+            "reads and measures a page of a PDF drawing from the file; its answers are records the answer "
+            "check reads, not passages"
+        ),
+        corpus="documents",
+        status=None,
+        step="measure",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "packages/agent/tests/tools/drawings/test_drawing_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
+        ),
+    )
+)
 
 
 class DrawingMeasureConfig(FunctionBaseConfig, name="drawing_measure"): ...

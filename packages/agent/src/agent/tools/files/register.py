@@ -3,6 +3,13 @@ from __future__ import annotations
 import logging
 
 from agent import project_context
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.tools.files.cards import propose_file_operation
 from agent.tools.files.resolve import Refusal
 from agent.tools.files.resolve import ResolvedDocument
@@ -207,6 +214,27 @@ _DESCRIPTION = (
 )
 
 _OPERATIONS = ("move", "rename", "create_folder", "assign")
+
+
+declare(
+    ToolDeclaration(
+        name="propose_file_change",
+        nat_type="propose_file_change",
+        chat=True,
+        evidence=NotASource("proposes an edit for a person to accept"),
+        corpus=None,
+        status="status.action.fileProposal",
+        step="fileProposal",
+        writes_project_state=True,
+        needs=frozenset({Needs.PROJECT, Needs.PERSON}),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.LISTS_NOTHING_RESTRICTED,
+            "resolves names only against the turn's inventory rows, which conversation_register loads "
+            "from without_restricted(scope)",
+        ),
+    )
+)
 
 
 class ProposeFileChangeConfig(FunctionBaseConfig, name="propose_file_change"): ...

@@ -7,6 +7,13 @@ from pydantic import Field
 from pydantic import field_validator
 
 from agent.common.agent_tools import load_agent_tools
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
+from agent.common.tool_declaration import script_tool_refs
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionGroupRef
@@ -23,13 +30,36 @@ from .turn_scope import offer_to_code
 RUNNER_URL_ENV = "CODE_RUNNER_URL"
 
 
+declare(
+    ToolDeclaration(
+        name="execute",
+        nat_type="execute",
+        chat=True,
+        evidence=NotASource(
+            "runs code the answer wrote; its values and files are the answer's own work, never evidence"
+        ),
+        corpus=None,
+        status="status.action.codeRun",
+        step=None,
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "packages/agent/tests/tools/execute/test_execute.py::test_a_named_document_reports_its_collection",
+        ),
+    )
+)
+
+
 class ExecuteConfig(FunctionBaseConfig, name="execute"):
     runner_url: str | None = Field(default=None, description="The code runner's base URL; unset reads CODE_RUNNER_URL.")
     tools: list[FunctionRef | FunctionGroupRef] = Field(
-        default_factory=list,
+        default_factory=script_tool_refs,
         description=(
-            "Tools and tool groups a script may call while it runs, by their names in the config. Empty: a run "
-            "calls none. execute itself is never callable: a run holds the conversation's run lock."
+            "Tools and tool groups a script may call while it runs, by their names in the config. Unset: every "
+            "tool whose declaration lets a script call it (`ToolDeclaration.scripts`). execute itself is never "
+            "callable: a run holds the conversation's run lock."
         ),
     )
     exclude_tools: list[str] = Field(
