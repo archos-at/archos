@@ -11,6 +11,7 @@ from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import section_in
 from agent.knowledge.law_lookup.as_of import in_force_on
 from agent.knowledge.law_lookup.as_of import parse_day
+from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.client import SourceRequestError
 from agent.knowledge.law_lookup.source import LawSource
 from agent.knowledge.law_lookup.trace import LookupTrace
@@ -66,6 +67,9 @@ async def collect_candidates(search: Search, question: str, address: Address, tr
     if any(candidate.fetchable for candidate in catalog):
         trace.searched = f"the curated norm catalog for {address.law or question!r}"
         return catalog[:MAX_CANDIDATES]
+    sections = await addressed_versions(search, address, trace, today().isoformat())
+    if sections:
+        return sections
     live = await live_candidates(search, question, address, trace)
     return (catalog + live)[:MAX_CANDIDATES]
 
@@ -214,8 +218,13 @@ async def live_candidates(
 async def dated_candidates(
     search: Search, question: str, address: Address, trace: LookupTrace, as_of: str
 ) -> list[Candidate]:
+    kept = await addressed_versions(search, address, trace, as_of)
+    return kept or await live_candidates(search, question, address, trace, as_of)
+
+
+async def addressed_versions(search: Search, address: Address, trace: LookupTrace, day: str) -> list[Candidate]:
     if not (address.law and address.sections and search.law.lookup.search):
-        return await live_candidates(search, question, address, trace, as_of)
+        return []
     plan = {
         "collection": trace.collection or search.law.lookup.statute(subdivision=bool(address.territory)).id,
         "terms": "",
@@ -224,14 +233,14 @@ async def dated_candidates(
     }
     narrowed = len(address.sections) == 1 and _takes_provision(search.law)
     for provision in (address.number, "") if narrowed else ("",):
-        args = _search_args(search.law, plan, as_of, page_size=VERSIONS_PAGE_SIZE)
+        args = _search_args(search.law, plan, day, page_size=VERSIONS_PAGE_SIZE)
         args.update(provision=provision, provision_kind=address.kind if provision else "")
-        kept = versions_on(await _hits(search, args), as_of, trace, search.law, address)
+        kept = versions_on(await _hits(search, args), day, trace, search.law, address)
         if kept:
             trace.searched = f"the versions of {address.law!r}"
             trace.collection = plan["collection"]
             return kept
-    return await live_candidates(search, question, address, trace, as_of)
+    return []
 
 
 def _takes_provision(law: LawSource) -> bool:

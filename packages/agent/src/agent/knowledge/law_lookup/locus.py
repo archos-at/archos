@@ -55,6 +55,7 @@ class Grammar:
     qualifier: re.Pattern[str]
     subsection_list: re.Pattern[str]
     trailing_reference: re.Pattern[str]
+    promulgation: re.Pattern[str]
     section_line: re.Pattern[str]
     subsection_inline: re.Pattern[str]
     subsection_label: str
@@ -84,6 +85,7 @@ def compile_grammar(locus: Locus) -> Grammar:
             _part(locus.subsection) + rf"\s*{_NUMBER}(?:{qualifier_join}{_NUMBER})*", re.IGNORECASE
         ),
         trailing_reference=_trailing_reference(locus),
+        promulgation=_promulgation(locus),
         section_line=re.compile(
             r"^\s*(?:" + "|".join(rf"(?P<u{i}>{unit_pattern(u)})\s*" for i, u in enumerate(units)) + ")"
             rf"(?P<number>{_NUMBER})\s*(?:\.|$)",
@@ -114,3 +116,12 @@ def _trailing_reference(locus: Locus) -> re.Pattern[str]:
         return re.compile(r"(?!)")
     words = "(?:" + "|".join(_form(w, dot=False) for w in _longest_first(locus.see_also)) + ")"
     return re.compile(rf"(?:[\s,;]+{words}|\s*\(\s*{words}(?:\s*\))?)+$", re.IGNORECASE)
+
+
+def _promulgation(locus: Locus) -> re.Pattern[str]:
+    if not locus.gazettes:
+        return re.compile(r"(?!)")
+    gazette = "(?:" + "|".join(_form(w, dot=False) for w in _longest_first(locus.gazettes)) + ")"
+    amended = "|".join(_word(w) for w in _longest_first(locus.as_amended))
+    lead = rf"(?:[\s,;]+(?:{amended})?|\s+)" if amended else r"[\s,;]+"
+    return re.compile(rf"{lead}\s*{gazette}\s.*$", re.IGNORECASE)

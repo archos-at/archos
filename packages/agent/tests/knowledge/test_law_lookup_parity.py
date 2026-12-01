@@ -28,6 +28,20 @@ DEPARTURES = {
         "https://data.bka.gv.at/ris/api/v2.6/Landesrecht?Applikation=LrKons&DokumenteProSeite=OneHundred"
         "&Seitennummer=1&Titel=Garagengesetz+Wien&Bundesland.SucheInWien=true",
     ],
+    "short-title-off-catalog": [
+        "https://data.bka.gv.at/ris/api/v2.6/Landesrecht?Applikation=LrKons&DokumenteProSeite=OneHundred"
+        "&Seitennummer=1&Titel=BO+Wien&Bundesland.SucheInWien=true"
+        "&Abschnitt.Von=63&Abschnitt.Bis=63&Abschnitt.Typ=Paragraph",
+        "https://data.bka.gv.at/ris/api/v2.6/Landesrecht?Applikation=LrKons&DokumenteProSeite=OneHundred"
+        "&Seitennummer=1&Titel=BO+Wien&Bundesland.SucheInWien=true",
+    ],
+    "live-unplanned": [
+        "https://data.bka.gv.at/ris/api/v2.6/Landesrecht?Applikation=LrKons&DokumenteProSeite=OneHundred"
+        "&Seitennummer=1&Titel=Hundehaltegesetz&Bundesland.SucheInWien=true"
+        "&Abschnitt.Von=5&Abschnitt.Bis=5&Abschnitt.Typ=Paragraph",
+        "https://data.bka.gv.at/ris/api/v2.6/Landesrecht?Applikation=LrKons&DokumenteProSeite=OneHundred"
+        "&Seitennummer=1&Titel=Hundehaltegesetz&Bundesland.SucheInWien=true",
+    ],
 }
 
 

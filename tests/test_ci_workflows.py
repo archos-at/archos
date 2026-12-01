@@ -752,6 +752,21 @@ def test_only_the_pushed_frontend_build_exports_its_source_maps():
     assert "export-sourcemaps" not in pull_request["with"]
 
 
+def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_it():
+    for job in ("image", "image-push"):
+        build = next(s for s in JOBS[job]["steps"] if s.get("uses") == "./.github/actions/build-image")
+        assert build["with"]["next-cache"] == "${{ matrix.name == 'frontend' }}", job
+
+    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
+    steps = action["runs"]["steps"]
+    builds = [s for s in steps if "docker/build-push-action" in s.get("uses", "")]
+    assert {s["with"].get("build-contexts") for s in builds} == {"${{ steps.seed.outputs.context }}"}
+    seed = next(s for s in steps if s.get("id") == "seed")
+    assert "@$digest" in seed["run"]
+    keep = next(s for s in builds if s["with"].get("target") == "next-cache")
+    assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true'"
+
+
 def test_every_ci_job_runs_the_node_version_the_repository_pins():
     pinned = (WORKFLOWS.parents[1] / ".node-version").read_text(encoding="utf-8").strip()
 

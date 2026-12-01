@@ -102,24 +102,32 @@ function applicabilityWords(use: EditionUse): string {
     return applicability.basis.length > 0 ? `; applies to this project by its building's ${facts(applicability.basis)}` : '; applies to this project'
   }
   return applicability.open.length > 0
-    ? `; applies only if the building's ${facts(applicability.open)} put it in scope, not yet known: ask for it, and do not say it binds or does not bind before then`
-    : "; whether its scope covers this project needs a person's check: do not say it binds or does not bind"
+    ? `; applies only if the building's ${facts(applicability.open)} put it in scope, which the project does not state yet`
+    : "; whether its scope covers this project is not settled: it needs a person's check"
 }
 
 function noteWords(notes: UseNotes | undefined): string {
   if (!notes) return ''
   const words: string[] = []
   if (notes.qualifier === 'uncurated') words.push('read from an uncurated official source; nobody on the platform reviewed this route')
-  if (notes.freshness === 'newer_known') words.push('a newer edition is known at its source: say so, and check which one binds')
-  if (notes.freshness === 'superseded') words.push('withdrawn at its source: say so')
+  if (notes.freshness === 'newer_known') words.push('a newer edition is known at its source')
+  if (notes.freshness === 'superseded') words.push('withdrawn at its source')
   if (notes.labels.includes('unchecked_since'))
-    words.push(notes.lastCheckedAt ? `not checked since ${notes.lastCheckedAt}: name that date` : 'never checked against its source by the platform: say so')
+    words.push(notes.lastCheckedAt ? `last checked against its source by the platform on ${notes.lastCheckedAt}` : 'never checked against its source by the platform')
   else if (notes.labels.includes('check_overdue')) words.push("the platform's check of it is overdue")
   return words.map((word) => `; ${word}`).join('')
 }
 
 const inForceWords = (notes: UseNotes | undefined): string =>
   notes?.freshness === 'newer_known' || notes?.freshness === 'superseded' ? 'in force by the records' : 'in force'
+
+export function routeAddressOf(graph: KnowledgeGraph, step: RouteStep): string | null {
+  const work = graph.works.get(step.workId)
+  const names = [nameOf(work?.designation), nameOf(work?.title)].filter((name) => name.length > 0)
+  const provision = nameOf(step.provision)
+  if (!provision) return names[0] ?? null
+  return names.length === 0 || names.some((name) => provision.includes(name)) ? provision : `${names[0]}, ${provision}`
+}
 
 function bindingLine(graph: KnowledgeGraph, use: EditionUse, chain: readonly string[], notes?: UseNotes): string[] {
   const work = graph.works.get(use.workId)
@@ -129,7 +137,9 @@ function bindingLine(graph: KnowledgeGraph, use: EditionUse, chain: readonly str
   const why = !last || last.via === 'territory' ? `${kind}${where ? ` of ${where}` : ''}, ${inForceWords(notes)}` : stepWords(graph, last)
   const day = roleSinceOf(graph, use, use.editionId ? graph.editions.get(use.editionId) : undefined)
   const since = !day ? '' : !last || last.via === 'territory' ? `, this edition since ${day}` : ` since ${day}`
-  const lines = [`- ${workName(graph, use.workId)}, ${editionName(graph, use.editionId)}: ${why}${since}${noteWords(notes)}${applicabilityWords(use)}`]
+  const address = last?.via === 'relation' ? routeAddressOf(graph, last) : null
+  const routeAddress = address ? `; route address „${address}“` : ''
+  const lines = [`- ${workName(graph, use.workId)}, ${editionName(graph, use.editionId)}: ${why}${since}${noteWords(notes)}${applicabilityWords(use)}${routeAddress}`]
   for (const displaced of use.displaced) {
     const target = displaced.anchor ?? 'the whole instrument'
     const by = workName(graph, displaced.byWorkId)
