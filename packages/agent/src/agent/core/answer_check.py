@@ -5,8 +5,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from langchain_core.messages import HumanMessage
-
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.quote_matching import MIN_QUOTE_LEN
@@ -17,12 +15,9 @@ from agent.common import content_to_text
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import JudgeFn
 from agent.common.claim_judge import Passage
-from agent.common.claim_judge import Unavailable
-from agent.common.claim_judge import finding_kind
+from agent.common.message_utils import turn_question
 from agent.common.workspace_records import records_from_messages
-from agent.observability.langfuse_scores import answer_check_scores
-from agent.observability.langfuse_scores import answer_check_unavailable_scores
-from agent.observability.langfuse_scores import emit_scores
+from agent.core.markers import Gate
 
 _REFERENCES_SECTION_RE = re.compile(
     r"\n\s*(?:\*\*(?:References|Sources|Quellen):?\*\*|#{2,3}\s+(?:References|Sources|Quellen))\s*(?:\n|$)",
@@ -61,19 +56,24 @@ class Answered:
     readings: Sequence[str] = ()
 
 
-def turn_check(state: Any, llm: Any) -> TurnCheck:
-    from agent.common.claim_judge import llm_judge
+def turn_check_context(state: Any) -> tuple[str, ...]:
     from agent.common.law_gate import turn_building_law_block
-    from agent.common.model_overrides import AgentGroup
     from agent.knowledge.inventory import in_scope_shelves_from_context
     from agent.knowledge.inventory import render_inventory_block
-    from agent.stages.runner import resolve_group_llm
 
-    resolved = resolve_group_llm(llm, AgentGroup.FOLLOW_UPS, label="answer check")
     documents = [doc.model_dump() for doc in (getattr(state, "available_documents", None) or [])]
     inventory = render_inventory_block(documents, in_scope_shelves=in_scope_shelves_from_context() or None)
     parts = (getattr(state, "project_context", None), inventory, turn_building_law_block())
-    context = tuple(part for part in parts if part)
+    return tuple(part for part in parts if part)
+
+
+def turn_check(state: Any, llm: Any) -> TurnCheck:
+    from agent.common.claim_judge import llm_judge
+    from agent.common.model_overrides import AgentGroup
+    from agent.stages.runner import resolve_group_llm
+
+    resolved = resolve_group_llm(llm, AgentGroup.FOLLOW_UPS, label="answer check")
+    context = turn_check_context(state)
     return TurnCheck(llm_judge(resolved) if resolved is not None else None, context)
 
 
@@ -82,7 +82,7 @@ def quoted_spans(answer_text: str) -> list[str]:
 
 
 def _question(messages: Sequence[Any]) -> str:
-    human = next((msg for msg in reversed(messages) if isinstance(msg, HumanMessage)), None)
+    human = turn_question(messages)
     return content_to_text(human.content) if human is not None else ""
 
 
@@ -120,32 +120,12 @@ def evidence_for(answered: Answered, context: Sequence[str] = (), reason: str | 
     )
 
 
-async def check_answer(
-    answered: Answered, check: TurnCheck | None, self_report: str | None, reason: str | None
-) -> tuple[dict[str, Any] | None, tuple[str, ...]]:
-    from agent.observability.langfuse_trace_attributes import record_trace_metadata
+@dataclass(frozen=True)
+class PendingCheck:
+    evidence: Evidence
+    judge: JudgeFn | None
+    gates: tuple[Gate, ...] = ()
 
-    if self_report is None:
-        return None, ()
-    check = check or TurnCheck()
-    no_judge = Unavailable("no_judge")
-    evidence = evidence_for(answered, check.context, reason)
-    result = await check.judge(evidence) if check.judge is not None else no_judge
-    if isinstance(result, Unavailable):
-        unavailable = result.to_wire()
-        scores = [*answer_check_scores(None), *answer_check_unavailable_scores(unavailable)]
-        record_trace_metadata(answer_check_unavailable=result.cause, answer_check_truncated=result.truncated or None)
-        wire: dict[str, Any] = {"status": "unavailable", "unavailable_reason": unavailable}
-        open_points: tuple[str, ...] = ()
-    else:
-        kinds = [(finding_kind(f), f.statement) for f in result.findings]
-        scores = answer_check_scores(result.level, result.open_points, kinds)
-        wire = {
-            "status": "judged",
-            "level": result.level,
-            "findings": [f.to_wire() for f in result.findings],
-            "sources_checked": result.sources_checked,
-        }
-        open_points = result.open_points
-    emit_scores(scores, writer="piloti")
-    return wire, open_points
+
+def _drew_on_anything(evidence: Evidence) -> bool:
+    return bool(evidence.passages or evidence.records or evidence.measurements or evidence.readings)

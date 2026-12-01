@@ -25,9 +25,7 @@ class _Reporting: ...
 def passes(monkeypatch) -> dict[str, AsyncMock]:
     mocks = {
         "_generate_answer_cards": AsyncMock(return_value=SimpleNamespace(cards=[{"type": "summary"}], failed=False)),
-        "_extract_report_anatomy": AsyncMock(return_value=SimpleNamespace(findings=None, answer_meta=None)),
         "_propose_report_follow_ups": AsyncMock(return_value={"items": [{"question": "q"}]}),
-        "_run_deep_research_reflection": AsyncMock(return_value=None),
     }
     for name, mock in mocks.items():
         monkeypatch.setattr(report_passes, name, mock)
@@ -41,8 +39,6 @@ def _run_passes(agent_cls: type):
         input_text="q",
         report="r",
         organization_id="org",
-        builder=object(),
-        job_id="job-1",
     )
 
 
@@ -53,30 +49,25 @@ class TestReportlessAgentGetsNoReportPasses:
 
     @pytest.mark.asyncio
     async def test_a_reportless_agent_makes_no_model_call(self, passes) -> None:
-        cards_result, anatomy, follow_ups = await _run_passes(_Reportless)
+        cards_result, follow_ups = await _run_passes(_Reportless)
 
         for mock in passes.values():
             mock.assert_not_called()
         assert cards_result.cards is None
         assert cards_result.failed is False
-        assert anatomy.findings is None
-        assert anatomy.answer_meta is None
-        assert anatomy.failed is False
         assert follow_ups is None
 
     @pytest.mark.asyncio
     async def test_an_agent_without_the_declaration_still_gets_every_pass(self, passes) -> None:
-        cards_result, _anatomy, follow_ups = await _run_passes(_Reporting)
+        cards_result, follow_ups = await _run_passes(_Reporting)
 
         for mock in passes.values():
             mock.assert_awaited_once()
         assert cards_result.cards == [{"type": "summary"}]
         assert follow_ups == {"items": [{"question": "q"}]}
-        assert passes["_run_deep_research_reflection"].await_args.kwargs["job_id"] == "job-1"
 
-    @pytest.mark.parametrize("agent_type", ["deep_researcher", "researcher"])
-    def test_the_agents_registered_before_the_intake_keep_their_report(self, agent_type) -> None:
-        agent_cls = AGENT_REGISTRY[agent_type].load()
+    def test_the_agent_registered_before_the_intake_keeps_its_report(self) -> None:
+        agent_cls = AGENT_REGISTRY["researcher"].load()
         assert report_passes._produces_report(agent_cls) is True
 
 
@@ -112,15 +103,10 @@ class TestModelGroup:
         group = await _default_group(SimpleNamespace(type="research_agent", llm="chat_llm"))
         assert group == AgentGroup.RESEARCH
 
-    @pytest.mark.asyncio
-    async def test_any_other_single_llm_agent_keeps_the_deep_research_default(self) -> None:
-        group = await _default_group(SimpleNamespace(type="something_else", llm="chat_llm"))
-        assert group == AgentGroup.DEEP_RESEARCH
-
 
 class TestRunnerWiring:
-    def test_the_budget_cap_guards_deep_research_and_the_intake_only(self) -> None:
-        assert agent_construction._BUDGET_GUARDED_AGENT_TYPES == {"deep_research_agent", "project_intake_agent"}
+    def test_the_budget_cap_guards_the_intake_only(self) -> None:
+        assert agent_construction._BUDGET_GUARDED_AGENT_TYPES == {"project_intake_agent"}
 
     def test_the_intake_has_its_own_profile_label(self) -> None:
         assert agent_construction._JOB_PROFILE_NAMES == {"project_intake_agent": "project_intake_job"}

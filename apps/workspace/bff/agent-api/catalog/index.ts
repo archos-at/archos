@@ -112,7 +112,6 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
   'job-run-list': 'project-task-run-list',
   'task-run-list': 'project-task-run-list',
   'task-review': 'task-run-review',
-  'run-commission': 'task-run-commission',
   'run-get': 'task-run-get',
   'run-cancel': 'task-run-cancel',
   'run-document-add': 'task-run-document-add',

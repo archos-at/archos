@@ -1229,7 +1229,7 @@ schema.
   `Pooler` running PgBouncer in **transaction** mode, and `grid-pg-rw` is the
   primary itself. Every DSN picks one (`via: "pooler" | "direct"`, no default in
   `data/postgres.ts`). Pooled: `NAT_JOB_STORE_DB_URL`, `CHECKPOINT_DB`,
-  `DEEP_CHECKPOINT_DB`, `SUMMARY_DB` and `APP_DATABASE_URL`. Direct:
+  `SUMMARY_DB` and `APP_DATABASE_URL`. Direct:
   `LISTEN_DB_URL` (LISTEN/NOTIFY), `LOCK_DB_URL` (session advisory
   locks), `APP_MIGRATION_DATABASE_URL`, the KEDA scaler DSNs, the init and
   grants Jobs, Langfuse and the SeaweedFS filer. Anything that needs the same

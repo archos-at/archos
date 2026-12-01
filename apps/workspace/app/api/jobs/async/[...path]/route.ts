@@ -1,16 +1,11 @@
 import { NextResponse } from 'next/server'
 import { tenantSlotRoute } from '@/lib/db/tenant-context'
 import { resolveConversationScope } from '@/lib/conversation-context'
-import { FEATURE_FLAGS, requireFeature } from '@/lib/authz/feature-flags'
 import { isAuthzRefusal } from '@/lib/api/errors'
-import { getEffectiveModelOverrides } from '@/lib/model-config/service'
-import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
-import { resolveOrgInstructions } from '@/lib/org-instructions/service'
 import {
   jobScopeOf,
   signJobRequestContext,
   type AuthorizedJobScope,
-  type JobSubmitContext,
 } from '@/lib/jobs/request-envelope'
 import {
   buildAuthHeaders,
@@ -24,9 +19,6 @@ import {
 import { parseQueryContext, resolveRequestContext, type ProxyRequestContext } from '@/lib/proxy/collection-authz'
 import { buildProxyUrl, resolveSessionAndBearer } from '@/lib/proxy/proxy-request'
 import type { UserSession } from '@/lib/auth/types'
-import { fileCommissionedReport } from '@/lib/documents/commissioned-report'
-import { findProjectTenancy } from '@/lib/projects/repository'
-import { isProjectClosed, projectClosedError } from '@/lib/projects/project-status'
 
 async function jobScope(session: UserSession | null, { projectId, conversationId }: ProxyRequestContext) {
   return jobScopeOf(await resolveConversationScope(session, { projectId, conversationId, kind: 'run' }))
@@ -34,46 +26,9 @@ async function jobScope(session: UserSession | null, { projectId, conversationId
 
 async function resolveRequestContextHeaders(
   session: UserSession | null,
-  scope: AuthorizedJobScope,
-  { submit }: { submit: boolean }
+  scope: AuthorizedJobScope
 ): Promise<Record<string, string>> {
-  const submitContext = submit ? await resolveSubmitContext(session, scope.projectId) : {}
-  return signJobRequestContext(session, scope, submitContext)
-}
-
-async function resolveSubmitContext(
-  session: UserSession | null,
-  projectId: string | undefined
-): Promise<JobSubmitContext> {
-  const input: JobSubmitContext = {}
-
-  if (session?.organizationId) {
-    try {
-      const overrides = await getEffectiveModelOverrides(session.organizationId)
-      if (overrides) {
-        input.modelOverrides = overrides
-      }
-    } catch (error) {
-      console.warn('[Deep Research API] Failed to load model overrides:', error)
-    }
-    const orgInstructions = await resolveOrgInstructions(session.organizationId)
-    if (orgInstructions) {
-      input.orgInstructions = orgInstructions
-    }
-  }
-
-  if (projectId) {
-    try {
-      const federalState = await loadProjectFederalState(projectId, session?.organizationId)
-      if (federalState) {
-        input.federalState = federalState
-      }
-    } catch (error) {
-      console.warn('[Deep Research API] Failed to load federal-state fact:', error)
-    }
-  }
-
-  return input
+  return signJobRequestContext(session, scope, {})
 }
 
 const LOG_LABEL = 'Deep Research API'
@@ -83,10 +38,6 @@ const traceRequest = (...args: unknown[]): void => {
   console.debug(`[${LOG_LABEL}]`, ...args)
 }
 const JOBS_BASE_PATH = '/v1/jobs/async'
-
-function reportRunId(path: string[]): string | null {
-  return path.length === 3 && path[0] === 'job' && path[2] === 'report' ? path[1] : null
-}
 
 function logBackendError(method: 'GET' | 'POST' | 'DELETE', status: number, errorText: string): void {
   if (status === 400 && errorText.includes('Job not cancellable')) {
@@ -125,7 +76,7 @@ export const GET = tenantSlotRoute(async function GET(
     traceRequest('WorkOS access token present:', !!authHeaders.Authorization)
 
     const scope = await jobScope(session, parseQueryContext(searchParams))
-    const requestContextHeaders = await resolveRequestContextHeaders(session, scope, { submit: false })
+    const requestContextHeaders = await resolveRequestContextHeaders(session, scope)
 
     const upstreamUrl = buildProxyUrl(JOBS_BASE_PATH, upstreamPath, searchParams, ['token'])
 
@@ -159,14 +110,6 @@ export const GET = tenantSlotRoute(async function GET(
 
     const data = await response.json()
 
-    const runId = reportRunId(path)
-    const filing = runId ? await fileCommissionedReport({ runId, session, body: data }) : null
-
-    if (filing?.outcome === 'filed') return NextResponse.json({ ...data, filed: filing.filed })
-    if (filing?.outcome === 'queued') return NextResponse.json({ ...data, filingQueued: true })
-    if (filing?.outcome === 'failed' || filing?.outcome === 'refused') {
-      return NextResponse.json({ ...data, filingFailed: true })
-    }
     return NextResponse.json(data)
   } catch (error) {
     if (isAuthzRefusal(error)) {
@@ -200,6 +143,10 @@ export const POST = tenantSlotRoute(async function POST(
 
     traceRequest('POST:', backendUrl)
 
+    if (path[0] === 'submit') {
+      return errorEnvelope(404, 'NOT_FOUND', 'Deep research runs can no longer be started')
+    }
+
     if (isRunDocumentsControl(backendUrl)) {
       return errorEnvelope(
         404,
@@ -222,23 +169,8 @@ export const POST = tenantSlotRoute(async function POST(
     const authHeaders = buildAuthHeaders(authHeader)
     traceRequest('POST WorkOS access token present:', !!authHeaders.Authorization)
 
-    if (path[0] === 'submit') {
-      const gated = requireFeature(session ?? { featureFlags: null }, FEATURE_FLAGS.deepResearch)
-      if (gated) return gated
-    }
-
     const scope = await jobScope(session, resolveRequestContext(new URL(req.url).searchParams, parsedBody))
-    const requestContextHeaders = await resolveRequestContextHeaders(session, scope, {
-      submit: path[0] === 'submit',
-    })
-
-    if (path[0] === 'submit' && scope.projectId && isProjectClosed(await findProjectTenancy(scope.projectId))) {
-      const closed = projectClosedError()
-      return NextResponse.json(
-        { error: { code: closed.code, message: closed.message, details: closed.details } },
-        { status: closed.status }
-      )
-    }
+    const requestContextHeaders = await resolveRequestContextHeaders(session, scope)
 
     const response = await fetch(backendUrl, {
       method: 'POST',
@@ -286,7 +218,7 @@ export const DELETE = tenantSlotRoute(async function DELETE(
     traceRequest('DELETE WorkOS access token present:', !!authHeaders.Authorization)
 
     const scope = await jobScope(session, parseQueryContext(searchParams))
-    const requestContextHeaders = await resolveRequestContextHeaders(session, scope, { submit: false })
+    const requestContextHeaders = await resolveRequestContextHeaders(session, scope)
 
     const upstreamUrl = buildProxyUrl(JOBS_BASE_PATH, path, searchParams, ['token'])
 

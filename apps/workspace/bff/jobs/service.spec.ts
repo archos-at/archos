@@ -698,7 +698,7 @@ describe('submitAgentRun', () => {
     title: 'Fluchtwege',
     prompt: 'Fluchtwege prüfen',
     skillSnapshot: null,
-    output: 'deep-research' as const,
+    output: 'chat' as const,
     dataSources: null,
     runId: 'run-7',
     conversationId: 's_conv',

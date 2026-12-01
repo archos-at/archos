@@ -2,7 +2,6 @@ import { useState, type FC } from 'react'
 import { ChevronDown, CircleCheck, CircleHelp, CircleMinus, CircleX } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useCurrentProject } from '@/features/projects/lib/current-project'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { Finding, Findings, FindingStatus } from '@/lib/conversations/message-findings'
@@ -57,7 +56,6 @@ export function droppedFrom(previous: Findings | undefined, current: Findings): 
 const STACKED_CELL =
   '@max-[30rem]/matrix:flex @max-[30rem]/matrix:items-baseline @max-[30rem]/matrix:gap-3 @max-[30rem]/matrix:py-0 @max-[30rem]/matrix:pr-0 @max-[30rem]/matrix:before:w-[30%] @max-[30rem]/matrix:before:shrink-0 @max-[30rem]/matrix:before:text-xs @max-[30rem]/matrix:before:text-muted-foreground @max-[30rem]/matrix:before:content-[attr(data-label)]'
 
-const OPEN_STATUSES: ReadonlySet<FindingStatus> = new Set(['open', 'not_met'])
 
 const RequirementText: FC<{ finding: Finding; change: FindingChange }> = ({ finding, change }) => {
   const t = useTranslations(chatCopy)
@@ -78,19 +76,12 @@ const FindingRow: FC<{
   finding: Finding
   anchorPrefix?: string
   change: FindingChange
-  onCommission?: (finding: Finding) => Promise<boolean>
-}> = ({ finding, anchorPrefix, change, onCommission }) => {
+}> = ({ finding, anchorPrefix, change }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   const Icon = finding.status ? STATUS_ICON[finding.status] : null
   const reference = referenceText(finding, t)
-  const [commissioned, setCommissioned] = useState(false)
   const expandable = Boolean(finding.comment)
-  const clearable =
-    Boolean(onCommission) &&
-    finding.status !== undefined &&
-    OPEN_STATUSES.has(finding.status) &&
-    !commissioned
   return (
     <>
       <tr
@@ -164,24 +155,6 @@ const FindingRow: FC<{
                 {t(`findings.grounding.${finding.grounding}`)}
               </Chip>
             )}
-            {clearable && (
-              <button data-attr="finding-commission"
-                type="button"
-                data-testid="finding-commission"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  void onCommission?.(finding).then((ok) => setCommissioned(ok))
-                }}
-                className="rounded-control text-brand focus-visible:ring-ring/60 underline decoration-dotted underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
-              >
-                {t('findings.clarify')}
-              </button>
-            )}
-            {commissioned && (
-              <Chip size="sm" variant="success" data-testid="finding-commissioned">
-                {t('findings.commissioned')}
-              </Chip>
-            )}
           </span>
         </td>
       </tr>
@@ -200,11 +173,8 @@ export const FindingsMatrix: FC<{
   findings: Findings
   anchorPrefix?: string
   previous?: Findings
-  onCommission?: (finding: Finding) => Promise<boolean>
-}> = ({ findings, anchorPrefix, previous, onCommission }) => {
+}> = ({ findings, anchorPrefix, previous }) => {
   const t = useTranslations(chatCopy)
-  const closedProject = useCurrentProject()?.status === 'closed'
-  const openFindings = findings.items.some((finding) => finding.status !== undefined && OPEN_STATUSES.has(finding.status))
   const counts = findingCounts(findings)
   const dropped = droppedFrom(previous, findings)
   const judged = hasFindingStatuses(findings)
@@ -243,17 +213,11 @@ export const FindingsMatrix: FC<{
                 finding={finding}
                 anchorPrefix={anchorPrefix}
                 change={changeOf(finding, previous)}
-                onCommission={onCommission}
               />
             ))}
           </tbody>
         </table>
       </div>
-      {closedProject && openFindings && (
-        <p className="text-muted-foreground text-xs" data-testid="findings-closed-project">
-          {t('findings.clarifyClosed')}
-        </p>
-      )}
       {dropped.length > 0 && (
         <p className="text-muted-foreground text-xs" data-testid="findings-dropped">
           {t('findings.change.dropped', { count: dropped.length })} {dropped.join(' · ')}

@@ -133,13 +133,13 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
 async def _hand_over_read(result: Any, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
     structured = result.structured
     operation = str(arguments.get("name") or "").strip()
-    if operation not in WORKSPACE_ABOUT or "proposed" in outcome or result.is_error or not structured:
+    if "proposed" in outcome or result.is_error or not structured or not operation:
         return ""
     return await keep_tool_data(
         ToolData(
             tool="workspace",
             operation=operation,
-            about=WORKSPACE_ABOUT[operation],
+            about=WORKSPACE_ABOUT.get(operation, operation),
             content=structured,
             provenance="As the workspace answered the operation for the signed-in person; nothing was computed.",
         )

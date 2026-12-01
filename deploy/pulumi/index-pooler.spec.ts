@@ -30,7 +30,6 @@ const BACKGROUND_WORK_DIRECT = "background-work-pg-rw.background-work.svc.cluste
 const EXPECTED_HOSTS: Record<string, string> = {
   "grid-secrets/NAT_JOB_STORE_DB_URL": POOLER,  // pragma: allowlist secret
   "grid-secrets/CHECKPOINT_DB": POOLER,  // pragma: allowlist secret
-  "grid-secrets/DEEP_CHECKPOINT_DB": POOLER,
   "grid-secrets/SUMMARY_DB": POOLER,
   "grid-secrets/APP_DATABASE_URL": POOLER,
   "grid-secrets/LISTEN_DB_URL": DIRECT,

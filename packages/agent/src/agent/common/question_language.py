@@ -6,9 +6,9 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from langchain_core.messages import BaseMessage
-from langchain_core.messages import HumanMessage
 
 from agent.common.message_utils import content_to_text
+from agent.common.message_utils import is_question
 
 DEFAULT_LANGUAGE = "de"
 
@@ -92,7 +92,7 @@ def detect(text: str) -> QuestionLanguage:
 
 def newest_question(messages: Sequence[BaseMessage]) -> str:
     for message in reversed(messages):
-        if isinstance(message, HumanMessage):
+        if is_question(message):
             return content_to_text(message.content)
     return ""
 

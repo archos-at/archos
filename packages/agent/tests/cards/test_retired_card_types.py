@@ -1,22 +1,15 @@
 from __future__ import annotations
 
 import json
-import re
 from unittest.mock import MagicMock
 
 import pytest
 
-from agent.cards.card_doctrine import render_card_doctrine
-from agent.cards.catalog import model_facing_card_types
-from agent.cards.catalog import render_card_details
-from agent.cards.catalog import render_card_index
-from agent.cards.envelope import REFUSED_RETIRED_TYPE
-from agent.cards.envelope import render_envelope_cards_contract
-from agent.cards.envelope import validate_model_card
+from agent.cards.model_cards import REFUSED_RETIRED_TYPE
+from agent.cards.model_cards import validate_model_card
 from agent.cards.models import AnswerCard
 from agent.cards.models import answer_card_adapter
 from agent.cards.models import validate_cards
-from agent.cards.prompt import build_card_generation_prompt
 from agent.cards.registry import get_or_create_card_registry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
@@ -95,20 +88,6 @@ class TestEveryChannelRefusesIt:
     def test_post_hoc_generation_drops_it(self, card_type):
         assert [card["type"] for card in validate_cards([_payload(card_type), GOOD])] == ["ifc_model_picker"]
 
-    def test_the_dsml_salvage_drops_it(self, card_type):
-        from agent.core.dsml import _salvage_card
-
-        registry = get_or_create_card_registry(f"conv-dsml-retired-{card_type}")
-        registry.clear()
-        token = set_card_registry(registry)
-        try:
-            _salvage_card(json.dumps(_payload(card_type)))
-            assert registry.snapshot() == []
-            _salvage_card(json.dumps(GOOD))
-            assert [card["type"] for card in registry.snapshot()] == ["ifc_model_picker"]
-        finally:
-            reset_card_registry(token)
-
     def test_a_surface_refuses_it_as_a_leaf_and_names_the_markdown(self, card_type):
         surface = {
             "type": "surface",
@@ -127,19 +106,6 @@ class TestEveryChannelRefusesIt:
 
         assert validated is None
         assert refusal is not None and "no longer exists" in refusal.detail
-
-    def test_no_model_facing_surface_offers_it(self, card_type):
-        assert card_type not in model_facing_card_types()
-        assert render_card_details([card_type]) == ""
-        offered = re.compile(rf'(- "{card_type}":|-> {card_type}\b)')
-        for surface in (
-            render_card_index(),
-            render_card_doctrine(),
-            render_card_doctrine(include_ifc_triggers=False, include_craft=False),
-            build_card_generation_prompt(),
-            render_envelope_cards_contract(),
-        ):
-            assert not offered.search(surface)
 
 
 class TestRetiredContentIsKept:
@@ -172,10 +138,3 @@ class TestRetiredContentIsKept:
 def test_the_refusals_teach_no_dialect_block():
     for replacement in RETIRED_CARD_REPLACEMENTS.values():
         assert ":::" not in replacement and ":energy-class" not in replacement
-
-
-def test_markdown_first_names_the_blocks_on_chat_and_plain_gfm_elsewhere():
-    assert ":::check" in render_card_doctrine(chat=True) and "surface" in render_card_doctrine(chat=True)
-    assert ":::" not in render_card_doctrine()
-    assert "(surface)" not in render_card_doctrine()
-    assert ":::check" in render_envelope_cards_contract()

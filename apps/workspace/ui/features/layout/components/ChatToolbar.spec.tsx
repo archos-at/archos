@@ -6,7 +6,6 @@ import { ChatToolbar } from './ChatToolbar'
 import { TOOLBAR_BREATH_PX, TOOLBAR_CLEAR_PADDING } from '../lib/toolbar-clearance'
 import { useShellOverlays } from '@/components/shell/shell-overlays'
 import type { ChatMessage } from '@/features/chat/types'
-import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
 import {
   markConversationMinted,
   markConversationOnServer,
@@ -64,7 +63,6 @@ vi.mock('@/adapters/auth', () => ({
   useAuth: vi.fn(() => ({ isAuthenticated: mockIsAuthenticated })),
 }))
 
-let mockIsDeepResearchStreaming = false
 let mockCurrentSessionId: string | null = 'session-1'
 const mockUpdateConversationTitle = vi.fn()
 
@@ -79,18 +77,7 @@ vi.mock('@/features/chat/store', () => ({
       currentConversation: mockCurrentSessionId
         ? {
             id: mockCurrentSessionId,
-            messages: mockIsDeepResearchStreaming
-              ? [
-                  {
-                    id: 'run-1',
-                    role: 'assistant',
-                    content: '',
-                    messageType: 'agent_response',
-                    timestamp: new Date('2026-01-01T00:00:00Z'),
-                    runLedger: setRunStatus(emptyRunLedger('run-1'), 'running'),
-                  },
-                ]
-              : [],
+            messages: [],
           }
         : null,
       updateConversationTitle: mockUpdateConversationTitle,
@@ -115,45 +102,11 @@ describe('ChatToolbar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockIsAuthenticated = true
-    mockIsDeepResearchStreaming = false
     mockCurrentSessionId = 'session-1'
     mockSharingState = null
   })
 
-  describe('research status', () => {
-    test('a live run is STATUS in the header, and the header offers nothing else', async () => {
-      mockIsDeepResearchStreaming = true
-      mockSharingState = SHARED_STATE
-      const user = userEvent.setup()
-
-      render(<ChatToolbar conversationId="session-1" isCollaborationEnabled />)
-
-      const running = screen.getAllByTestId('research-running')[0]!
-      expect(running).toBeInTheDocument()
-      expect(running.querySelector('button')).toBeNull()
-
-      await openThreadMenu(user)
-      expect(screen.queryByTestId('research-panel-toggle')).not.toBeInTheDocument()
-    })
-
-    test('says nothing about research when nothing is running', () => {
-      mockIsDeepResearchStreaming = false
-      mockSharingState = SHARED_STATE
-
-      render(<ChatToolbar conversationId="session-1" isCollaborationEnabled />)
-
-      expect(screen.queryByTestId('research-running')).not.toBeInTheDocument()
-    })
-
-    test('a run alone puts no menu on the thread', () => {
-      mockIsDeepResearchStreaming = true
-      mockCurrentSessionId = null // …and nothing else to put in the menu either
-
-      render(<ChatToolbar />)
-
-      expect(screen.getByTestId('thread-menu')).toHaveClass('sm:hidden')
-    })
-
+  describe('the thread menu', () => {
     test('a thread with something to disclose keeps the menu on every width', () => {
       render(<ChatToolbar sessionTitle="My Session" />)
 
@@ -176,23 +129,6 @@ describe('ChatToolbar', () => {
       expect(onNewSession).toHaveBeenCalledTimes(1)
     })
 
-  })
-
-  describe('thread row on a phone — a run and a rule together', () => {
-    test('the title hyphenates at syllables, and the spinner stands beside the faces', () => {
-      mockIsDeepResearchStreaming = true
-      mockSharingState = { ...SHARED_STATE, visibility: 'project' }
-
-      render(
-        <ChatToolbar sessionTitle="Brandschutzkonzept" conversationId="session-1" isCollaborationEnabled />
-      )
-
-      expect(screen.getByText('Brandschutzkonzept')).toHaveClass('hyphens-auto', 'break-words')
-      const phone = document.querySelector('[data-status-surface="phone"]')
-      expect(phone?.querySelector('[data-testid="research-running"]')).not.toBeNull()
-      expect(phone?.querySelector('[data-testid="access-chip"]')).toBeNull()
-      expect(document.querySelector('[data-status-surface="desktop"] [data-testid="participant-strip"]')).not.toBeNull()
-    })
   })
 
   describe('phone top', () => {
@@ -390,26 +326,6 @@ describe('ChatToolbar', () => {
       expect(header.className).not.toContain('pointer-events-none')
     })
 
-    test('a running research is on the phone too, at the end of the title row, not behind `hidden sm:flex`', () => {
-      mockIsDeepResearchStreaming = true
-
-      render(<ChatToolbar sessionTitle="Brandschutz" />)
-
-      const phone = document.querySelector('[data-status-surface="phone"]')
-      expect(phone).not.toBeNull()
-      expect(phone).toHaveTextContent('Researching')
-      expect(phone?.className).toContain('sm:hidden')
-      expect(phone?.className).not.toContain('hidden sm:')
-    })
-
-    test('a running research with no title yet still has its status line', () => {
-      mockIsDeepResearchStreaming = true
-
-      render(<ChatToolbar sessionTitle="" />)
-
-      expect(document.querySelector('[data-status-surface="phone"]')).not.toBeNull()
-    })
-
     test('who can read the thread is on the phone too', () => {
       mockSharingState = { ...SHARED_STATE, visibility: 'project' }
 
@@ -590,7 +506,6 @@ describe('ChatToolbar — sharing surfaces', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockIsAuthenticated = true
-    mockIsDeepResearchStreaming = false
     mockCurrentSessionId = 'session-1'
     mockSharingState = null
   })

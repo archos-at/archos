@@ -51,7 +51,7 @@ export interface TaskView {
   name: string
   prompt: string
   skillName: string | null
-  output: 'chat' | 'deep-research'
+  output: 'chat'
   dataSources: string[] | null
   enabled: boolean
   scheduleCron: string | null

@@ -109,4 +109,39 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     fireEvent.click(screen.getByText('a'), { shiftKey: true })
     expect(opened).toHaveBeenCalled()
   })
+
+  it('the first Shift-click after „Auswählen“ still starts from the open file', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={{ active: true, selectedIds: new Set(), onReplace }} openId="b" />)
+    fireEvent.click(screen.getByText('d'), { shiftKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['b', 'c', 'd'])
+  })
+
+  it('a box released outside the pane leaves the next click alone', () => {
+    const onReplace = vi.fn()
+    const opened = vi.fn()
+    render(
+      <div>
+        <div data-testid="outside" />
+        <div onClick={opened}>
+          <Harness selection={idle(onReplace)} />
+        </div>
+      </div>
+    )
+    fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'mouse', button: 0, clientX: 150, clientY: 60 })
+    fireEvent.pointerMove(window, { clientX: 50, clientY: 140 })
+    fireEvent.pointerUp(screen.getByTestId('outside'))
+    fireEvent.click(screen.getByText('a'))
+    expect(opened).toHaveBeenCalledTimes(1)
+  })
+
+  it('a cancelled pointer stream takes the box away and gives text selection back', () => {
+    render(<Harness selection={idle()} />)
+    fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'mouse', button: 0, clientX: 150, clientY: 60 })
+    fireEvent.pointerMove(window, { clientX: 50, clientY: 140 })
+    expect(screen.getByTestId('selection-lasso')).toBeInTheDocument()
+    fireEvent.pointerCancel(window)
+    expect(screen.queryByTestId('selection-lasso')).not.toBeInTheDocument()
+    expect(document.body.style.userSelect).toBe('')
+  })
 })

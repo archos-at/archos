@@ -40,15 +40,15 @@ const CATALOG: OpenRouterModel[] = [
 ]
 
 describe('validateModelForGroup', () => {
-  const deepResearch = getAgentGroup('deep_research')!
+  const researchGroup = getAgentGroup('shallow_research')!
   const followUps = getAgentGroup('follow_ups')!
 
   it('accepts a capable model for deep research', () => {
-    expect(validateModelForGroup(model({}), deepResearch)).toEqual({ ok: true, reasons: [] })
+    expect(validateModelForGroup(model({}), researchGroup)).toEqual({ ok: true, reasons: [] })
   })
 
   it('rejects a model without tool support for tool-calling groups', () => {
-    const result = validateModelForGroup(model({ supportedParameters: ['temperature'] }), deepResearch)
+    const result = validateModelForGroup(model({ supportedParameters: ['temperature'] }), researchGroup)
     expect(result.ok).toBe(false)
     expect(result.reasons).toContainEqual(
       expect.objectContaining({ code: 'missing_parameter', params: { parameter: 'tools' } }),
@@ -56,10 +56,10 @@ describe('validateModelForGroup', () => {
   })
 
   it('rejects a model with too little context', () => {
-    const result = validateModelForGroup(model({ contextLength: 8192 }), deepResearch)
+    const result = validateModelForGroup(model({ contextLength: 8192 }), researchGroup)
     expect(result.ok).toBe(false)
     expect(result.reasons.map((r) => r.code)).toEqual(['context_too_small'])
-    expect(result.reasons[0].params).toEqual({ actual: 8192, required: 131072 })
+    expect(result.reasons[0].params).toEqual({ actual: 8192, required: 65536 })
   })
 
   it('rejects a model that cannot take text input', () => {
@@ -139,7 +139,7 @@ describe('reasoning-off enforcement (follow_ups group runs reasoning_effort:none
 
 describe('searchModelsForGroup', () => {
   it('filters to appropriate models only', () => {
-    const results = searchModelsForGroup(CATALOG, 'deep_research', '')
+    const results = searchModelsForGroup(CATALOG, 'shallow_research', '')
     expect(results.map((m) => m.id)).toEqual(['vendor/full-model', 'x-ai/grok-4.5'])
   })
 
@@ -154,9 +154,9 @@ describe('searchModelsForGroup', () => {
 
 describe('validateOverrides', () => {
   it('accepts a valid overrides object and snapshots catalog metadata', () => {
-    const result = validateOverrides(CATALOG, { deep_research: 'vendor/full-model' })
+    const result = validateOverrides(CATALOG, { shallow_research: 'vendor/full-model' })
     expect(result.ok).toBe(true)
-    expect(result.snapshot.deep_research.id).toBe('vendor/full-model')
+    expect(result.snapshot.shallow_research.id).toBe('vendor/full-model')
   })
 
   it('rejects unknown groups, unknown models, and capability mismatches', () => {
@@ -261,7 +261,7 @@ const index = (...endpoints: Array<Partial<ZdrEndpoint> & { modelId: string }>):
 }
 
 describe('ZDR matching is exact', () => {
-  const deepResearch = getAgentGroup('deep_research')!
+  const researchGroup = getAgentGroup('shallow_research')!
   const zdr = index({ modelId: 'vendor/full-model' }, { modelId: 'qwen/qwen3.8-27b:free' })
 
   it('matches the exact id the listing names', () => {
@@ -287,47 +287,47 @@ describe('ZDR matching is exact', () => {
   it('requires an endpoint that serves the group, not just any endpoint', () => {
     const noTools = index({ modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] })
     expect(hasZdrEndpoint('vendor/full-model', noTools)).toBe(true)
-    expect(hasZdrEndpoint('vendor/full-model', noTools, deepResearch)).toBe(false)
+    expect(hasZdrEndpoint('vendor/full-model', noTools, researchGroup)).toBe(false)
 
     const mixed = index(
       { modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] },
       { modelId: 'vendor/full-model', supportedParameters: ['tools'] },
     )
-    expect(hasZdrEndpoint('vendor/full-model', mixed, deepResearch)).toBe(true)
+    expect(hasZdrEndpoint('vendor/full-model', mixed, researchGroup)).toBe(true)
   })
 
   it('requires the ZDR endpoint itself to carry the group’s minimum context', () => {
     const shortEndpoint = index({ modelId: 'vendor/full-model', contextLength: 32768 })
-    expect(hasZdrEndpoint('vendor/full-model', shortEndpoint, deepResearch)).toBe(false)
+    expect(hasZdrEndpoint('vendor/full-model', shortEndpoint, researchGroup)).toBe(false)
   })
 })
 
 describe('validation under zero data retention', () => {
-  const deepResearch = getAgentGroup('deep_research')!
+  const researchGroup = getAgentGroup('shallow_research')!
 
   it('names a catalog model without a ZDR endpoint as not_zdr, not as missing from the catalog', () => {
     const zdr = index({ modelId: 'vendor/other' })
-    const result = validateOverrides(CATALOG, { deep_research: 'vendor/full-model' }, true, zdr)
+    const result = validateOverrides(CATALOG, { shallow_research: 'vendor/full-model' }, true, zdr)
     expect(result.ok).toBe(false)
-    expect(result.errors.deep_research).toEqual([
+    expect(result.errors.shallow_research).toEqual([
       expect.objectContaining({ code: 'not_zdr', params: { model: 'vendor/full-model' } }),
     ])
   })
 
   it('names a model whose ZDR endpoints cannot serve the group as zdr_endpoint_lacks_capability', () => {
     const zdr = index({ modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] })
-    const result = validateModelForGroup(model({}), deepResearch, true, zdr)
+    const result = validateModelForGroup(model({}), researchGroup, true, zdr)
     expect(result.reasons.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
   })
 
   it('accepts a model with a ZDR endpoint that serves the group', () => {
     const zdr = index({ modelId: 'vendor/full-model' })
-    expect(validateOverrides(CATALOG, { deep_research: 'vendor/full-model' }, true, zdr).ok).toBe(true)
+    expect(validateOverrides(CATALOG, { shallow_research: 'vendor/full-model' }, true, zdr).ok).toBe(true)
   })
 
   it('narrows the picker to models with a serving ZDR endpoint', () => {
     const zdr = index({ modelId: 'x-ai/grok-4.5' })
-    expect(searchModelsForGroup(CATALOG, 'deep_research', '', 30, true, zdr).map((m) => m.id)).toEqual([
+    expect(searchModelsForGroup(CATALOG, 'shallow_research', '', 30, true, zdr).map((m) => m.id)).toEqual([
       'x-ai/grok-4.5',
     ])
   })

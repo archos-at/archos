@@ -45,7 +45,6 @@ export const research = {
     rename: 'Rename',
     delete: 'Delete',
     changedOn: 'Changed {date}',
-    researching: 'Researching',
   },
 
   dataSources: {
@@ -274,7 +273,6 @@ export const research = {
     sessionWaiting: 'Waiting for your answer',
     answerReady: 'Answer ready',
     answerFailed: 'Answer failed',
-    researchFailed: 'Research failed',
     chatSession: 'Chat',
     sessionLabel: 'Chat: {title}',
     sessionLabelWithStatus: 'Chat: {title} — {status}',

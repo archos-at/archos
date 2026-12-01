@@ -18,8 +18,10 @@ from agent.common.status_keys import KEY_ACTION_DRAFT_LIST
 from agent.common.status_keys import KEY_ACTION_DRAFT_READ
 from agent.common.status_keys import KEY_ACTION_DRAFT_WRITE
 from agent.common.status_keys import KEY_ACTION_FILE_PROPOSAL
+from agent.common.status_keys import KEY_ACTION_HISTORY_READ
 from agent.common.status_keys import KEY_ACTION_LOOK
 from agent.common.status_keys import KEY_ACTION_REMEMBER
+from agent.common.status_keys import KEY_ACTION_RESULTS_READ
 from agent.common.status_keys import KEY_ACTION_TASK_CREATED
 from agent.common.status_keys import KEY_ACTION_WORKSPACE_CALL
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
@@ -76,6 +78,9 @@ _ACTION_KEYS = {
 }
 
 
+_AGENT_FILE_READ_KEYS = {"results": KEY_ACTION_RESULTS_READ, "history": KEY_ACTION_HISTORY_READ}
+
+
 def _flag(args: Any, name: str) -> bool:
     return isinstance(args, dict) and str(args.get(name)).strip().lower() == "true"
 
@@ -85,6 +90,12 @@ def action_status_key(base: str, args: Any, name: str = "") -> str | None:
         return KEY_ACTION_WORKSPACE_CALL
     if base == "mark" and _flag(args, "open"):
         return KEY_ACTION_ANNOTATIONS_SET
+    if base in FILESYSTEM_READ_TOOLS:
+        from agent.common.estate_paths import call_mount
+
+        key = _AGENT_FILE_READ_KEYS.get(str(call_mount(base, args)))
+        if key is not None:
+            return key
     return _ACTION_KEYS.get(base)
 
 
@@ -143,10 +154,11 @@ FILESYSTEM_READ_TOOLS = frozenset({"ls", "glob", "grep", READ_FILE_TOOL})
 def call_corpus(base: str, args: Any) -> str | None:
     if base not in FILESYSTEM_READ_TOOLS:
         return _search_corpus(base)
+    from agent.common.estate_paths import AGENT_FILE_MOUNTS
     from agent.common.estate_paths import call_mount
 
     mount = call_mount(base, args)
-    if mount in (None, "drafts", "skills"):
+    if mount is None or mount in AGENT_FILE_MOUNTS:
         return None
     return "knowledge" if mount == "law" else "documents"
 
@@ -262,9 +274,9 @@ def fetch_signature(call: Any) -> str | None:
 
 def _filesystem_signature(base: str, args: dict[str, Any]) -> str | None:
     from agent.common.estate_paths import nfc
-    from agent.common.estate_paths import reaches_drafts_only
+    from agent.common.estate_paths import reaches_agent_files_only
 
-    if reaches_drafts_only(base, args):
+    if reaches_agent_files_only(base, args):
         return None
     if base == READ_FILE_TOOL and not _argument_text(args, "file_path"):
         return None

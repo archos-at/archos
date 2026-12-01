@@ -1,10 +1,9 @@
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { Findings } from '@/lib/conversations/message-findings'
 import { FindingsMatrix } from './FindingsMatrix'
-import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 
 const findings: Findings = {
   v: 1,
@@ -82,28 +81,6 @@ describe('FindingsMatrix', () => {
     const marks = screen.getAllByTestId('finding-change').map((chip) => chip.textContent)
     expect(marks).toEqual([chatCopy.messages.en.findings.change.changed, chatCopy.messages.en.findings.change.new])
     expect(screen.getByTestId('findings-dropped')).toHaveTextContent('Barrierefreiheit')
-  })
-
-  test('in a closed project says, under the matrix, that open findings get no new research (ADR-0090)', () => {
-    render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt', status: 'closed' as const, closedAt: '2026-10-01T00:00:00Z', readsBecauseClosed: false }}>
-        <FindingsMatrix findings={findings} />
-      </CurrentProjectProvider>
-    )
-    expect(screen.getByTestId('findings-closed-project')).toHaveTextContent(chatCopy.messages.en.findings.clarifyClosed)
-    expect(screen.queryByTestId('finding-commission')).not.toBeInTheDocument()
-  })
-
-  test('an open finding offers „Klären" and shows the receipt once the run is commissioned', async () => {
-    const onCommission = vi.fn().mockResolvedValue(true)
-    render(<FindingsMatrix findings={findings} onCommission={onCommission} />)
-    expect(screen.getAllByTestId('finding-commission')).toHaveLength(1)
-    await userEvent.setup().click(screen.getByTestId('finding-commission'))
-    expect(onCommission).toHaveBeenCalledWith(
-      expect.objectContaining({ requirement: 'Zweiter Fluchtweg' })
-    )
-    expect(await screen.findByTestId('finding-commissioned')).toBeInTheDocument()
-    expect(screen.queryByTestId('finding-commission')).not.toBeInTheDocument()
   })
 
   test('an unsourced finding says so beside its status', () => {

@@ -31,8 +31,6 @@ vi.mock('../store', () => ({
   }),
 }))
 
-vi.mock('@/adapters/api', () => ({ cancelJob: vi.fn() }))
-
 vi.mock('./source-preview/source-document-dialog', () => ({
   SourceDocumentDialog: ({ citation }: { citation: { locus?: { page?: number | null } } }) => (
     <div data-testid="source-document-dialog" data-page={citation.locus?.page ?? ''} />

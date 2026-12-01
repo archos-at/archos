@@ -32,7 +32,7 @@ vi.mock('@/lib/model-config/backend-defaults', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/model-config/backend-defaults')>()),
   getWorkflowGroupDefaults: vi
     .fn()
-    .mockResolvedValue({ deep_research: 'deepseek/deepseek-v4-flash' }),
+    .mockResolvedValue({ follow_ups: 'deepseek/deepseek-v4-flash' }),
 }))
 
 const catalog = [
@@ -127,8 +127,8 @@ describe('/api/platform/model-defaults', () => {
       agentGroups: { id: string }[]
       workflowDefaults: Record<string, string>
     }
-    expect(body.agentGroups.map((g) => g.id)).toContain('deep_research')
-    expect(body.workflowDefaults.deep_research).toBe('deepseek/deepseek-v4-flash')
+    expect(body.agentGroups.map((g) => g.id)).toContain('follow_ups')
+    expect(body.workflowDefaults.follow_ups).toBe('deepseek/deepseek-v4-flash')
   })
 
   it('leaves a retired group out of GET, so a save can round-trip what it loaded', async () => {
@@ -141,10 +141,10 @@ describe('/api/platform/model-defaults', () => {
       updatedAt: new Date('2026-07-29T00:00:00Z'),
       modelSnapshot: null,
     })
-    listPlatformModelDefaults.mockResolvedValue([row('deep_research'), row('intent')])
+    listPlatformModelDefaults.mockResolvedValue([row('follow_ups'), row('intent')])
 
     const body = (await (await get()).json()) as { defaults: Record<string, { model: string }> }
-    expect(Object.keys(body.defaults)).toEqual(['deep_research'])
+    expect(Object.keys(body.defaults)).toEqual(['follow_ups'])
 
     const defaults = Object.fromEntries(Object.entries(body.defaults).map(([g, v]) => [g, { model: v.model }]))
     expect((await put({ defaults })).status).toBe(200)
@@ -152,12 +152,12 @@ describe('/api/platform/model-defaults', () => {
 
   it('saves a validated default and audits the fleet-wide change', async () => {
     const response = await put({
-      defaults: { deep_research: { model: 'vendor/capable' } },
+      defaults: { follow_ups: { model: 'vendor/capable' } },
       note: 'model bump',
     })
     expect(response.status).toBe(200)
     expect(savePlatformModelDefaults).toHaveBeenCalledWith(
-      expect.objectContaining({ defaults: { deep_research: 'vendor/capable' }, note: 'model bump' })
+      expect.objectContaining({ defaults: { follow_ups: 'vendor/capable' }, note: 'model bump' })
     )
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'platform.model_defaults.updated' })
@@ -165,14 +165,14 @@ describe('/api/platform/model-defaults', () => {
   })
 
   it('rejects a model that fails the group capability requirements', async () => {
-    const response = await put({ defaults: { deep_research: { model: 'vendor/tiny' } } })
+    const response = await put({ defaults: { follow_ups: { model: 'vendor/tiny' } } })
     expect(response.status).toBe(422)
     expect(savePlatformModelDefaults).not.toHaveBeenCalled()
   })
 
   it('refuses to pin the fleet to an unvalidated id when the catalog is down', async () => {
     fetchModelCatalog.mockRejectedValue(new Error('openrouter unreachable'))
-    const response = await put({ defaults: { deep_research: { model: 'vendor/capable' } } })
+    const response = await put({ defaults: { follow_ups: { model: 'vendor/capable' } } })
     expect(response.status).toBe(503)
     expect(savePlatformModelDefaults).not.toHaveBeenCalled()
   })
@@ -196,10 +196,10 @@ describe('/api/platform/model-defaults', () => {
       supportedParameters: ['tools'],
     })
     try {
-      const response = await put({ defaults: { deep_research: { model: 'vendor/no-zdr' } } })
+      const response = await put({ defaults: { follow_ups: { model: 'vendor/no-zdr' } } })
       expect(response.status).toBe(422)
       const body = (await response.json()) as { details: Record<string, { code: string }[]> }
-      expect(body.details.deep_research.map((r) => r.code)).toEqual(['not_zdr'])
+      expect(body.details.follow_ups.map((r) => r.code)).toEqual(['not_zdr'])
       expect(savePlatformModelDefaults).not.toHaveBeenCalled()
     } finally {
       catalog.pop()
@@ -208,7 +208,7 @@ describe('/api/platform/model-defaults', () => {
 
   it('refuses the save when the ZDR list cannot be read (503, fail closed)', async () => {
     fetchZdrEndpoints.mockRejectedValue(new ZdrListUnavailableError('zdr listing down'))
-    const response = await put({ defaults: { deep_research: { model: 'vendor/capable' } } })
+    const response = await put({ defaults: { follow_ups: { model: 'vendor/capable' } } })
     expect(response.status).toBe(503)
     const body = (await response.json()) as { details?: { reason?: string } }
     expect(body.details?.reason).toBe('zdr_list_unavailable')
@@ -216,10 +216,10 @@ describe('/api/platform/model-defaults', () => {
   })
 
   it('stores the catalog snapshot as validated, with no constant ZDR flag nobody reads', async () => {
-    await put({ defaults: { deep_research: { model: 'vendor/capable' } } })
+    await put({ defaults: { follow_ups: { model: 'vendor/capable' } } })
     const input = savePlatformModelDefaults.mock.calls[0][0] as { modelSnapshot: Record<string, object> }
-    expect(input.modelSnapshot.deep_research).toMatchObject({ id: 'vendor/capable' })
-    expect(input.modelSnapshot.deep_research).not.toHaveProperty('_zdr')
+    expect(input.modelSnapshot.follow_ups).toMatchObject({ id: 'vendor/capable' })
+    expect(input.modelSnapshot.follow_ups).not.toHaveProperty('_zdr')
   })
 
   it('the picker lists only models with a ZDR endpoint serving the group', async () => {
@@ -234,7 +234,7 @@ describe('/api/platform/model-defaults', () => {
       supportedParameters: ['tools'],
     })
     try {
-      const res = await search(new Request('http://localhost/api/platform/model-defaults/models?group=deep_research&q='))
+      const res = await search(new Request('http://localhost/api/platform/model-defaults/models?group=follow_ups&q='))
       const body = (await res.json()) as { models: { id: string }[] }
       expect(body.models.map((m) => m.id)).toEqual(['vendor/capable'])
     } finally {
@@ -245,7 +245,7 @@ describe('/api/platform/model-defaults', () => {
   it('the picker answers 503 zdr_list_unavailable rather than the unfiltered catalog', async () => {
     const { GET: search } = await import('./models/route')
     fetchZdrEndpoints.mockRejectedValue(new ZdrListUnavailableError('down'))
-    const res = await search(new Request('http://localhost/api/platform/model-defaults/models?group=deep_research&q='))
+    const res = await search(new Request('http://localhost/api/platform/model-defaults/models?group=follow_ups&q='))
     expect(res.status).toBe(503)
     expect(((await res.json()) as { details?: { reason?: string } }).details?.reason).toBe('zdr_list_unavailable')
   })
@@ -253,7 +253,7 @@ describe('/api/platform/model-defaults', () => {
   it('GET checks a saved default against the LIVE ZDR list, not its save-time snapshot', async () => {
     listPlatformModelDefaults.mockResolvedValue([
       {
-        agentGroup: 'deep_research',
+        agentGroup: 'follow_ups',
         model: 'vendor/capable',
         note: null,
         updatedBy: session.userId,
@@ -267,14 +267,14 @@ describe('/api/platform/model-defaults', () => {
       defaults: Record<string, { zdrSafe: boolean | null }>
       workflowDefaultsZdrSafe: Record<string, boolean | null>
     }
-    expect(body.defaults.deep_research.zdrSafe).toBe(false)
-    expect(body.workflowDefaultsZdrSafe.deep_research).toBe(false)
+    expect(body.defaults.follow_ups.zdrSafe).toBe(false)
+    expect(body.workflowDefaultsZdrSafe.follow_ups).toBe(false)
   })
 
   it('GET reports ZDR status as unknown (null), never safe, when the list cannot be read', async () => {
     listPlatformModelDefaults.mockResolvedValue([
       {
-        agentGroup: 'deep_research',
+        agentGroup: 'follow_ups',
         model: 'vendor/capable',
         note: null,
         updatedBy: session.userId,
@@ -285,7 +285,7 @@ describe('/api/platform/model-defaults', () => {
     ])
     fetchZdrEndpoints.mockRejectedValue(new ZdrListUnavailableError('down'))
     const body = (await (await get()).json()) as { defaults: Record<string, { zdrSafe: boolean | null }> }
-    expect(body.defaults.deep_research.zdrSafe).toBeNull()
+    expect(body.defaults.follow_ups.zdrSafe).toBeNull()
   })
 
   it('rejects an unknown agent group', async () => {

@@ -6,9 +6,6 @@ import { useThreadPhase } from '../../hooks/use-thread-phase'
 
 import type { ChatMessage } from '@/features/chat/types'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
-import type { Finding } from '@/lib/conversations/message-findings'
-import { useCommissionRun } from '@/features/runs/hooks/use-commission-run'
-import { continuationBrief, findingBrief } from '@/features/runs/lib/carry-forward'
 import { useMessageAnchor } from '@/features/collaboration/hooks/use-message-anchor'
 import { useSharedThread } from '@/features/collaboration/hooks/use-shared-thread'
 import { useSpectatedTurn } from '@/features/collaboration/hooks/use-spectated-turn'
@@ -168,24 +165,6 @@ export function useChatAreaController({
   )
 
   const messages = currentConversation?.messages
-  const commissionRun = useCommissionRun(activeProjectId ?? null, currentConversation?.id ?? null)
-  const commissionFromFinding = useCallback(
-    async (finding: Finding): Promise<boolean> => {
-      if (!commissionRun) return false
-      const brief = findingBrief(finding)
-      return commissionRun.commission(brief.question, brief.context)
-    },
-    [commissionRun]
-  )
-  const continueRun = useCallback(
-    async (message: ChatMessage): Promise<void> => {
-      if (!commissionRun) return
-      const brief = continuationBrief(message)
-      await commissionRun.commission(brief.question, brief.context, brief.documents)
-    },
-    [commissionRun]
-  )
-
   const displayableMessages = useMemo(
     () => (messages ?? []).filter(isDisplayableMessage),
     [messages]
@@ -432,9 +411,6 @@ export function useChatAreaController({
     readerActed,
     rowVariants,
     messages,
-    commissionRun,
-    commissionFromFinding,
-    continueRun,
     displayableMessages,
     isEmpty,
     showSkeleton,

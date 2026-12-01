@@ -32,7 +32,6 @@ def test_the_consultants_steps_hide_these_from_the_chat_agent_behind_its_own_too
         "organization-memory-create": "native:remember",
         "bim-model-query": "native:ifc_query",
         "task-create": "native:create_task",
-        "task-run-commission": "native:create_task",
         "annotation-create": "native:canvas__mark",
         "annotation-update": "native:canvas__update",
         "annotation-delete": "native:canvas__delete",

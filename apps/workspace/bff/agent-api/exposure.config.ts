@@ -306,7 +306,6 @@ export const EXPOSURE = {
   'task-get': OFFERED,
   'task-list': OFFERED,
   'task-run-cancel': OFFERED,
-  'task-run-commission': { external: true, agent: 'native:create_task', reason: TASK },
   'task-run-document-add': OFFERED,
   'task-run-get': OFFERED,
   'task-run-review': OFFERED,

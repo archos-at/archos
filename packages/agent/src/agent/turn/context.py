@@ -47,7 +47,6 @@ class TurnContext:
     platform_lessons: str | None
     org_instructions: str | None
     stage_facts: TurnFacts
-    deep_research_allowed: bool = True
     reference_projects: str | None = None
     workspace: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
@@ -126,7 +125,6 @@ def settle_restriction(context: TurnContext, request: RequestContext) -> TurnCon
         context,
         restricted_scope=drawable,
         recorded_restricted=recorded,
-        deep_research_allowed=False,
         tasks_allowed=False,
     )
 
@@ -173,11 +171,9 @@ async def _context_blocks(request: RequestContext, query_text: str) -> ContextBl
 def _flags_without_organization() -> TurnFlags:
     decision = current_turn_decision()
     if decision is not None:
-        return TurnFlags(
-            enabled_stages=frozenset(), deep_research_allowed=decision.deep_research, tasks_allowed=decision.tasks
-        )
+        return TurnFlags(enabled_stages=frozenset(), tasks_allowed=decision.tasks)
     if decision_missing():
-        return TurnFlags(enabled_stages=frozenset(), deep_research_allowed=False, tasks_allowed=False)
+        return TurnFlags(enabled_stages=frozenset(), tasks_allowed=False)
     return TurnFlags(enabled_stages=frozenset())
 
 
@@ -193,14 +189,12 @@ async def _turn_flags(request: RequestContext, resolve_stages: bool) -> TurnFlag
     if decision is not None:
         flags = replace(
             flags,
-            deep_research_allowed=flags.deep_research_allowed and decision.deep_research,
             tasks_allowed=flags.tasks_allowed and decision.tasks,
         )
     if resolve_stages:
         return flags
     return TurnFlags(
         enabled_stages=frozenset(),
-        deep_research_allowed=flags.deep_research_allowed,
         tasks_allowed=flags.tasks_allowed,
         licensed_text_allowed=flags.licensed_text_allowed,
     )
@@ -272,7 +266,6 @@ async def _load_turn_context(
         phase_facts=blocks.timing,
         personal_memory=blocks.personal_memory,
         temporary=blocks.temporary,
-        deep_research_allowed=turn_flags.deep_research_allowed,
         tasks_allowed=turn_flags.tasks_allowed,
         licensed_text_allowed=turn_flags.licensed_text_allowed,
         stage_facts=TurnFacts(

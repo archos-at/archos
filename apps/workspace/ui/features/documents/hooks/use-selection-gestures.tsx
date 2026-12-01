@@ -89,7 +89,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       event.stopPropagation()
       const base = selection.active ? selection.selectedIds : new Set<string>()
       if (event.shiftKey) {
-        const from = anchor.current ?? (selection.active ? null : openId)
+        const from = anchor.current ?? openId
         const ordered = itemsIn(root).map((item) => item.dataset.fileId ?? '')
         selection.onReplace(union(base, from ? rangeBetween(ordered, from, id) : [id]))
       } else {
@@ -162,14 +162,15 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       const stop = () => {
         window.removeEventListener('pointermove', move)
         window.removeEventListener('pointerup', up)
+        window.removeEventListener('pointercancel', stop)
         if (frame) cancelAnimationFrame(frame)
         document.body.style.userSelect = ''
         setBox(null)
         stopDrag.current = null
       }
 
-      const up = () => {
-        if (dragging) swallowClick.current = true
+      const up = (upEvent: globalThis.PointerEvent) => {
+        if (dragging && upEvent.target instanceof Node && root.contains(upEvent.target)) swallowClick.current = true
         stop()
       }
 
@@ -177,6 +178,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       stopDrag.current = stop
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', up)
+      window.addEventListener('pointercancel', stop)
     },
     [selection]
   )

@@ -32,11 +32,11 @@ def _basename(tool_name: str) -> str:
 
 
 def source_id_for_call(tool_name: str, args: Any = None) -> str | None:
-    from agent.common.estate_paths import reaches_drafts_only
+    from agent.common.estate_paths import reaches_agent_files_only
 
     base = _basename(tool_name)
     if base in FILESYSTEM_READ_TOOLS:
-        if reaches_drafts_only(base, args):
+        if reaches_agent_files_only(base, args):
             return None
         return get_source_id_for_tool(ESTATE_SOURCE_TOOL)
     return get_source_id_for_tool(tool_name)

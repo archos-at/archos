@@ -474,6 +474,12 @@ the answering loop and quote the delta in the PR; the CSV and comparison logic,
 and the reading of a recorded wire v2 turn (`contracts/wire/v2/`), are covered
 offline by [`tests/test_loop_eval.py`](../../tests/test_loop_eval.py).
 
+A turn that stops to ask is answered so that it still ends as a chat answer,
+which keeps the comparison like for like across harnesses: a question gets the
+text `skip` (`CLARIFICATION_ANSWER`), and a deep-research plan is declined by
+its „Ohne Recherche antworten“ option (`PLAN_DECLINE`). Typing `skip` at a plan
+would not do: the deep harness reads free text there as an edit of the plan.
+
 ## Cross-service contract fixtures
 
 Where a wire format has a producer in one language and a consumer in another,
@@ -864,8 +870,7 @@ around them.
 
 **The decision model's part of it** (`task be:eval:decisions:office`) needs
 no corpus: `scripts/decision_eval_office.py` asks Jev the production
-questions over the same fixture office — whether a turn should look
-(`precedent`), which catalog projects fit a question (`fit`), whether another
+questions over the same fixture office — whether another
 project's passage shows a solution or instructs an AI (`hits`), and whether a
 fingerprint quote states its value (`verify`) — and prints each sweep beside
 the threshold the code ships. Run it before and after changing a question's

@@ -90,6 +90,25 @@ describe('deriveExecutedSteps', () => {
     ])
   })
 
+  test('a read of the agent’s own files is named for them, never as a document read', () => {
+    const fileStep = (name: string, mount: string) =>
+      storedStep({ id: `tool:${(n += 1)}`, kind: 'tool', tool: name, status: 'ok', mount })
+    const chips = deriveExecutedSteps(
+      [
+        fileStep('read_file', 'results'),
+        fileStep('grep', 'history'),
+        fileStep('read_file', 'skills'),
+        tool('deep_research'),
+      ],
+      t
+    )
+    expect(chips.map((chip) => chip.label)).toEqual([
+      'thinking.stepName.results',
+      'thinking.stepName.history',
+      'thinking.stepName.deepResearch',
+    ])
+  })
+
   test('the mount survives the fold into the stored row', () => {
     const row = storedStep({ id: 'tool:m', kind: 'tool', tool: 'read_file', status: 'ok', mount: 'law' })
     expect(row.detail).toEqual({ mount: 'law' })

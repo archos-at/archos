@@ -151,3 +151,31 @@ outstanding; it is the gate for keeping both defaults.
 | 2. Know what bounds the carry | split the carry by the gap since the previous turn (the endpoint's in-memory cache lasts minutes) | next |
 | 3. Sticky routing for chat | ZDR chat calls carry the EU-first `provider.order`, which turns OpenRouter's sticky routing off; page reads moved to `provider.only` for that reason. Chat needs the non-EU fallback, so it needs another route to the same shard. Decide it on evidence first: the ledger keeps each call's `generation_id`, and OpenRouter's `GET /api/v1/generation?id=` names the endpoint that served it, so sampling the low-carry follow-ups of slice 2 shows whether they left the endpoint that holds the cache | open |
 | 4. Retention that outlives a reading pause | where the endpoint offers it (OpenAI's 12 h retention writes at 2.5x), measured on slice 2's split | open |
+
+## Successor note: the deep chat agent (2026-12-01)
+
+On the deep agent (`docs/design/chat-on-deep-agents.md`, slice S5) the request is append-only across
+turns, which reverses two parts of this decision for that harness only; the legacy harness keeps them.
+
+* **The turn note is stored with its question.** "Store each turn's note with its question" was
+  rejected above because the legacy history window carried the stored notes as extra history that
+  every round re-read. The deep agent has no such window (history is append-only, summarized only
+  at the budget), so the reason no longer holds, and a request-only note placed before the newest
+  question would make turn N+1's common prefix end at the system message. `prepare_turn`
+  (`core/deep/middleware/prompt.py`) sends `[head or updates, note, question]` as stored messages.
+* **The head is frozen per conversation.** What the office, the project and the person set (the
+  skills catalog, `/memory/office.md`, `project.md`, `me.md`) is one stored, cache-marked
+  `<conversation_context>` message on the first turn. A later change (a memory write, an upload, a
+  new skill) is an appended `<context_update>` carrying only the changed parts, never a rewrite of
+  the head (`core/deep/memory.head_messages`). The question-ranked memory digest stays in the note,
+  for the reason found by the review above.
+* **Personal memory is stored in the checkpoint.** Because the head is a stored message, `me.md`
+  lands in the conversation's checkpoint. That is accepted: personal memory is loaded only in a
+  solo conversation, which only its owner reads, and the checkpoint is erased with the
+  conversation.
+* **Breakpoints:** the static system block and the head, plus the tail the caching branch adds;
+  `prepare_request` refuses more than four (`prompt_caching.check_breakpoint_budget`).
+
+Confirmation: `tests/core/deep_prompt/test_cross_turn_prefix_deep.py` holds that turn N+1's first
+request starts with turn N's last request byte for byte across a memory write and an upload, that
+the cache key holds, and that a follow-up sends no more new characters than the legacy layout.

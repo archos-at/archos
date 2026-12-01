@@ -191,7 +191,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       ]
     },
     "latent": [
-      "Modal Labs (USA) — Isolierte Code-Ausführung bei Tiefenrecherchen; Code und Daten, die der Recherche-Agent ausführt.",
       "Serper (Google-Suche) (USA) — aus Ihren Fragen abgeleitete Suchanfragen; derzeit mit keinem Codepfad verbunden.",
       "Jina AI (Deutschland) — Dokumentauszüge zur Neusortierung von Suchtreffern; derzeit mit keinem Codepfad verbunden.",
       "Weights & Biases (USA) — Evaluierungsläufe; derzeit mit keinem Codepfad verbunden.",
@@ -393,7 +392,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       ]
     },
     "latent": [
-      "Modal Labs (USA) — sandboxed code execution during deep research; code and data the research agent chooses to execute.",
       "Serper (Google search) (USA) — search queries derived from your questions; not wired to any code path today.",
       "Jina AI (Germany) — document excerpts for re-ranking search hits; not wired to any code path today.",
       "Weights & Biases (USA) — evaluation runs; not wired to any code path today.",

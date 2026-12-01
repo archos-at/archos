@@ -223,9 +223,10 @@ const ResolvedCitationPeek: FC<{
   const downloadTarget = target.kind === 'download' ? target : null
   const { isDownloading, download } = useCitationDownload(downloadTarget)
   const openable = target.kind === 'document' || target.kind === 'ris'
+  const webUrl = target.kind === 'url' ? target.url : url
   useEffect(() => {
     if (!openFromMarker) return
-    openFromMarker.current = openable ? onOpen : url ? () => window.open(url, '_blank', 'noopener,noreferrer') : null
+    openFromMarker.current = openable ? onOpen : webUrl ? () => window.open(webUrl, '_blank', 'noopener,noreferrer') : null
     return () => {
       openFromMarker.current = null
     }
