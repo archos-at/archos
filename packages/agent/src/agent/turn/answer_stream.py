@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
+from collections.abc import Callable
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -15,6 +17,7 @@ from langchain_core.callbacks.manager import AsyncCallbackManager
 from langchain_core.runnables.config import ensure_config
 
 from agent.common import turn_status
+from agent.common.answer_markdown_stream import MarkdownAnswerStream
 from agent.common.answer_prose_stream import AnswerProseStream
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import AnswerSnapshot
@@ -242,3 +245,170 @@ def streaming_call(
         manager = inherited.copy()
     manager.add_handler(_ProseTokenHandler(prose, live), inherit=True)
     return llm.bind(stream=True), {**config, "callbacks": manager}
+
+
+MODEL_NODE = "model"
+_HANDED_MARKER_RE = re.compile(r"\[\[card:(\d+)\]\]")
+
+LiveForCall = Callable[[frozenset[int]], Live | None]
+
+
+class MessagesAnswerRelay:
+    def __init__(self, message_id: str, live: LiveForCall | None = None, *, node: str = MODEL_NODE) -> None:
+        self._message_id = message_id
+        self._live_for_call = live
+        self._node = node
+        self._handed: set[int] = set()
+        self._seen: set[str] = set()
+        self._closed = False
+        self._call: str | None = None
+        self._finished = False  # the current call ended without asking for tools: the answer, unless a call follows
+        self._begin(None)
+
+    @classmethod
+    def for_turn(cls, live: LiveForCall | None = None) -> MessagesAnswerRelay | None:
+        prose = _PROSE.get()
+        return None if prose is None else cls(prose.message_id, live)
+
+    async def feed(self, message: Any, metadata: dict[str, Any] | None = None) -> list[EventBody]:
+        kind = getattr(message, "type", None)
+        if kind in {"tool", "ToolMessageChunk"}:
+            self._handed.update(int(n) for n in _HANDED_MARKER_RE.findall(token_text(message.content)))
+            return []
+        if kind not in {"ai", "AIMessageChunk"} or self._closed:
+            return []
+        if metadata is not None and metadata.get("langgraph_node") != self._node:
+            return []
+        out: list[EventBody] = []
+        if message.id != self._call:
+            if message.id in self._seen:
+                return []  # the graph repeating a reply it already streamed
+            out += [*self._end_call(), *self._retract()]  # a model call follows: the one before was no answer
+            self._begin(message.id)
+        if self._tool_round or self._finished:
+            return out
+        if _message_calls_tools(message):
+            self._tool_round = True
+            return out + self._retract()
+        out += self._show(self._reader.feed(token_text(message.content)))
+        if kind == "ai" or getattr(message, "chunk_position", None) == "last":
+            out += self._end_call()
+        return out
+
+    async def close(self) -> list[EventBody]:
+        if self._closed:
+            return []
+        out = self._end_call()
+        self._closed = True
+        if not self._finished or not self._reader.emitted:
+            return out
+        out += await self._snapshot()
+        tool_cards = self._guarded("tool cards", lambda live: live.tool_cards()) or []
+        cards = [*tool_cards, *(self._fence_card(payload) for payload in self._reader.cards)]
+        for index, card in enumerate(cards):
+            body: EventBody = CardRefusedBody(value=CardRefusedValue(index=index))
+            if card is not None:
+                body = CardBody(value=CardValue(index=index, key=card_key(card), card=card))
+            out.append(body)
+        return out
+
+    def _begin(self, call: str | None) -> None:
+        self._call = call
+        if call is not None:
+            self._seen.add(call)
+        self._reader = MarkdownAnswerStream(first_card=max(self._handed, default=0) + 1)
+        self._live: Live | None = None
+        if call is not None and self._live_for_call is not None:
+            try:
+                self._live = self._live_for_call(frozenset(self._handed))
+            except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
+                logger.warning("answer_stream: the live answer failed", exc_info=True)
+        self._tool_round = self._finished = self._shown = self._started = self._masthead_read = False
+        self._pending = ""
+        self._flushed_at: float | None = None
+
+    def _end_call(self) -> list[EventBody]:
+        if self._call is None or self._tool_round or self._finished:
+            return []
+        self._finished = True
+        out = self._show(self._reader.finish())
+        out += self._flush()
+        if self._started:
+            out.append(TextMessageEndBody(message_id=self._message_id))
+        return out
+
+    def _retract(self) -> list[EventBody]:
+        if not self._shown:
+            return []
+        logger.info("answer_stream: a model call followed the streamed one; retracting its prose")
+        self._shown = False
+        self._pending = ""
+        return [AnswerRetractedBody(value=EmptyValue())]
+
+    def _show(self, delta: str) -> list[EventBody]:
+        out: list[EventBody] = []
+        if not self._masthead_read and self._reader.masthead is not None:
+            self._masthead_read = True
+            fields = self._reader.masthead
+            meta = self._guarded("masthead", lambda live: live.masthead(fields))
+            if meta:
+                out += self._write(MastheadBody(value=MastheadValue(answer_meta=meta)))
+        if not delta:
+            return out
+        if not self._started:
+            self._started = True
+            out += self._write(TextMessageStartBody(message_id=self._message_id))
+        self._pending += self._placed(delta)
+        now = time.monotonic()
+        if self._flushed_at is None or now - self._flushed_at >= RELAY_WINDOW_S:
+            out += self._flush()
+        return out
+
+    def _flush(self) -> list[EventBody]:
+        if not self._pending:
+            return []
+        body = TextMessageContentBody(message_id=self._message_id, delta=self._pending)
+        self._pending = ""
+        self._flushed_at = time.monotonic()
+        return [body]
+
+    def _write(self, body: EventBody) -> list[EventBody]:
+        self._shown = True
+        return [*self._flush(), body]
+
+    async def _snapshot(self) -> list[EventBody]:
+        live = self._live
+        if live is None:
+            return []
+        reader = self._reader
+        try:
+            settled = await asyncio.to_thread(live.settle, reader.emitted, reader.sources_text, reader.masthead)
+        except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
+            logger.warning("answer_stream: the live settle failed", exc_info=True)
+            return []
+        if settled is None:
+            return []
+        snapshot = AnswerSnapshot(
+            text=self._placed(settled.content), sources=list(settled.sources), answer_meta=settled.answer_meta
+        )
+        return [StateSnapshotBody(snapshot=snapshot)]
+
+    def _fence_card(self, payload: dict[str, Any] | None) -> dict[str, Any] | None:
+        if payload is None:
+            return None
+        return self._guarded("card", lambda live: live.card(payload))
+
+    def _placed(self, text: str) -> str:
+        if "[[card:" not in text:
+            return text
+        placed = self._guarded("placement", lambda live: live.place(text))
+        return placed if isinstance(placed, str) else text
+
+    def _guarded(self, what: str, call: Any) -> Any:
+        if self._live is None:
+            return None
+        try:
+            return call(self._live)
+        except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
+            logger.warning("answer_stream: the live %s failed", what, exc_info=True)
+            return None
