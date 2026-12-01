@@ -17,6 +17,7 @@ def our_middleware(build: BuildContext) -> list[Any]:
     from .middleware import guards
     from .middleware import handoff
     from .middleware import prompt
+    from .middleware import resume
     from .middleware import rounds
     from .middleware import settle
     from .middleware import steering
@@ -24,6 +25,7 @@ def our_middleware(build: BuildContext) -> list[Any]:
 
     return [
         *turn.middleware(build),
+        *resume.middleware(build),
         *prompt.middleware(build),
         *steering.middleware(build),
         *rounds.middleware(build),
