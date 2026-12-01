@@ -66,7 +66,10 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       }
       if (url === `/api/platform/skills/${SKILL.id}` && method === 'GET') return Response.json({ skill: SKILL })
       if (url === `/api/platform/skills/${SKILL.id}` && method === 'PATCH') {
-        Object.assign(SKILL, JSON.parse(typeof init?.body === 'string' ? init.body : '{}'))
+        const patch = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Partial<typeof SKILL>
+        if (patch.delivery === 'offer' || patch.delivery === 'always') SKILL.delivery = patch.delivery
+        if (typeof patch.published === 'boolean') SKILL.published = patch.published
+        if (typeof patch.categoryId === 'string') SKILL.categoryId = patch.categoryId
         return Response.json({ skill: SKILL })
       }
       if (url === `/api/platform/skills/${SKILL.id}/files`) {

@@ -33,6 +33,7 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/platform/quality',
   '/app/platform/retrieval',
   '/app/platform/skills',
+  '/app/platform/skills/[skillId]',
   '/app/platform/storage',
   '/app/profile',
   '/app/projects',
