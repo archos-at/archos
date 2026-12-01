@@ -1,4 +1,4 @@
--- Tile 6, "Was der Agent tut": the in-product agent's tool calls by feature, 30 days. Langfuse rows carry no office.
+-- Tile 6, "Was der Agent tut": the in-product agent's tool calls by feature, 30 days. The office is the trace's org: tag.
 SELECT
     coalesce(c.label, 'nicht zugeordnet') AS `Funktion`,
     t.tool AS `Werkzeug`,

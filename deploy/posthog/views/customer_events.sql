@@ -1,7 +1,7 @@
 -- prod_events without our own offices and without the marketing website: the base
 -- of every customer number about the product. The website is website_events.
 -- The project's test-account filter holds the same organisation ids.
--- Langfuse rows carry no office, so the platform's own offices are not left out of them.
+-- Langfuse rows take their office from the trace's org: tag (prod_events); a row without one stays in.
 SELECT *
 FROM prod_events AS p
 WHERE p.surface = 'app'
