@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 _DEFAULT_TTL_SECONDS = 60
 _REQUEST_TIMEOUT_SECONDS = 5.0
 
+LAST_KNOWN_ALWAYS_TTL_SECONDS = 24 * 60 * 60
+
 RETIRED_AGENTS = frozenset({"deep_researcher"})
 KNOWN_AGENTS = frozenset({"researcher"}) | RETIRED_AGENTS
 
@@ -73,6 +75,15 @@ def _skill_applies_to_agent(skill: Skill, agent: str | None) -> bool:
     return _agent_allows(skill, agent)
 
 
+PLATFORM_ORIGIN = "platform"
+
+DELIVERY_ALWAYS = "always"
+
+
+def _platform_row(row: dict[str, Any]) -> bool:
+    return row.get("origin") == PLATFORM_ORIGIN
+
+
 def _build_org_skills(payload: Any) -> list[Skill]:
     if not isinstance(payload, list):
         return []
@@ -81,6 +92,7 @@ def _build_org_skills(payload: Any) -> list[Skill]:
         if not isinstance(row, dict):
             logger.warning("Dropping malformed org skill row (not an object)")
             continue
+        platform = _platform_row(row)
         payload_flat = {
             "name": row.get("name"),
             "description": row.get("description"),
@@ -89,6 +101,10 @@ def _build_org_skills(payload: Any) -> list[Skill]:
             "license": row.get("license"),
             "compatibility": row.get("compatibility"),
             "allowed_tools": row.get("allowed_tools"),
+            "id": row.get("id"),
+            "revision": row.get("revision"),
+            "delivery": row.get("delivery") if platform else None,
+            "files": row.get("files") if platform else None,
         }
         try:
             skill = build_skill_from_payload(payload_flat, origin="org", scope=row.get("scope"))
@@ -97,6 +113,16 @@ def _build_org_skills(payload: Any) -> list[Skill]:
             continue
         skills.append(skill)
     return skills
+
+
+def is_machinery(skill: Skill) -> bool:
+    return skill.delivery == DELIVERY_ALWAYS or (skill.origin == PLATFORM_ORIGIN and not _is_curated(skill))
+
+
+def _always_rows(rows: list[Any]) -> list[Any]:
+    return [
+        row for row in rows if isinstance(row, dict) and _platform_row(row) and row.get("delivery") == DELIVERY_ALWAYS
+    ]
 
 
 class SkillResolver:
@@ -122,18 +148,21 @@ class SkillResolver:
         user_id: str | None = None,
     ) -> tuple[Skill, ...]:
         merged_by_name: dict[str, Skill] = {s.name: s for s in self.always_on}
-        if organization_id:
-            merged_by_name.update(
-                {s.name: s for s in self._resolve_org_skills(organization_id, project_id=project_id, user_id=user_id)}
-            )
+        merged_by_name.update(
+            {s.name: s for s in self._resolve_org_skills(organization_id, project_id=project_id, user_id=user_id)}
+        )
         return tuple(skill for skill in merged_by_name.values() if _skill_applies_to_agent(skill, self.agent))
 
+    @property
+    def _always_key(self) -> str:
+        return f"skills:always:{self.agent or '_all'}"
+
     def _resolve_org_skills(
-        self, organization_id: str, *, project_id: str | None = None, user_id: str | None = None
+        self, organization_id: str | None, *, project_id: str | None = None, user_id: str | None = None
     ) -> tuple[Skill, ...]:
         from agent.common.profiler import annotate_current_span
 
-        cache_key = f"skills:{organization_id}:{project_id or '_'}:{user_id or '_'}:{self.agent or '_all'}"
+        cache_key = f"skills:{organization_id or '_'}:{project_id or '_'}:{user_id or '_'}:{self.agent or '_all'}"
         cached = shared_cache.get_json(cache_key)
         if cached is not None and isinstance(cached, list):
             known = self._known_org_names(cached)
@@ -143,14 +172,24 @@ class SkillResolver:
         annotate_current_span(cache_skills="miss")
         try:
             rows = self._fetch_org_skills(organization_id, project_id=project_id, user_id=user_id)
-        except Exception as exc:  # noqa: BLE001 - fail open to builtins by design
-            logger.warning("Org skill resolution failed for org %s: %s", organization_id, type(exc).__name__)
+        except Exception as exc:  # noqa: BLE001 - fail open to builtins and the last-known always skills by design
+            logger.warning("Skill resolution failed for org %s: %s", organization_id or "-", type(exc).__name__)
+            return self._last_known_always()
+        known = self._known_org_names(rows)
+        if known is None:
+            return self._last_known_always()
+        shared_cache.set_json(cache_key, rows, _cache_ttl_seconds())
+        shared_cache.set_json(self._always_key, _always_rows(rows), LAST_KNOWN_ALWAYS_TTL_SECONDS)
+        return self._org_skills_from_rows(rows, known)
+
+    def _last_known_always(self) -> tuple[Skill, ...]:
+        rows = shared_cache.get_json(self._always_key)
+        if not isinstance(rows, list):
             return ()
         known = self._known_org_names(rows)
         if known is None:
             return ()
-        shared_cache.set_json(cache_key, rows, _cache_ttl_seconds())
-        return self._org_skills_from_rows(rows, known)
+        return self._org_skills_from_rows(_always_rows(rows), known)
 
     def _known_org_names(self, rows: Any) -> set[str] | None:
         if not isinstance(rows, list):
@@ -172,9 +211,11 @@ class SkillResolver:
         return tuple(s for s in _build_org_skills(rows) if s.name in known)
 
     def _fetch_org_skills(
-        self, organization_id: str, *, project_id: str | None = None, user_id: str | None = None
+        self, organization_id: str | None, *, project_id: str | None = None, user_id: str | None = None
     ) -> list[Any]:
-        params = {"organization_id": organization_id}
+        params: dict[str, str] = {}
+        if organization_id:
+            params["organization_id"] = organization_id
         if project_id:
             params["project_id"] = project_id
         if user_id:
@@ -193,5 +234,5 @@ def resolve_served_skills(agent: str, organization_id: str | None) -> tuple[Skil
     except Exception as exc:  # noqa: BLE001 - skills are additive; a run must survive their absence
         logger.warning("Skill resolution failed for agent %s: %s", agent, type(exc).__name__)
         return ()
-    machinery = {skill.name for skill in discover_builtin_skills() if not _is_curated(skill)}
-    return tuple(skill for skill in resolved if skill.name not in machinery)
+    machinery = {skill.name for skill in discover_builtin_skills() if is_machinery(skill)}
+    return tuple(skill for skill in resolved if skill.name not in machinery and not is_machinery(skill))
