@@ -14,7 +14,10 @@ NOT_SOURCES = {
     "propose_file_change": "proposes an edit for a person to accept",
     "file_draft": "files a draft from the working directory",
     "present_draft": "shows a draft from the working directory as a card",
-    "execute": "runs code the answer wrote; its values and files are the answer's own work, never evidence",
+    "execute": (
+        "runs code the answer wrote; its values and files are the answer's own work, never evidence. A passage a "
+        "tool the program calls returns is registered as that tool's, in the grounding middleware, not as execute's"
+    ),
     "create_task": "hands work over; the confirmation is not evidence",
     "canvas": (
         "the review canvas (a function group): reads and proposes marks, points; a mark is a person's note, "

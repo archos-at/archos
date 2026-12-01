@@ -16,6 +16,7 @@ from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
+from agent.common import nested_calls
 from agent.common.data_sources import disabled_source_notice
 from agent.common.data_sources import unavailable_source_ids
 from agent.common.law_gate import law_sources_withheld
@@ -113,7 +114,12 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
     ) -> ToolMessage | Command:
         executing = request.state.get("executing_round")
-        with retrieval_round_scope(executing), chat_model_scope(model_name_of(turn_model(request.runtime.context))):
+        refusal = refusal_for(request.runtime.context)
+        with (
+            retrieval_round_scope(executing),
+            chat_model_scope(model_name_of(turn_model(request.runtime.context))),
+            nested_calls.refusing(lambda name, args: refusal({"name": name, "args": args})),
+        ):
             return await report_collections_read(request, handler)
 
 

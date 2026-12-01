@@ -56,6 +56,7 @@ async def run_deep_turn(
     context: Any = None,
     licensed_text: bool = False,
     saver: InMemorySaver | None = None,
+    callbacks: Sequence[Any] = (),
 ) -> DeepTurn:
     model = ScriptedModel(messages=iter(list(script)))
     graph = create_agent(
@@ -65,7 +66,7 @@ async def run_deep_turn(
         checkpointer=saver if saver is not None else InMemorySaver(),
     )
     registry = registry if registry is not None else SourceRegistry()
-    config = {"configurable": {"thread_id": "t"}}
+    config = {"configurable": {"thread_id": "t"}, "callbacks": list(callbacks)}
     token = set_session_registry(registry)
     turn = begin_turn_capture()
     measured = begin_measurement_capture()

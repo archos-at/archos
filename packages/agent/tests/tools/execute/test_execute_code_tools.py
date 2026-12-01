@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
-from pydantic import ValidationError
 
 from agent.tools.execute import code_tools
 from agent.tools.execute import run
@@ -14,10 +13,9 @@ from agent.tools.execute import runner_client
 from agent.tools.execute.code_tools import CodeTools
 from agent.tools.execute.code_tools import callable_tools
 from agent.tools.execute.description import execute_description
-from agent.tools.execute.register import ExecuteConfig
-from agent.tools.execute.turn_scope import describe_once
+from agent.tools.execute.turn_scope import bind_to_code
+from agent.tools.execute.turn_scope import bound_to_code
 from agent.tools.execute.turn_scope import in_turn_scope
-from agent.tools.execute.turn_scope import offer_to_code
 
 CONVERSATION = "conv-code-tools"
 
@@ -104,22 +102,16 @@ class TestCodeTools:
             "- Confirm OG (workspace__call)",
         ]
 
-    def test_execute_is_never_callable_from_a_run(self) -> None:
-        assert list(callable_tools([_tool("execute", ""), _tool("ifc_query", "")])) == ["ifc_query"]
-        named = [_tool("workspace__call", ""), _tool("workspace__report_missing", "")]
-        assert list(callable_tools(named, ["workspace__report_missing"])) == ["workspace__call"]
-        with pytest.raises(ValidationError, match="cannot call execute"):
-            ExecuteConfig(tools=["ifc_query", "execute"])
-        assert [str(name) for name in ExecuteConfig(tools=["ifc_query", "workspace"]).tools] == [
-            "ifc_query",
-            "workspace",
-        ]
+    def test_execute_and_the_interactive_tools_are_never_callable_from_a_run(self) -> None:
+        named = ["execute", "ask_user", "show_in_viewer", "workspace__report_missing", "ifc_query", "law_lookup"]
+        assert sorted(callable_tools([_tool(name, "") for name in named])) == ["ifc_query", "law_lookup"]
 
-    def test_the_description_names_the_loaded_tools_only_when_there_are_some(self) -> None:
+    def test_the_description_declares_the_callable_tools_in_typescript(self) -> None:
         assert "agent-tools" not in execute_description([])
-        description = execute_description(["ifc_query", "workspace__call"])
-        assert "A run may call ifc_query, workspace__call: " in description
-        assert 'import tools from "agent-tools"`; `await tools.<name>(args)`' in description
+        description = execute_description([_tool("ifc_query", ""), _tool("workspace__call", "")])
+        assert 'import tools from "agent-tools"' in description
+        assert "  ifc_query(args: { operation: string; storey?: string }): Promise<Result>;" in description
+        assert "  workspace__call(args: { operation: string; storey?: string }): Promise<Result>;" in description
 
 
 class TestExecuteHandsTheToolsToTheRunner:
@@ -237,17 +229,15 @@ class TestRunnerSocket:
 
 
 class TestTheTurnDecidesWhatARunMayCall:
-    def test_the_description_names_only_the_callable_tools_the_agent_binds(self) -> None:
-        offer_to_code(["ifc_measure", "ifc_query", "workspace__call"])
-        execute = _tool("execute", "").model_copy(
-            update={"description": execute_description(["ifc_measure", "ifc_query", "workspace__call"])}
-        )
-        bound = describe_once([execute, _tool("workspace__call", "")])
+    def test_execute_is_bound_to_every_other_chat_tool_and_declares_them(self) -> None:
+        tools = [_tool("execute", ""), _tool("ask_user", ""), _tool("law_lookup", ""), _tool("ifc_query", "")]
 
+        bound = bind_to_code(tools)
+
+        assert sorted(bound_to_code()) == ["ifc_query", "law_lookup"]
         described = next(tool for tool in bound if tool.name == "execute").description
-        assert "A run may call workspace__call: " in described
-        assert "ifc_query" not in described
-        assert "ifc_query" in execute.description
+        assert "  law_lookup(args: " in described
+        assert "ask_user(" not in described
 
     def test_a_run_cannot_call_a_tool_the_turn_hides(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from agent.common import tool_scope

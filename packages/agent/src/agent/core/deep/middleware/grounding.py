@@ -6,6 +6,8 @@ from collections.abc import Callable
 from collections.abc import Sequence
 from contextvars import ContextVar
 from contextvars import Token
+from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
@@ -13,6 +15,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
+from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.entries import is_look_tool
 from agent.citations.extraction import extract_sources_from_tool_result
@@ -21,32 +24,47 @@ from agent.citations.session import get_session_registry
 from agent.citations.session import record_turn_capture
 from agent.citations.session import set_session_registry
 from agent.common import content_to_text
+from agent.common import nested_calls
 from agent.common.data_sources import source_id_for_call
 from agent.common.grounding_block import strip_trace_lanes
+from agent.common.nested_calls import Grounded
 from agent.core.deep.stack import BuildContext
 from agent.core.grounding import tool_result_is_measurement
+from agent.knowledge.restricted_use import WITHHELD_NOTICE
 from agent.knowledge.restricted_use import admit_tool_results
 
 logger = logging.getLogger(__name__)
 
 MEASURED_KEY = "measurement_grounded"
 
-_full_results: ContextVar[dict[str, ToolMessage] | None] = ContextVar("deep_full_tool_results", default=None)
+
+@dataclass
+class _Held:
+    full: dict[str, ToolMessage] = field(default_factory=dict)
+    nested: dict[str, list[ToolMessage]] = field(default_factory=dict)
+
+
+_held: ContextVar[_Held | None] = ContextVar("deep_full_tool_results", default=None)
 
 
 def begin_full_results() -> Token:
-    return _full_results.set({})
+    return _held.set(_Held())
 
 
 def end_full_results(token: Token) -> None:
-    _full_results.reset(token)
+    _held.reset(token)
 
 
 def with_full_results(messages: Sequence[Any]) -> list[Any]:
-    held = _full_results.get() or {}
-    return [
-        held.get(message.tool_call_id, message) if isinstance(message, ToolMessage) else message for message in messages
-    ]
+    held = _held.get() or _Held()
+    out: list[Any] = []
+    for message in messages:
+        if not isinstance(message, ToolMessage):
+            out.append(message)
+            continue
+        out.append(held.full.get(message.tool_call_id, message))
+        out.extend(held.nested.get(message.tool_call_id, ()))
+    return out
 
 
 def is_measured(message: Any) -> bool:
@@ -64,12 +82,16 @@ class GroundingMiddleware(AgentMiddleware):
         request: ToolCallRequest,
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
     ) -> ToolMessage | Command:
-        result = await handler(request)
         names = self._source_tool_names
         if names is None:
             names = frozenset({request.tool.name}) if request.tool is not None else frozenset()
+        nested = _Nested(self, self._source_tool_names, str(request.tool_call.get("id") or ""))
+        with nested_calls.grounding(nested.ground):
+            result = await handler(request)
         if isinstance(result, ToolMessage):
-            return (await self._grounded([result], names))[0]
+            grounded = (await self._grounded([result], names))[0]
+            nested.keep(grounded)
+            return grounded
         if isinstance(result, Command) and isinstance(result.update, dict):
             messages = result.update.get("messages")
             if isinstance(messages, list) and messages:
@@ -81,10 +103,55 @@ class GroundingMiddleware(AgentMiddleware):
         admitted = await admit_tool_results(messages)
         registry = get_session_registry()
         captured = [_captured(message, names, registry) for message in admitted]
-        held = _full_results.get()
+        held = _held.get()
         if held is not None:
-            held.update({m.tool_call_id: m for m in captured if isinstance(m, ToolMessage)})
+            held.full.update({m.tool_call_id: m for m in captured if isinstance(m, ToolMessage)})
         return [_without_trace_lanes(message) for message in captured]
+
+    async def ground_nested(self, message: ToolMessage, names: frozenset[str]) -> Grounded:
+        (admitted,) = await admit_tool_results([message])
+        registry = get_session_registry()
+        sources = _captured_sources(admitted, names, registry)
+        return Grounded(_without_trace_lanes(admitted).content, tuple(_cite_as(source) for source in sources))
+
+
+@dataclass
+class _Nested:
+    middleware: GroundingMiddleware
+    names: frozenset[str] | None
+    parent_id: str
+    results: list[ToolMessage] = field(default_factory=list)
+
+    async def ground(self, name: str, text: str, artifact: Any) -> Grounded:
+        call_id = f"{self.parent_id}:{len(self.results) + 1}"
+        message = ToolMessage(content=text, name=name, tool_call_id=call_id, artifact=artifact)
+        names = self.names if self.names is not None else frozenset({name})
+        grounded = await self.middleware.ground_nested(message, names)
+        self.results.append(message.model_copy(update={"content": grounded.text}))
+        return grounded
+
+    def keep(self, parent: ToolMessage) -> None:
+        held = _held.get()
+        if held is None or not self.results or parent.status == "error" or _withheld(parent):
+            return
+        held.nested[parent.tool_call_id] = list(self.results)
+
+
+def _withheld(message: ToolMessage) -> bool:
+    return message.content == WITHHELD_NOTICE
+
+
+def _cite_as(source: SourceEntry) -> str:
+    if source.citation_key:
+        return source.citation_key
+    return f"{source.title} - {source.url}" if source.title else str(source.url or "")
+
+
+def _captured_sources(message: Any, names: frozenset[str], registry: SourceRegistry | None) -> list[SourceEntry]:
+    if not isinstance(message, ToolMessage) or not message.content or message.status == "error" or registry is None:
+        return []
+    content = content_to_text(message.content) if isinstance(message.content, list) else str(message.content)
+    return _capture_sources(message.name or "", content, names, registry, message.artifact)
 
 
 def _captured(message: Any, names: frozenset[str], registry: SourceRegistry | None) -> Any:
@@ -114,13 +181,13 @@ def _capture_sources(
     source_tool_names: frozenset[str],
     registry: SourceRegistry,
     artifact: Any = None,
-) -> None:
+) -> list[SourceEntry]:
     if tool_name not in source_tool_names:
-        return
+        return []
     source_id = source_id_for_call(tool_name)
     if source_id is None and not is_look_tool(tool_name):
         logger.debug("[CitationRegistry] Skipping non-data-source tool result from %s", tool_name)
-        return
+        return []
     sources = extract_sources_from_tool_result(tool_name, content, source_id=source_id, artifact=artifact)
     for source in sources:
         registry.add(source)
@@ -132,6 +199,7 @@ def _capture_sources(
             tool_name,
             [s.url or s.citation_key for s in sources],
         )
+    return sources
 
 
 def bind_registry() -> tuple[SourceRegistry, Any]:

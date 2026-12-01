@@ -82,6 +82,7 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
     from agent.common.backend_tools import describe_backend_tool
     from agent.core import register as agent_register
     from agent.core.ask_user import deep_ask_user_tool
+    from agent.tools.execute.turn_scope import bind_to_code
     from nat.builder.workflow_builder import WorkflowBuilder
     from nat.data_models.config import Config
     from nat.runtime.loader import PluginTypes
@@ -108,7 +109,7 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
 
         chat_config = builder.get_function_config("shallow_research_agent")
         chat = agent_register._chat_bound(await agent_register._load_tools(chat_config, builder), chat_config, builder)
-        out.update(_tool_entries("chat", [*chat, deep_ask_user_tool]))
+        out.update(_tool_entries("chat", bind_to_code([*chat, deep_ask_user_tool])))
 
         intake_config = builder.get_function_config("project_intake_agent")
         own = [*make_intake_tools(SimpleNamespace()), make_read_document_tool()]
