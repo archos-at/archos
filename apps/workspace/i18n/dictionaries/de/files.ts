@@ -120,6 +120,8 @@ export const files: typeof en.files = {
     heldNoPreview:
       "Die Vorschau ist nicht verfügbar, solange die Datei zurückgehalten wird. Die Gründe und „Prüfung anfragen“ stehen im Bereich Details.",
     tryAgain: 'Erneut versuchen',
+    reloadPage: 'Seite neu laden',
+    loadFailedAgain: 'Die Vorschau lädt auch beim zweiten Versuch nicht. Ein Neuladen der Seite hilft meist; die Datei können Sie unten herunterladen.',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     renditionNote: 'PDF-Vorschau · Original: {name}',
     noInlinePreview:

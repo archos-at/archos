@@ -1165,6 +1165,8 @@ describe('the mail’s text and its follow', () => {
   })
 })
 
+const TEXT_LOADING = 'Loading the text …'
+
 describe('the text of a mail someone else handled meanwhile', () => {
   it('reloads the mail instead of offering a retry the server will refuse again', async () => {
     const fixture = DETAIL_VARIANTS['member-verified']
@@ -1174,7 +1176,9 @@ describe('the text of a mail someone else handled meanwhile', () => {
     render(
       <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
     )
-    await waitFor(() => expect(client.get).toHaveBeenCalled())
+    expect(screen.getByRole('status', { name: TEXT_LOADING })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('status', { name: TEXT_LOADING })).not.toBeInTheDocument())
+    expect(client.get).toHaveBeenCalled()
     expect(screen.queryByText('The text could not be loaded.')).not.toBeInTheDocument()
   })
 

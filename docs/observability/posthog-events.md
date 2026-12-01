@@ -214,6 +214,7 @@ No-op until `initPosthogClient` ran, which needs the host and project token in
 | `ifc_model_opened` | `element_count`, `mesh_count`, `bytes`, `load_ms`, and the time in each phase: `download_ms`, `wait_ms` (queued behind another model's build), `build_ms`, `finalize_ms` | `features/bim/hooks/use-ifc-model-load.ts`, once a 3D view has drawn the whole model. Where a slow load spends its time (ADR-0188) |
 | `ifc_model_load_stopped` | `phase` (`downloading`, `waiting`, `building`, `finalizing`), `elapsed_ms`, `bytes` | the same hook, when a view is left or „Abbrechen“ pressed before the model drew. A load nobody waited for |
 | `ifc_model_load_failed` | `cause` (`expired`, `download`, `gpu`, `device-lost`, `unknown`), `http_status`, `phase`, `elapsed_ms` | the same hook, when a load ends in the error notice; the raw error goes to `$exception` with `source: ifc-viewer-load` |
+| `document_preview_failed` | `document_id`, `stage` (`request`: the request never answered, `status`: it answered without a preview, `viewer`: the page or image could not be shown), `status` (the HTTP status, null when none), `attempt` (failures in a row for this file, reset when it loads), `content_type` | `features/documents/hooks/use-preview-loader.ts`, each time a file's preview fails to load; from the second failure in a row the preview offers „Seite neu laden“ instead of „Erneut versuchen“ |
 
 `organization_created` is still a member of the `PostHogEvent` union, but nothing
 in the browser sends it any more: the route does. Drop it from the union when the
