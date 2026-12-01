@@ -6,18 +6,37 @@ export function normalized(text: string): string {
 
 const WORD = /[\p{L}\p{N}]/u
 
-export function holdsPhrase(text: string, phrase: string): boolean {
-  const haystack = normalized(text)
-  const needle = normalized(phrase)
-  if (!needle) return false
+function phraseStarts(haystack: string, needle: string): number[] {
+  const starts: number[] = []
+  if (!needle) return starts
   for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) {
     const before = haystack[at - 1] ?? ' '
     const after = haystack[at + needle.length] ?? ' '
     const openEdge = !(WORD.test(needle[0] ?? '') && WORD.test(before))
     const closeEdge = !(WORD.test(needle[needle.length - 1] ?? '') && WORD.test(after))
-    if (openEdge && closeEdge) return true
+    if (openEdge && closeEdge) starts.push(at)
   }
-  return false
+  return starts
+}
+
+export function holdsPhrase(text: string, phrase: string): boolean {
+  return phraseStarts(normalized(text), normalized(phrase)).length > 0
+}
+
+export const LABEL_REACH = 60
+
+export function holdsBound(text: string, phrases: readonly string[], labels: readonly string[], allLabels: readonly string[]): boolean {
+  const haystack = normalized(text)
+  const ends = (list: readonly string[]) => list.flatMap((label) => phraseStarts(haystack, normalized(label)).map((start) => ({ label, end: start + normalized(label).length })))
+  const placed = ends(allLabels)
+  const mine = new Set(labels)
+  return phrases.some((phrase) =>
+    phraseStarts(haystack, normalized(phrase)).some((start) => {
+      const before = placed.filter((entry) => entry.end <= start && start - entry.end <= LABEL_REACH)
+      const nearest = before.reduce<(typeof before)[number] | null>((best, entry) => (best === null || entry.end > best.end || (entry.end === best.end && entry.label.length > best.label.length) ? entry : best), null)
+      return nearest !== null && mine.has(nearest.label)
+    }),
+  )
 }
 
 const holdsAny = (text: string, phrases: readonly string[]) => phrases.some((phrase) => holdsPhrase(text, phrase))
@@ -38,14 +57,15 @@ export function turnsOf(golden: Pick<GoldenCase, 'question' | 'expected' | 'must
 const sourceText = (source: GoldenAnswerSource) => [source.name, source.documentId, source.url, source.clause].filter(Boolean).join(' | ')
 
 function valueChecks(golden: GoldenTurn, answer: GoldenAnswer): GoldenCheck[] {
+  const allLabels = golden.expected.values.flatMap((value) => value.after ?? [])
   return golden.expected.values.map((value) => {
-    const passed = holdsAny(answer.text, value.anyOf)
+    const passed = value.after ? holdsBound(answer.text, value.anyOf, value.after, allLabels) : holdsAny(answer.text, value.anyOf)
     return {
       kind: 'value',
       id: value.label,
       passed,
       decides: value.grounding !== 'unconfirmed',
-      detail: passed ? 'present' : `none of ${value.anyOf.map((option) => `"${option}"`).join(', ')} is in the answer`,
+      detail: passed ? 'present' : value.after ? `none of ${value.anyOf.map((option) => `"${option}"`).join(', ')} stands right after ${value.after.map((label) => `"${label}"`).join(', ')}` : `none of ${value.anyOf.map((option) => `"${option}"`).join(', ')} is in the answer`,
     }
   })
 }

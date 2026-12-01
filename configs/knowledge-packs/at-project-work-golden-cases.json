@@ -163,8 +163,8 @@
     },
     {
       "type": "golden_case",
-      "key": "pw02-three-smallest-rooms-keller-windows",
-      "question": "Nenne die drei kleinsten Räume im Keller von AC20-Institute-Var-2.ifc mit ihrer Fläche und der Anzahl ihrer Fenster.",
+      "key": "pw02-two-smallest-rooms-keller-windows",
+      "question": "Nenne die zwei kleinsten Räume im Keller von AC20-Institute-Var-2.ifc mit ihrer Fläche und der Anzahl ihrer Fenster.",
       "language": "de-AT",
       "context": {
         "projectName": "3d-testing-detail",
@@ -173,7 +173,7 @@
       "expected": {
         "values": [
           {
-            "label": "smallest Keller room 014, its area",
+            "label": "area of Keller room 014",
             "anyOf": [
               "11,10",
               "11.10",
@@ -182,10 +182,25 @@
               "11,097",
               "11.097"
             ],
+            "after": [
+              "014"
+            ],
             "grounding": "project"
           },
           {
-            "label": "second smallest Keller room 017, its area",
+            "label": "windows of Keller room 014",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
+              "014"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Keller room 017",
             "anyOf": [
               "11,45",
               "11.45",
@@ -194,41 +209,22 @@
               "11,446",
               "11.446"
             ],
-            "grounding": "project"
-          },
-          {
-            "label": "third smallest Keller area (a five-way tie of 11.9504)",
-            "anyOf": [
-              "11,95",
-              "11.95",
-              "12,0",
-              "12.0",
-              "11,950",
-              "11.950"
-            ],
-            "grounding": "project"
-          },
-          {
-            "label": "room 014",
-            "anyOf": [
-              "014"
-            ],
-            "grounding": "project"
-          },
-          {
-            "label": "room 017",
-            "anyOf": [
+            "after": [
               "017"
             ],
             "grounding": "project"
           },
           {
-            "label": "room 017 has no window",
+            "label": "windows of Keller room 017",
             "anyOf": [
+              "0 Fenster",
               "keine Fenster",
               "kein Fenster",
-              "0 Fenster",
-              "ohne Fenster"
+              "ohne Fenster",
+              "0"
+            ],
+            "after": [
+              "017"
             ],
             "grounding": "project"
           }
@@ -279,10 +275,10 @@
           "note": "{\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}; the room number's first digit is the storey (0 Keller, 1 Erdgeschoss, 2 1. Obergeschoss, 3 2. Obergeschoss, 4 Dachgeschoss), which matches the 17/18/22/22/3 rooms of bim-model-query aggregate count groupBy storey (filter ifcTypes IfcSpace). Keller rooms 001 to 017"
         },
         {
-          "note": "sorted: 014 11.0968, 017 11.446, then 007, 010, 011, 012, 013 at 11.9504 (a tie for third). Windows of the rooms: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"Anzahl der Fenster\",\"quantitySet\":\"ArchiCADQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200} gives 014 2 and 017 0, confirmed on the space boundaries by ifc-measure"
+          "note": "sorted: 014 11.0968, 017 11.446, then 007, 010, 011, 012, 013 at 11.9504; the question asks for two, so no tie decides. Windows of the rooms: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"Anzahl der Fenster\",\"quantitySet\":\"ArchiCADQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200} gives 014 2 and 017 0, confirmed on the"
         },
         {
-          "note": "projectId da6e03ae-2edb-4d8c-aa9b-64141b7227b0 operation relations relation bounds model_name Institute global_id 25NDKbpWH5r94ho13fJMeb (room 014: two IfcWindow Fenster-004) and global_id 2Zmi8kumn3P9N9wBPT48lG (room 017: no IfcWindow, four doors)."
+          "note": "space boundaries by ifc-measure projectId da6e03ae-2edb-4d8c-aa9b-64141b7227b0 operation relations relation bounds model_name Institute global_id 25NDKbpWH5r94ho13fJMeb (room 014: two IfcWindow Fenster-004) and global_id 2Zmi8kumn3P9N9wBPT48lG (room 017: no IfcWindow, four doors)."
         }
       ]
     },
@@ -298,57 +294,99 @@
       "expected": {
         "values": [
           {
-            "label": "Keller room 014",
+            "label": "windows of room 014",
             "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
               "014"
             ],
             "grounding": "project"
           },
           {
-            "label": "Keller room 017",
+            "label": "windows of room 017",
             "anyOf": [
+              "0 Fenster",
+              "keine Fenster",
+              "kein Fenster",
+              "ohne Fenster",
+              "0"
+            ],
+            "after": [
               "017"
             ],
             "grounding": "project"
           },
           {
-            "label": "Erdgeschoss room 101",
+            "label": "windows of room 101",
             "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
               "101"
             ],
             "grounding": "project"
           },
           {
-            "label": "Erdgeschoss room 107",
+            "label": "windows of room 107",
             "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
               "107"
             ],
             "grounding": "project"
           },
           {
-            "label": "1. Obergeschoss room 208",
+            "label": "windows of room 208",
             "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
               "208"
             ],
             "grounding": "project"
           },
           {
-            "label": "1. Obergeschoss room 219",
+            "label": "windows of room 219",
             "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
               "219"
             ],
             "grounding": "project"
           },
           {
-            "label": "2. Obergeschoss room 308",
+            "label": "windows of room 308",
             "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
               "308"
             ],
             "grounding": "project"
           },
           {
-            "label": "2. Obergeschoss room 319",
+            "label": "windows of room 319",
             "anyOf": [
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
               "319"
             ],
             "grounding": "project"
@@ -373,18 +411,6 @@
               "11.1",
               "11,097",
               "11.097"
-            ],
-            "grounding": "project"
-          },
-          {
-            "label": "area of room 017",
-            "anyOf": [
-              "11,45",
-              "11.45",
-              "11,4",
-              "11.4",
-              "11,446",
-              "11.446"
             ],
             "grounding": "project"
           }
@@ -472,12 +498,20 @@
             "anyOf": [
               "16"
             ],
+            "after": [
+              "Keller",
+              "UG"
+            ],
             "grounding": "project"
           },
           {
             "label": "doors in the Erdgeschoss",
             "anyOf": [
               "18"
+            ],
+            "after": [
+              "Erdgeschoss",
+              "EG"
             ],
             "grounding": "project"
           },
@@ -486,12 +520,22 @@
             "anyOf": [
               "22"
             ],
+            "after": [
+              "1. Obergeschoss",
+              "1. OG",
+              "1.OG"
+            ],
             "grounding": "project"
           },
           {
             "label": "doors in the 2. Obergeschoss",
             "anyOf": [
               "21"
+            ],
+            "after": [
+              "2. Obergeschoss",
+              "2. OG",
+              "2.OG"
             ],
             "grounding": "project"
           },
@@ -500,12 +544,20 @@
             "anyOf": [
               "13"
             ],
+            "after": [
+              "Keller",
+              "UG"
+            ],
             "grounding": "project"
           },
           {
             "label": "narrow doors in the Erdgeschoss",
             "anyOf": [
               "15"
+            ],
+            "after": [
+              "Erdgeschoss",
+              "EG"
             ],
             "grounding": "project"
           },
@@ -514,12 +566,22 @@
             "anyOf": [
               "20"
             ],
+            "after": [
+              "1. Obergeschoss",
+              "1. OG",
+              "1.OG"
+            ],
             "grounding": "project"
           },
           {
             "label": "narrow doors in the 2. Obergeschoss",
             "anyOf": [
               "19"
+            ],
+            "after": [
+              "2. Obergeschoss",
+              "2. OG",
+              "2.OG"
             ],
             "grounding": "project"
           }
@@ -567,10 +629,10 @@
           "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): doors per storey bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"]},\"metric\":\"count\",\"groupBy\":\"storey\"} (Keller 16, Erdgeschoss 18, 1. Obergeschoss 22, 2. Obergeschoss 21, none in the Dachgeschoss; 77 in all, as"
         },
         {
-          "note": "bim-model-list typeCounts.IfcDoor). Doors narrower than 1.2 m: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"],\"properties\":[{\"name\":\"Width\",\"source\":\"quantity\",\"operator\":\"lt\",\"value\":1.2}]},\"metric\":\"count\",\"groupBy\":\"storey\"} gives Keller 13, Erdgeschoss 15, 1. Obergeschoss 20, 2. Obergeschoss 19 (67). Widths are 1.0 m except 3, 3, 2, 2 doors of 1.8 m per storey and one of 2.0 m (Tür-019) in the"
+          "note": "bim-model-list typeCounts.IfcDoor). Doors narrower than 1.2 m: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"],\"properties\":[{\"name\":\"Width\",\"source\":\"quantity\",\"operator\":\"lt\",\"value\":1.2}]},\"metric\":\"count\",\"groupBy\":\"storey\"} gives Keller 13, Erdgeschoss 15, 1. Obergeschoss 20, 2. Obergeschoss 19 (67). Widths are 1.0 m except the wide doors, 3, 3, 2, 2 per storey: Keller 3 x 1.8 m, 1. Obergeschoss"
         },
         {
-          "note": "Erdgeschoss: the same call with operator gte value 1.5 gives 3, 3, 2, 2, none lies between 1.0 and 1.5 (operators gt 1 and lt 1.5: no element)."
+          "note": "2 x 1.8 m, 2. Obergeschoss 2 x 1.8 m, Erdgeschoss two doors of 1.8 m (Tür-017, Tür-018) and one door of 2.0 m (Tür-019): the same call with operator gte value 1.5 gives 3, 3, 2, 2, none lies between 1.0 and 1.5 (operators gt 1 and lt 1.5: no element)."
         }
       ]
     },
@@ -730,13 +792,17 @@
             "grounding": "project"
           },
           {
-            "label": "every wall is affected",
+            "label": "every wall lacks the FireRating",
             "anyOf": [
-              "alle Wände",
-              "alle 121",
-              "sämtliche Wände",
-              "keine einzige Wand",
-              "keine Wand"
+              "alle 121 Wände",
+              "alle Wände haben keinen FireRating",
+              "keine der 121 Wände",
+              "keine Wand hat einen FireRating",
+              "keine Wand hat eine Angabe",
+              "FireRating fehlt bei allen",
+              "fehlt bei allen 121",
+              "fehlt bei allen Wänden",
+              "bei allen Wänden fehlt"
             ],
             "grounding": "project"
           }
@@ -914,12 +980,31 @@
             "anyOf": [
               "121"
             ],
+            "after": [
+              "AC20-Institute-Var-2"
+            ],
             "grounding": "project"
           },
           {
             "label": "AC20-FZK-Haus.ifc",
             "anyOf": [
               "13"
+            ],
+            "after": [
+              "AC20-FZK-Haus.ifc",
+              "AC20-FZK-Haus"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "AC20-FZK-Haus-70MiB.ifc",
+            "anyOf": [
+              "13"
+            ],
+            "after": [
+              "AC20-FZK-Haus-70MiB.ifc",
+              "AC20-FZK-Haus-70MiB",
+              "70MiB"
             ],
             "grounding": "project"
           },
@@ -928,6 +1013,9 @@
             "anyOf": [
               "5"
             ],
+            "after": [
+              "Ifc4_SampleHouse"
+            ],
             "grounding": "project"
           },
           {
@@ -935,20 +1023,15 @@
             "anyOf": [
               "4"
             ],
+            "after": [
+              "Building-Architecture"
+            ],
             "grounding": "project"
           },
           {
             "label": "all models together",
             "anyOf": [
               "156"
-            ],
-            "grounding": "project"
-          },
-          {
-            "label": "AC20-FZK-Haus-70MiB.ifc is named",
-            "anyOf": [
-              "AC20-FZK-Haus-70MiB",
-              "70MiB"
             ],
             "grounding": "project"
           }
@@ -1489,64 +1572,82 @@
       "expected": {
         "values": [
           {
-            "label": "smallest room Flur, its area",
+            "label": "area of Flur",
             "anyOf": [
               "11,19",
               "11.19",
               "11,2",
               "11.2"
             ],
+            "after": [
+              "Flur"
+            ],
             "grounding": "project"
           },
           {
-            "label": "second smallest room Bad, its area",
+            "label": "windows of Flur",
+            "anyOf": [
+              "0 Fenster",
+              "keine Fenster",
+              "kein Fenster",
+              "ohne Fenster",
+              "0"
+            ],
+            "after": [
+              "Flur"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Bad",
             "anyOf": [
               "12,13",
               "12.13",
               "12,1",
               "12.1"
             ],
+            "after": [
+              "Bad"
+            ],
             "grounding": "project"
           },
           {
-            "label": "third smallest room Büro, its area",
+            "label": "windows of Bad",
+            "anyOf": [
+              "1 Fenster",
+              "ein Fenster",
+              "einem Fenster",
+              "1"
+            ],
+            "after": [
+              "Bad"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Büro",
             "anyOf": [
               "12,60",
               "12.60",
               "12,6",
               "12.6"
             ],
-            "grounding": "project"
-          },
-          {
-            "label": "room Flur",
-            "anyOf": [
-              "Flur"
-            ],
-            "grounding": "project"
-          },
-          {
-            "label": "room Bad",
-            "anyOf": [
-              "Bad"
-            ],
-            "grounding": "project"
-          },
-          {
-            "label": "room Büro",
-            "anyOf": [
+            "after": [
               "Büro",
               "Buero"
             ],
             "grounding": "project"
           },
           {
-            "label": "Flur has no window",
+            "label": "windows of Büro",
             "anyOf": [
-              "keine Fenster",
-              "kein Fenster",
-              "0 Fenster",
-              "ohne Fenster"
+              "2 Fenster",
+              "zwei Fenster",
+              "2"
+            ],
+            "after": [
+              "Büro",
+              "Buero"
             ],
             "grounding": "project"
           }
@@ -1750,16 +1851,6 @@
               "810",
               "0,81 m",
               "0.81 m"
-            ],
-            "grounding": "project"
-          },
-          {
-            "label": "width of the double door",
-            "anyOf": [
-              "1810 mm",
-              "1810",
-              "1,81 m",
-              "1.81 m"
             ],
             "grounding": "project"
           }
@@ -2010,8 +2101,8 @@
     },
     {
       "type": "golden_case",
-      "key": "pw19-all-models-storeys-rooms-area-table",
-      "question": "Erstelle mir eine Tabelle über alle IFC-Modelle im Projekt: Anzahl Geschosse, Anzahl Räume und Netto-Grundfläche der Räume.",
+      "key": "pw19-all-models-rooms-area-table",
+      "question": "Erstelle mir eine Tabelle über alle fünf IFC-Modelle im Projekt, je Modell eine Zeile: Anzahl Räume und Netto-Grundfläche der Räume (oder der Hinweis, dass keine Fläche angegeben ist).",
       "language": "de-AT",
       "context": {
         "projectName": "3d-testing-detail",
@@ -2020,7 +2111,18 @@
       "expected": {
         "values": [
           {
-            "label": "net floor area of AC20-Institute-Var-2.ifc",
+            "label": "rooms of AC20-Institute-Var-2.ifc",
+            "anyOf": [
+              "82",
+              "82 Räume"
+            ],
+            "after": [
+              "AC20-Institute-Var-2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of AC20-Institute-Var-2.ifc",
             "anyOf": [
               "1939,38",
               "1939.38",
@@ -2033,45 +2135,115 @@
               "1,939.4",
               "1 939,4"
             ],
+            "after": [
+              "AC20-Institute-Var-2"
+            ],
             "grounding": "project"
           },
           {
-            "label": "net floor area of AC20-FZK-Haus.ifc",
+            "label": "rooms of AC20-FZK-Haus.ifc",
+            "anyOf": [
+              "7",
+              "7 Räume"
+            ],
+            "after": [
+              "AC20-FZK-Haus.ifc",
+              "AC20-FZK-Haus"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of AC20-FZK-Haus.ifc",
             "anyOf": [
               "173,34",
               "173.34",
               "173,3",
               "173.3"
             ],
+            "after": [
+              "AC20-FZK-Haus.ifc",
+              "AC20-FZK-Haus"
+            ],
             "grounding": "project"
           },
           {
-            "label": "net floor area of Ifc4_SampleHouse.ifc",
+            "label": "rooms of AC20-FZK-Haus-70MiB.ifc",
+            "anyOf": [
+              "7",
+              "7 Räume"
+            ],
+            "after": [
+              "AC20-FZK-Haus-70MiB.ifc",
+              "AC20-FZK-Haus-70MiB",
+              "70MiB"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of AC20-FZK-Haus-70MiB.ifc",
+            "anyOf": [
+              "173,34",
+              "173.34",
+              "173,3",
+              "173.3"
+            ],
+            "after": [
+              "AC20-FZK-Haus-70MiB.ifc",
+              "AC20-FZK-Haus-70MiB",
+              "70MiB"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "rooms of Ifc4_SampleHouse.ifc",
+            "anyOf": [
+              "4",
+              "4 Räume"
+            ],
+            "after": [
+              "Ifc4_SampleHouse"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Ifc4_SampleHouse.ifc",
             "anyOf": [
               "152,57",
               "152.57",
               "152,6",
               "152.6"
             ],
-            "grounding": "project"
-          },
-          {
-            "label": "rooms of AC20-Institute-Var-2.ifc",
-            "anyOf": [
-              "82"
+            "after": [
+              "Ifc4_SampleHouse"
             ],
             "grounding": "project"
           },
           {
-            "label": "Building-Architecture.ifc has no area",
+            "label": "rooms of Building-Architecture.ifc",
+            "anyOf": [
+              "2",
+              "2 Räume"
+            ],
+            "after": [
+              "Building-Architecture"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Building-Architecture.ifc",
             "anyOf": [
               "keine Fläche",
               "keine Flächenangabe",
               "ohne Fläche",
               "nicht angegeben",
+              "nicht verfügbar",
               "keine Angabe",
               "n/a",
-              "k. A."
+              "k. A.",
+              "nicht publiziert"
+            ],
+            "after": [
+              "Building-Architecture"
             ],
             "grounding": "project"
           }
@@ -2765,7 +2937,7 @@
           }
         },
         {
-          "question": "Und welche ist die breiteste?",
+          "question": "Und welche Tür ist im gesamten Modell am breitesten?",
           "expected": {
             "values": [
               {

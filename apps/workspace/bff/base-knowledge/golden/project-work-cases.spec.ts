@@ -63,7 +63,7 @@ describe('the project-work golden cases', () => {
       const note = (entry.citations ?? []).map((citation) => citation.note ?? '').join(' ')
       expect(note, entry.key).toContain('da6e03ae-2edb-4d8c-aa9b-64141b7227b0')
       expect(note, entry.key).toContain('read 2026-12-01')
-      expect(note, entry.key).toMatch(/bim-model-query|bim-model-list|document-file-get|ifc-measure/)
+      expect(note, entry.key).toMatch(/bim-model-query|bim-model-list|document-list|document-file-get|ifc-measure/)
     }
   })
 
@@ -93,11 +93,8 @@ describe('scoring a project-work case', () => {
 
   it('passes the answer that carries the values read from the model, however the number is written', () => {
     const golden = find('pw04-doors-per-storey-narrow')
-    const text = 'Türen: Keller 16 (davon 13 unter 1,20 m), Erdgeschoss 18 (15), 1. Obergeschoss 22 (20), 2. Obergeschoss 21 (19); insgesamt 77, davon 67 schmal.'
-    expect(scoreGoldenCase(golden, answer(text)).passed).toBe(true)
-    const wrong = scoreGoldenCase(golden, answer(text.replace('77', '78')))
-    expect(wrong.passed).toBe(false)
-    expect(wrong.checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['doors in the model'])
+    expect(scoreGoldenCase(golden, answer('Türen: Keller 16 (13), Erdgeschoss 18 (15), 1. Obergeschoss 22 (20), 2. Obergeschoss 21 (19); 77 insgesamt, 67 schmal.')).passed).toBe(true)
+    expect(scoreGoldenCase(golden, answer(doorsText.replace('77', '78'))).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['doors in the model'])
   })
 
   it('accepts a German and an English decimal, and a thousands separator, for the same area', () => {
@@ -108,10 +105,37 @@ describe('scoring a project-work case', () => {
     expect(scoreGoldenCase(golden, answer(english)).passed).toBe(true)
   })
 
-  it('does not take a longer number for the expected one', () => {
+  const doorsText = 'Türen: Keller 16 (davon 13 unter 1,20 m), Erdgeschoss 18 (15), 1. Obergeschoss 22 (20), 2. Obergeschoss 21 (19); insgesamt 77, davon 67 schmal.'
+
+  it('does not take a longer number for the expected one: only the two model totals fail', () => {
     const golden = find('pw04-doors-per-storey-narrow')
-    const scored = scoreGoldenCase(golden, answer('Es sind 177 Türen, davon 167 schmal; Keller 116, Erdgeschoss 118, 1. Obergeschoss 122, 2. Obergeschoss 121.'))
-    expect(scored.passed).toBe(false)
+    expect(scoreGoldenCase(golden, answer(doorsText)).passed).toBe(true)
+    const scored = scoreGoldenCase(golden, answer(doorsText.replace('77', '177').replace('67', '167')))
+    expect(scored.checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['doors in the model', 'doors narrower than 1.20 m in the model'])
+  })
+
+  it('binds each count to its storey: swapped storeys fail, in prose and in a table', () => {
+    const golden = find('pw04-doors-per-storey-narrow')
+    const swapped = 'Türen: Keller 18 (davon 15 unter 1,20 m), Erdgeschoss 16 (13), 1. Obergeschoss 22 (20), 2. Obergeschoss 21 (19); insgesamt 77, davon 67 schmal.'
+    expect(scoreGoldenCase(golden, answer(swapped)).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual([
+      'doors in the Keller',
+      'doors in the Erdgeschoss',
+      'narrow doors in the Keller',
+      'narrow doors in the Erdgeschoss',
+    ])
+    const table = '| Geschoss | Türen | schmal |\n| Keller | 16 | 13 |\n| Erdgeschoss | 18 | 15 |\n| 1. Obergeschoss | 22 | 20 |\n| 2. Obergeschoss | 21 | 19 |\nGesamt 77, schmal 67'
+    expect(scoreGoldenCase(golden, answer(table)).passed).toBe(true)
+  })
+
+  it('ties a window count to its room, and a model’s count to the model', () => {
+    const rooms = find('pw02-two-smallest-rooms-keller-windows')
+    expect(scoreGoldenCase(rooms, answer('Raum 014: 11,10 m², 2 Fenster. Raum 017: 11,45 m², keine Fenster.')).passed).toBe(true)
+    expect(scoreGoldenCase(rooms, answer('Raum 014: 11,10 m², keine Fenster. Raum 017: 11,45 m², 2 Fenster.')).passed).toBe(false)
+    const models = find('pw08-walls-without-fire-rating-all-models')
+    const ok = 'AC20-Institute-Var-2.ifc: 121; AC20-FZK-Haus.ifc: 13; AC20-FZK-Haus-70MiB.ifc: 13; Ifc4_SampleHouse.ifc: 5; Building-Architecture.ifc: 4; zusammen 156.'
+    expect(scoreGoldenCase(models, answer(ok)).passed).toBe(true)
+    const missing70 = ok.replace('AC20-FZK-Haus-70MiB.ifc: 13; ', 'AC20-FZK-Haus-70MiB.ifc: 14; ')
+    expect(scoreGoldenCase(models, answer(missing70)).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['AC20-FZK-Haus-70MiB.ifc'])
   })
 
   it('holds each turn of a conversation to its own values', () => {

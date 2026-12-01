@@ -22,6 +22,7 @@ const grounding = z
 const expectedValue = z.object({
   label: z.string().trim().min(1).max(120).describe('What the value is, e.g. "longest escape route to the stair".'),
   anyOf: phrases.describe('The value as an answer may write it; one of them must appear in the answer.'),
+  after: phrases.optional().describe('Owner labels; counts only within 60 characters after one.'),
   grounding,
 })
 

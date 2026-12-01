@@ -37220,6 +37220,17 @@
                                         },
                                         "description": "The value as an answer may write it; one of them must appear in the answer."
                                       },
+                                      "after": {
+                                        "description": "Owner labels; counts only within 60 characters after one.",
+                                        "minItems": 1,
+                                        "maxItems": 12,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 160
+                                        }
+                                      },
                                       "grounding": {
                                         "type": "string",
                                         "enum": [
@@ -37522,6 +37533,17 @@
                                                 "maxLength": 160
                                               },
                                               "description": "The value as an answer may write it; one of them must appear in the answer."
+                                            },
+                                            "after": {
+                                              "description": "Owner labels; counts only within 60 characters after one.",
+                                              "minItems": 1,
+                                              "maxItems": 12,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 160
+                                              }
                                             },
                                             "grounding": {
                                               "type": "string",

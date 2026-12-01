@@ -122,3 +122,36 @@ def test_the_set_needs_its_cases_file() -> None:
     golden_eval.CASES_FILE = None
     with pytest.raises(SystemExit):
         golden_eval.load_questions()
+
+
+def _bound_case() -> dict:
+    def value(label: str, number: str, storey: str) -> dict:
+        return {"label": label, "anyOf": [number], "after": [storey], "grounding": "project"}
+
+    return {
+        "expected": {
+            "values": [
+                value("doors in the Keller", "16", "Keller"),
+                value("doors in the Erdgeschoss", "18", "Erdgeschoss"),
+            ]
+        },
+        "mustNot": [],
+    }
+
+
+def test_a_value_bound_to_a_label_counts_only_right_after_it() -> None:
+    case = _bound_case()
+    right = {"text": "Keller 16, Erdgeschoss 18", "sources": []}
+    swapped = {"text": "Keller 18, Erdgeschoss 16", "sources": []}
+    assert golden_eval.score(case, right)["passed"] is True
+    scored = golden_eval.score(case, swapped)
+    assert scored["passed"] is False
+    assert scored["failed"] == ["value:doors in the Keller", "value:doors in the Erdgeschoss"]
+
+
+def test_a_bound_value_reads_a_table_row_and_does_not_reach_past_sixty_characters() -> None:
+    case = _bound_case()
+    table = {"text": "| Keller | 16 |\n| Erdgeschoss | 18 |", "sources": []}
+    assert golden_eval.score(case, table)["passed"] is True
+    far = {"text": "Keller " + "x" * 70 + " 16, Erdgeschoss 18", "sources": []}
+    assert golden_eval.score(case, far)["passed"] is False
