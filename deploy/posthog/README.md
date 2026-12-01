@@ -211,13 +211,17 @@ in the view makes PostHog read every row.
 
 [`project/settings.json`](project/settings.json) is the reviewed copy of the
 project settings nothing else in the repo holds: the „internal and test" filter,
-path cleaning, cookieless mode, conversion goals. The replay triggers are not in it
-yet: their URL regex spells the old host escaped, which the brand-prose check refuses. Change the file, apply it
+path cleaning, cookieless mode, the replay triggers, conversion goals. Every
+production session of 10 s or more is recorded (from 2026-12-01; it was a 25 %
+sample), so a feature only one or two offices use has a recording to watch. Change the file, apply it
 with the PostHog MCP's `project-settings-update` (or Settings → Project), then
 read it back with `project-get` and set `read_back` to the date. The filter
 leaves out staging and local hosts, the internal cohort and the platform's own
 offices; it does not leave out the website (from 2026-12-01), so Web Analytics
-with the filter on shows `archos.tech`. The office ids are also in
+with the filter on shows `archos.tech`. An insight over `$pageview` that counts
+product users therefore names the app host itself (`$host` is `app.archos.tech`,
+or `app.piloti.at` for visits before 2026-11-15), as the tiles of „Product —
+Activation & usage" (dashboard 1013298) do. The office ids are also in
 `views/customer_events.sql` and `weekly-report/`: change all three together.
 
 ## Skills

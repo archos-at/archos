@@ -60,5 +60,58 @@
     "conversion_goals": [],
     "attribution_window_days": 90,
     "attribution_mode": "last_touch"
+  },
+  "session_recording_trigger_groups": {
+    "version": 2,
+    "groups": [
+      {
+        "id": "something-went-wrong",
+        "name": "Something went wrong (both stacks)",
+        "conditions": {
+          "events": [
+            {
+              "name": "$exception"
+            },
+            {
+              "name": "$rageclick"
+            },
+            {
+              "name": "$dead_click"
+            },
+            {
+              "name": "answer_feedback_submitted"
+            },
+            {
+              "name": "product_feedback_submitted"
+            },
+            {
+              "name": "answer_retry_thorough"
+            }
+          ],
+          "matchType": "any"
+        },
+        "sampleRate": 1
+      },
+      {
+        "id": "production-baseline",
+        "name": "Every production session",
+        "conditions": {
+          "urls": [
+            {
+              "url": "^https://app\\.archos\\.tech(/|$)",
+              "matching": "regex"
+            }
+          ],
+          "matchType": "any"
+        },
+        "sampleRate": 1,
+        "minDurationMs": 10000
+      }
+    ]
+  },
+  "session_recording_minimum_duration_milliseconds": 2000,
+  "session_recording_masking_config": {
+    "maskAllInputs": true,
+    "maskTextSelector": "*"
   }
 }
