@@ -177,14 +177,15 @@ export async function readContextInputs(
   const officeAssumed = assumedSubdivisionOf(setupRecords, countries.homeCountry)?.territoryId ?? null
   const sites = siteLeaves(profile?.profile, subdivisionTerritories(setupRecords), officeAssumed)
   const facts = profile?.profile?.facts ?? {}
-  const date = today ?? calendarDayIn(zone)
+  const officeDay = calendarDayIn(zone)
+  const date = today ?? officeDay
   return {
     homeCountry: countries.homeCountry,
     entitled,
     sites,
     date,
     packSeqs: await packSequences([...entitled, 'EU']),
-    procedures: proceduresOf(facts, sites, date),
+    procedures: proceduresOf(facts, sites, officeDay),
     recordsStamp: stamp,
     buildings: projectBuildings(profile?.profile, date, setupRecords),
   }

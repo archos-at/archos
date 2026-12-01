@@ -138,9 +138,7 @@ async function loadOfficeStandards(
 
 async function conversationDay(organizationId: string, conversationId: string | null | undefined): Promise<string | null> {
   if (!conversationId) return null
-  const startedAt = await advisory('read when the conversation began', () =>
-    findConversationStartedAt(conversationId, organizationId),
-  )
+  const startedAt = await findConversationStartedAt(conversationId, organizationId)
   return startedAt ? calendarDayIn(await officeTimeZone(organizationId), startedAt) : null
 }
 

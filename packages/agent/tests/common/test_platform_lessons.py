@@ -74,6 +74,11 @@ class TestResolution:
         _mock_bff(monkeypatch, ["not", "a", "dict"])
         assert get_platform_lessons_digest() is None
 
+    def test_malformed_payload_counts_as_a_failure_so_delivered_lessons_stay(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
+        _mock_bff(monkeypatch, ["not", "a", "dict"])
+        assert resolve_platform_lessons().failed is True
+
     def test_cache_avoids_repeat_fetch(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         calls = _mock_bff(monkeypatch, {"digest": DIGEST})

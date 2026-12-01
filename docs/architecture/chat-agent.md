@@ -151,7 +151,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   reads it through `langgraph.runtime.get_runtime()`; there is no second per-turn binding.
   Graph state holds messages and plain values only (`test_deep_checkpoint_roundtrip.py`).
 - **One backend instance, routed per turn** (`core/deep/backend.chat_backend`): `/drafts/`,
-  `/skills/` and `/memory/` (read-only) resolve through the run context;
+  `/skills/` and `/context/` (read-only) resolve through the run context;
   `/large_tool_results/` and `/conversation_history/` live in the conversation's scratch
   namespace of the draft store (`tools/documents/scratch.py`), erased with its tool data
   (`delete_conversation_tool_data`). Every `workspace__call` and `ifc_*` structured result is

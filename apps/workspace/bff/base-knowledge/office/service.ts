@@ -451,8 +451,9 @@ export async function baseKnowledgeForTurn(
     projectId ? findProjectProfileInOrg(projectId, organizationId) : Promise.resolve(null),
   ])
   const facts = profile?.profile?.facts ?? {}
-  const today = conversationDay ?? dayOf(new Date())
-  const reference = referenceDayOfProfile(facts, today)
+  const officeDay = dayOf(new Date())
+  const today = conversationDay ?? officeDay
+  const reference = referenceDayOfProfile(facts, officeDay)
   const day: TurnDay = { day: reference ?? today, basis: reference ? 'reference_day' : projectId ? 'no_reference_day' : 'no_project' }
   const documents = await visibleOfficeDocuments(organizationId, all.map((entry) => entry.documentId), SCREENED_ONLY)
   const readable = all.filter((entry) => documents.has(entry.documentId))

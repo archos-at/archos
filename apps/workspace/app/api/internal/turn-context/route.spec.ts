@@ -206,6 +206,12 @@ describe('POST /api/internal/turn-context', () => {
     expect(baseKnowledgeForTurn).toHaveBeenCalledWith('org_1', 'proj_1', expect.any(Promise), '2026-11-04')
   })
 
+  it('fails the turn context when the day the conversation began cannot be read, never reading the law on another day', async () => {
+    vi.mocked(findConversationStartedAt).mockRejectedValueOnce(new Error('db down'))
+    expect((await call()).status).toBeGreaterThanOrEqual(500)
+    expect(knowledgeContextForTurn).not.toHaveBeenCalled()
+  })
+
   it('always carries the knowledge context, unreadable as knowledge_unavailable, never absent (ADR-0175)', async () => {
     const { data } = await (await call()).json()
     expect(data.knowledgeContext).toEqual(UNAVAILABLE)

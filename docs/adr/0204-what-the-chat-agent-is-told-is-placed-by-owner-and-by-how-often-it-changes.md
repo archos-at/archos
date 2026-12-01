@@ -252,6 +252,12 @@ empty but the thread still holds it, the harness rewrites the thread before the 
 The model is told nothing. The notes are gone from what it reads and from the checkpoint, at the
 cost of one cache miss on that turn.
 
+The audience is read once, at the start of the turn, and withdrawal follows it, not whether a load
+succeeded. A turn that is not solo sends neither personal notes nor an `unavailable` marker for
+them, so it always withdraws. Only a solo turn can mark them unavailable and keep what it had. A
+conversation shared while such a turn runs is withdrawn on its next turn, because that turn reads
+the new audience.
+
 ### After a compaction
 
 At a compaction, `ChatSummarization` folds the head and every update before the cut into one

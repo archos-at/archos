@@ -85,7 +85,7 @@ def _fetch_digest() -> tuple[str | None, tuple[str, ...]]:
         return None, ()
     payload = bff_http.get_json("/api/internal/platform-lessons/digest", timeout=_REQUEST_TIMEOUT_SECONDS)
     if not isinstance(payload, dict):
-        return None, ()
+        raise bff_http.BffMalformedResponseError("the platform-lessons digest is not a JSON object")
     digest = sanitize_lessons_digest(payload.get("digest"))
     return digest, sanitize_lesson_ids(payload.get("lessonIds")) if digest else ()
 
