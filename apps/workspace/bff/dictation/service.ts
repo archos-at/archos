@@ -1,4 +1,5 @@
 import 'server-only'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import {
   BadRequestError,
   PayloadTooLargeError,
@@ -17,6 +18,14 @@ import {
 const MAX_REPORTED_DURATION_MS = 120_000
 
 const BACKEND_TIMEOUT_MS = 60_000
+
+export type DictationSecondsBucket = 'lt10' | '10to60' | 'gt60'
+
+export const dictationSecondsBucket = (durationMs: number | null): DictationSecondsBucket | undefined => {
+  if (durationMs === null) return undefined
+  if (durationMs < 10_000) return 'lt10'
+  return durationMs <= 60_000 ? '10to60' : 'gt60'
+}
 
 export interface DictationInput {
   audio: Blob
@@ -96,5 +105,12 @@ export async function transcribeDictation(
     console.warn('[Dictation] Transcription degraded:', data.error)
     throw toApiError(data.error)
   }
-  return { text: typeof data.text === 'string' ? data.text : '' }
+  const text = typeof data.text === 'string' ? data.text : ''
+  captureServer({
+    event: 'dictation_used',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: { seconds_bucket: dictationSecondsBucket(durationMs), empty: text.trim() === '' },
+  })
+  return { text }
 }

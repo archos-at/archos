@@ -31,6 +31,7 @@ const {
   deleteProjectDocument,
   dispatchDocument,
   dispatchIngest,
+  captureServer,
 } = vi.hoisted(() => ({
   s3Send: vi.fn(),
   ensureTenantBucketChecked: vi.fn(),
@@ -44,6 +45,7 @@ const {
   deleteProjectDocument: vi.fn(),
   dispatchDocument: vi.fn(),
   dispatchIngest: vi.fn(),
+  captureServer: vi.fn(),
 }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
@@ -61,6 +63,7 @@ vi.mock('@/lib/s3', () => ({
 }))
 vi.mock('@/lib/storage/bucket', () => ({ ensureTenantBucketChecked }))
 vi.mock('@/lib/storage/admission', () => ({ admitOrDiscard }))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEventOrThrow }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg }))
@@ -303,6 +306,41 @@ describe('fileGeneratedDocument', () => {
       expect(dispatchDocument).not.toHaveBeenCalled()
       expect(dispatchIngest).not.toHaveBeenCalled()
       expect(fetchSpy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the product event', () => {
+    it('sends document_uploaded with source agent for a document it filed, as the person it acted for', async () => {
+      const filed = await file()
+
+      expect(captureServer).toHaveBeenCalledTimes(1)
+      const { event, distinctId, organizationId, properties } = captureServer.mock.calls[0][0]
+      expect(event).toBe('document_uploaded')
+      expect(distinctId).toBe(SESSION.userId)
+      expect(organizationId).toBe(SESSION.organizationId)
+      expect(properties).toMatchObject({
+        source: 'agent',
+        shelf: 'project',
+        file_count: 1,
+        document_id: filed.documentId,
+        replaced: false,
+      })
+    })
+
+    it('sends nothing for a document that was already filed', async () => {
+      findDocumentAuthoredByRef.mockResolvedValue({ id: 'doc-old', filename: 'old.md', folderId: null })
+
+      await file()
+
+      expect(captureServer).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing when the audit write undoes the filing', async () => {
+      recordAuditEventOrThrow.mockRejectedValueOnce(new Error('audit rejected'))
+
+      await expect(file()).rejects.toThrow('audit rejected')
+
+      expect(captureServer).not.toHaveBeenCalled()
     })
   })
 

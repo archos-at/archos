@@ -67,7 +67,7 @@ export async function getDocumentDownload(
     }),
     { expiresIn: presignTtlSeconds() }
   )
-  await recordDocumentAccess(session, doc, 'download')
+  await recordDocumentAccess(session, doc, 'download', { asPdf: asRendition })
 
   return {
     downloadUrl,

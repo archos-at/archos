@@ -1,4 +1,5 @@
 import 'server-only'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { ConflictError } from '@/lib/api/errors'
 import {
   DEFAULT_PAGE_LIMIT,
@@ -50,6 +51,21 @@ export interface NewPersonalNote {
   sourceConversationId?: string | null
   sourceMessageId?: string | null
   topic?: string | null
+}
+
+export type PersonalMemoryChange = 'added' | 'edited' | 'pinned' | 'unpinned' | 'removed' | 'cleared'
+
+function announceChange(
+  owner: PersonalMemoryOwner,
+  change: PersonalMemoryChange,
+  extra: { provenance?: PersonalMemoryProvenance; count?: number } = {}
+): void {
+  captureServer({
+    event: 'personal_memory_changed',
+    distinctId: owner.userId,
+    organizationId: owner.organizationId,
+    properties: { change, ...extra },
+  })
 }
 
 async function ownerTopicNames(owner: PersonalMemoryOwner): Promise<string[]> {
@@ -112,6 +128,7 @@ export async function createPersonalMemoryItem(
       sourceMessageId: note.sourceMessageId ?? null,
       topic,
     })
+    announceChange(owner, 'added', { provenance: note.provenanceType })
     return { item, created: true }
   } catch (error) {
     if (!isUniqueViolation(error)) throw error
@@ -133,7 +150,12 @@ export async function editPersonalMemoryItem(
     rest.content === undefined ? {} : await storable(owner.organizationId, rest.content)
   const next = { ...rest, ...content, ...topic }
   try {
-    return await updatePersonalMemory(owner, id, next)
+    const updated = await updatePersonalMemory(owner, id, next)
+    if (updated) {
+      const pinOnly = patch.pinned !== undefined && Object.keys(patch).length === 1
+      announceChange(owner, pinOnly ? (patch.pinned ? 'pinned' : 'unpinned') : 'edited')
+    }
+    return updated
   } catch (error) {
     if (isUniqueViolation(error)) throw new ConflictError('Another personal note already says this')
     throw error
@@ -144,7 +166,9 @@ export async function removePersonalMemoryItem(
   owner: PersonalMemoryOwner,
   id: string
 ): Promise<boolean> {
-  return deletePersonalMemory(owner, id)
+  const removed = await deletePersonalMemory(owner, id)
+  if (removed) announceChange(owner, 'removed')
+  return removed
 }
 
 export async function listPersonalMemoryTopics(
@@ -189,11 +213,14 @@ export async function forgetPersonalMemoryItem(
   if (!(await deletePersonalMemory(owner, note.id))) {
     return { removedId: null, refused: 'not_found' }
   }
+  announceChange(owner, 'removed')
   return { removedId: note.id, refused: null }
 }
 
 export async function clearPersonalMemory(owner: PersonalMemoryOwner): Promise<number> {
-  return deleteAllPersonalMemory(owner)
+  const count = await deleteAllPersonalMemory(owner)
+  if (count > 0) announceChange(owner, 'cleared', { count })
+  return count
 }
 
 export async function buildPersonalMemoryDigest(

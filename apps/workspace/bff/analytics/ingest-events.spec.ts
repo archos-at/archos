@@ -15,6 +15,7 @@ import {
   failureReasonOf,
   fileTypeOf,
   resetIngestFailureLimiterForTests,
+  uploadShelfOf,
   type FinishedIngest,
 } from './ingest-events'
 
@@ -262,9 +263,33 @@ describe('announceDocumentUploaded', () => {
         upload_id: undefined,
         file_type: 'pdf',
         replaced: false,
+        shelf: undefined,
       },
     })
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Plan')
+  })
+})
+
+describe('announceDocumentUploaded: shelf and agent source', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('carries the shelf the document was stored on', () => {
+    announceDocumentUploaded('org-1', 'user-1', {
+      source: 'web',
+      filename: 'a.pdf',
+      documentId: 'doc-1',
+      shelf: uploadShelfOf('personal'),
+    })
+
+    expect(propertiesOf(0)).toMatchObject({ source: 'web', shelf: 'personal_shelf' })
+    expect(uploadShelfOf('project')).toBe('project')
+    expect(uploadShelfOf('office_shelf')).toBe('office_shelf')
+  })
+
+  it('sends an agent-written document with source agent', () => {
+    announceDocumentUploaded('org-1', 'user-1', { source: 'agent', filename: 'Bericht.md', documentId: 'doc-2', shelf: 'project' })
+
+    expect(propertiesOf(0)).toMatchObject({ source: 'agent', file_type: 'md', shelf: 'project', document_id: 'doc-2' })
   })
 })
 
