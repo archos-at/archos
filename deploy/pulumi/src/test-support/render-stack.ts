@@ -89,6 +89,11 @@ export async function renderProgram(load: () => Promise<Record<string, unknown>>
   );
 }
 
+/** A Job named for the content it runs (migrations, backfills) keeps one path as that content changes. */
+const CONTENT_KEYED_JOB = /-[0-9a-f]{10}$/;
+const resourceId = (r: Rendered): string =>
+  `${r.type.split(":").slice(1).join(":")}/${r.type === "kubernetes:batch/v1:Job" ? r.name.replace(CONTENT_KEYED_JOB, "") : r.name}`;
+
 export type ResourceBlock = { requests?: Record<string, unknown>; limits?: Record<string, unknown> };
 
 export function resourceBlocks(resources: Rendered[]): Record<string, ResourceBlock> {
@@ -102,7 +107,7 @@ export function resourceBlocks(resources: Rendered[]): Record<string, ResourceBl
     }
     for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`);
   };
-  for (const r of resources) walk(r.inputs, `${r.type.split(":").slice(1).join(":")}/${r.name}`);
+  for (const r of resources) walk(r.inputs, resourceId(r));
   return found;
 }
 
@@ -110,7 +115,7 @@ export function cpuScalingTargets(resources: Rendered[]): Record<string, unknown
   const found: Record<string, unknown> = {};
   for (const r of resources) {
     const spec = (r.inputs.spec ?? {}) as Record<string, any>;
-    const id = `${r.type.split(":").slice(1).join(":")}/${r.name}`;
+    const id = resourceId(r);
     for (const m of spec.metrics ?? []) {
       if (m?.resource?.name === "cpu") found[`${id}.metrics[cpu]`] = m.resource.target;
     }
@@ -160,7 +165,7 @@ export function podRequests(resources: Rendered[]): PodRequest[] {
     for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`, replicas, group, init || key === "initContainers");
   };
   for (const r of resources) {
-    const id = `${r.type.split(":").slice(1).join(":")}/${r.name}`;
+    const id = resourceId(r);
     const name = (r.inputs.metadata as { name?: string } | undefined)?.name ?? r.name;
     walk(r.inputs, id, minReplicas[name], undefined, false);
   }

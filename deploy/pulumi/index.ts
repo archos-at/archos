@@ -60,10 +60,8 @@ import { LANGFUSE, QDRANT } from "./src/constants";
 import { CMS, cmsImage } from "./src/config/cms";
 import { installCmsGatewayCredential, installWebCmsSecret } from "./src/platform/cms";
 import { installCmsTier } from "./src/platform/cms-tier";
-import { skipRolloutAwait } from "./src/platform/rollout-await";
 
 const cfg = loadConfig();
-if (cfg.images.rolloutAwait === "after") skipRolloutAwait(cfg.images.registry);
 const provider = makeProvider(cfg);
 
 const ns = makeAppNamespace(cfg, provider);
@@ -431,10 +429,8 @@ export const dnsRecords = dns
   : pulumi.output("(none: dnsEnabled=false — records are maintained by hand)");
 export const { inboundMailWorker, inboundMailOperator, inboundMailCloudflare } = inboundMailOutputs(cfg, inboundMail);
 export const deployedCommits = cfg.images.commits;
-export const jobRevisions = {
-  migrations: cfg.images.migrationsRevision ?? "",
-  backfills: cfg.images.backfillsRevision ?? "",
-};
+// The tag this deploy pinned; every image carries it, so it is the one to roll back to.
+export const deployedTag = cfg.images.tag;
 export const deployedImages = {
   backend: backendImage(cfg),
   frontend: frontendImage(cfg),

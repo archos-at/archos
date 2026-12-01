@@ -187,9 +187,25 @@ sets it and checks `git diff origin/prod -- deploy/pulumi/Pulumi.prod.yaml`.
   develop's first-parent line whose `sha-<commit>` tag GHCR has (a manifest
   `HEAD` per commit, up to 200 back). That is the newest commit CI passed.
 
+Staging then pins each image by **digest** (`PIN_DIGESTS=1`): CI builds an image
+only when its inputs change and retags it `sha-<commit>` for every commit, so
+the tag moves on every commit while the digest stays. An unchanged service keeps
+the ref it runs, Pulumi sees no change and its pods do not roll. Each image's
+build commit goes to `grid-oib:imageCommits` (stack output `deployedCommits`);
+an unchanged image keeps its commit, which also keys the backend's PostHog
+release, so the release id does not roll every backend pod either. Prod keeps
+its `sha-` tags.
+
+The migrate Job is named for what it applies, a hash of
+`apps/workspace/migrations` and `drizzle.config.ts`
+([`migrations-job.ts`](../../deploy/pulumi/src/app/migrations-job.ts)), on both
+stacks: it runs when those change, not on every frontend image. The frontend
+image still runs `drizzle-kit migrate` as it starts, so a pod never serves a
+schema older than the migrations it carries.
+
 Then the **downgrade guard**: each resolved commit must be the deployed commit
-or a descendant of it, where "deployed" is the stack output `deployedImages`
-that every `pulumi up` records. A resolved image older than the running one
+or a descendant of it, where "deployed" is the stack output `deployedCommits`,
+or for a tag ref the commit in `deployedImages`, that every `pulumi up` records. A resolved image older than the running one
 fails the job with both refs named; only an operator rollback may go
 backwards, and it logs a warning. A deployed ref that is not a `sha-` tag, or a
 commit the checkout does not know, is a warning, not a failure. Each service's

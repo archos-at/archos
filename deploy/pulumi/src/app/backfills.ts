@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
-import { appPullPolicy, backendImage } from "../config/images";
+import { appPullPolicy, backendImage, frontendImage } from "../config/images";
 import { commonLabels } from "../platform/namespaces";
 import { onNodeGroup } from "../platform/scheduling";
 import { hardenedContainerSecurityContext, hardenedJobSecurityContext } from "../platform/security";
@@ -191,16 +191,10 @@ export function installBackfills(
     { metadata: { namespace: w.namespace, labels: commonLabels(name) }, data: files },
     { provider: w.provider },
   );
-  const rev = cfg.images.backfillsRevision;
-  const keyed = rev !== undefined;
   return new k8s.batch.v1.Job(
-    keyed ? `${name}-${rev.slice(0, 10)}` : name,
+    name,
     {
-      metadata: {
-        namespace: w.namespace,
-        labels: commonLabels(name),
-        ...(keyed ? { annotations: { "pulumi.com/deletionPropagationPolicy": "background" } } : {}),
-      },
+      metadata: { namespace: w.namespace, labels: commonLabels(name) },
       spec: {
         backoffLimit: 1,
         activeDeadlineSeconds: BACKFILL_DEADLINE_MINUTES * 60,
@@ -208,9 +202,8 @@ export function installBackfills(
         template: {
           metadata: {
             labels: commonLabels(BACKFILL_POD),
-            annotations: keyed
-              ? { "deploy/backfills-revision": rev, "deploy/backfills": digest }
-              : { "deploy/image-tag": cfg.images.tag, "deploy/backfills": digest },
+            // Runs again when the app that writes the rows moves, not on every commit (digest pins).
+            annotations: { "deploy/app-images": `${backendImage(cfg)} ${frontendImage(cfg)}`, "deploy/backfills": digest },
           },
           spec: {
             enableServiceLinks: false, // see platform/security.ts — service-link env collisions
@@ -236,7 +229,6 @@ export function installBackfills(
       provider: w.provider,
       dependsOn: [secrets.secret, scripts, ...dependsOn],
       customTimeouts: { create: `${BACKFILL_DEADLINE_MINUTES + 5}m`, update: `${BACKFILL_DEADLINE_MINUTES + 5}m` },
-      ...(keyed ? { ignoreChanges: ["spec"] } : {}),
     },
   );
 }

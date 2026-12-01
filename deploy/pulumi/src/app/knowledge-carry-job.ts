@@ -38,7 +38,7 @@ export function knowledgeCarryEnv(w: AppWiring, cfg: DeployConfig): EnvVar[] {
     ...frontendEnv(w).filter((env) => typeof env.name !== "string" || !CARRY_OVERRIDES.has(env.name)),
     { name: "KNOWLEDGE_SINGLE_OPERATOR", value: "true" },
     { name: "KNOWLEDGE_CARRY_DEPLOYMENT", value: pulumi.getStack() },
-    { name: "KNOWLEDGE_CARRY_PROMOTION", value: `image ${cfg.images.tag}` },
+    { name: "KNOWLEDGE_CARRY_PROMOTION", value: `image ${frontendImage(cfg)}` },
     { name: "KNOWLEDGE_CARRY_WAIT_MINUTES", value: String(CARRY_WAIT_MINUTES) },
     ...(cfg.observability.enabled ? [{ name: "OTEL_SERVICE_NAME", value: "knowledge-carry" }] : []),
   ];
