@@ -69,7 +69,7 @@ def test_the_flows_the_design_review_found_are_listed_on_the_page(register, flow
 
 def test_latent_vendors_are_switchable_off_by_the_boot_check(register) -> None:
     latent = {row["id"]: row for row in register.rows if row["status"] == "latent"}
-    assert {"modal", "serper", "jina", "wandb", "langsmith"} <= set(latent)
+    assert {"serper", "jina", "wandb", "langsmith"} <= set(latent)
     for row in latent.values():
         assert row.get("activation_env") or row.get("no_boot_check"), row["id"]
 
@@ -228,14 +228,14 @@ def test_a_latent_vendor_switched_on_in_a_shipped_config_fails(tmp_path: Path) -
     register = check.Register(
         rows=[
             {
-                "id": "modal",
-                "name": "Modal",
+                "id": "sandbox",
+                "name": "Sandbox",
                 "status": "latent",
                 "activation_config": [r"_type:\s*deep_research_sandbox"],
             }
         ]
     )
-    assert any("switches on Modal" in error for error in check.latent_config_errors(register, tmp_path))
+    assert any("switches on Sandbox" in error for error in check.latent_config_errors(register, tmp_path))
 
 
 def test_an_endpoint_must_be_placed_in_iso_codes_on_one_of_the_rows_hosts(register) -> None:

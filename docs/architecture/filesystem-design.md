@@ -672,7 +672,7 @@ simultaneously a filter, a view, a URL and a retrieval scope.
 
 ## 13. Alternatives considered
 
-**Mount the estate into the Modal sandbox and give the agent a shell.** Rejected:
+**Mount the estate into a code sandbox and give the agent a shell.** Rejected:
 the sandbox is network-blocked and job-scoped by design, a POSIX mount gives up
 provenance and versioning at the moment of the write, and `rm -rf` over a
 tenant's Einreichung has no undo. Copy-in / copy-out of an explicit selection is
