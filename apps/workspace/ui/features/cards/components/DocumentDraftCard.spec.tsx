@@ -9,10 +9,11 @@ import type { FileItem } from '@/features/documents/file-types'
 
 const setCardDecision = vi.fn()
 
+let stubbedProjectId: string | null = 'proj-1'
 let stubbedCardInteractions: Record<string, { decision: string; decidedAt: string }> | undefined
 
 const storeState = () => ({
-  projectId: 'proj-1',
+  projectId: stubbedProjectId,
   setCardDecision,
   currentConversation: {
     id: 'conv-1',
@@ -482,6 +483,7 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
 
 describe('DocumentDraftCard — filed, and so signed off by the person who filed it', () => {
   beforeEach(() => {
+    stubbedProjectId = 'proj-1'
     vi.clearAllMocks()
     vi.stubGlobal('fetch', vi.fn())
   })
@@ -525,6 +527,16 @@ describe('DocumentDraftCard — filed, and so signed off by the person who filed
     expect(navigates).toBe(true)
     expect(openFiledDocument).not.toHaveBeenCalled()
     useFilePreviewStore.setState({ file: null, hidden: false, mode: 'modal' })
+  })
+
+  it('opens a filed personal document from the card body too, which has no project to open it beside', async () => {
+    stubbedProjectId = null
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const user = userEvent.setup()
+    render(<DocumentDraftCard {...FILED} />)
+    await user.click(screen.getByText(`Created by ${PRODUCT_NAME}`))
+    expect(assign).toHaveBeenCalledWith(expect.stringContaining('doc-1'))
   })
 
   it('still says who made it', () => {

@@ -64,6 +64,7 @@ export interface DocumentPeekTarget {
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
+  stillWanted?: () => boolean
 }
 
 export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
@@ -78,6 +79,7 @@ export async function openDocumentPeek(target: DocumentPeekTarget): Promise<bool
   }
   const row = statusRow(body)
   if (!row) return false
+  if (target.stillWanted && !target.stillWanted()) return true
 
   const file = fileItemFromStatus(row)
   openFilePeek({

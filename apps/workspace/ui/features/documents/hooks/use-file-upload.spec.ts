@@ -320,6 +320,23 @@ describe('useFileUpload — chat attachments', () => {
     )
   })
 
+  test('a retry never dismisses an entry that came back to life meanwhile', async () => {
+    mockDocumentsStoreState.trackedFiles = [
+      { id: 'old', fileName: 'plan.pdf', collectionName: CHAT, fileSize: 1000, status: 'failed' },
+    ]
+    const { result } = renderHook(() => useFileUpload({ collectionName: CHAT }))
+    mockDocumentsStoreState.trackedFiles = [
+      { id: 'old', fileName: 'plan.pdf', collectionName: CHAT, fileSize: 1000, status: 'ingesting' },
+    ]
+
+    await act(async () => {
+      void result.current.uploadFiles([makeFile()])
+      await Promise.resolve()
+    })
+
+    expect(mockDocumentsStoreState.dismissTrackedFiles).not.toHaveBeenCalled()
+  })
+
   test('a cancel is not a failure', async () => {
     const onError = vi.fn()
     const { result } = renderHook(() => useFileUpload({ collectionName: CHAT, onError }))

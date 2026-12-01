@@ -47,4 +47,24 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
     act(() => result.current.handlers.onDeleted(held.id))
     expect(result.current.channel.dialogFile).toBeNull()
   })
+
+  it('keeps a rename made while open after the file leaves the loaded level', () => {
+    const held = file('d1')
+    const { result, rerender } = renderHook(
+      ({ files }: { files: FileItem[] }) => useFileWorkspacePreview({ shelf, state: stateWith(files, []) }),
+      { initialProps: { files: [held] } }
+    )
+    act(() => result.current.selectFile(held.id))
+    rerender({ files: [{ ...held, displayName: 'New' }] })
+    rerender({ files: [] })
+    expect(result.current.channel.dialogFile?.displayName).toBe('New')
+  })
+
+  it('applies an edit to an open search hit the listing does not hold', () => {
+    const hit = file('in-subfolder')
+    const { result } = renderHook(() => useFileWorkspacePreview({ shelf, state: stateWith([], [hit]) }))
+    act(() => result.current.selectFile(hit.id))
+    act(() => result.current.handlers.onRenamed(hit.id, 'Umbenannt'))
+    expect(result.current.channel.dialogFile?.displayName).toBe('Umbenannt')
+  })
 })

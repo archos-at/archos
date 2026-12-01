@@ -1,6 +1,7 @@
 'use client'
 
 import type { ComposerSubject } from '@/features/chat/composer-types'
+import { useChatStore } from '@/features/chat/store'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { openDocumentPeek, type DocumentPeekTarget } from './open-filed-document'
 
@@ -22,5 +23,10 @@ export async function openSubjectFile(subject: ComposerSubject, projectId: strin
     return true
   }
   const source = subject.shelf ? SOURCE[subject.shelf] : projectId ? 'project' : 'session'
-  return openDocumentPeek({ documentId: subject.resourceId, source, projectId: source === 'project' ? projectId : null })
+  return openDocumentPeek({
+    documentId: subject.resourceId,
+    source,
+    projectId: source === 'project' ? projectId : null,
+    stillWanted: () => useChatStore.getState().composerSubject?.resourceId === subject.resourceId,
+  })
 }

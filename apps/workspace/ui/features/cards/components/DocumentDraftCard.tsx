@@ -87,6 +87,8 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
     if (window.getSelection()?.toString()) return
     if (shownFiled && href && shownDocumentId && projectId) {
       openFiled({ documentId: shownDocumentId, projectId, href, isMobile })
+    } else if (shownFiled && href) {
+      window.location.assign(href)
     } else if (!filing.filedKnown && conversationId) {
       openPreview()
     }

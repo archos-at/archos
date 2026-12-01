@@ -30,7 +30,7 @@ export function usePreviewChannel(
   const storeFileId = useFilePreviewStore((state) => state.file?.id ?? null)
   const [dialogHeld, setDialogHeld] = useState<FileItem | null>(null)
   const viaStore = shelf.preview.kind === 'store'
-  const dialogFile = viaStore || !dialogHeld ? null : (files.find((f) => f.id === dialogHeld.id) ?? dialogHeld)
+  const dialogFile = viaStore ? null : dialogHeld
   const openId = viaStore ? storeFileId : (dialogFile?.id ?? null)
   const projectName = shelf.preview.kind === 'store' ? shelf.preview.projectName : undefined
 
@@ -60,6 +60,23 @@ export function usePreviewChannel(
   }, [viaStore])
 
   useEffect(() => {
+    if (viaStore) return
+    setDialogHeld((held) => (held ? (files.find((f) => f.id === held.id) ?? held) : held))
+  }, [viaStore, files])
+
+  const patchHeld = useCallback(
+    (fileId: string, patch: Partial<FileItem>) => {
+      if (viaStore) {
+        const store = useFilePreviewStore.getState()
+        if (store.file?.id === fileId) store.patchFile(patch)
+        return
+      }
+      setDialogHeld((held) => (held?.id === fileId ? { ...held, ...patch } : held))
+    },
+    [viaStore]
+  )
+
+  useEffect(() => {
     if (!viaStore) return
     const store = useFilePreviewStore.getState()
     const held = store.file
@@ -69,7 +86,7 @@ export function usePreviewChannel(
     if (patch) store.patchFile(patch)
   }, [viaStore, files])
 
-  return { openId, open, close, dialogFile }
+  return { openId, open, close, dialogFile, patchHeld }
 }
 
 export function useDocParamSync({

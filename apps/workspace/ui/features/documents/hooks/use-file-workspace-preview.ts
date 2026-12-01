@@ -17,9 +17,12 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
     const elsewhere = hits.filter((hit) => !listed.has(hit.id))
     return elsewhere.length === 0 ? files : [...files, ...elsewhere]
   }, [files, hits])
+  const patchHeldRef = useRef<(fileId: string, patch: Partial<FileItem>) => void>(() => undefined)
   const patchFile = useCallback(
-    (fileId: string, patch: Partial<FileItem>) =>
-      setFiles((prev) => (prev.some((f) => f.id === fileId) ? prev.map((f) => (f.id === fileId ? { ...f, ...patch } : f)) : prev)),
+    (fileId: string, patch: Partial<FileItem>) => {
+      setFiles((prev) => (prev.some((f) => f.id === fileId) ? prev.map((f) => (f.id === fileId ? { ...f, ...patch } : f)) : prev))
+      patchHeldRef.current(fileId, patch)
+    },
     [setFiles]
   )
 
@@ -53,6 +56,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
   useEffect(() => {
     openableRef.current = openable
     openRef.current = channel.open
+    patchHeldRef.current = channel.patchHeld
     closeOpenRef.current = (fileId) => {
       if (channel.openId === fileId) channel.close()
     }

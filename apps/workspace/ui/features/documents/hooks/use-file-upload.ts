@@ -196,7 +196,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         return 0
       }
       setUploading(true)
-      const stale = staleEntriesFor(validFiles, sessionFiles)
+      const current = useDocumentsStore.getState().trackedFiles.filter((f) => f.collectionName === targetCollection)
+      const stale = staleEntriesFor(validFiles, current)
       if (stale.length > 0) dismissTrackedFiles(stale)
 
       if (screenedMessage) {
@@ -392,7 +393,6 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       asNorm,
       conversationProjectId,
       validationContext,
-      sessionFiles,
       fileUploadConfig,
       locale,
       ensureCollectionExists,
