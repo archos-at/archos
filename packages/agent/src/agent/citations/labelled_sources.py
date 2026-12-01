@@ -27,9 +27,10 @@ def number_labelled_sources(text: str) -> str:
     counter = iter(range(first, first + len(lines)))
     offset = sum(len(line) + 1 for line in lines[: heading + 1])
     for index in range(heading + 1, len(lines)):
+        original = lines[index]
         if not inside(offset, code):
-            lines[index] = _numbered_line(lines[index], numbers, counter)
-        offset += len(lines[index]) + 1
+            lines[index] = _numbered_line(original, numbers, counter)
+        offset += len(original) + 1
     if not numbers:
         return "\n".join(lines)
     body = "\n".join(lines[:heading])

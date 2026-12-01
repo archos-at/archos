@@ -138,3 +138,11 @@ def test_label_numbering_respects_ordered_items_repeats_nbsp_and_code():
     assert "Siehe [2] und [2]." in out
     assert "- [2] Bauordnung für Wien, § 63\n- [3] Bauordnung für Wien, § 63" in out
     assert "- [Beispiel] im Code" in out
+
+
+def test_a_shortened_source_line_does_not_shift_the_fenced_code_after_it():
+    from agent.citations.labelled_sources import number_labelled_sources
+
+    out = number_labelled_sources("**Quellen:**\n- [Example] Example\n```\n- [Example] example\n```")
+
+    assert out.endswith("```\n- [Example] example\n```")
