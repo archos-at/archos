@@ -155,3 +155,10 @@ def test_a_bound_value_reads_a_table_row_and_does_not_reach_past_sixty_character
     assert golden_eval.score(case, table)["passed"] is True
     far = {"text": "Keller " + "x" * 70 + " 16, Erdgeschoss 18", "sources": []}
     assert golden_eval.score(case, far)["passed"] is False
+
+
+def test_a_bound_value_does_not_reach_into_the_next_sentence() -> None:
+    case = _bound_case()
+    across = {"text": "Keller unbekannt. Dort sind 16 Türen. Erdgeschoss 18", "sources": []}
+    scored = golden_eval.score(case, across)
+    assert scored["failed"] == ["value:doors in the Keller"]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,8 @@ def holds_phrase(text: str, phrase: str) -> bool:
 
 LABEL_REACH = 60
 
+SENTENCE_END = re.compile(r"[.!?] ")
+
 
 def holds_bound(text: str, phrases: list[str], labels: list[str], all_labels: list[str]) -> bool:
     haystack = normalized(text)
@@ -49,7 +52,7 @@ def holds_bound(text: str, phrases: list[str], labels: list[str], all_labels: li
             if not before:
                 continue
             nearest = max(before, key=lambda entry: (entry[1], len(entry[0])))
-            if nearest[0] in labels:
+            if nearest[0] in labels and not SENTENCE_END.search(haystack[nearest[1] : start]):
                 return True
     return False
 

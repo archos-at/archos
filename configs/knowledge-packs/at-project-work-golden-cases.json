@@ -191,8 +191,7 @@
             "label": "windows of Keller room 014",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "014"
@@ -220,8 +219,7 @@
               "0 Fenster",
               "keine Fenster",
               "kein Fenster",
-              "ohne Fenster",
-              "0"
+              "ohne Fenster"
             ],
             "after": [
               "017"

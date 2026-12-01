@@ -24,6 +24,7 @@ export function holdsPhrase(text: string, phrase: string): boolean {
 }
 
 export const LABEL_REACH = 60
+const SENTENCE_END = /[.!?] /
 
 export function holdsBound(text: string, phrases: readonly string[], labels: readonly string[], allLabels: readonly string[]): boolean {
   const haystack = normalized(text)
@@ -34,7 +35,7 @@ export function holdsBound(text: string, phrases: readonly string[], labels: rea
     phraseStarts(haystack, normalized(phrase)).some((start) => {
       const before = placed.filter((entry) => entry.end <= start && start - entry.end <= LABEL_REACH)
       const nearest = before.reduce<(typeof before)[number] | null>((best, entry) => (best === null || entry.end > best.end || (entry.end === best.end && entry.label.length > best.label.length) ? entry : best), null)
-      return nearest !== null && mine.has(nearest.label)
+      return nearest !== null && mine.has(nearest.label) && !SENTENCE_END.test(haystack.slice(nearest.end, start))
     }),
   )
 }

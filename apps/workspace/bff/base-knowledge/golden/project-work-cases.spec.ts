@@ -146,6 +146,14 @@ describe('scoring a project-work case', () => {
     expect(scoreGoldenCase(models, answer(missing70)).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['AC20-FZK-Haus-70MiB.ifc'])
   })
 
+  it('takes neither a door count for a window count nor a count from the next sentence', () => {
+    const rooms = find('pw02-two-smallest-rooms-keller-windows')
+    expect(scoreGoldenCase(rooms, answer('Raum 014: 11,10 m², 0 Fenster, 2 Türen. Raum 017: 11,45 m², 2 Fenster, 0 Türen.')).passed).toBe(false)
+    const models = find('pw08-walls-without-fire-rating-all-models')
+    const unknown = 'AC20-Institute-Var-2.ifc: 121; AC20-FZK-Haus.ifc: 13; Ifc4_SampleHouse.ifc: 5; Building-Architecture.ifc: 4; AC20-FZK-Haus-70MiB.ifc: unbekannt. Das erste FZK-Haus hat 13 Wände. Insgesamt 156.'
+    expect(scoreGoldenCase(models, answer(unknown)).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['AC20-FZK-Haus-70MiB.ifc'])
+  })
+
   it('holds each turn of a conversation to its own values', () => {
     const golden = find('pw25-conversation-fzk-haus-doors')
     const turns = [
