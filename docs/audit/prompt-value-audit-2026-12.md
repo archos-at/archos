@@ -33,14 +33,16 @@ Tokens are characters / 4, the measure `test_static_prompt_deep.py` holds to
 | | Characters / 4 | o200k | Rendered with the card index, o200k |
 |---|---:|---:|---:|
 | Before (`1602c497d`) | 2,378 | 2,342 | 2,879 |
-| After | 3,730 | 3,341 | 3,878 |
+| After | 2,963 | 2,718 | 3,255 |
 
-The prompt grew by about 1,300 tokens. The visuals method is new (about 110). The
-`<working>` section is new (about 400 tokens). The order of precedence and the
-description of the reader are new (about 150). Whole sentences replaced
-fragments everywhere, because the owner's writing guide requires them and
-because a reasoning model spends tokens reconstructing a fragment (OpenAI, GPT-5
-prompting guide, on vague instructions).
+The prompt is 376 o200k tokens longer than the one it replaces. A second draft
+stood at 3,341. The owner asked to condense it without dropping a rule, and the
+condensed text is 2,718. What the old prompt did not hold accounts for the
+rest: the `<working>` section (about 300 tokens), the visuals method (about
+100), the order of precedence (about 90), the writing rules for the answers
+(about 60) and the English status words beside the German ones (about 30).
+Whole sentences also cost more than the fragments of the October cut, and the
+owner's writing guide requires them.
 
 ## What the prompt is written against
 
@@ -82,7 +84,7 @@ case that depends on the line.
 | Building law is one thing you know, most requests are other work | 3 | The October prompt read as a legal assistant |
 | The goal of a turn: the work finished or the question answered, from evidence, so the person can act | 3 | The success criterion the September audit found missing |
 | Your field, and the one-sentence decline | 3 | Product scope ([hobble register](../architecture/hobble-register-2026-09.md), section 5) |
-| /memory/ (lessons, project, person) and `<turn_context>` come from the platform | 3 | The turn note has the `user` role, so only this line says the person did not write it |
+| /memory/ and `<turn_context>` come from the platform | 3 | The turn note has the `user` role, so only this line says the person did not write it |
 
 ### `<good_result>`
 
@@ -93,7 +95,7 @@ case that depends on the line.
 | The result first, then the evidence, then open points | 3 | Kept, widened from "the value" to a file and a proposal |
 | Each fact names its evidence, with the five kinds | 3 | VISION, "Grounded and traceable". An assessment is allowed when it is called one |
 | Say what you could not find and who settles it | 3 | Kept |
-| As long as the request needs | 3 | Kept |
+| As long as the request needs | 3 | Merged into "Be brief" in the order of precedence |
 | The order of precedence, five steps | 3 | New. The September audit's first finding. Evidence wins over the request, the request over the office's instructions, those over brevity, brevity over form |
 | Office instructions and skills supply no normative value | 3 | Moved here from `<rules>`, stated once. The office's instructions are no longer in /memory/office.md: they follow the static prompt as a second system block, `<office_instructions>` ([`chat-agent.md`](../architecture/chat-agent.md)) |
 
