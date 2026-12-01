@@ -29,6 +29,14 @@ SELECT
             NULL
         )
     ) AS deployment,
-    coalesce(e.properties.organization_id, e.`$group_0`) AS organization_id
+    coalesce(e.properties.organization_id, e.`$group_0`) AS organization_id,
+    -- The marketing website shares the project and the `deployment` property:
+    -- its browser events carry its host, its server event `website_enquiry` the
+    -- service. Everything else is the product.
+    multiIf(
+        app_host IN ('archos.tech', 'www.archos.tech', 'piloti.at', 'www.piloti.at'), 'website',
+        e.properties.service = 'website', 'website',
+        'app'
+    ) AS surface
 FROM events AS e
 WHERE deployment = 'prod'

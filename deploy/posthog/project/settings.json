@@ -1,0 +1,64 @@
+{
+  "project": 269895,
+  "read_back": "2026-12-01",
+  "test_account_filters": [
+    {
+      "key": "id",
+      "type": "cohort",
+      "value": 235095,
+      "operator": "not_in"
+    },
+    {
+      "key": "organization_id",
+      "type": "event",
+      "value": [
+        "org_01KWEZPQ1B54E0KN9K838PCS89",
+        "org_01M34HRAZTEQPTD33H6WM3KY5K",
+        "org_01KYVEVMY9X582SSN872SBTR03",
+        "org_01M3P5VW8791FSCFCBMW9HMC9V",
+        "org_01M2TTD7J0N620NQ545ZDKSNGR"
+      ],
+      "operator": "is_not"
+    },
+    {
+      "key": "$host",
+      "type": "event",
+      "value": [
+        "app.dev.piloti.at",
+        "dev.piloti.at",
+        "dev.archos.tech",
+        "app.dev.archos.tech",
+        "localhost",
+        "localhost:3000"
+      ],
+      "operator": "is_not"
+    },
+    {
+      "key": "app_host",
+      "type": "event",
+      "value": [
+        "app.dev.piloti.at",
+        "app.dev.archos.tech"
+      ],
+      "operator": "is_not"
+    }
+  ],
+  "path_cleaning_filters": [
+    {
+      "alias": "<id>",
+      "order": 0,
+      "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    },
+    {
+      "alias": "<org>",
+      "order": 1,
+      "regex": "org_[0-9A-Z]{26}"
+    }
+  ],
+  "cookieless_server_hash_mode": 2,
+  "marketing_analytics_config": {
+    "conversion_goals": [],
+    "attribution_window_days": 90,
+    "attribution_mode": "last_touch"
+  }
+}

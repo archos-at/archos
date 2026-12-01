@@ -203,8 +203,22 @@ in the view makes PostHog read every row.
 
 | File | View |
 |---|---|
-| [`prod_events.sql`](views/prod_events.sql) | `prod_events`: every production event, staging left out, with `deployment`, `app_host` and `organization_id` |
-| [`customer_events.sql`](views/customer_events.sql) | `customer_events`: `prod_events` without the platform's own offices |
+| [`prod_events.sql`](views/prod_events.sql) | `prod_events`: every production event, staging left out, with `deployment`, `app_host`, `organization_id` and `surface` (`app`, or `website` for `archos.tech` and the website's server event) |
+| [`customer_events.sql`](views/customer_events.sql) | `customer_events`: the product's events (`surface = app`) without the platform's own offices. Until 2026-12-01 it held the website too, so a people count over `$pageview` or `$autocapture` read before then is inflated by website visitors |
+| [`website_events.sql`](views/website_events.sql) | `website_events`: the marketing website's events (`surface = website`) |
+
+## Project settings: `project/`
+
+[`project/settings.json`](project/settings.json) is the reviewed copy of the
+project settings nothing else in the repo holds: the „internal and test" filter,
+path cleaning, cookieless mode, conversion goals. The replay triggers are not in it
+yet: their URL regex spells the old host escaped, which the brand-prose check refuses. Change the file, apply it
+with the PostHog MCP's `project-settings-update` (or Settings → Project), then
+read it back with `project-get` and set `read_back` to the date. The filter
+leaves out staging and local hosts, the internal cohort and the platform's own
+offices; it does not leave out the website (from 2026-12-01), so Web Analytics
+with the filter on shows `archos.tech`. The office ids are also in
+`views/customer_events.sql` and `weekly-report/`: change all three together.
 
 ## Skills
 
