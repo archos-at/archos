@@ -5,7 +5,6 @@ import { featureDisabledProblem } from './feature-disabled'
 
 export const FEATURE_FLAGS = {
   modelConfiguration: 'runtime-model-config',
-  deepResearch: 'deep-research',
   taskAutomation: 'task-automation',
   projectKnowledgePage: 'project-knowledge-page',
   byokLlm: 'byok-llm',
@@ -42,7 +41,6 @@ export type KnownFeatureFlag = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS
 
 export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'rollout'>> = {
   'runtime-model-config': 'entitlement',
-  'deep-research': 'entitlement',
   'task-automation': 'entitlement',
   'byok-llm': 'entitlement',
   collaboration: 'entitlement',

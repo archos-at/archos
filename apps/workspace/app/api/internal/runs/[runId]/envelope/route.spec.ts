@@ -263,7 +263,7 @@ describe('capabilityOf', () => {
       FEATURE_FLAGS.skills,
     )
     expect(capabilityOf({ trigger: 'delegated', kind: 'deep-research', definitionId: null })).toBe(
-      FEATURE_FLAGS.deepResearch,
+      FEATURE_FLAGS.taskAutomation,
     )
     expect(capabilityOf({ trigger: 'delegated', kind: 'submission_check', definitionId: 'def-1' })).toBe(
       FEATURE_FLAGS.taskAutomation,

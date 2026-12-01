@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { runViewSchema, type RunView } from './run-ledger-types'
-import type { PlanDocument, PlanDocuments } from './plan-documents'
+import type { PlanDocument } from './plan-documents'
 
 export type RunViewFetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -53,31 +53,6 @@ export function runCancelPath(projectId: string, runId: string): string {
 
 export function runsPath(projectId: string): string {
   return `/api/projects/${encodeURIComponent(projectId)}/runs`
-}
-
-export const commissionedRunSchema = z
-  .object({
-    runId: z.string().min(1),
-    runMessageId: z.string().nullable(),
-    conversationId: z.string(),
-    status: z.string(),
-  })
-  .strict()
-export type CommissionedRun = z.infer<typeof commissionedRunSchema>
-
-export async function commissionRun(
-  projectId: string,
-  input: { conversationId: string; question: string; context?: string; documents?: PlanDocuments },
-  run: RunViewFetch = (i, init) => fetch(i, init)
-): Promise<CommissionedRun> {
-  const response = await run(runsPath(projectId), {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify(input),
-  })
-  if (!response.ok) throw new RunViewError(response.status, 'The run could not be commissioned')
-  return commissionedRunSchema.parse(await response.json())
 }
 
 export function runDocumentsPath(projectId: string, runId: string): string {

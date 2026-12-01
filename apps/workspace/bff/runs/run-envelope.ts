@@ -33,7 +33,6 @@ function refuse(refusal: RunEnvelopeRefusal, message: string): RunEnvelopeOutcom
 
 export function capabilityOf(run: Pick<TaskRun, 'trigger' | 'kind' | 'definitionId'>): KnownFeatureFlag {
   if (run.trigger !== 'delegated') return FEATURE_FLAGS.skills
-  if (run.kind === 'deep-research' && run.definitionId === null) return FEATURE_FLAGS.deepResearch
   return FEATURE_FLAGS.taskAutomation
 }
 

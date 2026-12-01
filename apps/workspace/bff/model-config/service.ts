@@ -5,6 +5,7 @@ import { ForbiddenError } from '@/lib/api/errors'
 import { getCached, invalidateCached } from '@/lib/cache'
 import { invalidateBackendModelConfig } from './backend-key'
 import { orgModelConfigs, orgModelConfigVersions, type OrgModelConfigVersion } from '@/lib/db/schema/org-model-config'
+import { isAgentGroupId } from './agent-groups'
 import { getPlatformModelDefaults } from './platform-defaults'
 
 const OVERRIDES_CACHE_TTL_MS = 5 * 60 * 1000
@@ -24,7 +25,7 @@ export interface OrgModelConfigView {
 function flattenModelOverrides(overrides: ModelOverrides | null | undefined): Record<string, string> {
   const flat: Record<string, string> = {}
   for (const [group, value] of Object.entries(overrides ?? {})) {
-    if (value && typeof value.model === 'string') flat[group] = value.model
+    if (isAgentGroupId(group) && value && typeof value.model === 'string') flat[group] = value.model
   }
   return flat
 }

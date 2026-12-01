@@ -85,14 +85,14 @@ describe('groupsEligibleForBootstrap', () => {
     expect(groupsEligibleForBootstrap({})).toEqual([])
   })
 
-  it('refuses a group when only SOME of its LLMs are on the platform provider', () => {
-    const deepResearch = AGENT_GROUPS.find((group) => group.id === 'deep_research')
-    expect(deepResearch?.configLlmRefs.length).toBeGreaterThan(1)
+  it('refuses a group whose LLM is not on the platform provider, and keeps the others', () => {
+    const clarifier = AGENT_GROUPS.find((group) => group.id === 'clarifier')
+    expect(clarifier?.configLlmRefs.length).toBeGreaterThan(0)
     const mixed: LlmBaseUrls = {
       ...allOn(OPENROUTER),
-      [deepResearch!.configLlmRefs[0]]: 'https://api.openai.com/v1',
+      [clarifier!.configLlmRefs[0]]: 'https://api.openai.com/v1',
     }
-    expect(groupsEligibleForBootstrap(mixed)).not.toContain('deep_research')
+    expect(groupsEligibleForBootstrap(mixed)).not.toContain('clarifier')
     expect(groupsEligibleForBootstrap(mixed)).toContain('shallow_research')
   })
 
@@ -224,11 +224,11 @@ describe('bootstrapPlatformModelDefaults', () => {
     validateOverrides.mockReturnValue({
       ok: false,
       errors: {
-        deep_research: [
+        shallow_research: [
           {
             code: 'context_too_small',
-            message: 'context length 32768 is below the required 131072',
-            params: { actual: 32768, required: 131072 },
+            message: 'context length 32768 is below the required 65536',
+            params: { actual: 32768, required: 65536 },
           },
         ],
       },
@@ -253,7 +253,7 @@ describe('bootstrapPlatformModelDefaults', () => {
     validateOverrides.mockReturnValue({
       ok: false,
       errors: {
-        deep_research: [{ code: 'not_zdr', message: 'no zero-data-retention endpoint', params: {} }],
+        shallow_research: [{ code: 'not_zdr', message: 'no zero-data-retention endpoint', params: {} }],
       },
       snapshot: {},
     })

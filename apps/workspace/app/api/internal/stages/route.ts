@@ -25,7 +25,7 @@ export const GET = internalApiRoute(
     return {
       enabled,
       features: {
-        deepResearch: entitlement.deepResearch,
+        deepResearch: false,
         tasks: entitlement.tasks,
         folderCards,
         licensedSeam,

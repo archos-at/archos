@@ -28,12 +28,12 @@ describe.skipIf(!url)('platform model defaults against live Postgres', () => {
     expect(await getPlatformModelDefaults()).toEqual({})
 
     await savePlatformModelDefaults({
-      defaults: { shallow_research: 'vendor/fast', deep_research: 'vendor/deep' },
-      modelSnapshot: { shallow_research: { id: 'vendor/fast' }, deep_research: { id: 'vendor/deep' } },
+      defaults: { shallow_research: 'vendor/fast', follow_ups: 'vendor/deep' },
+      modelSnapshot: { shallow_research: { id: 'vendor/fast' }, follow_ups: { id: 'vendor/deep' } },
       note: 'initial fleet default',
       ...actor,
     })
-    expect(await getPlatformModelDefaults()).toEqual({ shallow_research: 'vendor/fast', deep_research: 'vendor/deep' })
+    expect(await getPlatformModelDefaults()).toEqual({ shallow_research: 'vendor/fast', follow_ups: 'vendor/deep' })
 
     await savePlatformModelDefaults({
       defaults: { shallow_research: 'vendor/faster' },

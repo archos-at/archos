@@ -1,16 +1,13 @@
-import { ConflictError, ForbiddenError } from '@/lib/api/errors'
+import { ForbiddenError } from '@/lib/api/errors'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
-import {
-  isDeepResearchEnabledForOrg,
-  isTaskAutomationEnabledForOrg,
-} from '@/lib/workos/feature-flags'
+import { isTaskAutomationEnabledForOrg } from '@/lib/workos/feature-flags'
 import {
   requireEnvelopeProject,
   requirePinnedSession,
   requireVerifiedContext,
 } from '@/lib/api/internal-envelope'
 import { withTenant } from '@/lib/db/tenant-context'
-import { commissionResearchRun, delegateTask } from '@/lib/tasks/delegation'
+import { delegateTask } from '@/lib/tasks/delegation'
 import { internalTaskRequestSchema, parseTaskDue } from '@/lib/tasks/wire'
 
 export const POST = internalApiRoute(
@@ -21,33 +18,10 @@ export const POST = internalApiRoute(
     const session = await requirePinnedSession(context)
     requireEnvelopeProject(context, body.projectId)
 
-    const allowed =
-      body.op === 'research'
-        ? await isDeepResearchEnabledForOrg(context.organizationId)
-        : await isTaskAutomationEnabledForOrg(context.organizationId)
-    if (!allowed) {
+    if (!(await isTaskAutomationEnabledForOrg(context.organizationId))) {
       throw new ForbiddenError(
-        body.op === 'research'
-          ? 'Deep research is not available in this workspace.'
-          : 'Tasks and schedules are not available in this workspace. ' +
-            'Answer the question directly in the conversation instead.',
-      )
-    }
-
-    if (body.op === 'research') {
-      if (!context.conversationId) {
-        throw new ConflictError('A research run needs the thread it was asked in')
-      }
-      const conversationId = context.conversationId
-      return withTenant({ organizationId: context.organizationId, userId: context.userId }, () =>
-        commissionResearchRun(session, {
-          projectId: body.projectId,
-          conversationId,
-          question: body.question,
-          context: body.context ?? null,
-          dataSources: body.dataSources ?? null,
-          documents: body.documents ?? null,
-        }),
+        'Tasks and schedules are not available in this workspace. ' +
+          'Answer the question directly in the conversation instead.',
       )
     }
 

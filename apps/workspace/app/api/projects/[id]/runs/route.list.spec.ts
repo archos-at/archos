@@ -18,15 +18,15 @@ vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
   requireSkillsEnabled: vi.fn().mockReturnValue(null),
   requireTaskAutomationEnabled: vi.fn().mockReturnValue(null),
-  requireFeature: vi.fn().mockReturnValue(null),
 }))
 
 vi.mock('@/lib/tasks/service', () => ({
   listTaskRunViews: vi.fn(),
 }))
 
-import { FEATURE_FLAGS, requireFeature, requireTaskAutomationEnabled } from '@/lib/authz/feature-flags'
+import { requireSkillsEnabled, requireTaskAutomationEnabled } from '@/lib/authz/feature-flags'
 import { listTaskRunViews } from '@/lib/tasks/service'
+import * as route from './route'
 import { GET } from './route'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
@@ -79,21 +79,18 @@ describe('GET /api/projects/[id]/runs', () => {
     expect((await get()).status).toBe(403)
   })
 
-  it('lists the deep-research runs under the deep-research entitlement, not the task gates', async () => {
+  it('still lists the runs of a past deep research, under the skills gate and not the task gates', async () => {
     vi.mocked(requireTaskAutomationEnabled).mockReturnValue(
       Response.json({ error: 'feature-disabled' }, { status: 403 }),
     )
 
     expect((await get('?kind=deep-research')).status).toBe(200)
-    expect(requireFeature).toHaveBeenCalledWith(expect.anything(), FEATURE_FLAGS.deepResearch)
+    expect(requireSkillsEnabled).toHaveBeenCalled()
     expect(listTaskRunViews).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 50, kind: 'deep-research' })
   })
 
-  it('answers 403 for deep-research runs where the organization has no deep research', async () => {
-    vi.mocked(requireFeature).mockReturnValue(Response.json({ code: 'feature_disabled' }, { status: 403 }) as never)
-
-    expect((await get('?kind=deep-research')).status).toBe(403)
-    expect(listTaskRunViews).not.toHaveBeenCalled()
+  it('no longer starts a run: the route has no POST', () => {
+    expect('POST' in route).toBe(false)
   })
 
   it('refuses a kind outside the task vocabulary', async () => {

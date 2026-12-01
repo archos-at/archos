@@ -32,7 +32,7 @@ afterEach(() => {
 describe('the registry', () => {
   it('contains the known flags with their WorkOS slugs', () => {
     expect(FEATURE_FLAGS.modelConfiguration).toBe('runtime-model-config')
-    expect(FEATURE_FLAGS.deepResearch).toBe('deep-research')
+    expect(Object.values(FEATURE_FLAGS)).not.toContain('deep-research')
     expect(FEATURE_FLAGS.memoryReflection).toBe('memory-reflection')
     expect(FEATURE_FLAGS.postAnswerFollowUps).toBe('post-answer-follow-ups')
   })
@@ -54,7 +54,6 @@ describe('the registry', () => {
         'agent-thread-replies',
         'byok-llm',
         'collaboration',
-        'deep-research',
         'drawing-measure',
         'folder-cards',
         'inbound-mail',
@@ -178,7 +177,7 @@ describe('where nobody signs in (REQUIRE_AUTH unset): rollouts on, entitlements 
     expect(isSkillsEnabled({ featureFlags: null })).toBe(false)
     expect(isCollaborationEnabled({ featureFlags: null })).toBe(false)
     expect(isMailImportEnabled({ featureFlags: null })).toBe(false)
-    expect(isFeatureEnabled({ featureFlags: null }, FEATURE_FLAGS.deepResearch)).toBe(false)
+    expect(isFeatureEnabled({ featureFlags: null }, FEATURE_FLAGS.skills)).toBe(false)
   })
 
   it('is not talked into an entitlement by a retired environment variable', () => {

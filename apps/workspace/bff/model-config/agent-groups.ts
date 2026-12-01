@@ -30,21 +30,6 @@ export const AGENT_GROUPS: AgentGroupDefinition[] = [
     requirements: { requiredParameters: ['tools'], minContextLength: 65536 },
   },
   {
-    id: 'deep_research',
-    label: 'Deep research',
-    description:
-      'Orchestrator, planner, researcher, and report writer of multi-phase deep research. The heaviest reasoning and longest contexts in the system.',
-    configLlmRefs: ['deep_orchestrator_llm', 'deep_planner_llm', 'deep_researcher_llm'],
-    requirements: { requiredParameters: ['tools'], minContextLength: 131072 },
-  },
-  {
-    id: 'deep_research_router',
-    label: 'Deep-research source router',
-    description: 'Routes deep-research subtasks to data sources. Small, high-frequency structured outputs.',
-    configLlmRefs: ['deep_router_llm'],
-    requirements: { requiredParameters: [], minContextLength: 16384 },
-  },
-  {
     id: 'memory_reflection',
     label: 'Memory reflection',
     description:
