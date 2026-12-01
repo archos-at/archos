@@ -198,7 +198,9 @@ class TestProviderWithModelOverrides:
         provider.configure(
             LLMRole.ROUTER, FakeChatModel(model_name="router/model"), group=AgentGroup.DEEP_RESEARCH_ROUTER
         )
-        provider.configure(LLMRole.PLANNER, FakeChatModel(model_name="planner/model"), group=AgentGroup.MEMORY_REFLECTION)
+        provider.configure(
+            LLMRole.PLANNER, FakeChatModel(model_name="planner/model"), group=AgentGroup.MEMORY_REFLECTION
+        )
         return provider
 
     def test_identity_when_no_relevant_override(self):
