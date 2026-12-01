@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import fields as dataclass_fields
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from agent_testing.claim_judge_stub import failing_judge
@@ -16,9 +18,11 @@ from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Finding
 from agent.common.claim_judge import Unavailable
 from agent.core import answer_pipeline
-from agent.core.answer_check import TurnCheck
-from agent.core.answer_pipeline import finalize_answer
-from agent.core.ledger import assemble_result
+from agent.core.answer_pipeline import answer_index
+from agent.core.deep.harness import deep_pending_check
+from agent.core.deep.middleware.settle import settle_answer
+from agent.core.ledger import answer_fields
+from agent.core.models import ResearchAgentState
 from agent.stages import confidence_check
 from agent.stages.confidence_check import DeferredCheck
 from agent.stages.confidence_check import judge_answer
@@ -28,7 +32,15 @@ APPROVALS = (
     '{"assignee": "Anna Berger", "status": "pending", "document": "Schnitt A-A"},'
     '{"assignee": "Anna Berger", "status": "approved", "document": "Lageplan"}]}'
 )
-ANSWER_ENVELOPE = '```answer_json\n{{"kind": "direct", "confidence": {{"level": "high"}}, "answer": "{prose}"}}\n```'
+
+
+class _Prose:
+    def format(self, prose: str) -> str:
+        return prose.replace("\\n", "\n").replace('\\"', '"')
+
+
+ANSWER_ENVELOPE = _Prose()
+NO_JUDGE = object()
 
 
 def _workspace_read(call_id: str = "w1") -> list:
@@ -51,11 +63,18 @@ async def _finalize(
     messages: list, registry: SourceRegistry | None = None, judge=None, context: tuple[str, ...] = (), **kwargs
 ):
     registry = registry if registry is not None else SourceRegistry()
-    check = TurnCheck(judge or stub_judge(), context)
-    final = await finalize_answer(
-        messages, registry=registry, tools=[], repair=None, turn_sources=[], check=check, **kwargs
-    )
-    return final, assemble_result({"messages": messages}, final, turn_sources=[], turn_measurements=[])
+    measured = [SimpleNamespace(value_text=value) for value in kwargs.pop("measured_values", ())]
+    with patch("agent.core.deep.middleware.settle.get_measurement_captures", return_value=measured):
+        settled = await settle_answer(
+            messages, answer_index(messages), registry=registry, tools=[], patch=None, context=context, **kwargs
+        )
+    fields = answer_fields(settled.final, turn_sources=[], turn_measurements=[], measurement_grounded=False)
+    state = ResearchAgentState(messages=[], **fields)
+    judge = None if judge is NO_JUDGE else judge or stub_judge()
+    pending = deep_pending_check({"answer_result": {**fields, "evidence": settled.evidence}}, judge)
+    final = SimpleNamespace(**{f.name: getattr(settled.final, f.name) for f in dataclass_fields(settled.final)})
+    final.pending_check = pending
+    return final, state
 
 
 async def _graded(messages: list, registry: SourceRegistry | None = None, judge=None, **kwargs) -> dict:
@@ -195,7 +214,7 @@ async def test_an_unavailable_check_surfaces_no_level_and_is_scored(monkeypatch)
 async def test_no_judge_at_all_is_the_same_unavailable_turn():
     messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose="3."))]
 
-    final = await finalize_answer(messages, registry=SourceRegistry(), tools=[], repair=None, turn_sources=[])
+    final, _ = await _finalize(messages, judge=NO_JUDGE)
     graded = await judge_answer(DeferredCheck(final.pending_check))
 
     assert graded["confidence_check"]["unavailable_reason"] == {"cause": "no_judge"}
@@ -241,8 +260,7 @@ async def test_an_answer_that_drew_on_nothing_is_not_checked():
 
 async def test_an_answer_that_drew_on_the_turn_is_checked_without_any_self_report():
     prose = "Anna Berger hat 3 Freigaben."
-    envelope = '```answer_json\n{"kind": "direct", "answer": "' + prose + '"}\n```'
-    messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(envelope)]
+    messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(prose)]
 
     graded = await _graded(messages, judge=stub_judge("high"))
 
@@ -256,7 +274,7 @@ async def test_a_measurement_and_a_reading_reach_the_check_and_a_place_is_no_pas
 
     evidence = await _evidence(messages, registry, measured_values=["2,70 m"])
 
-    assert evidence.measurements == ["2,70 m"] and evidence.passages == []
+    assert list(evidence.measurements) == ["2,70 m"] and not evidence.passages
     assert any("Gangbreite 1,10 m" in reading for reading in evidence.readings)
 
 
@@ -295,79 +313,6 @@ async def test_a_locus_the_cited_passage_does_not_hold_is_removed_from_the_answe
 
     assert "Punkt 11.2.1 [1], die Belichtung Punkt 9.1." in final.content
     assert DROPPED_CITATION_MARKER not in final.content
-
-
-WORK_ENVELOPE = (
-    '```answer_json\n{{"kind": "work", "confidence": {{"level": "high"}}, "answer": "{prose}", '
-    '"work": {{"proposed": [{{"text": "Ordner Brandschutz anlegen"}}]}}}}\n```'
-)
-PROPOSED = (
-    "Proposed — the person decides. Nothing was changed. "
-    "Proposal 6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c: Create a folder in a project (name: Brandschutz)."
-)
-
-
-def _workspace_proposal(call_id: str = "w2") -> list:
-    return [
-        AIMessage(
-            content="",
-            tool_calls=[
-                {
-                    "id": call_id,
-                    "name": "workspace__call",
-                    "args": {
-                        "name": "project-folder-create",
-                        "input": {"params": {"id": "p1"}, "body": {"name": "Brandschutz"}},
-                    },
-                }
-            ],
-        ),
-        ToolMessage(content=PROPOSED, tool_call_id=call_id, name="workspace__call"),
-    ]
-
-
-FILED_ID = "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c"
-
-
-async def test_a_reported_proposal_no_write_filed_is_dropped_and_scored(monkeypatch):
-    written: list = []
-    monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, **_: written.extend(scores))
-    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: written.extend(scores))
-    envelope = (
-        '```answer_json\n{"kind": "work", "confidence": {"level": "high"}, '
-        '"answer": "Den Ordner Brandschutz habe ich vorgeschlagen.", "work": {"proposed": ['
-        f'{{"text": "Ordner Brandschutz anlegen", "ref": "{FILED_ID.upper()}"}},'
-        '{"text": "Lea ins Projekt aufnehmen", "ref": "0b0b0b0b-0000-4000-8000-000000000000"},'
-        '{"text": "Plan umbenennen"}], "next": [{"text": "Ordner freigeben", "who": "Anna"}]}}\n```'
-    )
-    messages = [HumanMessage("Leg einen Ordner Brandschutz an."), *_workspace_proposal(), AIMessage(envelope)]
-
-    final, _ = await _finalize(messages)
-
-    assert final.answer_meta["work"] == {
-        "proposed": [{"text": "Ordner Brandschutz anlegen", "ref": FILED_ID.upper()}],
-        "next": [{"text": "Ordner freigeben", "who": "Anna"}],
-    }
-    assert {score.name: score.value for score in written}["work-proposals-unfiled"] == 2.0
-
-
-async def test_a_proposal_filed_last_turn_is_not_this_turns_report():
-    envelope = (
-        '```answer_json\n{"kind": "work", "confidence": {"level": "high"}, '
-        '"answer": "Den Ordner habe ich vorgeschlagen.", "work": {"proposed": ['
-        f'{{"text": "Ordner Brandschutz anlegen", "ref": "{FILED_ID}"}}]}}}}\n```'
-    )
-    messages = [
-        HumanMessage("Leg einen Ordner an."),
-        *_workspace_proposal(),
-        AIMessage("Vorgeschlagen."),
-        HumanMessage("Und jetzt?"),
-        AIMessage(envelope),
-    ]
-
-    final, _ = await _finalize(messages)
-
-    assert "work" not in (final.answer_meta or {})
 
 
 def _hold_a_look(reading: str, name: str = "Grundriss_EG.pdf") -> None:
@@ -535,58 +480,3 @@ async def test_an_answer_resting_on_law_the_records_do_not_settle_is_marked(gate
         set_turn_knowledge_context(None)
 
     assert state.answer_law_unsettled is unsettled
-
-
-REASONED_ENVELOPE = (
-    '```answer_json\n{{"kind": "walkthrough", "confidence": {{"level": "{level}", "reason": "{reason}"}}, '
-    '"answer": "{prose}"}}\n```'
-)
-UNCHECKED = "Gebäudeklasse aus dem Profil; Bindung der OIB-RL 2 nicht an der Quelle geprüft"
-
-
-def _reasoned_turn(level: str, reason: str) -> list:
-    prose = "Für das Projekt ist im Profil **GK 5** bestätigt."
-    envelope = REASONED_ENVELOPE.format(level=level, reason=reason, prose=prose)
-    return [HumanMessage("Welche Gebäudeklasse ist das?"), *_workspace_read(), AIMessage(envelope)]
-
-
-async def _reasoned(level: str, reason: str, judge) -> dict:
-    return await _graded(_reasoned_turn(level, reason), judge=judge)
-
-
-async def test_the_check_reads_the_answers_own_confidence_reason():
-    evidence = await _evidence(_reasoned_turn("high", UNCHECKED))
-
-    assert evidence.confidence_reason == UNCHECKED
-
-
-async def test_an_open_point_the_check_reads_holds_a_backed_answer_to_medium():
-    graded = await _reasoned("high", UNCHECKED, stub_judge("high", open_points=[UNCHECKED]))
-
-    assert graded["confidence_check"]["level"] == "high"
-    assert graded["answer_confidence"] == "medium" and graded["answer_confidence_capped_reason"] == "open_point"
-
-
-async def test_a_gap_the_answer_names_holds_the_level_through_the_checks_open_points_not_the_self_report():
-    gap = "Kein Beleg für die Gebäudeklasse gefunden"
-    graded = await _reasoned("low", gap, stub_judge("high", open_points=[gap]))
-    assert graded["answer_confidence"] == "medium" and graded["answer_confidence_capped_reason"] == "open_point"
-
-    graded = await _reasoned("low", "direkt aus der Projektbeschreibung belegt", stub_judge("high"))
-    assert graded["answer_confidence"] == "high" and "answer_confidence_capped_reason" not in graded
-
-
-async def test_an_answer_that_names_no_open_point_keeps_the_checks_high():
-    graded = await _reasoned("high", "direkt aus der Projektbeschreibung belegt", stub_judge("high"))
-
-    assert graded["answer_confidence"] == "high" and "answer_confidence_capped_reason" not in graded
-
-
-async def test_the_open_points_are_scored_with_the_judged_level(monkeypatch):
-    emitted: list = []
-    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: emitted.extend(scores))
-
-    await _reasoned("high", UNCHECKED, stub_judge("high", open_points=[UNCHECKED]))
-
-    [named] = [score for score in emitted if score.name == "confidence-open-points"]
-    assert named.value == 1.0 and named.comment == UNCHECKED

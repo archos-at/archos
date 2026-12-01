@@ -21,7 +21,6 @@ T = TypeVar("T")
 logger = logging.getLogger(__name__)
 
 FRAME = "frame"  # owner -> relays: a stamped chat wire v2 event (payload = the frame)
-HITL_ANSWER = "hitl_answer"  # relay -> owner: an interaction_response for a legacy turn waiting in-turn
 CANCEL = "cancel"  # relay -> owner: a cancel_turn, with who sent it
 SUPERSEDE = "supersede"  # any replica -> owner: a newer question started, so stop the stale turn
 STEER = "steer"  # relay -> owner: a steering note for the running turn, masked, with who sent it

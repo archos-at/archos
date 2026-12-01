@@ -6,7 +6,6 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel
 
-from agent.common.plan_documents import PlanDocuments
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import TurnTrigger
 from agent.knowledge import AvailableDocument
@@ -18,11 +17,6 @@ class ConversationState(BaseModel):
     messages: Annotated[list[AnyMessage], add_messages]
     user_info: dict[str, Any] | None = None
     data_sources: list[str] | None = None
-    escalate_to_deep: bool | None = None
-    escalation_ask_reason: str | None = None
-    clarifier_result: str | None = None
-    plan_documents: PlanDocuments | None = None
-    original_query: str | None = None
     available_documents: list[AvailableDocument] | None = None
     in_flight_documents: list[str] | None = None
     collection_scope: list[str] | None = None
@@ -47,7 +41,6 @@ class ConversationState(BaseModel):
     run_message_id: str | None = None
     verified_sources: list[dict[str, Any]] | None = None
     read_sources: list[dict[str, Any]] | None = None
-    already_read_digest: list[str] | None = None
     retrieval_ledger: list[dict[str, Any]] | None = None
     quote_stamps: list[dict[str, Any]] | None = None
     confidence_pending: bool = False

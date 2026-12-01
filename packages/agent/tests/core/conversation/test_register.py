@@ -31,10 +31,8 @@ ANSWER = "Die Brüstung muss mindestens 100 cm hoch sein [1]."
 async def _shallow(state):
     return ResearchAgentState(
         messages=list(state.messages) + [AIMessage(content=ANSWER)],
-        escalation_requested=False,
         source_lookup_attempted=True,
         answer_citation_grounded=True,
-        answer_confidence_marker="high",
         skills_activated=["oib-brandschutz"],
     )
 
@@ -259,7 +257,6 @@ class TestTheProjectModelsReachTheToolBinding:
         from dataclasses import replace
 
         from agent.common import turn_file_kinds
-        from agent.core import turn_tools
         from agent.turn import context as context_mod
 
         real_blocks = context_mod._context_blocks
@@ -274,7 +271,7 @@ class TestTheProjectModelsReachTheToolBinding:
             seen["models"] = turn_file_kinds.stated()
             return await _shallow(state)
 
-        turn_tools.set_project_models(None)
+        turn_file_kinds.set_stated(None)
         await harness["turn"](_ask("Wie groß ist das Grundstück?"), shallow)
 
         assert seen == {"models": frozenset({"dxf"})}

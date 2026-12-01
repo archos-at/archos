@@ -24,8 +24,6 @@ from pydantic import Field
 
 from agent.common import LLMProvider
 from agent.common.wire_v2 import EventBody
-from agent.core.agent import ChatAgent
-from agent.core.conversation import ConversationGraph
 from agent.core.deep.build import DeepChat
 from agent.core.deep.build import compose_deep_chat
 from agent.core.deep.context import ChatTurnContext
@@ -132,19 +130,6 @@ def deep_chat(
 
 def deep_harness(model: ScriptedChatModel, tools: list[BaseTool] | None = None, **chat: Any) -> Harness:
     return Harness("deep", DeepChatHarness(deep_chat(model, tools, **chat)), model)
-
-
-def legacy_harness(model: ScriptedChatModel, deep_research: FakeDeepResearch, *, checkpointer: Any = None) -> Harness:
-    provider = LLMProvider()
-    provider.set_default(model)
-    agent = ChatAgent(llm_provider=provider, tools=[web_search_tool])
-    graph = ConversationGraph(
-        research_fn=agent.run,
-        deep_research_fn=deep_research,
-        clarifier_fn=None,
-        checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
-    )
-    return Harness("legacy", graph, model)
 
 
 def turn_context(conversation_id: str | None = "conv-parity", **extras: Any) -> ChatTurnContext:

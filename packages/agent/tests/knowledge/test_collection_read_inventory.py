@@ -47,7 +47,6 @@ TOOLS: dict[str, tuple[str, str]] = {
         "resolves names only against the turn's inventory rows, which conversation_register loads "
         "from without_restricted(scope)",
     ),
-    "ask_user": ("no_collection_content", "asks the reader; returns the reader's answer"),
     "emit_card": ("no_collection_content", "pushes a card the model composed from what it already read"),
     "describe_card": ("no_collection_content", "returns a card type's schema"),
     "file_draft": ("no_collection_content", "files the conversation's own draft; returns the filing outcome"),
@@ -88,7 +87,6 @@ TOOLS: dict[str, tuple[str, str]] = {
     "law_lookup": ("external", "a public law source, read through its source record"),
     "tavily_web_search": ("external", "the web"),
     "research_agent": ("agent", "the agent; admits every tool round in its tools node"),
-    "research_workflow": ("agent", "wraps research_agent"),
     "chat_deepresearcher_agent": ("agent", "the chat workflow around the agent"),
     "deep_research_agent": ("agent", "a restricted collection is never signed into a run's scope (ADR-0087)"),
     "deep_research_workflow": ("agent", "wraps deep_research_agent"),

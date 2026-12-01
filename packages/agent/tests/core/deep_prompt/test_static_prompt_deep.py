@@ -8,8 +8,6 @@ from agent.core.deep.middleware.prompt import bundled_static_block
 from agent.core.deep.middleware.prompt import render_static_block
 from agent.core.deep.middleware.prompt import stamp_static_prompt_for_turn
 from agent.core.prompt import PROMPTS_DIR
-from agent.core.prompt import bundled_static_block as legacy_bundled
-from agent.core.prompt import render_static_block as legacy_render
 
 TOKEN_BUDGET = 5_000
 
@@ -21,14 +19,6 @@ def _committed() -> str:
 def test_the_deep_prompt_stays_within_its_budget():
     paid = _committed().replace("{{ product_name }}", PRODUCT_NAME)
     assert len(paid) // 4 <= TOKEN_BUDGET
-
-
-def test_rendered_it_is_well_under_half_of_what_the_legacy_prompt_sends():
-    deep = render_static_block(bundled_static_block().text)
-    legacy = legacy_render(legacy_bundled().text)
-    print(f"static prompt: deep {len(deep)} chars (~{len(deep) // 4} tokens), legacy {len(legacy)} chars")
-    assert len(deep) // 4 <= TOKEN_BUDGET
-    assert len(deep) <= 0.5 * len(legacy)
 
 
 def test_it_keeps_the_sections_and_teaches_markdown_not_the_envelope():

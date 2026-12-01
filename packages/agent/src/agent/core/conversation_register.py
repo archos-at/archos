@@ -14,15 +14,9 @@ from pydantic import Field
 from agent.auth.request_identity import skip_clarifier_requested
 from agent.citations.office_lines import set_turn_office_labels
 from agent.common import AgentGroup
-from agent.common import filter_tools_by_sources
-from agent.common import format_tool_unavailability_error
-from agent.common import get_all_tool_refs
-from agent.common import get_checkpointer
 from agent.common import get_langchain_llm
-from agent.common import validate_tool_availability
-from agent.common.agent_tools import load_agent_tools
+from agent.common import turn_file_kinds
 from agent.common.bff_http import SignedEnvelope
-from agent.common.fenced_checkpointer import FencedCheckpointer
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.knowledge_context import trace_metadata as knowledge_trace_metadata
 from agent.common.knowledge_context import turn_knowledge_context
@@ -38,14 +32,9 @@ from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.conversation_context import register_context_appender
-from agent.core.clarify import ClarifierSettings
-from agent.core.clarify import build_clarifier
-from agent.core.conversation import ConversationGraph
 from agent.core.deep.build import build_deep_chat
 from agent.core.deep.harness import DeepChatHarness
-from agent.core.history import warm_token_encoder
 from agent.core.models import ConversationState
-from agent.core.turn_tools import set_project_models
 from agent.knowledge.inventory import get_turn_documents
 from agent.knowledge.inventory import set_inventory_drops
 from agent.knowledge.inventory import set_norm_families
@@ -84,7 +73,6 @@ from agent.turn.context import settle_restriction
 from agent.turn.context import thread_id_for_turn
 from agent.turn.context import turn_identity
 from agent.turn.context import user_info_for
-from agent.turn.dispatch import build_run_commissioner
 from agent.turn.inventory import Inventory
 from agent.turn.inventory import load_inventory
 from agent.turn.inventory import pending_uploads
@@ -119,40 +107,7 @@ logger = logging.getLogger(__name__)
 
 
 class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_agent"):
-    max_history_tokens: int = Field(
-        default=40000,
-        description=(
-            "Tokens of chat history kept before the agent runs (`history.trim_message_history`). "
-            "The CONVERSATION is the one thing in the context nobody else can reconstruct: the "
-            "system prompt is rendered from the template, the tool schemas come from the binding, "
-            "the retrieved passages are in the index (the PREVIOUS turn's ride along in full, so a "
-            'follow-up needs no fetch; older turns keep what was said) and the „Bereits gelesen" '
-            "digest carries what was READ — but not what was SAID, and not the correction the reader "
-            "made two turns ago. The old 8 000 predates the context sizes this surface runs on: one call here "
-            "carries 37-84k input tokens with ~14k of static prompt in it, so the window that got "
-            "cut was the only irreplaceable one, and `<project_brief>` and PROJECT_MEMORY exist "
-            "partly to carry facts across the gap it created. 40 000 is a floor chosen against "
-            "those measurements. The RIGHT budget is the residual — model context minus prompt "
-            "minus tool schemas minus this turn's observations minus a synthesis reserve — which "
-            "is the only one that means anything and is not computed anywhere yet (follow-up)."
-        ),
-    )
     verbose: bool = Field(default=False, description="Enable verbose logging")
-    enable_clarifier: bool = Field(default=False, description="Enable clarification of research queries")
-    clarifier: ClarifierSettings | None = Field(
-        default=None,
-        description=(
-            "Models, tools and limits for the clarification step that confirms a research plan "
-            "before deep research runs. Required when `enable_clarifier` is true. It is a nested "
-            "block rather than its own function because the step has exactly one caller; the "
-            "`clarifier` agent group it runs under is unchanged, so per-org model overrides still "
-            "address it."
-        ),
-    )
-    use_async_deep_research: bool = Field(
-        default=False,
-        description="Submit deep research as an async job instead of running inline",
-    )
     checkpoint_db: str = Field(
         default="./checkpoints.db",
         description="SQLite database path or Postgres DSN for persistent checkpoints.",
@@ -186,25 +141,6 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
     )
 
 
-async def _deep_research_tools(builder: Builder) -> list:
-    deep_config = builder.get_function_config("deep_research_agent")
-    tool_refs = deep_config.tools or get_all_tool_refs()
-    return await load_agent_tools(builder, tool_refs, deep_config.exclude_tools)
-
-
-def _tool_validator(deep_research_tools: list):
-    def validate_deep_research_tools(data_sources: list[str] | None) -> tuple[bool, str]:
-        selected = filter_tools_by_sources(deep_research_tools, data_sources)
-        is_valid, _, unavailable = validate_tool_availability(
-            selected, research_type="deep research", enable_logging=False
-        )
-        if not is_valid:
-            return False, format_tool_unavailability_error("deep research", unavailable)
-        return True, ""
-
-    return validate_deep_research_tools
-
-
 async def _stage_llm(builder: Builder, ref: LLMRef | None, stage: str):
     if ref is None:
         return None
@@ -215,30 +151,8 @@ async def _stage_llm(builder: Builder, ref: LLMRef | None, stage: str):
         return None
 
 
-async def _build_clarifier(config: ChatDeepResearcherConfig, builder: Builder):
-    if not config.enable_clarifier:
-        return None
-    if config.clarifier is None:
-        raise ValueError("enable_clarifier is true but no `clarifier:` block is configured on the workflow")
-    return await build_clarifier(config.clarifier, builder)
-
-
 async def _build_agent(config: ChatDeepResearcherConfig, builder: Builder) -> AnsweringAgent:
     return DeepChatHarness(await build_deep_chat(config, builder))
-
-
-async def build_legacy_graph(config: ChatDeepResearcherConfig, builder: Builder) -> ConversationGraph:
-    research_fn_impl = await builder.get_function("shallow_research_agent")
-    deep_fn = await builder.get_function("deep_research_agent")
-    return ConversationGraph(
-        research_fn=research_fn_impl.ainvoke,
-        deep_research_fn=deep_fn.ainvoke,
-        clarifier_fn=await _build_clarifier(config, builder),
-        max_history_tokens=config.max_history_tokens,
-        commission_run_fn=build_run_commissioner(config),
-        checkpointer=FencedCheckpointer(await get_checkpointer(config.checkpoint_db)),
-        validate_deep_research_tools_fn=_tool_validator(await _deep_research_tools(builder)),
-    )
 
 
 def _turn_state(
@@ -379,7 +293,6 @@ async def _prepare_turn(
     header_scope,
     *,
     conversation_id: str | None,
-    enable_clarifier: bool,
     resolve_stages: bool,
     runtime: _TurnRuntime,
 ) -> AsyncIterator[StepFinishedBody | _Turn]:
@@ -398,11 +311,11 @@ async def _prepare_turn(
     if (waiting := pending_uploads(inventory)) is not None:
         yield StepFinishedBody(step=waiting)
         inventory = await wait_for_uploads(without_restricted(scope), inventory)
-    skip_clarifier = not enable_clarifier or skip_clarifier_requested()
+    skip_clarifier = skip_clarifier_requested()
     set_turn_documents(inventory.all_documents or inventory.available_documents)
     set_norm_families(inventory.norm_families)
     set_inventory_drops(inventory.inventory_drops)
-    set_project_models(context.project_models)  # which model files the project holds, for the tools bound
+    turn_file_kinds.set_stated(context.project_models)
     set_turn_knowledge_context(context.knowledge_context)
     set_turn_office_labels(context.base_knowledge_labels)
     record_trace_metadata(**knowledge_trace_metadata(turn_knowledge_context()))
@@ -516,7 +429,6 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
                     inputs,
                     header_scope,
                     conversation_id=conversation_id,
-                    enable_clarifier=config.enable_clarifier,
                     resolve_stages=any_stage_llm,
                     runtime=_TurnRuntime(
                         thread_id, identity, turn_metadata, ledgers, stage_llms, config.confidence_check_in_series
@@ -554,7 +466,6 @@ async def chat_deepresearcher_agent(config: ChatDeepResearcherConfig, builder: B
         AgentGroup.FOLLOW_UPS: await _stage_llm(builder, config.follow_ups_llm, "follow_ups_llm"),
     }
     agent = await _build_agent(config, builder)
-    await asyncio.to_thread(warm_token_encoder)
     register_context_appender(agent.append_context_message)
     run = _turn_runner(agent, config, stage_llms)
     yield FunctionInfo.from_fn(run, description="Piloti: one answering agent, escalation to deep research.")

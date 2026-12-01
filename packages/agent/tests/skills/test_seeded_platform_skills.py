@@ -111,10 +111,7 @@ def test_the_generic_card_seed_carries_the_craft_the_tool_no_longer_states():
     assert "NAME something" not in _CARD_DOCTRINE
 
 
-CHAT_PROMPT_FILES = (
-    REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static.md",
-    REPO_ROOT / "packages/agent/src/agent/core/prompts/system.j2",
-)
+CHAT_PROMPT_FILES = (REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md",)
 DEEP_WRITER_PROMPT = REPO_ROOT / "packages/agent/src/agent/agents/deep_researcher/prompts/writer.j2"
 DEEP_AGENT = REPO_ROOT / "packages/agent/src/agent/agents/deep_researcher/agent.py"
 
@@ -155,32 +152,17 @@ def _guard_hashes(tag: str) -> list[str]:
 def test_the_prompt_carries_the_voice_craft_the_retired_seed_taught():
     section = _prompt_section("voice")
     body = _unwrapped(_effective_row("piloti-voice")["body"])
-    ruling = _prompt_section("answer_envelope").split("- `ruling`")[1].split("\n- `")[0]
-
-    assert "The first sentence is the answer" in ruling
-    assert "Reservations" in ruling
-    assert "never mid-paragraph" in ruling
+    assert "comes first" in _prompt_section("good_answer")
     assert "the correction is the answer" in section
-    assert "the correction follows the Richtlinie, never the person" in section
-    assert "no „gute Frage“" in section
-    assert "neighbouring class, older edition, other component" in section
-    assert "per PART, not per answer" in section
-    assert "follows the weaker part" in _prompt_section("answer_envelope")
     good = _prompt_section("good_answer")
     assert "Entwurfsverfasser" in good
     assert "Behörde" in good
     assert "Bescheid" in good
     assert "Einschätzung, nicht Empfehlung" not in _chat_prompt_text()
-    assert "Decimal comma" in section and "Thousands point" in section
-    assert "U+00A0" in section
     assert "EI₂ 30-C" in section
-    assert "never as padding before a contradiction" in section
     formatting = _prompt_section("formatting")
-    assert "The form follows the content" in formatting
     assert "Structure is not length" in formatting
     assert "never as the first line" in formatting
-    assert "A long answer to a short question is no service" in _prompt_section("good_answer")
-    assert "never answered instead from another Regelwerk" in section
 
     for rule in ("Der erste Satz ist die Antwort", "Dezimalkomma", "nie als Polster vor"):
         assert rule in body
@@ -233,17 +215,12 @@ def test_the_notation_rule_and_the_prompt_formatting_rule_stay_on_their_own_ques
     assert body.count("Formelsatz") == 1
     assert "eine andere Frage und anderswo geregelt" in body
 
-    assert "1.200 m²" in formatting
+    assert "1.200 m²" in _prompt_section("voice") or "1.200 m²" in _chat_prompt_text()
     assert "1.200 m²" in body
 
 
 def test_the_voice_carries_the_certainty_split_the_confidence_field_cannot():
-    prompt = _chat_prompt_text()
     body = _unwrapped(_effective_row("piloti-voice")["body"])
-
-    assert "Every researched answer carries `confidence`" in prompt
-    assert "follows the weaker part" in prompt
-    assert "the split exists only in the prose" in prompt
 
     assert "[CONFIDENCE:…]" in body
     assert "ein Wert für den ganzen Zug" in body
@@ -462,11 +439,11 @@ def test_the_card_craft_the_retired_seed_taught_lives_in_the_tool():
     assert "never a second operand" in doctrine
     assert "delete the cards mentally" in _build_tool_description().lower()
 
-    from agent.core.prompt import bundled_static_block
-    from agent.core.prompt import render_static_block
+    from agent.core.deep.middleware.prompt import bundled_static_block
+    from agent.core.deep.middleware.prompt import render_static_block
 
     system = render_static_block(bundled_static_block().text)
-    assert "[[card:N]]" in system
+    assert "```card" in system
     for craft in ("does ONE row hold", "stations must CARRY", "describe_card"):
         assert craft not in _chat_prompt_text(), craft
 
@@ -477,17 +454,6 @@ def test_the_answer_envelope_replaces_the_envelope_cards():
     from agent.cards.retired_cards import RETIRED_CARD_TYPES
     from agent.cards.retired_cards import retired_refusal
 
-    section = _prompt_section("answer_envelope")
-    assert "`verdict`" in section and "60 characters" in section
-    assert "`takeaways`" in section and "2 to 5" in section
-    assert "`callout`" in section and "at most one" in section
-    assert "masthead" in section
-    assert "[[callout]]" in section
-    assert "invented value here is worse than none" in section
-    assert "{{ answer_envelope_schema }}" in section
-    assert "`confidence`" in section
-    assert "`escalate_to_deep`" in section
-
     envelope_twins = {"summary", "verdict_header", "key_takeaways", "callout"}
     assert envelope_twins <= RETIRED_CARD_TYPES
     assert model_facing_card_types().isdisjoint(RETIRED_CARD_TYPES)
@@ -495,5 +461,5 @@ def test_the_answer_envelope_replaces_the_envelope_cards():
     for card_type in ("verdict_header", "key_takeaways", "callout"):
         assert f'"{card_type}"' not in catalog
     for card_type in envelope_twins:
-        assert "answer_json" in retired_refusal(card_type)
+        assert "answer_json" not in retired_refusal(card_type)
         assert "no longer exists" in retired_refusal(card_type)

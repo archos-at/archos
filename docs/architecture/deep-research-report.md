@@ -52,8 +52,8 @@ list the reader can strike and extend, the genre (`inspection_report`,
 (`quick_check`, `expert_report`) as choices. An untouched plan approves with the
 bare keyword; an edited one sends the keyword and the edits as JSON
 (`clarify.parse_plan_reply`, `apply_plan_edits`). The decision model
-pre-selects genre and depth before the planner runs (`plan_decisions.py`), and
-the planner is told.
+pre-selected genre and depth before the planner ran (retired with the clarify step,
+ADR-0201).
 
 The approved plan is binding: it reaches the orchestrator, the planner and the
 writer (`factory.py` `prompt_values`); the sections become the required

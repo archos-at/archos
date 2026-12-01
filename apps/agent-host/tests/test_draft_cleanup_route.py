@@ -97,12 +97,13 @@ class TestTheDeletion:
         line = await tool_data.keep_tool_data(
             tool_data.ToolData(tool="ifc_query", operation="schedule", about="Raumdaten aus dem Modell", content={})
         )
-        assert line.startswith("Data for execute: r1")
+        assert line.startswith("Full result (")
 
         assert _delete(client).status_code == 204
 
         left = store.search(tool_data.data_namespace(CONVERSATION))
         assert [(item.key, item.value) for item in left] == [(tool_data.ERASED_KEY, {"erased": True})]
+        assert store.search(("conversation", CONVERSATION, "scratch"), limit=10) == []
 
     async def test_another_conversations_working_directory_stands(self, client, prod_token, store) -> None:
         await _write(store, CONVERSATION, "befund")

@@ -28,9 +28,7 @@ from agent.common import get_langchain_llm
 from agent.common.fenced_checkpointer import FencedCheckpointer
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import pin_chat_model
-from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import deep_ask_user_tool
-from agent.core.turn_tools import sorted_by_name
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.tools import chat_filesystem
 from agent.tools.execute.turn_scope import describe_once
@@ -101,7 +99,7 @@ def compose_deep_chat(
     models: Mapping[str, BaseChatModel] | None = None,
 ) -> tuple[CompiledStateGraph, tuple[BaseTool, ...], CompositeBackend]:
     plain_profile(model)
-    bound = tuple(sorted_by_name(list(tools)))
+    bound = tuple(sorted(tools, key=lambda tool: tool.name))
     backend = chat_backend(store, estate)
     build = BuildContext(
         config=research_config, builder=builder, tools=bound, backend=backend, models=dict(models or {})
@@ -137,7 +135,7 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     provider.set_default(llm, group=AgentGroup.RESEARCH)
     loaded = _chat_bound(await _load_tools(research_config, builder), research_config, builder)
     deep_research = deep_research_tool((await builder.get_function("deep_research_agent")).ainvoke)
-    tools = describe_once([*(t for t in loaded if t.name != ASK_USER), deep_research, deep_ask_user_tool])
+    tools = describe_once([*loaded, deep_research, deep_ask_user_tool])
     models: dict[str, BaseChatModel] = {}
     if research_config.card_repair_llm:
         repair = await get_langchain_llm(builder, research_config.card_repair_llm)

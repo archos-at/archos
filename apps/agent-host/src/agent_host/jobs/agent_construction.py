@@ -140,11 +140,6 @@ def _configured_agent(agent_cls, llm_provider, tools, fn_config, verbose, callba
 def _constructed_by_convention(agent_cls, llm_provider, llm, tools, fn_config, verbose, callbacks) -> Any:
     shapes = (
         {"llm_provider": llm_provider, "tools": tools, "verbose": verbose},
-        {
-            "llm_provider": llm_provider,
-            "tools": tools,
-            "max_tool_iterations": getattr(fn_config, "max_tool_iterations", 5),
-        },
         {"llm": llm, "tools": tools},
     )
     for shape in shapes:

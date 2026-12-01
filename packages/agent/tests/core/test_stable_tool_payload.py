@@ -1,22 +1,16 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
-from unittest.mock import patch
 
-from langchain_core.messages import HumanMessage
 from langchain_core.tools import tool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
-import agent.core.register as register_module
-from agent.core import turn_tools
-from agent.core.models import ResearchAgentState
+from agent.common import tool_scope
+from agent.common import turn_file_kinds
 from agent.core.register import ResearchAgentConfig
 from agent.core.register import _load_tools
-from agent.core.register import research_agent
 from agent.tools.execute.description import execute_description
-from agent.tools.execute.turn_scope import offer_to_code
 from tests.provider_doubles import NAT_LLM_CONFIG
 from tests.provider_doubles import nat_langchain_client
 
@@ -74,49 +68,16 @@ class TestTheToolOrderIsTheNameOrder:
         assert _payload(one) == _payload(other)
 
 
-async def _bound_in_two_turns(monkeypatch, scopes) -> list:
-    agent = MagicMock()
-    agent.run = AsyncMock(side_effect=lambda state, turn=None: state)
-    offer_to_code(["dxf_measure", "ifc_query"])
-    turns = []
-    with (
-        patch.object(register_module, "ChatAgent", return_value=agent),
-        patch.object(register_module, "get_organization_id_from_context", return_value="org-1"),
-    ):
-        gen = research_agent.__wrapped__(
-            ResearchAgentConfig(llm="research_llm", tools=NAMES, skills_enabled=False, turn_decisions=False),
-            _Builder(NAMES),
-        )
-        info = await gen.__anext__()
-        for project, kinds in scopes:
-            monkeypatch.setattr(turn_tools, "get_project_id_from_context", lambda project=project: project)
-            turn_tools.set_project_models(kinds)
-            try:
-                await info.single_fn(ResearchAgentState(messages=[HumanMessage(content="Wie hoch ist das Haus?")]))
-            finally:
-                turn_tools.set_project_models(None)
-            turns.append(agent.run.await_args.kwargs["turn"])
-        await gen.aclose()
-    offer_to_code([])
-    return turns
+def _refusals(monkeypatch, project, kinds) -> dict[str, str]:
+    monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: project)
+    turn_file_kinds.set_stated(kinds)
+    try:
+        return tool_scope.scope_refusals(list(TOOLS.values()))
+    finally:
+        turn_file_kinds.set_stated(None)
 
 
-class TestEveryTurnBindsTheSameTools:
-    async def test_two_turns_with_different_scopes_send_byte_identical_tools(self, monkeypatch):
-        outside, with_ifc = await _bound_in_two_turns(monkeypatch, [(None, None), ("p-1", frozenset({"ifc"}))])
-
-        assert _payload(outside.tools) == _payload(with_ifc.tools)
-        assert [t.name for t in outside.tools] == sorted(NAMES)
-
-    async def test_the_execute_description_does_not_follow_the_scope(self, monkeypatch):
-        outside, with_dxf = await _bound_in_two_turns(monkeypatch, [(None, None), ("p-1", frozenset({"dxf"}))])
-
-        described = [next(t for t in turn.tools if t.name == "execute").description for turn in (outside, with_dxf)]
-        assert described[0] == described[1]
-        assert "dxf_measure" in described[0] and "ifc_query" in described[0]
-
-    async def test_what_the_turn_may_not_run_is_refused_at_call_time_with_its_reason(self, monkeypatch):
-        outside, with_dxf = await _bound_in_two_turns(monkeypatch, [(None, None), ("p-1", frozenset({"dxf"}))])
-
-        assert outside.out_of_scope == {"ifc_query": turn_tools.NO_PROJECT}
-        assert with_dxf.out_of_scope == {"ifc_query": turn_tools.NO_FILE_OF_KIND["ifc"]}
+class TestWhatATurnMayNotRunIsRefusedAtCallTime:
+    def test_with_its_reason(self, monkeypatch):
+        assert _refusals(monkeypatch, None, None) == {"ifc_query": tool_scope.NO_PROJECT}
+        assert _refusals(monkeypatch, "p-1", frozenset({"dxf"})) == {"ifc_query": tool_scope.NO_FILE_OF_KIND["ifc"]}

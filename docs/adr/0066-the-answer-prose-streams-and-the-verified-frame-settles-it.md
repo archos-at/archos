@@ -207,3 +207,5 @@ Amends `docs/design/streaming-chat-answer.md`, whose buffered orchestration
 this replaces for the prose; its wire contract stands for the terminal frame,
 and the live frames (snapshot, masthead, cards) are fields on `in_progress`
 messages (`docs/api/websocket-protocol.md`).
+
+> Superseded in part by ADR-0201 (2026-12-01): the answer has no envelope, and the escalation is the `deep_research` tool, not an envelope field.

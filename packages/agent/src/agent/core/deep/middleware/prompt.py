@@ -24,9 +24,9 @@ from agent.common.prompt_store import prompt_store
 from agent.common.question_language import answer_language_line
 from agent.common.question_language import question_language
 from agent.common.question_language import trace_metadata as question_language_metadata
-from agent.core.context_layout import split_project_context
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.memory import head_messages
+from agent.core.deep.memory import split_project_context
 from agent.core.deep.stack import BuildContext
 from agent.core.prompt import AGENT_DIR
 from agent.core.prompt import PROMPTS_DIR

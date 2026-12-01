@@ -23,9 +23,9 @@ def _deep_researcher() -> type:
 
 
 def _chat() -> type:
-    from agent.core.agent import ChatAgent
+    from agent.core.deep.job import DeepChatJob
 
-    return ChatAgent
+    return DeepChatJob
 
 
 def _project_intake() -> type:

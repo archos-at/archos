@@ -13,7 +13,6 @@ from agent.common.law_gate import turn_building_law_block
 from agent.common.norm_registry import parcel_note
 from agent.common.platform_lessons import render_lessons_block
 from agent.common.prompt_caching import cached_context_message
-from agent.core.context_layout import split_project_context
 from agent.core.deep.context import ChatTurnContext
 from agent.knowledge.project_memory import turn_personal_memory
 from agent.skills.runtime import SkillRuntime
@@ -32,6 +31,24 @@ HEAD_TAG = "conversation_head"
 OFFICE_VALUES = frozenset({"org_instructions", "platform_lessons"})
 PROJECT_VALUES = frozenset({"project_context", "building_law", "jurisdiction_note", "parcel_note"})
 ME_VALUES = frozenset({"personal_memory"})
+
+
+_MEMORY_PART_HEADERS = (
+    "PROJECT_MEMORY v1",
+    "PROPOSAL_DECISIONS v1",
+    "REVIEW_DECISIONS v1",
+    "FOLDER_DESCRIPTIONS v1",
+    "<office_base_knowledge>",
+)
+
+
+def split_project_context(composed: str | None) -> tuple[str | None, str | None]:
+    if not composed:
+        return None, None
+    starts = [index for header in _MEMORY_PART_HEADERS if (index := composed.find(header)) >= 0]
+    cut = min(starts, default=len(composed))
+    profile, memory = composed[:cut].strip(), composed[cut:].strip()
+    return profile or None, memory or None
 
 
 def turn_memo(context: ChatTurnContext, key: str, compute: Callable[[], Any]) -> Any:

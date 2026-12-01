@@ -5,9 +5,6 @@ from collections.abc import Sequence
 from typing import Any
 from typing import Literal
 
-ESCALATION_MARKER = "[ESCALATE_TO_DEEP]"
-_ESCALATION_MARKER_RE = re.compile(re.escape(ESCALATION_MARKER))
-
 CONFIDENCE_MARKER_RE = re.compile(r"\[CONFIDENCE:\s*([^\]]*)\]", re.IGNORECASE)
 _VALID_CONFIDENCE_VALUES = frozenset({"low", "medium", "high"})
 
@@ -41,19 +38,6 @@ def _strip_matches(content: str, matches: list[re.Match[str]]) -> str:
         cursor = match.end()
     pieces.append(content[cursor:])
     return "".join(pieces)
-
-
-def detect_and_strip_escalation_marker(content: Any) -> tuple[Any, bool]:
-    if not isinstance(content, str):
-        return content, False
-
-    tail_start = _tail_region_start(content)
-    matches = [m for m in _ESCALATION_MARKER_RE.finditer(content) if m.start() >= tail_start]
-    if not matches:
-        return content, False
-
-    stripped = _strip_matches(content, matches).rstrip()
-    return stripped, True
 
 
 def _parse_confidence_payload(payload: str) -> tuple[ConfidenceLevel | None, str | None]:

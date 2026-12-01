@@ -42,7 +42,7 @@ PROCEDURE = (
     ":::"
 )
 QUOTE = f"> „{PASSAGE_A}“ [{{a}}]"
-TOPIC = "topic: Brandschutz und Schall\n\n"
+TOPIC = "---\ntopic: Brandschutz und Schall\n---\n"
 RULING = "verdict: 1.200 m² | Größter Brandabschnitt | OIB-Richtlinie 2, Punkt 3.1\n\n"
 DRAWING = '```mermaid\nflowchart TD\n  E["Einreichung"] --> V{"Vollständig?"}\n```'
 TABLE = "| Kriterium | Status | Fundstelle |\n|---|---|---|\n| Stützen | erfüllt | [1] |"

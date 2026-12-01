@@ -10,10 +10,10 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 
 from agent.agents.deep_researcher.models import DeepResearchAgentState
-from agent.core.conversation import CONFINED_DEEP_RESEARCH_NOTE
-from agent.core.conversation import DEEP_RESEARCH_UNAVAILABLE_NOTE
+from agent.core.deep.handoff import CONFINED_DEEP_RESEARCH_NOTE
 from agent.core.deep.handoff import DECLINED_NOTE
 from agent.core.deep.handoff import DEEP_RESEARCH
+from agent.core.deep.handoff import DEEP_RESEARCH_UNAVAILABLE_NOTE
 from agent.core.deep.handoff import HEADLESS_NOTE
 from agent.core.deep.handoff import PLAN_APPROVE as APPROVE
 from agent.core.deep.handoff import PLAN_DECLINE as DECLINE

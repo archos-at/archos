@@ -13,6 +13,7 @@ from agent.common.answer_envelope import WORK_TEXT_MAX_CHARS
 from agent.common.answer_envelope import AnswerKind
 from agent.common.answer_envelope import AnswerMeta
 from agent.common.answer_markdown_stream import CARD_FENCE_INFO
+from agent.common.answer_markdown_stream import FRONT_MATTER_DELIMITER
 from agent.common.answer_markdown_stream import HEADER_KEYS
 from agent.common.answer_markdown_stream import card_placeholder
 
@@ -59,7 +60,7 @@ def unread_parts(fields: Mapping[str, Any] | None, meta: AnswerMeta | None, card
 
 def header_text(fields: Mapping[str, Any] | None) -> str:
     lines = [f"{key}: {fields[key]}" for key in HEADER_KEYS if fields and isinstance(fields.get(key), str)]
-    return "\n".join(lines) + "\n\n" if lines else ""
+    return "\n".join([FRONT_MATTER_DELIMITER, *lines, FRONT_MATTER_DELIMITER]) + "\n" if lines else ""
 
 
 def card_fence(payload: Any) -> str:

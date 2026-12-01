@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-from agent_testing.deep_prompt import shared
 from agent_testing.deep_prompt import turn_context
 from agent_testing.deep_prompt import wire_text
 from langchain_core.messages import BaseMessage
@@ -15,14 +14,9 @@ from agent.common.prompt_caching import count_block_breakpoints
 from agent.common.prompt_caching import prompt_cache_extra_body
 from agent.core.deep.memory import HEAD_TAG
 from agent.core.deep.memory import PERSONAL_MEMORY_KEY
-from agent.core.deep.middleware.prompt import TURN_NOTE_TAG
-from agent.core.history import history_window
-from agent.core.prompt import TurnPrompt
-from agent.core.prompt import request_messages
 
 PROFILE = "PROJECT_CONTEXT v1\n\nconfirmed:\n- name=Wohnbau\n" + ("- Inventar-Zeile\n" * 600)
 PLAN = {"file_name": "Bebauungsplan_7.pdf", "shelf": "project", "tags": ["Bebauungsplan"]}
-HISTORY_BUDGET = 40_000
 
 
 def _context(turn: int):
@@ -75,30 +69,3 @@ def test_a_fifth_breakpoint_is_refused_before_it_reaches_a_provider():
     request = [cached_context_message(str(i)) for i in range(MAX_BLOCK_BREAKPOINTS + 1)]
     with pytest.raises(TooManyBreakpointsError):
         check_breakpoint_budget(request)
-
-
-def _legacy_follow_up(stored: list[BaseMessage], turn: int, played: list[list[list[BaseMessage]]]) -> int:
-    def legacy(request: list[BaseMessage]) -> list[BaseMessage]:
-        system, rest = request[0], request[1:]
-        head = "\n\n".join(content_to_text(m.content) for m in rest if HEAD_TAG in m.additional_kwargs)
-        notes = [m for m in rest if m.additional_kwargs.get(TURN_NOTE_TAG)]
-        history = [
-            m for m in rest if not m.additional_kwargs.get(TURN_NOTE_TAG) and HEAD_TAG not in m.additional_kwargs
-        ]
-        prompt = TurnPrompt(
-            system=content_to_text(system.content), context=content_to_text(notes[-1].content), conversation=head
-        )
-        return request_messages(prompt, history_window(history, HISTORY_BUDGET))
-
-    before, after = legacy(played[turn - 2][-1]), legacy(played[turn - 1][0])
-    return len(wire_text(after)) - shared(before, after)
-
-
-@pytest.mark.parametrize("turns", [2, 3, 5])
-async def test_a_follow_up_sends_no_more_new_text_than_the_legacy_layout(stack, turns):
-    played = await _play(stack, turns)
-    before, first = played[-2][-1], played[-1][0]
-    deep = len(wire_text(first)) - shared(before, first)
-    legacy = _legacy_follow_up(await stack.stored("conv-1:deep"), turns, played)
-    print(f"new characters on follow-up {turns}: legacy {legacy}, deep {deep}")
-    assert deep <= legacy

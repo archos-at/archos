@@ -17,7 +17,6 @@ from agent.common.binding_claims import law_cited_from_web
 from agent.common.binding_claims import score_answer
 from agent.common.binding_claims import turn_binding_claims
 from agent.common.law_gate import law_unsettled
-from agent.common.retrieval_ledger import build_retrieval_ledger
 from agent.observability.citation_scores import emit_citation_line_scores
 from agent.tools.bim.measurement_sources import MeasurementSource
 from agent.tools.bim.measurement_sources import measurement_sources_to_wire
@@ -132,11 +131,6 @@ def answer_fields(
         "answer_lookup_found_nothing": final.lookup_found_nothing,
         "answer_quotes_verified": final.quotes_verified,
         "answer_law_unsettled": law_unsettled(source.entry for source in final.cited) or bool(claims),
-        "escalation_requested": final.escalation_requested,
-        "answer_is_handoff": final.answer_is_handoff,
-        "answer_confidence_marker": final.confidence_marker,
-        "answer_confidence_marker_reason": final.confidence_marker_reason,
-        "answer_escalation_reason": final.escalation_reason,
         "source_lookup_attempted": final.source_lookup_attempted,
         "answer_meta": final.answer_meta,
         "skills_applied": list(final.skills_applied) or None,
@@ -163,26 +157,3 @@ def record_answer(
         record_turn_ledger(
             final, turn_sources=turn_sources, wire=wire, capped_reason=held_to("high", state.confidence_gates)[1]
         )
-
-
-def assemble_result(
-    graph_result: dict[str, Any],
-    final: FinalAnswer,
-    *,
-    turn_sources: Sequence[SourceEntry],
-    turn_measurements: Sequence[MeasurementSource],
-    lane_hits: Sequence[dict[str, Any]] = (),
-) -> ResearchAgentState:
-    fields = answer_fields(
-        final,
-        turn_sources=turn_sources,
-        turn_measurements=turn_measurements,
-        measurement_grounded=bool(graph_result.get("answer_measurement_grounded", False)),
-    )
-    result: dict[str, Any] = {**graph_result, "messages": final.messages, **fields}
-    ledger = build_retrieval_ledger(graph_result.get("retrieval_rounds"), lane_hits)
-    if ledger is not None:
-        result["retrieval_ledger"] = ledger
-    state = ResearchAgentState.model_validate(result)
-    record_answer(final, state, turn_sources=turn_sources)
-    return state

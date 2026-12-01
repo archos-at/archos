@@ -817,24 +817,6 @@ async def test_a_question_goes_out_and_the_asker_s_choice_comes_back(harness):
     assert resolved["value"] == {"interaction_id": "ask_01", "outcome": "answered"}
 
 
-async def test_a_legacy_turn_waiting_on_another_replica_gets_the_answer_relayed(harness):
-    owner, relay, _ = _replicas()
-    answers: list[str] = []
-    asker = harness(_asking(answers), owner).connect()
-    asker_elsewhere = harness(_asking(answers), relay).connect()
-
-    asker.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: "interaction_request" in _types(asker.events()))
-    await asyncio.sleep(0.02)  # the owner's input subscription lands
-    asker_elsewhere.client(
-        type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"}
-    )
-    await until(lambda: asker.events("t1")[-1]["type"] == "RUN_FINISHED")
-
-    assert answers == ["Institute.ifc"]
-    assert "RUN_STARTED" not in _types(asker_elsewhere.events()), "no reply turn starts beside the waiting one"
-
-
 async def test_an_unanswered_question_expires_and_ends_the_turn(harness, monkeypatch):
     monkeypatch.setattr(chat_turn, "HITL_RESPONSE_TIMEOUT_SECONDS", 0.02)
     sock = harness(_asking([])).connect()
@@ -2563,6 +2545,8 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
     from unittest.mock import MagicMock
     from unittest.mock import patch
 
+    from agent_testing.deep_chat import ScriptedChatModel
+    from agent_testing.deep_chat import deep_chat
     from langchain_core.messages import AIMessage
     from langchain_core.messages import HumanMessage
     from langchain_core.messages import ToolMessage
@@ -2570,13 +2554,11 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
 
     from agent.citations.entries import SourceEntry
     from agent.citations.registry import SourceRegistry
-    from agent.common import LLMProvider
     from agent.common.steering import HELD_FOR_STEER
-    from agent.core.agent import ChatAgent
-    from agent.core.models import ResearchAgentState
+    from agent.core.deep.harness import DeepChatHarness
+    from agent.core.models import ConversationState
 
     ran: list[str] = []
-    requests: list[list] = []
     deciding, steered = asyncio.Event(), asyncio.Event()
 
     @tool("look", description="Look at a page.")
@@ -2601,23 +2583,17 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
         AIMessage(content="Die Treppe ist markiert."),
     ]
 
-    async def respond(messages, *_args, **_kwargs):
-        requests.append(list(messages))
-        if len(requests) == 1:
-            deciding.set()
-            await steered.wait()  # the person types while the model decides
-        return replies[len(requests) - 1]
+    class _Deciding(ScriptedChatModel):
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            if not self.requests:
+                deciding.set()
+                await steered.wait()  # the person types while the model decides
+            return self._reply(list(messages), kwargs)
 
-    llm = MagicMock()
-    llm.bind_tools = MagicMock(return_value=llm)
-    llm.ainvoke = AsyncMock(side_effect=respond)
-    provider = MagicMock(spec=LLMProvider)
-    provider.get = MagicMock(return_value=llm)
-    agent = ChatAgent(llm_provider=provider, tools=[look, mark], system_prompt="Du bist der Agent.")
+    model = _Deciding(script=replies)
+    agent = DeepChatHarness(deep_chat(model, [look, mark]))
 
     async def graph_turn(request, ask):
-        bodies: asyncio.Queue = asyncio.Queue()
-        monkeypatch.setattr("agent.common.turn_status.get_stream_writer", lambda: bodies.put_nowait)
         with (
             patch.object(SourceRegistry, "all_sources", return_value=[SourceEntry(url="https://example.com")]),
             patch("agent.core.answer_pipeline.verify_citations") as verify,
@@ -2627,14 +2603,13 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
                 verified_report=content, removed_citations=[]
             )
             sanitize.side_effect = lambda content: MagicMock(sanitized_report=content)
-            run = asyncio.create_task(agent.run(ResearchAgentState(messages=[HumanMessage(content=request.text)])))
-            while not run.done() or not bodies.empty():
-                try:
-                    yield await asyncio.wait_for(bodies.get(), timeout=0.01)
-                except TimeoutError:
-                    continue
-            result = await run
-        yield _finished(request, text=str(result.messages[-1].content))
+            final = None
+            async for item in agent.stream(ConversationState(messages=[HumanMessage(content=request.text)]), "c-1"):
+                if isinstance(item, ConversationState):
+                    final = item
+                else:
+                    yield item
+        yield _finished(request, text=str(final.messages[-1].content))
 
     sock = harness(graph_turn).connect()
     sock.client(type="user_message", message_id="t1", text="Markier die Tür.")
@@ -2651,9 +2626,9 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
     held = next(event for event in sock.events() if event.get("step", {}).get("id") == "status:steered:0")
     assert held["step"]["detail"] == {"round": 0, "withheld": 1}
     assert ran == ["look", "mark:Treppe"]
-    second = requests[1]
+    second = model.requests[1]
     assert isinstance(second[-1], HumanMessage) and "nicht die Tür, die Treppe" in second[-1].content
-    assert isinstance(second[-2], ToolMessage) and second[-2].content == HELD_FOR_STEER
+    assert any(isinstance(m, ToolMessage) and m.content == HELD_FOR_STEER for m in second)
     assert sock.events()[-1]["result"]["text"] == "Die Treppe ist markiert."
 
 

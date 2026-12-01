@@ -10,6 +10,7 @@ from agent.common.answer_markdown import proposed_work
 from agent.common.answer_markdown import skills_read
 from agent.common.answer_markdown import unread_parts
 from agent.common.answer_markdown import with_card_fences
+from agent.common.answer_markdown_stream import MarkdownAnswerStream
 from agent.common.answer_markdown_stream import read_answer
 from agent.core.live_answer import LiveAnswer
 
@@ -47,10 +48,11 @@ def test_the_live_masthead_shows_a_flat_verdict():
 
 
 def test_the_header_and_the_cards_are_written_back_in_the_models_form():
-    text = 'topic: Fluchtweg\nverdict: höchstens 40 m\n\nDie Länge [1].\n\n```card\n{"type": "ifc_model_picker"}\n```\n'
+    header = "---\ntopic: Fluchtweg\nverdict: höchstens 40 m\n---\n"
+    text = header + 'Die Länge [1].\n\n```card\n{"type": "ifc_model_picker"}\n```\n'
     answer = read_answer(text, first_card=3)
 
-    assert header_text(answer.fields) == "topic: Fluchtweg\nverdict: höchstens 40 m\n\n"
+    assert header_text(answer.fields) == "---\ntopic: Fluchtweg\nverdict: höchstens 40 m\n---\n"
     assert "[[card:3]]" in answer.prose
     rebuilt = header_text(answer.fields) + with_card_fences(answer.prose, {3: answer.cards[0]})
     assert rebuilt.rstrip() == text.rstrip()
@@ -89,3 +91,16 @@ def test_the_kind_is_derived_in_order_handoff_work_ruling_direct_walkthrough():
     assert derive_answer_kind(None, handed_off=False, proposed=False, retrieved=False) == "direct"
     assert derive_answer_kind(AnswerMeta(topic="T"), handed_off=False, proposed=False, retrieved=False) == "walkthrough"
     assert derive_answer_kind(None, handed_off=False, proposed=False, retrieved=True) == "walkthrough"
+
+
+def test_the_header_between_its_delimiters_is_read_as_the_prompt_teaches_it():
+    text = "---\nverdict: REI 60 | Treppenhauswände in GK 4\n---\nTragende Wände brauchen REI 60 [1]."
+    for size in (1, 2, 5, len(text)):
+        reader = MarkdownAnswerStream()
+        shown = "".join(reader.feed(text[i : i + size]) for i in range(0, len(text), size)) + reader.finish()
+        assert reader.masthead == {"verdict": "REI 60 | Treppenhauswände in GK 4"}
+        assert shown == "Tragende Wände brauchen REI 60 [1]."
+
+
+def test_a_list_at_the_start_is_prose_not_a_header():
+    assert read_answer("- eins\n- zwei").prose == "- eins\n- zwei"

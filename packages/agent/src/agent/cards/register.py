@@ -9,9 +9,9 @@ from agent.cards.catalog import model_facing_card_types
 from agent.cards.catalog import render_card_details
 from agent.cards.catalog import render_card_index
 from agent.cards.catalog import shape_hint_for as _shape_hint_for  # noqa: F401 — re-exported
-from agent.cards.envelope import REFUSED_SHAPE
-from agent.cards.envelope import REFUSED_SYSTEM_TYPE
-from agent.cards.envelope import validate_model_card
+from agent.cards.model_cards import REFUSED_SHAPE
+from agent.cards.model_cards import REFUSED_SYSTEM_TYPE
+from agent.cards.model_cards import validate_model_card
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo

@@ -28,10 +28,6 @@ NO_FILE_OF_KIND = {
 NOT_ON_THIS_PAGE = "Not run: the page this question was asked from cannot show anything in the viewer."
 
 
-def set_project_models(kinds: frozenset[str] | None) -> None:
-    turn_file_kinds.set_stated(kinds)
-
-
 def scope_refusals(tools: list[Any]) -> dict[str, str]:
     in_project = bool(get_project_id_from_context())
     models = turn_file_kinds.stated()
@@ -54,7 +50,3 @@ def scope_refusals(tools: list[Any]) -> dict[str, str]:
 def tools_in_scope(tools: list[Any]) -> list[Any]:
     refused = scope_refusals(tools)
     return [tool for tool in tools if (getattr(tool, "name", "") or "") not in refused]
-
-
-def sorted_by_name(tools: list[Any]) -> list[Any]:
-    return sorted(tools, key=lambda tool: getattr(tool, "name", "") or "")

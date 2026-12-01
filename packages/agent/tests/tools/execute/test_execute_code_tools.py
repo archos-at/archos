@@ -15,7 +15,6 @@ from agent.tools.execute.code_tools import CodeTools
 from agent.tools.execute.code_tools import callable_tools
 from agent.tools.execute.description import execute_description
 from agent.tools.execute.register import ExecuteConfig
-from agent.tools.execute.tool_data import HandedData
 from agent.tools.execute.turn_scope import describe_once
 from agent.tools.execute.turn_scope import in_turn_scope
 from agent.tools.execute.turn_scope import offer_to_code
@@ -39,13 +38,18 @@ def _tool(name: str, answer: Any) -> StructuredTool:
 
 class TestCodeTools:
     async def test_a_call_returns_the_tool_text_and_the_data_it_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        async def hand_over(conversation_id: str, references: list[str], taken: Any) -> list[HandedData]:
-            assert (conversation_id, references) == (CONVERSATION, ["r7"])
-            body = json.dumps({"tool": "ifc_query", "result": {"rooms": 3}}).encode()
-            return [HandedData("r7", "Raumdaten", "/workspace/in/ifc_query-r7.json", body)]
+        path = "/large_tool_results/ifc_query-schedule-0a1b2c3d.json"
 
-        monkeypatch.setattr(code_tools, "hand_over", hand_over)
-        text = '3 rooms.\nData for execute: r7 (3 rooms, 0.1 KB). execute(data=["r7"]) reads every row'
+        async def read_scratch(_store: Any, conversation_id: str, read: str) -> bytes:
+            assert (conversation_id, read) == (CONVERSATION, path)
+            return json.dumps({"tool": "ifc_query", "result": {"rooms": 3}}).encode()
+
+        async def no_store() -> None:
+            return None
+
+        monkeypatch.setattr(code_tools, "read_scratch", read_scratch)
+        monkeypatch.setattr(code_tools, "get_draft_store", no_store)
+        text = f'3 rooms.\nFull result (3 rooms, 0.1 KB) at {path}: read_file reads it, and execute(data=["{path}"])'
         tools = CodeTools({"ifc_query": _tool("ifc_query", text)}, CONVERSATION)
 
         answer = await tools.call("ifc_query", {"operation": "schedule"})
@@ -246,14 +250,15 @@ class TestTheTurnDecidesWhatARunMayCall:
         assert "ifc_query" in execute.description
 
     def test_a_run_cannot_call_a_tool_the_turn_hides(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from agent.core import turn_tools
+        from agent.common import tool_scope
+        from agent.common import turn_file_kinds
 
-        monkeypatch.setattr(turn_tools, "get_project_id_from_context", lambda: "p-1")
-        turn_tools.set_project_models(frozenset())
+        monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: "p-1")
+        turn_file_kinds.set_stated(frozenset())
         try:
             kept = in_turn_scope({"ifc_query": _tool("ifc_query", ""), "workspace__call": _tool("workspace__call", "")})
         finally:
-            turn_tools.set_project_models(None)
+            turn_file_kinds.set_stated(None)
         assert list(kept) == ["workspace__call"]
 
     async def test_a_run_that_may_call_tools_gets_the_longest_time(self, monkeypatch: pytest.MonkeyPatch) -> None:

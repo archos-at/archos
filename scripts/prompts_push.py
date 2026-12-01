@@ -28,10 +28,6 @@ EXIT_REFUSED = 3
 
 GIT_TAG = "git"
 
-DEEP_FILE = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
-DEEP_PROMPT_NAME = "chat-system-static-deep"
-CHECK_ONLY = ("deep",)
-
 _COMMIT_MESSAGE_RE = re.compile(r"^git ([0-9a-f]{7,40}) (\S+)$")
 
 
@@ -127,23 +123,13 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
         "--label", default=None, help="the Langfuse label (check default: production; --apply requires it)"
     )
     parser.add_argument("--name", default=None, help="the Langfuse prompt name")
-    parser.add_argument(
-        "--prompt",
-        choices=("chat", "deep"),
-        default="chat",
-        help="chat: chat_static.md; deep: chat_static_deep.md, the deep chat agent's, check only",
-    )
     parser.add_argument("--apply", action="store_true", help="write the new version; without it, only check")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _arguments(argv)
-    if args.apply and args.prompt in CHECK_ONLY:
-        print(f"prompts_push: the {args.prompt} prompt is check-only; nothing was published.", file=sys.stderr)
-        return EXIT_REFUSED
-    path = DEEP_FILE if args.prompt == "deep" else None
-    args.name = args.name or (DEEP_PROMPT_NAME if path is not None else PROMPT_NAME)
+    args.name = args.name or PROMPT_NAME
     if args.apply and not args.label:
         print("prompts_push: --apply needs the label named, e.g. --label staging.", file=sys.stderr)
         return EXIT_REFUSED
@@ -157,8 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         return EXIT_UNCONFIGURED
 
-    text = (path or FALLBACK_FILE).read_text(encoding="utf-8")
-    decided = plan(fetch_version(client, name=args.name, label=args.label), text, label=args.label, path=path)
+    text = FALLBACK_FILE.read_text(encoding="utf-8")
+    decided = plan(fetch_version(client, name=args.name, label=args.label), text, label=args.label)
     where = f"{args.name} ({args.label})"
 
     if decided.action == "same":

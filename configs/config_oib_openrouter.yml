@@ -50,18 +50,6 @@ llms:
     reasoning_effort: medium
     api_type: chat_completion
 
-  clarifier_llm:
-    _type: openai
-    model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
-    base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
-    api_key: ${OPENROUTER_API_KEY}
-    temperature: 1.0
-    top_p: 0.95
-    max_tokens: 65536
-    max_retries: 2
-    request_timeout: 120
-    reasoning_effort: medium
-
   deep_orchestrator_llm:
     _type: openai
     model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
@@ -310,9 +298,6 @@ functions:
   emit_card:
     _type: emit_card
 
-  ask_user:
-    _type: ask_user
-
   describe_card:
     _type: describe_card
 
@@ -380,16 +365,13 @@ functions:
       - ifc_measure
       - dxf_measure
       - drawing_measure
-      - ask_user
     verbose: true
-    max_tool_iterations: 7
     max_input_tokens_per_turn: 600000
-    max_calls_per_round: 12
+    max_tool_calls_per_turn: 120
     repair_pass: true
     card_repair_llm: card_llm
     claim_judge_llm: follow_ups_llm
     skills_enabled: true
-    turn_decisions: true
     skill_allowlist: []
 
   deep_research_skills:
@@ -438,15 +420,6 @@ functions:
 workflow:
   _type: chat_deepresearcher_agent
   verbose: true
-  max_history_tokens: 40000
-  enable_clarifier: true
-  clarifier:
-    llm: clarifier_llm
-    planner_llm: clarifier_llm
-    max_turns: 3
-    enable_plan_approval: true
-    log_response_max_chars: 2000
-    verbose: true
   use_async_deep_research: true
   checkpoint_db: ${CHECKPOINT_DB:-./checkpoints.db}
   memory_reflection_llm: card_llm

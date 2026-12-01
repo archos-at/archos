@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Sequence
@@ -12,14 +13,21 @@ from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
+from agent.citations.entries import is_look_place
+from agent.citations.entries import is_look_tool
+from agent.citations.extraction import extract_sources_from_tool_result
 from agent.citations.registry import SourceRegistry
 from agent.citations.session import get_session_registry
+from agent.citations.session import record_turn_capture
+from agent.citations.session import set_session_registry
 from agent.common import content_to_text
+from agent.common.data_sources import source_id_for_call
+from agent.common.grounding_block import strip_trace_lanes
 from agent.core.deep.stack import BuildContext
 from agent.core.grounding import tool_result_is_measurement
-from agent.core.source_capture import _capture_sources
-from agent.core.source_capture import _without_trace_lanes
 from agent.knowledge.restricted_use import admit_tool_results
+
+logger = logging.getLogger(__name__)
 
 MEASURED_KEY = "measurement_grounded"
 
@@ -89,6 +97,49 @@ def _captured(message: Any, names: frozenset[str], registry: SourceRegistry | No
     if not tool_result_is_measurement(tool_name, content):
         return message
     return message.model_copy(update={"response_metadata": {**message.response_metadata, MEASURED_KEY: True}})
+
+
+def _without_trace_lanes(message: Any) -> Any:
+    if not isinstance(message, ToolMessage) or not isinstance(message.content, str):
+        return message
+    stripped = strip_trace_lanes(message.content)
+    if stripped == message.content:
+        return message
+    return message.model_copy(update={"content": stripped})
+
+
+def _capture_sources(
+    tool_name: str,
+    content: str,
+    source_tool_names: frozenset[str],
+    registry: SourceRegistry,
+    artifact: Any = None,
+) -> None:
+    if tool_name not in source_tool_names:
+        return
+    source_id = source_id_for_call(tool_name)
+    if source_id is None and not is_look_tool(tool_name):
+        logger.debug("[CitationRegistry] Skipping non-data-source tool result from %s", tool_name)
+        return
+    sources = extract_sources_from_tool_result(tool_name, content, source_id=source_id, artifact=artifact)
+    for source in sources:
+        registry.add(source)
+    record_turn_capture([source for source in sources if not is_look_place(source)])
+    if sources:
+        logger.info(
+            "[CitationRegistry] Captured %d source(s) from %s: %s",
+            len(sources),
+            tool_name,
+            [s.url or s.citation_key for s in sources],
+        )
+
+
+def bind_registry() -> tuple[SourceRegistry, Any]:
+    registry = get_session_registry()
+    if registry is not None:
+        return registry.for_turn(), None
+    registry = SourceRegistry()
+    return registry, set_session_registry(registry)
 
 
 def middleware(build: BuildContext) -> list[Any]:

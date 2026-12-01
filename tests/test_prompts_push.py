@@ -181,35 +181,3 @@ def test_the_git_plumbing_reads_what_the_repository_holds(monkeypatch, tmp_path)
 
     prompt.write_text("Regel eins, unversioniert.\n", encoding="utf-8")
     assert push.git_origin()[1] is True
-
-
-@pytest.fixture
-def deep(monkeypatch, committed):
-    path = committed.parent / "chat_static_deep.md"
-    path.write_text("Tiefe Regel.\n", encoding="utf-8")
-    monkeypatch.setattr(push, "DEEP_FILE", path)
-    return path
-
-
-def test_the_deep_prompt_is_checked_under_its_own_name(monkeypatch, deep, capsys):
-    client = FakeClient(None)
-    asked = []
-    get_prompt = client.get_prompt
-
-    def recording(name, **kwargs):
-        asked.append(name)
-        return get_prompt(name, **kwargs)
-
-    client.get_prompt = recording
-
-    assert _run(monkeypatch, client, "--prompt", "deep") == push.EXIT_WOULD_CHANGE
-    assert asked == [push.DEEP_PROMPT_NAME]
-    assert client.created == []
-    assert "would create chat-system-static-deep" in capsys.readouterr().out
-
-
-def test_the_deep_prompt_is_never_published(monkeypatch, deep):
-    client = FakeClient(None)
-
-    assert _run(monkeypatch, client, "--prompt", "deep", "--label", "staging", "--apply") == push.EXIT_REFUSED
-    assert client.created == []

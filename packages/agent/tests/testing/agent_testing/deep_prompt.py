@@ -90,3 +90,13 @@ def shared(before: Sequence[BaseMessage], after: Sequence[BaseMessage], text: Ca
             break
         count += 1
     return count
+
+
+def rendered_note(state: Any, tools: Sequence[Any] = ()) -> str:
+    from agent.core.deep.middleware.prompt import render_turn_note
+
+    fields = {name: getattr(state, name) for name in ConversationState.model_fields if hasattr(state, name)}
+    turn = ConversationState(**{**fields, "messages": []})
+    names = [tool["name"] if isinstance(tool, dict) else str(tool) for tool in tools]
+    context = ChatTurnContext(conversation_id="conv-1", thread_id="conv-1:deep", turn=turn)
+    return render_turn_note(context, names)

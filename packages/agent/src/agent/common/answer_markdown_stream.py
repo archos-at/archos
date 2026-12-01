@@ -16,6 +16,7 @@ _HEADER_LINE_RE = re.compile(rf"[^\S\n]*({'|'.join(HEADER_KEYS)})[^\S\n]*:[^\S\n
 _HEADER_START_RE = re.compile(rf"[^\S\n]*({'|'.join(HEADER_KEYS)})[^\S\n]*:", re.IGNORECASE)
 _MARKER_PREFIX_RE = re.compile(r"\[(?:\d[\d,\s–-]*|\[(?:c(?:a(?:r(?:d(?::\s*\d*\s*\]?)?)?)?)?)?)?$")
 CARD_FENCE_INFO = "card"
+FRONT_MATTER_DELIMITER = "---"
 
 
 def card_placeholder(number: int) -> str:
@@ -25,6 +26,11 @@ def card_placeholder(number: int) -> str:
 def header_line(line: str) -> tuple[str, str] | None:
     match = _HEADER_LINE_RE.fullmatch(line.rstrip("\r\n"))
     return None if match is None else (match.group(1).lower(), match.group(2))
+
+
+def is_delimiter_prefix(partial: str) -> bool:
+    text = partial.strip()
+    return bool(text) and FRONT_MATTER_DELIMITER.startswith(text)
 
 
 def may_be_header_line(partial: str) -> bool:
@@ -94,6 +100,7 @@ class MarkdownAnswerStream:
         self._sources: list[str] = []
         self.cards: list[dict[str, Any] | None] = []
         self._fields: dict[str, str] = {}
+        self._fenced = False
         self.masthead: dict[str, str] | None = None
         self.header_read = False
         self.closed = False
@@ -132,12 +139,20 @@ class MarkdownAnswerStream:
         return shown
 
     def _header(self, final: bool) -> bool:
-        while True:
-            if not self._fields:
-                self._buf = self._buf.lstrip("\r\n")
+        if not self._fields and not self._fenced:
+            self._buf = self._buf.lstrip("\r\n")
             line, newline, rest = self._buf.partition("\n")
-            if not newline and not final and may_be_header_line(line):
+            if not newline and not final and is_delimiter_prefix(line):
+                return False  # the opening `---` still being written
+            if newline and line.strip() == FRONT_MATTER_DELIMITER:
+                self._buf, self._fenced = rest, True
+        while True:
+            line, newline, rest = self._buf.partition("\n")
+            if not newline and not final and (may_be_header_line(line) or self._fenced and is_delimiter_prefix(line)):
                 return False  # a header line still being written
+            if self._fenced and line.strip() == FRONT_MATTER_DELIMITER:
+                self._buf = rest
+                break
             field = header_line(line)
             if field is None or field[0] in self._fields:
                 break

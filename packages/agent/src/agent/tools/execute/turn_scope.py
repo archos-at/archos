@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from agent.core.turn_tools import tools_in_scope
+from agent.common.tool_scope import tools_in_scope
 
 from .description import execute_description
 

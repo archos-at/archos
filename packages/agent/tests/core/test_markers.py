@@ -1,74 +1,7 @@
 from urllib.parse import urlparse
 
-from agent.core.markers import ESCALATION_MARKER
 from agent.core.markers import detect_and_strip_confidence_marker
-from agent.core.markers import detect_and_strip_escalation_marker
 from agent.core.markers import surface_answer_confidence
-
-
-class TestDetectAndStripEscalationMarker:
-    def test_marker_on_own_final_line(self):
-        content = "Here is my best partial answer.\n\n" + ESCALATION_MARKER
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-        assert stripped == "Here is my best partial answer."
-        assert not stripped.endswith("\n")
-
-    def test_marker_mid_text(self):
-        content = f"Partial answer {ESCALATION_MARKER} continues here."
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-
-    def test_marker_absent(self):
-        content = "A perfectly adequate answer with references."
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is False
-        assert stripped == content
-
-    def test_marker_only(self):
-        content = ESCALATION_MARKER
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert stripped == ""
-
-    def test_multiple_occurrences_removed(self):
-        content = f"{ESCALATION_MARKER} answer body {ESCALATION_MARKER}\n{ESCALATION_MARKER}"
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-
-    def test_non_str_content_unchanged(self):
-        content = [{"type": "text", "text": "structured content"}]
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is False
-        assert stripped is content
-
-    def test_marker_quoted_above_tail_region_is_untouched(self):
-        content = (
-            f"When I lack enough evidence I append {ESCALATION_MARKER} to my reply.\n"
-            "Here, however, I found what you asked for.\n"
-            "The OIB-Richtlinie 2 governs fire safety.\n"
-            "It applies to buildings above 22 metres.\n"
-            "See the reference below [1]."
-        )
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is False
-        assert ESCALATION_MARKER in stripped
-        assert stripped == content
-
-    def test_marker_in_tail_after_references_detected(self):
-        content = (
-            "Partial answer grounded in one source [1].\n\n"
-            "**References:**\n"
-            "- [1] Example - https://example.com\n"
-            f"{ESCALATION_MARKER}"
-        )
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-        assert urlparse(stripped.split()[-1]).hostname == "example.com"
 
 
 class TestDetectAndStripConfidenceMarker:
@@ -114,24 +47,6 @@ class TestDetectAndStripConfidenceMarker:
         stripped, level, _reason = detect_and_strip_confidence_marker(content)
         assert level == "high"
         assert "[CONFIDENCE" not in stripped
-
-    def test_combined_with_escalation_marker_any_order(self):
-        content = f"Partial answer.\n[CONFIDENCE:low]\n{ESCALATION_MARKER}"
-        without_esc, esc_present = detect_and_strip_escalation_marker(content)
-        assert esc_present is True
-        stripped, level, _reason = detect_and_strip_confidence_marker(without_esc)
-        assert level == "low"
-        assert "[CONFIDENCE" not in stripped
-        assert ESCALATION_MARKER not in stripped
-        assert stripped == "Partial answer."
-
-        reversed_content = f"Partial answer.\n{ESCALATION_MARKER}\n[CONFIDENCE:high]"
-        stripped2, level2, _reason2 = detect_and_strip_confidence_marker(reversed_content)
-        without_esc2, esc_present2 = detect_and_strip_escalation_marker(stripped2)
-        assert esc_present2 is True
-        assert level2 == "high"
-        assert "[CONFIDENCE" not in without_esc2
-        assert ESCALATION_MARKER not in without_esc2
 
     def test_marker_quoted_above_tail_region_is_untouched(self):
         content = (

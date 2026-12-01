@@ -9,7 +9,7 @@ from agent_testing.tool_payloads import ROOT
 from agent_testing.tool_payloads import built_tools
 
 from agent.common.prompt_store import PromptStore
-from agent.core import prompt as prompt_module
+from agent.core.deep.middleware import prompt as prompt_module
 
 SYSTEM_CEILING = 8_300
 TOOLS_CEILING = 21_850

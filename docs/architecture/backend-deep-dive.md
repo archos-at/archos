@@ -66,8 +66,8 @@ Browser WebSocket
 ```
 
 Key files:
-- Graph build: `packages/agent/src/agent/core/conversation.py` (`_build_graph`,
-  nodes). The escalation edge and the conversation-scoped state belong to the agent; the workflow only wires them up.
+- Graph build: `packages/agent/src/agent/core/deep/build.py` (`compose_deep_chat`, one
+  `create_deep_agent` graph); the turn runs through `core/deep/harness.py` (ADR-0201).
 - Workflow registration + response creation: `packages/agent/src/agent/core/conversation_register.py`.
 - Wire types: `packages/agent/src/agent/common/wire_v2.py`, the contract both tiers are
   generated from and tested against (`contracts/wire/v2/`).
@@ -1223,7 +1223,7 @@ thing the budget can buy. The live line names what is being read rather than a
 corpus: `status.retrieval.punkt` / `status.retrieval.page`
 ("Liest OIB-Richtlinie 2, Pkt. 3.5.2").
 
-A fetch it already made this turn is not made twice. `core/agent.py` derives a
+A fetch it already made this turn was not made twice: the retired chat loop derived a
 signature per call (`fetch_signature` in `common/tool_calls.py`: the tool plus
 its locus or its query and narrowing) and carries the turn's `executed_fetches`
 on the state; a `knowledge_search` or `read_passage` call whose signature already
@@ -1509,7 +1509,7 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    base corpus (`knowledge_layer.search.scoped_collections_for_site`), the
    OIB family prefetch, and every edition's binding role, and the turn reads
    the gate's note (`knowledge_context.gate_note`). The method that holds in
-   every country is constant: `<legal_method>` in `chat_static.md`, and
+   every country is constant: `<legal_method>` in `chat_static_deep.md`, and
    `law_gate.LEGAL_METHOD` for deep research's `{{ norm_doctrine }}`, which
    appends the gate's note or the chain. Deep research's **Jurisdiction**
    block (`law_gate.JURISDICTION_GROUNDING`) says to follow them.
@@ -1933,9 +1933,8 @@ is what that framework costs.
 Registered agents (via the runtime's `@register_function` + `FunctionBaseConfig`):
 `chat_deepresearcher_agent` (entrypoint), `shallow_research_agent`,
 `deep_research_agent` (+ eval/placeholder wrappers). The clarifier is no longer
-among them: it is a step of the conversation graph
-(`core/clarify.py`) configured by the `clarifier:` block on
-`chat_deepresearcher_agent`.
+among them: the research plan is put to the person by the `deep_research` tool
+(`core/deep/handoff.py`, ADR-0201).
 
 No shared base-agent class exists; the remaining agent classes each repeat: tool
 resolution/exclusion, `LLMProvider` construction, verbose/trace callback setup,
@@ -1964,7 +1963,7 @@ transcript). So the system prompt and every earlier turn are a prefix the next
 round and the next turn share byte for byte, and the provider's cache reaches
 past the system prompt into the history.
 
-1. **The platform prompt** — the system prompt, `chat_static.md` (≤ 5,000
+1. **The platform prompt** — the system prompt, `chat_static_deep.md` (≤ 5,000
    tokens plus the envelope schema rendered from the models). Identical for
    every tenant and every turn, which is what makes it both cacheable by the
    provider and manageable outside a release. **Authored and versioned in
@@ -2002,7 +2001,7 @@ which lives in the tool description that owns it (ADR-0060 (d)), a rail code
 enforces, or gone; the 2026-10 audit lists each line.
 
 **Git is the source of truth** (ADR-0060 (a)).
-`packages/agent/src/agent/core/prompts/chat_static.md` is the prompt review
+`packages/agent/src/agent/core/prompts/chat_static_deep.md` is the prompt review
 reads, and it is pushed to Langfuse, where labels carry experiments. It is also
 what a process renders when prompt management is off (the default), when the
 Langfuse keys are absent, when Langfuse is unreachable, or when it holds no

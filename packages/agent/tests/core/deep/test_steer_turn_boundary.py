@@ -11,7 +11,6 @@ from agent.common.steering import SteerNote
 from agent.common.steering import ThreadAppendTransport
 from agent.core.answer_check import _question
 from agent.core.answer_pipeline import this_turn
-from agent.core.history import prune_tool_results
 
 GERMAN = "Welche Fluchtweglänge gilt im Erdgeschoss nach der Wiener Bauordnung?"
 ENGLISH_STEER = "please only consider the second staircase on the north side"
@@ -46,12 +45,6 @@ class TestASteerIsNotTheQuestion:
     def test_an_english_steer_after_a_german_question_keeps_the_answer_german(self):
         assert question_language(_thread()).code == "de"
         assert question_language([HumanMessage(content=ENGLISH_STEER)]).code == "en"
-
-    def test_pruning_counts_turns_by_questions_not_steers(self):
-        messages = _thread()
-        with_steer = prune_tool_results(messages, keep_turns=0)
-        without = prune_tool_results([m for m in messages if m is not messages[-1]], keep_turns=0)
-        assert with_steer[:-1] == without
 
 
 class TestTheSteerMessage:

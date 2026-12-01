@@ -292,8 +292,6 @@ class TestGetCheckpointer:
             state = ConversationState(
                 messages=[HumanMessage(content="hi"), AIMessage(content="hello")],
                 routing_decision="deep",
-                escalate_to_deep=True,
-                escalation_ask_reason="insufficient",
                 available_documents=[AvailableDocument(file_name="doc.txt", summary="s", tags=["oib"])],
                 confidence_pending=True,
             )
@@ -302,8 +300,6 @@ class TestGetCheckpointer:
             checkpoint["channel_values"] = {
                 "messages": state.messages,
                 "routing_decision": state.routing_decision,
-                "escalate_to_deep": state.escalate_to_deep,
-                "escalation_ask_reason": state.escalation_ask_reason,
                 "available_documents": state.available_documents,
                 "confidence_pending": state.confidence_pending,
             }
@@ -313,8 +309,6 @@ class TestGetCheckpointer:
             restored = (await checkpointer.aget_tuple(saved_config)).checkpoint["channel_values"]
 
             assert restored["routing_decision"] == "deep"
-            assert restored["escalate_to_deep"] is True
-            assert restored["escalation_ask_reason"] == "insufficient"
             assert restored["available_documents"] == state.available_documents
             assert isinstance(restored["available_documents"][0], AvailableDocument)
             assert restored["confidence_pending"] is True

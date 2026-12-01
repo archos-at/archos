@@ -37,18 +37,16 @@ from agent.common.prompt_caching import begin_stable_prefix
 from agent.common.prompt_caching import end_stable_prefix
 from agent.common.reasoning_settings import effort_of
 from agent.common.retrieval_ledger import build_retrieval_ledger
+from agent.common.tool_scope import scope_refusals
 from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
 from agent.common.wire_v2 import EventBody
 from agent.core.answer_check import PendingCheck
 from agent.core.answer_check import turn_check
-from agent.core.conversation import ANSWER_LIFTS
 from agent.core.live_answer import LiveAnswer
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
-from agent.core.source_capture import _bind_registry
-from agent.core.turn_tools import scope_refusals
 from agent.observability.langfuse_trace_attributes import begin_turn_prompt_link
 from agent.observability.langfuse_trace_attributes import end_turn_prompt_link
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
@@ -66,6 +64,7 @@ from .import_legacy import import_legacy_thread
 from .memory import SKILLS_KEY
 from .memory import turn_skills
 from .middleware.grounding import begin_full_results
+from .middleware.grounding import bind_registry
 from .middleware.grounding import end_full_results
 from .middleware.guards import DISABLED_SOURCES
 from .middleware.guards import OUT_OF_SCOPE
@@ -93,6 +92,21 @@ HANDOFF_KEYS = (
     "citations_removed",
     "research_truncated",
 )
+ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
+    ("observed_routing", "routing_decision"),
+    ("verified_sources", "verified_sources"),
+    ("read_sources", "read_sources"),
+    ("citations_removed", "citations_removed"),
+    ("skills_activated", "skills_activated"),
+    ("skills_hidden", "skills_hidden"),
+    ("answer_meta", "answer_meta"),
+    ("retrieval_ledger", "retrieval_ledger"),
+    ("quote_stamps", "quote_stamps"),
+    ("confidence_pending", "confidence_pending"),
+    ("answer_lookup_found_nothing", "lookup_found_nothing"),
+    ("reasoning_effort", "reasoning_effort"),
+)
+
 STREAM_MODES = ["custom", "messages"]
 RECURSION_LIMIT = 9_999
 
@@ -192,9 +206,6 @@ class DeepChatHarness:
         snapshot = await self.graph.aget_state(thread_config(thread_id))
         return list((getattr(snapshot, "values", None) or {}).get("messages") or [])
 
-    async def has_thread(self, thread_id: str) -> bool:
-        return bool(await self.history(thread_id))
-
     async def _context(self, state: ConversationState, conversation_id: str, thread: str) -> ChatTurnContext:
         extras: dict[str, Any] = {
             TURN_LLM_PROVIDER: await turn_llm_provider(self.chat.provider),
@@ -212,7 +223,7 @@ class DeepChatHarness:
         from agent.core.register import _resolve_skill_runtime
 
         config = self.chat.research_config
-        skills = await _resolve_skill_runtime(config, None) if config is not None else None
+        skills = await _resolve_skill_runtime(config) if config is not None else None
         if skills is not None:
             emit_skills_offered(skills)
             record_trace_metadata(skills_offered=len(skills.skills))
@@ -323,7 +334,7 @@ def _stable_prefix(static_prompt: str, conversation_id: str) -> Iterator[None]:
 @contextlib.contextmanager
 def _turn_captures() -> Iterator[None]:
     prompt_link = begin_turn_prompt_link()
-    _registry, registry_token = _bind_registry()
+    _registry, registry_token = bind_registry()
     turn_capture = begin_turn_capture()
     measurement_capture = begin_measurement_capture()
     lane_capture = begin_lane_capture()

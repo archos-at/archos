@@ -4,11 +4,8 @@ from types import SimpleNamespace
 
 from langchain_core.messages import HumanMessage
 
-from agent.core.answer_pipeline import FinalAnswer
-from agent.core.ledger import assemble_result
-from agent.core.ledger import build_retrieval_ledger
+from agent.common.retrieval_ledger import build_retrieval_ledger
 from agent.core.models.state import ResearchAgentState
-from agent.core.round_charge import _charge_tool_calls
 
 
 def _announcement(index, tools, corpora, query=None, reason=None, key="status.retrieval.withQuery"):
@@ -242,58 +239,6 @@ def _response(tool_calls, content=""):
 
 def _state(**overrides):
     return ResearchAgentState(messages=[HumanMessage(content="Was weißt du über die OIB 2?")], **overrides)
-
-
-def test_charge_threads_two_rounds_with_their_facts():
-    search = [{"name": "knowledge_search", "args": {"query": "OIB 2"}}]
-    opens = [{"name": "read_passage", "args": {"document": "oib-rl_2.pdf", "clause": "3.5.2"}}]
-    state = _state()
-    rounds, retrieval_round, first = _charge_tool_calls(_response(search), state, 9)
-    assert (rounds, retrieval_round) == (1, 1)
-    assert first is not None
-    assert first["key"] == "status.retrieval.withQuery"
-    assert first["query"] == "OIB 2"
-    assert "purpose" not in first
-    state = state.model_copy(
-        update={
-            "tool_iterations": rounds,
-            "retrieval_round": retrieval_round,
-            "retrieval_rounds": [first],
-        }
-    )
-    _rounds, retrieval_round, second = _charge_tool_calls(
-        _response(opens, "Die Richtlinie gilt grundsätzlich."), state, 9
-    )
-    assert retrieval_round == 2
-    assert second is not None
-    assert second["key"] == "status.retrieval.clause"
-    assert second["reason"] == "Die Richtlinie gilt grundsätzlich."
-
-
-def test_charge_records_nothing_for_action_batches():
-    state = _state()
-    _rounds, retrieval_round, record = _charge_tool_calls(_response([{"name": "remember", "args": {}}]), state, 9)
-    assert retrieval_round == 0
-    assert record is None
-
-
-def test_charge_without_tool_calls_keeps_the_tuple_shape():
-    state = _state()
-    assert _charge_tool_calls(_response([], "Die Antwort."), state, 9) == (0, 0, None)
-
-
-def test_assemble_attaches_the_ledger_and_omits_it_without_rounds():
-    announcements = [_announcement(0, ["knowledge_search"], ["knowledge"])]
-    hits = [_hit(0, "oib-rl_2.pdf", "p.12")]
-    graph_result = {"retrieval_rounds": announcements, "answer_measurement_grounded": False}
-    final = FinalAnswer(messages=[], answered=False)
-    with_rounds = assemble_result(graph_result, final, turn_sources=[], turn_measurements=[], lane_hits=hits)
-    assert with_rounds.retrieval_ledger is not None
-    assert with_rounds.retrieval_ledger[0]["new_docs"] == ["oib-rl_2.pdf"]
-    without_rounds = assemble_result(
-        {"answer_measurement_grounded": False}, final, turn_sources=[], turn_measurements=[]
-    )
-    assert without_rounds.retrieval_ledger is None
 
 
 def test_builder_output_matches_the_wire_fixture():

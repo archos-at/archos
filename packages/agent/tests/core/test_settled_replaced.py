@@ -91,7 +91,7 @@ def workflow(monkeypatch):
 
         monkeypatch.setattr(cr, "answer_turn", answer_turn)
         monkeypatch.setattr(cr, "answer_streaming_enabled", lambda: streaming)
-        config = types.SimpleNamespace(enable_clarifier=False, confidence_check_in_series=False)
+        config = types.SimpleNamespace(confidence_check_in_series=False)
         return cr._turn_runner(object(), config, {})("q")
 
     seen["run"] = run
@@ -118,7 +118,7 @@ async def test_the_live_prose_is_bound_only_when_the_platform_lets_the_answer_st
     [_ async for _ in workflow["run"]([], _terminal("A."), streaming=True)]
     [_ async for _ in workflow["run"]([], _terminal("A."), streaming=False)]
     on, off = workflow["prose"]
-    assert on is not None and on.message_id == "m1" and not on.streamed
+    assert on is not None and on.message_id == "m1"
     assert off is None
 
 

@@ -84,20 +84,6 @@ class TestTheReader:
 
 
 class TestTheAgentsReadThroughIt:
-    async def test_the_clarifier_reads_the_dials_off_the_loop(self, threads):
-        from agent.core.clarify import Clarifier
-        from agent.core.clarify import ClarifierSettings
-        from agent.core.models.clarify import ClarifyRequest
-
-        clarifier = Clarifier.build(_identity_provider(), [], None, ClarifierSettings(llm="l"), AsyncMock())
-        request = ClarifyRequest(messages=[HumanMessage(content="q")])
-
-        with patch("agent.core.clarify.clarify", new=AsyncMock(return_value="done")) as run:
-            assert await clarifier(request) == "done"
-
-        _assert_off_the_loop(threads)
-        assert run.call_args.args[1] is clarifier.boot
-
     async def test_deep_research_reads_the_dials_off_the_loop(self, threads):
         from agent.agents.deep_researcher import register as deep_register
         from agent.agents.deep_researcher.models import DeepResearchAgentState

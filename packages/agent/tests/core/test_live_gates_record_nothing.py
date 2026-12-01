@@ -7,7 +7,7 @@ from agent.citations.registry import SourceRegistry
 from agent.common import envelope_gates
 from agent.common.answer_envelope import SUMMARY_MAX_CHARS
 from agent.common.answer_envelope import AnswerMeta
-from agent.core import answer_pipeline
+from agent.core.deep.middleware.settle import _gated
 from agent.core.live_answer import LiveAnswer
 
 PROSE = "In GK 4 darf der Fluchtweg höchstens 40 m lang sein [1]."
@@ -36,12 +36,5 @@ def test_the_live_masthead_and_settle_record_no_drop_and_the_finished_answer_rec
         assert settled is not None  # the settle did gate the masthead again
         assert emitted.call_count == 0
 
-        extracted = answer_pipeline._Extracted(
-            content=PROSE + "\n\n" + SOURCES,
-            meta=AnswerMeta.model_validate(FIELDS),
-            escalation_requested=False,
-            confidence=None,
-            confidence_reason=None,
-        )
-        answer_pipeline._gated_meta(extracted, extracted.content, registry, turn_sources=[])
+        _gated(AnswerMeta.model_validate(FIELDS), PROSE + "\n\n" + SOURCES, registry)
     emitted.assert_called_once_with(field="summary", reason="too_long")

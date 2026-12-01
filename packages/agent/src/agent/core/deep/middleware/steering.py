@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -9,16 +10,42 @@ from langchain.agents.middleware import hook_config
 from langchain_core.messages import AIMessage
 
 from agent.common.steering import AppliedSteer
+from agent.common.steering import SteerInbox
+from agent.common.steering import SteerNote
 from agent.common.steering import SteerTransport
 from agent.common.steering import ThreadAppendTransport
 from agent.common.steering import current_steer_inbox
+from agent.common.turn_status import emit
+from agent.common.wire_v2 import SteerAppliedBody
+from agent.common.wire_v2 import SteerAppliedValue
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.stack import BuildContext
-from agent.core.turn_steering import _announce_steer
+from agent.observability.langfuse_trace_attributes import add_trace_tag
+from agent.observability.retrieval_trace import emit_step_span
+from agent.observability.turn_outcome import record_turn_facts
 
 logger = logging.getLogger(__name__)
 
 ASKER_NAME = "asker_name"
+
+STEERED_TAG = "steered"
+
+
+def announce_steer(note: SteerNote, applied: AppliedSteer, inbox: SteerInbox) -> None:
+    emit(SteerAppliedBody(value=SteerAppliedValue(steer_id=note.steer_id, round=applied.round)))
+    waited_ms = max(0, int((time.monotonic() - note.received_at) * 1000))
+    emit_step_span(
+        "turn.steer",
+        {
+            "round": applied.round,
+            "chars": len(note.text),
+            "waited_ms": waited_ms,
+            "region": note.focus_region is not None,
+        },
+        {"applied": True, "at": applied.at},
+    )
+    add_trace_tag(STEERED_TAG)
+    record_turn_facts(steer_count=len(inbox.applied))
 
 
 def rounds_spent(messages: Sequence[Any]) -> int:
@@ -29,14 +56,6 @@ def _asker(runtime: Any) -> str | None:
     extras = getattr(getattr(runtime, "context", None), "extras", None)
     name = extras.get(ASKER_NAME) if isinstance(extras, dict) else None
     return name if isinstance(name, str) and name else None
-
-
-def _round_of(messages: Sequence[Any], call_id: str | None) -> tuple[AIMessage | None, int]:
-    rounds = [message for message in this_turn(messages) if isinstance(message, AIMessage) and message.tool_calls]
-    for index, message in enumerate(rounds):
-        if any(call.get("id") == call_id for call in message.tool_calls):
-            return message, index
-    return None, max(len(rounds) - 1, 0)
 
 
 class SteeringMiddleware(AgentMiddleware):
@@ -54,7 +73,7 @@ class SteeringMiddleware(AgentMiddleware):
         delivered = self.transport.deliver(notes, round_index=round_index, asker=_asker(runtime))
         for note in notes:
             applied = AppliedSteer(steer_id=note.steer_id, content=note.text, at=len(messages), round=round_index)
-            _announce_steer(note, applied, inbox)
+            announce_steer(note, applied, inbox)
         logger.info("Steering: %d note(s) read before round %d via %s", len(notes), round_index, self.transport.name)
         return delivered
 

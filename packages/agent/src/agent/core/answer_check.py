@@ -129,13 +129,3 @@ class PendingCheck:
 
 def _drew_on_anything(evidence: Evidence) -> bool:
     return bool(evidence.passages or evidence.records or evidence.measurements or evidence.readings)
-
-
-def pending_check(
-    answered: Answered, check: TurnCheck | None, reason: str | None, *, looked_up: bool
-) -> PendingCheck | None:
-    check = check or TurnCheck()
-    evidence = evidence_for(answered, check.context, reason)
-    if not (looked_up or _drew_on_anything(evidence)):
-        return None
-    return PendingCheck(evidence, check.judge)

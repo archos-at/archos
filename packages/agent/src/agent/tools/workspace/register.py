@@ -12,7 +12,6 @@ from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
 from agent.common.turn_status import record_lane_hit
-from agent.core.deep.backend import on_deep_turn
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
 from agent.turn.response import turn_answer_message_id
@@ -135,8 +134,6 @@ async def _hand_over_read(result: Any, arguments: dict[str, Any], outcome: dict[
     structured = result.structured
     operation = str(arguments.get("name") or "").strip()
     if "proposed" in outcome or result.is_error or not structured or not operation:
-        return ""
-    if operation not in WORKSPACE_ABOUT and not on_deep_turn():
         return ""
     return await keep_tool_data(
         ToolData(

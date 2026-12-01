@@ -26,8 +26,6 @@ from agent.common.message_utils import content_to_text
 from agent.common.platform_lessons import render_lessons_block
 from agent.common.retrieval_status import emit_escalation
 from agent.common.tool_validation import format_no_sources_message
-from agent.core.conversation import CONFINED_DEEP_RESEARCH_NOTE
-from agent.core.conversation import DEEP_RESEARCH_UNAVAILABLE_NOTE
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.resume import NOT_ANSWERED
 from agent.core.models import ConversationState
@@ -38,6 +36,19 @@ from agent.turn.commission import commission_research_run
 logger = logging.getLogger(__name__)
 
 DEEP_RESEARCH = "deep_research"
+
+DEEP_RESEARCH_UNAVAILABLE_NOTE = (
+    "Hinweis: Eine Tiefenrecherche steht in diesem Arbeitsbereich derzeit nicht zur Verfügung. "
+    "Ich habe die Frage direkt beantwortet, so weit die vorliegenden Quellen tragen. "
+    "Grenzen Sie die Frage gern enger ein, dann komme ich näher heran."
+)
+
+CONFINED_DEEP_RESEARCH_NOTE = (
+    "Hinweis: Aus dieser Unterhaltung lässt sich keine Tiefenrecherche starten, weil sie auf einen Ordner "
+    "mit eingeschränktem Zugriff zugreift: Recherche, Titel und Bericht wären für alle im Projekt sichtbar, "
+    "auch für Personen, die für diesen Ordner nicht freigegeben sind. Ich habe die Frage direkt beantwortet, "
+    "so weit die vorliegenden Quellen tragen."
+)
 
 PLAN = "plan"
 

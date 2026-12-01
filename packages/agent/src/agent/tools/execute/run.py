@@ -33,8 +33,6 @@ from .runner_client import WORKSPACE
 from .runner_client import RunnerUnavailable
 from .runner_client import RunResult
 from .runner_client import run_code
-from .tool_data import DataRefused
-from .tool_data import hand_over
 from .tool_data import is_erased
 from .trace import KeptFile
 from .trace import RunFacts
@@ -303,6 +301,8 @@ async def execute(
         record_run(facts)
 
 
+MAX_DATA_PER_RUN = 10
+
 NO_SCRATCH_RESULT = "No result at {path} in this conversation. Pass the path exactly as the tool result printed it."
 
 
@@ -318,17 +318,16 @@ async def _stage_scratch(sent: _Sent, conversation_id: str, paths: list[str]) ->
 
 
 async def _with_data(sent: _Sent, conversation_id: str, data: list[str]) -> _Sent:
-    paths = [entry.strip() for entry in data if is_scratch_path(entry.strip())]
-    references = [entry for entry in data if not is_scratch_path(entry.strip())]
+    paths = [entry.strip() for entry in data if entry.strip()]
+    if len(dict.fromkeys(paths)) > MAX_DATA_PER_RUN:
+        raise _Refusal(
+            f"A run takes at most {MAX_DATA_PER_RUN} tool results; {len(paths)} were named. Name fewer.",
+            "too_many_data",
+        )
+    unknown = next((path for path in paths if not is_scratch_path(path)), None)
+    if unknown is not None:
+        raise _Refusal(NO_SCRATCH_RESULT.format(path=unknown), "unknown_data")
     await _stage_scratch(sent, conversation_id, paths)
-    try:
-        handed = await hand_over(conversation_id, references, sent.files)
-    except DataRefused as refused:
-        raise _Refusal(str(refused), refused.code) from refused
-    for entry in handed:
-        sent.files[entry.path] = entry.data
-        sent.data.append((entry.reference, entry.path))
-        sent.documents.append((entry.about, None))
     if sum(len(body) for body in sent.files.values()) > MAX_INPUT_BYTES:
         raise _Refusal(
             "The files and data for this run exceed 50 MB. Hand over fewer or narrower results.", "too_large"

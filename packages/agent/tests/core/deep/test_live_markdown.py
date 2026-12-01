@@ -44,8 +44,7 @@ def test_the_streamed_markdown_settles_with_the_numbers_the_terminal_will_give()
 
 
 async def test_the_live_positions_are_the_terminals():
-    from agent.common.answer_envelope import AnswerMeta
-    from agent.core.envelope_cards import _register_envelope_cards
+    from agent.core.envelope_cards import register_answer_cards
 
     text = (
         "Die Tabelle:\n\n"
@@ -60,7 +59,7 @@ async def test_the_live_positions_are_the_terminals():
     try:
         bodies = await _relayed(text, _registry())
         streamed = [body.value.card for body in bodies if isinstance(body, CardBody)]
-        terminal = await _register_envelope_cards(AnswerMeta(cards=list(answer.cards)), answer.prose, [], None)
+        terminal, _ = await register_answer_cards(list(answer.cards), answer.prose, [], None)
     finally:
         reset_card_registry(token)
     assert "".join(b.delta for b in bodies if isinstance(b, TextMessageContentBody)) == terminal

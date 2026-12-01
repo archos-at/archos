@@ -57,7 +57,6 @@ from agent_host.chat_wire import TurnWire
 from agent_host.chat_wire import _now_ms
 from agent_host.chat_wire import for_open_tabs
 from agent_host.conversation_bus import CANCEL
-from agent_host.conversation_bus import HITL_ANSWER
 from agent_host.conversation_bus import STEER
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import is_multi_replica_bus
@@ -287,10 +286,6 @@ class ChatSocket:
             if text != message.answer.text:
                 message = message.model_copy(update={"answer": TextAnswer(text=text)})
         turn = self.registry.running(message.conversation_id, message.turn_id)
-        if turn is None and await self._waiting_elsewhere(message):
-            self.registry.set_socket(message.conversation_id, self.socket)
-            await self._to_owner(HITL_ANSWER, message)
-            return
         if turn is None:
             await self.on_user_message(*reply_turn(message))
             return
@@ -298,15 +293,6 @@ class ChatSocket:
         refusal = turn.answer(message, subject=self.subject, internal=self.internal)
         if refusal is not None:
             await self._reject(message.model_dump(), "interaction_response", refusal)
-
-    async def _waiting_elsewhere(self, message: InteractionResponse) -> bool:
-        if not is_multi_replica_bus():
-            return False
-        try:
-            holder = await self.registry.bus().running_holder(message.conversation_id)
-        except BusUnavailable:
-            return False
-        return holder is not None and holder.turn_id == message.turn_id
 
     async def on_cancel(self, message: CancelTurn) -> None:
         turn = self.registry.running(message.conversation_id, message.turn_id)

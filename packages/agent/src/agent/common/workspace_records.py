@@ -149,17 +149,6 @@ _PROPOSAL_ID_RE = re.compile(
 )
 
 
-def filed_proposal_ids(messages: Sequence[Any]) -> frozenset[str]:
-    ids: set[str] = set()
-    for message in messages:
-        if not is_workspace_call(getattr(message, "name", "") or ""):
-            continue
-        text = _content_text(getattr(message, "content", "")).strip()
-        if text.startswith(PROPOSED_PREFIX):
-            ids.update(match.lower() for match in _PROPOSAL_ID_RE.findall(text))
-    return frozenset(ids)
-
-
 def records_from_messages(messages: Sequence[Any]) -> list[WorkspaceRecord]:
     calls = _calls_by_id(messages)
     records: list[WorkspaceRecord] = []

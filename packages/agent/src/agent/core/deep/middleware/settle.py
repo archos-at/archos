@@ -50,6 +50,7 @@ from agent.core.answer_pipeline import _renumbered
 from agent.core.answer_pipeline import _verified_grounding
 from agent.core.answer_pipeline import answer_index
 from agent.core.answer_pipeline import this_turn
+from agent.core.answer_shape import drop_restated_mindmaps
 from agent.core.deep.middleware.grounding import is_measured
 from agent.core.deep.middleware.grounding import with_full_results
 from agent.core.deep.stack import BuildContext
@@ -155,7 +156,7 @@ async def settle_answer(
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
     dialect = _held_to_dialect(grounding.content, read.meta)
     sanitized = sanitize_report(dialect.text)
-    content = sanitized.sanitized_report
+    content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations)
 
@@ -181,7 +182,6 @@ async def settle_answer(
         citation_grounded=grounding.citation_grounded,
         quotes_verified=not grounding.unverified_quotes,
         unverified_quote_count=len(grounding.unverified_quotes),
-        escalation_requested=False,
         source_lookup_attempted=_source_lookup_attempted(turn),
         answer_meta=_gated(read.meta, content, registry),
         cited=cited,

@@ -8,16 +8,10 @@ from agent_testing.deep_prompt import turn_context
 from langchain_core.messages import HumanMessage
 
 from agent.common.message_utils import content_to_text
-from agent.core.context_layout import CONVERSATION_VALUES
-from agent.core.context_layout import TURN_VALUES
 from agent.core.deep import memory as deep_memory
 from agent.core.deep.memory import HEAD_TAG
-from agent.core.deep.memory import ME_VALUES
-from agent.core.deep.memory import OFFICE_VALUES
-from agent.core.deep.memory import PROJECT_VALUES
 from agent.core.deep.memory import head_messages
 from agent.core.deep.middleware import prompt as deep_prompt
-from agent.core.deep.middleware.prompt import NOTE_VALUES
 from agent.core.deep.middleware.prompt import render_turn_note
 from agent.core.deep.middleware.prompt import turn_messages
 
@@ -63,14 +57,6 @@ def _context(notes: list[str], **turn):
 def _head(context) -> str:
     (head,) = head_messages(context, [])
     return content_to_text(head.content)
-
-
-def test_every_legacy_value_has_exactly_one_place():
-    placed = [NOTE_VALUES, OFFICE_VALUES, PROJECT_VALUES, ME_VALUES, frozenset(DROPPED)]
-    for value in TURN_VALUES | CONVERSATION_VALUES:
-        homes = [home for home in placed if value in home]
-        assert len(homes) == 1, (value, homes)
-    assert all(not a & b for i, a in enumerate(placed) for b in placed[i + 1 :])
 
 
 def test_each_value_reaches_the_model_once_and_a_dropped_one_never():

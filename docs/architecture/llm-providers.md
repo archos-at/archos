@@ -71,10 +71,8 @@ There is no generic `llm` field on deep research, so changing
 (`research_llm`), and `claim_judge_llm` (`follow_ups_llm`) for the answer check
 that grades each answer against everything its turn registered (ADR-0139),
 resolved per turn on the `follow_ups` agent group and bound to temperature 0.
-The clarify step is configured by the `clarifier:` block on
-`chat_deepresearcher_agent` (`ClarifierSettings` in
-`packages/agent/src/agent/core/clarify.py`): `llm` asks the questions and
-`planner_llm` writes the plan, falling back to `llm` when unset.
+The clarify step is retired (ADR-0201): the chat agent's own model writes the research
+plan as the `deep_research` tool's `plan`, and the person approves it.
 
 ## Runtime per-org model overrides (ADR-0014)
 
@@ -150,7 +148,7 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   86 %, though 87 of 101 follow-up turns came within 30 minutes of the previous
   one (median 129 s); and driven through the code that builds the requests, a
   follow-up repeats 31 % of what the previous turn last sent
-  (the agent's `test_cross_turn_prefix.py`), because the turn context
+  (the agent's `test_cross_turn_prefix_deep.py`), because the turn context
   is not stored and the history window moves every turn. OpenAI bills a cache
   write at 1.25x input from GPT-5.6 on, so a cold first call costs more than an
   uncached one used to. The per-answer carry is measured from the first agent
@@ -163,7 +161,7 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   `research_llm` runs on Chat Completions: the Responses API drops per-block
   `cache_control`. The project and office context sits right after it with a
   breakpoint of its own, and history is pruned and trimmed in steps (ADR-0177);
-  `test_cross_turn_prefix.py` measures the request builders, and the ledger's
+  `test_cross_turn_prefix_deep.py` measures the request builders, and the ledger's
   `cache_write_tokens` says what each call wrote.
 - **What zero data retention leaves open on price (2026-11-04,
   `/api/v1/endpoints/zdr`).** Only Azure serves `openai/gpt-6.1-terra` and

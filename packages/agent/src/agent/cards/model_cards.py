@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-import json
 import logging
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from agent.cards.card_doctrine import render_card_doctrine
-from agent.cards.catalog import MODEL_BACKED_CARD_TYPES
 from agent.cards.catalog import SYSTEM_CARD_TYPES
 from agent.cards.catalog import render_card_details
-from agent.cards.catalog import render_card_index
 from agent.cards.catalog import shape_hint_for
 from agent.cards.proposal_cards import SERVER_FILLED_CARD_FIELDS
 from agent.cards.registry import CardRegistry
@@ -23,17 +18,6 @@ from agent.cards.surface_card import SURFACE_TEXT_MAX
 from agent.common.tool_errors import render_error_detail
 
 logger = logging.getLogger(__name__)
-
-ENVELOPE_SHAPE_TYPES: tuple[str, ...] = ()
-
-FLOOR_EXEMPT_CARD_TYPES = SYSTEM_CARD_TYPES | MODEL_BACKED_CARD_TYPES | {"ifc_model_picker"}
-
-
-def is_floor_exempt(card: dict[str, Any]) -> bool:
-    if card.get("type") != "surface":
-        return card.get("type") in FLOOR_EXEMPT_CARD_TYPES
-    return any(leaf.get("component") in FLOOR_EXEMPT_CARD_TYPES for leaf in card.get("components", []))
-
 
 _COMPOSE_RULE = (
     "COMPOSE. Variants the reader picks ONE of to read (two designs, two Bundesländer, Bestand "
@@ -59,37 +43,6 @@ _COMPOSE_RULE = (
     '"text": "| Kriterium | Anforderung | Status | Fundstelle |\\n|---|---|---|---|\\n…"}, '
     '{"id": "b", "component": "Text", "text": "1. …\\n2. …"}]}'
 )
-
-_MARKER_RULE = (
-    "PLACEMENT. `[[card:N]]` alone on a line of `answer` draws the N-th card of your `cards` array at "
-    "that point; a card with no marker lands after the whole answer. N counts your array from 1 — "
-    "unless a tool handed you such a marker earlier this turn (a filed draft, a document "
-    "grid): those numbers are taken, so continue after the highest one. Several cards are one "
-    "array; two content cards is a turn's ceiling."
-)
-
-
-def render_envelope_cards_contract() -> str:
-    shapes = render_card_details(ENVELOPE_SHAPE_TYPES)
-    return "\n\n".join(
-        part
-        for part in (
-            render_card_doctrine(chat=True),
-            render_card_index(),
-            (
-                "SHAPES. The exact shape of the cards answers most often earn follows; fill them "
-                "from these, and fill any other type from its index line above — a field you get wrong is "
-                "repaired, never a reason to skip a card the answer called for. Fields marked * are "
-                "required; omit optional ones rather than passing null. Numbers are plain JSON numbers.\n\n" + shapes
-            )
-            if shapes
-            else "",
-            _COMPOSE_RULE,
-            _MARKER_RULE,
-        )
-        if part
-    )
-
 
 REFUSED_NOT_AN_OBJECT = "not_an_object"
 REFUSED_SHAPE = "shape"
@@ -173,7 +126,7 @@ def validate_model_card(payload: object) -> tuple[dict[str, Any] | None, CardRef
     return validated, None
 
 
-async def register_envelope_card(registry: CardRegistry, card: dict[str, Any]) -> None:
+async def register_answer_card(registry: CardRegistry, card: dict[str, Any]) -> None:
     from agent.tools.proposals_client import add_card
 
     if card.get("type") != "project_profile_patch":
@@ -195,19 +148,6 @@ def _repair_hint(payload: dict[str, Any], card_type: str) -> str | None:
         if isinstance(component, dict) and isinstance(component.get("component"), str)
     ]
     return render_card_details(["surface", *leaves]) or None
-
-
-def envelope_card_objects(raw: Sequence[Any] | None) -> list[Any]:
-    objects: list[Any] = []
-    for element in raw or ():
-        if isinstance(element, str):
-            try:
-                objects.append(json.loads(element, strict=False))
-            except json.JSONDecodeError, TypeError:
-                objects.append(element)
-            continue
-        objects.append(element)
-    return objects
 
 
 def compose_rule() -> str:

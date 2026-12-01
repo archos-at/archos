@@ -50,12 +50,6 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
     return memory
 
 
-@pytest.fixture
-def deep_turn(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("agent.core.deep.backend.on_deep_turn", lambda: True)
-    monkeypatch.setattr(workspace_register, "on_deep_turn", lambda: True)
-
-
 def _runner(monkeypatch: pytest.MonkeyPatch, seen: list[dict]) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(json.loads(request.content))
@@ -87,9 +81,7 @@ def _path_in(text: str) -> str:
     return next(word for word in text.split() if word.startswith(LARGE_RESULTS_ROOT)).rstrip(":")
 
 
-async def test_on_a_deep_turn_any_workspace_read_lands_in_scratch_whole_and_names_its_path(
-    store, deep_turn, monkeypatch
-):
+async def test_any_workspace_read_lands_in_scratch_whole_and_names_its_path(store, monkeypatch):
     projects = {"projects": [{"id": f"p{n}", "name": f"Projekt {n}"} for n in range(3)]}
     _workspace_answers(monkeypatch, projects)
 
@@ -102,13 +94,7 @@ async def test_on_a_deep_turn_any_workspace_read_lands_in_scratch_whole_and_name
     assert stored["result"] == projects and stored["operation"] == "project-list"
 
 
-async def test_off_a_deep_turn_a_workspace_list_is_still_not_data(store, monkeypatch):
-    _workspace_answers(monkeypatch, {"projects": []})
-
-    assert await workspace_register.run_workspace("call", {"name": "project-list", "input": {}}) == "3 Projekte"
-
-
-async def test_an_ifc_query_on_a_deep_turn_is_kept_in_scratch(store, deep_turn, monkeypatch):
+async def test_an_ifc_query_is_kept_in_scratch(store, monkeypatch):
     result = {"resolved": True, "op": "schedule", "model": {"filename": "Wohnbau.ifc"}, "schedule": {"storeys": []}}
     monkeypatch.setattr(query_register, "run_bim_query", lambda **_: result)
 
@@ -155,3 +141,22 @@ async def test_erasing_a_conversation_erases_its_offloaded_results_and_history(s
     assert await read_scratch(store, CONVERSATION, f"{LARGE_RESULTS_ROOT}call_1") is None
     assert await read_scratch(store, CONVERSATION, "/conversation_history/session.md") is None
     assert await read_scratch(store, "conv-kept", f"{LARGE_RESULTS_ROOT}call_1") == b"{}"
+
+
+async def test_a_result_written_while_the_conversation_is_erased_does_not_survive(store, monkeypatch):
+    from agent.tools.execute import tool_data
+
+    original = InMemoryStore.aput
+
+    async def _erased_meanwhile(self, namespace, key, value, *args, **kwargs):
+        await original(self, namespace, key, value, *args, **kwargs)
+        if namespace[-1] == LARGE_RESULTS_ROOT.strip("/"):
+            await original(self, tool_data.data_namespace(CONVERSATION), tool_data.ERASED_KEY, {"erased": True})
+
+    monkeypatch.setattr(InMemoryStore, "aput", _erased_meanwhile)
+    _workspace_answers(monkeypatch, {"projects": []})
+
+    text = await workspace_register.run_workspace("call", {"name": "project-list", "input": {}})
+
+    assert LARGE_RESULTS_ROOT not in text
+    assert store.search(("conversation", CONVERSATION, "scratch"), limit=10) == []

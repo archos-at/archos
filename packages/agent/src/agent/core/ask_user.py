@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import threading
-from collections import OrderedDict
 from collections.abc import Sequence
 from typing import Any
 from typing import Literal
@@ -16,15 +14,8 @@ from langgraph.prebuilt.tool_node import ToolRuntime
 from langgraph.types import interrupt
 
 from agent.auth.request_identity import headless_turn_requested
-from agent.common import build_human_prompt
-from agent.common import extract_user_response
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.resume import NOT_ANSWERED as CLOSED_UNANSWERED
-from nat.plugin_api import Builder
-from nat.plugin_api import Context
-from nat.plugin_api import FunctionBaseConfig
-from nat.plugin_api import FunctionInfo
-from nat.plugin_api import register_function
 
 logger = logging.getLogger(__name__)
 
@@ -93,53 +84,6 @@ may also type a free-text answer or decline; you get back whatever they said, an
 answer from there."""
 
 
-_MAX_TRACKED_TURNS = 1000
-
-
-class AskUserGuard:
-    def __init__(self) -> None:
-        self._asked_turns: OrderedDict[str, str] = OrderedDict()
-        self._pending_conversations: dict[str, str] = {}
-        self._lock = threading.Lock()
-
-    def claim(self, conversation_id: str | None, turn_id: str | None) -> str | None:
-        if not conversation_id:
-            return None
-        with self._lock:
-            if conversation_id in self._pending_conversations:
-                return "in_flight"
-            if turn_id and self._asked_turns.get(conversation_id) == turn_id:
-                return "already_asked"
-            self._pending_conversations[conversation_id] = turn_id or ""
-            if turn_id:
-                self._remember_turn(conversation_id, turn_id)
-        return None
-
-    def _remember_turn(self, conversation_id: str, turn_id: str) -> None:
-        self._asked_turns[conversation_id] = turn_id
-        self._asked_turns.move_to_end(conversation_id)
-        while len(self._asked_turns) > _MAX_TRACKED_TURNS:
-            self._asked_turns.popitem(last=False)
-
-    def release(self, conversation_id: str | None) -> None:
-        if not conversation_id:
-            return
-        with self._lock:
-            self._pending_conversations.pop(conversation_id, None)
-
-    def reset(self) -> None:
-        with self._lock:
-            self._asked_turns.clear()
-            self._pending_conversations.clear()
-
-
-_guard = AskUserGuard()
-
-
-def reset_ask_user_guard() -> None:
-    _guard.reset()
-
-
 def _normalize_options(options: list[str] | str | None) -> list[str]:
     if options is None:
         return []
@@ -155,12 +99,6 @@ def _normalize_options(options: list[str] | str | None) -> list[str]:
 
 def _is_decline(reply: str) -> bool:
     return reply.strip().strip(".!").lower() in DECLINE_REPLIES
-
-
-class AskUserConfig(FunctionBaseConfig, name="ask_user"): ...
-
-
-class _Undeliverable(Exception): ...
 
 
 def _reject_arguments(question: str, labels: list[str]) -> str | None:
@@ -179,29 +117,6 @@ def _reject_arguments(question: str, labels: list[str]) -> str | None:
     return None
 
 
-def _turn_scope() -> tuple[str | None, str | None, Any] | None:
-    try:
-        nat_context = Context.get()
-        return nat_context.conversation_id, nat_context.user_message_id, nat_context.user_interaction_manager
-    except Exception:  # noqa: BLE001 - a tool must answer the model, never abort the turn
-        logger.info("ask_user called with no usable NAT context", exc_info=True)
-        return None
-
-
-async def _prompt_user(manager: Any, question: str, labels: list[str]) -> Any:
-    try:
-        return await manager.prompt_user_input(build_human_prompt(question, labels))
-    except NotImplementedError as exc:
-        logger.info("ask_user called with no user-interaction callback bound; question dropped")
-        raise _Undeliverable("No channel to ask the user is available here.") from exc
-    except TimeoutError as exc:
-        logger.info("ask_user prompt expired unanswered")
-        raise _Undeliverable("The user did not answer in time.") from exc
-    except Exception as exc:  # noqa: BLE001 - an exception out of a tool aborts a turn the user is watching
-        logger.warning("ask_user failed to prompt the user", exc_info=True)
-        raise _Undeliverable("The question could not be delivered.") from exc
-
-
 _HEADLESS = (
     "Nobody is watching this turn live: it was started by an event, not typed, so a question here would "
     "never be answered. Do not wait. If you need something from the person, ask it where you were "
@@ -209,10 +124,7 @@ _HEADLESS = (
     "with the most reasonable assumption, saying which assumption you made."
 )
 
-_REFUSALS = {
-    "in_flight": "Another question is already waiting for this conversation.",
-    "already_asked": "You already asked the user once this turn.",
-}
+ALREADY_ASKED = "You already asked the user once this turn."
 
 
 def _headless() -> bool:
@@ -231,37 +143,6 @@ def _reply_for(answer: str, option_count: int) -> str:
         )
     logger.info("ask_user: user answered a %d-option question", option_count)
     return f'The user answered: "{answer}". Continue your answer using this. Do not ask again this turn.'
-
-
-async def _ask(question: str, options: list[str] | str | None = None) -> str:
-    question_text = str(question or "").strip()
-    labels = _normalize_options(options)
-    rejection = _reject_arguments(question_text, labels)
-    if rejection is not None:
-        return rejection
-    if _headless():
-        logger.info("ask_user refused on a headless turn")
-        return _HEADLESS
-    scope = _turn_scope()
-    if scope is None:
-        return f"No channel to ask the user is available here. {_FALL_BACK_TO_ASSUMPTION}"
-    conversation_id, turn_id, manager = scope
-    refusal = _guard.claim(conversation_id, turn_id)
-    if refusal is not None:
-        logger.info("ask_user refused (%s) for conversation %s", refusal, conversation_id)
-        return f"{_REFUSALS[refusal]} {_FALL_BACK_TO_ASSUMPTION}"
-    try:
-        response = await _prompt_user(manager, question_text, labels)
-    except _Undeliverable as undeliverable:
-        return f"{undeliverable} {_FALL_BACK_TO_ASSUMPTION}"
-    finally:
-        _guard.release(conversation_id)
-    return _reply_for(extract_user_response(response).strip(), len(labels))
-
-
-@register_function(config_type=AskUserConfig)
-async def ask_user(tool_config: AskUserConfig, builder: Builder):
-    yield FunctionInfo.from_fn(_ask, description=_TOOL_DESCRIPTION)
 
 
 ASK_USER = "ask_user"
@@ -305,7 +186,7 @@ def ask_refusal(question: Any, options: Any, messages: Sequence[Any], call_id: s
     if _headless():
         return _HEADLESS
     if _asked_before(this_turn(messages), call_id):
-        return f"{_REFUSALS['already_asked']} {_FALL_BACK_TO_ASSUMPTION}"
+        return f"{ALREADY_ASKED} {_FALL_BACK_TO_ASSUMPTION}"
     return None
 
 

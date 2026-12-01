@@ -119,7 +119,3 @@ def chat_backend(store: BaseStore, estate: BackendProtocol | None = None) -> Com
         **{root: TurnRouted(_scratch(store, root)) for root in SCRATCH_ROOTS},
     }
     return CompositeBackend(default=estate or _NoEstate(), routes=routes, artifacts_root="/")
-
-
-def on_deep_turn() -> bool:
-    return current_turn_context() is not None

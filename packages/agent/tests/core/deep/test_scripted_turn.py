@@ -21,7 +21,7 @@ def comparable(run) -> dict:
     }
 
 
-async def test_a_scripted_turn_answers_on_either_harness(harness, fake_deep_research):
+async def test_a_scripted_turn_answers(harness, fake_deep_research):
     chat = harness(list(SCRIPT))
 
     run = await chat.turn("Wie lang darf der Fluchtweg in GK 4 sein?")
@@ -36,11 +36,3 @@ async def test_a_scripted_turn_answers_on_either_harness(harness, fake_deep_rese
     assert len(chat.model.requests) == 2
     assert any(m.type == "tool" and "results: Fluchtweg GK 4" in str(m.content) for m in chat.model.requests[1])
     assert fake_deep_research.calls == []
-
-
-async def test_both_harnesses_yield_comparable_turn_results(make_both):
-    legacy, deep = make_both(SCRIPT)
-
-    assert comparable(await legacy.turn("Wie lang darf der Fluchtweg in GK 4 sein?")) == comparable(
-        await deep.turn("Wie lang darf der Fluchtweg in GK 4 sein?")
-    )
