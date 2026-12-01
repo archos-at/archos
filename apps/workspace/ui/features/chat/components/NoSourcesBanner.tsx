@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useLayoutStore } from '@/features/layout/store'
-import { selectSourceCatalogSettled } from '@/features/layout/lib/source-catalog'
+import { selectSourceCatalogSettled } from '@/features/layout/source-catalog'
 import { useDocumentsStore } from '@/features/documents/store'
 import { useChatStore } from '../store'
 

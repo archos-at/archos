@@ -1,4 +1,4 @@
-import type { LayoutState } from '../types'
+import type { LayoutState } from './types'
 
 export const selectSourceCatalogSettled = (state: Pick<LayoutState, 'sourceCatalog'>): boolean =>
   state.sourceCatalog.phase === 'ready' || state.sourceCatalog.phase === 'failed'

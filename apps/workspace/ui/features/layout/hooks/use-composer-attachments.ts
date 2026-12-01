@@ -10,7 +10,7 @@ import type { AttachSource } from '../components/ComposerAttach'
 import type { SetComposerNote } from '../components/input-area/composer-types'
 import { useChatDropTarget } from '../components/chat-drop-zone'
 import { useLayoutStore } from '../store'
-import { selectKnowledgeLayerOpen } from '../lib/source-catalog'
+import { selectKnowledgeLayerOpen } from '../source-catalog'
 import { composerDropRefusal } from '../lib/composer-drop-refusal'
 
 interface ComposerAttachmentsInput {
