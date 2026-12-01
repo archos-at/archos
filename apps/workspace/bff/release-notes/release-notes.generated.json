@@ -177,6 +177,22 @@
         },
         {
           "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "Files {productName} only works with, such as data it sets aside while working through a model, no longer show up as drafts in the chat. You see the documents and files that are meant for you; once one is shown, its card keeps up with every later change.",
+            "de": "Dateien, mit denen {productName} nur arbeitet, etwa Daten, die beim Bearbeiten eines Modells zwischengespeichert werden, erscheinen nicht mehr als Entwürfe im Chat. Sie sehen die für Sie bestimmten Dokumente und Dateien; sobald eine angezeigt wird, wird ihre Karte bei jeder späteren Änderung aktualisiert."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "A file you have open in the chat is now a hint, not a limit: {productName} reads it first, and your question still reaches the project's other documents, the office library, the building law and the web. Before, an open file kept the answer to that one document, so \"compare this with the fire safety concept\" could not work.",
+            "de": "Eine im Chat geöffnete Datei ist jetzt ein Hinweis, keine Einschränkung: {productName} liest sie zuerst, und Ihre Frage bezieht weiterhin die übrigen Projektdokumente, die Bürobibliothek, das Baurecht und das Web ein. Bisher beschränkte eine geöffnete Datei die Antwort auf dieses eine Dokument, sodass „Vergleichen Sie das mit dem Brandschutzkonzept“ nicht funktionierte."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "bim",
           "text": {
             "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
