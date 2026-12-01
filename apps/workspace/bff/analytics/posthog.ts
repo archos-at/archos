@@ -41,6 +41,7 @@ export type PostHogEvent =
   | 'answer_completed'
   | 'citation_opened'
   | 'document_opened'
+  | 'document_preview_failed'
   | 'ifc_model_opened'
   | 'ifc_model_load_failed'
   | 'ifc_model_load_stopped'

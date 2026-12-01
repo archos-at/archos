@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type ReactNode, useEffect, useState } from 'react'
+import { type FC, type ReactNode, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -56,20 +56,13 @@ export const LimitEditor: FC<{
   const [monthly, setMonthly] = useState('')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    if (open) {
-      setDaily(
-        current?.dailyLimit !== null && current !== undefined
-          ? Number.parseFloat(current.dailyLimit).toString()
-          : ''
-      )
-      setMonthly(
-        current?.monthlyLimit !== null && current !== undefined
-          ? Number.parseFloat(current.monthlyLimit).toString()
-          : ''
-      )
+  const openEditor = (next: boolean) => {
+    if (next && !open) {
+      setDaily(current?.dailyLimit != null ? Number.parseFloat(current.dailyLimit).toString() : '')
+      setMonthly(current?.monthlyLimit != null ? Number.parseFloat(current.monthlyLimit).toString() : '')
     }
-  }, [open, current])
+    setOpen(next)
+  }
 
   const dailyInput = readLimit(daily, locale)
   const monthlyInput = readLimit(monthly, locale)
@@ -114,7 +107,7 @@ export const LimitEditor: FC<{
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={openEditor}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         className="sm:max-w-sm"

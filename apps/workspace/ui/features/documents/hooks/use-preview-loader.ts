@@ -1,5 +1,8 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import type { FileItem } from '../file-types'
+
+export type PreviewFailureStage = 'request' | 'status' | 'viewer'
 
 export function usePreviewLoader({
   file,
@@ -19,6 +22,33 @@ export function usePreviewLoader({
   const [previewFailed, setPreviewFailed] = useState(false)
   const [previewGone, setPreviewGone] = useState(false)
   const [previewText, setPreviewText] = useState<{ text: string; truncated: boolean } | null>(null)
+  const [previewFailures, setPreviewFailures] = useState(0)
+  const failures = useRef(0)
+
+  const countFailures = useCallback((count: number) => {
+    failures.current = count
+    setPreviewFailures(count)
+  }, [])
+
+  useEffect(() => {
+    countFailures(0)
+  }, [file.id, countFailures])
+
+  const fail = useCallback(
+    (stage: PreviewFailureStage, status: number | null) => {
+      setPreviewFailed(true)
+      const attempt = failures.current + 1
+      countFailures(attempt)
+      capturePosthog('document_preview_failed', {
+        document_id: file.id,
+        stage,
+        status,
+        attempt,
+        content_type: file.contentType ?? null,
+      })
+    },
+    [file.id, file.contentType, countFailures]
+  )
 
   const previewRequest = useRef<AbortController | null>(null)
   const loadPreview = useCallback(() => {
@@ -35,8 +65,10 @@ export function usePreviewLoader({
       setPreviewText(null)
       setIsLoading(true)
       let gone = false
+      let status: number | null = null
       fetch(`/api/documents/${file.id}/text`, { signal })
         .then(async (r) => {
+          status = r.status
           if (r.status === 404) {
             gone = true
             return null
@@ -47,16 +79,17 @@ export function usePreviewLoader({
           if (signal.aborted) return
           if (typeof data?.text === 'string') {
             setPreviewText({ text: data.text, truncated: data.truncated === true })
+            countFailures(0)
           } else if (gone) {
             setPreviewGone(true)
           } else {
-            setPreviewFailed(true)
+            fail('status', status)
           }
         })
         .catch(() => {
           if (signal.aborted) return
           setPreviewText(null)
-          setPreviewFailed(true)
+          fail('request', status)
         })
         .finally(() => {
           if (!signal.aborted) setIsLoading(false)
@@ -71,8 +104,10 @@ export function usePreviewLoader({
     setRenditionType(null)
     let gone = false
     let noRendition = false
+    let status: number | null = null
     fetch(`/api/documents/${file.id}/preview`, { signal })
       .then(async (r) => {
+        status = r.status
         if (isOfficeRendition && (r.status === 415 || r.status === 502)) {
           noRendition = true
           return null
@@ -93,26 +128,27 @@ export function usePreviewLoader({
           if (isOfficeRendition) setRenditionType(data.contentType)
           setPreviewUrl(data.url)
           setPreviewImageUrl(typeof data.imageUrl === 'string' ? data.imageUrl : null)
+          countFailures(0)
         } else if (gone) {
           setPreviewGone(true)
         } else {
-          setPreviewFailed(true)
+          fail('status', status)
         }
       })
       .catch(() => {
         if (signal.aborted) return
-        setPreviewFailed(true)
+        fail('request', status)
       })
       .finally(() => {
         if (!signal.aborted) setIsLoading(false)
       })
-  }, [file.id, canPreview, isTextual, isOfficeRendition])
+  }, [file.id, canPreview, isTextual, isOfficeRendition, fail, countFailures])
 
   const handlePdfFailed = useCallback(() => {
     setPreviewUrl(null)
     setPreviewImageUrl(null)
-    setPreviewFailed(true)
-  }, [])
+    fail('viewer', null)
+  }, [fail])
 
   return {
     previewUrl,
@@ -120,6 +156,7 @@ export function usePreviewLoader({
     renditionType,
     isLoading,
     previewFailed,
+    previewFailures,
     previewGone,
     previewText,
     setPreviewUrl,
