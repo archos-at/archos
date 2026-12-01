@@ -880,6 +880,10 @@
     "de": "Eine Frage zu einer gerade angehängten Datei wartet jetzt, bis die Datei durchsuchbar ist, statt aus allem außer diesem Dokument beantwortet zu werden. Der Chat sagt, worauf er wartet, und ein Klick fragt sofort."
   },
   {
+    "en": "A question about a place outside the covered region is answered at once, saying that the place is not covered, without a web search.",
+    "de": "Eine Frage zu einem Ort außerhalb der abgedeckten Region wird sofort beantwortet: Der Ort ist nicht abgedeckt – ohne Websuche."
+  },
+  {
     "en": "A question about a whole OIB-Richtlinie now reads every part of it — OIB-Richtlinie 2 covers 2, 2.1, 2.2 and 2.3 — and says plainly when a part was not read, instead of quietly answering from the parts it happened to find.",
     "de": "Bei einer Frage zur gesamten OIB-Richtlinie werden jetzt alle Teile gelesen – bei der OIB-Richtlinie 2 die Teile 2, 2.1, 2.2 und 2.3 – und klar darauf hingewiesen, wenn ein Teil nicht gelesen wurde, statt stillschweigend nur anhand der gefundenen Teile zu antworten."
   },
@@ -6578,6 +6582,10 @@
   {
     "en": "Zero data retention is on by default for every organization, and it covers AI requests for chat, document reading, search and research reports unless an admin switches it off under Organization → Models. Where a provider offers EU hosting, Piloti prefers it; that is a preference, not a guarantee of where data is processed.",
     "de": "Zero Data Retention ist für jede Organisation standardmäßig aktiviert und gilt für KI-Anfragen zu Chat, Dokumentlesen, Suche und Recherche-Berichten, solange ein Admin sie nicht unter Organisation → Modelle abschaltet. Bietet ein Anbieter EU-Hosting, bevorzugt Piloti ihn; das ist eine Präferenz und keine Garantie dafür, wo Daten verarbeitet werden."
+  },
+  {
+    "en": "{productName} answers faster. It stops looking once a retrieved passage or the project's record answers the question, makes independent lookups at the same time, and keeps an answer about one value short.",
+    "de": "{productName} antwortet schneller. Es sucht nicht weiter, sobald eine gefundene Textstelle oder der Projektdatensatz die Frage beantwortet, führt unabhängige Abfragen parallel durch und hält Antworten zu einzelnen Werten kurz."
   },
   {
     "en": "{productName} can now lay out a PDF like a designed report, draw diagrams such as a process or a schedule, and make a picture of a page or a chart, for a Word file or a presentation.",
