@@ -65,7 +65,7 @@ const ProjectChatContent = ({
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
     }
   }, [searchParams, pathname, router, startNewSessionDraft])
-  useNewChatParam(newParam, isAuthenticated, startNewChat)
+  useNewChatParam(newParam, isAuthenticated && Boolean(sessionUserId), startNewChat)
 
   useEffect(() => {
     enterSide(projectId)

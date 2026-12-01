@@ -11,8 +11,12 @@ interface UseSessionUrlOptions {
   isAuthenticated: boolean
 }
 
-const replaceUrlWithoutServerRender = (url: string): void => {
-  window.history.replaceState(null, '', url)
+const NEW_CHAT_PARAM = 'new'
+
+const replaceUrlWithoutServerRender = (pathname: string, params: URLSearchParams): void => {
+  params.delete(NEW_CHAT_PARAM)
+  const query = params.toString()
+  window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname)
 }
 
 interface UseSessionUrlReturn {
@@ -45,10 +49,15 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
   const getUserConversations = useChatStore((s) => s.getUserConversations)
 
   const [initialSyncDone, setInitialSyncDone] = useState(false)
+  const newChatRequested = searchParams?.has(NEW_CHAT_PARAM) ?? false
 
   useEffect(() => {
     if (!isAuthenticated || !currentUserId || !searchParams || !pathname || initialSyncDone)
       return
+    if (newChatRequested) {
+      setInitialSyncDone(true)
+      return
+    }
     if (!scopeIsThePage) return
 
     const sessionId = searchParams.get('session')
@@ -58,7 +67,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
         selectConversation(resumeId)
         const params = new URLSearchParams(searchParams.toString())
         params.set('session', resumeId)
-        replaceUrlWithoutServerRender(`${pathname}?${params.toString()}`)
+        replaceUrlWithoutServerRender(pathname, params)
       }
       setInitialSyncDone(true)
       return
@@ -74,8 +83,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
     } else {
       const newParams = new URLSearchParams(searchParams.toString())
       newParams.delete('session')
-      const newUrl = newParams.toString() ? `${pathname}?${newParams.toString()}` : pathname
-      replaceUrlWithoutServerRender(newUrl)
+      replaceUrlWithoutServerRender(pathname, newParams)
     }
 
     setInitialSyncDone(true)
@@ -90,12 +98,13 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
     conversationIds,
     serverConversationsLoaded,
     scopeIsThePage,
+    newChatRequested,
   ])
 
   useEffect(() => {
     if (!isAuthenticated || !currentUserId || !searchParams || !pathname || !initialSyncDone)
       return
-    if (!scopeIsThePage) return
+    if (newChatRequested || !scopeIsThePage) return
 
     const urlSessionId = searchParams.get('session')
     const currentSessionId = currentConversationId
@@ -103,29 +112,24 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
     if (currentSessionId && currentSessionId !== urlSessionId) {
       const newParams = new URLSearchParams(searchParams.toString())
       newParams.set('session', currentSessionId)
-      replaceUrlWithoutServerRender(`${pathname}?${newParams.toString()}`)
+      replaceUrlWithoutServerRender(pathname, newParams)
     } else if (!currentSessionId && urlSessionId) {
       const newParams = new URLSearchParams(searchParams.toString())
       newParams.delete('session')
-      const newUrl = newParams.toString() ? `${pathname}?${newParams.toString()}` : pathname
-      replaceUrlWithoutServerRender(newUrl)
+      replaceUrlWithoutServerRender(pathname, newParams)
     }
-  }, [isAuthenticated, currentUserId, currentConversationId, searchParams, pathname, scopeIsThePage, initialSyncDone])
+  }, [isAuthenticated, currentUserId, currentConversationId, searchParams, pathname, scopeIsThePage, initialSyncDone, newChatRequested])
 
   const updateSessionUrl = useCallback(
     (sessionId: string | null) => {
       if (!pathname) return
-      const currentParams = searchParams?.toString() ?? ''
-      const newParams = new URLSearchParams(currentParams)
-
+      const newParams = new URLSearchParams(searchParams?.toString() ?? '')
       if (sessionId) {
         newParams.set('session', sessionId)
       } else {
         newParams.delete('session')
       }
-
-      const newUrl = newParams.toString() ? `${pathname}?${newParams.toString()}` : pathname
-      replaceUrlWithoutServerRender(newUrl)
+      replaceUrlWithoutServerRender(pathname, newParams)
     },
     [searchParams, pathname]
   )
