@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
@@ -78,6 +79,29 @@ describe('RichTextEditor', () => {
 
     await waitFor(() => expect(onUploadingChange).toHaveBeenLastCalledWith(false))
     expect(screen.getByTestId('editor').querySelector('img')).toBeNull()
+  })
+
+  test('drops an upload that lands after the person deleted all the text in the editor', async () => {
+    let finish: (value: { src: string }) => void = () => undefined
+    const uploadImage = vi.fn(() => new Promise<{ src: string }>((resolve) => (finish = resolve)))
+    function Controlled(): React.JSX.Element {
+      const [value, setValue] = React.useState('Text')
+      return <RichTextEditor value={value} onChange={setValue} testId="editor" uploadImage={uploadImage} />
+    }
+    render(<Controlled />)
+    const user = userEvent.setup()
+    const editor = await screen.findByTestId('editor')
+
+    fireEvent.change(screen.getByTestId('editor-image-input'), {
+      target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] },
+    })
+    await user.click(editor)
+    await user.keyboard('{Control>}a{/Control}{Backspace}')
+    await waitFor(() => expect(editor).toHaveTextContent(''))
+    finish({ src: '/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(editor.querySelector('img')).toBeNull()
   })
 
   test('refuses a file of another type or over the size bound before uploading it', async () => {
