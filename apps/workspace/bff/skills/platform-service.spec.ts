@@ -15,6 +15,7 @@ vi.mock('./platform-repository', () => ({
   findPlatformSkillRow: vi.fn(),
   findPlatformSkillRowByName: vi.fn(),
   listPlatformSkillFiles: vi.fn(),
+  listPlatformSkillManifests: vi.fn(),
   insertPlatformSkillFolder: vi.fn(),
   updatePlatformSkillFolder: vi.fn(),
   deletePlatformSkillRow: vi.fn(),
@@ -142,15 +143,18 @@ afterEach(() => {
 })
 
 describe('listPlatformSkills', () => {
-  it('returns the whole catalogue, drafts included, each with its revision', async () => {
+  it('returns the whole catalogue, drafts included, each with its revision and file count', async () => {
     vi.mocked(repository.listPlatformSkillRows).mockResolvedValue([
       makeRow(),
       makeRow({ id: 'ps-2', name: 'energy-check', published: true }),
     ])
+    vi.mocked(repository.listPlatformSkillManifests).mockResolvedValue(
+      new Map([['ps-1', STORED.map(({ path, size, sha256, isText }) => ({ path, size, sha256, isText }))]]),
+    )
     const { skills } = await listPlatformSkills()
-    expect(skills.map((s) => [s.name, s.published, s.revision])).toEqual([
-      [NAME, false, folderRevision(STORED)],
-      ['energy-check', true, folderRevision(STORED)],
+    expect(skills.map((s) => [s.name, s.published, s.revision, s.fileCount])).toEqual([
+      [NAME, false, folderRevision(STORED), 2],
+      ['energy-check', true, folderRevision(STORED), 0],
     ])
   })
 })

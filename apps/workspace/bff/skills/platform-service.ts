@@ -175,9 +175,10 @@ function decodeFiles(input: PutPlatformSkillFilesInput['files']): SkillFolderFil
   )
 }
 
-export async function listPlatformSkills(): Promise<{ skills: PlatformSkillListItem[] }> {
+export async function listPlatformSkills(): Promise<{ skills: (PlatformSkillListItem & { fileCount: number })[] }> {
   const rows = await repository.listPlatformSkillRows()
-  return { skills: rows.map(toListItem) }
+  const manifests = await repository.listPlatformSkillManifests(rows.map(({ id }) => id))
+  return { skills: rows.map((row) => ({ ...toListItem(row), fileCount: manifests.get(row.id)?.length ?? 0 })) }
 }
 
 async function findRow(skillId: string): Promise<PlatformSkillRow> {
