@@ -352,11 +352,13 @@ A pull request run tests the PR against the develop it branched from, not
 against the PR merged just before it. The merge queue closes that gap. `ci.yml`
 answers its `merge_group` event with a full run (`ci/ci_depth.py`) on the
 queue's merge of develop and the PRs ahead. That run records its tree as green,
-and the push that lands it reuses the result (`ci/reuse_green_run.py`). To use
-it, an owner ticks **Require merge queue** in the `protect-develop` ruleset
-(Settings → Rules → Rulesets), with `CI OK` as the required check. The
-release-notes push uses `RELEASE_PAT`, an admin's token, and admins bypass the
-queue.
+and the push that lands it reuses the result (`ci/reuse_green_run.py`). The
+queue is on: **Require merge queue** in the `protect-develop` ruleset
+(Settings → Rules → Rulesets) merges by squash, groups 1 to 5 PRs and fails a
+check that reports nothing within 20 minutes; `CI OK` is the required check
+(`require-ci-ok`). Merge with **Merge when ready**; an admin's direct merge
+skips the queue. The release-notes push uses `RELEASE_PAT`, an admin's token,
+and admins bypass the queue.
 
 ## Runner slots are the budget
 
@@ -588,7 +590,7 @@ Checked against GitHub's feature set on 2026-10-09.
 | Actions pinned by commit SHA | Used | A tag can be moved after review (tj-actions/changed-files, March 2025). Dependabot bumps the SHA and its version comment, workflows and composite actions both. A test and Semgrep's `github-actions-mutable-action-tag` rule refuse a tag |
 | Job-scoped `GITHUB_TOKEN` permissions | Used | Read-only by default; only `image-push` and `publish` can write packages |
 | Caching | Used where measured | pre-commit envs, the venv, the workspace's `node_modules`, npm, Astro assets, trivy layers. `node_modules` was left out while `bun install` took 8 s on hosted runners; on the cluster's it takes 204 s |
-| Merge queue | **Ready, off until an owner enables it** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset |
+| Merge queue | **On since 2026-12-01** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset (squash, group of 1 to 5, 20 min check timeout) |
 | Artifact attestations | **Not used: plan** | Signed provenance for the images. Private repositories need GitHub Enterprise Cloud |
 | OIDC to Pulumi Cloud | **Not used: your setting** | Would replace the stored `PULUMI_ACCESS_TOKEN` with a short-lived token per job. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) has the steps |
 | Environment branch policies | **Your setting** | `staging` deploys only from `develop`, `production` only from `prod`, and the token is an environment secret, not a repository one. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) |
