@@ -25,7 +25,7 @@ vi.mock('@/lib/conversations/restricted-use', () => ({
   sourceFoldersOf: vi.fn(async (_org: string, _project: unknown, collections: string[]) => collections.map((c) => `folder:${c}`)),
 }))
 vi.mock('@/lib/turns/feature-entitlement', () => ({
-  featureEntitlement: vi.fn(async () => ({ deepResearch: true, tasks: true })),
+  featureEntitlement: vi.fn(async () => ({ tasks: true })),
 }))
 vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({
   buildCollectionScopeFromRequest: vi.fn(

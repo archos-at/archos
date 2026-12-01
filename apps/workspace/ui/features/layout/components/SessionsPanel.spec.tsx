@@ -387,7 +387,7 @@ describe('SessionsPanel', () => {
 
     expect(within(screen.getByRole('button', { name: /Chat: Completed Report/ })).getByText('Deep Research')).toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /Chat: Plain chat/ })).queryByText('Deep Research')).not.toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Filter history' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Filter history')).toBeInTheDocument()
   })
 
   test('a chat the agent is working on says so in its name', () => {
