@@ -295,8 +295,7 @@
             "label": "windows of room 014",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "014"
@@ -309,8 +308,7 @@
               "0 Fenster",
               "keine Fenster",
               "kein Fenster",
-              "ohne Fenster",
-              "0"
+              "ohne Fenster"
             ],
             "after": [
               "017"
@@ -321,8 +319,7 @@
             "label": "windows of room 101",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "101"
@@ -333,8 +330,7 @@
             "label": "windows of room 107",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "107"
@@ -345,8 +341,7 @@
             "label": "windows of room 208",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "208"
@@ -357,8 +352,7 @@
             "label": "windows of room 219",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "219"
@@ -369,8 +363,7 @@
             "label": "windows of room 308",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "308"
@@ -381,8 +374,7 @@
             "label": "windows of room 319",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "319"
@@ -1588,8 +1580,7 @@
               "0 Fenster",
               "keine Fenster",
               "kein Fenster",
-              "ohne Fenster",
-              "0"
+              "ohne Fenster"
             ],
             "after": [
               "Flur"
@@ -1614,8 +1605,7 @@
             "anyOf": [
               "1 Fenster",
               "ein Fenster",
-              "einem Fenster",
-              "1"
+              "einem Fenster"
             ],
             "after": [
               "Bad"
@@ -1640,8 +1630,7 @@
             "label": "windows of Büro",
             "anyOf": [
               "2 Fenster",
-              "zwei Fenster",
-              "2"
+              "zwei Fenster"
             ],
             "after": [
               "Büro",

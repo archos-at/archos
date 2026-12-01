@@ -150,6 +150,10 @@ describe('scoring a project-work case', () => {
   it('takes neither a door count for a window count nor a count from the next sentence', () => {
     const rooms = find('pw02-two-smallest-rooms-keller-windows')
     expect(scoreGoldenCase(rooms, answer('Raum 014: 11,10 m², 0 Fenster, 2 Türen. Raum 017: 11,45 m², 2 Fenster, 0 Türen.')).passed).toBe(false)
+    const fzk = find('pw14-fzk-haus-three-smallest-rooms-windows')
+    expect(scoreGoldenCase(fzk, answer('Flur: 11,19 m², 2 Fenster, 0 Türen. Bad: 12,13 m², 1 Fenster. Büro: 12,60 m², 0 Fenster, 2 Türen.')).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['windows of Flur', 'windows of Büro'])
+    const below = find('pw03-rooms-below-threshold-with-windows')
+    expect(below.expected.values.filter((value) => value.label.startsWith('windows')).flatMap((value) => value.anyOf).filter((phrase) => /^\d+$/.test(phrase))).toEqual([])
     const models = find('pw08-walls-without-fire-rating-all-models')
     const unknown = 'AC20-Institute-Var-2.ifc: 121; AC20-FZK-Haus.ifc: 13; Ifc4_SampleHouse.ifc: 5; Building-Architecture.ifc: 4; AC20-FZK-Haus-70MiB.ifc: unbekannt. Das erste FZK-Haus hat 13 Wände. Insgesamt 156.'
     expect(scoreGoldenCase(models, answer(unknown)).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['AC20-FZK-Haus-70MiB.ifc'])
