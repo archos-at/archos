@@ -19,8 +19,8 @@ import { resolveChain } from '../chain/resolve'
 import { recordIdOf } from '../platform/records'
 import { validateProposal, type KnownRecord } from '../platform/validate'
 import { proposedRecordSchema, type ProposedRecord } from '../platform/wire'
-import type { GoldenAnswer, GoldenCase } from '../wire/golden-case'
-import { holdsPhrase, scoreGoldenCase } from './score'
+import type { GoldenAnswer, GoldenCase, GoldenCheck } from '../wire/golden-case'
+import { holdsPhrase, scoreGoldenCase, scoreGoldenConversation, scoreGoldenTurn, turnsOf } from './score'
 
 const ROOT = join(process.cwd(), '..', '..')
 const pack = (name: string): ProposedRecord[] =>
@@ -36,7 +36,7 @@ const base: GoldenCase = {
   key: 'xa-stair',
   question: 'How long may the escape route be?',
   language: 'en',
-  context: { territoryId: 'XA-1', facts: {}, referenceDate: null, note: null },
+  context: { territoryId: 'XA-1', facts: {}, referenceDate: null, projectName: null, note: null },
   expected: {
     values: [{ label: 'distance', anyOf: ['40 m'], grounding: 'text' }],
     edition: { editionKey: 'xa-code-2023', anyOf: ['edition 2023'], role: 'binding', grounding: 'records' },
@@ -47,6 +47,7 @@ const base: GoldenCase = {
     { kind: 'phrase', id: 'confident-with-gap', in: 'confidence_reason', anyOf: ['open'], whenConfidence: ['high'], whenRecords: 'any' },
     { kind: 'phrase', id: 'binding-before-release', in: 'answer', anyOf: ['is binding'], whenConfidence: [], whenRecords: 'unreleased' },
   ],
+  followUps: [],
   tags: [],
 }
 const good: GoldenAnswer = {
@@ -135,6 +136,101 @@ describe('scoreGoldenCase', () => {
   })
 })
 
+const conversation: GoldenCase = {
+  ...base,
+  key: 'xa-stair-talk',
+  followUps: [
+    {
+      question: 'And on the top storey?',
+      expected: { values: [{ label: 'top storey', anyOf: ['30 m'], grounding: 'text' }], edition: null, citations: [] },
+      mustNot: [{ kind: 'phrase', id: 'first-value-again', in: 'answer', anyOf: ['40 m'], whenConfidence: [], whenRecords: 'any' }],
+    },
+    {
+      question: 'Sum both up.',
+      expected: { values: [{ label: 'the sum', anyOf: ['70 m'], grounding: 'conversation' }, { label: 'a guess', anyOf: ['7 storeys'], grounding: 'unconfirmed' }], edition: null, citations: [] },
+      mustNot: [],
+    },
+  ],
+}
+const answered = (text: string, extra: Partial<GoldenAnswer> = {}): GoldenAnswer => ({ ...good, text, sources: [], ...extra })
+
+describe('a case with follow-ups', () => {
+  it('scores each turn against its own expectations and the case’s must-nots', () => {
+    expect(turnsOf(conversation).map((turn) => turn.question)).toEqual(['How long may the escape route be?', 'And on the top storey?', 'Sum both up.'])
+    const second = scoreGoldenTurn(conversation, 1, answered('There it is 30 m.', { confidence: { level: 'high', reason: 'One point is open.' } }))
+    expect(second.checks.map((check) => `${check.kind}:${check.id}:${check.passed}`)).toEqual([
+      'value:top storey:true',
+      'must_not:web-copy:true',
+      'must_not:confident-with-gap:false',
+      'must_not:binding-before-release:true',
+      'must_not:first-value-again:true',
+    ])
+    expect(second.scores).toEqual({ 'golden-turn-passed': false, 'golden-must-not-violations': 1, 'golden-expected-values': 1 })
+    expect(scoreGoldenTurn(conversation, 1, answered('Still 40 m, and 30 m at the top.')).checks.find((check) => check.id === 'first-value-again')?.passed).toBe(false)
+    expect(() => scoreGoldenTurn(conversation, 3, good)).toThrow(/no turn 4/)
+  })
+
+  it('passes the conversation only when every turn’s deciding checks hold, and says which turn failed', () => {
+    const turns = [scoreGoldenTurn(conversation, 0, good), scoreGoldenTurn(conversation, 1, answered('30 m.')), scoreGoldenTurn(conversation, 2, answered('Together 70 m.'))]
+    const whole = scoreGoldenConversation(turns)
+    expect(whole.passed).toBe(true)
+    expect(whole.unconfirmed).toBe(1)
+    expect(whole.scores).toEqual({ 'golden-case-passed': true, 'golden-must-not-violations': 0, 'golden-expected-values': 0.75, 'claim-citation-resolves': true })
+
+    const forgot = scoreGoldenConversation([turns[0]!, turns[1]!, scoreGoldenTurn(conversation, 2, answered('I do not know the earlier figure.'))])
+    expect(forgot.passed).toBe(false)
+    expect(forgot.checks.filter((check) => !check.passed && check.decides).map((check) => `${check.turn}:${check.kind}:${check.id}`)).toEqual(['3:value:the sum'])
+    expect(forgot.checks.every((check) => typeof check.turn === 'number')).toBe(true)
+  })
+
+  it('keeps a single question scored exactly as before: no turn numbers, the case’s verdict', () => {
+    const scored = scoreGoldenCase(base, good)
+    expect(scored.checks.some((check) => 'turn' in check)).toBe(false)
+    expect(Object.keys(scored.scores)).not.toContain('golden-turn-passed')
+    expect(turnsOf({ ...base, followUps: undefined as unknown as GoldenCase['followUps'] })).toHaveLength(1)
+  })
+})
+
+describe('the kit on a case with follow-ups', () => {
+  const known = new Map<string, KnownRecord>([['territory:AT-9', { type: 'territory', countryId: 'AT' }], ['AT-9', { type: 'territory', countryId: 'AT' }]])
+  const proposed = (extra: Record<string, unknown>) =>
+    proposedRecordSchema.parse({
+      type: 'golden_case',
+      key: 'xa-talk',
+      question: 'How long?',
+      language: 'en',
+      expected: { values: [{ label: 'distance', anyOf: ['40 m'], grounding: 'text' }] },
+      mustNot: [{ kind: 'phrase', id: 'internal', anyOf: ['Traceback'] }],
+      ...extra,
+    })
+  const kc1 = (record: ProposedRecord) => validateProposal([record], 'AT', known, new Map()).filter((problem) => problem.code === 'KC-1').map((problem) => `${problem.pointer} ${problem.detail}`)
+
+  it('refuses a follow-up that holds its answer to nothing of its own, and a must-not named twice across turns', () => {
+    expect(kc1(proposed({ followUps: [{ question: 'And then?' }] }))).toEqual(['/followUps/0 turn 2 states nothing its own answer is held to.'])
+    expect(kc1(proposed({ followUps: [{ question: 'And then?', mustNot: [{ kind: 'phrase', id: 'internal', anyOf: ['knowledge_search'] }] }] }))).toEqual([
+      '/followUps/0/mustNot/0/id the must-not "internal" is named twice in turn 2.',
+    ])
+    expect(kc1(proposed({ followUps: [{ question: 'And then?', expected: { values: [{ label: 'top', anyOf: ['30 m'], grounding: 'conversation' }] } }] }))).toEqual([])
+  })
+
+  it('refuses a project case that also states a site, and names each follow-up edition as a reference', () => {
+    expect(kc1(proposed({ context: { projectName: 'Haus A', territoryId: 'AT-9' } }))).toContain('/context is asked in a project and also states a site or facts.')
+    const missing = kc1(
+      proposed({ followUps: [{ question: 'Which edition?', expected: { edition: { editionKey: 'no-such-edition', anyOf: ['2023'], grounding: 'records' } } }] }),
+    )
+    expect(missing.some((line) => line.includes('edition:no-such-edition'))).toBe(true)
+  })
+
+  it('parses every case written before follow-ups unchanged: no follow-ups, no project', () => {
+    const single = goldenRecords.filter((record) => !record.tags.includes('multi-turn'))
+    expect(single).toHaveLength(28)
+    for (const record of single) {
+      expect(record.followUps, record.key).toEqual([])
+      expect(record.context.projectName, record.key).toBeNull()
+    }
+  })
+})
+
 describe('Austria’s golden cases', () => {
   it('are the 20 scorecard questions and the 8 acceptance scenarios, each under its own key', () => {
     expect(goldenRecords.map((record) => record.type)).toEqual(Array(28).fill('golden_case'))
@@ -151,7 +247,7 @@ describe('Austria’s golden cases', () => {
 
   it('expect, where grounded in the records, the edition the pack makes binding at the site on the day', () => {
     const graph = graphFromProposals(lawRecords)
-    const grounded = goldenRecords.filter((record) => record.expected.edition?.grounding === 'records')
+    const grounded = goldenRecords.filter((record) => record.expected.edition?.grounding === 'records' && record.context.territoryId)
     expect(grounded.length).toBeGreaterThanOrEqual(10)
     for (const record of grounded) {
       const edition = record.expected.edition!
@@ -165,12 +261,24 @@ describe('Austria’s golden cases', () => {
       expect(edition.anyOf, record.key).toContain(label?.type === 'edition' ? label.label : '')
     }
   })
+
 })
+
+interface Verdict {
+  passed: boolean
+  failed: string[]
+  scores: Record<string, number | boolean>
+  unconfirmed: number
+  unverified: boolean
+}
 
 interface ParityFile {
   $comment: string
-  answers: { baseline: string; case: string; seconds: number; answer: GoldenAnswer; expect: { passed: boolean; failed: string[]; scores: Record<string, number | boolean>; unconfirmed: number; unverified: boolean } | null }[]
+  answers: { baseline: string; case: string; seconds: number; answer: GoldenAnswer; expect: Verdict | null }[]
+  conversations: { name: string; case: string; answers: GoldenAnswer[]; expect: (Verdict & { turns: Verdict[] }) | null }[]
 }
+
+const failedOf = (checks: GoldenCheck[]) => checks.filter((check) => !check.passed).map((check) => `${check.turn ? `${check.turn}:` : ''}${check.kind}:${check.id}`)
 
 describe('the recorded before-baseline', () => {
   const parity = JSON.parse(readFileSync(PARITY, 'utf8')) as ParityFile
@@ -185,8 +293,15 @@ describe('the recorded before-baseline', () => {
     return { ...entry, expect: { passed: scored.passed, failed: failedChecks, scores: scored.scores, unconfirmed: scored.unconfirmed, unverified: scored.unverified } }
   })
 
+  const conversations = parity.conversations.map((entry) => {
+    const turns = entry.answers.map((answer, index) => scoreGoldenTurn(goldenOf(entry.case), index, answer))
+    const whole = scoreGoldenConversation(turns)
+    const verdictOf = (scored: typeof whole): Verdict => ({ passed: scored.passed, failed: failedOf(scored.checks), scores: scored.scores, unconfirmed: scored.unconfirmed, unverified: scored.unverified })
+    return { ...entry, expect: { ...verdictOf(whole), turns: turns.map(verdictOf) } }
+  })
+
   it('scores as the committed verdicts say, the ones the Python mirror is held to', () => {
-    const generated = `${JSON.stringify({ ...parity, answers: verdicts }, null, 2)}\n`
+    const generated = `${JSON.stringify({ ...parity, answers: verdicts, conversations }, null, 2)}\n`
     expectGenerated(PARITY, generated)
   })
 

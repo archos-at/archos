@@ -7,7 +7,7 @@ import { knowledgeGoldenCaseRevisions, knowledgeGoldenRunCases, knowledgeGoldenR
 import { knowledgeChangeRequests, knowledgeReleaseMoves } from '@/lib/db/schema/knowledge-platform'
 import { knowledgeRecords, knowledgeRevisions } from '@/lib/db/schema/knowledge-records'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
-import type { GoldenCase, GoldenCaseResult } from '../wire/golden-case'
+import type { GoldenCase, GoldenCaseResult, GoldenTurnResult } from '../wire/golden-case'
 
 const REASON = 'platform base knowledge: golden cases and runs'
 
@@ -28,7 +28,16 @@ function toStored(row: typeof knowledgeGoldenCaseRevisions.$inferSelect): Stored
   return {
     recordId: row.recordId,
     revisionId: row.revisionId,
-    golden: { key: keyOf(row.recordId), question: row.question, language: row.language, context: row.context, expected: row.expected, mustNot: row.mustNot, tags: row.tags },
+    golden: {
+      key: keyOf(row.recordId),
+      question: row.question,
+      language: row.language,
+      context: { ...row.context, projectName: row.context.projectName ?? null },
+      expected: row.expected,
+      mustNot: row.mustNot,
+      followUps: row.followUps ?? [],
+      tags: row.tags,
+    },
   }
 }
 
@@ -115,25 +124,65 @@ export async function findGoldenRun(runId: string): Promise<GoldenRunState | nul
   })
 }
 
-export async function claimCaseForAsking(runId: string, recordId: string, ask: { askId: string; conversationId: string }): Promise<boolean> {
+export async function claimCaseForAsking(runId: string, recordId: string, ask: { askId: string; conversationId: string; afterAskId: string | null }): Promise<boolean> {
   const taken = await withPlatformAccess(REASON, () =>
     getDb()
       .update(knowledgeGoldenRunCases)
       .set({ askId: ask.askId, conversationId: ask.conversationId, askedAt: new Date() })
-      .where(and(eq(knowledgeGoldenRunCases.runId, runId), eq(knowledgeGoldenRunCases.recordId, recordId), isNull(knowledgeGoldenRunCases.askId)))
+      .where(
+        and(
+          eq(knowledgeGoldenRunCases.runId, runId),
+          eq(knowledgeGoldenRunCases.recordId, recordId),
+          isNull(knowledgeGoldenRunCases.settledAt),
+          ask.afterAskId === null ? isNull(knowledgeGoldenRunCases.askId) : eq(knowledgeGoldenRunCases.askId, ask.afterAskId),
+        ),
+      )
       .returning({ recordId: knowledgeGoldenRunCases.recordId }),
   )
   return taken.length > 0
 }
 
-export async function settleCase(runId: string, recordId: string, outcome: { passed: boolean; result: GoldenCaseResult } | { failure: string }): Promise<void> {
-  const values = 'failure' in outcome ? { failure: outcome.failure.slice(0, 500) } : { passed: outcome.passed, result: outcome.result }
-  await withPlatformAccess(REASON, () =>
+export async function settleTurn(runId: string, recordId: string, turn: GoldenTurnResult): Promise<boolean> {
+  const kept = await withPlatformAccess(REASON, () =>
     getDb()
       .update(knowledgeGoldenRunCases)
-      .set({ ...values, settledAt: new Date() })
-      .where(and(eq(knowledgeGoldenRunCases.runId, runId), eq(knowledgeGoldenRunCases.recordId, recordId), isNull(knowledgeGoldenRunCases.settledAt))),
+      .set({ turns: sql`${knowledgeGoldenRunCases.turns} || ${JSON.stringify([turn])}::jsonb` })
+      .where(
+        and(
+          eq(knowledgeGoldenRunCases.runId, runId),
+          eq(knowledgeGoldenRunCases.recordId, recordId),
+          eq(knowledgeGoldenRunCases.askId, turn.askId),
+          isNull(knowledgeGoldenRunCases.settledAt),
+          sql`jsonb_array_length(${knowledgeGoldenRunCases.turns}) = ${turn.turn - 1}`,
+        ),
+      )
+      .returning({ recordId: knowledgeGoldenRunCases.recordId }),
   )
+  return kept.length > 0
+}
+
+export async function settleCase(
+  runId: string,
+  recordId: string,
+  outcome: { passed: boolean; result: GoldenCaseResult; turn?: GoldenTurnResult } | { failure: string },
+): Promise<boolean> {
+  const values = 'failure' in outcome ? { failure: outcome.failure.slice(0, 500) } : { passed: outcome.passed, result: outcome.result }
+  const turn = 'failure' in outcome ? undefined : outcome.turn
+  const settled = await withPlatformAccess(REASON, () =>
+    getDb()
+      .update(knowledgeGoldenRunCases)
+      .set({ ...values, settledAt: new Date(), ...(turn ? { turns: sql`${knowledgeGoldenRunCases.turns} || ${JSON.stringify([turn])}::jsonb` } : {}) })
+      .where(
+        and(
+          eq(knowledgeGoldenRunCases.runId, runId),
+          eq(knowledgeGoldenRunCases.recordId, recordId),
+          isNull(knowledgeGoldenRunCases.settledAt),
+          ...(turn ? [eq(knowledgeGoldenRunCases.askId, turn.askId), sql`jsonb_array_length(${knowledgeGoldenRunCases.turns}) = ${turn.turn - 1}`] : []),
+        ),
+      )
+      .returning({ recordId: knowledgeGoldenRunCases.recordId }),
+  )
+  return settled.length > 0
 }
 
 export async function finishGoldenRun(runId: string): Promise<void> {

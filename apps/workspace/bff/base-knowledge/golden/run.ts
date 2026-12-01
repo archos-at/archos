@@ -11,11 +11,12 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { isUuid } from '@/lib/ids'
 import { isTraceId } from '@/lib/langfuse/config'
 import { goldenDatasetRunName, recordGoldenScores } from '@/lib/langfuse/golden-run-score'
+import { listProjectsInOrg } from '@/lib/projects/repository'
 import { knowledgeContextForStatedSite } from '../context/service'
 import { COVERAGE_LEVELS } from '../wire/vocab'
 import { readOrganizationCountries } from '../platform/entitlements'
 import { requirePlatform } from '../platform/service-gate'
-import type { GoldenAnswer, GoldenCase, GoldenCaseResult, GoldenRunCaseView, GoldenRunView } from '../wire/golden-case'
+import type { GoldenAnswer, GoldenCase, GoldenCaseResult, GoldenRunCaseView, GoldenRunView, GoldenTurnResult } from '../wire/golden-case'
 import {
   changeRequestGoldenCases,
   claimCaseForAsking,
@@ -25,11 +26,12 @@ import {
   ledgerCostUsd,
   releasedGoldenCases,
   settleCase,
+  settleTurn,
   stableReleaseSeq,
   type GoldenRunState,
   type StoredGoldenCase,
 } from './repository'
-import { scoreGoldenCase } from './score'
+import { scoreGoldenCase, scoreGoldenConversation, scoreGoldenTurn, turnsOf } from './score'
 
 export const CONCURRENT_CASES = 4
 
@@ -106,11 +108,11 @@ async function advance(operator: AuthorizedSession, runId: string, waitSeconds: 
   if (state.run.startedBy !== operator.userId || state.run.askedIn !== operator.organizationId) {
     throw new ForbiddenError('Only the person who started a golden run steps it: its questions are asked as them. Read it with platform-knowledge-golden-run-get.')
   }
-  const asked = state.cases.filter((entry) => entry.askId && !entry.settledAt)
+  const asked = state.cases.filter(isRunning)
   await Promise.all(asked.map((entry, index) => settle(operator, state, entry, index === 0 ? waitSeconds : 0)))
   const after = (await findGoldenRun(runId)) ?? state
-  const running = after.cases.filter((entry) => entry.askId && !entry.settledAt).length
-  const next = after.cases.filter((entry) => !entry.askId).slice(0, Math.max(0, CONCURRENT_CASES - running))
+  const running = after.cases.filter(isRunning).length
+  const next = nextToAsk(after.cases, Math.max(0, CONCURRENT_CASES - running))
   await Promise.all(next.map((entry) => ask(operator, after, entry)))
   const final = (await findGoldenRun(runId)) ?? after
   if (final.cases.every((entry) => entry.settledAt) && !final.run.finishedAt) {
@@ -121,21 +123,58 @@ async function advance(operator: AuthorizedSession, runId: string, waitSeconds: 
 }
 
 type RunCase = GoldenRunState['cases'][number]
+type RunProgress = Pick<RunCase, 'askId' | 'conversationId' | 'settledAt' | 'turns'>
+
+const turnCount = (golden: GoldenCase): number => turnsOf(golden).length
+
+const turnSettled = (entry: RunProgress): boolean => entry.askId !== null && entry.turns.at(-1)?.askId === entry.askId
+
+export const isRunning = (entry: RunProgress): boolean => entry.askId !== null && !entry.settledAt && !turnSettled(entry)
+
+export const isDue = (entry: RunProgress): boolean => !entry.settledAt && (entry.askId === null || turnSettled(entry))
+
+export function nextToAsk<T extends RunProgress>(cases: readonly T[], room: number): T[] {
+  const due = cases.filter(isDue)
+  return [...due.filter((entry) => entry.conversationId !== null), ...due.filter((entry) => entry.conversationId === null)].slice(0, room)
+}
+
+const turnLabel = (golden: GoldenCase, index: number): string => (turnCount(golden) > 1 ? `turn ${index + 1} of ${turnCount(golden)}: ` : '')
+
+async function projectNamed(organizationId: string, name: string): Promise<string> {
+  const named = (await listProjectsInOrg(organizationId)).filter((project) => project.name === name)
+  if (named.length === 1 && named[0]) return named[0].id
+  throw new Error(
+    named.length === 0
+      ? `no project named "${name}" in the organization the run asks in; create it there with the files the case names`
+      : `${named.length} projects are named "${name}" in the organization the run asks in; keep one`,
+  )
+}
 
 async function ask(operator: AuthorizedSession, state: GoldenRunState, entry: RunCase): Promise<void> {
   const scope = { organizationId: operator.organizationId, userId: operator.userId }
+  const index = entry.turns.length
+  const turn = turnsOf(entry.golden)[index]
+  const label = turnLabel(entry.golden, index)
   let lost = false
   const beforeTurn = async (started: { id: string; conversationId: string }) => {
-    lost = !(await claimCaseForAsking(state.run.id, entry.recordId, { askId: started.id, conversationId: started.conversationId }))
+    lost = !(await claimCaseForAsking(state.run.id, entry.recordId, { askId: started.id, conversationId: started.conversationId, afterAskId: entry.askId }))
     if (lost) throw new Error('the case was asked by another step of this run')
   }
   try {
-    const view = await withTenant(scope, () => askAgent(operator, { question: entry.golden.question, waitSeconds: 0 }, { beforeTurn }))
+    if (!turn) throw new Error(`the case has no turn ${index + 1}`)
+    const projectName = entry.golden.context.projectName ?? null
+    const thread =
+      index > 0 && entry.conversationId
+        ? { conversationId: entry.conversationId }
+        : projectName
+          ? { projectId: await projectNamed(operator.organizationId, projectName) }
+          : {}
+    const view = await withTenant(scope, () => askAgent(operator, { question: turn.question, waitSeconds: 0, ...thread }, { beforeTurn }))
     if (!lost && view.state !== 'completed' && isTerminalAskState(view.state)) {
-      await settleCase(state.run.id, entry.recordId, { failure: `${view.state}: ${view.reason ?? 'no reason given'}` })
+      await settleCase(state.run.id, entry.recordId, { failure: `${label}${view.state}: ${view.reason ?? 'no reason given'}` })
     }
   } catch (error) {
-    if (!lost) await settleCase(state.run.id, entry.recordId, { failure: `not asked: ${error instanceof Error ? error.message : String(error)}` })
+    if (!lost) await settleCase(state.run.id, entry.recordId, { failure: `${label}not asked: ${error instanceof Error ? error.message : String(error)}` })
   }
 }
 
@@ -169,17 +208,19 @@ async function traceIdOf(operator: AuthorizedSession, view: AskView): Promise<st
 }
 
 async function settle(operator: AuthorizedSession, state: GoldenRunState, entry: RunCase, waitSeconds: number): Promise<void> {
-  if (!entry.askId) return
+  if (!entry.askId || turnSettled(entry)) return
+  const index = entry.turns.length
+  const label = turnLabel(entry.golden, index)
   let view: AskView
   try {
     view = await withTenant({ organizationId: operator.organizationId, userId: operator.userId }, () => getAsk(operator, entry.askId as string, waitSeconds))
   } catch (error) {
-    await settleCase(state.run.id, entry.recordId, { failure: `the ask could not be read: ${error instanceof Error ? error.message : String(error)}` })
+    await settleCase(state.run.id, entry.recordId, { failure: `${label}the ask could not be read: ${error instanceof Error ? error.message : String(error)}` })
     return
   }
   if (!isTerminalAskState(view.state)) return
   if (view.state !== 'completed' || !view.answer) {
-    await settleCase(state.run.id, entry.recordId, { failure: `${view.state}: ${view.reason ?? 'no answer'}` })
+    await settleCase(state.run.id, entry.recordId, { failure: `${label}${view.state}: ${view.reason ?? 'no answer'}` })
     return
   }
   const [recordsReleased, costs, traceId] = await Promise.all([
@@ -187,21 +228,90 @@ async function settle(operator: AuthorizedSession, state: GoldenRunState, entry:
     ledgerCostUsd(operator.organizationId, [view.conversationId]),
     traceIdOf(operator, view),
   ])
-  const scored = scoreGoldenCase(entry.golden, goldenAnswerOf(view, recordsReleased))
+  const answer = goldenAnswerOf(view, recordsReleased)
   const seconds = view.endedAt ? Math.round((Date.parse(view.endedAt) - Date.parse(view.createdAt)) / 100) / 10 : null
-  const costUsd = costs.get(view.conversationId) ?? null
-  const result: GoldenCaseResult = {
+  const ledger = costs.get(view.conversationId) ?? null
+  const confidence = view.answer.confidence?.level ?? null
+  if (turnCount(entry.golden) === 1) {
+    const scored = scoreGoldenCase(entry.golden, answer)
+    const result: GoldenCaseResult = {
+      checks: scored.checks,
+      scores: { ...scored.scores, ...timed(seconds, ledger) },
+      unconfirmed: scored.unconfirmed,
+      unverified: scored.unverified,
+      confidence,
+      seconds,
+      costUsd: ledger,
+      traceId,
+    }
+    await settleCase(state.run.id, entry.recordId, { passed: scored.passed, result })
+    await recordGoldenScores({ runId: state.run.id, countryId: state.run.countryId, golden: entry.golden, result })
+    return
+  }
+  const scored = scoreGoldenTurn(entry.golden, index, answer)
+  const costUsd = turnCost(ledger, entry.turns)
+  const turn: GoldenTurnResult = {
+    turn: index + 1,
+    askId: entry.askId,
+    passed: scored.passed,
     checks: scored.checks,
-    scores: { ...scored.scores, ...(seconds === null ? {} : { 'golden-seconds': seconds }), ...(costUsd === null ? {} : { 'golden-cost-usd': costUsd }) },
+    scores: { ...scored.scores, ...timed(seconds, costUsd) },
     unconfirmed: scored.unconfirmed,
     unverified: scored.unverified,
-    confidence: view.answer.confidence?.level ?? null,
+    confidence,
     seconds,
     costUsd,
     traceId,
   }
-  await settleCase(state.run.id, entry.recordId, { passed: scored.passed, result })
-  await recordGoldenScores({ runId: state.run.id, countryId: state.run.countryId, golden: entry.golden, result })
+  if (index + 1 < turnCount(entry.golden)) {
+    await settleTurn(state.run.id, entry.recordId, turn)
+    return
+  }
+  const result = conversationResult([...entry.turns, turn])
+  if (await settleCase(state.run.id, entry.recordId, { passed: result.scores['golden-case-passed'] === true, result, turn })) {
+    await recordGoldenScores({ runId: state.run.id, countryId: state.run.countryId, golden: entry.golden, result })
+  }
+}
+
+const timed = (seconds: number | null, costUsd: number | null) => ({
+  ...(seconds === null ? {} : { 'golden-seconds': seconds }),
+  ...(costUsd === null ? {} : { 'golden-cost-usd': costUsd }),
+})
+
+const micro = (value: number) => Math.round(value * 1e6) / 1e6
+
+export function turnCost(ledger: number | null, earlier: readonly Pick<GoldenTurnResult, 'costUsd'>[]): number | null {
+  if (ledger === null) return null
+  return Math.max(0, micro(ledger - earlier.reduce((sum, turn) => sum + (turn.costUsd ?? 0), 0)))
+}
+
+const total = (values: readonly (number | null)[], round: (value: number) => number): number | null => {
+  const known = values.filter((value): value is number => value !== null)
+  return known.length === 0 ? null : round(known.reduce((sum, value) => sum + value, 0))
+}
+
+export function conversationResult(turns: readonly GoldenTurnResult[]): GoldenCaseResult {
+  const whole = scoreGoldenConversation(turns)
+  const last = turns.at(-1)
+  const seconds = total(
+    turns.map((turn) => turn.seconds),
+    (value) => Math.round(value * 10) / 10,
+  )
+  const costUsd = total(
+    turns.map((turn) => turn.costUsd),
+    micro,
+  )
+  return {
+    checks: whole.checks,
+    scores: { ...whole.scores, ...timed(seconds, costUsd) },
+    unconfirmed: whole.unconfirmed,
+    unverified: whole.unverified,
+    confidence: last?.confidence ?? null,
+    seconds,
+    costUsd,
+    traceId: last?.traceId ?? null,
+    turns: [...turns],
+  }
 }
 
 const median = (values: number[]): number | null => {
@@ -216,6 +326,8 @@ function caseView(entry: RunCase): GoldenRunCaseView {
     key: entry.golden.key,
     recordId: entry.recordId,
     question: entry.golden.question,
+    turnCount: turnCount(entry.golden),
+    turns: entry.turns,
     state: entry.settledAt ? 'settled' : entry.askId ? 'asked' : 'pending',
     passed: entry.passed,
     failure: entry.failure,

@@ -71,8 +71,23 @@ def _violated(rule: dict[str, Any], answer: dict[str, Any]) -> bool:
     return _holds_any(text, rule["anyOf"])
 
 
-def score(case: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
-    expected = case.get("expected") or {}
+def turns_of(case: dict[str, Any]) -> list[dict[str, Any]]:
+    must_not = case.get("mustNot") or []
+    return [
+        {"question": case.get("question"), "expected": case.get("expected") or {}, "mustNot": must_not},
+        *(
+            {
+                "question": follow_up["question"],
+                "expected": follow_up.get("expected") or {},
+                "mustNot": [*must_not, *(follow_up.get("mustNot") or [])],
+            }
+            for follow_up in case.get("followUps") or []
+        ),
+    ]
+
+
+def _turn_checks(turn: dict[str, Any], answer: dict[str, Any]) -> list[dict[str, Any]]:
+    expected = turn.get("expected") or {}
     values = [
         _check("value", value["label"], _holds_any(answer["text"], value["anyOf"]), value["grounding"])
         for value in expected.get("values") or []
@@ -95,13 +110,22 @@ def score(case: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
         _check("citation", citation["designation"], _citation_resolves(citation, answer), citation["grounding"])
         for citation in expected.get("citations") or []
     ]
-    must_not = [_check("must_not", rule["id"], not _violated(rule, answer)) for rule in case.get("mustNot") or []]
-    checks = [*values, *editions, *citations, *must_not]
+    must_not = [_check("must_not", rule["id"], not _violated(rule, answer)) for rule in turn.get("mustNot") or []]
+    return [*values, *editions, *citations, *must_not]
+
+
+def _failed_name(check: dict[str, Any]) -> str:
+    return f"{check['turn']}:{check['kind']}:{check['id']}" if "turn" in check else f"{check['kind']}:{check['id']}"
+
+
+def _verdict(checks: list[dict[str, Any]], passed_score: str) -> dict[str, Any]:
     unverified = not any(check["decides"] for check in checks)
     passed = not unverified and all(check["passed"] or not check["decides"] for check in checks)
+    values = [check for check in checks if check["kind"] == "value"]
+    citations = [check for check in checks if check["kind"] == "citation"]
     scores: dict[str, Any] = {
-        "golden-case-passed": passed,
-        "golden-must-not-violations": sum(1 for check in must_not if not check["passed"]),
+        passed_score: passed,
+        "golden-must-not-violations": sum(1 for check in checks if check["kind"] == "must_not" and not check["passed"]),
     }
     if values:
         scores["golden-expected-values"] = round(sum(1 for check in values if check["passed"]) / len(values), 4)
@@ -109,16 +133,47 @@ def score(case: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
         scores["claim-citation-resolves"] = all(check["passed"] for check in citations)
     return {
         "passed": passed,
-        "failed": [f"{check['kind']}:{check['id']}" for check in checks if not check["passed"]],
+        "failed": [_failed_name(check) for check in checks if not check["passed"]],
         "scores": scores,
         "unconfirmed": sum(1 for check in checks if not check["decides"]),
         "unverified": unverified,
     }
 
 
+def score(case: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
+    return _verdict(_turn_checks(turns_of(case)[0], answer), "golden-case-passed")
+
+
+def score_conversation(case: dict[str, Any], answers: list[dict[str, Any]]) -> dict[str, Any]:
+    turns = turns_of(case)
+    if len(answers) > len(turns):
+        raise ValueError(f"{len(answers)} answers for a case of {len(turns)} turns")
+    checks = [_turn_checks(turn, answer) for turn, answer in zip(turns, answers, strict=False)]
+    whole = _verdict(
+        [{**check, "turn": index + 1} for index, turn_checks in enumerate(checks) for check in turn_checks],
+        "golden-case-passed",
+    )
+    return {**whole, "turns": [_verdict(turn_checks, "golden-turn-passed") for turn_checks in checks]}
+
+
 def load_cases(path: Path) -> list[dict[str, Any]]:
     document = json.loads(path.read_text(encoding="utf-8"))
     return [row for row in document.get("records") or [] if row.get("type") == "golden_case"]
+
+
+def is_conversation(case: dict[str, Any]) -> bool:
+    return bool(case.get("followUps"))
+
+
+def split(rows: list[dict]) -> tuple[list[dict], list[str]]:
+    asked = [row for row in rows if not is_conversation(row["golden"])]
+    conversations = [
+        f"{row['id']} (a conversation of {len(turns_of(row['golden']))} turns: the suite asks one question per run; "
+        "the golden run on the platform door asks it)"
+        for row in rows
+        if is_conversation(row["golden"])
+    ]
+    return asked, conversations
 
 
 def load_questions(path: Path | None = None) -> list[dict]:

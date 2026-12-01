@@ -105,6 +105,14 @@ rewrites it, and until then it never decides a case. Austria's are
 `configs/knowledge-packs/at-golden-cases.json` (28 cases, 25 of 66 expectations
 unconfirmed).
 
+A case can be a conversation: `followUps` holds the later turns, each its own
+question with its own expectations and must-nots, while the case's must-nots
+hold in every turn. Give each follow-up something of its own to check (KC-1);
+an expectation the person stated in an earlier turn is `grounding:
+conversation`, one read from the case's project `grounding: project`. A case
+with `context.projectName` is asked in the project of that name in the platform
+organization, which gives the site and the facts, so it states neither.
+
 `platform-knowledge-golden-run {countryId}` asks the released cases through the
 answer path and scores them; with `changeRequestId` it runs the cases of a
 request published to preview. It asks as you, in the platform organization,
@@ -112,8 +120,10 @@ which must be entitled to the country and have the switch for asking from anothe
 that organization's model budget. Step it with `-golden-run-advance` until it
 is finished. The verdicts are on the run (`-golden-run-get`) and in Langfuse,
 under the dataset `golden-cases`, one dataset run per golden run, so two runs
-compare case by case. Publishing does not wait for a run: read it before you
-ask for the publish.
+compare case by case. A conversation is asked one turn at a time in one
+conversation, each turn once the answer before it settled; it passes when every
+turn does, and its result keeps each turn's verdict, trace, seconds and cost.
+Publishing does not wait for a run: read it before you ask for the publish.
 
 ## Keeping a country current
 

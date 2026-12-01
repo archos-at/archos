@@ -204,6 +204,10 @@ def _selected(
             from north_star_eval import split
 
             rows, not_applicable, horizon = split(rows)
+        if args.set == "golden":
+            from golden_eval import split as split_golden
+
+            rows, not_applicable = split_golden(rows)
         selected = ([q for q in rows if not args.only or str(q["id"]) in set(args.only)], [])
     else:
         selected = select_questions(args.only, args.all, NORM_QUESTIONS[args.set])

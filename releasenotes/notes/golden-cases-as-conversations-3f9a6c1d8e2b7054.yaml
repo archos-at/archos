@@ -1,0 +1,9 @@
+---
+# area: general
+operators:
+  - >
+    A golden case can now be a conversation: follow-up questions, each with
+    its own expectations, asked in turn once the answer before is in. It passes
+    when every turn does, and the run shows each turn's verdict, trace,
+    seconds and cost. A case can also be asked in a project of the platform
+    organization, by the project's name.

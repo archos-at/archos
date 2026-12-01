@@ -505,3 +505,58 @@ the 20 scorecard questions and the dev-acceptance scenarios A1 to A8, proposed
 by an operator once the Austria pack is published. 25 of their 66 expectations
 are `unconfirmed`: the values that sit in RIS paragraphs or OIB texts this
 repository holds no copy of.
+
+## Amendment (2026-12-01): a golden case can be a conversation
+
+**The problem.** Every golden case was one question, so the golden run measured
+question → answer and nothing else, and the agent was tuned for exactly that.
+The chat agent is moving to deepagents, and what changes there is how a
+conversation is carried: a follow-up that leans on the answer before it ("und
+im 2. OG?"), a correction by the person, a figure reused turns later, a return
+to an earlier topic, a fact from the first turn still known at the eighth, a
+draft built on earlier results. None of that had a measure to hold before and
+after.
+
+**The decision.**
+
+- **A case may have `followUps`** (migration 0272,
+  `knowledge_golden_case_revisions.follow_ups`): the later turns of one
+  conversation, each its own `question`, `expected` and `mustNot`. The case's
+  own fields stay its first turn, so every case written before is valid and
+  scored as before. The case's must-nots hold in every turn; a follow-up's add
+  to them. The kit holds each follow-up to something of its own (KC-1), its
+  must-not ids to the case's, and its edition to one that exists.
+- **Two groundings join `records`, `text` and `unconfirmed`**: `conversation`
+  (the person said it in an earlier turn) and `project` (read from a file of the
+  project the case is asked in). Both decide.
+- **A case may be asked in a project** (`context.projectName`): the run finds
+  the one project of that name in the platform organization and asks in it, so
+  the project gives the site and facts and the stated-site turn context stays
+  out (`golden/turn.ts`). A name that matches no project, or several, settles
+  the case unanswered before anything is asked. A name, not an id: a record is
+  released to every deployment, an id belongs to one database.
+- **A run asks turn k+1 only once turn k settled**, in the same conversation
+  (`agent-ask-create`'s `conversationId`). The run's case row keeps its settled
+  turns (`knowledge_golden_run_cases.turns`); `ask_id` is the newest turn's, and
+  the next turn's ask is claimed against it, so two steps never ask one turn
+  twice. A conversation under way is asked before a case not begun; four asks
+  at once, as before. A turn that cannot be answered settles the case with a
+  failure naming the turn, and the turns before it stay.
+- **The case passes when every turn's deciding checks hold.** Each turn is
+  scored as a single case is, and the conversation from all its turns' checks,
+  each carrying its `turn`. The result keeps every turn with its verdict, ask,
+  trace id, seconds and cost; a turn's cost is what the conversation's ledger
+  added since the turn before. In Langfuse each turn's scores go on its own
+  trace, with `golden-turn-passed`, and `golden-case-passed` once, on the last
+  turn's, so no trace carries two values of a name.
+- **The answer suite leaves conversations to the run**: it asks one question
+  per run and lists a conversation as not applicable. Its scorer mirrors the
+  conversation scoring all the same, held by the parity fixture's
+  `conversations`.
+
+**Confirmation.** `golden/score.spec.ts` (turn and conversation scoring, the
+kit on follow-ups), `golden/run.spec.ts` (when a turn
+is due, the order, each turn's cost), `golden/golden-run.integration.spec.ts`
+(a conversation asked turn by turn in one conversation, a refused turn, a
+project the organization lacks), `langfuse/golden-run-score.spec.ts`,
+`tests/test_golden_eval.py` and the 0272 block of `scripts/rls-test-db.sh`.

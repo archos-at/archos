@@ -1,5 +1,5 @@
 {
-  "$comment": "Recorded answers of the before-baseline (2026-11-10, the old path, a test office on the development stack; docs/design/international/quality-and-cost.md), as the golden scorer reads them, each against its golden case in configs/knowledge-packs/at-golden-cases.json. `expect` is what both scorers must say: apps/workspace/bff/base-knowledge/golden/score.spec.ts (UPDATE_FIXTURES=1 rewrites it) and tests/test_golden_eval.py. The old scorecard recorded B1, B9, B10 and B11 as high confidence and nothing else; here each fails its case. Sources keep their name and kind; a law source keeps the id that carries its locus, a web source its address.",
+  "$comment": "Recorded answers of the before-baseline (2026-11-10, the old path, a test office on the development stack; docs/design/international/quality-and-cost.md), as the golden scorer reads them, each against its golden case in configs/knowledge-packs/at-golden-cases.json. `expect` is what both scorers must say: apps/workspace/bff/base-knowledge/golden/score.spec.ts (UPDATE_FIXTURES=1 rewrites it) and tests/test_golden_eval.py. The old scorecard recorded B1, B9, B10 and B11 as high confidence and nothing else; here each fails its case. Sources keep their name and kind; a law source keeps the id that carries its locus, a web source its address. `conversations` (none yet) are cases with follow-ups answered turn by turn, `expect` the conversation's verdict with each turn's, failed checks prefixed by their turn.",
   "answers": [
     {
       "baseline": "B1",
@@ -298,5 +298,6 @@
         "unverified": false
       }
     }
-  ]
+  ],
+  "conversations": []
 }
