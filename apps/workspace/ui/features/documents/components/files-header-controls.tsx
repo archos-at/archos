@@ -152,6 +152,7 @@ export function FilesHeaderControls({
               icon: Trash2,
               href: binHref,
               testId: 'files-open-bin',
+              attr: 'bin-open',
             },
           ]
         : []),
@@ -213,7 +214,7 @@ export function FilesHeaderControls({
           <SectionLevelTools />
           {binHref && (
             <Button asChild variant="secondary" size="icon" aria-label={t('workspace.openBin')} title={t('workspace.openBin')}>
-              <Link href={binHref} scroll={false} data-testid="files-open-bin">
+              <Link href={binHref} scroll={false} data-testid="files-open-bin" data-attr="bin-open">
                 <Trash2 />
               </Link>
             </Button>
@@ -260,7 +261,7 @@ export function FilesHeaderControls({
       {/* The Papierkorb: deleted folders, restorable until their purge (ADR-0088). */}
       {binHref && (
         <Button asChild variant="ghost" size="icon" aria-label={t('workspace.openBin')} title={t('workspace.openBin')}>
-          <Link href={binHref} data-testid="files-open-bin">
+          <Link href={binHref} data-testid="files-open-bin" data-attr="bin-open">
             <Trash2 />
           </Link>
         </Button>

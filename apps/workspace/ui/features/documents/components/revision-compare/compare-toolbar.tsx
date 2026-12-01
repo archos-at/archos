@@ -49,7 +49,7 @@ export function ModeSwitch({ mode, onMode }: { mode: CompareMode; onMode: (mode:
       {COMPARE_MODES.map((entry, index) => {
         const Icon = MODE_ICONS[entry]
         return (
-          <ToggleGroupItem key={entry} value={entry} data-testid={`mode-${entry}`} aria-keyshortcuts={String(index + 1)}>
+          <ToggleGroupItem key={entry} value={entry} data-testid={`mode-${entry}`} data-attr={`revision-compare-mode-${entry}`} aria-keyshortcuts={String(index + 1)}>
             {/* Words on a phone, on its side too, where the three icons cost
                 the toolbar its single row. */}
             <Icon aria-hidden className="max-sm:hidden phone:hidden" />

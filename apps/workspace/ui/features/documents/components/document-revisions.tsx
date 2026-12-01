@@ -299,6 +299,7 @@ export function DocumentRevisions({
         href: versionFileUrl(file.id, version.id, { download: true }),
         download: true,
         testId: 'revision-version-download',
+        attr: 'document-version-download',
       })
     }
     if (row.predecessor && predecessorNumber !== null && openable && row.predecessor.bytesReadable !== false) {
@@ -310,6 +311,7 @@ export function DocumentRevisions({
         disabled: textComparison?.rowKey === row.key && textComparison.status === 'loading',
         onSelect: () => void compareText(row.key, predecessor, version, { from: predecessorNumber, to: row.number }),
         testId: 'document-version-compare',
+        attr: 'revision-text-compare',
       })
     }
     const change = rowChange(row, changeSummary)
@@ -381,6 +383,7 @@ export function DocumentRevisions({
     label: t('preview.revision.compare'),
     onSelect: () => openRevisionCompare(older, newer),
     testId: 'revision-compare',
+    attr: 'revision-compare-open',
   })
 
   const openAction = (documentId: string) =>
@@ -424,6 +427,7 @@ export function DocumentRevisions({
               <RowAction
                 onClick={() => openRevisionCompare({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename })}
                 data-testid="revision-compare-previous"
+                data-attr="revision-compare-open"
               >
                 {t('preview.revision.compare')}
               </RowAction>

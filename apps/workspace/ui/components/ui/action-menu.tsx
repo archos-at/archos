@@ -41,6 +41,7 @@ export type ActionMenuItemEntry = {
   href?: string
   download?: boolean
   testId?: string
+  attr?: string
 }
 
 export type ActionMenuSeparatorEntry = { type: 'separator' }
@@ -139,6 +140,7 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
               <a
                 href={entry.href}
                 data-testid={entry.testId}
+                data-attr={entry.attr}
                 {...(entry.download ? { download: true } : { target: '_blank', rel: 'noreferrer' })}
               >
                 {content}
@@ -153,6 +155,7 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
             disabled={entry.disabled}
             onSelect={entry.onSelect}
             data-testid={entry.testId}
+            data-attr={entry.attr}
           >
             {content}
           </parts.Item>

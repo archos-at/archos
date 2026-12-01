@@ -170,6 +170,7 @@ export function DocumentReviewControls({
       disabled: pending !== null,
       onSelect: () => start(gesture),
       testId: `document-lifecycle-${gesture}`,
+      attr: `document-lifecycle-${gesture}`,
     }))
   const primary = visibleGestures.filter((gesture) => PRIMARY_ACTION[gesture])
   const secondary = visibleGestures.filter((gesture) => !PRIMARY_ACTION[gesture])

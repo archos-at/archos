@@ -66,15 +66,15 @@ const LineRow: FC<LineRowProps> = ({ view, busy, onDecide }) => {
         {decision === 'declined' && <Badge variant="secondary">{t('officeConventions.declined')}</Badge>}
         {decision === null ? (
           <>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onDecide(line.key, 'confirmed')}>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onDecide(line.key, 'confirmed')} data-attr="office-convention-confirm">
               {t('officeConventions.confirm')}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'declined')}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'declined')} data-attr="office-convention-decline">
               {t('officeConventions.decline')}
             </Button>
           </>
         ) : (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'undecided')}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'undecided')} data-attr="office-convention-undo">
             {t('officeConventions.undo')}
           </Button>
         )}

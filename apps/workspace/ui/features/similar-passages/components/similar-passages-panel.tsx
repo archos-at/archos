@@ -143,6 +143,7 @@ const Results: FC<{
                     source={<span title={where.join(' · ')}>{where.join(' · ')}</span>}
                     page={passage.page === null ? null : t('similar.page', { page: passage.page })}
                     openLabel={t('similar.open')}
+                    data-attr="similar-passage-open"
                     aria-label={
                       passage.page === null
                         ? t('similar.openPassageNoPage', { document: nameOf(document) })

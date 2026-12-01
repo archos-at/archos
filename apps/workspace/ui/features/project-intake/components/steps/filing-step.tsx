@@ -162,7 +162,7 @@ export function FilingStep({
           />
           <StepFooter
             primary={
-              <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={() => pickFolder.current?.()}>
+              <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={() => pickFolder.current?.()} data-attr="intake-pick-folder">
                 <FolderUp aria-hidden />
                 {t('choose.pickFolder')}
               </Button>

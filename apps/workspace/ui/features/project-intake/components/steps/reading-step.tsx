@@ -171,7 +171,7 @@ export function ReadingStep({
         <StepFooter
           primary={
             onNext && (
-              <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={onNext}>
+              <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={onNext} data-attr="intake-next">
                 {t('next')}
                 <ArrowRight aria-hidden />
               </Button>

@@ -197,6 +197,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                           className={`text-muted-foreground size-8 pointer-coarse:size-11 ${ROW_REVEAL}`}
                           aria-label={t('bin.purge')}
                           data-testid={`bin-actions-${entry.folderId}`}
+                          data-attr="bin-folder-menu"
                         >
                           <MoreHorizontal className="size-4" aria-hidden />
                         </Button>
@@ -209,6 +210,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                           icon: Trash2,
                           variant: 'destructive',
                           testId: `bin-purge-${entry.folderId}`,
+                          attr: 'bin-folder-purge',
                           onSelect: () => setPurging(entry),
                         },
                       ]}
@@ -232,6 +234,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                       disabled={busyId === entry.folderId}
                       onClick={() => void restore(entry)}
                       data-testid={`bin-restore-${entry.folderId}`}
+                      data-attr="bin-folder-restore"
                     >
                       <RotateCcw className="size-3.5" aria-hidden />
                       <span className="sr-only pointer-fine:group-hover/row:not-sr-only pointer-fine:group-focus-within/row:not-sr-only">{t('bin.restore')}</span>
