@@ -2512,6 +2512,10 @@
     "de": "Fakten, die Piloti aus den Dokumenten eines abgeschlossenen Projekts vorschlägt, werden mit den zitierten Wörtern abgeglichen, sodass ein Wert, der dem Zitat widerspricht, nicht mehr vorgeschlagen wird."
   },
   {
+    "en": "Feedback and replies to the team are now written in a rich text editor: format your text, add links and lists, and paste or drop screenshots right where they belong. Screenshots stay in your office's storage.",
+    "de": "Feedback und Antworten an das Team verfassen Sie jetzt in einem Rich-Text-Editor: Formatieren Sie Ihren Text, fügen Sie Links und Listen hinzu und fügen Sie Screenshots direkt an der passenden Stelle ein. Screenshots bleiben im Speicher Ihres Büros."
+  },
+  {
     "en": "File names keep their ending on a phone, so revision letters and drawing numbers stay readable, and folders are listed as compact rows.",
     "de": "Dateinamen behalten auf dem Smartphone ihre Endung, sodass Revisionsbuchstaben und Plannummern lesbar bleiben; Ordner werden als kompakte Zeilen aufgelistet."
   },
