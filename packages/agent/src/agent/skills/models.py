@@ -41,6 +41,9 @@ _HIDDEN_FALSE = frozenset({"false", "0", "no"})
 XML_TAG_RE = re.compile(r"<[^>]+>")
 
 
+SKILL_SCOPES = ("organization", "project", "user")
+
+
 class SkillValidationError(ValueError): ...
 
 
@@ -50,6 +53,7 @@ class Skill(BaseModel):
     body: str
     metadata: dict[str, str] = {}
     origin: Literal["platform", "org"] = "platform"
+    scope: Literal["organization", "project", "user"] | None = None
     collection: str | None = None
     license: str | None = None
     compatibility: str | None = None
@@ -245,6 +249,7 @@ def build_skill_from_payload(
     payload: dict[str, Any],
     *,
     origin: Literal["platform", "org"] = "platform",
+    scope: str | None = None,
     collection: str | None = None,
 ) -> Skill:
     payload = dict(payload)
@@ -269,6 +274,7 @@ def build_skill_from_payload(
         body=body,
         metadata=metadata,
         origin=origin,
+        scope=scope if scope in SKILL_SCOPES else None,
         collection=collection,
         license=license_ if isinstance(license_, str) else None,
         compatibility=compatibility,

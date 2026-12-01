@@ -90,6 +90,7 @@ export function ShareCandidateRow({ candidate, saving, grant }: ShareCandidateRo
           disabled={saving}
           aria-label={`${t('sharing.invite.submit')}: ${candidate.person.name}`}
           onClick={() => void grant(candidate.person.userId)}
+          data-attr="share-invite-add"
         >
           <UserPlus className="size-3.5" aria-hidden />
           {t('sharing.invite.submit')}

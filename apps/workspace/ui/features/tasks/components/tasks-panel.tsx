@@ -567,7 +567,7 @@ function StandingTasksSection({
           description={t('standing.emptyDescription')}
           action={
             canManageJobs ? (
-              <Button size="sm" onClick={onCreate}>
+              <Button size="sm" onClick={onCreate} data-attr="tasks-new">
                 <Plus className="size-4" aria-hidden />
                 {t('create.task')}
               </Button>

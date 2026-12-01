@@ -47,7 +47,7 @@ export function ProjectStep({ view, projectId, busy, canDecide, onDecide, onNext
       {onNext && (
         <StepFooter
           primary={
-            <Button type="button" onClick={onNext} className={PRIMARY_ACTION_CLASS}>
+            <Button type="button" onClick={onNext} className={PRIMARY_ACTION_CLASS} data-attr="intake-next">
               {t('next')}
               <ArrowRight aria-hidden />
             </Button>

@@ -38,6 +38,9 @@ vi.mock('@/lib/mail-thread/follows', () => ({
   endFollowsOnProjectClose: (...args: unknown[]) => endFollowsOnProjectClose(...(args as [])),
 }))
 
+const captureServer = vi.fn()
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unknown[]) => captureServer(...args) }))
+
 const recordAuditEvent = vi.fn()
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: (...args: unknown[]) => recordAuditEvent(...args) }))
 vi.mock('@/lib/workos/client', () => ({ getWorkOS: vi.fn() }))
@@ -100,6 +103,34 @@ describe('setProjectStatus', () => {
         metadata: { name: 'Seestadt D12', from: 'active', outcome: 'completed', endedOn: '2026-09' },
       })
     )
+  })
+
+  it.each<[Parameters<typeof setProjectStatus>[2], 'active' | 'paused' | 'closed', string, string | undefined]>([
+    [{ status: 'closed', outcome: 'completed', endedOn: '2026-09' }, 'active', 'closed', 'completed'],
+    [{ status: 'paused' }, 'active', 'paused', undefined],
+    [{ status: 'active' }, 'paused', 'resumed', undefined],
+    [{ status: 'active' }, 'closed', 'reopened', undefined],
+  ])('sends project_status_changed for %j from %s as %s', async (change, from, status, outcome) => {
+    findProjectInOrg.mockResolvedValue(makeProject({ id: 'p1', name: 'Seestadt D12', status: from, startedOn: '2023-04-01' }))
+    setProjectStatusInOrg.mockResolvedValue(makeProject({ id: 'p1', name: 'Seestadt D12', status: change.status }))
+
+    await setProjectStatus(session, 'p1', change, undefined, NOW)
+
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'project_status_changed',
+      distinctId: 'user_pl',
+      organizationId: 'org_1',
+      properties: { status, outcome },
+    })
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Seestadt')
+  })
+
+  it('sends nothing when the move lost the race', async () => {
+    setProjectStatusInOrg.mockResolvedValue(null)
+
+    await expect(setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)).rejects.toBeDefined()
+
+    expect(captureServer).not.toHaveBeenCalled()
   })
 
   it('closes a paused project too, and a project that was not realized says so', async () => {

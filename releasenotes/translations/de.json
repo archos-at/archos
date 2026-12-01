@@ -6300,6 +6300,10 @@
     "de": "Wenn Ihr eigener Assistent mit Piloti verbunden ist, erscheinen die Vorschläge von Piloti jetzt als Piloti-Karte in Claude, ChatGPT und VS Code – in den Farben und der Sprache Ihres Assistenten. Mit einem Klick übernehmen oder verwerfen Sie die Änderung dort, mit Ihren Berechtigungen. Die Schaltflächen auf der Karte stammen weiterhin vom eigenen Modell des Assistenten."
   },
   {
+    "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
+    "de": "Wenn {productName} das Gesetz über einen Link zu einem einzelnen Paragraphen in einem Gesetzblatt aufruft, liest und zitiert es diesen Paragraphen jetzt, statt zu melden, dass es das Gesetz gefunden, aber nicht lesen konnte. Ein Link zum Inhaltsverzeichnis eines Gesetzes wird nicht mehr so zitiert, als wären dessen Überschriften der Gesetzestext."
+  },
+  {
     "en": "Where a text does not show a structure well, Piloti draws its own diagram, such as for a branching procedure, for who hands what to whom, or for a construction schedule from the project documents. You can file the drawing in the project.",
     "de": "Wo sich ein Sachverhalt im Text schlecht darstellen lässt, zeichnet Piloti selbst ein Diagramm, etwa für ein verzweigtes Verfahren, für die Übergabe von Aufgaben zwischen Beteiligten oder für eine Bauzeitenübersicht aus den Projektdokumenten. Sie können die Zeichnung im Projekt ablegen."
   },

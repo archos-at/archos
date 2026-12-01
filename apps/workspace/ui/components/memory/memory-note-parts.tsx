@@ -120,7 +120,9 @@ export function MemoryNoteAction({
   onClick,
   disabled = false,
   destructive = false,
+  attr,
 }: {
+  attr?: string
   icon: LucideIcon
   label: string
   title: string
@@ -137,6 +139,7 @@ export function MemoryNoteAction({
       disabled={disabled}
       aria-label={label}
       title={title}
+      data-attr={attr}
     >
       <Icon className="size-3.5" aria-hidden />
     </Button>

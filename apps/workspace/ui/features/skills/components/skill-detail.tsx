@@ -121,6 +121,7 @@ export function SkillDetail({
                   checked={skill.enabled}
                   disabled={toggling}
                   onCheckedChange={(next) => onToggle(skill, next)}
+                  data-attr="skill-toggle"
                   aria-label={t('drawer.switchAria', { name: skill.name })}
                 />
                 {isOrg && (

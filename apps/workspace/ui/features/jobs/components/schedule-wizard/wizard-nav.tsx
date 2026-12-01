@@ -67,7 +67,7 @@ export function WizardNav({
             <Play className="size-4" aria-hidden />
             {editing ? t('builder.saveAndRun') : t('builder.createAndRun')}
           </Button>
-          <Button type="submit" disabled={!canSubmit || isSubmitting} aria-busy={isSubmitting}>
+          <Button type="submit" disabled={!canSubmit || isSubmitting} aria-busy={isSubmitting} data-attr="job-save">
             {/* Both labels stay mounted so the button width does not jump when
                 "Speichern" becomes "Wird gespeichert…". */}
             <span className="inline-grid justify-items-start">

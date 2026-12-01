@@ -76,6 +76,7 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
               disabled={push.busy}
               onCheckedChange={(next) => void (next ? push.enable() : push.disable())}
               aria-label={t('device.label')}
+              data-attr="push-device-toggle"
             />
           </Field>
         )}
@@ -206,6 +207,7 @@ function DeviceRow({
           size="icon"
           disabled={busy}
           onClick={onRemove}
+          data-attr="push-device-remove"
           aria-label={t('devices.removeLabel', { device: device.label })}
         >
           <X aria-hidden />

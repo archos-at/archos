@@ -448,6 +448,7 @@ export function ShareDialog({
                     className="gap-1.5"
                     disabled={saving}
                     onClick={() => setPending({ kind: 'escalate' })}
+                    data-attr="share-escalate"
                   >
                     <ShieldCheck className="size-3.5" aria-hidden />
                     {t('sharing.escalate')}
@@ -479,6 +480,7 @@ export function ShareDialog({
               className="text-destructive hover:bg-danger-subtle hover:text-destructive"
               disabled={saving}
               onClick={() => setPending({ kind: 'leave' })}
+              data-attr="share-leave"
             >
               {t('sharing.leave')}
             </Button>
