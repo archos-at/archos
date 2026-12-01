@@ -336,6 +336,10 @@
     "de": "Ein fehlgeschlagener Abruf taucht nicht mehr als Quelle in der Herleitung auf."
   },
   {
+    "en": "A fast second click on „Weiter“ in the project intake no longer saves past the review step it just showed.",
+    "de": "Ein schneller zweiter Klick auf „Weiter“ in der Projektaufnahme speichert nicht mehr über den gerade angezeigten Prüfschritt hinaus."
+  },
+  {
     "en": "A field over the list finds mail by sender or subject.",
     "de": "Mit einem Feld oberhalb der Liste finden Sie E-Mails nach Absender oder Betreff."
   },
@@ -1080,6 +1084,10 @@
     "de": "Bei einem Standort, an dem das Baurecht Hunderte technische Normen verbindlich macht, wird nun das betreffende Gesetz in der Antwort genannt, statt mitzuteilen, dass die Wissensdatenbank nicht gelesen werden kann."
   },
   {
+    "en": "A skill can now be personal, for the whole office or for one project, and each stands where it belongs: yours on your profile, the office's on the Organisation page, a project's under its settings. When two share a name, the project's is used, then yours, then the office's.",
+    "de": "Ein Skill kann jetzt persönlich, für das ganze Büro oder für ein einzelnes Projekt gelten. Sie finden ihn dort, wo er hingehört: Ihren im Profil, den des Büros auf der Seite „Organisation“ und den eines Projekts in dessen Einstellungen. Haben zwei Skills denselben Namen, wird zuerst der des Projekts verwendet, dann Ihr persönlicher und schließlich der des Büros."
+  },
+  {
     "en": "A skill your organization writes may now carry any name; if it shares a name with an offered skill, yours applies.",
     "de": "Ein Skill Ihrer Organisation darf jetzt jeden Namen tragen; heißt er wie ein angebotener Skill, gilt Ihre Fassung."
   },
@@ -1494,6 +1502,10 @@
   {
     "en": "An e-mail from outside the office that nobody filed within its 14 days can now be restored for 7 days under „Bearbeitet“, as every other expired or dismissed e-mail can. Its row in the E-Mail-Eingang says until when it stays („Bleibt bis 03.12. im E-Mail-Eingang“) instead of that it will be removed.",
     "de": "Eine E-Mail von außerhalb des Büros, die innerhalb von 14 Tagen niemand abgelegt hat, kann jetzt wie jede andere abgelaufene oder verworfene E-Mail unter „Bearbeitet“ für 7 Tage wiederhergestellt werden. In ihrer Zeile im E-Mail-Eingang wird angezeigt, bis wann sie dort bleibt („Bleibt bis 03.12. im E-Mail-Eingang“), statt dass dort steht, dass sie entfernt wird."
+  },
+  {
+    "en": "An e-mail someone else handled while you had it open now updates itself instead of offering a retry that could never succeed.",
+    "de": "Eine E-Mail, die jemand anderes bearbeitet, während Sie sie geöffnet haben, wird jetzt automatisch aktualisiert, statt einen erneuten Versuch anzubieten, der ohnehin nicht funktionieren kann."
   },
   {
     "en": "An empty Von Piloti filter explains what it would show: research reports and diagrams Piloti filed, not the documents you uploaded.",
@@ -2006,6 +2018,10 @@
   {
     "en": "Clicking a row in the task list now opens the run itself, with the same rounds, sources and references as in the conversation, and a link to that conversation.",
     "de": "Ein Klick auf eine Zeile der Aufträge-Liste öffnet jetzt den Lauf selbst, mit denselben Runden, Quellen und Fundstellen wie im Verlauf, und einem Link in diesen Verlauf."
+  },
+  {
+    "en": "Clicking a source number in an answer now opens the source at the cited passage; before, it only pinned the preview.",
+    "de": "Ein Klick auf eine Quellennummer in einer Antwort öffnet jetzt die Quelle an der zitierten Stelle; zuvor fixiert der Klick nur die Vorschau."
   },
   {
     "en": "Clicking into a text field marks it with its border alone instead of a thick frame, and the logo is a little larger and no longer jumps when you open a project.",
@@ -4196,6 +4212,10 @@
     "de": "Sehen Sie, was eine neue Fassung geändert hat: Filtern Sie nach Dokumenten, deren Angaben von der ersetzten Fassung abweichen, etwa eine neue Gebäudeklasse oder ein Geschoss mehr, und jeder Treffer nennt die Änderung mit altem und neuem Wert. Die Filterleiste sagt außerdem, wie viele Dokumente Piloti noch nicht gelesen hat, damit eine Zahl nie den Eindruck erweckt, ihnen fehle ein Wert."
   },
   {
+    "en": "Select several files as in Finder or Explorer: Shift-click selects a range, Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box that selects every file it touches.",
+    "de": "Wählen Sie mehrere Dateien wie im Finder oder Explorer aus: Mit Umschalt-Klick wählen Sie einen Bereich aus, mit Strg- oder Cmd-Klick fügen Sie eine Datei hinzu. Ziehen Sie über eine freie Fläche, um einen Rahmen aufzuziehen, der alle berührten Dateien auswählt."
+  },
+  {
     "en": "Select text in an answer and choose „Dazu fragen“ to ask about exactly that part, which appears above the message field until you send or remove it. A follow-up no longer has to describe or retype the sentence it means.",
     "de": "Wählen Sie Text in einer Antwort aus und klicken Sie auf „Dazu fragen“, um genau dazu eine Frage zu stellen. Der ausgewählte Text erscheint über dem Nachrichtenfeld, bis Sie ihn senden oder entfernen. Bei einer Nachfrage müssen Sie den gemeinten Satz nicht mehr beschreiben oder erneut eingeben."
   },
@@ -4710,6 +4730,10 @@
   {
     "en": "The built-in skills have English names: /submission-check, /fire-safety, /existing-building, /safety-in-use, /building-class, /thermal-protection, /plot-development and /inspection-report-writer. The old names, such as /einreichcheck, still work when typed and in scheduled tasks, and typing one still finds the skill in the menu.",
     "de": "Die integrierten Skills haben englische Namen: /submission-check, /fire-safety, /existing-building, /safety-in-use, /building-class, /thermal-protection, /plot-development und /inspection-report-writer. Die bisherigen Namen, etwa /einreichcheck, funktionieren weiterhin bei der Eingabe und in geplanten Aufgaben. Wenn Sie einen davon eingeben, wird der Skill weiterhin im Menü angezeigt."
+  },
+  {
+    "en": "The built-in skills now describe a way of working and read the rules of the site from the knowledge base, so they work the same in any country. The six topic skills, such as fire-safety and building-class, are now one method, requirement-check; a scheduled task that named one of them gets it.",
+    "de": "Die integrierten Skills beschreiben jetzt eine Arbeitsweise und lesen die Regeln der Website aus der Wissensdatenbank, sodass sie in jedem Land gleich funktionieren. Die sechs thematischen Skills, etwa Brandschutz und Gebäudeklasse, sind jetzt in der Methode requirement-check zusammengefasst. Ein geplanter Task, der einen davon angegeben hat, erhält jetzt diese Methode."
   },
   {
     "en": "The button that opens the chat history at the top of a chat is now labelled „Chats“ on every screen, on a phone too, instead of an icon alone.",

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  skillReachQuerySchema,
   createCategorySchema,
   createSkillSchema,
   curatedSkillActivationSchema,
@@ -10,7 +11,7 @@ import {
 } from '@/lib/skills/types'
 import type { AgentOperation } from '../operation'
 
-const skillParams = z.object({ skillId: z.string().describe('The org skill id, from skill-list.') })
+const skillParams = z.object({ skillId: z.string().describe('The skill id, from skill-list.') })
 const categoryParams = z.object({
   categoryId: z.string().describe('The org skill category id, from skill-category-list.'),
 })
@@ -19,13 +20,15 @@ export const skillsOperations = [
   {
     name: 'skill-list',
     domain: 'skills',
-    summary: 'List the skills of the toolbox',
+    summary: 'List the skills in reach',
     description:
-      'The organization’s skill toolbox: platform-curated skills and the organization’s own, each with its name, ' +
-      'description, category and whether it is enabled. Needs the skills feature on. Org skill ids from here feed ' +
-      'skill-update and skill-delete; names feed task-create.',
+      'Every skill you can see: the platform’s offers, the office’s, your own and, with `projectId`, the project’s. ' +
+      'Each row has its `scope` (`platform`, `organization`, `user`, `project`), whether it is enabled, whether you ' +
+      'may edit it (`canEdit`) and `shadowedBy` when a narrower skill of the same name wins (project, then yours, ' +
+      'then the office’s, then the platform’s). Ids feed skill-update and skill-delete; names feed task-create.',
     method: 'GET',
     path: '/api/skills',
+    query: skillReachQuerySchema,
     load: () => import('@/app/api/skills/route'),
   },
   {
@@ -35,7 +38,8 @@ export const skillsOperations = [
     description:
       'The office’s skills are its written procedures: search them before acting on office work. Ranks the enabled ' +
       'skills by your words (name, description, then body) and answers each hit’s name, description and up to ' +
-      'three matching body lines with their line numbers. Empty `query` lists them all. Read one with skill-get.',
+      'three matching body lines with their line numbers. Empty `query` lists them all. With `projectId`, the ' +
+      'project’s skills are searched too. Read one with skill-get.',
     method: 'GET',
     path: '/api/skills/search',
     query: skillSearchQuerySchema,
@@ -47,9 +51,11 @@ export const skillsOperations = [
     summary: 'Read one of the office’s procedures',
     description:
       'One enabled skill by name (from skill-search): its description and its full Markdown body, the steps to ' +
-      'follow. Load it before doing the work it describes.',
+      'follow. Pass the same `projectId` you searched with, so the project’s skill of that name wins. Load it ' +
+      'before doing the work it describes.',
     method: 'GET',
     path: '/api/skills/by-name/[name]',
+    query: skillReachQuerySchema,
     params: z.object({ name: z.string().describe('The skill name, from skill-search.') }),
     load: () => import('@/app/api/skills/by-name/[name]/route'),
   },
@@ -59,19 +65,23 @@ export const skillsOperations = [
     summary: 'List the skills a conversation turn may invoke',
     description:
       'The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue ' +
-      'behind the composer’s "/" menu and the one the agent is given at turn start.',
+      'behind the composer’s "/" menu and the one the agent is given at turn start. With `projectId`, the ' +
+      'project’s skills are in it too.',
     method: 'GET',
     path: '/api/skills/invocable',
+    query: skillReachQuerySchema,
     load: () => import('@/app/api/skills/invocable/route'),
   },
   {
     name: 'skill-create',
     domain: 'skills',
-    summary: 'Author an organization skill',
+    summary: 'Write a skill for yourself, the office or a project',
     description:
-      'Create a skill for the organization: lowercase hyphenated `name`, `description`, markdown `body`, and ' +
-      'optionally `metadata`, `enabled`, `categoryId` (skill-category-list) or `clonedFrom` (a platform skill ' +
-      'name). Needs org:skills:manage.',
+      'Create a skill: a way of working (steps, checks, questions, what to deliver), never a country’s rules, which ' +
+      'the agent reads from the knowledge records. `scope` is `user` (only you; needs nothing), `organization` ' +
+      '(the whole office; needs org:skills:manage, the default) or `project` with `projectId` (needs ' +
+      'project:skills:manage there). Lowercase hyphenated `name`, unique within its scope, `description`, markdown ' +
+      '`body`, and optionally `metadata`, `enabled` or `categoryId` (skill-category-list).',
     method: 'POST',
     path: '/api/skills',
     body: createSkillSchema,
@@ -80,11 +90,11 @@ export const skillsOperations = [
   {
     name: 'skill-update',
     domain: 'skills',
-    summary: 'Change an organization skill',
+    summary: 'Change a skill',
     description:
-      'Patch any of an org skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` ' +
-      'removes it from its category). Platform skills have no id here; a person switches those on or off. ' +
-      'Needs org:skills:manage.',
+      'Patch any of a skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` ' +
+      'removes it from its category). Platform skills have no id here; a person switches those on or off. Needs ' +
+      'what its scope needs: your own, org:skills:manage for the office’s, project:skills:manage for a project’s.',
     method: 'PATCH',
     path: '/api/skills/[skillId]',
     params: skillParams,
@@ -95,10 +105,10 @@ export const skillsOperations = [
   {
     name: 'skill-delete',
     domain: 'skills',
-    summary: 'Delete an organization skill',
+    summary: 'Delete a skill',
     description:
-      'Delete one of the organization’s own skills. Tasks that name it lose their attachment. Needs ' +
-      'org:skills:manage. To switch a skill off while keeping it, use skill-update with `enabled: false`.',
+      'Delete a skill you may change (see skill-update). Tasks keep the copy they took when they were made. To ' +
+      'switch a skill off while keeping it, use skill-update with `enabled: false`.',
     method: 'DELETE',
     path: '/api/skills/[skillId]',
     params: skillParams,

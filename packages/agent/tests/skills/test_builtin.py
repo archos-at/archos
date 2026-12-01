@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
 from agent.skills.builtin import BUILTIN_SKILLS_DIR
 from agent.skills.builtin import discover_builtin_skills
+from agent.skills.legacy_names import metadata_value
 from agent.skills.models import SkillValidationError
 
 
@@ -63,8 +65,8 @@ def test_builtin_frontmatter_declares_only_its_audience() -> None:
     spatial = by_name["ifc-spatial-reasoning"]
     assert "researcher" in spatial.metadata["grid-agents"]
 
-    for name in ("submission-check", "existing-building"):
-        assert by_name[name].metadata.get("grid-catalog") == "curated", name
+    for name in ("submission-check", "existing-building", "inspection-report-writer"):
+        assert metadata_value(by_name[name].metadata, "catalog") == "curated", name
     for name in (
         "forecast-analysis",
         "prediction-report-writer",
@@ -72,8 +74,8 @@ def test_builtin_frontmatter_declares_only_its_audience() -> None:
         "lightweight-calculation",
     ):
         assert by_name[name].metadata.get("grid-catalog") == "curated", name
-    for name in ("fire-safety", "building-class", "hygiene", "long-form-report-writer"):
-        assert "grid-catalog" not in by_name[name].metadata, name
+    for name in ("requirement-check", "long-form-report-writer"):
+        assert metadata_value(by_name[name].metadata, "catalog") is None, name
 
 
 def test_discovery_rejects_name_mismatch(tmp_path: Path) -> None:
@@ -102,7 +104,6 @@ def test_a_renamed_builtin_still_answers_to_the_name_it_had():
         assert current in shipped
         assert legacy not in shipped
         assert canonical_skill_name(legacy) == current
-    assert canonical_skill_name("hygiene") == "hygiene"
     assert canonical_skill_name("an-org-skill") == "an-org-skill"
 
 
@@ -114,4 +115,34 @@ def test_a_stored_house_skill_is_found_under_either_name():
         assert find_skill({legacy: "row"}, current) == "row"
         assert find_skill({legacy: "row"}, legacy) == "row"
         assert find_skill({current: "row"}, legacy) == "row"
-    assert find_skill({"answer-cards": "row"}, "hygiene") is None
+    assert find_skill({"answer-cards": "row"}, "requirement-check") is None
+
+
+COUNTRY_CONTENT = re.compile(
+    r"\bOIB\b|\bÖNORM\b|\bRIS\b|Bundesland|\bLand\b|Gebäudeklasse|\bGK\s?\d|Pkt\.\s?\d|Tabelle\s?\d|Wien|Vienn|Austria|Österreich"
+)
+
+
+def test_no_shipped_skill_holds_country_content() -> None:
+    for skill in discover_builtin_skills():
+        if metadata_value(skill.metadata, "agents") == "deep_researcher":
+            continue
+        found = COUNTRY_CONTENT.findall(f"{skill.description}\n{skill.body}")
+        assert not found, (
+            f"{skill.name} names a country's law ({sorted(set(found))}): belongs in the knowledge records (ADR-0203)"
+        )
+
+
+def test_the_retired_topic_skills_resolve_to_the_process_that_replaced_them() -> None:
+    from agent.skills.legacy_names import canonical_skill_name
+
+    for name in (
+        "fire-safety",
+        "brandschutz",
+        "building-class",
+        "thermal-protection",
+        "safety-in-use",
+        "hygiene",
+        "plot-development",
+    ):
+        assert canonical_skill_name(name) == "requirement-check", name

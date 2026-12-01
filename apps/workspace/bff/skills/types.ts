@@ -3,7 +3,7 @@ import {
   isSelectableCardType,
   parsePreferredCardTypes,
 } from '@/features/skills/lib/card-catalog'
-import type { SkillOrigin } from '@/lib/db/schema/jobs'
+import { SKILL_SCOPES, type SkillOrigin } from '@/lib/db/schema/jobs'
 import { PLATFORM_SKILL_DELIVERIES } from '@/lib/db/schema/platform-skills'
 import { readMetadata } from './legacy-names'
 
@@ -125,7 +125,22 @@ const metadataSchema = z
 
 export const categoryIdSchema = z.string().trim().guid('A skill category id must be a UUID.')
 
+export const skillScopeSchema = z
+  .enum(SKILL_SCOPES)
+  .describe('Who holds the skill: `user` (only you), `organization` (the whole office) or `project` (everyone in `projectId`).')
+
+const projectIdSchema = z.string().trim().guid('A project id must be a UUID.')
+
+export const skillReachQuerySchema = z.object({
+  projectId: projectIdSchema
+    .optional()
+    .describe('A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.'),
+})
+export type SkillReachQuery = z.infer<typeof skillReachQuerySchema>
+
 export const createSkillSchema = z.object({
+  scope: skillScopeSchema.default('organization'),
+  projectId: projectIdSchema.optional().describe('The project a `project` skill belongs to.'),
   name: skillNameSchema,
   description: descriptionSchema,
   body: bodySchema,
@@ -134,7 +149,7 @@ export const createSkillSchema = z.object({
   clonedFrom: z.string().trim().min(1).max(MAX_SKILL_NAME_LENGTH).optional(),
   categoryId: categoryIdSchema.optional(),
 })
-export type CreateSkillInput = z.infer<typeof createSkillSchema>
+export type CreateSkillInput = z.input<typeof createSkillSchema>
 
 export const patchSkillSchema = z.object({
   name: skillNameSchema.optional(),
@@ -220,6 +235,8 @@ export type PatchPlatformSkillInput = z.infer<typeof patchPlatformSkillSchema>
 
 export const resolveQuerySchema = z.object({
   organization_id: z.string().trim().min(1),
+  project_id: z.string().trim().guid().optional(),
+  user_id: z.string().trim().min(1).optional(),
   agent: z.string().trim().min(1).optional(),
 })
 
@@ -248,6 +265,7 @@ export const skillSearchQuerySchema = z.object({
     .max(SKILL_SEARCH_MAX)
     .default(10)
     .describe(`Most hits (default 10, most ${SKILL_SEARCH_MAX}).`),
+  projectId: skillReachQuerySchema.shape.projectId,
 })
 
 export type SkillSearchQuery = z.infer<typeof skillSearchQuerySchema>

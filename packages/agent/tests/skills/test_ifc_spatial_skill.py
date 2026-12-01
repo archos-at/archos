@@ -238,7 +238,8 @@ def test_the_skill_does_not_promise_a_section_or_an_elevation(text: str) -> None
 def test_the_light_incidence_angles_are_taught_as_law_not_as_geometry(text: str) -> None:
     assert "angle_deg" in text and "swivel_deg" in text
     assert "provision" in text
-    assert "45 and 30" in text
+    assert "45 and 30" not in text, "the angles are the binding provision's, read at run time (ADR-0203)"
+    assert "provision** that binds at the site" in text
     flowed = " ".join(text.replace("**", "").split())
     assert "enlarges the required light entry area" in flowed
     assert "it does not forbid the window" in flowed

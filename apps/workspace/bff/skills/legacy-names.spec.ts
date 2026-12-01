@@ -25,20 +25,26 @@ describe('builtin skill names written before the English names', () => {
       expect(shipped.has(legacy), `${legacy} must not ship beside its replacement`).toBe(false)
       expect(canonicalSkillName(legacy)).toBe(current)
     }
-    expect(canonicalSkillName('hygiene')).toBe('hygiene')
+    expect(canonicalSkillName('excalidraw-sketch')).toBe('excalidraw-sketch')
     expect(canonicalSkillName('an-org-skill')).toBe('an-org-skill')
+  })
+
+  it('sends every retired topic skill to the process that replaced it (ADR-0203)', () => {
+    for (const name of ['fire-safety', 'brandschutz', 'building-class', 'thermal-protection', 'safety-in-use', 'hygiene', 'plot-development']) {
+      expect(canonicalSkillName(name), name).toBe('requirement-check')
+    }
   })
 
   it('lists the old names of a skill for the slash menu', () => {
     expect(legacyNamesOf('submission-check')).toEqual(['einreichcheck'])
-    expect(legacyNamesOf('hygiene')).toEqual([])
+    expect(legacyNamesOf('excalidraw-sketch')).toEqual([])
   })
 
   it('names one skill by its current name and every old one, from either spelling', () => {
     const [legacy, current] = Object.entries(LEGACY_PLATFORM_SKILL_NAMES)[0]!
     expect(skillNameFamily(current)).toEqual([current, legacy])
     expect(skillNameFamily(legacy)).toEqual([current, legacy])
-    expect(skillNameFamily('hygiene')).toEqual(['hygiene'])
+    expect(skillNameFamily('excalidraw-sketch')).toEqual(['excalidraw-sketch'])
   })
 
   it('is the table the Python agent resolves with', () => {
@@ -67,7 +73,7 @@ describe('house skills stored under their old names', () => {
     ]
     expect(findSkillNamed(both, current)?.id).toBe('new')
     expect(findSkillNamed(both, legacy)?.id).toBe('old')
-    expect(findSkillNamed([{ name: legacy, id: 'old' }], 'hygiene')).toBeUndefined()
+    expect(findSkillNamed([{ name: legacy, id: 'old' }], 'excalidraw-sketch')).toBeUndefined()
   })
 })
 

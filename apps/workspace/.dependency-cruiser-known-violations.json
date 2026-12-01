@@ -258,23 +258,6 @@
   {
     "type": "dependency",
     "from": "ui/features/automation/components/automation-panel.tsx",
-    "to": "ui/features/skills/components/skills-panel.tsx",
-    "unresolvedTo": "@/features/skills/components/skills-panel",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/automation/components/automation-panel.tsx",
     "to": "ui/features/tasks/components/tasks-panel.tsx",
     "unresolvedTo": "@/features/tasks/components/tasks-panel",
     "dependencyTypes": [

@@ -63,7 +63,7 @@ is dropped. Images in pasted HTML (a copied web page) are left out.
   each image is uploaded on insert through `POST /api/feedback/images` (any
   member, `FEEDBACK_IMAGE_LIMIT`, 60 an hour) into the office's bucket, at
   `org/<org id>/product-feedback/<image id>.<ext>`, with a row in
-  `product_feedback_images` (migration `0274`). PNG, JPEG, GIF, WebP, AVIF or
+  `product_feedback_images` (migration `0275`). PNG, JPEG, GIF, WebP, AVIF or
   BMP, at most 10 MB, at most 10 images a message
   (`PRODUCT_FEEDBACK_IMAGES_MAX`). The editor refuses other types and sizes
   before uploading; the BFF decides the type by the bytes.

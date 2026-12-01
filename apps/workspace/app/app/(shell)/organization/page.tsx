@@ -2,8 +2,9 @@ import { chatEffortFromSettings } from '@/lib/reasoning-settings/catalog'
 import type { JSX } from 'react'
 import { Building2, FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, ShieldAlert, Users } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
-import { isOrgAdmin } from '@/lib/authz/organizations'
-import { isOfficeStandardsEnabled } from '@/lib/authz/feature-flags'
+import { canManageSkills, isOrgAdmin } from '@/lib/authz/organizations'
+import { isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { SkillsSection } from '@/features/skills/components/skills-section'
 import {
   getOrganizationOverview,
   getOrgSettings,
@@ -49,6 +50,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
               <CardDescription>{t('notAdmin.description')}</CardDescription>
             </CardHeader>
           </Card>
+          {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} />}
         </div>
       )
     }
@@ -216,6 +218,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             </CardContent>
           </Card>
         )}
+        {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} />}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

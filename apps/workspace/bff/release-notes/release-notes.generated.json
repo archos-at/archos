@@ -33,6 +33,14 @@
       "notes": [
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Select several files as in Finder or Explorer: Shift-click selects a range, Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box that selects every file it touches.",
+            "de": "Wählen Sie mehrere Dateien wie im Finder oder Explorer aus: Mit Umschalt-Klick wählen Sie einen Bereich aus, mit Strg- oder Cmd-Klick fügen Sie eine Datei hinzu. Ziehen Sie über eine freie Fläche, um einen Rahmen aufzuziehen, der alle berührten Dateien auswählt."
+          }
+        },
+        {
+          "section": "features",
           "area": "answers",
           "text": {
             "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
@@ -56,6 +64,14 @@
           }
         },
         {
+          "section": "features",
+          "area": "tasks",
+          "text": {
+            "en": "A skill can now be personal, for the whole office or for one project, and each stands where it belongs: yours on your profile, the office's on the Organisation page, a project's under its settings. When two share a name, the project's is used, then yours, then the office's.",
+            "de": "Ein Skill kann jetzt persönlich, für das ganze Büro oder für ein einzelnes Projekt gelten. Sie finden ihn dort, wo er hingehört: Ihren im Profil, den des Büros auf der Seite „Organisation“ und den eines Projekts in dessen Einstellungen. Haben zwei Skills denselben Namen, wird zuerst der des Projekts verwendet, dann Ihr persönlicher und schließlich der des Büros."
+          }
+        },
+        {
           "section": "improvements",
           "area": "bim",
           "text": {
@@ -69,6 +85,30 @@
           "text": {
             "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
             "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Clicking a source number in an answer now opens the source at the cited passage; before, it only pinned the preview.",
+            "de": "Ein Klick auf eine Quellennummer in einer Antwort öffnet jetzt die Quelle an der zitierten Stelle; zuvor fixiert der Klick nur die Vorschau."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A fast second click on „Weiter“ in the project intake no longer saves past the review step it just showed.",
+            "de": "Ein schneller zweiter Klick auf „Weiter“ in der Projektaufnahme speichert nicht mehr über den gerade angezeigten Prüfschritt hinaus."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "An e-mail someone else handled while you had it open now updates itself instead of offering a retry that could never succeed.",
+            "de": "Eine E-Mail, die jemand anderes bearbeitet, während Sie sie geöffnet haben, wird jetzt automatisch aktualisiert, statt einen erneuten Versuch anzubieten, der ohnehin nicht funktionieren kann."
           }
         },
         {
@@ -149,6 +189,14 @@
           "text": {
             "en": "Scheduled tasks keep running, now as a chat answer that files its result like any task.",
             "de": "Geplante Aufgaben laufen weiter, jetzt als Chat-Antwort, die ihr Ergebnis wie jede Aufgabe ablegt."
+          }
+        },
+        {
+          "section": "upgrade",
+          "area": "tasks",
+          "text": {
+            "en": "The built-in skills now describe a way of working and read the rules of the site from the knowledge base, so they work the same in any country. The six topic skills, such as fire-safety and building-class, are now one method, requirement-check; a scheduled task that named one of them gets it.",
+            "de": "Die integrierten Skills beschreiben jetzt eine Arbeitsweise und lesen die Regeln der Website aus der Wissensdatenbank, sodass sie in jedem Land gleich funktionieren. Die sechs thematischen Skills, etwa Brandschutz und Gebäudeklasse, sind jetzt in der Methode requirement-check zusammengefasst. Ein geplanter Task, der einen davon angegeben hat, erhält jetzt diese Methode."
           }
         }
       ]

@@ -2,6 +2,7 @@ export const PROJECT_SETTINGS_SECTION_KEYS = [
   'overview',
   'members',
   'memory',
+  'skills',
   'usage',
   'documents',
   'references',
@@ -12,6 +13,7 @@ export type ProjectSettingsSectionKey = (typeof PROJECT_SETTINGS_SECTION_KEYS)[n
 export interface ProjectSettingsVisibility {
   manageMembers: boolean
   manageBudget: boolean
+  showSkills?: boolean
 }
 
 export function visibleSettingsSections(
@@ -20,6 +22,7 @@ export function visibleSettingsSections(
   return PROJECT_SETTINGS_SECTION_KEYS.filter((key) => {
     if (key === 'members') return access.manageMembers
     if (key === 'usage') return access.manageBudget
+    if (key === 'skills') return access.showSkills === true
     return true
   })
 }
