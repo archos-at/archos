@@ -180,19 +180,21 @@ class MarkdownAnswerStream:
             if is_short(line) and closes_fence(line, self._fence):
                 self._state = "prose"
             return line
-        if is_short(line):
-            if is_sources_heading(line):
-                self._state = "sources"
-                self._sources.append(line)
-                return ""
-            if (fence := fence_opener(line)) is not None:
-                self._fence = fence[0]
-                if fence[1] == CARD_FENCE_INFO:
-                    self._state = "card"
-                    return card_placeholder(self._first_card + len(self.cards))
-                self._state = "code"
-                return line
-        return _prose(line)
+        if not is_short(line):
+            return _prose(line)
+        if is_sources_heading(line):
+            self._state = "sources"
+            self._sources.append(line)
+            return ""
+        fence = fence_opener(line)
+        if fence is None:
+            return _prose(line)
+        self._fence = fence[0]
+        if fence[1] == CARD_FENCE_INFO:
+            self._state = "card"
+            return card_placeholder(self._first_card + len(self.cards))
+        self._state = "code"
+        return line
 
     def _partial(self) -> str:
         if self._state in {"card", "sources"} or (not self._mid_line and is_short(self._buf)):
