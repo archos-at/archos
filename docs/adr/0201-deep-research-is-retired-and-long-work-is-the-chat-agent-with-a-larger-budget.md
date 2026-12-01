@@ -42,9 +42,12 @@ The rule is **stop writing, keep reads, drop no data**:
 - Nothing starts a deep research run any more: the commissioning route, the
   internal `research` op, the `task-run-commission` operation of the agent
   surface, the Clarify button on a finding and the update of a finished report
-  are gone, and so are the `file_research_report` job, the `deep-research`
-  feature flag, the `deep_research` and `deep_research_router` model groups, the
-  `agent-worker` tier and the `DEEP_CHECKPOINT_DB` wiring.
+  are gone, and so are the `file_research_report` job, the `deep_research` and
+  `deep_research_router` model groups, the `agent-worker` tier and the
+  `DEEP_CHECKPOINT_DB` wiring.
+- The `deep-research` feature flag stays until this change is deployed: it still
+  gates the list of past research runs and their envelope. Its removal, in code
+  and in WorkOS, is a change of its own after the deploy.
 - Every stored value still reads: a message's `deepResearchJobId` /
   `deep_research_job_id` and `run_ledger`, `task_runs` rows of kind
   `deep-research`, `documents.authored_by = 'deep_research'` (the producer alias

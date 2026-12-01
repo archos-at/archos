@@ -1,5 +1,10 @@
 import { apiRoute, parseQuery } from '@/lib/api/handler'
-import { requireSkillsEnabled, requireTaskAutomationEnabled } from '@/lib/authz/feature-flags'
+import {
+  FEATURE_FLAGS,
+  requireFeature,
+  requireSkillsEnabled,
+  requireTaskAutomationEnabled,
+} from '@/lib/authz/feature-flags'
 import { listTaskRunViews } from '@/lib/tasks/service'
 import { taskRunListQuerySchema } from '@/lib/tasks/task-wire'
 
@@ -9,9 +14,11 @@ export const GET = apiRoute<Params>(
   async ({ session, params, request }) => {
     const query = parseQuery(request, taskRunListQuerySchema)
     const gated =
-      query.taskId || query.kind === 'deep-research'
-        ? requireSkillsEnabled(session)
-        : (requireSkillsEnabled(session) ?? requireTaskAutomationEnabled(session))
+      query.kind === 'deep-research'
+        ? requireFeature(session, FEATURE_FLAGS.deepResearch)
+        : query.taskId
+          ? requireSkillsEnabled(session)
+          : (requireSkillsEnabled(session) ?? requireTaskAutomationEnabled(session))
     if (gated) return gated
     return listTaskRunViews(session, params.id, query)
   },
