@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
-import { appPullPolicy, backendImage } from "../config/images";
+import { appPullPolicy, backendImage, frontendImage } from "../config/images";
 import { commonLabels } from "../platform/namespaces";
 import { onNodeGroup } from "../platform/scheduling";
 import { hardenedContainerSecurityContext, hardenedJobSecurityContext } from "../platform/security";
@@ -202,7 +202,8 @@ export function installBackfills(
         template: {
           metadata: {
             labels: commonLabels(BACKFILL_POD),
-            annotations: { "deploy/image-tag": cfg.images.tag, "deploy/backfills": digest },
+            // Runs again when the app that writes the rows moves, not on every commit (digest pins).
+            annotations: { "deploy/app-images": `${backendImage(cfg)} ${frontendImage(cfg)}`, "deploy/backfills": digest },
           },
           spec: {
             enableServiceLinks: false, // see platform/security.ts — service-link env collisions

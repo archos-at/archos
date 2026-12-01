@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, forProject } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
 import { BACKEND_BACKFILL_ENV, BACKFILL_SESSION, QDRANT_SEQUENCE, loadBackfills } from "./src/app/backfills";
+import { migrationsDigest } from "./src/app/migrations-job";
 import { QDRANT_CALLERS } from "./src/platform/network-policies";
 import { BACKFILL_POD } from "./src/constants";
 
@@ -13,6 +14,7 @@ const SERVICE = "kubernetes:core/v1:Service";
 const CONFIGMAP = "kubernetes:core/v1:ConfigMap";
 const BEFORE = "app-backfill-before";
 const AFTER = "app-backfill-after";
+const MIGRATE = `app-migrate-${migrationsDigest()}`;
 
 type Env = { name: string; value?: string; valueFrom?: unknown };
 type Container = { name: string; image: string; command: string[]; env?: Env[] };
@@ -64,7 +66,7 @@ describe("the backfill Jobs around the rollout", () => {
   }, 120_000);
 
   it("runs the before-readers backfills after the migrations and before every workload that reads stored data", () => {
-    expect(graph.waitsOn(JOB, BEFORE, JOB, "app-migrate")).toBe(true);
+    expect(graph.waitsOn(JOB, BEFORE, JOB, MIGRATE)).toBe(true);
     expect(graph.waitsOn(JOB, BEFORE, SERVICE, "qdrant")).toBe(true);
     const readers = workloads().filter(readsStoredData);
     expect(readers.length).toBeGreaterThan(5);
@@ -79,7 +81,7 @@ describe("the backfill Jobs around the rollout", () => {
     for (const r of app) {
       expect(graph.waitsOn(JOB, AFTER, r.type, r.name), `${AFTER} waits for ${r.name}`).toBe(true);
     }
-    expect(graph.waitsOn(JOB, AFTER, JOB, "app-migrate")).toBe(true);
+    expect(graph.waitsOn(JOB, AFTER, JOB, MIGRATE)).toBe(true);
   });
 
   it("gives each registered backfill one container in its phase's Job, in name order", () => {
@@ -92,7 +94,7 @@ describe("the backfill Jobs around the rollout", () => {
   it("runs app-database SQL as the database owner the migrate Job uses, never the runtime role", () => {
     const sql = loadBackfills().filter((b) => b.kind === "sql" && b.database === "app");
     expect(sql.length).toBeGreaterThan(0);
-    const migrateEnv = podOf(job("app-migrate")).containers[0].env ?? [];
+    const migrateEnv = podOf(job(MIGRATE)).containers[0].env ?? [];
     for (const b of sql) {
       const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
       const urls = (container.env ?? []).filter((e) => /DATABASE_URL$/.test(e.name));
@@ -143,7 +145,7 @@ describe("the backfill Jobs around the rollout", () => {
     }
   });
 
-  it("fails the deploy on a failed backfill and runs again on every image", () => {
+  it("fails the deploy on a failed backfill and runs again whenever the backend or frontend image moves", () => {
     for (const name of [BEFORE, AFTER]) {
       const inputs = job(name).inputs as {
         metadata: { annotations?: Record<string, string> };
@@ -152,7 +154,8 @@ describe("the backfill Jobs around the rollout", () => {
       expect(inputs.metadata.annotations?.["pulumi.com/skipAwait"]).toBeUndefined();
       expect(inputs.spec.backoffLimit).toBeLessThanOrEqual(1);
       expect(podOf(job(name)).restartPolicy).toBe("Never");
-      expect(inputs.spec.template.metadata.annotations["deploy/image-tag"]).toBeTruthy();
+      const images = inputs.spec.template.metadata.annotations["deploy/app-images"];
+      expect(images).toMatch(/-backend[:@].* .*-frontend[:@]/);
     }
   });
 

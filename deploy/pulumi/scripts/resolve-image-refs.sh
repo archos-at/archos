@@ -3,7 +3,9 @@
 #
 # Usage: resolve-image-refs.sh   (run inside the checkout, stack selected)
 # Prints BACKEND_IMAGE_REF=, FRONTEND_IMAGE_REF=, WEB_IMAGE_REF=, CMS_IMAGE_REF=, CODE_RUNNER_IMAGE_REF= and BROWSER_RENDERER_IMAGE_REF=
-# lines on stdout, for $GITHUB_ENV. Everything else, including one
+# lines on stdout, for $GITHUB_ENV. With PIN_DIGESTS=1 each ref is the image's
+# digest (<repository>@sha256:…), each service adds <SERVICE>_IMAGE_COMMIT=, the
+# commit its image was built at, and a last IMAGE_COMMITS= line holds them as JSON. Everything else, including one
 # `<service>: <deployed ref> -> <resolved ref>` line per service, goes to stderr.
 #
 # Environment:
@@ -109,6 +111,15 @@ deployed_ref() {
   jq -r --arg s "$1" '.deployedImages[$s] // empty' <<<"$deployed_json"
 }
 
+# The commit the deployed image was built at: `deployedCommits` once the stack
+# pins digests (pin-digests.sh), else the commit in its sha-<40 hex> tag.
+deployed_commit() {
+  local commit
+  commit="$(jq -r --arg s "$1" '.deployedCommits[$s] // empty' <<<"$deployed_json")"
+  [ -n "$commit" ] || commit="$(commit_of "$2")"
+  printf '%s' "$commit"
+}
+
 # Newest sha-<commit> tag GHCR has for the service on develop's first-parent
 # history, at or before DEPLOY_SHA.
 newest_published_tag() {
@@ -179,7 +190,7 @@ resolve_ref() {
 # an operator asked for exactly that.
 guard() {
   local service="$1" deployed="$2" new="$3" old_commit new_commit
-  old_commit="$(commit_of "$deployed")"
+  old_commit="$(deployed_commit "$service" "$deployed")"
   new_commit="$(commit_of "$new")"
   if [ -z "$old_commit" ] || [ -z "$new_commit" ]; then
     log "::warning::${service}: deployed ref '${deployed:-none}' or resolved ref '${new}' is not a sha-<40 hex> tag; cannot check it is not a downgrade."
@@ -198,15 +209,51 @@ guard() {
   return 1
 }
 
+# CI builds an image only when its inputs change, and `publish` retags it
+# sha-<commit> for every commit (ci.yml), so the tag moves while the digest
+# stays. Pinning the digest leaves an unchanged service's ref, and so its pods,
+# as they are. An unchanged digest keeps the deployed commit, which keys the
+# backend's PostHog release.
+# Prints "<ref> <commit>".
+pin_digest() {
+  local service="$1" deployed="$2" new="$3" commit found pinned rc=0
+  commit="$(commit_of "$new")"
+  if [ -z "$commit" ]; then
+    [ "$new" != "$deployed" ] || commit="$(deployed_commit "$service" "$deployed")"
+    printf '%s %s' "$new" "$commit"
+    return 0
+  fi
+  found="$(WITH_DIGEST=1 REPOSITORY="$(repository_of "$service")" "$find_published_tag" "$owner" "$service" "sha-${commit}")" || rc=$?
+  [ "$rc" -eq 0 ] || { log "::error::${service}: could not read the digest of ${new}."; return 1; }
+  pinned="${new%:*}@${found#* }"
+  if [ "$pinned" = "$deployed" ]; then
+    local kept
+    kept="$(deployed_commit "$service" "$deployed")"
+    [ -z "$kept" ] || commit="$kept"
+    log "${service}: unchanged at ${pinned}"
+  fi
+  printf '%s %s' "$pinned" "$commit"
+}
+
 failed=0
 out=""
+commits='{}'
 for service in backend frontend web cms code-runner browser-renderer; do
+  var="$(printf '%s' "$service" | tr '[:lower:]-' '[:upper:]_')"
   deployed="$(deployed_ref "$service")"
   new="$(resolve_ref "$service" "$deployed")" || { failed=1; continue; }
   log "${service}: ${deployed:-unknown} -> ${new:-none}"
   [ -z "$new" ] || guard "$service" "$deployed" "$new" || failed=1
-  out+="$(printf '%s' "$service" | tr '[:lower:]-' '[:upper:]_')_IMAGE_REF=${new}"$'\n'
+  if [ -n "${PIN_DIGESTS:-}" ] && [ -n "$new" ]; then
+    pinned="$(pin_digest "$service" "$deployed" "$new")" || { failed=1; continue; }
+    new="${pinned% *}"
+    commit="${pinned##* }"
+    out+="${var}_IMAGE_COMMIT=${commit}"$'\n'
+    [ -z "$commit" ] || commits="$(jq -c --arg s "$service" --arg c "$commit" '. + {($s): $c}' <<<"$commits")"
+  fi
+  out+="${var}_IMAGE_REF=${new}"$'\n'
 done
 
 [ "$failed" -eq 0 ] || exit 1
+[ -z "${PIN_DIGESTS:-}" ] || out+="IMAGE_COMMITS=${commits}"$'\n'
 printf '%s' "$out"
