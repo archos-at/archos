@@ -98,6 +98,15 @@ KEY_ACTION_LOOK = "status.action.look"
 KEY_ACTION_WORKSPACE_CALL = "status.action.workspaceCall"
 
 
+KEY_ACTION_TODOS = "status.action.todos"
+
+
+KEY_ACTION_DEEP_RESEARCH = "status.action.deepResearch"
+
+
+KEY_ACTION_RESULTS_READ = "status.action.resultsRead"
+
+
 KEY_CITATIONS = "status.citations"
 
 
@@ -145,6 +154,9 @@ ALL_STATUS_KEYS: tuple[str, ...] = (
     "status.action.annotationsReply",
     "status.action.look",
     "status.action.workspaceCall",
+    "status.action.todos",
+    "status.action.deepResearch",
+    "status.action.resultsRead",
     "status.citations",
     "status.repair",
     "status.escalation",

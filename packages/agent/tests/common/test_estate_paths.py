@@ -12,7 +12,7 @@ from agent.common.estate_paths import is_draft_path
 from agent.common.estate_paths import leaf_for
 from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
-from agent.common.estate_paths import reaches_drafts_only
+from agent.common.estate_paths import reaches_agent_files_only
 
 
 class TestTheLeaf:
@@ -95,11 +95,13 @@ class TestMounts:
         assert call_mount("ls", {"path": "/"}) == "estate"
         assert call_mount("write_file", {"file_path": "/project/x.md"}) == "drafts"
         assert call_mount("knowledge_search", {"query": "x"}) is None
+        assert call_mount("read_file", {"file_path": "/large_tool_results/call_1"}) == "results"
 
-    def test_only_a_drafts_call_stays_in_the_drafts(self) -> None:
-        assert reaches_drafts_only("ls", {"path": "/drafts/"})
-        assert not reaches_drafts_only("ls", {"path": "/project/"})
-        assert not reaches_drafts_only("read_file", None)
+    def test_only_a_call_into_the_agents_own_files_stays_there(self) -> None:
+        assert reaches_agent_files_only("ls", {"path": "/drafts/"})
+        assert reaches_agent_files_only("read_file", {"file_path": "/large_tool_results/call_1"})
+        assert not reaches_agent_files_only("ls", {"path": "/project/"})
+        assert not reaches_agent_files_only("read_file", None)
 
 
 class TestTheRowsPlace:

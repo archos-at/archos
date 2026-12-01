@@ -23,6 +23,8 @@ from agent.common.wire_v2 import SourcesStep
 from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
+from agent.common.wire_v2 import TodoItem
+from agent.common.wire_v2 import TodoStep
 from agent.common.wire_v2 import ToolStep
 from agent.common.wire_v2 import TraceLane
 from agent.common.wire_v2 import TraceLaneSource
@@ -179,6 +181,45 @@ async def test_every_tool_call_is_a_started_and_a_finished_step_with_its_basenam
         finished = next(b for b in bodies if isinstance(b, StepFinishedBody) and b.step.id == started.step.id)
         assert isinstance(finished.step, ToolStep)
     assert all("passage" not in body.model_dump_json() and "secret" not in body.model_dump_json() for body in bodies)
+
+
+@tool(description="Write the plan.")
+async def write_todos(todos: list[dict]) -> str:
+    return "Updated todo list"
+
+
+@tool(description="Read a file.")
+async def read_file(file_path: str) -> str:
+    return "the offloaded result"
+
+
+async def test_the_plan_is_one_todos_step_the_next_write_replaces() -> None:
+    builder = StateGraph(MessagesState)
+    builder.add_node("tools", ToolNode([write_todos, read_file]))
+    builder.add_edge(START, "tools")
+    builder.add_edge("tools", END)
+    plan = [{"content": "  OIB 2   lesen ", "status": "completed"}, {"content": "Wien prüfen", "status": "wip"}, {}]
+    calls = [
+        {"name": "write_todos", "args": {"todos": plan}, "id": "c1"},
+        {"name": "read_file", "args": {"file_path": "/large_tool_results/c0"}, "id": "c2"},
+    ]
+
+    bodies = [
+        chunk
+        async for _mode, chunk in builder.compile().astream(
+            {"messages": [AIMessage(content="", tool_calls=calls)]},
+            config={"callbacks": [action_rows.ToolStepCallback()]},
+            stream_mode=["custom"],
+        )
+    ]
+
+    (todos,) = [body.step for body in bodies if body.step.kind == "todos"]
+    assert todos == TodoStep(
+        id="todos",
+        todos=[TodoItem(content="OIB 2 lesen", status="completed"), TodoItem(content="Wien prüfen", status="pending")],
+    )
+    reads = {body.step.mount for body in bodies if body.step.kind == "tool" and body.step.tool == "read_file"}
+    assert reads == {"results"}
 
 
 async def test_a_step_emitted_inside_deep_research_carries_its_scope() -> None:
