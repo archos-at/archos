@@ -43,6 +43,7 @@ export const skills = {
       user: 'Personal',
       organization: 'Office',
       project: 'Project',
+      platform: 'From {productName}',
       shadowedBy: 'Not in use: the {holder} skill of this name wins',
     },
     scope: {

@@ -157,7 +157,7 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
           <p className="text-muted-foreground line-clamp-1 text-sm">{skill.description}</p>
           {(note || showHolder) && (
             <p className="text-muted-foreground mt-0.5 text-xs" data-testid="skill-note">
-              {[showHolder ? t(`toolbox.holder.${skill.scope as SkillScope}`) : null, note]
+              {[showHolder ? t(`toolbox.holder.${skill.scope}`) : null, note]
                 .filter(Boolean)
                 .join(' · ')}
             </p>

@@ -45,6 +45,7 @@ export const skills: typeof en.skills = {
       user: 'Persönlich',
       organization: 'Büro',
       project: 'Projekt',
+      platform: 'Von {productName}',
       shadowedBy: 'Nicht in Verwendung: der Skill gleichen Namens ({holder}) gilt',
     },
     scope: {
