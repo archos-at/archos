@@ -84,6 +84,7 @@ const EXPECTED = [
   ['app/canary/page.tsx', 'next(no-img-element)'],
   ['app/canary/page.tsx', 'grid(field-focus-inside)'],
   ['app/canary/page.tsx', 'grid(touch-target)'],
+  ['app/canary/page.tsx', 'grid(click-label)'],
   ['bff/canary.ts', 'grid(require-tenant-cache-key)'],
   ['bff/canary.ts', 'grid(no-restricted-syntax)'],
   ['app/api/canary/route.ts', 'eslint(no-restricted-imports)'],
