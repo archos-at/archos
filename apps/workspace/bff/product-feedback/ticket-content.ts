@@ -13,9 +13,18 @@ export function supportTicketText(
   kind: ProductFeedbackKind,
   reportId: string,
   pagePath: string | null,
-  maskedText: string
+  maskedText: string,
+  screenshots: { count: number; appOrigin: string | null } = { count: 0, appOrigin: null }
 ): string {
-  return `[${kind}] #${reportId}${pagePath ? ` ${pagePath}` : ''}\n${maskedText}`
+  const text = `[${kind}] #${reportId}${pagePath ? ` ${pagePath}` : ''}\n${maskedText}`
+  return screenshots.count > 0 ? `${text}\n\n${screenshotLine(reportId, screenshots.count, screenshots.appOrigin)}` : text
+}
+
+function screenshotLine(reportId: string, count: number, appOrigin: string | null): string {
+  const where = appOrigin
+    ? `${appOrigin}/app/platform/feedback?report=${encodeURIComponent(reportId)}`
+    : 'Platform → Feedback'
+  return `📎 ${count} screenshot${count === 1 ? '' : 's'} (kept out of PostHog): ${where}`
 }
 
 export function ticketTagsFor(

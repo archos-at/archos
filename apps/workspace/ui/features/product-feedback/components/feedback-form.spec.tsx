@@ -5,6 +5,13 @@ import type { SubmitProductFeedbackRequest, SubmitProductFeedbackResult } from '
 import { capturePosthog, getPosthogSupportContext } from '@/lib/analytics/posthog'
 import { FeedbackForm } from './feedback-form'
 
+vi.mock('../lib/screenshot-files', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/screenshot-files')>()),
+  prepareScreenshot: vi.fn(async (file: File) =>
+    file.name === 'broken.png' ? null : new File([file], 'screenshot.webp', { type: 'image/webp' })
+  ),
+}))
+
 vi.mock('@/lib/analytics/posthog', () => ({
   capturePosthog: vi.fn(),
   getPosthogSupportContext: vi.fn(() => ({ sessionId: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })),
@@ -12,7 +19,7 @@ vi.mock('@/lib/analytics/posthog', () => ({
 
 const ok: SubmitProductFeedbackResult = {
   ok: true,
-  report: { id: 'r1', kind: 'bug', createdAt: '2026-09-29T08:00:00Z' },
+  report: { id: 'r1', kind: 'bug', createdAt: '2026-09-29T08:00:00Z', screenshots: 0 },
 }
 
 function setup(result: SubmitProductFeedbackResult = ok) {
@@ -27,7 +34,52 @@ function setup(result: SubmitProductFeedbackResult = ok) {
 const message = () => screen.getByTestId('feedback-message')
 const send = () => screen.getByTestId('feedback-send')
 
+const png = (name = 'shot.png') => new File(['png'], name, { type: 'image/png' })
+
 describe('FeedbackForm', () => {
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}-${Math.random()}`)
+    URL.revokeObjectURL = vi.fn()
+  })
+
+  test('sends the screenshots picked, re-encoded, and lets one be removed first', async () => {
+    const { submit, user } = setup()
+
+    await user.upload(screen.getByTestId('feedback-screenshot-input'), [png('a.png'), png('b.png')])
+    expect(await screen.findAllByRole('img', { name: /Screenshot \d/ })).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Remove screenshot 1' }))
+    await user.type(message(), 'The upload stops at 99 percent.')
+    await user.click(send())
+
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
+    const sent = submit.mock.calls[0]![0].screenshots ?? []
+    expect(sent.map((file) => file.type)).toEqual(['image/webp'])
+  })
+
+  test('takes a screenshot pasted into the form', async () => {
+    const { submit, user } = setup()
+
+    await user.click(message())
+    await user.paste({ files: [png()] } as unknown as DataTransfer)
+    expect(await screen.findByRole('img', { name: 'Screenshot 1' })).toBeInTheDocument()
+    await user.type(message(), 'The upload stops at 99 percent.')
+    await user.click(send())
+
+    await waitFor(() => expect(submit.mock.calls[0]![0].screenshots).toHaveLength(1))
+  })
+
+  test('says so when an image cannot be read, and stops at three', async () => {
+    const { user } = setup()
+
+    await user.upload(screen.getByTestId('feedback-screenshot-input'), [png('broken.png')])
+    expect(await screen.findByRole('status')).toHaveTextContent('could not be read')
+
+    await user.upload(screen.getByTestId('feedback-screenshot-input'), [png('1.png'), png('2.png'), png('3.png'), png('4.png')])
+    expect(await screen.findAllByRole('img', { name: /Screenshot \d/ })).toHaveLength(3)
+    expect(screen.getByRole('status')).toHaveTextContent('At most 3')
+    expect(screen.getByTestId('feedback-screenshot-add')).toBeDisabled()
+  })
+
   test('sends the kind, the trimmed message, the contact choice and the captured page', async () => {
     const { submit, user } = setup()
 
@@ -123,7 +175,7 @@ describe('FeedbackForm', () => {
     test('sends the product event with the kind and never the words', async () => {
       const { user } = setup({
         ok: true,
-        report: { id: 'r7', kind: 'idea', createdAt: '2026-09-29T08:00:00Z' },
+        report: { id: 'r7', kind: 'idea', createdAt: '2026-09-29T08:00:00Z', screenshots: 0 },
       })
 
       await user.click(screen.getByRole('radio', { name: /Idea/ }))

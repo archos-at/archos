@@ -17,6 +17,7 @@ import {
   type OwnProductFeedbackThread,
 } from '@/lib/product-feedback/types'
 import { cn } from '@/lib/utils'
+import { FeedbackScreenshots } from '../feedback-atoms'
 import { FIT_VIEWPORT } from '../feedback-form'
 
 class ReplyNotSent extends Error {
@@ -83,8 +84,8 @@ export function ThreadMessages({
             const previous = messages[index - 1]
             const sameSpeaker = previous?.author === message.author && previous.authorName === message.authorName
             return (
+              <React.Fragment key={message.id}>
               <UserMessage
-                key={message.id}
                 content={message.content}
                 timestamp={message.createdAt}
                 grouped={sameSpeaker}
@@ -100,6 +101,11 @@ export function ThreadMessages({
                       }
                 }
               />
+              <FeedbackScreenshots
+                urls={message.screenshotUrls ?? []}
+                className={message.author === 'team' ? 'justify-start' : 'justify-end'}
+              />
+              </React.Fragment>
             )
           })}
           {!thread.live && <ThreadNote>{t('threads.notLive')}</ThreadNote>}

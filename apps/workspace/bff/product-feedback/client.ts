@@ -18,11 +18,22 @@ export interface SubmitProductFeedbackRequest {
   allowContact: boolean
   context: ProductFeedbackContext
   posthog: { sessionId: string | null }
+  screenshots?: File[]
 }
 
 export type SubmitProductFeedbackResult =
   | { ok: true; report: SubmittedProductFeedbackView }
   | { ok: false; reason: 'rate-limited' | 'failed' }
+
+function submitBody({ screenshots = [], ...report }: SubmitProductFeedbackRequest): RequestInit {
+  if (screenshots.length === 0) {
+    return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) }
+  }
+  const form = new FormData()
+  form.set('payload', JSON.stringify(report))
+  for (const screenshot of screenshots) form.append('screenshot', screenshot)
+  return { body: form }
+}
 
 export async function submitProductFeedback(
   request: SubmitProductFeedbackRequest
@@ -31,8 +42,7 @@ export async function submitProductFeedback(
     const response = await fetch('/api/feedback/reports', {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      ...submitBody(request),
     })
     if (response.status === 429) return { ok: false, reason: 'rate-limited' }
     if (!response.ok) return { ok: false, reason: 'failed' }

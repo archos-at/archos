@@ -29,6 +29,14 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'GET /api/feedback/reports/[reportId]/screenshots/[index]': {
+    category: 'other',
+    reason: 'the image bytes an <img> in „Mein Feedback“ loads; feedback-thread-get names each screenshot by its URL, and an agent reads no pixels through the API',
+  },
+  'GET /api/platform/feedback/[reportId]/screenshots/[index]': {
+    category: 'other',
+    reason: 'the image bytes an <img> on Platform → Feedback loads; the platform report view names each screenshot by its URL, and an agent reads no pixels through the API',
+  },
   'POST /api/proposals/apply-many': {
     category: 'other',
     reason: '„Alle übernehmen“ on one answer’s cards: it walks the proposals the person picked through applyProposal and adds no capability; an agent applies each with proposal-apply, which the person decides',

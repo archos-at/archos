@@ -32,9 +32,14 @@ vi.mock('@/lib/posthog-support/client', () => ({
   memberByEmail: (members: Array<{ email: string }>, email: string) =>
     members.find((member) => member.email.toLowerCase() === email.toLowerCase()) ?? null,
 }))
+vi.mock('./screenshots', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./screenshots')>()),
+  storeScreenshots: vi.fn(),
+}))
 vi.mock('./repository', () => ({
   PRODUCT_FEEDBACK_LIST_LIMIT: 2,
   insertProductFeedback: vi.fn(),
+  setProductFeedbackScreenshots: vi.fn(),
   setProductFeedbackTicket: vi.fn(),
   listProductFeedback: vi.fn(),
   getProductFeedback: vi.fn(),
@@ -76,6 +81,7 @@ import {
 import { maskChatText } from '@/lib/upload-screening/service'
 import { announceProductFeedback } from './announce'
 import * as repository from './repository'
+import { readScreenshotUploads, storeScreenshots } from './screenshots'
 import {
   claimProductFeedbackTicket,
   decodeCursor,
@@ -130,6 +136,7 @@ function stored(overrides: Partial<ProductFeedback> = {}): ProductFeedback & { o
     pagePath: '/app/projects',
     context: { viewport: '1440x900' },
     allowContact: true,
+    screenshots: [],
     posthogTicketId: null,
     posthogWidgetSessionId: null,
     reporterSeenAt: null,
@@ -205,7 +212,7 @@ describe('submitProductFeedback', () => {
     const view = await submitProductFeedback(session, input)
 
     expect(announceProductFeedback).toHaveBeenCalledWith(stored(), 'Büro Nord')
-    expect(view).toEqual({ id: REPORT_ID, kind: 'bug', createdAt: at.toISOString() })
+    expect(view).toEqual({ id: REPORT_ID, kind: 'bug', createdAt: at.toISOString(), screenshots: 0 })
   })
 
   it('opens a tagged ticket in a conversations session of its own, and remembers both', async () => {
@@ -220,6 +227,54 @@ describe('submitProductFeedback', () => {
       tags: ['piloti-feedback', 'kind:bug', 'origin:app.piloti.at'],
     })
     expect(repository.setProductFeedbackTicket).toHaveBeenCalledWith(REPORT_ID, 'ticket-1', opened?.widgetSessionId)
+  })
+
+  describe('with screenshots', () => {
+    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])
+    const shot = {
+      bucket: 'grid-org-tenant',
+      key: `org/org_tenant/product-feedback/${REPORT_ID}/1.png`,
+      contentType: 'image/png' as const,
+      bytes: PNG.byteLength,
+    }
+
+    it('reads an image by its bytes, not by what the browser called it', async () => {
+      const disguised = new File([PNG], 'x.txt', { type: 'text/plain' })
+      await expect(readScreenshotUploads([disguised])).resolves.toEqual([{ bytes: PNG, contentType: 'image/png' }])
+
+      const script = new File(['<svg onload="alert(1)"/>'], 'x.png', { type: 'image/png' })
+      await expect(readScreenshotUploads([script])).rejects.toThrow('PNG, JPEG or WebP')
+    })
+
+    it('refuses a fourth screenshot', async () => {
+      const files = Array.from({ length: 4 }, () => new File([PNG], 'x.png', { type: 'image/png' }))
+      await expect(readScreenshotUploads(files)).rejects.toThrow('At most 3')
+    })
+
+    it('stores them in the reporting office, keeps them on the report and names them in the ticket without sending them', async () => {
+      vi.mocked(storeScreenshots).mockResolvedValue([shot])
+
+      const view = await submitProductFeedback(session, input, [{ bytes: PNG, contentType: 'image/png' }])
+
+      expect(storeScreenshots).toHaveBeenCalledWith('org_tenant', REPORT_ID, [{ bytes: PNG, contentType: 'image/png' }])
+      expect(repository.setProductFeedbackScreenshots).toHaveBeenCalledWith(REPORT_ID, [shot])
+      expect(view.screenshots).toBe(1)
+      const opened = vi.mocked(openFeedbackTicket).mock.calls[0]?.[1]
+      expect(opened?.message).toBe(
+        `${supportTicketText('bug', REPORT_ID, '/app/projects', input.message)}\n\n` +
+          `📎 1 screenshot (kept out of PostHog): https://app.piloti.at/app/platform/feedback?report=${REPORT_ID}`
+      )
+    })
+
+    it('keeps the report when the screenshots cannot be stored', async () => {
+      vi.mocked(storeScreenshots).mockRejectedValue(new Error('store down'))
+
+      const view = await submitProductFeedback(session, input, [{ bytes: PNG, contentType: 'image/png' }])
+
+      expect(view).toMatchObject({ id: REPORT_ID, screenshots: 0 })
+      expect(repository.setProductFeedbackScreenshots).not.toHaveBeenCalled()
+      expect(vi.mocked(openFeedbackTicket).mock.calls[0]?.[1].message).not.toContain('📎')
+    })
   })
 
   it('tells the support automation the ticket opened, with ids and the kind and never the words', async () => {

@@ -40,8 +40,41 @@ team answers in PostHog ──▶ PostHog workflow ──▶ POST /api/webhooks/
 | Taking a ticket from Slack | `app/api/platform/feedback/claim/route.ts`, `claimProductFeedbackTicket` in `apps/workspace/bff/product-feedback/platform-triage.ts` |
 
 The page, the browser and the screen size are captured when the form is sent
-and shown to the reporter before sending. The reporter's email reaches the
+and shown to the reporter before sending. The reporter can attach screenshots
+(see below). The reporter's email reaches the
 platform page only when they ticked "you may contact me".
+
+## Screenshots
+
+A report carries up to three images (`PRODUCT_FEEDBACK_SCREENSHOTS_MAX`), each
+at most 5 MB (`PRODUCT_FEEDBACK_SCREENSHOT_BYTES_MAX`), in PNG, JPEG or WebP.
+
+- **Attached in the form** by pasting into it (⌘/Ctrl+V of a screenshot), by
+  dropping onto the screenshot box, or with „Hinzufügen". The browser draws
+  each image onto a canvas and encodes it again (WebP, else JPEG; at most
+  2560 px on the long edge), so a phone photo's location and other metadata
+  never leave it (`apps/workspace/ui/features/product-feedback/lib/screenshot-files.ts`).
+- **Sent with the report** as `multipart/form-data` to the same
+  `POST /api/feedback/reports`: a `payload` field holding the JSON body, and one
+  `screenshot` part per image. Without images the form sends JSON, as agents
+  (`feedback-report-submit`) always do. The server decides the type by the
+  bytes (`file-type`), never by the browser's word, and refuses anything else
+  with a 400 before storing the report.
+- **Stored in the reporting office's bucket**, at
+  `org/<org id>/product-feedback/<report id>/<n>.<ext>`, and listed on the row
+  (`product_feedback.screenshots`, migration `0273`). Storing them is best
+  effort like the ticket: a store failure keeps the report without them, logs
+  why, and the answer's `screenshots` count says how many landed.
+- **Never sent to PostHog.** An image cannot be masked against the office's
+  „Sensible Daten" policy the way the text is, so the ticket's first message
+  only ends in `📎 <n> screenshot(s) (kept out of PostHog): <app origin>/app/platform/feedback?report=<id>`.
+- **Read through the BFF**, never a presigned URL:
+  `GET /api/feedback/reports/<id>/screenshots/<n>` for the reporter and, with
+  `org:settings:manage`, their office (`readableReport`);
+  `GET /api/platform/feedback/<id>/screenshots/<n>` for `platform:settings:view`.
+  Both answer the stored type with `nosniff` and a sandboxing CSP. The thread
+  shows them under the reporter's first message, Platform → Feedback under the
+  report's text; each opens in full in a new tab.
 
 ## Who is told
 

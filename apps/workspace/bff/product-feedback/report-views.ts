@@ -2,6 +2,7 @@ import 'server-only'
 import { getOrganizationDisplayNames } from '@/lib/organizations/display-names'
 import type { PosthogSupportConfig } from '@/lib/posthog-support/types'
 import type { ProductFeedbackRow } from './repository'
+import { screenshotPaths } from './screenshots'
 import type { ProductFeedbackReportView, ProductFeedbackTicketView } from './types'
 
 function personUrl(config: PosthogSupportConfig | null, userId: string): string | null {
@@ -22,6 +23,7 @@ export function toReportView(
     pagePath: row.pagePath,
     context: row.context ?? {},
     allowContact: row.allowContact,
+    screenshotUrls: screenshotPaths(`/api/platform/feedback/${row.id}`, row),
     organizationId: row.organizationId,
     organizationName: row.organizationName,
     reporter: {

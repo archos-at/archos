@@ -3,6 +3,9 @@ import {
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
   PRODUCT_FEEDBACK_PAGE_MAX,
+  PRODUCT_FEEDBACK_SCREENSHOT_BYTES_MAX,
+  PRODUCT_FEEDBACK_SCREENSHOT_TYPES,
+  PRODUCT_FEEDBACK_SCREENSHOTS_MAX,
   type ProductFeedbackContext,
   type ProductFeedbackKind,
 } from '@/lib/db/schema/product-feedback'
@@ -17,6 +20,9 @@ export {
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
   PRODUCT_FEEDBACK_PAGE_MAX,
+  PRODUCT_FEEDBACK_SCREENSHOT_BYTES_MAX,
+  PRODUCT_FEEDBACK_SCREENSHOT_TYPES,
+  PRODUCT_FEEDBACK_SCREENSHOTS_MAX,
   SUPPORT_TICKET_STATUSES,
 }
 export type { ProductFeedbackContext, ProductFeedbackKind, SupportTicketStatus }
@@ -66,6 +72,7 @@ export interface SubmittedProductFeedbackView {
   id: string
   kind: ProductFeedbackKind
   createdAt: string
+  screenshots: number
 }
 
 export const PLATFORM_FEEDBACK_PAGE_MAX = 50
@@ -137,6 +144,7 @@ export interface ProductFeedbackReportView {
   pagePath: string | null
   context: ProductFeedbackContext
   allowContact: boolean
+  screenshotUrls: string[]
   organizationId: string
   organizationName: string | null
   reporter: { userId: string; name: string | null; email: string | null }
@@ -201,6 +209,7 @@ export interface OwnProductFeedbackMessage {
   author: 'reporter' | 'team'
   authorName: string | null
   content: string
+  screenshotUrls: string[]
   createdAt: string
 }
 

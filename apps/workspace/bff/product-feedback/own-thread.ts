@@ -12,6 +12,7 @@ import {
 import { maskChatText } from '@/lib/upload-screening/service'
 import { ownReport, readableReport } from './report-access'
 import { markOwnProductFeedbackSeen } from './repository'
+import { screenshotPaths, screenshotResponse } from './screenshots'
 import { toOwnSummary } from './own-summary'
 import { announceToSupport } from './support-analytics'
 import { supportConfig } from './support-config'
@@ -24,6 +25,7 @@ function threadMessages(row: ProductFeedback, ticketMessages: SupportMessage[]):
     author: 'reporter',
     authorName: null,
     content: row.message,
+    screenshotUrls: screenshotPaths(`/api/feedback/reports/${row.id}`, row),
     createdAt: new Date(row.createdAt).toISOString(),
   }
   const rest = ticketMessages
@@ -33,6 +35,7 @@ function threadMessages(row: ProductFeedback, ticketMessages: SupportMessage[]):
       author: message.author === 'customer' ? ('reporter' as const) : ('team' as const),
       authorName: message.authorName,
       content: message.content,
+      screenshotUrls: [],
       createdAt: message.createdAt,
     }))
   return [first, ...rest]
@@ -104,4 +107,12 @@ export async function replyToOwnProductFeedback(
   }
   announceToSupport('product_feedback_reply_sent', session, row, row.posthogTicketId)
   return getOwnProductFeedbackThread(session, id)
+}
+
+export async function getOwnProductFeedbackScreenshot(
+  session: AuthorizedSession,
+  id: string,
+  index: number
+): Promise<Response> {
+  return screenshotResponse(await readableReport(session, id), index)
 }

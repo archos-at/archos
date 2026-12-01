@@ -50,6 +50,7 @@ const EXPECTED: Record<string, string> = {
   'citation-health/route.ts GET': 'organizationsView',
   'feedback/[reportId]/route.ts GET': 'settingsView',
   'feedback/[reportId]/route.ts PATCH': 'settingsManage',
+  'feedback/[reportId]/screenshots/[index]/route.ts GET': 'settingsView',
   'feedback/route.ts GET': 'settingsView',
   'feedback/claim/route.ts POST': 'settingsManage',
   'knowledge/documents/[fileName]/display-title/route.ts PATCH': 'knowledgeWrite',

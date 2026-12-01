@@ -25,6 +25,7 @@ import {
 } from '@/lib/product-feedback/types'
 import { cn } from '@/lib/utils'
 import { claimable } from '@/features/product-feedback/lib/ticket-claimability'
+import { FeedbackScreenshots } from '../feedback-atoms'
 import { FEEDBACK_KIND_ICONS } from '../feedback-form'
 import { CaseLine } from './case-line'
 import { ExternalTextLink } from './external-text-link'
@@ -147,6 +148,8 @@ export function ReportRow({
       >
         {report.message}
       </p>
+
+      <FeedbackScreenshots urls={report.screenshotUrls ?? []} />
 
       {ticket ? (
         <CaseLine

@@ -60,8 +60,8 @@ const SENT: OwnProductFeedbackSummary = {
 const THREAD: OwnProductFeedbackThread = {
   report: { ...REPORT, hasUpdate: false },
   messages: [
-    { id: 'm1', author: 'reporter', authorName: null, content: 'The upload stops at 99 percent.', createdAt: '2026-10-22T08:00:00Z' },
-    { id: 'm2', author: 'team', authorName: 'Matthias', content: 'Since when does it happen?', createdAt: '2026-10-22T09:00:00Z' },
+    { id: 'm1', author: 'reporter', authorName: null, content: 'The upload stops at 99 percent.', screenshotUrls: [], createdAt: '2026-10-22T08:00:00Z' },
+    { id: 'm2', author: 'team', authorName: 'Matthias', content: 'Since when does it happen?', screenshotUrls: [], createdAt: '2026-10-22T09:00:00Z' },
   ],
   live: true,
 }
@@ -88,13 +88,13 @@ function fakeApi(overrides: Partial<FeedbackThreadsApi> = {}): FeedbackThreadsAp
         ...THREAD,
         messages: [
           ...THREAD.messages,
-          { id: 'm3', author: 'reporter' as const, authorName: null, content: message, createdAt: '2026-10-22T09:05:00Z' },
+          { id: 'm3', author: 'reporter' as const, authorName: null, content: message, screenshotUrls: [], createdAt: '2026-10-22T09:05:00Z' },
         ],
       },
     })),
     submit: vi.fn(async () => ({
       ok: true as const,
-      report: { id: SENT.id, kind: 'idea' as const, createdAt: '2026-10-22T10:00:00Z' },
+      report: { id: SENT.id, kind: 'idea' as const, createdAt: '2026-10-22T10:00:00Z', screenshots: 0 },
     })),
     ...overrides,
   }
@@ -317,7 +317,7 @@ describe('FeedbackThreadsDialog: new feedback in the modal', () => {
     const user = userEvent.setup()
     const sentThread: OwnProductFeedbackThread = {
       report: SENT,
-      messages: [{ id: 's1', author: 'reporter', authorName: null, content: SENT.excerpt, createdAt: SENT.createdAt }],
+      messages: [{ id: 's1', author: 'reporter', authorName: null, content: SENT.excerpt, screenshotUrls: [], createdAt: SENT.createdAt }],
       live: true,
     }
     const list = vi.fn().mockResolvedValueOnce(page([DONE, REPORT])).mockResolvedValue(page([SENT, DONE, REPORT]))

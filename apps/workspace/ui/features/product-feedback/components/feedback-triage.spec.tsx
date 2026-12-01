@@ -59,6 +59,7 @@ function report(overrides: Partial<ProductFeedbackReportView> = {}): ProductFeed
     pagePath: '/app/projects/p1/files',
     context: { viewport: '1440×900' },
     allowContact: true,
+    screenshotUrls: [],
     organizationId: 'org_nord',
     organizationName: 'Büro Nord',
     reporter: { userId: 'u1', name: 'Maria Huber', email: 'maria@buero.test' },
@@ -130,6 +131,17 @@ describe('FeedbackTriage', () => {
     const row = await screen.findByTestId('feedback-report')
     expect(within(row).queryByRole('link', { name: /Reply by email/ })).not.toBeInTheDocument()
     expect(within(row).getByText('Does not want to be contacted')).toBeInTheDocument()
+  })
+
+  test('shows the report screenshots, each opening in full', async () => {
+    const shots = ['/api/platform/feedback/r1/screenshots/1', '/api/platform/feedback/r1/screenshots/2']
+    client.list.mockResolvedValue(list({ reports: [report({ screenshotUrls: shots })] }))
+
+    render(<FeedbackTriage canTriage client={client} />)
+
+    const row = await screen.findByTestId('feedback-report')
+    const images = within(row).getAllByRole('img', { name: /Screenshot \d/ })
+    expect(images.map((image) => image.closest('a')?.getAttribute('href'))).toEqual(shots)
   })
 
   test('shows the status read-only to a reader who may not triage', async () => {
