@@ -127,14 +127,14 @@ export const categoryIdSchema = z.string().trim().guid('A skill category id must
 
 export const skillScopeSchema = z
   .enum(SKILL_SCOPES)
-  .describe('Who holds the skill: `user` (only you), `organization` (the whole office) or `project` (everyone in `projectId`).')
+  .describe('Who holds it: `user`, `organization` or `project` (with `projectId`).')
 
 const projectIdSchema = z.string().trim().guid('A project id must be a UUID.')
 
 export const skillReachQuerySchema = z.object({
   projectId: projectIdSchema
     .optional()
-    .describe('A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.'),
+    .describe('A project you are in; its skills join in and win by name.'),
 })
 export type SkillReachQuery = z.infer<typeof skillReachQuerySchema>
 

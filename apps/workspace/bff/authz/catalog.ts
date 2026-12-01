@@ -101,7 +101,7 @@ export const ORG_PERMISSION_SPECS: readonly PermissionSpec[] = [
     slug: 'org:skills:manage',
     name: 'Manage organization skills',
     description:
-      'Author, edit and delete the office’s skills, shared with every member, and switch platform skills on or off (ADR-0203). Reads stay open to every member; personal skills need no permission.',
+      'Author, edit and delete the office’s skills, and switch platform skills on or off (ADR-0203). Every member reads them; personal skills need none.',
     tier: 'org',
   },
   {
