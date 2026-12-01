@@ -15,8 +15,8 @@ from langchain.agents.middleware.types import OmitFromInput
 from langchain.agents.middleware.types import PrivateStateAttr
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
 from langgraph.runtime import Runtime
-from langgraph.types import Overwrite
 
 from agent.common import content_to_text
 from agent.common.cost_tracking import cost_tracker_var
@@ -24,6 +24,7 @@ from agent.common.retrieval_rounds import assistant_checkpoint
 from agent.common.retrieval_status import emit_retrieval
 from agent.common.retrieval_status import emit_synthesis
 from agent.common.retrieval_status import record_round_announcement
+from agent.common.tool_calls import is_retrieval_round
 from agent.common.tool_calls import is_skill_read
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_notices import emit_input_budget_exhausted
@@ -49,18 +50,13 @@ NO_TOOL_CALLS = "none"
 _PARAMETER_REJECTION_STATUSES = frozenset({400, 422})
 
 
-def _merge_fetches(earlier: dict[str, str], fetched: dict[str, str]) -> dict[str, str]:
-    return {**earlier, **fetched}
-
-
 class RoundState(AgentState):
     rounds: NotRequired[Annotated[int, OmitFromInput]]
     retrieval_round: NotRequired[Annotated[int, OmitFromInput]]
     retrieval_rounds: NotRequired[Annotated[list[dict[str, Any]], OmitFromInput]]
     research_truncated: NotRequired[Annotated[bool | None, OmitFromInput]]
     synthesis: NotRequired[Annotated[str | None, PrivateStateAttr]]
-    round_plan: NotRequired[Annotated[dict[str, Any] | None, PrivateStateAttr]]
-    fetched: NotRequired[Annotated[dict[str, str], PrivateStateAttr, _merge_fetches]]
+    executing_round: NotRequired[Annotated[int | None, PrivateStateAttr]]
 
 
 TURN_FRESH: dict[str, Any] = {
@@ -69,9 +65,18 @@ TURN_FRESH: dict[str, Any] = {
     "retrieval_rounds": [],
     "research_truncated": None,
     "synthesis": None,
-    "round_plan": None,
-    "fetched": Overwrite({}),
+    "executing_round": None,
 }
+
+
+def round_of(messages: list[Any]) -> tuple[AIMessage | None, set[str]]:
+    answered: set[str] = set()
+    for message in reversed(messages):
+        if isinstance(message, ToolMessage):
+            answered.add(message.tool_call_id)
+            continue
+        return (message, answered) if isinstance(message, AIMessage) else (None, answered)
+    return None, answered
 
 
 def turn_input_tokens() -> int:
@@ -148,8 +153,8 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         return await handler(anchored.override(tools=[], tool_choice=None))
 
     async def aafter_model(self, state: RoundState, runtime: Runtime[ChatTurnContext]) -> dict[str, Any] | None:
-        response = state["messages"][-1]
-        if not isinstance(response, AIMessage):
+        response, answered = round_of(state["messages"])
+        if response is None:
             return None
         rounds = state.get("rounds", 0)
         calls = [call for call in response.tool_calls if isinstance(call, dict)]
@@ -157,17 +162,17 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             if rounds > 0 and not state.get("synthesis") and content_to_text(response.content or "").strip():
                 emit_synthesis()
             return None
-        withheld = (state.get("round_plan") or {}).get("withheld") or {}
-        ran = [call for call in calls if call.get("id") not in withheld]
+        ran = [call for call in calls if call.get("id") not in answered]
         round_index = state.get("retrieval_round", 0)
         logger.info("Round of %d tool call(s), %d run. Rounds spent: %d", len(calls), len(ran), rounds + 1)
-        update: dict[str, Any] = {"rounds": rounds + 1}
+        update: dict[str, Any] = {"rounds": rounds + 1, "executing_round": None}
         if not ran:
             return update
         conclusion = assistant_checkpoint(response)
         searched = emit_retrieval(ran, round_index=round_index, conclusion=conclusion)
         record = record_round_announcement(round_index=round_index, calls=ran, conclusion=conclusion)
         update["retrieval_round"] = round_index + (1 if searched else 0)
+        update["executing_round"] = round_index if is_retrieval_round(ran) else None
         if record is not None:
             update["retrieval_rounds"] = [*state.get("retrieval_rounds", []), record]
         return update

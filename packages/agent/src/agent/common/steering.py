@@ -62,7 +62,6 @@ class SteerInbox:
         self._pending: list[SteerNote] = []
         self._seen: set[str] = set()
         self.applied: list[SteerNote] = []
-        self._held_rounds: set[str] = set()
 
     def offer(self, note: SteerNote) -> Offered:
         if note.steer_id in self._seen:
@@ -84,12 +83,6 @@ class SteerInbox:
     @property
     def received(self) -> int:
         return len(self._seen)
-
-    def first_hold_in(self, round_key: str) -> bool:
-        if round_key in self._held_rounds:
-            return False
-        self._held_rounds.add(round_key)
-        return True
 
 
 _INBOX: contextvars.ContextVar[SteerInbox | None] = contextvars.ContextVar("steer_inbox", default=None)

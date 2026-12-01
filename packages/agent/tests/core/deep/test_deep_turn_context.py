@@ -13,10 +13,8 @@ from langchain_core.tools import tool
 
 from agent.common import LLMProvider
 from agent.common import turn_status
-from agent.common.grounding_block import TRACE_LANES_MARKER
 from agent.common.grounding_block import strip_trace_lanes
 from agent.common.model_vision import current_chat_model
-from agent.common.retrieval_rounds import REPEAT_FETCH_PREFIX
 from agent.knowledge.restricted_use import COLLECTIONS_READ_KEY
 from agent.knowledge.restricted_use import _call_reads
 
@@ -77,23 +75,7 @@ class _StripLanes(AgentMiddleware):
         return result.model_copy(update={"content": strip_trace_lanes(str(result.content))})
 
 
-class TestWhatTheRepeatCarries:
-    async def test_a_repeat_carries_what_the_inner_stack_returned_not_the_raw_tool_text(self):
-        model = ScriptedChatModel(
-            script=[
-                batch(call("knowledge_search", "c1", query="OIB 2")),
-                batch(call("knowledge_search", "c2", query="OIB 2")),
-                AIMessage(content="Die OIB 2 [1]."),
-            ]
-        )
-        run = await DeepRounds(model, [knowledge_search], inner=[_StripLanes()]).turn("was weißt du über die OIB 2")
-
-        assert TRACE_LANES_MARKER not in run.answer_for("c1")
-        repeat = run.answer_for("c2")
-        assert repeat.startswith(REPEAT_FETCH_PREFIX)
-        assert "Citation: oib-rl_2_ausgabe_mai_2023.pdf, p.3" in repeat
-        assert TRACE_LANES_MARKER not in repeat
-
+class TestWhatACallReads:
     async def test_what_a_call_read_reaches_the_turn(self):
         model = ScriptedChatModel(
             script=[batch(call("knowledge_search", "c1", query="OIB 2")), AIMessage(content="Die OIB 2 [1].")]

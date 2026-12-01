@@ -111,7 +111,12 @@ class Harness:
 
 
 def deep_chat(
-    model: ScriptedChatModel, tools: list[BaseTool] | None = None, *, checkpointer: Any = None, store: Any = None
+    model: ScriptedChatModel,
+    tools: list[BaseTool] | None = None,
+    *,
+    checkpointer: Any = None,
+    store: Any = None,
+    research_config: Any = None,
 ) -> DeepChat:
     provider = LLMProvider()
     provider.set_default(model)
@@ -120,6 +125,7 @@ def deep_chat(
         tools=tools or [web_search_tool],
         store=store if store is not None else InMemoryStore(),
         checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
+        research_config=research_config,
     )
     return DeepChat(graph=graph, provider=provider, tools=bound, backend=backend, research_config=None)
 

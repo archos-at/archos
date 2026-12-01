@@ -213,10 +213,13 @@ class TestCommissionRefusal:
         assert _tool_result(values).content == note
         assert values["messages"][-1].content == DIRECT
 
-    async def test_an_unreachable_task_api_researches_in_process_and_the_report_is_the_answer(self, emitted_quietly):
+    @pytest.mark.parametrize("reason", ["unreachable", "no_project", "no_envelope"])
+    async def test_a_run_that_cannot_be_commissioned_researches_in_process_and_the_report_is_the_answer(
+        self, emitted_quietly, reason
+    ):
         inline = Inline()
         model = scripted(*_escalating(AIMessage(content="never written")))
-        tool = deep_research_tool(inline, commission=Commission(CommissionRefused("unreachable", "down")))
+        tool = deep_research_tool(inline, commission=Commission(CommissionRefused(reason, "down")))
 
         values = await run_turn(outer_agent(model, [tool]), QUESTION, person=Person(APPROVE))
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import time
-from types import SimpleNamespace
 
 from agent_testing.deep_chat import ScriptedChatModel
 from langchain_core.messages import AIMessage
@@ -24,7 +23,6 @@ from agent.core.deep.summarization import CALLED_AT_KEY
 from agent.core.deep.summarization import LEDGER_HEADING
 from agent.core.deep.summarization import ChatSummarization
 from agent.core.deep.summarization import snapped_to_turn
-from agent.core.deep.summarization import turn_summarizer
 from agent.core.models import ConversationState
 
 
@@ -122,8 +120,10 @@ async def test_the_summarizer_runs_on_the_turn_model_with_licensed_expansion_off
         turn=ConversationState(messages=[]),
         extras={TURN_LLM_PROVIDER: provider},
     )
-    monkeypatch.setattr(summarization_mod, "get_runtime", lambda: SimpleNamespace(context=context))
-    summary = await turn_summarizer(boot)([HumanMessage(content="⟦licensed:abc⟧ Frage")])
+    monkeypatch.setattr(summarization_mod, "current_turn_context", lambda: context)
+    summary = await ChatSummarization(boot, chat_backend(InMemoryStore()))._asummarize(
+        [HumanMessage(content="⟦licensed:abc⟧ Frage")]
+    )
 
     assert summary == "Zusammenfassung."
     assert boot.requests == [] and len(turn_model.requests) == 1

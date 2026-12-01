@@ -14,7 +14,6 @@ from agent.common import turn_status
 from agent.common.cost_tracking import CostTracker
 from agent.common.cost_tracking import UsageEvent
 from agent.common.cost_tracking import cost_tracker_var
-from agent.common.retrieval_rounds import WIDTH_CAP_MESSAGE
 from agent.core.deep.middleware.rounds import NO_TOOL_CALLS
 from agent.core.deep.middleware.rounds import SYNTHESIS_ANCHOR
 
@@ -87,7 +86,7 @@ class TestTheTokenBudgetIsTheStop:
 
         run = await DeepRounds(model, _TOOLS, max_input_tokens=1000).turn()
 
-        assert RAN == ["knowledge_search:Fluchtweglänge GK4"], "the repeated fetch ran once"
+        assert RAN == ["knowledge_search:Fluchtweglänge GK4"] * 3
         assert run.messages[-1].content == "Die Antwort aus dem, was da ist [1]."
         assert run.values["research_truncated"] is True
         assert run.values["rounds"] == 3
@@ -145,61 +144,6 @@ class TestTheTokenBudgetIsTheStop:
         assert first.values["research_truncated"] is True
         assert RAN == ["knowledge_search:OIB 2"]
         assert run.values["research_truncated"] is None
-
-
-class TestTheRoundWidthCap:
-    async def test_a_round_wider_than_the_cap_runs_only_the_first_calls(self):
-        model = ScriptedChatModel(
-            script=[batch(*(call("read_passage", f"p{i}", document=f"Dok {i}") for i in range(4))), _ANSWER]
-        )
-
-        run = await DeepRounds(model, _TOOLS, max_calls_per_round=2).turn()
-
-        assert set(RAN) == {"read_passage:Dok 0", "read_passage:Dok 1"}
-        assert sorted(run.answered()) == sorted(run.asked()) == ["p0", "p1", "p2", "p3"]
-        assert run.answer_for("p3") == WIDTH_CAP_MESSAGE
-
-    async def test_a_capped_round_leaves_its_own_technical_record(self, emitted):
-        model = ScriptedChatModel(
-            script=[batch(*(call("read_passage", f"p{i}", document=f"Dok {i}") for i in range(5))), _ANSWER]
-        )
-
-        await DeepRounds(model, _TOOLS, max_calls_per_round=2).turn()
-
-        (record,) = [step for step in emitted.steps if step.id.startswith("status:width")]
-        assert record.id == "status:width:0"
-        assert (record.detail["round"], record.detail["kept"], record.detail["withheld"]) == (0, 2, 3)
-
-    async def test_the_cap_counts_what_would_run_not_what_was_asked(self):
-        model = ScriptedChatModel(
-            script=[
-                batch(call("read_passage", "a", document="Dok A")),
-                batch(
-                    call("read_passage", "a2", document="Dok A"),
-                    call("read_passage", "b", document="Dok B"),
-                    call("read_passage", "c", document="Dok C"),
-                ),
-                _ANSWER,
-            ]
-        )
-
-        run = await DeepRounds(model, _TOOLS, max_calls_per_round=2).turn()
-
-        assert len(RAN) == 3
-        assert WIDTH_CAP_MESSAGE not in [str(m.content) for m in run.messages]
-
-    async def test_the_deferred_call_runs_when_it_is_issued_again(self):
-        model = ScriptedChatModel(
-            script=[
-                batch(call("read_passage", "a", document="Dok A"), call("read_passage", "b", document="Dok B")),
-                batch(call("read_passage", "b2", document="Dok B")),
-                _ANSWER,
-            ]
-        )
-
-        await DeepRounds(model, _TOOLS, max_calls_per_round=1).turn()
-
-        assert RAN == ["read_passage:Dok A", "read_passage:Dok B"]
 
 
 class TestAParallelRoundCostsOne:

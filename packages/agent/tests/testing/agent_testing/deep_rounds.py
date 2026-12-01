@@ -50,7 +50,6 @@ class DeepRounds:
         tools: Sequence[Any],
         *,
         max_input_tokens: int = 0,
-        max_calls_per_round: int = 0,
         provider: LLMProvider | None = None,
         inner: Sequence[Any] = (),
     ) -> None:
@@ -62,7 +61,7 @@ class DeepRounds:
                 TurnStartMiddleware(turn_fresh()),
                 TurnModelMiddleware(),
                 RoundBudgetMiddleware(max_input_tokens=max_input_tokens),
-                ToolGuardMiddleware(max_calls_per_round=max_calls_per_round),
+                ToolGuardMiddleware(),
                 *inner,
             ],
             context_schema=ChatTurnContext,

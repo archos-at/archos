@@ -7,21 +7,20 @@ from collections.abc import Sequence
 from typing import Any
 
 from deepagents.backends.protocol import BackendProtocol
-from deepagents.middleware.summarization import DEEPAGENTS_DEFAULT_SUMMARY_PROMPT
 from deepagents.middleware.summarization import SummarizationMiddleware
 from langchain.agents.middleware.types import ModelRequest
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import AnyMessage
 from langchain_core.messages import HumanMessage
-from langgraph.runtime import get_runtime
+from langchain_core.runnables import RunnableLambda
 
 from agent.citations.session import get_session_registry
 from agent.common import content_to_text
 from agent.common.licensed_text import licensed_expansion_off
 
-from .context import ChatTurnContext
-from .middleware.turn import turn_model as run_context_model
+from .context import current_turn_context
+from .middleware.turn import turn_model
 
 TRIGGER_PROMPT_TOKENS = 70_000
 KEEP_TOKENS = 30_000
@@ -29,14 +28,6 @@ CACHE_TTL_SECONDS = 300
 CALLED_AT_KEY = "called_at_unix"
 LEDGER_HEADING = "Sources cited before this point (from the source registry, not from the summary):"
 MAX_LEDGER_LINES = 60
-
-
-def turn_model(boot: BaseChatModel) -> BaseChatModel:
-    try:
-        context = getattr(get_runtime(), "context", None)
-    except RuntimeError, KeyError:
-        context = None
-    return run_context_model(context if isinstance(context, ChatTurnContext) else None) or boot
 
 
 def _last_answer(messages: Sequence[AnyMessage]) -> AIMessage | None:
@@ -93,20 +84,6 @@ def source_ledger(messages: Sequence[AnyMessage]) -> str:
     return "\n".join([f"{LEDGER_HEADING} (at most {MAX_LEDGER_LINES})", *kept])
 
 
-def _transcript(messages: Sequence[AnyMessage]) -> str:
-    return "\n\n".join(f"{message.type}: {content_to_text(message.content)}" for message in messages)
-
-
-def turn_summarizer(boot: BaseChatModel, prompt: str = DEEPAGENTS_DEFAULT_SUMMARY_PROMPT):
-    async def summarize(messages: list[AnyMessage]) -> str:
-        request = HumanMessage(content=prompt.format(messages=_transcript(messages)))
-        with licensed_expansion_off():
-            reply = await turn_model(boot).ainvoke([request])
-        return content_to_text(reply.content).strip()
-
-    return summarize
-
-
 class ChatSummarization(SummarizationMiddleware):
     def __init__(self, boot: BaseChatModel, backend: BackendProtocol) -> None:
         super().__init__(
@@ -115,8 +92,18 @@ class ChatSummarization(SummarizationMiddleware):
             trigger=("tokens", TRIGGER_PROMPT_TOKENS),
             keep=("tokens", KEEP_TOKENS),
             trim_tokens_to_summarize=None,
-            summarizer=turn_summarizer(boot),
+            summarizer=RunnableLambda(self._summarize, afunc=self._asummarize),
         )
+        self._boot = boot
+
+    def _summarize(self, messages: list[AnyMessage]) -> str:
+        raise NotImplementedError("the chat graph runs async only")
+
+    async def _asummarize(self, messages: list[AnyMessage]) -> str:
+        model = turn_model(current_turn_context()) or self._boot
+        with licensed_expansion_off():
+            reply = await model.ainvoke(self._lc_helper._format_summary_prompt(messages))
+        return content_to_text(reply.content)
 
     @property
     def name(self) -> str:

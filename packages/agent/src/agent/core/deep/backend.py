@@ -13,7 +13,6 @@ from deepagents.backends.protocol import ReadResult
 from deepagents.backends.protocol import WriteResult
 from deepagents.backends.utils import create_file_data
 from deepagents.backends.utils import slice_read_response
-from langgraph.runtime import get_runtime
 from langgraph.store.base import BaseStore
 
 from agent.skills import SKILLS_ROOT
@@ -25,6 +24,7 @@ from agent.tools.documents.scratch import SCRATCH_ROOTS
 from agent.tools.documents.scratch import scratch_backend
 
 from .context import ChatTurnContext
+from .context import current_turn_context
 from .memory import MEMORY_ROOT
 from .memory import memory_files
 from .memory import turn_skills
@@ -34,14 +34,6 @@ DRAFTS_KEY = "drafts"
 NO_SKILLS = "This turn offers no skills: /skills/ is empty."
 NO_CONVERSATION = "This turn has no conversation, so it keeps no offloaded results or history."
 READ_ONLY = "is read-only"
-
-
-def turn_context() -> ChatTurnContext | None:
-    try:
-        context = getattr(get_runtime(), "context", None)
-    except RuntimeError, KeyError:
-        return None
-    return context if isinstance(context, ChatTurnContext) else None
 
 
 class _Refused(BackendProtocol):
@@ -76,7 +68,7 @@ class TurnRouted(BackendProtocol):
     def __getattribute__(self, name: str) -> Any:
         if name.startswith("_"):
             return object.__getattribute__(self, name)
-        return getattr(self._resolve(turn_context()), name)
+        return getattr(self._resolve(current_turn_context()), name)
 
 
 class MemoryFiles(_Refused):
@@ -130,4 +122,4 @@ def chat_backend(store: BaseStore, estate: BackendProtocol | None = None) -> Com
 
 
 def on_deep_turn() -> bool:
-    return turn_context() is not None
+    return current_turn_context() is not None
