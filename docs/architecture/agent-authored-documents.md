@@ -155,7 +155,7 @@ Cut deliberately, each with the reason:
 | Mounts as an implementation | Nine mounts × seven capability bits is a second authorization model living outside `catalog.ts`. One writable destination, one catalog permission. |
 | Saved `.view` selectors, the context digest | `shelves_for_turn` already implements ceiling ∩ intent, and the digest only wins on a measurement nobody has taken. |
 | `run:/` streaming, a work drawer, the `/work` tier | Watchable runs are a real want and a separate change. Nothing here depends on them. |
-| Modal / sandbox execution | A procurement decision (`compliance/external-dependencies.md` lists it as a non-default subprocessor), not a design decision. |
+| Sandbox execution | A procurement decision, not a design decision. |
 | Chat-turn writes, skills, memory, Archiv, re-ingestion | Each is a second consumer. One first. |
 
 ## Data model
@@ -546,7 +546,7 @@ seam so every producer rides one switch rather than one each.
 
 The seam was real, and this is the proof: changing the output format was **a new
 renderer at an existing call site**, not a new pipeline. `fileGeneratedDocument`
-is untouched; `research-report.ts` swapped `answer-export/docx` for
+is untouched; the (since retired) research report filing swapped `answer-export/docx` for
 `@/lib/pdf/markdown-pdf` and passed the same two provenance options.
 
 **Why the format changed.** `PREVIEW_TYPES` in

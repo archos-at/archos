@@ -489,8 +489,6 @@ The submit path persists a deep-research job (`job_info`, `job_access`, the even
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `MODAL_TOKEN_ID` | No | — | Modal sandbox token ID for skills execution. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |
-| `MODAL_TOKEN_SECRET` | No | — | Modal sandbox token secret for skills execution. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |
 | `LANGCHAIN_API_KEY` | No | — | LangSmith tracing API key. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |
 | `LANGCHAIN_PROJECT` | No | — | LangSmith project name, read by LangChain itself when LangSmith tracing is on; nothing in this repo sets it. |
 | `LANGCHAIN_TRACING_V2` | No | — | Set to `true` to enable LangSmith tracing. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |

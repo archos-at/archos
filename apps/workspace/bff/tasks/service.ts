@@ -23,9 +23,6 @@ import {
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { internalRead } from '@/lib/documents/document-reader'
 import { openDraftForRevision } from '@/lib/documents/revision'
-import { fileResearchReport, queueResearchReportFiling } from '@/lib/documents/research-report'
-import type { FileResearchReportPayload, JobAttempt } from '@/lib/jobs-queue/types'
-import { sessionOf } from '@/lib/jobs-queue/types'
 import { endingOfClosedRun } from '@/lib/runs/run-ending'
 import { settleRunLedger } from '@/lib/runs/service'
 import { resolvePeople } from '@/lib/sharing/directory'
@@ -103,16 +100,13 @@ async function afterClose(run: TaskRun, closed: TaskRun, outcome: TaskOutcome): 
   if (status !== 'succeeded' || !outcome.report || !FILES_ITS_RESULT[run.kind]) {
     return { run: closed, filed: null }
   }
-  if (run.kind === 'deep-research') {
-    return { run: await queueReportFiling(closed, outcome.report, outcome.cards ?? undefined), filed: null }
-  }
   const filing = await fileAsRequester(closed, outcome.report)
   const withFiling = (await repository.updateRun(run.id, run.organizationId, filingPatch(filing))) ?? closed
   return { run: withFiling, filed: filing.filed }
 }
 
 const FILES_ITS_RESULT: Record<TaskKind, boolean> = {
-  'deep-research': true,
+  'deep-research': false,
   chat: false,
   compliance_check: false,
   submission_check: false,
@@ -131,80 +125,6 @@ function filingPatch(filing: FilingResult) {
     filingStatus: filing.status,
     filingDetail: filing.detail,
     filedDocumentId: filing.filed?.documentId ?? null,
-  }
-}
-
-async function queueReportFiling(run: TaskRun, report: string, cards?: unknown[]): Promise<TaskRun> {
-  const record = async (patch: Parameters<typeof repository.updateRun>[2]): Promise<TaskRun> =>
-    (await repository.updateRun(run.id, run.organizationId, patch)) ?? run
-
-  if (run.filingStatus === 'filed' && run.filedDocumentId) return run
-  if (!run.backendJobId) {
-    return record(filingPatch({ status: 'failed', detail: 'run has no backend job id', filed: null }))
-  }
-  try {
-    const queued = await record({ filingStatus: 'queued', filingDetail: null, filedDocumentId: null })
-    await queueResearchReportFiling({
-      organizationId: run.organizationId,
-      payload: {
-        runId: run.backendJobId,
-        projectId: run.projectId,
-        report,
-        ...(cards ? { cards } : {}),
-        taskRunId: run.id,
-        requester: null,
-      },
-    })
-    return queued
-  } catch (error) {
-    console.error('[runs] queueing the report filing failed for run', run.id, error)
-    const name = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'
-    return record(filingPatch({ status: 'failed', detail: `could not queue the filing: ${name}`.slice(0, 500), filed: null }))
-  }
-}
-
-export async function runReportFilingJob(
-  organizationId: string,
-  payload: FileResearchReportPayload,
-  attempt: JobAttempt,
-): Promise<void> {
-  const run = payload.taskRunId ? await repository.findRunById(payload.taskRunId) : null
-  const record = async (filing: FilingResult): Promise<void> => {
-    if (run) await repository.updateRun(run.id, organizationId, filingPatch(filing))
-  }
-
-  const session = payload.requester
-    ? sessionOf(payload.requester, organizationId)
-    : run
-      ? await resolvePinnedRequesterSession({
-          userId: run.requesterUserId,
-          email: run.requesterEmail,
-          organizationId,
-        })
-      : null
-  if (!session) {
-    return record({ status: 'refused', detail: 'requester is no longer a member of the organization', filed: null })
-  }
-
-  try {
-    const filed = await fileResearchReport({
-      session,
-      projectId: payload.projectId,
-      runId: payload.runId,
-      report: payload.report,
-      cards: payload.cards,
-    })
-    return record({ status: 'filed', detail: null, filed: { documentId: filed.documentId, filename: filed.filename } })
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
-      return record({ status: 'refused', detail: `${error.name}: ${error.message}`.slice(0, 500), filed: null })
-    }
-    console.error('[runs] filing the report failed for run', payload.taskRunId ?? payload.runId, error)
-    if (attempt.last) {
-      const name = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'
-      await record({ status: 'failed', detail: name.slice(0, 500), filed: null }).catch(() => undefined)
-    }
-    throw error
   }
 }
 

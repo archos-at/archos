@@ -21587,7 +21587,7 @@
       "get": {
         "operationId": "project-task-run-list",
         "summary": "List the task runs of a project",
-        "description": "A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by `taskId`, `kind` (`deep-research` needs the deep-research feature), `status`, `review` (`none`: awaiting task-run-review). Answers `{ runs, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
+        "description": "A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by `taskId`, `kind`, `status`, `review` (`none`: awaiting task-run-review). Answers `{ runs, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
         "tags": [
           "tasks"
         ],
@@ -21709,151 +21709,6 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      "post": {
-        "operationId": "task-run-commission",
-        "summary": "Commission a research run",
-        "description": "Start a deep research run in a project conversation (`conversationId`, conversation-list): `question`, optional `context` and `documents` ({ basis, excluded } document names). Answers `{ runId, runMessageId, conversationId, status }`; poll task-run-get.",
-        "tags": [
-          "tasks"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The project id, from project-list."
-            },
-            "description": "The project id, from project-list."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "conversationId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "question": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500
-                  },
-                  "context": {
-                    "type": "string",
-                    "maxLength": 20000
-                  },
-                  "documents": {
-                    "type": "object",
-                    "properties": {
-                      "basis": {
-                        "default": [],
-                        "maxItems": 20,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "name": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 256
-                            },
-                            "title": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 256
-                            },
-                            "shelf": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "excluded": {
-                        "default": [],
-                        "maxItems": 20,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "name": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 256
-                            },
-                            "title": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 256
-                            },
-                            "shelf": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        }
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "conversationId",
-                  "question"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Commission a research run",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
           "openWorldHint": false
         }
       }
@@ -29271,8 +29126,6 @@
                       "enum": [
                         "clarifier",
                         "shallow_research",
-                        "deep_research",
-                        "deep_research_router",
                         "memory_reflection",
                         "follow_ups",
                         "ingest_vlm"
@@ -39318,8 +39171,6 @@
                       "enum": [
                         "clarifier",
                         "shallow_research",
-                        "deep_research",
-                        "deep_research_router",
                         "memory_reflection",
                         "follow_ups",
                         "ingest_vlm"
@@ -41083,8 +40934,6 @@
                       "enum": [
                         "clarifier",
                         "shallow_research",
-                        "deep_research",
-                        "deep_research_router",
                         "memory_reflection",
                         "follow_ups",
                         "ingest_vlm"

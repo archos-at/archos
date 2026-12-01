@@ -24,7 +24,6 @@ export interface RunBlockMessageProps {
   projectId?: string | null
   conversationId?: string | null
   answer?: ReactNode
-  onContinue?: (() => void | Promise<void>) | null
 }
 
 export function RunBlockMessage({
@@ -32,10 +31,9 @@ export function RunBlockMessage({
   projectId,
   conversationId,
   answer,
-  onContinue,
 }: RunBlockMessageProps): JSX.Element | null {
   const t = useTranslations(runsCopy)
-  const { ledger, live, cancel, writeNow, addDocument, addDocumentFailure, connection } = useRunLedger({
+  const { ledger, cancel, writeNow, addDocument, addDocumentFailure } = useRunLedger({
     message,
     projectId,
     conversationId,
@@ -80,8 +78,6 @@ export function RunBlockMessage({
         ledger={ledger}
         title={message.runTitle ?? null}
         projectId={projectId ?? null}
-        live={live}
-        connection={connection}
         onCancel={cancel}
         onWriteNow={writeNow}
         onAddDocument={
@@ -96,7 +92,6 @@ export function RunBlockMessage({
           addDocumentFailure ? (addDocumentFailure.message ?? t('documents.addFailed')) : null
         }
         onOpenDocument={projectId ? openDocument : null}
-        onContinue={onContinue ?? null}
       />
       {addDocument && (
         <DocumentsDialog

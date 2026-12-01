@@ -2667,16 +2667,6 @@
    "withheld": null,
    "reason": null
   },
-  "task-run-commission": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": "native:create_task",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent proposes a task, or commissions a run, with its own `create_task`, whose card the person confirms"
-  },
   "task-run-document-add": {
    "kind": "catalog",
    "domain": "tasks",

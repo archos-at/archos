@@ -5,7 +5,6 @@
 # Services:
 #   chat         - Backend, chat role (PROCESS_ROLE=chat): the chat WebSocket
 #   api          - Backend, api role (PROCESS_ROLE=api): every other HTTP route
-#   agent-worker - Backend, research jobs (PROCESS_ROLE=worker)
 #   ingest-worker - Backend, ingestion (PROCESS_ROLE=ingest-worker)
 #   qdrant       - The shared vector store the four roles above talk to
 #   frontend     - Next.js UI
@@ -75,9 +74,6 @@ services:
       # fails here and not first in production.
       NAT_JOB_STORE_DB_URL: ${NAT_JOB_STORE_DB_URL:-postgresql+asyncpg://agent:aiq_dev@pgbouncer:5432/jobs}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       CHECKPOINT_DB: ${CHECKPOINT_DB:-${GRID_CHECKPOINT_DB:-${AIQ_CHECKPOINT_DB:-postgresql://agent:aiq_dev@pgbouncer:5432/checkpoints}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
-      # A research job's deep checkpoint, so one that loses its worker resumes where it
-      # was instead of starting over. Kubernetes sets the same (deploy/pulumi config.ts).
-      DEEP_CHECKPOINT_DB: ${DEEP_CHECKPOINT_DB:-${GRID_DEEP_CHECKPOINT_DB:-${AIQ_DEEP_CHECKPOINT_DB:-postgresql://agent:aiq_dev@pgbouncer:5432/checkpoints}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       SUMMARY_DB: ${SUMMARY_DB:-${GRID_SUMMARY_DB:-${AIQ_SUMMARY_DB:-postgresql+psycopg://agent:aiq_dev@pgbouncer:5432/jobs}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       # SSE LISTEN/NOTIFY: a notification reaches the one server session that ran
       # LISTEN, which a transaction pooler does not keep for the client.
@@ -123,8 +119,6 @@ services:
       # /tmp.
       QDRANT_URL: ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
-      # Research jobs (ADR-0021) are claimed from Postgres by the `agent-worker`
-      # service below: the chat role submits one, the api role streams and cancels it.
       # Encrypts DB-claimed job payloads at rest (AES-256-GCM). Empty = plaintext
       # (a one-time warning is logged); acceptable on a single trusted node. Set a
       # base64 32-byte key to encrypt: `openssl rand -base64 32`.
@@ -215,61 +209,6 @@ services:
       timeout: 10s
       retries: 10
       start_period: 30s
-    restart: unless-stopped
-
-  agent-worker:
-    # Research jobs (ADR-0021), the docker-compose mirror of the Kubernetes
-    # Deployment in deploy/pulumi/src/app/agent-worker.ts: the backend image as
-    # PROCESS_ROLE=worker claims jobs from Postgres (FOR UPDATE SKIP LOCKED) and
-    # reads and writes the shared Qdrant. No web port.
-    image: ${BACKEND_IMAGE:-backend:local}
-    build:
-      context: ../..
-      dockerfile: apps/agent-host/Dockerfile
-      target: ${BUILD_TARGET:-release}
-    env_file:
-      - ../.env
-    environment:
-      <<: *backend-environment
-      PROCESS_ROLE: worker
-      # Concurrent research jobs claimed per worker process.
-      RESEARCH_WORKERS: ${RESEARCH_WORKERS:-${GRID_RESEARCH_WORKERS:-1}}
-    volumes:
-      - ../../configs:/app/configs:ro
-    networks:
-      - app
-      - public-sources
-    # The drain budget (600 s: the Hatchet SDK waits for held runs on SIGTERM)
-    # and slack; docker's default 10 s would kill it first.
-    stop_grace_period: 660s
-    depends_on:
-      seaweedfs:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      postgres-rename:
-        condition: service_completed_successfully
-      pgbouncer:
-        condition: service_healthy
-      qdrant:
-        condition: service_healthy
-      dragonfly:
-        condition: service_started
-      public-source-fetcher:
-        condition: service_started
-    # No HTTP server. worker.py touches this marker each claim-loop tick; fail
-    # when it is missing or stale (loop hung). The long start_period covers the
-    # cold import and the first connection to Postgres and Qdrant.
-    healthcheck:
-      test:
-        - "CMD"
-        - "python"
-        - "-c"
-        - "import os,sys,time; f='/tmp/research-worker.alive'; sys.exit(0 if os.path.exists(f) and time.time()-os.path.getmtime(f) < 180 else 1)"
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 300s
     restart: unless-stopped
 
   ingest-worker:
@@ -436,7 +375,7 @@ services:
       SEAWEED_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
       SEAWEED_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
       # The READ-ONLY identity the agent tier uses (ADR-0039). It was missing
-      # from this file entirely, so `chat` and `agent-worker` ran on the
+      # from this file entirely, so `chat` ran on the
       # write-capable `grid` credential — able to overwrite or delete any
       # document object in any bucket, for a tool that only ever calls
       # get_object. That made the compose stack a weaker authorization model than
@@ -1587,7 +1526,7 @@ volumes:
 networks:
   app:
     driver: bridge
-  # The public-source fetcher and the roles that call it (chat, api, agent-worker),
+  # The public-source fetcher and the roles that call it (chat, api),
   # apart from the stores on `app`. Not internal: the fetcher reaches public hosts.
   public-sources:
     driver: bridge

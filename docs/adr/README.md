@@ -89,12 +89,12 @@ Consequences, where a reader looks for them.
 | [0015](0015-llm-budgets-and-usage-ledger.md) | LLM spend limits and the auditable usage ledger | Accepted |
 | [0016](0016-platform-tier-and-permission-registry.md) | Platform tier and the permission-driven authorization model | Accepted |
 | [0017](0017-bff-repository-service-architecture.md) | BFF repository/service architecture | Accepted |
-| [0018](0018-per-run-state-for-deep-research.md) | Per-run construction of deep research run state | Accepted |
+| [0018](0018-per-run-state-for-deep-research.md) | Per-run construction of deep research run state | Superseded by ADR-0202 |
 | [0019](0019-write-through-usage-rollups.md) | Write-through daily rollups for budget enforcement | Accepted |
 | [0020](0020-dragonfly-shared-cache.md) | Dragonfly as the shared cache tier | Accepted |
-| [0021](0021-db-claimed-research-workers.md) | DB-claimed workers for deep-research execution (claim and reclaim partly superseded by 0150) | Accepted |
+| [0021](0021-db-claimed-research-workers.md) | DB-claimed workers for deep-research execution (claim and reclaim partly superseded by 0150) | Superseded by ADR-0202 |
 | [0022](0022-org-byok-llm-credentials.md) | Enterprise BYOK LLM credentials per organization (WorkOS Vault) and the org web-search setting | Accepted |
-| [0023](0023-workflows-scheduled-research.md) | Workflows — saved research briefs with cron scheduling | Superseded by ADR-0046 |
+| [0023](0023-workflows-scheduled-research.md) | Workflows — saved research briefs with cron scheduling | Superseded by ADR-0202 |
 | [0024](0024-org-wide-document-archiv.md) | Org-wide document Archiv | Proposed |
 | [0025](0025-norm-registry.md) | Norm catalog — flat curated pointers + prose legal notes, admin-managed | Accepted |
 | [0026](0026-unified-source-kind-model.md) | Unified source-kind model for citations, Herleitung, and reports | Accepted |
@@ -271,6 +271,7 @@ Consequences, where a reader looks for them.
 | [0199](0199-the-ingest-allowance-is-an-amount-per-budget-unit-set-per-office.md) | The ingest allowance is an amount per budget unit, set per office by the platform | Proposed |
 | [0200](0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md) | A document is its id, and its name is unique within its folder | Accepted |
 | [0201](0201-chat-runs-on-one-deepagents-graph-per-conversation.md) | Chat runs on one deepagents graph per conversation | Accepted |
+| [0202](0202-deep-research-is-retired-and-long-work-is-the-chat-agent-with-a-larger-budget.md) | Deep research is retired, and long work is the chat agent with a larger budget | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

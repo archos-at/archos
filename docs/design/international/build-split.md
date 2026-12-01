@@ -111,7 +111,7 @@ The design, the codebase map and this split are on branch `claude/intl-design` u
 - **Outcome, measured by:** a test proves no `tenant_content` operation is reachable from the knowledge door or an external agent client.
 
 ### S5 Data-flow register
-- **Design suggests:** `configs/subprocessors/*.yaml` as the one register; the legal page generated from it; a test that fails when a `*_BASE_URL`, `*_API_KEY`, `*_HOST` or Hog destination has no row. Adds the flows found in review: PostHog Support tickets (feedback text and email), the Slack alert with message text (strip it or register Slack), ElevenLabs dictation, and the latent vendors Modal, Serper, Jina and W&B (boot assertion unless registered). PostHog redaction of content.
+- **Design suggests:** `configs/subprocessors/*.yaml` as the one register; the legal page generated from it; a test that fails when a `*_BASE_URL`, `*_API_KEY`, `*_HOST` or Hog destination has no row. Adds the flows found in review: PostHog Support tickets (feedback text and email), the Slack alert with message text (strip it or register Slack), ElevenLabs dictation, and the latent vendors Serper, Jina and W&B (boot assertion unless registered). PostHog redaction of content.
 - **Fixed, ownership:** `configs/subprocessors/`, `bff/legal/content/`, `deploy/posthog/support/`, boot assertions, `docs/compliance/`.
 - **Outcome, measured by:** the ratchet test green, including a positive control that plants an unregistered flow; the check also finds outbound integrations that use a literal endpoint or an SDK's default host, not only named variables; the legal page lists every flow.
 

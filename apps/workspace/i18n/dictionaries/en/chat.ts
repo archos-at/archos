@@ -191,9 +191,6 @@ export const chat = {
       not_applicable: 'not applicable',
     },
     grounding: { sourced: 'sourced', derived: 'derived', open: 'unsourced' },
-    clarify: 'Clarify',
-    clarifyClosed: 'Closed project: no new research to clarify open findings.',
-    commissioned: 'Task created',
     change: {
       new: 'new',
       changed: 'changed',

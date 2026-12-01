@@ -47,7 +47,6 @@ export const research: typeof en.research = {
     rename: 'Umbenennen',
     delete: 'Löschen',
     changedOn: 'Geändert am {date}',
-    researching: 'Recherche läuft',
   },
 
   dataSources: {
@@ -280,7 +279,6 @@ export const research: typeof en.research = {
     sessionWaiting: 'Wartet auf Ihre Antwort',
     answerReady: 'Antwort fertig',
     answerFailed: 'Antwort fehlgeschlagen',
-    researchFailed: 'Recherche fehlgeschlagen',
     chatSession: 'Chat',
     sessionLabel: 'Chat: {title}',
     sessionLabelWithStatus: 'Chat: {title} — {status}',

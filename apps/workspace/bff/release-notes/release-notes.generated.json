@@ -54,6 +54,30 @@
             "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
             "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
           }
+        },
+        {
+          "section": "deprecations",
+          "area": "tasks",
+          "text": {
+            "en": "Deep research is gone: the chat no longer starts research runs, and the Clarify button on a finding and the update of a finished report are gone with it. Ask a long question in the chat, where long work will later run with a larger budget.",
+            "de": "Die Tiefenrecherche gibt es nicht mehr: Der Chat startet keine Recherchen mehr, und die Schaltfläche „Klären“ an einem Befund sowie das Fortschreiben eines fertigen Berichts entfallen damit. Stellen Sie eine lange Frage im Chat, wo lange Arbeit später mit einem größeren Budget läuft."
+          }
+        },
+        {
+          "section": "upgrade",
+          "area": "tasks",
+          "text": {
+            "en": "Reports from earlier deep research runs stay readable in the chats they were asked in, and a report filed in a project is an ordinary document there. Nothing was deleted.",
+            "de": "Berichte früherer Tiefenrecherchen bleiben in den Chats lesbar, in denen sie angefragt wurden, und ein im Projekt abgelegter Bericht ist dort ein gewöhnliches Dokument. Nichts wurde gelöscht."
+          }
+        },
+        {
+          "section": "upgrade",
+          "area": "tasks",
+          "text": {
+            "en": "Scheduled tasks keep running, now as a chat answer that files its result like any task.",
+            "de": "Geplante Aufgaben laufen weiter, jetzt als Chat-Antwort, die ihr Ergebnis wie jede Aufgabe ablegt."
+          }
         }
       ]
     },

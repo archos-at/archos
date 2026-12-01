@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 vi.mock('@/features/layout/store', () => ({
   useLayoutStore: { getState: () => ({ enabledDataSourceIds: [], availableDataSources: [], setEnabledDataSources: vi.fn() }) },
 }))
-vi.mock('@/adapters/api/deep-research-client', () => ({ getJobStatus: vi.fn(), cancelJob: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/features/documents/discard-session-resources', () => ({ discardSessionDocumentsResources: vi.fn() }))
 
 const nav = vi.hoisted(() => ({ pathname: '/app/personal/chat', search: new URLSearchParams(), replace: vi.fn() }))

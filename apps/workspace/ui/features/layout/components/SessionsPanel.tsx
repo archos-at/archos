@@ -29,9 +29,8 @@ import { useLayoutStore } from '../store'
 import { useChatStore } from '@/features/chat/store'
 import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
 import { DeleteAllSessionsConfirmationModal } from './DeleteAllSessionsConfirmationModal'
-import { useDeepResearchRuns } from '../hooks/use-deep-research-runs'
 import { groupSessionsByDate } from '../lib/group-sessions-by-date'
-import { hasResearchMark, withRunMarks } from '../lib/run-marks'
+import { hasResearchMark } from '../lib/run-marks'
 import { HISTORY_SCOPES, SCOPE_LABEL_KEY, isHistoryScope, type HistoryScope } from '../lib/history-scope'
 import type { Session } from '../types'
 import { SessionItem } from './sessions-panel/session-item'
@@ -79,11 +78,6 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
       setScopeFilter('all')
     }
   }, [isSessionsPanelOpen])
-
-  const { deepResearch } = useDeepResearchRuns({
-    isSessionsPanelOpen,
-    projectId,
-  })
 
   const handleDeleteClick = useCallback((sessionId: string) => {
     setSessionToDelete(sessionId)
@@ -143,19 +137,14 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
     [railChats, handleClose]
   )
 
-  const markedSessions = useMemo(
-    () => withRunMarks(sessions, deepResearch.kind === 'loaded' ? deepResearch.runs : []),
-    [sessions, deepResearch]
-  )
-  const researchCount = useMemo(() => markedSessions.filter(hasResearchMark).length, [markedSessions])
+  const researchCount = useMemo(() => sessions.filter(hasResearchMark).length, [sessions])
 
-  const deepResearchEnabled = Boolean(projectId) && deepResearch.kind !== 'unavailable'
-  const scope: HistoryScope = deepResearchEnabled ? scopeFilter : 'all'
+  const scope: HistoryScope = researchCount > 0 ? scopeFilter : 'all'
 
   const filteredSessions = useMemo(() => {
     const query = trimmedQuery.toLowerCase()
     const shownAbove = new Set(recentChats.map((chat) => chat.id))
-    return markedSessions.filter((s) => {
+    return sessions.filter((s) => {
       if (shownAbove.has(s.id)) return false
       if (scope === 'research' && !hasResearchMark(s)) return false
       if (scope === 'chats' && hasResearchMark(s)) return false
@@ -163,7 +152,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
       const title = s.title.trim() || untitledLabel
       return title.toLowerCase().includes(query)
     })
-  }, [markedSessions, scope, trimmedQuery, untitledLabel, recentChats])
+  }, [sessions, scope, trimmedQuery, untitledLabel, recentChats])
 
   const todayLabel = t('sessionsPanel.today')
   const groupedSessions = useMemo(
@@ -250,7 +239,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
 
           {/* Scope filter (FB-10) — the inbox toolbar pattern. It composes with
               the search: the query still covers whichever list is showing. */}
-          {deepResearchEnabled && (
+          {researchCount > 0 && (
             <ToggleGroup
               type="single"
               variant="outline"

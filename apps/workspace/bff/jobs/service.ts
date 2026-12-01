@@ -50,7 +50,7 @@ function toTaskView(definition: TaskDefinition): TaskView {
     name: definition.title,
     prompt: definition.plan.prompt,
     skillName: skill && skill.name ? skill.name : null,
-    output: definition.kind === 'deep-research' ? 'deep-research' : 'chat',
+    output: 'chat',
     dataSources: definition.plan.dataSources,
     enabled: definition.enabled,
     scheduleCron: definition.scheduleCron,
@@ -167,7 +167,7 @@ export async function createJob(
   const definition = await repository.insertDefinition({
     projectId,
     organizationId: session.organizationId,
-    kind: 'deep-research',
+    kind: 'chat',
     title: input.name,
     plan: {
       prompt: input.prompt,
@@ -377,7 +377,7 @@ export async function fireJob(
       title: definition.title,
       prompt: firePrompt,
       skillSnapshot: definition.plan.skill.name ? definition.plan.skill : null,
-      output: definition.kind === 'deep-research' ? 'deep-research' : 'chat',
+      output: 'chat',
       dataSources: definition.plan.dataSources ?? null,
       runId,
       conversationId: thread,
@@ -522,7 +522,7 @@ export async function fireScheduledJob(
         job_id: definition.id,
         run_id: run.id,
         trigger: 'schedule',
-        output: definition.kind === 'deep-research' ? 'deep-research' : 'chat',
+        output: 'chat',
       },
     })
     return { fired: true, jobId: run.backendJobId ?? undefined }

@@ -11,7 +11,6 @@ export const BFF_JOB_KINDS = [
   'purge_binned_chunks',
   'bim_extract',
   'office_rendition',
-  'file_research_report',
   'mail_import',
   'piloti_wake',
   'piloti_wake_stop',
@@ -149,16 +148,6 @@ export const officeRenditionPayloadSchema = documentWorkPayloadSchema.extend({
   mailOrigin: z.unknown().optional(),
 })
 export type OfficeRenditionPayload = z.infer<typeof officeRenditionPayloadSchema>
-
-export const fileResearchReportPayloadSchema = z.object({
-  runId: z.string().min(1),
-  projectId: z.string().min(1),
-  report: z.string().min(1),
-  cards: z.array(z.unknown()).optional(),
-  taskRunId: z.string().nullable(),
-  requester: requesterSchema.nullable(),
-})
-export type FileResearchReportPayload = z.infer<typeof fileResearchReportPayloadSchema>
 
 export const mailImportPayloadSchema = z.object({
   importId: z.guid(),

@@ -294,7 +294,6 @@ describe("the worker token", () => {
   it("reaches every tier that starts or runs a Hatchet run, with the SDK's own variables", () => {
     const tiers: Array<[string, string]> = [
       [DEPLOYMENT, "ingest-worker"],
-      [DEPLOYMENT, "agent-worker"],
       [DEPLOYMENT, "bff-jobs"],
       [DEPLOYMENT, "frontend"],
       [DEPLOYMENT, "aiq-api"],
@@ -324,7 +323,7 @@ describe("Compose's Hatchet clients", () => {
         ? Object.fromEntries(service.environment.map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]))
         : // js-yaml 5 leaves a merge key (`<<: *backend-environment`) unresolved.
           (({ "<<": merged, ...own }: Record<string, any>) => ({ ...merged, ...own }))(service.environment ?? {});
-    for (const name of ["chat", "api", "agent-worker", "ingest-worker", "frontend", "bff-jobs"]) {
+    for (const name of ["chat", "api", "ingest-worker", "frontend", "bff-jobs"]) {
       const env = envOf(services[name]);
       for (const key of ["HATCHET_CLIENT_SERVER_URL", "HATCHET_CLIENT_API_URL"]) {
         expect(env[key], `${name} ${key}`).toBe(`\${${key}:-http://hatchet-lite:8888}`);
@@ -352,7 +351,7 @@ describe("the background-work network policies", () => {
       expect(callers).toEqual([...HATCHET_CALLERS]);
       for (const f of spec.ingress[0].from) expect(f.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]).toBe(APP_NAMESPACE);
     }
-    expect(HATCHET_CALLERS).toEqual(expect.arrayContaining(["ingest-worker", "agent-worker", "bff-jobs", "frontend", "aiq-api", "aiq-agent"]));
+    expect(HATCHET_CALLERS).toEqual(expect.arrayContaining(["ingest-worker", "bff-jobs", "frontend", "aiq-api", "aiq-agent"]));
   });
 
   it("admit to the API every app workload that is told to call it", () => {

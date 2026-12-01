@@ -8,7 +8,6 @@ import { runReindexSlice } from '@/lib/documents/reindex'
 import { runPurgeBinnedChunksSlice, runRestoreFolderSlice } from '@/lib/projects/folder-bin-jobs'
 import { runPlacementReingestSlice } from '@/lib/projects/collection-placement'
 import { runMailImportSlice } from '@/lib/mail-import/job'
-import { runReportFilingJob } from '@/lib/tasks/service'
 import { runAgentWake } from '@/lib/annotations/wake-job'
 import { runAgentWakeStop } from '@/lib/annotations/wake-stop-job'
 import { runIntakeReadSlice } from '@/lib/project-intake/service'
@@ -30,7 +29,6 @@ import {
   annotationDueRemindersPayloadSchema,
   bimExtractPayloadSchema,
   eraseConversationsPayloadSchema,
-  fileResearchReportPayloadSchema,
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
   mailImportPayloadSchema,
@@ -136,7 +134,6 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   purge_binned_chunks: systemSliceHandler(purgeBinnedChunksPayloadSchema, runPurgeBinnedChunksSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
   office_rendition: systemHandler(officeRenditionPayloadSchema, runOfficeRenditionJob),
-  file_research_report: systemHandler(fileResearchReportPayloadSchema, runReportFilingJob),
   mail_import: mailImportHandler,
   piloti_wake: agentWakeHandler,
   piloti_wake_stop: systemHandler(agentWakeStopPayloadSchema, runAgentWakeStop),

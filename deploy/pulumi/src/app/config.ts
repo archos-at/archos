@@ -99,7 +99,6 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     NAT_JOB_STORE_DB_URL: w.dsn({ db: JOBS_DB, via: "pooler", driver: "postgresql+asyncpg" }),
     CHECKPOINT_DB: w.dsn({ db: CHECKPOINTS_DB, via: "pooler" }),
     SUMMARY_DB: w.dsn({ db: JOBS_DB, via: "pooler", driver: "postgresql+psycopg" }),
-    DEEP_CHECKPOINT_DB: w.dsn({ db: CHECKPOINTS_DB, via: "pooler" }),
     LISTEN_DB_URL: w.dsn({ db: JOBS_DB, via: "direct" }),
     LOCK_DB_URL: w.dsn({ db: JOBS_DB, via: "direct" }),
     APP_DATABASE_URL: w.dsn({
@@ -151,7 +150,6 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     sref("SUMMARY_DB"),
     sref("LISTEN_DB_URL"),
     sref("LOCK_DB_URL"),
-    sref("DEEP_CHECKPOINT_DB"),
     sref("REDIS_URL"),
     { name: "CONVERSATION_BUS", value: cfg.conversationBus ? "1" : "0" },
     { name: "CHAT_AFFINITY", value: cfg.backend.chatAffinity ? "1" : "0" },
@@ -221,15 +219,6 @@ export function apiEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "backend-api").filter((e) => !(typeof e.name === "string" && CHAT_ONLY_ENV.has(e.name))),
     { name: "PROCESS_ROLE", value: "api" },
-  ];
-}
-
-export function workerEnv(w: AppWiring): EnvVar[] {
-  return [
-    ...backendEnv(w, "grid-agent-worker", "research"),
-    ...codeRunnerEnv(w.codeRunnerUrl),
-    { name: "PROCESS_ROLE", value: "worker" },
-    { name: "RESEARCH_WORKERS", value: String(w.cfg.agentWorker.concurrency) },
   ];
 }
 

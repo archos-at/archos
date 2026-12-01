@@ -472,7 +472,6 @@ describe("with the Langfuse tier enabled", () => {
       ["aiq-api", "kubernetes:apps/v1:Deployment"],
       ["chat", "kubernetes:apps/v1:StatefulSet"],
       ["api", "kubernetes:apps/v1:Deployment"],
-      ["agent-worker", "kubernetes:apps/v1:Deployment"],
     ];
 
     it.each(BACKEND_TIERS)("hands %s the in-cluster API and the keys by reference", async (name, type) => {
@@ -496,7 +495,7 @@ describe("with the Langfuse tier enabled", () => {
       )) as any;
 
       expect(spec.podSelector.matchLabels["app.kubernetes.io/name"]).toBe("langfuse-web");
-      expect(callers(spec)).toEqual(["agent-worker", "aiq-agent", "aiq-api", "api", "chat"]);
+      expect(callers(spec)).toEqual(["aiq-agent", "aiq-api", "api", "chat"]);
       expect(spec.ingress[0].ports).toEqual([{ protocol: "TCP", port: 3000 }]);
     });
 

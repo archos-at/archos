@@ -152,7 +152,7 @@ export async function resolveConversationContext(
       projectMemory: { readableFolderIds },
       workspaceRead: workspaceReadOf(kind, conversationId, audience.solo),
       features: {
-        deepResearch: entitlement.deepResearch && !confined,
+        deepResearch: false,
         tasks: entitlement.tasks && !confined,
       },
     },

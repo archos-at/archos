@@ -54,8 +54,6 @@ export const runs = {
     openInThread: 'Open in thread',
     cancel: 'Stop',
     writeNow: 'Write now',
-    continue: 'Update report',
-    continueClosed: 'Closed project: no new research',
   },
   documents: {
     receiptLabel: 'Documents named for this task',
@@ -100,11 +98,6 @@ export const runs = {
     acceptedAnon: 'Accepted',
     rejected: 'Sent back: {reason}',
     rejectedAnon: 'Sent back',
-  },
-  connection: {
-    reconnecting:
-      'The live view lost its connection and is reconnecting. The task is still running.',
-    lost: 'The live view is disconnected. The task is still running — reload to follow it again.',
   },
   block: {
     aria: 'Task {title}: {status}',

@@ -28,24 +28,24 @@ describe.skipIf(!url)('model-config service against live Postgres', () => {
 
     const v1 = await createAndActivateVersion({
       organizationId: org,
-      overrides: { deep_research: { model: 'vendor/model-a' } },
-      modelSnapshot: { deep_research: { id: 'vendor/model-a', contextLength: 200000 } },
+      overrides: { follow_ups: { model: 'vendor/model-a' } },
+      modelSnapshot: { follow_ups: { id: 'vendor/model-a', contextLength: 200000 } },
       comment: 'first',
       actorUserId: 'admin_1',
     })
     expect(v1.version).toBe(1)
-    expect(await getActiveModelOverrides(org)).toEqual({ deep_research: 'vendor/model-a' })
+    expect(await getActiveModelOverrides(org)).toEqual({ follow_ups: 'vendor/model-a' })
 
     const v2 = await createAndActivateVersion({
       organizationId: org,
-      overrides: { deep_research: { model: 'vendor/model-b' }, shallow_research: { model: 'vendor/model-c' } },
+      overrides: { follow_ups: { model: 'vendor/model-b' }, shallow_research: { model: 'vendor/model-c' } },
       modelSnapshot: null,
       comment: 'second',
       actorUserId: 'admin_1',
     })
     expect(v2.version).toBe(2)
     expect(await getActiveModelOverrides(org)).toEqual({
-      deep_research: 'vendor/model-b',
+      follow_ups: 'vendor/model-b',
       shallow_research: 'vendor/model-c',
     })
 
@@ -53,7 +53,7 @@ describe.skipIf(!url)('model-config service against live Postgres', () => {
     expect(versions.map((v) => v.version)).toEqual([2, 1])
 
     await activateVersion({ organizationId: org, versionId: v1.id, actorUserId: 'admin_2' })
-    expect(await getActiveModelOverrides(org)).toEqual({ deep_research: 'vendor/model-a' })
+    expect(await getActiveModelOverrides(org)).toEqual({ follow_ups: 'vendor/model-a' })
     expect((await listVersions(org)).length).toBe(2)
     expect((await getOrgModelConfig(org)).updatedBy).toBe('admin_2')
 

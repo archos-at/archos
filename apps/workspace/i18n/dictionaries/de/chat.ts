@@ -196,9 +196,6 @@ export const chat: typeof en.chat = {
       not_applicable: 'nicht anwendbar',
     },
     grounding: { sourced: 'belegt', derived: 'abgeleitet', open: 'ohne Beleg' },
-    clarify: 'Klären',
-    clarifyClosed: 'Abgeschlossenes Projekt: keine neue Recherche zu offenen Befunden.',
-    commissioned: 'Aufgabe angelegt',
     change: {
       new: 'neu',
       changed: 'geändert',
