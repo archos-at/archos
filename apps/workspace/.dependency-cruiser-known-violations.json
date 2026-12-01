@@ -1493,23 +1493,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/FindingsMatrix.tsx",
-    "to": "ui/features/projects/lib/current-project.tsx",
-    "unresolvedTo": "@/features/projects/lib/current-project",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/FollowUpsRail.tsx",
     "to": "ui/features/cards/components/FollowUpChips.tsx",
     "unresolvedTo": "@/features/cards/components/FollowUpChips",
@@ -3204,40 +3187,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/layout/components/chat-area/use-chat-area-controller.tsx",
-    "to": "ui/features/runs/hooks/use-commission-run.ts",
-    "unresolvedTo": "@/features/runs/hooks/use-commission-run",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/layout/components/chat-area/use-chat-area-controller.tsx",
-    "to": "ui/features/runs/lib/carry-forward.ts",
-    "unresolvedTo": "@/features/runs/lib/carry-forward",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/layout/components/chat-drop-zone.tsx",
     "to": "ui/features/documents/components/file-drop-overlay.tsx",
     "unresolvedTo": "@/features/documents/components/file-drop-overlay",
@@ -3275,23 +3224,6 @@
     "from": "ui/features/layout/components/ChatToolbar.tsx",
     "to": "ui/features/chat/lib/conversation-on-server.ts",
     "unresolvedTo": "@/features/chat/lib/conversation-on-server",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/layout/components/ChatToolbar.tsx",
-    "to": "ui/features/chat/lib/session-activity.ts",
-    "unresolvedTo": "@/features/chat/lib/session-activity",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -5381,43 +5313,9 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/runs/components/RunBlock.tsx",
-    "to": "ui/features/projects/lib/current-project.tsx",
-    "unresolvedTo": "@/features/projects/lib/current-project",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/runs/components/RunBlockMessage.tsx",
     "to": "ui/features/documents/lib/open-file-peek.ts",
     "unresolvedTo": "@/features/documents/lib/open-file-peek",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/runs/hooks/use-commission-run.ts",
-    "to": "ui/features/projects/lib/current-project.tsx",
-    "unresolvedTo": "@/features/projects/lib/current-project",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
