@@ -107,7 +107,8 @@ features:
   - id: chat.skills
     capability: Chat and answers
     label: Skills in einer Antwort
-    gap: skill_activated
+    uses:
+      - event: skill_activated
   - id: chat.proposals
     capability: Chat and answers
     label: Vorschläge des Agenten entscheiden

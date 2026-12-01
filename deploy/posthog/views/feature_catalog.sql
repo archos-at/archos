@@ -22,7 +22,7 @@ FROM (SELECT arrayJoin([
         tuple(10, 'chat.export', 'Chat und Antworten', 'Antwort exportieren', true, false, false, ''),
         tuple(11, 'chat.attachments', 'Chat und Antworten', 'Dateien in den Chat legen', true, false, false, ''),
         tuple(12, 'chat.dictation', 'Chat und Antworten', 'Diktieren', false, false, false, 'dictation_used'),
-        tuple(13, 'chat.skills', 'Chat und Antworten', 'Skills in einer Antwort', false, false, false, 'skill_activated'),
+        tuple(13, 'chat.skills', 'Chat und Antworten', 'Skills in einer Antwort', true, false, false, ''),
         tuple(14, 'chat.proposals', 'Chat und Antworten', 'Vorschläge des Agenten entscheiden', true, false, true, ''),
         tuple(15, 'chat.research', 'Chat und Antworten', 'Tiefe Recherche', true, true, false, ''),
         tuple(16, 'docs.project_files', 'Dokumente und Ablage', 'Projektdateien', true, true, true, ''),

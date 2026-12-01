@@ -212,13 +212,14 @@ def render_agent_tool_events(registry: dict) -> str:
     return (
         HEADER
         + "-- One row per tool the in-product agent called, from Langfuse's TOOL observations.\n"
-        + "-- Langfuse rows carry no office, so the platform's own offices are in it too.\n"
+        + "-- The office comes from the trace's org: tag (prod_events); a trace without one keeps no office.\n"
         + "SELECT\n"
         + "    e.timestamp AS timestamp,\n"
         + "    JSONExtractString(e.properties, 'langfuse_observation_name') AS tool,\n"
         + f"    {_multi_if(branches, '    ')} AS feature,\n"
         + "    JSONExtractString(e.properties, 'langfuse_user_id') AS langfuse_user_id,\n"
-        + "    JSONExtractString(e.properties, 'langfuse_trace_id') AS trace_id\n"
+        + "    JSONExtractString(e.properties, 'langfuse_trace_id') AS trace_id,\n"
+        + "    e.organization_id AS organization_id\n"
         + "FROM customer_events AS e\n"
         + "WHERE e.event = 'langfuse observation' AND JSONExtractString(e.properties, 'langfuse_type') = 'TOOL'\n"
     )

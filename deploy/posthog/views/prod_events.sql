@@ -31,7 +31,12 @@ SELECT
             NULL
         )
     ) AS deployment,
-    coalesce(e.properties.organization_id, e.`$group_0`) AS organization_id,
+    -- Langfuse rows name the office in a tag (`org:<id>`), the same regex way as app_host.
+    coalesce(
+        e.properties.organization_id,
+        nullIf(e.`$group_0`, ''),
+        nullIf(extract(coalesce(e.properties.langfuse_tags, ''), 'org:(org_[A-Za-z0-9]+)'), '')
+    ) AS organization_id,
     -- The marketing website shares the project and the `deployment` property:
     -- its browser events carry its host, its server event `website_enquiry` the
     -- service. Everything else is the product.
