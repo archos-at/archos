@@ -129,6 +129,14 @@
         },
         {
           "section": "improvements",
+          "area": "agents",
+          "text": {
+            "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
+            "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "bim",
           "text": {
             "en": "Questions that walk through a model step by step, such as every window, its wall and the light it gets, or each storey in turn, are now worked through in one calculation instead of many single queries, so the answer comes faster and the check covers every element.",

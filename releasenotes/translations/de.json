@@ -4700,6 +4700,10 @@
     "de": "Die Adresse im Dialog für ein neues Projekt behält Ihre Eingabe bei. Bisher wurde nach drei Buchstaben eine Liste der Bundesländer angezeigt und der Text gelöscht."
   },
   {
+    "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
+    "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
+  },
+  {
     "en": "The answer and the input field share one column, the thread header no longer lets the conversation show through or squeezes its title under \"New chat\", and the input field's controls fit in one row on a phone.",
     "de": "Antwort und Eingabefeld befinden sich in derselben Spalte, der Thread-Header lässt die Unterhaltung nicht mehr durchscheinen und quetscht seinen Titel nicht mehr unter „Neuer Chat“, und die Steuerelemente des Eingabefelds passen auf dem Smartphone in eine Zeile."
   },
