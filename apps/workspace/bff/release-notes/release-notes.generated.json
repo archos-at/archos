@@ -49,6 +49,38 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Opening a file from search results in the Archiv now works for files that sit in another folder; before, clicking such a result did nothing.",
+            "de": "Das Öffnen einer Datei aus den Suchergebnissen im Archiv funktioniert jetzt auch bei Dateien in einem anderen Ordner; zuvor passierte beim Anklicken eines solchen Ergebnisses nichts."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A file whose upload to a chat failed or was cancelled can now be added again, and ARCHOS then reads it; before, the chat refused it as „bereits hinzugefügt“ although ARCHOS had never received it.",
+            "de": "Eine Datei, deren Upload in einen Chat fehlgeschlagen ist oder abgebrochen wurde, kann jetzt erneut hinzugefügt werden, woraufhin ARCHOS sie einliest; bisher weist der Chat sie als „bereits hinzugefügt“ ab, obwohl ARCHOS sie nie erhalten hat."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "„Datei anzeigen“ above the message field now always opens the file the question is about, also after you switched pages.",
+            "de": "„Datei anzeigen“ oberhalb des Nachrichtenfelds öffnet jetzt immer die Datei, auf die sich die Frage bezieht – auch nachdem Sie die Seite gewechselt haben."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A file ARCHOS made opens when you click anywhere on its card, and „Im Projekt öffnen“ takes you to the project's Ablage when the file is already open beside the chat.",
+            "de": "Eine von ARCHOS erstellte Datei öffnet sich, wenn Sie auf eine beliebige Stelle ihrer Karte klicken, und „Im Projekt öffnen“ führt Sie zur Ablage des Projekts, wenn die Datei bereits neben dem Chat geöffnet ist."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "bim",
           "text": {
             "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",

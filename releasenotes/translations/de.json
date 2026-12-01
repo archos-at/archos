@@ -340,6 +340,10 @@
     "de": "Mit einem Feld oberhalb der Liste finden Sie E-Mails nach Absender oder Betreff."
   },
   {
+    "en": "A file ARCHOS made opens when you click anywhere on its card, and „Im Projekt öffnen“ takes you to the project's Ablage when the file is already open beside the chat.",
+    "de": "Eine von ARCHOS erstellte Datei öffnet sich, wenn Sie auf eine beliebige Stelle ihrer Karte klicken, und „Im Projekt öffnen“ führt Sie zur Ablage des Projekts, wenn die Datei bereits neben dem Chat geöffnet ist."
+  },
+  {
     "en": "A file ARCHOS makes in a Persönlich chat can now be kept: the card offers „In Meine Ablage legen“ and saves it to your own shelf. Until now the card offered „Ins Projekt ablegen“ there and it always failed, because a Persönlich chat has no project.",
     "de": "Eine Datei, die ARCHOS in einem Persönlich-Chat erstellt, können Sie jetzt behalten: Die Karte bietet „In Meine Ablage legen“ an und speichert sie in Ihrer eigenen Ablage. Bisher schlägt „Ins Projekt ablegen“ dort immer fehl, weil ein Persönlich-Chat kein Projekt hat."
   },
@@ -462,6 +466,10 @@
   {
     "en": "A file whose upload is still on its way says „Wird hochgeladen“ again instead of „Wird gelesen“.",
     "de": "Bei einer Datei, deren Upload noch läuft, steht wieder „Wird hochgeladen“ statt „Wird gelesen“."
+  },
+  {
+    "en": "A file whose upload to a chat failed or was cancelled can now be added again, and ARCHOS then reads it; before, the chat refused it as „bereits hinzugefügt“ although ARCHOS had never received it.",
+    "de": "Eine Datei, deren Upload in einen Chat fehlgeschlagen ist oder abgebrochen wurde, kann jetzt erneut hinzugefügt werden, woraufhin ARCHOS sie einliest; bisher weist der Chat sie als „bereits hinzugefügt“ ab, obwohl ARCHOS sie nie erhalten hat."
   },
   {
     "en": "A file you filed as the next revision of another, and that the content check held back, is now linked to that older revision once a reviewer allows it, instead of arriving on its own. If the older revision has been archived or removed by then, the allowed file arrives on its own; if it was renamed, the link still finds it.",
@@ -3492,6 +3500,10 @@
     "de": "Beim Öffnen eines Verweises auf eine Zeichnung oder ein Foto wird die zugehörige Zeichnung, etwa der Grundriss oder der Schnitt, mit einem beschrifteten Kasten markiert, statt nur die Seite zu öffnen. Der Kasten zeigt, welche Zeichnung auf dem Blatt gelesen wurde, nicht das genaue Objekt darin."
   },
   {
+    "en": "Opening a file from search results in the Archiv now works for files that sit in another folder; before, clicking such a result did nothing.",
+    "de": "Das Öffnen einer Datei aus den Suchergebnissen im Archiv funktioniert jetzt auch bei Dateien in einem anderen Ordner; zuvor passierte beim Anklicken eines solchen Ergebnisses nichts."
+  },
+  {
     "en": "Opening a file on a phone shows its name again. In the file preview, long filenames and the „Von Piloti erstellt\" line were being squeezed out by the row of buttons beside them.",
     "de": "Beim Öffnen einer Datei am Smartphone wird ihr Name wieder angezeigt. In der Dateivorschau werden lange Dateinamen und die Zeile „Von Piloti erstellt“ von der danebenliegenden Button-Reihe verdrängt."
   },
@@ -6518,6 +6530,10 @@
   {
     "en": "„Beide behalten“ for „Plan 2.pdf“ now suggests „Plan 3.pdf“ instead of „Plan 2 2.pdf“.",
     "de": "„Beide behalten“ schlägt für „Plan 2.pdf“ jetzt „Plan 3.pdf“ statt „Plan 2 2.pdf“ vor."
+  },
+  {
+    "en": "„Datei anzeigen“ above the message field now always opens the file the question is about, also after you switched pages.",
+    "de": "„Datei anzeigen“ oberhalb des Nachrichtenfelds öffnet jetzt immer die Datei, auf die sich die Frage bezieht – auch nachdem Sie die Seite gewechselt haben."
   },
   {
     "en": "„Erstelle ein Dokument über …“ now starts a deep research whose finished report is filed in the project under Berichte. If you only want a thorough answer, you still get it in the chat.",
