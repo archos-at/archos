@@ -185,6 +185,7 @@ export const research = {
   inputArea: {
     subjectCleared: 'No longer asking about that file.',
     subjectClearedUndo: 'Undo',
+    showFileFailed: 'The file can’t be opened right now.',
     aiDisclosure:
       '{productName} is an AI — answers can be wrong; verify them against the cited files.',
     placeholderDefault: 'Check data sources and ask a research question...',

@@ -3510,23 +3510,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/layout/components/input-area/composer-above-field.tsx",
-    "to": "ui/features/documents/stores/file-preview-store.ts",
-    "unresolvedTo": "@/features/documents/stores/file-preview-store",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/layout/components/input-area/composer-controls.tsx",
     "to": "ui/features/chat/components/effort-dial/index.ts",
     "unresolvedTo": "@/features/chat/components/effort-dial",

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { GENERATED_DOCUMENT_FOLDER_NAME } from '@/lib/documents/generated-folder'
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
-import { documentFilesHref, openFiledDocument } from '@/features/documents/chat-card-parts'
+import { documentFilesHref, isDocumentShown, openFiledDocument } from '@/features/documents/chat-card-parts'
 import { SaveToProjectDialog } from '@/features/documents/save-to-project'
 import { draftFileType, filedExtension } from '@/lib/conversations/draft-media'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -43,6 +43,7 @@ export function openFiled(target: FiledTarget): void {
 
 export function openFiledInPlace(event: MouseEvent<HTMLAnchorElement>, target: FiledTarget): void {
   if (target.isMobile || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+  if (isDocumentShown(target.documentId)) return
   event.preventDefault()
   openFiled(target)
 }
