@@ -17,6 +17,7 @@ export const STEP_KINDS = [
   'clarification',
   'look',
   'action',
+  'todos',
 ] as const
 export type StepKind = (typeof STEP_KINDS)[number]
 
@@ -68,6 +69,14 @@ export interface StoredAction {
   elapsedMs?: number
 }
 
+export const TODO_STATUSES = ['pending', 'in_progress', 'completed'] as const
+export type TodoStatus = (typeof TODO_STATUSES)[number]
+
+export interface StoredTodo {
+  content: string
+  status: TodoStatus
+}
+
 export interface StoredTurnEvent {
   key: string
   values?: Record<string, string>
@@ -107,6 +116,7 @@ export interface StoredThinkingStep {
   slot?: string
   detail?: Record<string, StepDetailValue>
   action?: StoredAction
+  todos?: StoredTodo[]
   callId?: string
   subagentRunId?: string
 }
@@ -154,6 +164,7 @@ const DROP_ORDER: Readonly<Record<StepKind, number>> = {
   look: 1,
   action: 2,
   sources: 2,
+  todos: 2,
 }
 const dropTier = (step: StoredThinkingStep): number =>
   step.kind === 'status' && step.id.startsWith('subagent:') ? DROP_ORDER.action : DROP_ORDER[step.kind]
@@ -176,6 +187,8 @@ const MAX_CALL_ID_CHARS = 64
 const MAX_SUBAGENT_RUN_ID_CHARS = 64
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
+const MAX_TODOS = 30
+const MAX_TODO_CHARS = 300
 
 const CONFIDENCES = ['low', 'medium', 'high'] as const
 export const CAPPED_REASONS = [
@@ -333,6 +346,16 @@ function sanitizeAction(input: unknown): StoredAction | null {
   return placed
 }
 
+function sanitizeTodos(input: unknown): StoredTodo[] | undefined {
+  if (!Array.isArray(input)) return undefined
+  const todos = input.slice(0, MAX_TODOS).flatMap((item): StoredTodo[] => {
+    if (!isRecord(item)) return []
+    const content = cap(item.content, MAX_TODO_CHARS)
+    return content ? [{ content, status: oneOf(item.status, TODO_STATUSES) ?? 'pending' }] : []
+  })
+  return todos.length > 0 ? todos : undefined
+}
+
 const isTraceLane = (value: unknown): value is TraceLaneCard =>
   isRecord(value) &&
   typeof value.key === 'string' &&
@@ -382,6 +405,8 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (detail) step.detail = detail
   const action = input.kind === 'action' ? sanitizeAction(input.action) : null
   if (action) step.action = action
+  const todos = input.kind === 'todos' ? sanitizeTodos(input.todos) : undefined
+  if (todos) step.todos = todos
   const callId =
     input.kind === 'action' || input.kind === 'sources' ? cap(input.callId, MAX_CALL_ID_CHARS) : undefined
   if (callId) step.callId = callId

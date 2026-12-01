@@ -1349,6 +1349,9 @@ export const chat = {
           annotationsReply: 'Replying to an annotation …',
           look: 'Looking at the document …',
           workspaceCall: 'Working in the workspace …',
+          todos: 'Updating the plan …',
+          deepResearch: 'Handing the question to deep research …',
+          resultsRead: 'Reading an earlier result in parts …',
         },
         synthesis: 'Composing the answer …',
         citations: 'Checking every citation against the sources …',
@@ -1446,6 +1449,9 @@ export const chat = {
       note: 'Note',
       card: 'Card',
       compliance: 'Compliance check',
+      plan: 'Plan',
+      deepResearch: 'Deep research',
+      results: 'Earlier result',
     },
     nodeName: {
       clarification: 'Clarifying question',
@@ -1474,6 +1480,14 @@ export const chat = {
     reasoningGraphLabel: 'Reasoning trace',
     stepsLabel: 'Thinking steps',
     stepsHeading: 'Intermediate steps',
+    plan: {
+      heading: 'Plan',
+      status: {
+        pending: 'open',
+        in_progress: 'in progress',
+        completed: 'done',
+      },
+    },
     subagents: {
       heading: 'Subagents',
       steps: '{count, plural, one {# step} other {# steps}}',
@@ -1485,6 +1499,7 @@ export const chat = {
       },
       name: {
         deepResearcher: 'Deep research',
+        deepResearch: 'Deep research',
         planner: 'Planning',
         researcher: 'Research',
         writer: 'Report',

@@ -1351,6 +1351,9 @@ export const chat: typeof en.chat = {
           annotationsReply: 'Antwort auf eine Anmerkung wird geschrieben …',
           look: 'Betrachtet das Dokument …',
           workspaceCall: 'Arbeitet im Arbeitsbereich …',
+          todos: 'Aktualisiert den Plan …',
+          deepResearch: 'Übergibt die Frage an die Tiefenrecherche …',
+          resultsRead: 'Liest ein früheres Ergebnis in Teilen …',
         },
         synthesis: 'Antwort wird formuliert …',
         citations: 'Belege werden gegen die Quellen geprüft …',
@@ -1447,6 +1450,9 @@ export const chat: typeof en.chat = {
       note: 'Notiz',
       card: 'Karte',
       compliance: 'Normprüfung',
+      plan: 'Plan',
+      deepResearch: 'Tiefenrecherche',
+      results: 'Früheres Ergebnis',
     },
     nodeName: {
       clarification: 'Rückfrage',
@@ -1485,6 +1491,14 @@ export const chat: typeof en.chat = {
     reasoningGraphLabel: 'Herleitung',
     stepsLabel: 'Denkschritte',
     stepsHeading: 'Zwischenschritte',
+    plan: {
+      heading: 'Plan',
+      status: {
+        pending: 'offen',
+        in_progress: 'in Arbeit',
+        completed: 'erledigt',
+      },
+    },
     subagents: {
       heading: 'Teilagenten',
       steps: '{count, plural, one {# Schritt} other {# Schritte}}',
@@ -1496,6 +1510,7 @@ export const chat: typeof en.chat = {
       },
       name: {
         deepResearcher: 'Tiefenrecherche',
+        deepResearch: 'Tiefenrecherche',
         planner: 'Planung',
         researcher: 'Recherche',
         writer: 'Bericht',
