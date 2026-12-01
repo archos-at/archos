@@ -73,7 +73,7 @@ async def recall_references(messages: Iterable[Any]) -> int:
         return 0
     scope = _scope()
     recalled = 0
-    for ref, anchor in list(wanted.items())[:MAX_RECALLED_PER_TURN]:
+    for ref, anchor in list(wanted.items())[-MAX_RECALLED_PER_TURN:]:
         found = await asyncio.to_thread(recall, ref, anchor, scope)
         if found is not None and file_recalled(*found) == ref:
             recalled += 1
