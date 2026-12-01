@@ -172,6 +172,9 @@ class MutationObserver {
   observe() {}
   unobserve() {}
   disconnect() {}
+  takeRecords() {
+    return []
+  }
 }
 
 Object.defineProperty(global, 'localStorage', { value: localStorageMock, configurable: true })
@@ -202,8 +205,7 @@ if (typeof globalThis.localStorage?.removeItem !== 'function') {
 }
 // @ts-expect-error - Partial mock
 global.IntersectionObserver = IntersectionObserver
-// @ts-expect-error - Partial mock
-global.MutationObserver = MutationObserver
+global.MutationObserver = MutationObserver as unknown as typeof globalThis.MutationObserver
 
 const originalDateToLocaleString = Date.prototype.toLocaleString
 const originalDateToLocaleDateString = Date.prototype.toLocaleDateString

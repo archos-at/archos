@@ -10,14 +10,20 @@ import {
   type SupportTicket,
 } from '@/lib/posthog-support/types'
 import { maskChatText } from '@/lib/upload-screening/service'
+import { fromPosthogMarkdown, maskedTicketText, readFeedbackMarkdown } from './feedback-images'
 import { ownReport, readableReport } from './report-access'
+import { assertOwnImages, attachOwnImages } from './image-service'
 import { markOwnProductFeedbackSeen } from './repository'
 import { toOwnSummary } from './own-summary'
 import { announceToSupport } from './support-analytics'
 import { supportConfig } from './support-config'
 import type { OwnProductFeedbackMessage, OwnProductFeedbackThread } from './types'
 
-function threadMessages(row: ProductFeedback, ticketMessages: SupportMessage[]): OwnProductFeedbackMessage[] {
+function threadMessages(
+  row: ProductFeedback,
+  ticketMessages: SupportMessage[],
+  config: PosthogSupportConfig | null
+): OwnProductFeedbackMessage[] {
   const header = `[${row.kind}] #${row.id}`
   const first: OwnProductFeedbackMessage = {
     id: row.id,
@@ -32,7 +38,7 @@ function threadMessages(row: ProductFeedback, ticketMessages: SupportMessage[]):
       id: message.id,
       author: message.author === 'customer' ? ('reporter' as const) : ('team' as const),
       authorName: message.authorName,
-      content: message.content,
+      content: fromPosthogMarkdown(message.content, config),
       createdAt: message.createdAt,
     }))
   return [first, ...rest]
@@ -69,7 +75,7 @@ export async function getOwnProductFeedbackThread(
   const seen = live && mine ? { ...row, reporterSeenAt: seenAt } : row
   return {
     report: toOwnSummary(seen, live?.ticket ?? null, config, session.userId),
-    messages: threadMessages(row, live?.messages ?? []),
+    messages: threadMessages(row, live?.messages ?? [], config),
     live: live !== null,
   }
 }
@@ -84,9 +90,12 @@ export async function replyToOwnProductFeedback(
   if (!config || !row.posthogTicketId || !row.posthogWidgetSessionId) {
     throw new ConflictError('This report cannot be answered here.')
   }
-  let masked: string
+  const { imageIds } = readFeedbackMarkdown(message)
+  await assertOwnImages(session, imageIds, row.id)
+  await attachOwnImages(session, imageIds, row.id)
+  let masked: Awaited<ReturnType<typeof maskedTicketText>>
   try {
-    masked = (await maskChatText(session.organizationId, message)).text
+    masked = await maskedTicketText(message, config, async (text) => (await maskChatText(session.organizationId, text)).text)
   } catch (error) {
     console.error(`[product-feedback] reply on report ${row.id} not sent: the policy could not mask it`, error)
     throw new UpstreamError('Your reply could not be sent.')
@@ -96,7 +105,7 @@ export async function replyToOwnProductFeedback(
       ticketId: row.posthogTicketId,
       widgetSessionId: row.posthogWidgetSessionId,
       distinctId: session.userId,
-      message: masked,
+      message: masked.plainText,
     })
   } catch (error) {
     if (error instanceof PosthogSupportUnavailableError) throw new UpstreamError('Your reply could not be sent.')

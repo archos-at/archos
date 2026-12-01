@@ -9,6 +9,10 @@ import type {
 import { FeedbackThreadsDialog, type FeedbackThreadsApi } from './feedback-threads'
 import { PRODUCT_NAME } from '@/lib/brand'
 
+vi.mock('@/components/ui/rich-text-editor', async () => ({
+  RichTextEditor: (await import('./rich-text-editor.fake')).FakeRichTextEditor,
+}))
+
 const REPORT: OwnProductFeedbackSummary = {
   id: '0b1c2d3e-4f50-4617-8899-aabbccddee01',
   kind: 'bug',
@@ -175,14 +179,13 @@ describe('FeedbackThreadsDialog: one thread', () => {
     expect(detail().getByTestId('feedback-case-status')).toHaveAttribute('data-state', 'awaiting')
   })
 
-  test('sends a reply with Enter, shows it, and keeps the field for the next one', async () => {
+  test('sends a reply with ⌘/Ctrl + Enter, shows it, and keeps the field for the next one', async () => {
     const user = userEvent.setup()
     const api = fakeApi()
     render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={api} initialReportId={REPORT.id} />)
 
     const input = await screen.findByTestId('feedback-reply-input')
-    expect(input).toHaveAttribute('enterkeyhint', 'send')
-    await user.type(input, 'Since yesterday, in Firefox too.{Enter}')
+    await user.type(input, 'Since yesterday, in Firefox too.{Control>}{Enter}{/Control}')
 
     await waitFor(() => expect(api.reply).toHaveBeenCalledWith(REPORT.id, 'Since yesterday, in Firefox too.'))
     expect(await screen.findByText('Since yesterday, in Firefox too.')).toBeInTheDocument()
@@ -197,7 +200,7 @@ describe('FeedbackThreadsDialog: one thread', () => {
     const input = await screen.findByTestId('feedback-reply-input')
     await user.click(input)
     await user.type(input, 'Only above 50 MB.')
-    await user.click(screen.getByTestId('feedback-reply-input-send'))
+    await user.click(screen.getByTestId('feedback-reply-send'))
 
     await waitFor(() => expect(api.reply).toHaveBeenCalledWith(REPORT.id, 'Only above 50 MB.'))
     expect(screen.getByTestId('feedback-reply-input')).toHaveFocus()
@@ -208,7 +211,7 @@ describe('FeedbackThreadsDialog: one thread', () => {
     const api = fakeApi({ reply: vi.fn(async () => ({ ok: true as const, thread: THREAD })) })
     render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={api} initialReportId={REPORT.id} />)
 
-    await user.type(await screen.findByTestId('feedback-reply-input'), 'Still there?{Enter}')
+    await user.type(await screen.findByTestId('feedback-reply-input'), 'Still there?{Control>}{Enter}{/Control}')
 
     expect(await screen.findByText('Still there?')).toBeInTheDocument()
   })
@@ -218,7 +221,7 @@ describe('FeedbackThreadsDialog: one thread', () => {
     const api = fakeApi({ reply: vi.fn(async () => ({ ok: false as const, reason: 'failed' as const })) })
     render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={api} initialReportId={REPORT.id} />)
 
-    await user.type(await screen.findByTestId('feedback-reply-input'), 'Still broken{Enter}')
+    await user.type(await screen.findByTestId('feedback-reply-input'), 'Still broken{Control>}{Enter}{/Control}')
 
     expect(await screen.findByText('Your reply could not be sent. Please try again.')).toBeInTheDocument()
     expect(screen.getByTestId('feedback-reply-input')).toHaveValue('Still broken')
@@ -229,7 +232,7 @@ describe('FeedbackThreadsDialog: one thread', () => {
     const api = fakeApi({ reply: vi.fn(async () => ({ ok: false as const, reason: 'rate-limited' as const })) })
     render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={api} initialReportId={REPORT.id} />)
 
-    await user.type(await screen.findByTestId('feedback-reply-input'), 'Again{Enter}')
+    await user.type(await screen.findByTestId('feedback-reply-input'), 'Again{Control>}{Enter}{/Control}')
 
     expect(await screen.findByText(/a lot of replies in the last hour/)).toBeInTheDocument()
   })

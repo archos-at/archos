@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 export const PRODUCT_FEEDBACK_KINDS = ['bug', 'idea', 'praise', 'question'] as const
 export type ProductFeedbackKind = (typeof PRODUCT_FEEDBACK_KINDS)[number]
@@ -50,3 +50,24 @@ export const productFeedback = pgTable(
 
 export type ProductFeedback = typeof productFeedback.$inferSelect
 export type NewProductFeedback = typeof productFeedback.$inferInsert
+
+export const productFeedbackImages = pgTable(
+  'product_feedback_images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id').notNull(),
+    userId: text('user_id').notNull(),
+    reportId: uuid('report_id').references(() => productFeedback.id, { onDelete: 'cascade' }),
+    bucket: text('bucket').notNull(),
+    storageKey: text('storage_key').notNull(),
+    contentType: text('content_type').notNull(),
+    bytes: integer('bytes').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    reportIdx: index('product_feedback_images_report_idx').on(table.reportId),
+    orgUserIdx: index('product_feedback_images_org_user_idx').on(table.organizationId, table.userId),
+  })
+)
+
+export type ProductFeedbackImage = typeof productFeedbackImages.$inferSelect

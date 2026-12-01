@@ -59,6 +59,10 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/inbound-mail/staging.ts::stagedObjectUrlForBackend': {
     exempt: 'presigns the staged raw message for the Python mail reader, a machine (`POST /v1/mail/read`). Nobody downloads it.',
   },
+  'lib/product-feedback/image-service.ts::feedbackImageResponse': {
+    exempt:
+      'a screenshot the member put into their own feedback, handed to them, their office admin or platform staff; it is no project document, so the document access log has no row to record it against.',
+  },
   'lib/s3.ts::presignForBackend': {
     exempt:
       'signs, against the in-network endpoint, the command its caller built for the backend, a machine. A caller that reads builds the GetObjectCommand itself and is classified here in its own right.',

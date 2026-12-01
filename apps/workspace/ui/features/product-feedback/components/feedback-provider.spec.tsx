@@ -1,6 +1,10 @@
 import { render, screen, waitFor } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+vi.mock('@/components/ui/rich-text-editor', async () => ({
+  RichTextEditor: (await import('./rich-text-editor.fake')).FakeRichTextEditor,
+}))
+
 let search = ''
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -12,6 +16,7 @@ vi.mock('next/navigation', () => ({
 const REPORT_ID = '7b6a2c1e-0000-4000-8000-000000000001'
 
 vi.mock('@/lib/product-feedback/client', () => ({
+  uploadFeedbackImage: vi.fn(),
   fetchOwnFeedback: vi.fn(async () => ({ reports: [], updatedCount: 0, live: true, nextCursor: null })),
   fetchOfficeFeedback: vi.fn(async () => ({ reports: [], live: true, nextCursor: null })),
   fetchOwnFeedbackThread: vi.fn(async () => ({

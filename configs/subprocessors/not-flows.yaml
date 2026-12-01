@@ -157,6 +157,12 @@ env:
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'
+    - 'js:@tiptap/extension-image'
+    - 'js:@tiptap/extensions'
+    - 'js:@tiptap/markdown'
+    - 'js:@tiptap/pm'
+    - 'js:@tiptap/react'
+    - 'js:@tiptap/starter-kit'
     - 'js:github-slugger'
     - 'js:micromark'
     - 'js:micromark-extension-gfm'
