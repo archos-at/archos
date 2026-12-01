@@ -7,10 +7,10 @@ from typing import Any
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
-from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.messages import trim_messages
 
+from agent.common.message_utils import is_question
 from agent.common.passage_fence import fenced_spans
 from agent.common.passage_fence import unfenced
 
@@ -130,7 +130,7 @@ TRIM_TO_SHARE = 0.625
 
 def prune_tool_results(messages: list[BaseMessage], *, keep_turns: int = 1, batch_turns: int = 1) -> list[BaseMessage]:
     messages = replay_retired_look_names(messages)
-    boundaries = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
+    boundaries = [i for i, m in enumerate(messages) if is_question(m)]
     if len(boundaries) <= keep_turns + 1:
         return list(messages)
     pruned_turns = (len(boundaries) - (keep_turns + 1)) // batch_turns * batch_turns
@@ -160,14 +160,14 @@ def history_window(messages: list[BaseMessage], max_tokens: int) -> list[BaseMes
             break
         pruned = prune_tool_results(messages, **fallback)
     first = window_start(messages, max_tokens)
-    humans = [i for i, m in enumerate(pruned) if isinstance(m, HumanMessage)]
+    humans = [i for i, m in enumerate(pruned) if is_question(m)]
     start = humans[first] if first < len(humans) else 0
     return trim_message_history(pruned[start:], max_tokens)
 
 
 def window_start(messages: list[BaseMessage], max_tokens: int) -> int:
     prose = prune_tool_results(messages, keep_turns=0)
-    starts = [i for i, m in enumerate(prose) if isinstance(m, HumanMessage)]
+    starts = [i for i, m in enumerate(prose) if is_question(m)]
     if not starts:
         return 0
     sizes = [_count_message_tokens(prose[a:b]) for a, b in zip(starts, [*starts[1:], len(prose)], strict=True)]

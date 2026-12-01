@@ -254,11 +254,12 @@ def _turn_facts(state: ResearchAgentState, runtime: SkillRuntime | None) -> Turn
     from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
     from agent.cards.catalog import card_index_entries
     from agent.cards.envelope import ENVELOPE_SHAPE_TYPES
+    from agent.common.message_utils import is_question
     from agent.common.project_facts import facts_from_project_context
     from agent.common.source_kinds import Shelf
     from agent.knowledge.inventory import get_norm_families
 
-    humans = [str(m.content) for m in state.messages if isinstance(m, HumanMessage) and isinstance(m.content, str)]
+    humans = [str(m.content) for m in state.messages if is_question(m) and isinstance(m.content, str)]
     question = humans[-1] if humans else ""
     previous = humans[-2] if len(humans) > 1 else None
     answers = [

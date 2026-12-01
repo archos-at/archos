@@ -20,6 +20,7 @@ from agent.common.estate_paths import estate_path
 from agent.common.estate_paths import reads_the_estate
 from agent.common.law_gate import jurisdiction_note
 from agent.common.law_gate import turn_building_law_block
+from agent.common.message_utils import is_question
 from agent.common.norm_registry import parcel_note
 from agent.common.page_region_words import percent
 from agent.common.page_region_words import where_on_the_page_en
@@ -298,7 +299,7 @@ def request_messages(
     steering: Sequence[AppliedSteer] = (),
 ) -> list[BaseMessage]:
     newest = next(
-        (index for index in range(len(history) - 1, -1, -1) if isinstance(history[index], HumanMessage)),
+        (index for index in range(len(history) - 1, -1, -1) if is_question(history[index])),
         0,
     )
     head = [cached_system_message(prompt.system)]
