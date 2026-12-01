@@ -97,9 +97,11 @@ What is measured, all by the SDK unless named:
 | `video_played` `{ video, locale }` | `Video.astro`, first play |
 | Heatmaps | `enable_heatmaps` |
 
-No event carries what a visitor typed. Dashboards: PostHog's Web Analytics product is the dashboard
-(no dashboard as code). The demo funnel to build there: `$pageview` on `/demo/` (or `/en/demo/`), then
-`$autocapture` change with `form = demo`, then `form_submitted` with `form = demo`.
+No event carries what a visitor typed. Dashboards: PostHog's Web Analytics product, filtered to
+`archos.tech`, and the dashboard „Website (archos.tech)", whose SQL is in
+[`deploy/posthog/website/analytics/`](../../deploy/posthog/website/analytics/) over the view
+`website_events`. The conversion goals (the demo form, the contact form, a click to sign in) are in
+[`deploy/posthog/project/settings.json`](../../deploy/posthog/project/settings.json).
 
 ## Forms
 

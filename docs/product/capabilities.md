@@ -3,7 +3,8 @@
 Every capability a customer can reach today, by area, with where it lives in the
 app and what ARCHOS itself does there. UI names are the German strings the app
 shows. A change that adds, renames, moves or removes a capability updates its row
-in the same commit.
+in the same commit, and its feature in [`configs/product-features.yaml`](../../configs/product-features.yaml),
+which counts its use in PostHog.
 
 Built from the code on 2026-11-22; the personal side added on 2026-11-24. Where a page is gated, the gate is named.
 The column **Needs a yes** says whether a person confirms before the record
