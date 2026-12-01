@@ -2,15 +2,15 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
 import { BACKGROUND_WORK } from "../config/background-work";
-import { API_TIERS, CHAT_TIERS } from "../app/tier-names";
+import { API_TIER, CHAT_TIER } from "../app/tier-names";
 import { PORT } from "../constants";
 import { HATCHET, HATCHET_COMPONENTS } from "./hatchet";
 import { KEDA_NAMESPACE, KEDA_OPERATOR_LABEL } from "./keda";
 import { RABBITMQ, RABBITMQ_OPERATOR_NAMESPACE } from "./rabbitmq";
 
 export const HATCHET_CALLERS = [
-  ...CHAT_TIERS,
-  ...API_TIERS,
+  CHAT_TIER,
+  API_TIER,
   "agent-worker",
   "ingest-worker",
   "ingest-worker-heavy",

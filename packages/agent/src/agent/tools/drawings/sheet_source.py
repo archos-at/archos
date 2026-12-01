@@ -143,6 +143,7 @@ def _read_once(reading: threading.Lock, key: _SheetKey, located: _Located, file_
 
 def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
     from knowledge_layer.sheet.figures import group_figures
+    from knowledge_layer.sheet.figures import overstruck_glyphs
     from knowledge_layer.sheet.reader import SheetTooLarge
     from knowledge_layer.sheet.reader import read_sheet
 
@@ -157,7 +158,7 @@ def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
         raise SheetUnavailableError(f"'{file_name}': {exc}.") from exc
     except Exception as exc:  # noqa: BLE001 - any reader fault is one sentence to the model
         raise SheetUnavailableError(f"Page {page} of '{file_name}' could not be read as a PDF page.") from exc
-    return sheet_from_plain(plain, group_figures(plain["characters"]))
+    return sheet_from_plain(plain, group_figures(plain["characters"]), overstruck_glyphs(plain["characters"]))
 
 
 def _cached(key: _SheetKey) -> Sheet | None:

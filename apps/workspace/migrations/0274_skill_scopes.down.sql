@@ -1,11 +1,11 @@
--- Reverse 0273: every skill an office skill again. Refused while a personal or
+-- Reverse 0274: every skill an office skill again. Refused while a personal or
 -- project skill exists: dropping its holder would hand a person's or a
 -- project's skill to the whole office, or collide with an office skill's name.
 
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM "skills" WHERE "scope" <> 'organization') THEN
-    RAISE EXCEPTION 'personal or project skills exist; move or remove them before reversing 0273';
+    RAISE EXCEPTION 'personal or project skills exist; move or remove them before reversing 0274';
   END IF;
 END $$;
 --> statement-breakpoint

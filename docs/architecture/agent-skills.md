@@ -664,7 +664,7 @@ way.
   `user`), `project_id` uuid (a composite FK to `projects (id,
   organization_id)`, CASCADE), `owner_user_id` text; CHECK
   `skills_scope_holder` holds that exactly the scope's holder is set
-  (migration 0273)
+  (migration 0274)
 - RLS: the organization's, plus a project row's project in the same
   organization, plus a personal row visible only to its owner or a system
   reader

@@ -185,7 +185,7 @@ function ShelfListing({
   const phone = usePhoneLayout()
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
-  const { exit: exitSelection, set: setSelection, start: startSelection } = selection
+  const { exit: exitSelection, set: setSelection, start: startSelection, replace: replaceSelection } = selection
   const [moveSheetOpen, setMoveSheetOpen] = useState(false)
   const [rootSortOpen, setRootSortOpen] = useState(false)
   const searchingNow = search.query.trim() !== '' || search.semantic.active
@@ -474,6 +474,7 @@ function ShelfListing({
                       selectedIds: selection.selectedIds,
                       onToggle: selection.toggle,
                       onStart: sliceOpen ? undefined : () => startSelection(),
+                      onReplace: sliceOpen ? undefined : replaceSelection,
                     }
                   : undefined
               }

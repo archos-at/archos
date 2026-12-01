@@ -69,14 +69,29 @@ describe('summarizeValidation', () => {
     expect(summarizeValidation(already, t)).toContain('bereits hinzugefügt')
   })
 
-  it('counts rather than lists once more than one file is rejected', () => {
+  it('names every rejected file with its reason', () => {
     const result = validateFileUpload(
-      [file('a.dwg', 10), file('b.dwg', 10)],
+      [file('a.dwg', 10), file('Plan.pdf', 210 * 1024 * 1024)],
       context(),
       config,
       'de'
     )
-    expect(summarizeValidation(result, t)).toBe('2 Dateien haben Probleme')
+    const summary = summarizeValidation(result, t)
+    expect(summary).toContain('„a.dwg“ ist kein unterstützter Dateityp')
+    expect(summary).toContain('„Plan.pdf“ hat')
+  })
+
+  it('names the first three and counts the rest', () => {
+    const result = validateFileUpload(
+      ['a', 'b', 'c', 'd', 'e'].map((name) => file(`${name}.dwg`, 10)),
+      context(),
+      config,
+      'de'
+    )
+    const summary = summarizeValidation(result, t)
+    expect(summary).toContain('„c.dwg“')
+    expect(summary).not.toContain('„d.dwg“')
+    expect(summary).toMatch(/und 2 weitere$/)
   })
 
   it('says how much room is left when the session is already crowded', () => {

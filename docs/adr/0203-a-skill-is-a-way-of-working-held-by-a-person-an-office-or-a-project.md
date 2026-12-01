@@ -156,7 +156,7 @@ catalog must be applied (`task workspace:provision:authz -- --apply`, or the
 deploy's `grid-app-authz-catalog` Job) for WorkOS to show the new wording; the
 permission itself works without it.
 
-**RLS.** The `skills` policy (migration 0273) is
+**RLS.** The `skills` policy (migration 0274) is
 `organization_id = current_org()`, and a project row's project must be in the
 same organization, and a personal row is visible only to its owner or a system
 reader: the personal-chat pattern of migration 0269. The project reference is a

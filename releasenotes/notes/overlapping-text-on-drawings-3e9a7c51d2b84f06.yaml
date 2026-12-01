@@ -1,0 +1,9 @@
+---
+# area: answers
+features:
+  - >
+    Asked whether a PDF drawing is legible, ARCHOS now checks the drawing's
+    text itself for labels printed on top of each other, also where two labels
+    sit on almost the same spot and look like one in the page image. Before,
+    it only looked at the image and could miss exactly the place that cannot
+    be read.

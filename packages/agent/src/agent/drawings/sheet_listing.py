@@ -24,7 +24,7 @@ class Listing:
     quoted: tuple[str, ...] = ()
 
 
-def _printed(figure: Figure) -> str:
+def printed(figure: Figure) -> str:
     line = " ".join(figure.text.split())
     return line if len(line) <= MAX_PRINTED_CHARS else line[: MAX_PRINTED_CHARS - 1] + "…"
 
@@ -78,7 +78,7 @@ def overview(sheet: Sheet, calibrations: Sequence[Calibration] = ()) -> Listing:
     return Listing(tuple(head))
 
 
-def _in_region(sheet: Sheet, figures: Sequence[Figure], region: Sequence[float] | None) -> list[Figure]:
+def in_region(sheet: Sheet, figures: Sequence[Figure], region: Sequence[float] | None) -> list[Figure]:
     if region is None:
         return list(figures)
     x0, y0 = sheet.point((region[0], region[1]))
@@ -91,7 +91,7 @@ def figures(
 ) -> Listing:
     stamped = {index for block in sheet_figures.room_stamps(sheet.figures) for index in block}
     kinds = [sheet_figures.classify(figure, index in stamped) for index, figure in enumerate(sheet.figures)]
-    wanted = {id(figure) for figure in _in_region(sheet, sheet.figures, region)}
+    wanted = {id(figure) for figure in in_region(sheet, sheet.figures, region)}
     needle = query.strip().lower()
     found = [
         (figure, found_kind)
@@ -108,7 +108,7 @@ def figures(
     )
     head = f"Printed figures, as printed (text | kind | centre as shares of the page | direction).{cut}"
     return Listing(
-        (head,), tuple(f"{_printed(figure)} | {found_kind} | {_place(sheet, figure)}" for figure, found_kind in shown)
+        (head,), tuple(f"{printed(figure)} | {found_kind} | {_place(sheet, figure)}" for figure, found_kind in shown)
     )
 
 
@@ -121,8 +121,8 @@ def rooms(sheet: Sheet, limit: int = 50) -> Listing:
     lines = []
     for block in shown:
         first = sheet.figures[block[0]]
-        printed = " / ".join(_printed(sheet.figures[index]) for index in block[:MAX_STAMP_LINES])
-        lines.append(f"{printed} | {_place(sheet, first)}")
+        stamp = " / ".join(printed(sheet.figures[index]) for index in block[:MAX_STAMP_LINES])
+        lines.append(f"{stamp} | {_place(sheet, first)}")
     head = (
         f"Room stamps, as printed (lines top to bottom | place of the first line). Printed values, not measured.{cut}"
     )
@@ -131,7 +131,7 @@ def rooms(sheet: Sheet, limit: int = 50) -> Listing:
 
 def _checked(sheet: Sheet, checks: Sequence[sheet_scale.FigureCheck], scale: float) -> list[str]:
     rows = [
-        f"{_printed(check.figure)} | {_place(sheet, check.figure)} | drawn {check.span_pt * scale:.3f} m "
+        f"{printed(check.figure)} | {_place(sheet, check.figure)} | drawn {check.span_pt * scale:.3f} m "
         f"({check.deviation:.2%})"
         for check in checks[:MAX_CHECKED]
     ]

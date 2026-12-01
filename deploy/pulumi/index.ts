@@ -22,11 +22,10 @@ import { buildOnlineIndexes } from "./src/app/online-indexes-job";
 import { runKnowledgeCarry } from "./src/app/knowledge-carry-job";
 import { installBackfills } from "./src/app/backfills";
 import { reconcileAuditSchemas } from "./src/app/audit-schemas-job";
-import { carryOverFolderGrants, reconcileAuthzCatalog } from "./src/app/workos-authz-jobs";
+import { reconcileAuthzCatalog } from "./src/app/workos-authz-jobs";
 import { installBackend } from "./src/app/backend";
 import { installBackendScaling } from "./src/app/backend-scaling";
 import { installApi } from "./src/app/api";
-import { LEGACY_API_TIER, LEGACY_CHAT_TIER } from "./src/app/tier-names";
 import { installFrontend } from "./src/app/frontend";
 import { installWeb } from "./src/app/web";
 import { installWebMailSecret } from "./src/app/web-mail";
@@ -191,8 +190,8 @@ const migrations = postgres.renameRlsRoles([migratedSchema]);
 const backfillsBefore = installBackfills(wiring, cfg, secrets, "before-readers", [migrations, qdrant.service]);
 const afterBackfills = backfillsBefore ? [backfillsBefore] : [];
 
-const authzCatalog = cfg.auth.requireAuth ? reconcileAuthzCatalog(wiring, cfg, secrets, [ns]) : undefined;
 if (cfg.auth.requireAuth) {
+  reconcileAuthzCatalog(wiring, cfg, secrets, [ns]);
   reconcileAuditSchemas(wiring, cfg, secrets, [ns]);
 }
 
@@ -207,7 +206,6 @@ const apiDependsOn = [
   ...afterBackfills,
 ];
 const api = installApi(wiring, cfg, secrets, apiDependsOn);
-const legacyApi = installApi(wiring, cfg, secrets, apiDependsOn, LEGACY_API_TIER);
 
 syncBaseCorpusAfterRollout(wiring, cfg, secrets, [migrations, api.deployment, api.service]);
 
@@ -226,23 +224,10 @@ const frontend = installFrontend(wiring, cfg, secrets, [
   migrations,
   hatchet.tokenSync,
   api.service,
-  legacyApi.service,
   backend.statefulSet,
   backend.service,
   ...afterBackfills,
 ]);
-
-if (authzCatalog) {
-  carryOverFolderGrants(wiring, cfg, secrets, [migrations, frontend.deployment, authzCatalog]);
-}
-
-const legacyBackend = installBackend(
-  wiring,
-  cfg,
-  secrets,
-  [...backendDependsOn, frontend.deployment],
-  LEGACY_CHAT_TIER,
-);
 
 const webCmsSecret = installWebCmsSecret(cfg, provider, cfg.namespace, [ns]);
 const webMailSecret = installWebMailSecret(cfg, provider, cfg.namespace, [ns]);
@@ -301,7 +286,6 @@ const ingestWorkerHeavy = installIngestWorkerHeavy(wiring, cfg, secrets, [
 const bffJobs = installBffJobs(wiring, cfg, secrets, [
   migrations,
   api.service,
-  legacyApi.service,
   ...queueScalerDeps,
   ...afterBackfills,
 ]);
@@ -323,9 +307,7 @@ installBackfills(wiring, cfg, secrets, "after-switch", [
   migrations,
   workers.purger,
   api.deployment,
-  legacyApi.deployment,
   backend.statefulSet,
-  legacyBackend.statefulSet,
   frontend.deployment,
   web.deployment,
   publicSourceFetcher.deployment,
@@ -424,8 +406,6 @@ export const appNamespace = namespace;
 export const postgresRwHost = postgres.rwHost;
 export const backendService = backend.service.metadata.name;
 export const apiService = api.service.metadata.name;
-export const legacyBackendService = legacyBackend.service.metadata.name;
-export const legacyApiService = legacyApi.service.metadata.name;
 export const frontendService = frontend.service.metadata.name;
 export const webService = web.service.metadata.name;
 export const purgerDeployment = workers.purger.metadata.name;

@@ -40,6 +40,22 @@
           }
         },
         {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
+            "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
+          }
+        },
+        {
+          "section": "features",
+          "area": "answers",
+          "text": {
+            "en": "Asked whether a PDF drawing is legible, ARCHOS now checks the drawing's text itself for labels printed on top of each other, also where two labels sit on almost the same spot and look like one in the page image. Before, it only looked at the image and could miss exactly the place that cannot be read.",
+            "de": "Wenn Sie ARCHOS fragen, ob eine PDF-Zeichnung lesbar ist, prüft ARCHOS nun auch den Text der Zeichnung selbst auf übereinanderliegende Beschriftungen – auch wenn zwei Beschriftungen fast an derselben Stelle stehen und im Seitenbild wie eine einzige aussehen. Bisher betrachtete ARCHOS nur das Bild und konnte genau die unleserliche Stelle übersehen."
+          }
+        },
+        {
           "section": "improvements",
           "area": "bim",
           "text": {
@@ -53,6 +69,14 @@
           "text": {
             "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
             "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "agents",
+          "text": {
+            "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
+            "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
           }
         },
         {
@@ -93,6 +117,14 @@
           "text": {
             "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
             "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "When several files of an upload are skipped, the notice now names each file and why it was skipped, such as „bereits hinzugefügt“ or too large; before, it said only „2 Dateien haben Probleme“.",
+            "de": "Wenn mehrere Dateien eines Uploads übersprungen werden, nennt der Hinweis jetzt jede Datei und den Grund dafür, etwa „bereits hinzugefügt“ oder „zu groß“; bisher hieß es nur „2 Dateien haben Probleme“."
           }
         },
         {

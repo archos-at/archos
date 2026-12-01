@@ -1,4 +1,4 @@
--- 0273: a skill is held by a person, an office or a project (ADR-0203).
+-- 0274: a skill is held by a person, an office or a project (ADR-0203).
 --
 -- `skills` held one organization's rows, unique on (organization_id, name).
 -- It now holds three kinds, told apart by `scope`:

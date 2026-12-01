@@ -28,7 +28,8 @@ export function deleteRefusalOf(
   return othersWrote ? 'discussed' : null
 }
 
-export const annotatable = (doc: Document) => doc.scope === 'project' || doc.scope === 'office_shelf'
+export const annotatable = (doc: Document) =>
+  doc.scope === 'project' || doc.scope === 'office_shelf' || doc.scope === 'session'
 
 export async function isAssignable(session: AuthorizedSession, doc: Document, userId: string): Promise<boolean> {
   return (await mayWriteDocument(session, doc, [userId])).has(userId)
