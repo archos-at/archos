@@ -116,21 +116,16 @@ def _claims_without_records(final: FinalAnswer) -> list[BindingClaim]:
     return claims
 
 
-def assemble_result(
-    graph_result: dict[str, Any],
+def answer_fields(
     final: FinalAnswer,
     *,
     turn_sources: Sequence[SourceEntry],
     turn_measurements: Sequence[MeasurementSource],
-    lane_hits: Sequence[dict[str, Any]] = (),
-) -> ResearchAgentState:
-    measurement_grounded = bool(graph_result.get("answer_measurement_grounded", False))
+    measurement_grounded: bool,
+) -> dict[str, Any]:
     claims = _claims_without_records(final)
     wire = wire_sources(final.cited)
-    ledger = build_retrieval_ledger(graph_result.get("retrieval_rounds"), lane_hits)
-    result: dict[str, Any] = {
-        **graph_result,
-        "messages": final.messages,
+    fields: dict[str, Any] = {
         "answer_citation_grounded": final.citation_grounded,
         "answer_measurement_grounded": measurement_grounded,
         "confidence_check": final.confidence_check,
@@ -151,15 +146,44 @@ def assemble_result(
     }
     summary = citations_removed_summary(final.removed_citations)
     if summary is not None:
-        result["citations_removed"] = summary
-    if ledger is not None:
-        result["retrieval_ledger"] = ledger
+        fields["citations_removed"] = summary
     if final.quote_stamps:
-        result["quote_stamps"] = list(final.quote_stamps)
-    state = ResearchAgentState.model_validate(result)
+        fields["quote_stamps"] = list(final.quote_stamps)
+    return fields
+
+
+def record_answer(
+    final: FinalAnswer,
+    state: ResearchAgentState,
+    *,
+    turn_sources: Sequence[SourceEntry],
+) -> None:
+    wire = wire_sources(final.cited)
     emit_citation_line_scores(wire, writer="chat")
-    if final.answered and (final.source_lookup_attempted or measurement_grounded):
+    if final.answered and (final.source_lookup_attempted or state.answer_measurement_grounded):
         record_turn_ledger(
             final, turn_sources=turn_sources, wire=wire, capped_reason=state.answer_confidence_capped_reason
         )
+
+
+def assemble_result(
+    graph_result: dict[str, Any],
+    final: FinalAnswer,
+    *,
+    turn_sources: Sequence[SourceEntry],
+    turn_measurements: Sequence[MeasurementSource],
+    lane_hits: Sequence[dict[str, Any]] = (),
+) -> ResearchAgentState:
+    fields = answer_fields(
+        final,
+        turn_sources=turn_sources,
+        turn_measurements=turn_measurements,
+        measurement_grounded=bool(graph_result.get("answer_measurement_grounded", False)),
+    )
+    result: dict[str, Any] = {**graph_result, "messages": final.messages, **fields}
+    ledger = build_retrieval_ledger(graph_result.get("retrieval_rounds"), lane_hits)
+    if ledger is not None:
+        result["retrieval_ledger"] = ledger
+    state = ResearchAgentState.model_validate(result)
+    record_answer(final, state, turn_sources=turn_sources)
     return state

@@ -82,16 +82,27 @@ async def _register_envelope_cards(
     card_repair: CardRepairFn | None,
 ) -> str:
     from agent.cards.envelope import envelope_card_objects
+
+    raw = envelope_card_objects(meta.cards if meta is not None else None)
+    placed, _ = await register_answer_cards(raw, content, messages, card_repair)
+    return placed
+
+
+async def register_answer_cards(
+    raw: Sequence[Any],
+    content: str,
+    messages: Sequence[Any],
+    card_repair: CardRepairFn | None,
+) -> tuple[str, dict[int, int]]:
     from agent.cards.envelope import register_envelope_card
     from agent.cards.registry import get_card_registry
 
-    raw = envelope_card_objects(meta.cards if meta is not None else None)
     if not raw:
-        return content
+        return content, {}
     registry = get_card_registry()
     if registry is None:
         logger.info("answer envelope carried %d card(s) with no card registry bound; dropped", len(raw))
-        return content
+        return content, {}
     handed = _handed_markers(messages)
     checked = await asyncio.gather(
         *(_checked_envelope_card(payload, index, content, card_repair) for index, payload in enumerate(raw))
@@ -108,7 +119,10 @@ async def _register_envelope_cards(
         if provenance is not None:
             emit_scores([provenance], writer="piloti")
         logger.info("answer envelope registered a '%s' card as card %d", validated["type"], len(registry))
-    return _renumber_envelope_markers(content, handed=handed, positions=positions, count=len(raw), fallbacks=fallbacks)
+    placed = _renumber_envelope_markers(
+        content, handed=handed, positions=positions, count=len(raw), fallbacks=fallbacks
+    )
+    return placed, positions
 
 
 def _lay_out_retired(payload: Any, index: int, fallbacks: dict[int, str]) -> None:

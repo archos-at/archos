@@ -61,19 +61,24 @@ class Answered:
     readings: Sequence[str] = ()
 
 
-def turn_check(state: Any, llm: Any) -> TurnCheck:
-    from agent.common.claim_judge import llm_judge
+def turn_check_context(state: Any) -> tuple[str, ...]:
     from agent.common.law_gate import turn_building_law_block
-    from agent.common.model_overrides import AgentGroup
     from agent.knowledge.inventory import in_scope_shelves_from_context
     from agent.knowledge.inventory import render_inventory_block
-    from agent.stages.runner import resolve_group_llm
 
-    resolved = resolve_group_llm(llm, AgentGroup.FOLLOW_UPS, label="answer check")
     documents = [doc.model_dump() for doc in (getattr(state, "available_documents", None) or [])]
     inventory = render_inventory_block(documents, in_scope_shelves=in_scope_shelves_from_context() or None)
     parts = (getattr(state, "project_context", None), inventory, turn_building_law_block())
-    context = tuple(part for part in parts if part)
+    return tuple(part for part in parts if part)
+
+
+def turn_check(state: Any, llm: Any) -> TurnCheck:
+    from agent.common.claim_judge import llm_judge
+    from agent.common.model_overrides import AgentGroup
+    from agent.stages.runner import resolve_group_llm
+
+    resolved = resolve_group_llm(llm, AgentGroup.FOLLOW_UPS, label="answer check")
+    context = turn_check_context(state)
     return TurnCheck(llm_judge(resolved) if resolved is not None else None, context)
 
 
