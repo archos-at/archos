@@ -8,6 +8,7 @@ export interface DocumentSelection {
   start: (documentId?: string) => void
   toggle: (documentId: string) => void
   set: (documentIds: readonly string[]) => void
+  replace: (documentIds: readonly string[]) => void
   exit: () => void
 }
 
@@ -32,13 +33,17 @@ export function useDocumentSelection(): DocumentSelection {
     (documentIds: readonly string[]) => setSelectedIds(new Set(documentIds)),
     []
   )
+  const replace = useCallback((documentIds: readonly string[]) => {
+    setActive(true)
+    setSelectedIds(new Set(documentIds))
+  }, [])
   const exit = useCallback(() => {
     setActive(false)
     setSelectedIds(NONE)
   }, [])
 
   return useMemo(
-    () => ({ active, selectedIds, start, toggle, set, exit }),
-    [active, selectedIds, start, toggle, set, exit]
+    () => ({ active, selectedIds, start, toggle, set, replace, exit }),
+    [active, selectedIds, start, toggle, set, replace, exit]
   )
 }

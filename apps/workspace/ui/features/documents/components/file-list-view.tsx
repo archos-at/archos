@@ -279,6 +279,7 @@ const FileListRowItem = memo(function FileListRowItem({
   const row = (
     <TableRow
       data-file-row
+      data-file-id={file.id}
       data-testid="file-list-row"
       {...(draggable ? documentDragProps(file.id, file.folderId ?? null) : {})}
       data-state={isSelected || checked ? 'selected' : undefined}

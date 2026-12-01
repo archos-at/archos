@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@/test-utils'
+import { rangeBetween, useSelectionGestures, type GestureSelection } from './use-selection-gestures'
+
+const IDS = ['a', 'b', 'c', 'd', 'e']
+
+function Harness({ selection, openId = null }: { selection: GestureSelection; openId?: string | null }) {
+  const gestures = useSelectionGestures(selection, openId)
+  return (
+    <div ref={gestures.ref} {...gestures.handlers} data-testid="pane">
+      {gestures.overlay}
+      {IDS.map((id, index) => (
+        <button
+          key={id}
+          type="button"
+          data-file-id={id}
+          ref={(node) => {
+            if (node) node.getBoundingClientRect = () => ({ left: 0, right: 100, top: index * 50, bottom: index * 50 + 40, width: 100, height: 40, x: 0, y: index * 50, toJSON: () => ({}) })
+          }}
+        >
+          {id}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const idle = (onReplace = vi.fn()): GestureSelection => ({ active: false, selectedIds: new Set(), onReplace })
+
+describe('selecting files like in Finder or Explorer (useSelectionGestures)', () => {
+  it('takes the range between two ids in the order on screen, either direction', () => {
+    expect(rangeBetween(IDS, 'b', 'd')).toEqual(['b', 'c', 'd'])
+    expect(rangeBetween(IDS, 'd', 'b')).toEqual(['b', 'c', 'd'])
+    expect(rangeBetween(IDS, 'x', 'b')).toEqual(['b'])
+  })
+
+  it('Shift-click selects from the open file to the clicked one, without opening it', () => {
+    const onReplace = vi.fn()
+    const opened = vi.fn()
+    render(
+      <div onClick={opened}>
+        <Harness selection={idle(onReplace)} openId="b" />
+      </div>
+    )
+    fireEvent.click(screen.getByText('d'), { shiftKey: true })
+    expect(onReplace).toHaveBeenCalledWith(['b', 'c', 'd'])
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('Shift-click while selecting extends from the last clicked file and keeps what was picked', () => {
+    const onReplace = vi.fn()
+    const { rerender } = render(<Harness selection={{ active: true, selectedIds: new Set(['e']), onReplace }} />)
+    fireEvent.click(screen.getByText('a'))
+    rerender(<Harness selection={{ active: true, selectedIds: new Set(['a', 'e']), onReplace }} />)
+    fireEvent.click(screen.getByText('c'), { shiftKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['a', 'e', 'b', 'c'])
+  })
+
+  it('Ctrl- or Cmd-click adds a file, and a second one takes it out again', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={{ active: true, selectedIds: new Set(['a']), onReplace }} />)
+    fireEvent.click(screen.getByText('c'), { metaKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['a', 'c'])
+    fireEvent.click(screen.getByText('a'), { ctrlKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith([])
+  })
+
+  it('a plain click is left to the file, which opens it', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={idle(onReplace)} />)
+    fireEvent.click(screen.getByText('c'))
+    expect(onReplace).not.toHaveBeenCalled()
+  })
+
+  it('dragging over empty space draws a box and selects every file it touches', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={idle(onReplace)} />)
+    fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'mouse', button: 0, clientX: 150, clientY: 60 })
+    fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 50, clientY: 140 })
+    expect(screen.getByTestId('selection-lasso')).toBeInTheDocument()
+    expect(onReplace).toHaveBeenLastCalledWith(['b', 'c'])
+    fireEvent.pointerUp(window)
+    expect(screen.queryByTestId('selection-lasso')).not.toBeInTheDocument()
+  })
+
+  it('a press on a file, or a touch, never starts a box: the file stays draggable and the page scrollable', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={idle(onReplace)} />)
+    fireEvent.pointerDown(screen.getByText('a'), { pointerType: 'mouse', button: 0, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(window, { clientX: 50, clientY: 140 })
+    fireEvent.pointerUp(window)
+    fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'touch', button: 0, clientX: 150, clientY: 60 })
+    fireEvent.pointerMove(window, { clientX: 50, clientY: 140 })
+    fireEvent.pointerUp(window)
+    expect(onReplace).not.toHaveBeenCalled()
+  })
+
+  it('does nothing where picking is not allowed', () => {
+    function Off() {
+      const gestures = useSelectionGestures(undefined, null)
+      return (
+        <div ref={gestures.ref} {...gestures.handlers}>
+          <button type="button" data-file-id="a">a</button>
+        </div>
+      )
+    }
+    const opened = vi.fn()
+    render(<div onClick={opened}><Off /></div>)
+    fireEvent.click(screen.getByText('a'), { shiftKey: true })
+    expect(opened).toHaveBeenCalled()
+  })
+})

@@ -74,6 +74,7 @@ function SelectionFixture({ view, sheetOpen = false }: { view: 'cards' | 'list';
                   if (!next.delete(id)) next.add(id)
                   return next
                 }),
+              onReplace: (ids) => setPicked(new Set(ids)),
             }}
           />
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { useLocale, useTranslations } from '@/i18n'
@@ -94,6 +94,7 @@ export function useProjectIntakeWizardController(props: ProjectIntakeWizardProps
     setChecking,
   })
 
+  const { markAdvance, reviewSettling } = useAdvanceSettle()
   const progress = ((draft.currentStep + 1) / stageControls.totalSteps) * 100
   return {
     ...draft,
@@ -116,12 +117,28 @@ export function useProjectIntakeWizardController(props: ProjectIntakeWizardProps
     locale,
     mode,
     progress,
+    reviewSettling,
+    markAdvance,
     projectId,
     projectName,
     router,
     salvageNotice,
     t,
   }
+}
+
+export const REVIEW_SETTLE_MS = 500
+
+function useAdvanceSettle() {
+  const advancedAt = useRef<number | null>(null)
+  const markAdvance = useCallback(() => {
+    advancedAt.current = performance.now()
+  }, [])
+  const reviewSettling = useCallback(
+    () => advancedAt.current !== null && performance.now() - advancedAt.current < REVIEW_SETTLE_MS,
+    []
+  )
+  return { markAdvance, reviewSettling }
 }
 
 export type ProjectIntakeWizardController = ReturnType<typeof useProjectIntakeWizardController>

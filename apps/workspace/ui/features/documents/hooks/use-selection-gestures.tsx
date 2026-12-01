@@ -1,0 +1,206 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+
+export interface GestureSelection {
+  active: boolean
+  selectedIds: ReadonlySet<string>
+  onReplace: (documentIds: readonly string[]) => void
+}
+
+interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const ITEM = '[data-file-id]'
+const NOT_A_START = `${ITEM}, button, a, input, textarea, select, label, [role="menuitem"], [role="radio"], [draggable="true"]`
+const LASSO_THRESHOLD_PX = 5
+const LASSO_RADIUS_PX = 6
+const EDGE_PX = 40
+const SCROLL_STEP_PX = 14
+
+function itemsIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(ITEM))
+}
+
+function idOf(element: Element): string | null {
+  return element.closest<HTMLElement>(ITEM)?.dataset.fileId ?? null
+}
+
+function scrollParentOf(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY
+    if (overflow === 'auto' || overflow === 'scroll') return node
+  }
+  return null
+}
+
+export function rangeBetween(ordered: readonly string[], from: string, to: string): string[] {
+  const a = ordered.indexOf(from)
+  const b = ordered.indexOf(to)
+  if (a === -1 || b === -1) return [to]
+  return ordered.slice(Math.min(a, b), Math.max(a, b) + 1)
+}
+
+function union(base: ReadonlySet<string>, more: readonly string[]): string[] {
+  return [...new Set([...base, ...more])]
+}
+
+export function useSelectionGestures(selection: GestureSelection | undefined, openId: string | null) {
+  const ref = useRef<HTMLDivElement>(null)
+  const anchor = useRef<string | null>(null)
+  const swallowClick = useRef(false)
+  const stopDrag = useRef<(() => void) | null>(null)
+  const [box, setBox] = useState<Box | null>(null)
+
+  useEffect(() => () => stopDrag.current?.(), [])
+  useEffect(() => {
+    if (selection && !selection.active) anchor.current = null
+  }, [selection])
+
+  const onMouseDownCapture = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (selection && event.shiftKey && event.target instanceof Element && idOf(event.target)) event.preventDefault()
+    },
+    [selection]
+  )
+
+  const onClickCapture = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (swallowClick.current) {
+        swallowClick.current = false
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      const root = ref.current
+      if (!selection || !root || !(event.target instanceof Element)) return
+      const id = idOf(event.target)
+      if (!id) return
+      const additive = event.metaKey || event.ctrlKey
+      if (!event.shiftKey && !additive) {
+        if (selection.active) anchor.current = id
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      const base = selection.active ? selection.selectedIds : new Set<string>()
+      if (event.shiftKey) {
+        const from = anchor.current ?? (selection.active ? null : openId)
+        const ordered = itemsIn(root).map((item) => item.dataset.fileId ?? '')
+        selection.onReplace(union(base, from ? rangeBetween(ordered, from, id) : [id]))
+      } else {
+        const next = new Set(base)
+        if (!next.delete(id)) next.add(id)
+        selection.onReplace([...next])
+      }
+      anchor.current = id
+    },
+    [selection, openId]
+  )
+
+  const onPointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const root = ref.current
+      if (!selection || !root || event.pointerType !== 'mouse' || event.button !== 0) return
+      if (!(event.target instanceof Element) || event.target.closest(NOT_A_START)) return
+      const scroller = scrollParentOf(root)
+      const base = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selection.selectedIds) : new Set<string>()
+      const startX = event.clientX
+      const startY = event.clientY + (scroller?.scrollTop ?? 0)
+      let pointer = { x: event.clientX, y: event.clientY }
+      let dragging = false
+      let frame = 0
+
+      const update = () => {
+        const scrollTop = scroller?.scrollTop ?? 0
+        const top = Math.min(startY - scrollTop, pointer.y)
+        const next: Box = {
+          left: Math.min(startX, pointer.x),
+          top,
+          width: Math.abs(pointer.x - startX),
+          height: Math.abs(pointer.y - (startY - scrollTop)),
+        }
+        setBox(next)
+        const hits = itemsIn(root)
+          .filter((item) => {
+            const r = item.getBoundingClientRect()
+            return r.right >= next.left && r.left <= next.left + next.width && r.bottom >= next.top && r.top <= next.top + next.height
+          })
+          .map((item) => item.dataset.fileId ?? '')
+        selection.onReplace(union(base, hits))
+      }
+
+      const tick = () => {
+        frame = 0
+        if (!dragging || !scroller) return
+        const bounds = scroller.getBoundingClientRect()
+        const step =
+          pointer.y < bounds.top + EDGE_PX ? -SCROLL_STEP_PX : pointer.y > bounds.bottom - EDGE_PX ? SCROLL_STEP_PX : 0
+        if (step === 0) return
+        scroller.scrollTop += step
+        update()
+        frame = requestAnimationFrame(tick)
+      }
+
+      const move = (moveEvent: globalThis.PointerEvent) => {
+        pointer = { x: moveEvent.clientX, y: moveEvent.clientY }
+        if (!dragging) {
+          if (Math.hypot(pointer.x - startX, pointer.y - event.clientY) < LASSO_THRESHOLD_PX) return
+          dragging = true
+          document.getSelection()?.removeAllRanges()
+          document.body.style.userSelect = 'none'
+        }
+        moveEvent.preventDefault()
+        update()
+        if (!frame) frame = requestAnimationFrame(tick)
+      }
+
+      const stop = () => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', up)
+        if (frame) cancelAnimationFrame(frame)
+        document.body.style.userSelect = ''
+        setBox(null)
+        stopDrag.current = null
+      }
+
+      const up = () => {
+        if (dragging) swallowClick.current = true
+        stop()
+      }
+
+      stopDrag.current?.()
+      stopDrag.current = stop
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', up)
+    },
+    [selection]
+  )
+
+  const overlay: ReactNode = box ? (
+    <svg
+      aria-hidden
+      data-testid="selection-lasso"
+      className="pointer-events-none fixed z-50 overflow-visible"
+      style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+    >
+      <rect
+        x={0.75}
+        y={0.75}
+        width={Math.max(0, box.width - 1.5)}
+        height={Math.max(0, box.height - 1.5)}
+        rx={LASSO_RADIUS_PX}
+        className="fill-foreground/[0.04] stroke-foreground/55"
+        strokeWidth={1.5}
+        strokeDasharray="5 4"
+        strokeLinecap="round"
+      />
+    </svg>
+  ) : null
+
+  return { ref, handlers: { onMouseDownCapture, onClickCapture, onPointerDown }, overlay }
+}
