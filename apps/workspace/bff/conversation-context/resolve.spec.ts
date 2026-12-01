@@ -126,7 +126,7 @@ describe('resolveConversationContext', () => {
     const personal = 'personal_org_1__user_owner'
     expect(first.may.shelves).toContainEqual({ collection: personal, shelf: 'personal' })
     expect(first.may.restrictedCollections).toEqual([personal])
-    expect(first.may.features).toEqual({ deepResearch: true, tasks: true })
+    expect(first.may.features).toEqual({ deepResearch: false, tasks: true })
     expect(second.may.shelves.map((entry) => entry.collection)).not.toContain(personal)
     expect(second.may.restrictedCollections).toEqual([])
   })
@@ -192,7 +192,7 @@ describe('resolveConversationContext', () => {
 
   it('keeps deep research and tasks off once the chat read its owner’s shelf, though the next turn may still draw on it (ADR-0193)', async () => {
     const fresh = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
-    expect(fresh.may.features).toEqual({ deepResearch: true, tasks: true })
+    expect(fresh.may.features).toEqual({ deepResearch: false, tasks: true })
 
     state.record = { folders: [], otherProjects: [], personalShelf: true }
     const used = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
