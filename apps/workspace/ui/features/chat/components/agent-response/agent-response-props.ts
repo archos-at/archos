@@ -4,7 +4,7 @@ import type { AnswerConfidenceCappedReason } from '@/lib/conversations/message-p
 import type { MessageStages } from '@/lib/conversations/message-stages'
 import type { CardInteractions } from '@/features/cards/card-decision'
 import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
-import type { Finding, Findings } from '@/lib/conversations/message-findings'
+import type { Findings } from '@/lib/conversations/message-findings'
 
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import type { QuoteStamp } from '@/lib/conversations/message-quote-stamps'
@@ -23,7 +23,6 @@ export interface AgentResponseProps {
   answerMeta?: AnswerMeta
   findings?: Findings
   previousFindings?: Findings
-  onCommissionFinding?: (finding: Finding) => Promise<boolean>
   answerConfidence?: 'low' | 'medium' | 'high'
   answerConfidenceCappedReason?: AnswerConfidenceCappedReason
   answerConfidenceReason?: string

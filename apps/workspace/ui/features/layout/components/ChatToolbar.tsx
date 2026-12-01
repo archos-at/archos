@@ -20,11 +20,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Spinner } from '@/components/ui/spinner'
 import { useAuth } from '@/adapters/auth'
 import { useChatStore } from '@/features/chat/store'
 import { useConversationOnServer } from '@/features/chat/lib/conversation-on-server'
-import { hasLiveRun } from '@/features/chat/lib/session-activity'
 import { AccessChip } from '@/features/collaboration/components/AccessChip'
 import { ParticipantStrip } from '@/features/collaboration/components/ParticipantStrip'
 import { ShareDialog } from '@/features/collaboration/components/ShareDialog'
@@ -73,9 +71,6 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
   const tCollab = useTranslations(collaborationCopy)
-  const isDeepResearchStreaming = useChatStore((s) =>
-    hasLiveRun(s.currentConversation?.messages ?? [])
-  )
   const currentSessionId = useChatStore((s) => s.currentConversation?.id)
   const updateConversationTitle = useChatStore((s) => s.updateConversationTitle)
 
@@ -115,7 +110,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const hasPeople = Boolean(
     showAccessChip || (showFaces && (sharingState?.entries.length ?? 0) > 1),
   )
-  const hasStatus = Boolean(isDeepResearchStreaming || hasPeople)
+  const hasStatus = hasPeople
   const canDelete = isAuthenticated && !!currentSessionId && !!onDeleteSession
   const onlyReader = !hasPeople && (sharingState ? sharingState.visibility === 'private' : !isCollaborationEnabled)
 
@@ -247,8 +242,6 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       surface="phone"
                       sharingState={sharingState}
                       currentUserId={currentUserId}
-                      isResearching={isDeepResearchStreaming}
-                      researchingLabel={t('chatToolbar.researching')}
                       onOpenPeople={canShare ? () => setIsShareOpen(true) : undefined}
                       className="flex shrink-0 items-center gap-1.5 pr-0.5 sm:hidden"
                     />
@@ -281,7 +274,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       {t('chatToolbar.newChat')}
                     </DropdownMenuItem>
                     {canRename && (
-                      <DropdownMenuItem disabled={isDeepResearchStreaming} onSelect={startEditingTitleFromMenu} data-testid="rename-session">
+                      <DropdownMenuItem onSelect={startEditingTitleFromMenu} data-testid="rename-session">
                         <PencilLine className="size-4" aria-hidden="true" />
                         {t('chatToolbar.rename')}
                       </DropdownMenuItem>
@@ -293,7 +286,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       </DropdownMenuItem>
                     )}
                     {canDelete && (
-                      <DropdownMenuItem variant="destructive" disabled={isDeepResearchStreaming} onSelect={() => setIsDeleteOpen(true)} data-testid="delete-session">
+                      <DropdownMenuItem variant="destructive" onSelect={() => setIsDeleteOpen(true)} data-testid="delete-session">
                         <Trash2 className="size-4" aria-hidden="true" />
                         {t('chatToolbar.delete')}
                       </DropdownMenuItem>
@@ -334,8 +327,6 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                     surface="desktop"
                     sharingState={sharingState}
                     currentUserId={currentUserId}
-                    isResearching={isDeepResearchStreaming}
-                    researchingLabel={t('chatToolbar.researching')}
                     onOpenPeople={canShare ? () => setIsShareOpen(true) : undefined}
                     className="contents"
                   />
@@ -403,8 +394,6 @@ interface ThreadStatusProps {
   surface: 'phone' | 'desktop'
   sharingState: ResourceSharingState | null
   currentUserId: string | null
-  isResearching: boolean
-  researchingLabel: string
   onOpenPeople?: () => void
   className?: string
 }
@@ -413,8 +402,6 @@ const ThreadStatus: FC<ThreadStatusProps> = ({
   surface,
   sharingState,
   currentUserId,
-  isResearching,
-  researchingLabel,
   onOpenPeople,
   className,
 }) => {
@@ -430,35 +417,9 @@ const ThreadStatus: FC<ThreadStatusProps> = ({
           onOpen={onOpenPeople}
         />
       )}
-      {/* On a phone, while a run is going the spinner is the news and the rule
-          steps aside, so the title keeps the width (the sharing surface still
-          states it). */}
-      {showAccessChip && sharingState && !(surface === 'phone' && isResearching) && (
+      {showAccessChip && sharingState && (
         <AccessChip visibility={sharingState.visibility} />
       )}
-      {/* Live research is status too, and the one piece of it worth carrying in
-          the header: the thread's own banner scrolls away, and this is then the
-          only persistent "still working" signal. It states, it does not act
-          (a run is read in the thread it was commissioned from, ADR-0062).
-          Independent of sharing: a solo thread researches just as often. */}
-      <AnimatePresence initial={false}>
-        {isResearching && (
-          <motion.span
-            key="running"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={motionQuick}
-            className="inline-flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-sm text-muted-foreground"
-            data-testid="research-running"
-          >
-            <Spinner size="sm" label={researchingLabel} />
-            <span className={surface === 'phone' ? 'sr-only' : 'hidden lg:inline'}>
-              {researchingLabel}
-            </span>
-          </motion.span>
-        )}
-      </AnimatePresence>
     </div>
   )
 }

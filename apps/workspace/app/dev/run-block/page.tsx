@@ -49,7 +49,7 @@ function Transition() {
         dueAt="2026-09-18T23:59:59.999Z"
         conversationId="s_00000000_0000_4000_8000_0000000000a2"
       />
-      <RunBlock ledger={RUN_CREATED} title={TITLE} projectId={PROJECT} live />
+      <RunBlock ledger={RUN_CREATED} title={TITLE} projectId={PROJECT} />
     </div>
   )
 }
@@ -65,7 +65,6 @@ function Motion(): JSX.Element {
     return () => clearTimeout(timer)
   }, [frame, frames.length])
 
-  const done = frame >= frames.length - 1
   return (
     <section className="flex w-[680px] max-w-full flex-col gap-3" data-motion-frame={frame}>
       <h2 className="text-lg font-semibold text-foreground">Ein Lauf, von vorne bis zum Bericht</h2>
@@ -80,7 +79,6 @@ function Motion(): JSX.Element {
         ledger={frames[frame] ?? frames[0]}
         title={TITLE}
         projectId={PROJECT}
-        live={!done}
       />
       <div className="flex items-center gap-3">
         <button
@@ -123,14 +121,14 @@ export default function RunBlockPreview(): JSX.Element {
               title="Wird gestartet"
               note="Die ersten Sekunden nach der Übergabe: die Spur noch leer, die Zeile darunter nennt den Stand und wohin das Ergebnis kommt. Der Spinner ist die einzige Bewegung im Block."
             >
-              <RunBlock ledger={RUN_CREATED} title={TITLE} projectId={PROJECT} live />
+              <RunBlock ledger={RUN_CREATED} title={TITLE} projectId={PROJECT} />
             </Panel>
 
             <Panel
               title="Läuft — Recherchieren, dritte Runde"
               note="Der Stand: Titel, Laufzeit, die Spur, und eine Zeile, die die laufende Phase und die Zahlen nennt. Darunter jede Runde als eigene Zeile mit dem Vorsatz des Läufers, den erreichten Dokumenten als „Belegt durch“-Chips (Familie nach Regal, OIB/RIS-Kennung nach Namen) und den offenen Punkten; ein zweites Mal gelesenes Dokument sagt das im Chip, statt noch einmal gezählt zu werden. Abgeschlossene Phasen stehen als Akte darunter — dieselbe Form wie die Versionshistorie eines Dokuments. „Abbrechen“ ist der leise Ausweg und fragt nach, bevor es beendet."
             >
-              <RunBlock ledger={RUN_RUNNING} title={TITLE} projectId={PROJECT} live onCancel={() => {}} />
+              <RunBlock ledger={RUN_RUNNING} title={TITLE} projectId={PROJECT} onCancel={() => {}} />
             </Panel>
 
             <Panel
@@ -141,24 +139,9 @@ export default function RunBlockPreview(): JSX.Element {
                 ledger={RUN_RUNNING}
                 title={TITLE}
                 projectId={PROJECT}
-                live
                 onCancel={() => {}}
                 onAddDocument={() => {}}
                 addDocumentFailure="Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff, deshalb lässt sie sich einer Recherche nicht als Unterlage mitgeben: Unterlagen und Bericht einer Recherche sind für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind."
-              />
-            </Panel>
-
-            <Panel
-              title="Läuft — die Live-Ansicht hat die Verbindung verloren"
-              note="Die Leitung ist abgerissen, der Auftrag nicht. Eine gedämpfte Zeile unter dem Block sagt beides — zuerst, dass weitergearbeitet wird. Schweigen an dieser Stelle läse sich als ein Lauf, der stehen geblieben ist."
-            >
-              <RunBlock
-                ledger={RUN_RUNNING}
-                title={TITLE}
-                projectId={PROJECT}
-                live
-                connection="lost"
-                onCancel={() => {}}
               />
             </Panel>
 
@@ -170,7 +153,6 @@ export default function RunBlockPreview(): JSX.Element {
                 ledger={RUN_WAITING}
                 title="Stellplatznachweis für die Einreichung"
                 projectId={PROJECT}
-                live
                 onAnswer={() => {}}
                 onCancel={() => {}}
               />

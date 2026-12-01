@@ -58,7 +58,6 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                     findings={controller.findings}
                     anchorPrefix={controller.anchorPrefix}
                     previous={controller.previousFindings}
-                    onCommission={controller.onCommissionFinding}
                   />
                 )}
                 {/* Response Content rendered as markdown, the streaming caret after
@@ -206,8 +205,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                       findings={controller.findings}
                       anchorPrefix={controller.anchorPrefix}
                       previous={controller.previousFindings}
-                      onCommission={controller.onCommissionFinding}
-                    />
+                      />
                   )}
                   {/* Response Content rendered as markdown, the streaming caret after
               its last word. Cards the answer placed with a marker are spliced

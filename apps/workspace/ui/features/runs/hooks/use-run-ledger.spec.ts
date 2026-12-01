@@ -9,13 +9,7 @@ vi.mock('@/lib/runs/run-view-client', async (importOriginal) => ({
   cancelRun: vi.fn(),
   addRunDocument: vi.fn(),
 }))
-vi.mock('@/adapters/api/deep-research-client', () => ({ createDeepResearchClient: vi.fn() }))
 
-import {
-  createDeepResearchClient,
-  type DeepResearchCallbacks,
-  type DeepResearchStreamOptions,
-} from '@/adapters/api/deep-research-client'
 import type { RunLedger, RunView } from '@/lib/runs/run-ledger-types'
 import { addRunDocument, cancelRun, fetchRunView, RunViewError } from '@/lib/runs/run-view-client'
 import { useRunLedger } from './use-run-ledger'
@@ -44,22 +38,7 @@ const view = (overrides: Partial<RunView> = {}): RunView => ({
   ...overrides,
 })
 
-let connected: Array<{ options: DeepResearchStreamOptions; connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }>
-
-const callbacksOf = (index = 0): DeepResearchCallbacks => connected[index].options.callbacks
-
 beforeEach(() => {
-  connected = []
-  vi.mocked(createDeepResearchClient).mockImplementation((options) => {
-    const entry = { options, connect: vi.fn(), disconnect: vi.fn() }
-    connected.push(entry)
-    return {
-      connect: entry.connect,
-      disconnect: entry.disconnect,
-      isConnected: () => true,
-      getLastEventId: () => null,
-    }
-  })
   vi.mocked(fetchRunView).mockResolvedValue(view())
 })
 
@@ -68,35 +47,6 @@ afterEach(() => {
 })
 
 describe('useRunLedger', () => {
-  it('says what the live view is doing, and stops saying it once the run is over', async () => {
-    const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' }))
-    await waitFor(() => expect(connected).toHaveLength(1))
-    expect(result.current.connection).toBe('live')
-
-    act(() => {
-      callbacksOf().onReconnecting?.(1)
-    })
-    expect(result.current.connection).toBe('reconnecting')
-
-    act(() => {
-      callbacksOf().onError?.(new Error('gave up'))
-    })
-    expect(result.current.connection).toBe('lost')
-    expect(result.current.live).toBe(false)
-  })
-
-  it('has nothing to say about the line once the run is over', async () => {
-    const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' }))
-    await waitFor(() => expect(connected).toHaveLength(1))
-
-    act(() => {
-      callbacksOf().onLedger?.(ledger({ status: 'done', updatedAt: '2026-09-16T08:30:00.000Z' }))
-    })
-
-    expect(result.current.connection).toBeNull()
-    expect(result.current.live).toBe(false)
-  })
-
   it('keeps the ledger it holds when a re-render hands it the same one again', () => {
     const stored = ledger({ status: 'done' })
     const { result, rerender } = renderHook(
@@ -116,82 +66,10 @@ describe('useRunLedger', () => {
     const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: stored }, projectId: 'p1' }))
 
     expect(result.current.ledger).toBe(stored)
-    expect(result.current.live).toBe(false)
     expect(fetchRunView).not.toHaveBeenCalled()
-    expect(createDeepResearchClient).not.toHaveBeenCalled()
   })
 
-  it('opens the run’s own stream with replay and replaces the ledger on every snapshot', async () => {
-    const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' }))
-
-    await waitFor(() => expect(connected).toHaveLength(1))
-    expect(fetchRunView).toHaveBeenCalledWith('p1', RUN)
-    expect(connected[0].options).toMatchObject({ jobId: 'job-1' })
-    expect(connected[0].options.lastEventId).toBeUndefined()
-    expect(connected[0].connect).toHaveBeenCalledTimes(1)
-    expect(result.current.live).toBe(true)
-
-    const snapshot = ledger({
-      updatedAt: '2026-09-16T08:01:00.000Z',
-      steps: [
-        {
-          id: 'batch-1',
-          phase: 'researching',
-          intent: 'OIB 2 auf Fluchtweglängen prüfen',
-          startedAt: '2026-09-16T08:00:30.000Z',
-          docs: [{ name: 'OIB-RL_2.pdf', loci: ['Pkt. 4.2'] }],
-        },
-      ],
-    })
-    act(() => callbacksOf().onLedger?.(snapshot))
-
-    expect(result.current.ledger).toEqual(snapshot)
-    expect(connected[0].disconnect).not.toHaveBeenCalled()
-  })
-
-  it('closes the stream on the terminal snapshot and goes quiet', async () => {
-    const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' }))
-    await waitFor(() => expect(connected).toHaveLength(1))
-
-    act(() =>
-      callbacksOf().onLedger?.(
-        ledger({
-          status: 'done',
-          updatedAt: '2026-09-16T08:10:00.000Z',
-          finishedAt: '2026-09-16T08:10:00.000Z',
-          result: { filedAt: '2026-09-16T08:10:00.000Z' },
-        }),
-      ),
-    )
-
-    expect(result.current.ledger?.status).toBe('done')
-    expect(result.current.live).toBe(false)
-    expect(connected[0].disconnect).toHaveBeenCalled()
-    expect(fetchRunView).toHaveBeenCalledTimes(1)
-    expect(createDeepResearchClient).toHaveBeenCalledTimes(1)
-  })
-
-  it('never moves the block backwards: a replayed snapshot older than what is shown is dropped', async () => {
-    const stored = ledger({ updatedAt: '2026-09-16T08:05:00.000Z' })
-    const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: stored }, projectId: 'p1' }))
-    await waitFor(() => expect(connected).toHaveLength(1))
-
-    act(() => callbacksOf().onLedger?.(ledger({ updatedAt: '2026-09-16T08:00:10.000Z', phases: [] })))
-
-    expect(result.current.ledger).toBe(stored)
-  })
-
-  it('drops a snapshot the sanitiser rejects', async () => {
-    const stored = ledger()
-    const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: stored }, projectId: 'p1' }))
-    await waitFor(() => expect(connected).toHaveLength(1))
-
-    act(() => callbacksOf().onLedger?.('lief gut'))
-
-    expect(result.current.ledger).toBe(stored)
-  })
-
-  it('takes the fetched ledger when it is newer, and does not stream a run that has already ended', async () => {
+  it('takes the fetched ledger when it is newer', async () => {
     const finished = ledger({
       status: 'failed',
       updatedAt: '2026-09-16T08:12:00.000Z',
@@ -203,8 +81,6 @@ describe('useRunLedger', () => {
     const { result } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' }))
 
     await waitFor(() => expect(result.current.ledger?.status).toBe('failed'))
-    expect(createDeepResearchClient).not.toHaveBeenCalled()
-    expect(result.current.live).toBe(false)
   })
 
   it('fails open: a refused read leaves the stored ledger on screen', async () => {
@@ -215,28 +91,6 @@ describe('useRunLedger', () => {
 
     await waitFor(() => expect(fetchRunView).toHaveBeenCalled())
     expect(result.current.ledger).toBe(stored)
-    expect(result.current.live).toBe(false)
-    expect(createDeepResearchClient).not.toHaveBeenCalled()
-  })
-
-  it('disconnects on unmount', async () => {
-    const { unmount } = renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' }))
-    await waitFor(() => expect(connected).toHaveLength(1))
-
-    unmount()
-
-    expect(connected[0].disconnect).toHaveBeenCalledTimes(1)
-  })
-
-  it('holds one subscription per block, keyed by run', async () => {
-    const other = ledger({ runId: 'run-2' })
-    vi.mocked(fetchRunView).mockImplementation(async (_project, runId) => view({ runId, backendJobId: `job-${runId}` }))
-
-    renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: ledger() }, projectId: 'p1' }))
-    renderHook(() => useRunLedger({ message: { id: 'msg-1', runLedger: other }, projectId: 'p1' }))
-
-    await waitFor(() => expect(connected).toHaveLength(2))
-    expect(connected.map((entry) => entry.options.jobId).sort()).toEqual(['job-run-1', 'job-run-2'])
   })
 
   it('offers no way to stop a run that is over, or one it cannot reach', () => {
@@ -309,23 +163,24 @@ describe('useRunLedger', () => {
     const patch = vi.fn()
     useChatStore.setState({ patchConversationMessage: patch } as never)
     const stored = ledger()
-    renderHook(() =>
+    vi.mocked(fetchRunView).mockResolvedValue(view())
+    vi.mocked(cancelRun).mockResolvedValue(
+      view({ status: 'interrupted', ledger: ledger({ status: 'cancelled', updatedAt: '2026-09-16T08:00:09.000Z' }) })
+    )
+    const { result } = renderHook(() =>
       useRunLedger({
         message: { id: 'msg-1', runLedger: stored },
         projectId: 'p1',
         conversationId: 'conv-1',
       })
     )
-    await waitFor(() => expect(connected).toHaveLength(1))
-    act(() => {
-      callbacksOf().onLedger?.({ ...stored, updatedAt: '2026-09-16T08:00:06.000Z' })
-    })
+    await waitFor(() => expect(result.current.cancel).not.toBeNull())
     expect(patch).not.toHaveBeenCalled()
-    act(() => {
-      callbacksOf().onLedger?.(ledger({ status: 'done', updatedAt: '2026-09-16T08:00:09.000Z' }))
+    await act(async () => {
+      await result.current.cancel?.()
     })
     expect(patch).toHaveBeenCalledWith('conv-1', 'msg-1', {
-      runLedger: expect.objectContaining({ status: 'done' }),
+      runLedger: expect.objectContaining({ status: 'cancelled' }),
     })
   })
 })
