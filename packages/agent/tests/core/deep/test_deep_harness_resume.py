@@ -73,7 +73,7 @@ def _bound() -> dict:
         "deep_turn": current_turn_context() is not None,
         "registry": get_session_registry() is not None,
         "stable_prefix": prompt_caching._STABLE_PREFIX.get() is not None,
-        "full_results": grounding_mod._full_results.get() is not None,
+        "full_results": grounding_mod._held.get() is not None,
         "licensed_capture": capture is not None,
         "passage_recalled": capture is not None and any(body == PASSAGE for body, _ in capture.passages.values()),
     }

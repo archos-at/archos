@@ -73,7 +73,7 @@ declare(
         step="drawing",
         writes_project_state=False,
         needs=frozenset(),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.REPORTS,
             "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read",

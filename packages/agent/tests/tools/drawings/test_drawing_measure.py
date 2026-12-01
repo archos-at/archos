@@ -248,7 +248,7 @@ def test_the_tool_is_bound_by_the_chat_agent_alone() -> None:
     declaration = declared("drawing_measure")
 
     assert holders == []
-    assert declaration is not None and declaration.chat and declaration.scripts is Scripts.NOT_CALLABLE
+    assert declaration is not None and declaration.chat and declaration.scripts is Scripts.IN_THE_RUN
 
 
 async def test_a_region_name_from_the_file_cannot_break_out_of_its_sentence(store: _Store) -> None:

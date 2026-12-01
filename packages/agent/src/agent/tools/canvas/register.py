@@ -138,25 +138,55 @@ declare(
         step=None,
         writes_project_state=False,
         needs=frozenset({Needs.PERSON}),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.NO_COLLECTION_CONTENT,
             "returns Anmerkungen and room presence the BFF admitted for the turn; no page content of a collection",
         ),
         members=(
-            Member(name="room", status=None, step="annotations", writes_project_state=False),
-            Member(name="point", status=None, step="annotations", writes_project_state=True),
-            Member(name="highlight", status=None, step="annotations", writes_project_state=True),
             Member(
-                name="marks", status="status.action.annotationsRead", step="annotations", writes_project_state=False
+                name="room", status=None, step="annotations", writes_project_state=False, scripts=Scripts.IN_THE_RUN
             ),
             Member(
-                name="mark", status="status.action.annotationsPropose", step="annotations", writes_project_state=True
+                name="point", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
             ),
-            Member(name="update", status="status.action.annotationsUpdate", step=None, writes_project_state=True),
-            Member(name="delete", status="status.action.annotationsDelete", step=None, writes_project_state=True),
             Member(
-                name="reply", status="status.action.annotationsReply", step="annotations", writes_project_state=True
+                name="highlight", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
+            ),
+            Member(
+                name="marks",
+                status="status.action.annotationsRead",
+                step="annotations",
+                writes_project_state=False,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="mark",
+                status="status.action.annotationsPropose",
+                step="annotations",
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="update",
+                status="status.action.annotationsUpdate",
+                step=None,
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="delete",
+                status="status.action.annotationsDelete",
+                step=None,
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="reply",
+                status="status.action.annotationsReply",
+                step="annotations",
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
             ),
         ),
     )

@@ -107,7 +107,15 @@ def test_a_declaration_survives_the_index() -> None:
     group = ToolDeclaration(
         **{
             **_complete(),
-            "members": (Member(name="dummy_member", status=None, step="dummy", writes_project_state=True),),
+            "members": (
+                Member(
+                    name="dummy_member",
+                    status=None,
+                    step="dummy",
+                    writes_project_state=True,
+                    scripts=Scripts.IN_THE_RUN,
+                ),
+            ),
         }
     )
 
@@ -120,3 +128,11 @@ def test_every_name_is_declared_once() -> None:
 
     assert len(names) == len(set(names))
     assert not set(names) & set(members)
+
+
+def test_a_script_may_call_every_bound_tool_but_these() -> None:
+    from agent.common.tool_declaration import after_the_run
+    from agent.common.tool_declaration import not_script_callable
+
+    assert not_script_callable() == {"execute", "ask_user", "workspace__report_missing"}
+    assert after_the_run() == {"present_draft"}

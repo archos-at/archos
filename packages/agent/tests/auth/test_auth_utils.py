@@ -105,7 +105,7 @@ def test_get_current_user_info_uses_verified_middleware_context():
 def test_get_current_user_info_ignores_registered_unverified_token_fetcher():
     jwt = _make_jwt({"email": "alice@nvidia.com", "name": "Alice"})
     register_token_fetcher(lambda: jwt)
-    with user_context({"type": "internal", "skip_clarifier": False}):
+    with user_context({"type": "internal"}):
         assert get_current_user_info() is None
 
 

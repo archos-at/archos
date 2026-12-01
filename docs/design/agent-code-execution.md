@@ -26,7 +26,7 @@ Start here; each row names the code and the page that owns its detail.
 
 | Part | Code | Written down in |
 |---|---|---|
-| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
+| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`, `declarations.py`, `turn_scope.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
 | Runner: workerd and `CodemodeBackend`, slots, limits, libraries | `apps/code-runner` | [its README](../../apps/code-runner/README.md), [the runner](#the-runner) below |
 | Browser: Chromium for Puppeteer in a run | `apps/browser-renderer`, `apps/code-runner/src/browser/` | [its README](../../apps/browser-renderer/README.md), [the browser](#the-browser) below |
 | Working directory: `/drafts/` to the model, `/workspace/` in a run | `packages/agent/src/agent/tools/documents/draft_store.py` | [Storage](#storage) below |
@@ -133,16 +133,38 @@ position in one argument.
 
 ## Tools called from a run
 
-A script can call some of the agent's tools itself (`import tools from "agent-tools"`), as
-Anthropic's programmatic tool calling and Cloudflare's Code Mode do: a loop over many elements, or a
-chain whose next call needs only the last answer's data, runs as one `execute` instead of one model
-round per call. Which tools: `execute.tools` in the config (today `ifc_query`, `ifc_measure` and the
-`workspace` group); `execute` itself never, because a run holds the conversation's run lock. The
-tools stay directly callable, so their schemas are already in the model's tool list and the
-description only names them; a copied TypeScript API would cost every model call about 800 tokens
-more. Each turn names only the callable tools it offers (`turn_scope.describe_for_turn`, after
-`tools_in_scope`), and a run is held to the same set, so a project without a model offers no IFC
-tool to a script either. `exclude_tools` keeps a group's meta tools out (`workspace__report_missing`).
+A script can call every other chat tool itself (`import tools from "agent-tools"`), as Cloudflare's
+Code Mode does: the model writes one program, every call in it goes back to the agent over RPC, and
+only the program's return value, its logs and the run's report come back to the model. Nine law
+look-ups are one model round, not nine. What a run may not call is a property of the tool, not a
+config list: `execute` itself (a run holds the conversation's run lock), `ask_user` and the client
+tools (`show_in_viewer`), and `workspace__report_missing` (`NOT_SCRIPT_CALLABLE` in
+`tools/execute/code_tools.py`). The deep graph hands execute the tools it binds at boot
+(`turn_scope.bind_to_code` in `core/deep/build.py`), and a run is held to the turn's scope
+(`in_turn_scope`), so a project without a model offers no IFC tool to a script either.
+
+**The typed API.** The execute description declares the callable tools in TypeScript, generated from
+each tool's argument schema (`tools/execute/declarations.py`): `law_lookup(args: { question: string;
+jurisdiction?: string; … }): Promise<Result>`. The tools stay directly callable, so their descriptions
+are already in the model's tool list; the declarations carry only the argument types, and an enum of
+more than six values reads as its base type. Measured on the production tool set (27 callable tools):
+the declarations cost about 1,420 tokens and the whole execute description about 1,930, once, in the
+cached prefix. The description also says when to write a program (more than two calls, dependent or
+independent: several look-ups, states or editions compared, fan-out) and when one direct call is enough.
+
+**Sources from a run.** A passage a script's call returns is registered exactly as after a direct
+call. `ToolGuardMiddleware.awrap_tool_call` sets the turn's refusal for nested calls (a switched-off
+source or an out-of-scope tool is refused inside a program as outside it), and
+`GroundingMiddleware.awrap_tool_call` sets the grounder (`common/nested_calls.py`): each nested
+result goes through `admit_tool_results`, its passages into the `SourceRegistry` and the turn capture,
+its trace lanes are stripped, and the script receives that text, so a licensed passage reaches the
+script only as its `⟦licensed:…⟧` reference (ADR-0164). The nested results are held for the turn and
+spliced after the execute result in `with_full_results`, so settle's lookup checks, the writer's
+numbering and the answer check see them as direct calls. The report lists the keys the run
+registered (`sources this run registered: N`) for the model to cite, and each failed call (`calls
+that failed`), which the script saw as a thrown error. The execute result itself stays never evidence:
+the program's own values are its work (`test_chat_tools_are_classified.py`).
+
 A run that may call tools gets the longest time, 180 s, because a cold IFC model can take two
 minutes to load before its first answer.
 
@@ -154,8 +176,9 @@ and a write becomes a proposal like any other. The runner gets no secret and no 
 one (`tools/execute/code_tools.py` reads it from the path the text names). A kept result is a scratch
 file, not one of a bounded set of references, so a run of many calls pushes nothing out. A reply over the runner's
 16 MiB answer cap drops `data` and keeps the text (`_tool_result` in `runner_client.py`). At most 50 calls per run. The report's `tools called:` line
-counts them, and the `execute.run` step carries `tool_calls`, `tools_called`, `tool_failures` and
-`tool_proposals`.
+counts them, and the `execute.run` step carries `tool_calls`, `tools_called`, `tool_failures`,
+`tool_proposals`, and `sources_registered` with the first 50 `sources`. Each nested call is its own
+child span under the execute span, with its arguments and result.
 
 **Writes from a run.** A write from a script is a proposal, as a direct one is (`policy.ts`), so a
 run can confirm a finding per measured element or move documents by a rule, and the person accepts

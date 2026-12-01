@@ -77,9 +77,12 @@ class Member:
     status: str | None
     step: str | None
     writes_project_state: bool
+    scripts: Scripts
 
     def __post_init__(self) -> None:
         _check_names(self.name, self.status, self.step)
+        if self.scripts is Scripts.AFTER_THE_RUN:
+            raise ValueError(f"{self.name}: only a whole tool waits for the end of a run")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -158,6 +161,7 @@ def to_record(declaration: ToolDeclaration) -> dict[str, Any]:
                 "status": member.status,
                 "step": member.step,
                 "writes_project_state": member.writes_project_state,
+                "scripts": str(member.scripts),
             }
             for member in declaration.members
         ],
@@ -193,7 +197,7 @@ def from_record(record: dict[str, Any]) -> ToolDeclaration:
         needs=frozenset(Needs(need) for need in record["needs"]),
         scripts=Scripts(record["scripts"]),
         restricted=Restricted(RestrictedKind(record["restricted"]["kind"]), record["restricted"]["proof"]),
-        members=tuple(Member(**member) for member in record["members"]),
+        members=tuple(Member(**{**member, "scripts": Scripts(member["scripts"])}) for member in record["members"]),
     )
 
 
@@ -236,9 +240,19 @@ def chat_tool_refs() -> list[str]:
     return [declaration.name for declaration in declared_tools() if declaration.chat and declaration.built_by_nat]
 
 
-def script_tool_refs() -> list[str]:
-    return [
-        declaration.name
+def not_script_callable() -> frozenset[str]:
+    return frozenset(
+        name
         for declaration in declared_tools()
-        if declaration.chat and declaration.built_by_nat and declaration.scripts is not Scripts.NOT_CALLABLE
-    ]
+        for name, scripts in (
+            [(f"{declaration.name}__{member.name}", member.scripts) for member in declaration.members]
+            or [(declaration.name, declaration.scripts)]
+        )
+        if scripts is Scripts.NOT_CALLABLE
+    )
+
+
+def after_the_run() -> frozenset[str]:
+    return frozenset(
+        declaration.name for declaration in declared_tools() if declaration.scripts is Scripts.AFTER_THE_RUN
+    )

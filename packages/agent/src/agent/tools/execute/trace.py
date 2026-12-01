@@ -51,6 +51,7 @@ class RunFacts:
     tool_calls: list[str] = field(default_factory=list)
     tool_failures: int = 0
     tool_proposals: int = 0
+    sources: list[str] = field(default_factory=list)
 
     @classmethod
     def of(cls, code: str, documents: list[str] | None, data: list[str] | None = None) -> RunFacts:
@@ -70,12 +71,16 @@ class RunFacts:
     def ran(self, status: str, duration_ms: int, stderr: str) -> None:
         self.status, self.runner_ms, self.stderr = status, duration_ms, stderr
 
-    def called(self, calls: list[str], failures: int, proposals: int = 0) -> None:
-        self.tool_calls, self.tool_failures, self.tool_proposals = list(calls), failures, proposals
+    def called(self, tools: Any) -> None:
+        self.tool_calls, self.tool_failures = list(tools.calls), tools.failures
+        self.tool_proposals, self.sources = len(tools.proposals), list(tools.sources)
 
     @property
     def files_new(self) -> int:
         return sum(1 for kept in self.kept if kept.new)
+
+
+MAX_SPAN_SOURCES = 50
 
 
 def file_type(path: str) -> str:
@@ -120,6 +125,9 @@ def span_output(facts: RunFacts, ended_at: float) -> dict[str, Any]:
         output["tools_called"] = sorted(set(facts.tool_calls))
         output["tool_failures"] = facts.tool_failures
         output["tool_proposals"] = facts.tool_proposals
+    if facts.sources:
+        output["sources_registered"] = len(facts.sources)
+        output["sources"] = facts.sources[:MAX_SPAN_SOURCES]
     if facts.reason:
         output["reason"] = facts.reason
     if facts.status in ("error", "timeout"):

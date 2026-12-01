@@ -67,7 +67,7 @@ declare(
         step=LEGAL_DATABASE,
         writes_project_state=False,
         needs=frozenset(),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(RestrictedKind.EXTERNAL, "a public law source, read through its source record"),
     )
 )

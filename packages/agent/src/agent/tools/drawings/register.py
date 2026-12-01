@@ -150,7 +150,7 @@ declare(
         step="measure",
         writes_project_state=False,
         needs=frozenset(),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.REPORTS,
             "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",

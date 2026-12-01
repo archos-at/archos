@@ -24,22 +24,28 @@ const json = (body: unknown, status = 200): Response =>
 
 const DEFAULTS = {
   agentGroups: [
-    { id: 'follow_ups', label: 'Follow-up questions', description: 'Suggests the next question.' },
-    { id: 'clarifier', label: 'Clarifier', description: 'Asks back.' },
+    { id: 'small', label: 'Small', description: 'The helpers around each answer.' },
+    { id: 'vision', label: 'Vision', description: 'Reads images and drawings.' },
+    {
+      id: 'helpers',
+      label: 'Helpers',
+      description: 'Jobs that keep their own effort.',
+      requirements: { perJobEffort: true },
+    },
   ],
   defaults: {
-    follow_ups: {
+    small: {
       model: 'vendor/fast',
       updatedByEmail: null,
       updatedAt: '2026-07-28T09:00:00Z',
       zdrSafe: true,
     },
   },
-  workflowDefaults: { follow_ups: 'vendor/yaml', clarifier: 'vendor/yaml' },
-  workflowDefaultsZdrSafe: { follow_ups: true, clarifier: true },
+  workflowDefaults: { small: 'vendor/yaml', vision: 'vendor/yaml' },
+  workflowDefaultsZdrSafe: { small: true, vision: true },
 }
 
-const EFFORTS = { efforts: {}, workflowEfforts: { follow_ups: 'none', clarifier: 'medium' } }
+const EFFORTS = { efforts: {}, workflowEfforts: { small: 'none', vision: 'medium' } }
 
 const fetchMock = vi.fn()
 
@@ -70,7 +76,7 @@ describe('PlatformModelDefaults', () => {
     route(500)
     render(<PlatformModelDefaults />)
 
-    const row = await screen.findByTestId('model-row-follow_ups')
+    const row = await screen.findByTestId('model-row-small')
     await userEvent.click(within(row).getByRole('button', { name: /Back to the workflow config/ }))
     expect(within(row).getByText('Changed')).toBeInTheDocument()
 
@@ -88,7 +94,7 @@ describe('PlatformModelDefaults', () => {
     route(200)
     render(<PlatformModelDefaults />)
 
-    const row = await screen.findByTestId('model-row-follow_ups')
+    const row = await screen.findByTestId('model-row-small')
     await userEvent.click(within(row).getByRole('button', { name: /Back to the workflow config/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Save defaults' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Change defaults' }))
@@ -96,15 +102,25 @@ describe('PlatformModelDefaults', () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled())
     await waitFor(() => expect(getCalls()).toBe(2))
     expect(screen.queryByTestId('section-loading')).toBeNull()
-    expect(screen.getByTestId('model-row-follow_ups')).toBeInTheDocument()
+    expect(screen.getByTestId('model-row-small')).toBeInTheDocument()
   })
 
   test('the inherited thinking level is named, not shown as the raw enum', async () => {
     route(200)
     render(<PlatformModelDefaults />)
 
-    const row = await screen.findByTestId('model-row-follow_ups')
+    const row = await screen.findByTestId('model-row-small')
     expect(within(row).getByRole('combobox').textContent).toContain('Workflow: Off')
+  })
+
+  test('a slot whose jobs keep their own effort offers no effort to pick', async () => {
+    route(200)
+    render(<PlatformModelDefaults />)
+
+    const row = await screen.findByTestId('model-row-helpers')
+    expect(within(row).getByTestId('effort-per-job-helpers')).toHaveTextContent('Set per job in the workflow config')
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(within(await screen.findByTestId('model-row-vision')).getByRole('combobox')).toBeInTheDocument()
   })
 
   test('read-only staff see the defaults without any write control', async () => {
@@ -115,7 +131,7 @@ describe('PlatformModelDefaults', () => {
       </PlatformAccessProvider>
     )
 
-    const row = await screen.findByTestId('model-row-follow_ups')
+    const row = await screen.findByTestId('model-row-small')
     expect(screen.getByText(/do not have permission to change them/)).toBeInTheDocument()
     expect(within(row).getByText('vendor/fast')).toBeInTheDocument()
     expect(within(row).queryByRole('button')).toBeNull()

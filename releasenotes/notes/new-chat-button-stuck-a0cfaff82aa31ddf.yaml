@@ -1,0 +1,6 @@
+---
+# area: answers
+fixes:
+  - >
+    „Neuer Chat“ now always opens an empty chat. Before, it could reopen your
+    last chat instead, and after that pressing it again did nothing.

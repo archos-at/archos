@@ -79,7 +79,7 @@ for _verb, _evidence, _status, _step in _FILESYSTEM_VERBS:
             step=_step,
             writes_project_state=False,
             needs=frozenset(),
-            scripts=Scripts.NOT_CALLABLE,
+            scripts=Scripts.IN_THE_RUN,
             restricted=_RESTRICTED[_verb],
         )
     )

@@ -86,7 +86,7 @@ def turn_check(state: Any, llm: Any) -> TurnCheck:
     from agent.common.model_overrides import AgentGroup
     from agent.stages.runner import resolve_group_llm
 
-    resolved = resolve_group_llm(llm, AgentGroup.FOLLOW_UPS, label="answer check")
+    resolved = resolve_group_llm(llm, AgentGroup.SMALL, label="answer check")
     context = turn_check_context(state)
     return TurnCheck(llm_judge(resolved) if resolved is not None else None, context)
 

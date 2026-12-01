@@ -203,7 +203,7 @@ declare(
         step=None,
         writes_project_state=False,
         needs=frozenset({Needs.PERSON}),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.NO_COLLECTION_CONTENT,
             "packages/agent/tests/tools/viewer/test_register.py::TestADocumentThePersonMayNotSee",

@@ -105,7 +105,7 @@ declare(
         step="otherProjects",
         writes_project_state=False,
         needs=frozenset({Needs.PERSON}),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.REPORTS,
             "packages/agent/tests/tools/cross_project/test_project_lookup.py::test_project_lookup_admits_what_the_bff_handed_out_and_shuts_the_turns_doors",

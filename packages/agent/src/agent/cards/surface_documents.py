@@ -43,7 +43,7 @@ declare(
         step="documents",
         writes_project_state=False,
         needs=frozenset(),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.LISTS_NOTHING_RESTRICTED,
             "packages/agent/tests/cards/test_surface_documents.py::test_a_restricted_folders_collection_is_never_listed",

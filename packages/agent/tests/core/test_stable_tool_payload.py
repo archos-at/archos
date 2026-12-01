@@ -30,7 +30,7 @@ def dxf_measure(question: str) -> str:
     return question
 
 
-@tool(description=execute_description(["dxf_measure", "ifc_query"]))
+@tool(description=execute_description([dxf_measure, ifc_query]))
 def execute(code: str) -> str:
     return code
 

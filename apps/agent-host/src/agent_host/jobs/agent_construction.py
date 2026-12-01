@@ -28,7 +28,7 @@ async def _create_llm_provider(builder: Any, fn_config: Any) -> tuple[Any, Any]:
     llm_ref = getattr(fn_config, "llm", None)
     llm = await get_langchain_llm(builder, llm_ref) if llm_ref else None
     provider = LLMProvider()
-    provider.set_default(llm, group=AgentGroup.RESEARCH)
+    provider.set_default(llm, group=AgentGroup.AGENT)
     return provider, llm
 
 

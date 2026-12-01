@@ -32,8 +32,8 @@ does not narrow the binding: `ToolGuardMiddleware.aafter_model` answers the call
 `ifc_measure`; a turn in a project the BFF says holds no IFC (no DXF) cannot run them
 (`dxf_measure`) either (`projectModels` on the turn context; unknown keeps them);
 `drawing_measure` runs only where `projectModels.pdf` is true; `show_in_viewer` runs only where
-the page declared it. `execute` gets one description at boot (`tools/execute/turn_scope.describe_once`)
-naming every callable tool; a run still cannot call an out-of-scope tool (`in_turn_scope`). So
+the page declared it. `execute` gets one description at boot (`tools/execute/turn_scope.bind_to_code`)
+declaring every script-callable tool in TypeScript; a run still cannot call an out-of-scope tool (`in_turn_scope`). So
 the tool payload is byte-identical for every turn of an org and the prompt-cache key is the org,
 the model and the static prompt (`common/prompt_caching.py`), with the conversation id as
 `session_id`. The turn context's building law resolves on one day; a day the question names is

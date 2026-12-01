@@ -227,7 +227,7 @@ declare(
         step="fileProposal",
         writes_project_state=True,
         needs=frozenset({Needs.PROJECT, Needs.PERSON}),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.LISTS_NOTHING_RESTRICTED,
             "resolves names only against the turn's inventory rows, which conversation_register loads "

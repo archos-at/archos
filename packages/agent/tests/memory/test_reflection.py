@@ -4,7 +4,6 @@ import threading
 
 import pytest
 
-from agent.common import AgentGroup
 from agent.common import bff_http
 from agent.knowledge.personal_memory import VALID_PERSONAL_KINDS
 from agent.knowledge.personal_memory import PersonalMemoryForget
@@ -748,7 +747,7 @@ class TestMemoryReflectionAsAStage:
         return dataclasses.replace(base, **overrides)
 
     async def _run(self, facts, llm):
-        tasks = schedule_post_answer_stages(facts, llms={AgentGroup.MEMORY_REFLECTION: llm})
+        tasks = schedule_post_answer_stages(facts, llms={"memory_reflection": llm})
         outcomes = await asyncio.gather(*tasks)
         return {outcome.stage_id: outcome for outcome in outcomes}
 

@@ -336,7 +336,7 @@ declare(
         step="filing",
         writes_project_state=True,
         needs=frozenset({Needs.PROJECT, Needs.PERSON}),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.NO_COLLECTION_CONTENT, "files the conversation's own draft; returns the filing outcome"
         ),
@@ -474,7 +474,7 @@ declare(
         scripts=Scripts.AFTER_THE_RUN,
         restricted=Restricted(
             RestrictedKind.NO_COLLECTION_CONTENT,
-            "shows the conversation's own working-directory file as a card; returns that it was shown",
+            "shows the conversation's own draft as a card; reads no collection",
         ),
     )
 )

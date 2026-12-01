@@ -1,0 +1,7 @@
+---
+# area: answers
+improvements:
+  - >
+    A question that needs several lookups, such as the same rule in two states,
+    is answered in one step instead of one lookup after another, and every
+    passage it read is cited as before.

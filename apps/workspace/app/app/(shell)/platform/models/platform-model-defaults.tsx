@@ -50,6 +50,7 @@ interface AgentGroupDto {
   id: string
   label: string
   description: string
+  requirements?: { perJobEffort?: boolean }
 }
 
 interface ModelDto {
@@ -537,34 +538,43 @@ export const PlatformModelDefaults: FC = () => {
                 <SectionLabel id={effortLabelId} className="md:sr-only">
                   {t('models.columnEffort')}
                 </SectionLabel>
-                <Select
-                  value={pinnedEffort ?? INHERIT}
-                  disabled={!canManage}
-                  onValueChange={(value) => {
-                    setEffortDraft((prev) => {
-                      const next = { ...prev }
-                      if (value === INHERIT) delete next[group.id]
-                      else next[group.id] = value as ReasoningEffort
-                      return next
-                    })
-                  }}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
-                    aria-label={t('models.effortSelectLabel', { group: group.label })}
+                {group.requirements?.perJobEffort ? (
+                  <p
+                    className="text-muted-foreground text-xs"
+                    data-testid={`effort-per-job-${group.id}`}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={INHERIT}>{inheritLabel(effortFallback)}</SelectItem>
-                    {REASONING_EFFORTS.map((effort) => (
-                      <SelectItem key={effort} value={effort}>
-                        {t(`models.levels.${effort}.label`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    {t('models.effortPerJob')}
+                  </p>
+                ) : (
+                  <Select
+                    value={pinnedEffort ?? INHERIT}
+                    disabled={!canManage}
+                    onValueChange={(value) => {
+                      setEffortDraft((prev) => {
+                        const next = { ...prev }
+                        if (value === INHERIT) delete next[group.id]
+                        else next[group.id] = value as ReasoningEffort
+                        return next
+                      })
+                    }}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+                      aria-label={t('models.effortSelectLabel', { group: group.label })}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={INHERIT}>{inheritLabel(effortFallback)}</SelectItem>
+                      {REASONING_EFFORTS.map((effort) => (
+                        <SelectItem key={effort} value={effort}>
+                          {t(`models.levels.${effort}.label`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </li>
           )

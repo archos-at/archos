@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from typing import Any
+
 from ..documents.draft_store import DRAFT_ROOT
+from .declarations import declarations
 
 EXECUTE_DESCRIPTION = (
     "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it "
@@ -17,15 +20,21 @@ EXECUTE_DESCRIPTION = (
 )
 
 
-def tools_sentence(names: list[str]) -> str:
+def tools_sentence(tools: list[Any]) -> str:
     return (
-        f' A run may call {", ".join(names)}: `import tools from "agent-tools"`; `await tools.<name>(args)` '
-        "(direct-call args) returns `{ text, data }`, data being what execute(data=[...]) reads "
-        "({ result, provenance, rows }) or null; a refusal throws. For fan-out over many items, or chains needing "
-        "only the last answer's data, not your judgement; a single look-up is a direct call. A write is only "
-        "proposed, so a step needing an earlier write's effect is a direct call next turn. At most 50 calls."
+        ' A run calls the other tools over RPC: `import tools from "agent-tools"`, then '
+        "`await tools.<name>(args)` with the same arguments as a direct call; it returns `{ text, data }` "
+        "(`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on "
+        "a refusal or a failed call, which the script may catch. Write one program instead of calling tools one by "
+        "one when the answer needs more than two calls, dependent or independent: several look-ups, the same "
+        "question for several states or editions, a comparison, fan-out over many items. One look-up is a direct "
+        "call. You see only the return value, the logs and the run's report: return what you will read or quote "
+        "(the passages' text with their citation keys, not only your summary of them). Every passage a call "
+        "finds is registered as a source exactly as after a direct call, and the report lists their keys to "
+        "cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. "
+        "At most 50 calls per run. The tools, as TypeScript:\n" + declarations(tools)
     )
 
 
-def execute_description(names: list[str]) -> str:
-    return EXECUTE_DESCRIPTION + (tools_sentence(names) if names else "")
+def execute_description(tools: list[Any]) -> str:
+    return EXECUTE_DESCRIPTION + (tools_sentence(tools) if tools else "")

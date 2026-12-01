@@ -69,7 +69,7 @@ def _declare_for_the_agent() -> None:
             step="webSearch",
             writes_project_state=False,
             needs=frozenset(),
-            scripts=Scripts.NOT_CALLABLE,
+            scripts=Scripts.IN_THE_RUN,
             restricted=Restricted(RestrictedKind.EXTERNAL, "the web"),
         )
     )

@@ -214,7 +214,7 @@ declare(
         step="documents",
         writes_project_state=False,
         needs=frozenset(),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.LISTS_NOTHING_RESTRICTED,
             "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed",

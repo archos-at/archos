@@ -452,7 +452,7 @@ declare(
         step="note",
         writes_project_state=False,
         needs=frozenset({Needs.PROJECT, Needs.ORGANIZATION}),
-        scripts=Scripts.NOT_CALLABLE,
+        scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
             RestrictedKind.NO_COLLECTION_CONTENT,
             "writes a note; restricted memory is served into a prompt only after the BFF admits its folders",
@@ -492,7 +492,7 @@ def _turn_judge_llm(base: Any) -> Any:
     from agent.common.model_overrides import AgentGroup
     from agent.stages.runner import resolve_group_llm
 
-    return resolve_group_llm(base, AgentGroup.MEMORY_REFLECTION, label="remember judge")
+    return resolve_group_llm(base, AgentGroup.SMALL, label="remember judge")
 
 
 @register_function(config_type=ProjectMemoryRememberConfig)

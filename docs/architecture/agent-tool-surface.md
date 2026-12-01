@@ -103,8 +103,9 @@ What the registries know about a tool is declared once, beside its code
    it, and how it keeps a restricted folder unread (`restricted`, with the test that proves it). A
    missing field fails when the module is imported.
 2. Give it its function entry in `configs/config_oib_openrouter.yml`: `<name>: {_type: <name>}`.
-   Nothing else in the config: the chat binds every chat declaration, `execute` every one a script
-   may call, and a source tool joins its data source from its declaration.
+   Nothing else in the config: the chat binds every chat declaration, a script inside `execute` may
+   call every bound tool its declaration does not refuse, and a source tool joins its data source
+   from its declaration.
 3. Write its status line and step name in `apps/workspace/i18n/dictionaries/{de,en}/chat.ts`
    (`thinking.turnStatus.status.action.<key>`, `thinking.stepName.<step>`).
 4. Run `task generate`: it rewrites the declaration index, the UI's `agent-tools.generated.ts`

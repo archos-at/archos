@@ -100,10 +100,18 @@ declare(
             "returns workspace records and proposals, not passages; the BFF catalog owns the restricted-folder gate",
         ),
         members=(
-            Member(name="search", status=None, step=None, writes_project_state=False),
-            Member(name="describe", status=None, step=None, writes_project_state=False),
-            Member(name="call", status="status.action.workspaceCall", step="workspace", writes_project_state=False),
-            Member(name="report_missing", status=None, step=None, writes_project_state=False),
+            Member(name="search", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
+            Member(name="describe", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
+            Member(
+                name="call",
+                status="status.action.workspaceCall",
+                step="workspace",
+                writes_project_state=False,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="report_missing", status=None, step=None, writes_project_state=False, scripts=Scripts.NOT_CALLABLE
+            ),
         ),
     )
 )

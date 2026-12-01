@@ -32,7 +32,7 @@
     "needs": [
       "person"
     ],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
       "proof": "returns Anmerkungen and room presence the BFF admitted for the turn; no page content of a collection"
@@ -42,49 +42,57 @@
         "name": "room",
         "status": null,
         "step": "annotations",
-        "writes_project_state": false
+        "writes_project_state": false,
+        "scripts": "in_the_run"
       },
       {
         "name": "point",
         "status": null,
         "step": "annotations",
-        "writes_project_state": true
+        "writes_project_state": true,
+        "scripts": "in_the_run"
       },
       {
         "name": "highlight",
         "status": null,
         "step": "annotations",
-        "writes_project_state": true
+        "writes_project_state": true,
+        "scripts": "in_the_run"
       },
       {
         "name": "marks",
         "status": "status.action.annotationsRead",
         "step": "annotations",
-        "writes_project_state": false
+        "writes_project_state": false,
+        "scripts": "in_the_run"
       },
       {
         "name": "mark",
         "status": "status.action.annotationsPropose",
         "step": "annotations",
-        "writes_project_state": true
+        "writes_project_state": true,
+        "scripts": "in_the_run"
       },
       {
         "name": "update",
         "status": "status.action.annotationsUpdate",
         "step": null,
-        "writes_project_state": true
+        "writes_project_state": true,
+        "scripts": "in_the_run"
       },
       {
         "name": "delete",
         "status": "status.action.annotationsDelete",
         "step": null,
-        "writes_project_state": true
+        "writes_project_state": true,
+        "scripts": "in_the_run"
       },
       {
         "name": "reply",
         "status": "status.action.annotationsReply",
         "step": "annotations",
-        "writes_project_state": true
+        "writes_project_state": true,
+        "scripts": "in_the_run"
       }
     ]
   },
@@ -103,7 +111,7 @@
       "person",
       "project"
     ],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
       "proof": "queues work; returns the task it created"
@@ -122,7 +130,7 @@
     "step": "measure",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "reports",
       "proof": "packages/agent/tests/tools/drawings/test_drawing_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted"
@@ -141,7 +149,7 @@
     "step": "measure",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "reports",
       "proof": "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted"
@@ -160,7 +168,7 @@
     "step": "draft",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
       "proof": "edits the conversation's own working directory"
@@ -172,7 +180,7 @@
     "nat_type": "execute",
     "chat": true,
     "evidence": {
-      "not_a_source": "runs code the answer wrote; its values and files are the answer's own work, never evidence"
+      "not_a_source": "runs code the answer wrote; its values and files are the answer's own work, never evidence. A passage a tool the program calls returns is registered as that tool's, in the grounding middleware, not as execute's"
     },
     "corpus": null,
     "status": "status.action.codeRun",
@@ -201,7 +209,7 @@
       "person",
       "project"
     ],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
       "proof": "files the conversation's own draft; returns the filing outcome"
@@ -220,7 +228,7 @@
     "step": null,
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "tests/knowledge_layer_tests/test_estate_action_rows.py::test_a_name_pattern_no_file_matches_is_empty_and_a_restricted_name_too"
@@ -239,7 +247,7 @@
     "step": null,
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "tests/knowledge_layer_tests/test_estate_grep.py::test_a_restricted_folder_reads_as_a_folder_that_does_not_exist"
@@ -297,7 +305,7 @@
     "step": "corpus",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "reports",
       "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_exact_search_reports_every_collection_its_match_table_names"
@@ -317,7 +325,7 @@
     "step": "ris",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "external",
       "proof": "a public law source, read through its source record"
@@ -337,7 +345,7 @@
     "step": "documents",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed"
@@ -356,7 +364,7 @@
     "step": "drawing",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "reports",
       "proof": "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read"
@@ -375,7 +383,7 @@
     "step": "draft",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "tests/knowledge_layer_tests/test_estate_listing.py::test_a_restricted_folder_reads_like_one_that_does_not_exist"
@@ -397,7 +405,7 @@
     "scripts": "after_the_run",
     "restricted": {
       "kind": "no_collection_content",
-      "proof": "shows the conversation's own working-directory file as a card; returns that it was shown"
+      "proof": "shows the conversation's own draft as a card; reads no collection"
     },
     "members": []
   },
@@ -416,7 +424,7 @@
     "needs": [
       "person"
     ],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "reports",
       "proof": "packages/agent/tests/tools/cross_project/test_project_lookup.py::test_project_lookup_admits_what_the_bff_handed_out_and_shuts_the_turns_doors"
@@ -438,7 +446,7 @@
       "person",
       "project"
     ],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "resolves names only against the turn's inventory rows, which conversation_register loads from without_restricted(scope)"
@@ -457,7 +465,7 @@
     "step": "draft",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "tests/knowledge_layer_tests/test_estate_read.py::test_a_guessed_restricted_path_reads_exactly_like_a_miss"
@@ -477,7 +485,7 @@
     "step": "reading",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "reports",
       "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_read_passage_reports_a_restricted_passage_and_it_is_admitted"
@@ -499,7 +507,7 @@
       "organization",
       "project"
     ],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
       "proof": "writes a note; restricted memory is served into a prompt only after the BFF admits its folders"
@@ -520,7 +528,7 @@
     "needs": [
       "person"
     ],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
       "proof": "packages/agent/tests/tools/viewer/test_register.py::TestADocumentThePersonMayNotSee"
@@ -539,7 +547,7 @@
     "step": "documents",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "lists_nothing_restricted",
       "proof": "packages/agent/tests/cards/test_surface_documents.py::test_a_restricted_folders_collection_is_never_listed"
@@ -559,7 +567,7 @@
     "step": "webSearch",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "external",
       "proof": "the web"
@@ -590,25 +598,29 @@
         "name": "search",
         "status": null,
         "step": null,
-        "writes_project_state": false
+        "writes_project_state": false,
+        "scripts": "in_the_run"
       },
       {
         "name": "describe",
         "status": null,
         "step": null,
-        "writes_project_state": false
+        "writes_project_state": false,
+        "scripts": "in_the_run"
       },
       {
         "name": "call",
         "status": "status.action.workspaceCall",
         "step": "workspace",
-        "writes_project_state": false
+        "writes_project_state": false,
+        "scripts": "in_the_run"
       },
       {
         "name": "report_missing",
         "status": null,
         "step": null,
-        "writes_project_state": false
+        "writes_project_state": false,
+        "scripts": "not_callable"
       }
     ]
   },
@@ -624,7 +636,7 @@
     "step": "draft",
     "writes_project_state": false,
     "needs": [],
-    "scripts": "not_callable",
+    "scripts": "in_the_run",
     "restricted": {
       "kind": "no_collection_content",
       "proof": "writes the conversation's own working directory"

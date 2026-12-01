@@ -12,7 +12,7 @@ informed: everyone who adds or changes a tool the agent binds
 
 Adding `present_draft` (#2133) touched about ten places by hand: the NAT registration, three lists in
 `configs/config_oib_openrouter.yml` (the function entry, the chat agent's `tools:`, `execute`'s callable
-`tools:`), `_ACTION_KEYS` in `common/tool_calls.py`, a constant and a row in `common/status_keys.py`,
+`tools:`, since replaced by a refusal set in `code_tools`), `_ACTION_KEYS` in `common/tool_calls.py`, a constant and a row in `common/status_keys.py`,
 `WRITE_TOOL_BASENAMES` in `common/steering.py`, `TOOL_CONTEXT_REQUIREMENTS` in `project_context.py`,
 `NOT_SOURCES` in a test, `AFTER_THE_RUN` in `tools/execute/code_tools.py`, the UI's
 `executed-steps.ts` and `turn-event-keys.ts`, and the per-tool row in
@@ -53,7 +53,7 @@ Chosen option: a `ToolDeclaration` (`packages/agent/src/agent/common/tool_declar
 | `step` | the UI's step chip (`thinking.stepName.<step>`) |
 | `writes_project_state` | `steering.write_tool_basenames()` |
 | `needs` (project, organization, person) | `project_context.tool_context_requirements()` |
-| `scripts` (not callable, in the run, after the run) | `ExecuteConfig.tools` and `code_tools.after_the_run()` |
+| `scripts` (not callable, in the run, after the run; on a member too) | `code_tools.callable_tools` refuses `not_script_callable()`, and `after_the_run()` defers |
 | `restricted` (kind and the test that proves it) | `test_collection_read_inventory.py` |
 | `members` (a function group's tools, each with status, step and writes) | the same registries, by `<group>__<member>` |
 

@@ -86,24 +86,24 @@ describe('groupsEligibleForBootstrap', () => {
   })
 
   it('refuses a group whose LLM is not on the platform provider, and keeps the others', () => {
-    const clarifier = AGENT_GROUPS.find((group) => group.id === 'clarifier')
-    expect(clarifier?.configLlmRefs.length).toBeGreaterThan(0)
+    const vision = AGENT_GROUPS.find((group) => group.id === 'vision')
+    expect(vision?.configLlmRefs.length).toBeGreaterThan(0)
     const mixed: LlmBaseUrls = {
       ...allOn(OPENROUTER),
-      [clarifier!.configLlmRefs[0]]: 'https://api.openai.com/v1',
+      [vision!.configLlmRefs[0]]: 'https://api.openai.com/v1',
     }
-    expect(groupsEligibleForBootstrap(mixed)).not.toContain('clarifier')
-    expect(groupsEligibleForBootstrap(mixed)).toContain('shallow_research')
+    expect(groupsEligibleForBootstrap(mixed)).not.toContain('vision')
+    expect(groupsEligibleForBootstrap(mixed)).toContain('agent')
   })
 
-  it('leaves ingest_vlm out when the ingestion VLM is on its own provider', () => {
+  it('leaves vision out when the ingestion VLM is on its own provider', () => {
     const vlmElsewhere: LlmBaseUrls = {
       ...allOn(OPENROUTER),
       vlm: 'https://api.openai.com/v1',
     }
     const eligible = groupsEligibleForBootstrap(vlmElsewhere)
-    expect(eligible).not.toContain('ingest_vlm')
-    expect(eligible).toContain('shallow_research')
+    expect(eligible).not.toContain('vision')
+    expect(eligible).toContain('agent')
   })
 
   it('is not fooled by a look-alike host', () => {
@@ -147,7 +147,7 @@ describe('bootstrapPlatformModelDefaults', () => {
     const input = savePlatformModelDefaults.mock.calls[0][0]
     expect(new Set(Object.values(input.defaults))).toEqual(new Set([BOOTSTRAP_DEFAULT_MODEL]))
     expect(input.actorUserId).toBe(BOOTSTRAP_ACTOR)
-    expect(input.modelSnapshot.shallow_research).toEqual({ id: BOOTSTRAP_DEFAULT_MODEL })
+    expect(input.modelSnapshot.agent).toEqual({ id: BOOTSTRAP_DEFAULT_MODEL })
   })
 
   it('records an audit event for a decision no human made', async () => {
@@ -165,7 +165,7 @@ describe('bootstrapPlatformModelDefaults', () => {
   })
 
   it('does nothing when the deployment already has defaults', async () => {
-    getPlatformModelDefaults.mockResolvedValue({ shallow_research: 'vendor/owner-pick' })
+    getPlatformModelDefaults.mockResolvedValue({ agent: 'vendor/owner-pick' })
 
     expect(await bootstrapPlatformModelDefaults()).toEqual([])
     expect(savePlatformModelDefaults).not.toHaveBeenCalled()
@@ -204,10 +204,10 @@ describe('bootstrapPlatformModelDefaults', () => {
 
     const written = await bootstrapPlatformModelDefaults()
 
-    expect(written).not.toContain('ingest_vlm')
-    expect(written).toContain('shallow_research')
+    expect(written).not.toContain('vision')
+    expect(written).toContain('agent')
     expect(Object.keys(savePlatformModelDefaults.mock.calls[0][0].defaults)).not.toContain(
-      'ingest_vlm',
+      'vision',
     )
   })
 
@@ -224,7 +224,7 @@ describe('bootstrapPlatformModelDefaults', () => {
     validateOverrides.mockReturnValue({
       ok: false,
       errors: {
-        shallow_research: [
+        agent: [
           {
             code: 'context_too_small',
             message: 'context length 32768 is below the required 65536',
@@ -253,7 +253,7 @@ describe('bootstrapPlatformModelDefaults', () => {
     validateOverrides.mockReturnValue({
       ok: false,
       errors: {
-        shallow_research: [{ code: 'not_zdr', message: 'no zero-data-retention endpoint', params: {} }],
+        agent: [{ code: 'not_zdr', message: 'no zero-data-retention endpoint', params: {} }],
       },
       snapshot: {},
     })

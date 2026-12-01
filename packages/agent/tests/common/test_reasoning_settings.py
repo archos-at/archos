@@ -45,7 +45,7 @@ def _mock_bff(monkeypatch, payload: object = None, error: Exception | None = Non
 
 class TestSanitize:
     def test_round_trip_known_groups(self):
-        raw = {"shallow_research": "none", "memory_reflection": "medium", "clarifier": "xhigh"}
+        raw = {"agent": "none", "vision": "medium", "small": "xhigh"}
         assert sanitize_reasoning_efforts(raw) == raw
 
     def test_non_object_fails_open(self):
@@ -54,58 +54,56 @@ class TestSanitize:
         assert sanitize_reasoning_efforts(None) == {}
 
     def test_unknown_groups_dropped(self):
-        assert sanitize_reasoning_efforts({"shallow_research": "low", "nonsense": "low"}) == {"shallow_research": "low"}
+        assert sanitize_reasoning_efforts({"agent": "low", "nonsense": "low"}) == {"agent": "low"}
 
     def test_unknown_levels_dropped(self):
-        raw = {"shallow_research": "max", "memory_reflection": "ludicrous", "clarifier": "high"}
-        assert sanitize_reasoning_efforts(raw) == {"clarifier": "high"}
+        raw = {"agent": "max", "vision": "ludicrous", "small": "high"}
+        assert sanitize_reasoning_efforts(raw) == {"small": "high"}
 
     def test_non_strings_dropped(self):
-        assert sanitize_reasoning_efforts({"shallow_research": 3, "clarifier": None, "memory_reflection": "low"}) == {
-            "memory_reflection": "low"
-        }
+        assert sanitize_reasoning_efforts({"agent": 3, "small": None, "vision": "low"}) == {"vision": "low"}
 
 
 class TestResolution:
     def test_no_token_means_no_network_call(self, monkeypatch):
-        calls = _mock_bff(monkeypatch, {"efforts": {"shallow_research": "high"}})
-        assert get_reasoning_effort("shallow_research") is None
+        calls = _mock_bff(monkeypatch, {"efforts": {"agent": "high"}})
+        assert get_reasoning_effort("agent") is None
         assert calls["n"] == 0
 
     def test_resolves_and_caches(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"efforts": {"shallow_research": "high", "memory_reflection": "low"}})
+        calls = _mock_bff(monkeypatch, {"efforts": {"agent": "high", "vision": "low"}})
 
-        assert get_reasoning_effort("shallow_research") == "high"
-        assert get_reasoning_effort("memory_reflection") == "low"
+        assert get_reasoning_effort("agent") == "high"
+        assert get_reasoning_effort("vision") == "low"
         assert calls["n"] == 1
 
     def test_unpinned_group_is_none_not_a_level(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"efforts": {"shallow_research": "none"}})
+        _mock_bff(monkeypatch, {"efforts": {"agent": "none"}})
 
-        assert get_reasoning_effort("shallow_research") == "none"
-        assert get_reasoning_effort("memory_reflection") is None
+        assert get_reasoning_effort("agent") == "none"
+        assert get_reasoning_effort("vision") is None
 
     def test_the_whole_map_is_one_round_trip_and_a_copy(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"efforts": {"shallow_research": "high", "memory_reflection": "low"}})
+        calls = _mock_bff(monkeypatch, {"efforts": {"agent": "high", "vision": "low"}})
 
         efforts = get_reasoning_efforts()
-        assert efforts == {"shallow_research": "high", "memory_reflection": "low"}
-        efforts["shallow_research"] = "none"
-        assert get_reasoning_effort("shallow_research") == "high"
+        assert efforts == {"agent": "high", "vision": "low"}
+        efforts["agent"] = "none"
+        assert get_reasoning_effort("agent") == "high"
         assert calls["n"] == 1
 
     def test_bff_failure_fails_open(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, error=httpx.ConnectError("boom"))
-        assert get_reasoning_effort("shallow_research") is None
+        assert get_reasoning_effort("agent") is None
 
     def test_malformed_payload_fails_open(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, {"efforts": "not-a-map"})
-        assert get_reasoning_effort("shallow_research") is None
+        assert get_reasoning_effort("agent") is None
 
 
 class _FakeLlm:
@@ -145,8 +143,8 @@ class TestApplyModelOverride:
         llm = _FakeLlm(model_name="vendor/old", reasoning_effort="medium")
         result = apply_model_override(
             llm,
-            AgentGroup.MEMORY_REFLECTION,
-            overrides={"memory_reflection": "vendor/new"},
+            AgentGroup.SMALL,
+            overrides={"small": "vendor/new"},
             zdr_only=False,
             reasoning_effort="low",
         )
@@ -155,7 +153,7 @@ class TestApplyModelOverride:
 
     def test_effort_applies_even_without_a_model_override(self):
         llm = _FakeLlm(model_name="vendor/yaml", reasoning_effort="medium")
-        result = apply_model_override(llm, AgentGroup.RESEARCH, overrides={}, zdr_only=False, reasoning_effort="none")
+        result = apply_model_override(llm, AgentGroup.AGENT, overrides={}, zdr_only=False, reasoning_effort="none")
         assert result.model_name == "vendor/yaml"
         assert result.reasoning_effort == "none"
 
@@ -164,16 +162,16 @@ class TestApplyModelOverride:
         _mock_bff(monkeypatch, {"efforts": {}})
         llm = _FakeLlm(reasoning_effort="medium")
 
-        result = apply_model_override(llm, AgentGroup.RESEARCH, overrides={}, zdr_only=False)
+        result = apply_model_override(llm, AgentGroup.AGENT, overrides={}, zdr_only=False)
 
         assert result.reasoning_effort == "medium"
 
     def test_resolves_from_the_platform_when_not_passed(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"efforts": {"shallow_research": "xhigh"}})
+        _mock_bff(monkeypatch, {"efforts": {"agent": "xhigh"}})
         llm = _FakeLlm(reasoning_effort="none")
 
-        result = apply_model_override(llm, AgentGroup.RESEARCH, overrides={}, zdr_only=False)
+        result = apply_model_override(llm, AgentGroup.AGENT, overrides={}, zdr_only=False)
 
         assert result.reasoning_effort == "xhigh"
 

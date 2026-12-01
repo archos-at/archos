@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AGENT_GROUP_IDS, OPENROUTER_MODEL_ID_PATTERN } from '@/lib/model-config/agent-groups'
+import { AGENT_GROUP_IDS, EFFORT_GROUP_IDS, OPENROUTER_MODEL_ID_PATTERN } from '@/lib/model-config/agent-groups'
 import { REASONING_EFFORTS } from '@/lib/reasoning-settings/catalog'
 
 export const modelDefaultsPutSchema = z.object({
@@ -11,7 +11,7 @@ export const modelDefaultsPutSchema = z.object({
 })
 
 export const reasoningEffortsPutSchema = z.object({
-  efforts: z.partialRecord(z.enum(AGENT_GROUP_IDS as [string, ...string[]]), z.enum(REASONING_EFFORTS)),
+  efforts: z.partialRecord(z.enum(EFFORT_GROUP_IDS as [string, ...string[]]), z.enum(REASONING_EFFORTS)),
   note: z.string().trim().max(500).nullable().optional(),
 })
 

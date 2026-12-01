@@ -11,8 +11,7 @@
 ## Statement on runtime AI-model switching (OpenRouter)
 
 > **The agent's effective AI-model provider is dynamic, not fixed.** Organization admins
-> can re-point each of the six agent groups (`intent`, `clarifier`,
-> `shallow_research`, `deep_research`, `deep_research_router`, `memory_reflection`)
+> can re-point each of the three model slots (`agent`, `small`, `vision`)
 > at **any model in the OpenRouter public catalog at runtime** (ADR-0014). The
 > upstream vendor that processes an organization's prompts, RAG excerpts of uploaded
 > documents, project context and memory digests (e.g. OpenAI — the reference

@@ -301,11 +301,11 @@ class MyValidator:
         return {"type": "my_provider", "sub": payload["sub"], "token": token}
 ```
 
-### Caller types and the clarifier
+### Headless callers
 
-The middleware sets `skip_clarifier=True` for callers that cannot participate in
-interactive back-and-forth (anonymous requests, headless API callers).  Pass the
-`X-Chat-Mode: headless` request header to force this for any authenticated caller.
+The middleware marks a caller `headless=True` when it cannot take part in a
+back-and-forth (a headless API caller). Pass the `X-Chat-Mode: headless`
+request header to set this for any authenticated caller.
 For one release the old name, `X-AIQ-Mode`, is read too (and `X-AIQ-Access-Channel`
 beside `X-Access-Channel`): the BFF and the backend deploy separately.
 
