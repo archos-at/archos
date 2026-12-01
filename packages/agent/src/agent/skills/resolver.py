@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 _DEFAULT_TTL_SECONDS = 60
 _REQUEST_TIMEOUT_SECONDS = 5.0
 
-KNOWN_AGENTS = frozenset({"researcher", "deep_researcher"})
+RETIRED_AGENTS = frozenset({"deep_researcher"})
+KNOWN_AGENTS = frozenset({"researcher"}) | RETIRED_AGENTS
 
 AGENT_ALIASES: dict[str, str] = {"shallow_researcher": "researcher"}
 

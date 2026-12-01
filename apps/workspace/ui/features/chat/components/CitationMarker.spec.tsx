@@ -31,7 +31,11 @@ vi.mock('../store', () => ({
   }),
 }))
 
-vi.mock('@/adapters/api', () => ({ cancelJob: vi.fn() }))
+vi.mock('./source-preview/source-document-dialog', () => ({
+  SourceDocumentDialog: ({ citation }: { citation: { locus?: { page?: number | null } } }) => (
+    <div data-testid="source-document-dialog" data-page={citation.locus?.page ?? ''} />
+  ),
+}))
 
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
 
@@ -190,10 +194,25 @@ describe('an inline citation marker', () => {
     await user.unhover(marker)
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse({ files: [], documents: [] })))
+    resetSourcePreviewIndexCache()
     await user.click(marker)
     await screen.findByRole('dialog')
     await user.unhover(marker)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  test('a click on the number opens the source at that passage, the way the peek’s own button does', async () => {
+    const user = userEvent.setup()
+    renderAnswer()
+    const marker = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
+
+    await user.hover(marker)
+    const peek = await screen.findByRole('dialog')
+    await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })
+    await user.click(marker)
+
+    expect(await screen.findByTestId('source-document-dialog')).toHaveAttribute('data-page', '5')
   })
 
   test('a read answer mounts no peek popover until a marker or chip is engaged', async () => {
@@ -260,7 +279,7 @@ describe('an inline citation marker', () => {
     expect(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i })).toBeInTheDocument()
     expect(screen.queryByText(/\[1\]\[2\]/)).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: /Source 2: / }))
+    await user.hover(screen.getByRole('button', { name: /Source 2: / }))
     expect(within(await screen.findByRole('dialog')).getByText('p. 18')).toBeInTheDocument()
   })
 
@@ -289,7 +308,7 @@ describe('an inline citation marker', () => {
       const user = userEvent.setup()
       renderAnswer()
 
-      await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
+      await user.hover(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
       const peek = await screen.findByRole('dialog')
 
       expect(

@@ -126,7 +126,7 @@ with a prose bullet list of file names for the user to retype — the tiles open
 the viewer on click instead.
 
 All six survive the short-answer floor (`FLOOR_EXEMPT_CARD_TYPES` in
-`cards/envelope.py`), on their own or as leaves of a `surface`. That floor clears
+`cards/model_cards.py`), on their own or as leaves of a `surface`. That floor clears
 a card under 400 characters of prose, which suits a trailer, but here the card
 is the answer and the prose under a "zeig mir" is short by nature. Clearing one
 left "im Modell markiert" with nothing on screen, or "Wählen Sie das Modell aus"
@@ -260,7 +260,7 @@ stays with the schematic cards, where the renderer draws to scale
 ([diagrams.md](diagrams.md)).
 
 The rest of what the retired cards carried is Markdown the model declares with
-a small directive dialect, taught in `chat_static.md` <formatting> (RICH
+a small directive dialect, taught in `chat_static_deep.md` <formatting> (RICH
 BLOCKS) and drawn by the frontend: `:::check` around a check table (a value
 against a `≥`/`≤` limit draws as a bar), `:::procedure` around a straight
 Verfahren's numbered list (the current step marked `:current`, its Unterlagen in
@@ -271,7 +271,7 @@ for an Energieeffizienzklasse, and a cited quote line `> „…“ [N]` for the
 wording an answer turns on, verified against the source like every quote
 (`verify_quoted_spans`). The backend treats the directive lines as inert text:
 citation verification, renumbering, quote verification and the report hygiene
-pass keep them byte-equal (`packages/agent/tests/core/test_answer_pipeline_directives.py`;
+pass keep them byte-equal (`packages/agent/tests/core/deep/test_settle_pipeline.py`;
 the hygiene pass keeps a line's leading indentation and never pulls the space
 out of „Klasse :energy-class[B]").
 
@@ -324,7 +324,7 @@ so there is nothing to persist on the message.
 
 **Since 2026-09 the model's own cards travel in the answer envelope.** The
 `cards` field of the ```answer_json object carries the card objects in the
-same message as the answer (`common/answer_envelope.py`, `cards/envelope.py`);
+same message as the answer (`common/answer_envelope.py`, `cards/model_cards.py`);
 the pipeline validates each one with the same adapter and the same two closed
 channels `emit_card` runs, registers them in the same per-turn `CardRegistry`
 after whatever the tools pushed, and moves the prose's `[[card:N]]` markers
@@ -354,7 +354,7 @@ the same word in any other column stays a word. The details:
 `docs/design/answer-visuals.md`. The shape rules for the prose (first line
 answers, `###` headings that state, a Fundstelle column, the status vocabulary
 including `trifft zu` and `aktuell`, the directive dialect) live in the
-`<formatting>` block of `chat_static.md`.
+`<formatting>` block of `chat_static_deep.md`.
 
 Deep research can still emit cards via the **`emit_card` tool**
 (`cards/register.py`); the agent no longer binds it, and its cards travel
@@ -473,7 +473,7 @@ The checklist:
    its entry in the frontend's `SURFACE_EXCLUDED_LEAVES` if it had one
    (`test_interactive_card_parity.py` and `test_surface_excluded_parity.py`
    hold the two halves together);
-6. teach the replacement in `chat_static.md` if it is Markdown.
+6. teach the replacement in `chat_static_deep.md` if it is Markdown.
 
 `packages/agent/tests/cards/test_retired_card_types.py` holds every retired name to
 every channel.
@@ -615,7 +615,7 @@ card.** A subject-matter question that merely landed in a short reply earns the
 structure its content calls for; small talk, a formatting or memory request, a shelf
 listing and an off-topic decline get none. On chat the doctrine, the L1 index
 ride in the envelope contract (`render_envelope_cards_contract`,
-`cards/envelope.py`) on every turn, and the shapes of the cards the turn's
+`cards/model_cards.py`) on every turn, and the shapes of the cards the turn's
 decision expects ride in its note — enough to name the right card AND to
 build it, with a card the validator
 refuses handed to the small repair model (`cards/repair.py`) rather than back
@@ -748,7 +748,7 @@ on the server. `catalog.tsx` is the server-safe half (component APIs,
   takes (`SURFACE_JUSTIFY`, `SURFACE_ALIGN`). `Tabs` has 2 to 6 tabs
   (`SURFACE_MAX_TABS`), each exactly `{title, child}`. A `Text` holds at most
   4000 characters (`SURFACE_TEXT_MAX`). The root must be a layout: a surface of one
-  card is that card. The prompt (`_COMPOSE_RULE` in `cards/envelope.py`)
+  card is that card. The prompt (`_COMPOSE_RULE` in `cards/model_cards.py`)
   counts a surface as one card against the turn's two-card ceiling.
 - **`Text`: the answer's Markdown inside a surface.** A leaf
   `{"id", "component": "Text", "text": <Markdown>}` is drawn by the renderer

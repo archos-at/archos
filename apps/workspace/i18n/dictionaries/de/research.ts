@@ -47,7 +47,6 @@ export const research: typeof en.research = {
     rename: 'Umbenennen',
     delete: 'Löschen',
     changedOn: 'Geändert am {date}',
-    researching: 'Recherche läuft',
   },
 
   dataSources: {
@@ -191,6 +190,7 @@ export const research: typeof en.research = {
   inputArea: {
     subjectCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     subjectClearedUndo: 'Rückgängig',
+    showFileFailed: 'Die Datei lässt sich gerade nicht öffnen.',
     aiDisclosure:
       '{productName} ist ein KI-System — Antworten können falsch sein; prüfen Sie sie anhand der zitierten Unterlagen.',
     placeholderDefault: 'Datenquellen prüfen und eine Recherchefrage stellen...',
@@ -280,7 +280,6 @@ export const research: typeof en.research = {
     sessionWaiting: 'Wartet auf Ihre Antwort',
     answerReady: 'Antwort fertig',
     answerFailed: 'Antwort fehlgeschlagen',
-    researchFailed: 'Recherche fehlgeschlagen',
     chatSession: 'Chat',
     sessionLabel: 'Chat: {title}',
     sessionLabelWithStatus: 'Chat: {title} — {status}',

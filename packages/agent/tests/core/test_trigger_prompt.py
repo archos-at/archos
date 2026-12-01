@@ -3,13 +3,12 @@ import hashlib
 import hmac
 import json
 
+from agent_testing.deep_prompt import rendered_note
 from langchain_core.messages import HumanMessage
 
 from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
 from agent.core.models import ResearchAgentState
-from agent.core.prompt import render_turn_context
-from agent.core.prompt import system_prompt_template
 from agent.core.prompt import trigger_block
 from agent.project_context import RequestContext
 from agent.turn import context as turn_context
@@ -31,14 +30,14 @@ def _state(**fields) -> ResearchAgentState:
 
 
 def test_a_woken_turn_renders_its_block_below_the_cache_boundary():
-    rendered = render_turn_context(system_prompt_template(), _state(trigger=MENTION), CANVAS)
+    rendered = rendered_note(_state(trigger=MENTION), CANVAS)
 
     assert HEADING in rendered
     assert rendered.index(BOUNDARY_ANCHOR) < rendered.index(HEADING)
 
 
 def test_a_typed_turn_renders_none():
-    assert HEADING not in render_turn_context(system_prompt_template(), _state(), CANVAS)
+    assert HEADING not in rendered_note(_state(), CANVAS)
 
 
 def test_it_says_who_what_and_where_to_answer():

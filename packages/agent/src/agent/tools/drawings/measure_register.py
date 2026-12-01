@@ -19,6 +19,7 @@ from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
 from agent.drawings import sheet_listing
 from agent.drawings import sheet_measure
+from agent.drawings import sheet_overlaps
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
@@ -39,7 +40,9 @@ from .sheet_source import load_sheet
 
 logger = logging.getLogger(__name__)
 
-Operation = Literal["sheet", "figures", "rooms", "scale_check", "clearance", "distance", "path", "area"]
+Operation = Literal[
+    "sheet", "figures", "rooms", "text_overlaps", "scale_check", "clearance", "distance", "path", "area"
+]
 MEASURING: frozenset[str] = frozenset({"clearance", "distance", "path", "area"})
 ANSWER_TIMEOUT_S = 30
 NOT_ENABLED = (
@@ -60,6 +63,9 @@ TOOL_DESCRIPTION = (
     "  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind` "
     "(dimension, level_mark, opening_size, scale_note, room_stamp, other).\n"
     "  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n"
+    "  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), "
+    "worst first, from the file's text layer. Use it whenever legibility, overlapping labels or colliding text is "
+    "asked: it finds a full overlap the page image hides.\n"
     "  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n"
     "  'clearance'   - the clear width between two lines: `from` and `to` ([x, y]) placed NEAR the two faces. The "
     "engine moves each to the one line within reach; with two lines in reach it returns the crossings and no "
@@ -90,7 +96,9 @@ class DrawingMeasureInput(BaseModel):
     )
     query: str = Field(default="", max_length=120, description="Text a figure must contain, for 'figures'.")
     kind: Kind | None = Field(default=None, description="The kind of figure to list, for 'figures'.")
-    limit: int = Field(default=50, ge=1, le=200, description="Rows at most, for 'figures' and 'rooms'.")
+    limit: int = Field(
+        default=50, ge=1, le=200, description="Rows at most, for 'figures', 'rooms' and 'text_overlaps'."
+    )
     start: list[float] | None = Field(
         default=None, alias="from", min_length=2, max_length=2, description="[x, y]: the first point."
     )
@@ -146,6 +154,8 @@ def listing(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> tuple[Listin
         return (sheet_listing.figures(sheet, arguments.region, arguments.query, arguments.kind, arguments.limit),)
     if arguments.operation == "rooms":
         return (sheet_listing.rooms(sheet, arguments.limit),)
+    if arguments.operation == "text_overlaps":
+        return (sheet_overlaps.text_overlaps(sheet, arguments.region, arguments.limit),)
     return sheet_listing.scale_check(sheet, arguments.region)
 
 

@@ -36,7 +36,6 @@
     "ci:quick": "task -d ../.. verify:fast",
     "prepare": "husky",
     "provision:authz": "bun scripts/provision-workos-authz.ts",
-    "migrate:folder-grants": "bun scripts/migrate-folder-grants-to-workos.ts",
     "register:import": "bun scripts/import-address-register.ts",
     "provision:workos-env": "bun scripts/provision-workos-environment.ts"
   },

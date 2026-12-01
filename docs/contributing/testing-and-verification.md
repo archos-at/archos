@@ -227,7 +227,7 @@ build in order instead.
 
 The mechanics behind those tasks, each a reason a flag is there:
 
-- **testmon** keeps one database per suite and never runs under coverage, since it switches itself off under pytest-cov. CI caches a database only from a green run, because a failed test is recorded as failed and re-runs every time. `--testmon-forceselect` is needed because `addopts` carries `-m`, which otherwise switches selection off; exit 5 (nothing selected) is a pass.
+- **testmon** keeps one database per suite and never runs under coverage, since it switches itself off under pytest-cov. CI caches a database only from a green run, because a failed test is recorded as failed and re-runs every time. `--testmon-forceselect` is needed because `addopts` carries `-m`, which otherwise switches selection off; exit 5 (nothing selected) is a pass. `be:test:affected` selects with `--testmon-nocollect` and writes nothing: under xdist, a worker that records a test it ran makes a slower worker deselect it, and the run fails with „Different tests were collected between gw0 and gw1“. Only `be:test:testmon` writes a database.
 - **pytest-split** deselects after testmon (both `trylast`, split second), so the shards together run exactly the selection, provided they start from the same database. A test missing from `tests/.test_durations` counts at the average, so a stale file unbalances shards and never drops a test. `be:test:durations` records with the ingest tests' server present, because a skipped test is stored at the milliseconds its skip took (on 2026-11-11 that file weighed a third of the suite at nothing), and with `--clean-durations`, without which the file only grows (1,086 of 20,206 entries were gone tests on 2026-11-11).
 - **The packages run with `--dist loadfile`**, so a file's Qdrant collections and module fixtures stay on one worker. The database suites run serially: every test drops and recreates the same tables in one scratch database.
 - **Coverage instrumentation** costs the core suite 30 s (168 s against 138 s, 2026-11-10) for a 65 % gate it clears at 93 %, so the fast paths leave it off.
@@ -473,6 +473,12 @@ and every question costs real model calls. Run it on either side of a change to
 the answering loop and quote the delta in the PR; the CSV and comparison logic,
 and the reading of a recorded wire v2 turn (`contracts/wire/v2/`), are covered
 offline by [`tests/test_loop_eval.py`](../../tests/test_loop_eval.py).
+
+A turn that stops to ask is answered so that it still ends as a chat answer,
+which keeps the comparison like for like across harnesses: a question gets the
+text `skip` (`CLARIFICATION_ANSWER`), and a deep-research plan is declined by
+its „Ohne Recherche antworten“ option (`PLAN_DECLINE`). Typing `skip` at a plan
+would not do: the deep harness reads free text there as an edit of the plan.
 
 ## Cross-service contract fixtures
 
@@ -864,8 +870,7 @@ around them.
 
 **The decision model's part of it** (`task be:eval:decisions:office`) needs
 no corpus: `scripts/decision_eval_office.py` asks Jev the production
-questions over the same fixture office — whether a turn should look
-(`precedent`), which catalog projects fit a question (`fit`), whether another
+questions over the same fixture office — whether another
 project's passage shows a solution or instructs an AI (`hits`), and whether a
 fingerprint quote states its value (`verify`) — and prints each sweep beside
 the threshold the code ships. Run it before and after changing a question's

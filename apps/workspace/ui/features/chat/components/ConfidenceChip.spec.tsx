@@ -121,6 +121,29 @@ describe('ConfidenceChip on a stored per-sentence turn (ADR-0125)', () => {
   })
 })
 
+describe('ConfidenceChip while the check runs after the answer', () => {
+  test('shows a pending badge and no level', () => {
+    render(<ConfidenceChip confidence={undefined} pending />)
+
+    expect(screen.getByTestId('confidence-check-pending')).toHaveTextContent('Checking evidence')
+    expect(screen.queryByText(/Confidence:/)).not.toBeInTheDocument()
+  })
+
+  test('gives way to the level once the check has landed', () => {
+    render(
+      <ConfidenceChip
+        confidence="medium"
+        version={2}
+        pending
+        check={{ status: 'judged', level: 'high', findings: [], sourcesChecked: 1 }}
+      />
+    )
+
+    expect(screen.queryByTestId('confidence-check-pending')).not.toBeInTheDocument()
+    expect(screen.getByRole('button')).toHaveAccessibleName('Source check of the answer: medium')
+  })
+})
+
 describe('ConfidenceChip for a checked answer (ADR-0139)', () => {
   const finding = {
     statement: 'The stair is 1.50 m wide',

@@ -138,6 +138,7 @@ export interface ChatMessage {
   quoteStamps?: QuoteStamp[]
   confidenceCheck?: ConfidenceCheck
   answerConfidenceVersion?: 1 | 2
+  confidencePending?: true
   lookupFoundNothing?: true
   runLedger?: RunLedger
   runTitle?: string

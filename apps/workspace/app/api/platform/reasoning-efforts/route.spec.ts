@@ -29,7 +29,7 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: (e: unknown) => record
 vi.mock('@/lib/model-config/backend-defaults', () => ({
   getWorkflowGroupReasoningEfforts: vi
     .fn()
-    .mockResolvedValue({ follow_ups: 'none', deep_research: 'medium' }),
+    .mockResolvedValue({ follow_ups: 'none', shallow_research: 'medium' }),
 }))
 
 const listPlatformReasoningEfforts = vi.fn()
@@ -52,7 +52,7 @@ describe('/api/platform/reasoning-efforts', () => {
     requirePlatformPermission.mockResolvedValue(undefined)
     listPlatformReasoningEfforts.mockResolvedValue([
       {
-        agentGroup: 'deep_research',
+        agentGroup: 'shallow_research',
         effort: 'low',
         note: 'cheaper pilot',
         updatedBy: 'owner-1',
@@ -97,8 +97,8 @@ describe('/api/platform/reasoning-efforts', () => {
 
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.efforts.deep_research).toMatchObject({ effort: 'low', note: 'cheaper pilot' })
-    expect(body.workflowEfforts).toEqual({ follow_ups: 'none', deep_research: 'medium' })
+    expect(body.efforts.shallow_research).toMatchObject({ effort: 'low', note: 'cheaper pilot' })
+    expect(body.workflowEfforts).toEqual({ follow_ups: 'none', shallow_research: 'medium' })
     expect(body.agentGroups.length).toBeGreaterThan(0)
   })
 
@@ -115,23 +115,23 @@ describe('/api/platform/reasoning-efforts', () => {
   it('PUT saves a valid effort set', async () => {
     const { PUT } = await import('./route')
     const res = await PUT(
-      put({ efforts: { follow_ups: 'none', deep_research: 'xhigh' }, note: 'tuning' })
+      put({ efforts: { follow_ups: 'none', shallow_research: 'xhigh' }, note: 'tuning' })
     )
 
     expect(res.status).toBe(200)
     expect(savePlatformReasoningEfforts).toHaveBeenCalledWith(
       expect.objectContaining({
-        efforts: { follow_ups: 'none', deep_research: 'xhigh' },
+        efforts: { follow_ups: 'none', shallow_research: 'xhigh' },
         note: 'tuning',
         actorUserId: 'owner-1',
       })
     )
-    expect((await res.json()).efforts.deep_research.effort).toBe('xhigh')
+    expect((await res.json()).efforts.shallow_research.effort).toBe('xhigh')
   })
 
   it('PUT rejects a provider-native tier name', async () => {
     const { PUT } = await import('./route')
-    const res = await PUT(put({ efforts: { deep_research: 'max' } }))
+    const res = await PUT(put({ efforts: { shallow_research: 'max' } }))
 
     expect(res.status).toBe(400)
     expect(savePlatformReasoningEfforts).not.toHaveBeenCalled()

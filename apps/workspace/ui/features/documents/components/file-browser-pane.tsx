@@ -46,6 +46,7 @@ import type { FileDropAim } from '../hooks/use-document-drag'
 import { CONTENT_MAX, FileBrowserSkeleton, levelTransition } from './file-browser-skeleton'
 import { mayWriteAt, type BriefSlice, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 import { canAcceptFolderDrop, folderDepthOf } from '../lib/folder-nesting'
+import { useSelectionGestures } from '../hooks/use-selection-gestures'
 export { mayWriteAt, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 
 interface FileBrowserPaneProps {
@@ -192,6 +193,7 @@ export function FileBrowserPane({
   )
 
   const picking = selection?.active === true
+  const gestures = useSelectionGestures(selection?.onReplace && writableHere && !semantic.active ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
   const toggleSelected = selection?.onToggle ?? noToggle
   const moveInSheet = useMoveInSheet()
 
@@ -352,7 +354,8 @@ export function FileBrowserPane({
   ) : null
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div ref={gestures.ref} {...gestures.handlers} className="flex min-h-full flex-col">
+      {gestures.overlay}
       {/* No banner over the results. It restated in a tinted strip what the
           listing below it already shows — how many hits, for which query —
           and it moved the whole listing down a row the moment a search ran.

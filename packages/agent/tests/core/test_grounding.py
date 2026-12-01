@@ -1,21 +1,12 @@
-import functools
 from pathlib import Path
-from unittest.mock import AsyncMock
-from unittest.mock import MagicMock
 
 import pytest
 from agent_testing.ifc_engine import TREE_HITS_RAISE_ON_IFCOPENSHELL_0_9
-from langchain_core.messages import AIMessage
-from langchain_core.messages import HumanMessage
 from langchain_core.tools import tool
 
-from agent.common import LLMProvider
-from agent.common.data_source_registry import reset_registry
-from agent.core.agent import ChatAgent
-from agent.core.answer_pipeline import prose_without_references
+from agent.core.answer_check import prose_without_references
 from agent.core.grounding import MEASUREMENT_TOOL_NAMES
 from agent.core.grounding import tool_result_is_measurement
-from agent.core.models import ResearchAgentState
 from agent.tools.bim.measure_register import _render
 
 FIXTURES = Path(__file__).resolve().parents[4] / "packages" / "ifc-spatial-py" / "tests" / "fixtures"
@@ -183,129 +174,6 @@ class TestMeasurementDetectionIsScopedToTheMeasuringTool:
 
 
 @tool(description="Measure the project's IFC/BIM model and report the provenance.")
-def ifc_measure(operation: str) -> str:
-    return _MEASURE_RESULT.pop(0) if _MEASURE_RESULT else _measured_line()
-
-
-_MEASURE_RESULT: list[str] = []
-
-
-@functools.lru_cache(maxsize=1)
-def _measured_line() -> str:
-    return _render("measure", _answer(value=2.7, unit="m", tolerance=0.005, provenance="computed", decidable=True))
-
-
-_REFUSED_LINE = (
-    "Error: the request was rejected — unbekannte Operation 'measure_room'. This is a problem with "
-    "the arguments, not with the model."
-)
-
-
-class TestMeasurementSignalReachesTheState:
-    @pytest.fixture(autouse=True)
-    def _reset_data_source_registry(self):
-        reset_registry()
-        _MEASURE_RESULT.clear()
-        yield
-        reset_registry()
-        _MEASURE_RESULT.clear()
-
-    @pytest.fixture
-    def mock_llm(self):
-        llm = MagicMock()
-        llm.ainvoke = AsyncMock()
-        llm.bind_tools = MagicMock(return_value=llm)
-        llm.bind = MagicMock(return_value=llm)
-        return llm
-
-    @pytest.fixture
-    def mock_llm_provider(self, mock_llm):
-        provider = MagicMock(spec=LLMProvider)
-        provider.get = MagicMock(return_value=mock_llm)
-        return provider
-
-    @staticmethod
-    def _call(*ids: str):
-        return AIMessage(
-            content="",
-            tool_calls=[
-                {"name": "ifc_measure", "args": {"operation": "measure"}, "id": idx} for idx in (ids or ("1",))
-            ],
-        )
-
-    async def _run(self, mock_llm_provider, mock_llm, responses, question="Wie hoch ist der Keller?"):
-        mock_llm.ainvoke = AsyncMock(side_effect=responses)
-        agent = ChatAgent(llm_provider=mock_llm_provider, tools=[ifc_measure])
-        return await agent.run(ResearchAgentState(messages=[HumanMessage(content=question)]))
-
-    @pytest.mark.asyncio
-    async def test_a_successful_measurement_grounds_the_turn(self, mock_llm_provider, mock_llm):
-        result = await self._run(
-            mock_llm_provider,
-            mock_llm,
-            [self._call(), AIMessage(content="Der Keller ist 2,70 m hoch (gemessen ±5 mm).")],
-        )
-        assert result.answer_measurement_grounded is True
-        assert result.answer_citation_grounded is False
-
-    @pytest.mark.asyncio
-    async def test_a_refused_measurement_grounds_nothing(self, mock_llm_provider, mock_llm):
-        _MEASURE_RESULT.append(_REFUSED_LINE)
-        result = await self._run(
-            mock_llm_provider,
-            mock_llm,
-            [self._call(), AIMessage(content="Das Modell konnte nicht gemessen werden.")],
-        )
-        assert result.answer_measurement_grounded is False
-
-    @pytest.mark.asyncio
-    async def test_a_refusal_beside_a_measurement_does_not_un_measure_it(self, mock_llm_provider, mock_llm):
-        _MEASURE_RESULT.extend([_measured_line(), _REFUSED_LINE])
-        result = await self._run(
-            mock_llm_provider,
-            mock_llm,
-            [self._call("1", "2"), AIMessage(content="Der Keller ist 2,70 m hoch.")],
-        )
-        assert result.answer_measurement_grounded is True
-
-    @pytest.mark.asyncio
-    async def test_grounding_survives_a_later_barren_iteration(self, mock_llm_provider, mock_llm):
-        _MEASURE_RESULT.extend([_measured_line(), _REFUSED_LINE])
-        result = await self._run(
-            mock_llm_provider,
-            mock_llm,
-            [self._call("1"), self._call("2"), AIMessage(content="Der Keller ist 2,70 m hoch.")],
-        )
-        assert result.answer_measurement_grounded is True
-
-    @pytest.mark.asyncio
-    async def test_a_turn_that_measured_nothing_carries_no_grounding(self, mock_llm_provider, mock_llm):
-        result = await self._run(
-            mock_llm_provider,
-            mock_llm,
-            [AIMessage(content="Die Antwort steht in OIB 4.")],
-        )
-        assert result.answer_measurement_grounded is False
-
-    @pytest.mark.asyncio
-    async def test_a_refused_measurement_plus_an_invented_number_grounds_nothing(self, mock_llm_provider, mock_llm):
-        engine = pytest.importorskip("ifc_spatial.tools", reason="the spatial engine is not installed")
-        tools = engine.create_tools()
-        handle = engine.call(tools, "open_model", {"path": str(NO_STOREYS)})["model"]
-        refusal = _render("fire", engine.call(tools, "fire", {"model": handle, "kind": "escape_level"}))
-        _MEASURE_RESULT.append(refusal)
-
-        result = await self._run(
-            mock_llm_provider,
-            mock_llm,
-            [
-                self._call(),
-                AIMessage(content="Das Fußbodenniveau des obersten Geschoßes liegt bei rund 9,5 m.\n[CONFIDENCE:high]"),
-            ],
-        )
-        assert result.answer_measurement_grounded is False
-
-
 class TestTheBibliographyStripIsNotAnEscapeHatch:
     def test_prose_after_a_reference_heading_is_not_a_reference(self):
         content = (

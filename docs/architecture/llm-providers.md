@@ -55,26 +55,12 @@ Every agent names its models by `llms:` key, never by model id, so pointing a
 role at another model is a config edit and never a Python one. Each key must
 exist under `llms:`.
 
-Deep research (`deep_research_agent`, `packages/agent/src/agent/agents/deep_researcher/register.py`)
-binds one model per role:
-
-| Config field | `LLMRole` | Agent group an admin re-points |
-|---|---|---|
-| `orchestrator_llm` (required) | `ORCHESTRATOR`, and the default for every role left unset | `deep_research` |
-| `source_router_llm` | `ROUTER` | `deep_research_router` |
-| `researcher_llm` | `RESEARCHER` | `deep_research` |
-| `planner_llm` | `PLANNER` | `deep_research` |
-| `writer_llm` | `REPORT_WRITER` | `deep_research` |
-
-There is no generic `llm` field on deep research, so changing
-`orchestrator_llm` moves every role you did not set. The agent reads `llm:`
-(`research_llm`), and `claim_judge_llm` (`follow_ups_llm`) for the answer check
+The chat agent and the background job read `llm:` (`research_llm`) on the `shallow_research`
+agent group, and `claim_judge_llm` (`follow_ups_llm`) for the answer check
 that grades each answer against everything its turn registered (ADR-0139),
 resolved per turn on the `follow_ups` agent group and bound to temperature 0.
-The clarify step is configured by the `clarifier:` block on
-`chat_deepresearcher_agent` (`ClarifierSettings` in
-`packages/agent/src/agent/core/clarify.py`): `llm` asks the questions and
-`planner_llm` writes the plan, falling back to `llm` when unset.
+The clarify step and deep research are retired (ADR-0201); their agent groups stay stored
+and unread.
 
 ## Runtime per-org model overrides (ADR-0014)
 
@@ -122,7 +108,18 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   `llm_factory.prepare_request`, on every OpenRouter call of an agent: a
   `session_id` + `prompt_cache_key` so a turn's calls land on the endpoint that
   holds the cache, and for `anthropic/*` models a top-level `cache_control`,
-  because Claude caches nothing unless asked. Until 2026-10-27 that field was
+  because Claude caches nothing unless asked. A chat turn (`ChatAgent.run`
+  opens the scope with `begin_stable_prefix`) is keyed by the org, the model
+  and the static system prompt alone, never the tools or the turn, and its
+  `session_id` is the conversation id, so every round and every turn of a
+  conversation routes to the same endpoint and every conversation of an org
+  shares the key. Its requests carry block `cache_control` breakpoints on the
+  system prompt, on the conversation context and on the last message (moved
+  each round; `with_tail_breakpoint`, and `keep_tool_breakpoint` puts it back on
+  a tool result after langchain-openai's sanitizer drops it), three of
+  Anthropic's four; OpenRouter translates them per provider. They go to every
+  OpenRouter family and are stripped only off OpenRouter; the top-level marker is
+  left out where the last message carries one. Until 2026-10-27 that field was
   missing and 60 M Claude prompt tokens in 30 days were all billed at full
   price; the OpenAI models, which cache on their own, were at 51 %. Read the
   share per model from `llm_usage_hourly` (`cached_tokens / prompt_tokens`);
@@ -139,7 +136,7 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   86 %, though 87 of 101 follow-up turns came within 30 minutes of the previous
   one (median 129 s); and driven through the code that builds the requests, a
   follow-up repeats 31 % of what the previous turn last sent
-  (the agent's `test_cross_turn_prefix.py`), because the turn context
+  (the agent's `test_cross_turn_prefix_deep.py`), because the turn context
   is not stored and the history window moves every turn. OpenAI bills a cache
   write at 1.25x input from GPT-5.6 on, so a cold first call costs more than an
   uncached one used to. The per-answer carry is measured from the first agent
@@ -152,7 +149,7 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   `research_llm` runs on Chat Completions: the Responses API drops per-block
   `cache_control`. The project and office context sits right after it with a
   breakpoint of its own, and history is pruned and trimmed in steps (ADR-0177);
-  `test_cross_turn_prefix.py` measures the request builders, and the ledger's
+  `test_cross_turn_prefix_deep.py` measures the request builders, and the ledger's
   `cache_write_tokens` says what each call wrote.
 - **What zero data retention leaves open on price (2026-11-04,
   `/api/v1/endpoints/zdr`).** Only Azure serves `openai/gpt-6.1-terra` and
@@ -179,10 +176,10 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   client-level `max_retries` in the YAML dropped from 5–10 to a uniform `2`
   across every role (`configs/config_oib_openrouter.yml`). The deep-research
   middleware retry predicates were also narrowed: `ModelRetryMiddleware`
-  (`agents/deep_researcher/factory.py`) now retries only rate limits,
+  (the retired deep researcher's factory) now retries only rate limits,
   timeouts, transport errors, and 5xx (`_is_transient_model_error`) instead
   of any exception, and `SelectiveToolRetryMiddleware`
-  (`agents/deep_researcher/custom_middleware.py`) retries on anything except
+  (its custom middleware) retries on anything except
   `ValueError` — the model's own "invalid input" signal, which a retry can
   never fix. Retries across the three layers (client, model middleware, tool
   middleware) are still independent and uncoordinated (no shared budget or
@@ -211,8 +208,10 @@ models cannot be rewritten per call (their client is built at boot), so a cell s
   OpenRouter's `supported_parameters` has no token for it. The measurements
   are in the ADR; a new tool search starts from them rather than re-deriving
   them. Since ADR-0052 the agent binds its full tool set on every turn, greetings
-  included; scope (`turn_tools.tools_in_scope`) is what keeps the BIM schemas
-  off a turn without a project.
+  included, and since 2026-11-30 scope no longer narrows it: a tool the turn
+  cannot use (`ifc_*` without a project or model) stays bound and its call is
+  refused with the reason (`turn_tools.scope_refusals`), so every turn of an
+  org sends byte-identical tools.
 - `reasoning_effort` is a **native** `ChatOpenAI` field
   (`langchain_openai`'s `BaseChatOpenAI.reasoning_effort`), not something
   routed through `extra_body`: the runtime's `OpenAIModelConfig` allows extra YAML

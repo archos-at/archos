@@ -1,0 +1,32 @@
+'use client'
+
+import type { ComposerSubject } from '@/features/chat/composer-types'
+import { useChatStore } from '@/features/chat/store'
+import { useFilePreviewStore } from '../stores/file-preview-store'
+import { openDocumentPeek, type DocumentPeekTarget } from './open-filed-document'
+
+const SOURCE: Record<NonNullable<ComposerSubject['shelf']>, DocumentPeekTarget['source']> = {
+  project: 'project',
+  office_shelf: 'office',
+  session: 'session',
+}
+
+export function isDocumentShown(documentId: string): boolean {
+  const preview = useFilePreviewStore.getState()
+  return preview.file?.id === documentId && !preview.hidden
+}
+
+export async function openSubjectFile(subject: ComposerSubject, projectId: string | null | undefined): Promise<boolean> {
+  const preview = useFilePreviewStore.getState()
+  if (preview.file?.id === subject.resourceId) {
+    preview.peek()
+    return true
+  }
+  const source = subject.shelf ? SOURCE[subject.shelf] : projectId ? 'project' : 'session'
+  return openDocumentPeek({
+    documentId: subject.resourceId,
+    source,
+    projectId: source === 'project' ? projectId : null,
+    stillWanted: () => useChatStore.getState().composerSubject?.resourceId === subject.resourceId,
+  })
+}

@@ -60,7 +60,7 @@ tasks:
     vars:
       SPLIT: '{{if .SHARD}}--splits {{splitList "/" .SHARD | last}} --group {{splitList "/" .SHARD | first}} --splitting-algorithm least_duration --durations-path tests/.test_durations{{end}}'
     cmds:
-      - '{{.TESTMON_ENV}}{{.SUITE}} "{{.PY}}" -X faulthandler -m pytest {{index .TESTMON_PATHS .SUITE}} -q {{.XDIST}} --testmon-forceselect {{.SPLIT}} || [ $? -eq 5 ]'
+      - '{{.TESTMON_ENV}}{{.SUITE}} "{{.PY}}" -X faulthandler -m pytest {{index .TESTMON_PATHS .SUITE}} -q {{.XDIST}} --testmon-forceselect --testmon-nocollect {{.SPLIT}} || [ $? -eq 5 ]'
       - cmd: '"{{.PY}}" -X faulthandler -m pytest {{.EXTRA}} -q {{.XDIST}}'
         if: '[ -n "{{.EXTRA}}" ]'
 
@@ -104,18 +104,13 @@ tasks:
     cmds:
       - '{{.PY}} scripts/licensed_eval.py {{.CLI_ARGS}}'
 
-  be:eval:decisions:
-    desc: 'Decision-model eval — does Jev pick the right OIB family, corpus and evidence need on the loop-eval questions (NEEDS OPENROUTER_API_KEY; no backend)'
-    cmds:
-      - '{{.PY}} scripts/decision_eval.py {{.CLI_ARGS}}'
-
   be:eval:decisions:offpath:
     desc: 'Decision-model eval for the annotations — upload tags, Dokumentart, feedback causes — on the hand-labelled tuning sets (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
       - '{{.PY}} scripts/decision_eval_offpath.py {{.CLI_ARGS}}'
 
   be:eval:decisions:office:
-    desc: 'Decision-model eval for the office experience — precedent, reference fit, cross-project hits, fingerprint quotes — on the precedent fixture office (NEEDS OPENROUTER_API_KEY; no backend)'
+    desc: 'Decision-model eval for the office experience — cross-project hits and fingerprint quotes — on the precedent fixture office (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
       - '{{.PY}} scripts/decision_eval_office.py {{.CLI_ARGS}}'
 

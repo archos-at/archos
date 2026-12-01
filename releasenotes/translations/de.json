@@ -340,6 +340,10 @@
     "de": "Mit einem Feld oberhalb der Liste finden Sie E-Mails nach Absender oder Betreff."
   },
   {
+    "en": "A file ARCHOS made opens when you click anywhere on its card, and „Im Projekt öffnen“ takes you to the project's Ablage when the file is already open beside the chat.",
+    "de": "Eine von ARCHOS erstellte Datei öffnet sich, wenn Sie auf eine beliebige Stelle ihrer Karte klicken, und „Im Projekt öffnen“ führt Sie zur Ablage des Projekts, wenn die Datei bereits neben dem Chat geöffnet ist."
+  },
+  {
     "en": "A file ARCHOS makes in a Persönlich chat can now be kept: the card offers „In Meine Ablage legen“ and saves it to your own shelf. Until now the card offered „Ins Projekt ablegen“ there and it always failed, because a Persönlich chat has no project.",
     "de": "Eine Datei, die ARCHOS in einem Persönlich-Chat erstellt, können Sie jetzt behalten: Die Karte bietet „In Meine Ablage legen“ an und speichert sie in Ihrer eigenen Ablage. Bisher schlägt „Ins Projekt ablegen“ dort immer fehl, weil ein Persönlich-Chat kein Projekt hat."
   },
@@ -462,6 +466,10 @@
   {
     "en": "A file whose upload is still on its way says „Wird hochgeladen“ again instead of „Wird gelesen“.",
     "de": "Bei einer Datei, deren Upload noch läuft, steht wieder „Wird hochgeladen“ statt „Wird gelesen“."
+  },
+  {
+    "en": "A file whose upload to a chat failed or was cancelled can now be added again, and ARCHOS then reads it; before, the chat refused it as „bereits hinzugefügt“ although ARCHOS had never received it.",
+    "de": "Eine Datei, deren Upload in einen Chat fehlgeschlagen ist oder abgebrochen wurde, kann jetzt erneut hinzugefügt werden, woraufhin ARCHOS sie einliest; bisher weist der Chat sie als „bereits hinzugefügt“ ab, obwohl ARCHOS sie nie erhalten hat."
   },
   {
     "en": "A file you filed as the next revision of another, and that the content check held back, is now linked to that older revision once a reviewer allows it, instead of arriving on its own. If the older revision has been archived or removed by then, the allowed file arrives on its own; if it was renamed, the link still finds it.",
@@ -1188,12 +1196,20 @@
     "de": "Eine Wortsuche, die nicht alle Ihre Dokumente durchsuchen konnte, wird in der Herleitung nicht mehr als vollständig angezeigt. Sie ist mit einem gestrichelten Ring markiert und weist darauf hin, dass ein fehlender Treffer kein Beweis ist; eine unvollständige Suche ohne Treffer erscheint unter „Offen“."
   },
   {
+    "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
+    "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
   {
     "en": "ARCHOS now opens with a new chat in the area you last worked in, a project's or your own. Every project is in the „Projektübersicht“, a window over the page you are on, opened from „Übersicht“ in the project picker.",
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
+  },
+  {
+    "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
+    "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
   },
   {
     "en": "ARCHOS suggests a folder and a Dokumentart for each attachment of a waiting mail, from the file names, the masked subject and the sender's domain only. Several complete mails can then be filed as suggested with one press.",
@@ -1776,6 +1792,10 @@
     "de": "Wenn Sie Piloti über Ihren eigenen Agenten (Claude, Cursor oder einen anderen MCP-Client) fragen, greift Piloti wieder auf den Baurechtskorpus, die Projektdokumente und RIS zu, statt zu melden, dass diese Quellen deaktiviert sind. Auch Kommentar-Threads, die Piloti aktivieren, und die Prüfung neuer Dokumente berücksichtigen alle Quellen, die Ihr Büro freigegeben hat."
   },
   {
+    "en": "Asked whether a PDF drawing is legible, ARCHOS now checks the drawing's text itself for labels printed on top of each other, also where two labels sit on almost the same spot and look like one in the page image. Before, it only looked at the image and could miss exactly the place that cannot be read.",
+    "de": "Wenn Sie ARCHOS fragen, ob eine PDF-Zeichnung lesbar ist, prüft ARCHOS nun auch den Text der Zeichnung selbst auf übereinanderliegende Beschriftungen – auch wenn zwei Beschriftungen fast an derselben Stelle stehen und im Seitenbild wie eine einzige aussehen. Bisher betrachtete ARCHOS nur das Bild und konnte genau die unleserliche Stelle übersehen."
+  },
+  {
     "en": "Asked which OIB-Richtlinien it has, Piloti now lists every one of them, and it still names each of your own documents individually.",
     "de": "Auf die Frage, welche OIB-Richtlinien vorliegen, zählt Piloti jetzt alle vollständig auf und nennt Ihre eigenen Unterlagen weiterhin einzeln beim Namen."
   },
@@ -2138,6 +2158,10 @@
   {
     "en": "Deep research answers are now marked as preliminary when the research time runs out, instead of reading like fully verified results.",
     "de": "Deep-Research-Antworten werden jetzt als vorläufig gekennzeichnet, wenn die Recherchezeit abläuft, statt den Eindruck vollständig verifizierter Ergebnisse zu vermitteln."
+  },
+  {
+    "en": "Deep research is gone: the chat no longer starts research runs, and the Clarify button on a finding and the update of a finished report are gone with it. Ask a long question in the chat, where long work will later run with a larger budget.",
+    "de": "Die Tiefenrecherche gibt es nicht mehr: Der Chat startet keine Recherchen mehr, und die Schaltfläche „Klären“ an einem Befund sowie das Fortschreiben eines fertigen Berichts entfallen damit. Stellen Sie eine lange Frage im Chat, wo lange Arbeit später mit einem größeren Budget läuft."
   },
   {
     "en": "Deep research no longer has a side panel: each run is a block in the chat that started it, with its status, findings per round, Jetzt schreiben, Abbrechen and finally the report.",
@@ -3492,6 +3516,10 @@
     "de": "Beim Öffnen eines Verweises auf eine Zeichnung oder ein Foto wird die zugehörige Zeichnung, etwa der Grundriss oder der Schnitt, mit einem beschrifteten Kasten markiert, statt nur die Seite zu öffnen. Der Kasten zeigt, welche Zeichnung auf dem Blatt gelesen wurde, nicht das genaue Objekt darin."
   },
   {
+    "en": "Opening a file from search results in the Archiv now works for files that sit in another folder; before, clicking such a result did nothing.",
+    "de": "Das Öffnen einer Datei aus den Suchergebnissen im Archiv funktioniert jetzt auch bei Dateien in einem anderen Ordner; zuvor passierte beim Anklicken eines solchen Ergebnisses nichts."
+  },
+  {
     "en": "Opening a file on a phone shows its name again. In the file preview, long filenames and the „Von Piloti erstellt\" line were being squeezed out by the row of buttons beside them.",
     "de": "Beim Öffnen einer Datei am Smartphone wird ihr Name wieder angezeigt. In der Dateivorschau werden lange Dateinamen und die Zeile „Von Piloti erstellt“ von der danebenliegenden Button-Reihe verdrängt."
   },
@@ -4056,6 +4084,10 @@
     "de": "Berichte, die Piloti schreibt, werden erst als Quelle zitiert, wenn jemand sie freigegeben und veröffentlicht hat. Wenn Sie einen Bericht früher nutzen möchten, laden Sie ihn nach Prüfung selbst hoch."
   },
   {
+    "en": "Reports from earlier deep research runs stay readable in the chats they were asked in, and a report filed in a project is an ordinary document there. Nothing was deleted.",
+    "de": "Berichte früherer Tiefenrecherchen bleiben in den Chats lesbar, in denen sie angefragt wurden, und ein im Projekt abgelegter Bericht ist dort ein gewöhnliches Dokument. Nichts wurde gelöscht."
+  },
+  {
     "en": "Reports from runs finished before this change stay where they were, in their conversation. Nothing was filed retroactively.",
     "de": "Berichte aus vor dieser Änderung abgeschlossenen Durchläufen bleiben dort, in ihrer Konversation. Nichts wurde rückwirkend abgelegt."
   },
@@ -4130,6 +4162,10 @@
   {
     "en": "Scheduled tasks are no longer skipped when research capacity is full: a run that has to wait shows as waiting in Aufgaben and starts as soon as capacity is free. An office's scheduled runs go after its own questions and never ahead of another office's work.",
     "de": "Geplante Aufgaben werden nicht mehr übersprungen, wenn die Recherchekapazität ausgelastet ist: Ein Lauf, der warten muss, wird in Aufgaben als wartend angezeigt und startet, sobald wieder Kapazität frei ist. Die geplanten Läufe eines Büros kommen nach dessen eigenen Fragen und nie vor der Arbeit eines anderen Büros."
+  },
+  {
+    "en": "Scheduled tasks keep running, now as a chat answer that files its result like any task.",
+    "de": "Geplante Aufgaben laufen weiter, jetzt als Chat-Antwort, die ihr Ergebnis wie jede Aufgabe ablegt."
   },
   {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",
@@ -5636,6 +5672,10 @@
     "de": "Wenn ARCHOS für einen Anhang keinen Ordner vorschlagen kann und die meisten früheren Anhänge dieses Absenders in einem Ordner abgelegt wurden, wird dieser Ordner eingetragen und mit „Wie bei den letzten E-Mails von …“ gekennzeichnet. Ohne Ihr Zutun wird dort nichts abgelegt: Antworten, die ohne Klick abgelegt werden, landen weiterhin nur im von ARCHOS vorgeschlagenen Ordner."
   },
   {
+    "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
+    "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
+  },
+  {
     "en": "When ARCHOS starts an answer over while writing it, the new answer is now shown as it is written. Before, only its heading appeared and the text stayed hidden until the answer was finished.",
     "de": "Wenn ARCHOS eine Antwort während des Schreibens neu startet, wird die neue Antwort jetzt bereits während des Schreibens angezeigt. Bisher war nur die Überschrift sichtbar; der Text blieb verborgen, bis die Antwort fertig war."
   },
@@ -5926,6 +5966,10 @@
   {
     "en": "When reading a project's documents stops before it finishes, the person who started it now gets a Postfach entry saying so, instead of nothing.",
     "de": "Wenn das Einlesen der Projektdokumente vorzeitig abbricht, erhält die Person, die es gestartet hat, jetzt einen entsprechenden Eintrag im Postfach statt gar keiner Nachricht."
+  },
+  {
+    "en": "When several files of an upload are skipped, the notice now names each file and why it was skipped, such as „bereits hinzugefügt“ or too large; before, it said only „2 Dateien haben Probleme“.",
+    "de": "Wenn mehrere Dateien eines Uploads übersprungen werden, nennt der Hinweis jetzt jede Datei und den Grund dafür, etwa „bereits hinzugefügt“ oder „zu groß“; bisher hieß es nur „2 Dateien haben Probleme“."
   },
   {
     "en": "When something fails, the error message now carries a short reference for support that you can copy with one click.",
@@ -6518,6 +6562,10 @@
   {
     "en": "„Beide behalten“ for „Plan 2.pdf“ now suggests „Plan 3.pdf“ instead of „Plan 2 2.pdf“.",
     "de": "„Beide behalten“ schlägt für „Plan 2.pdf“ jetzt „Plan 3.pdf“ statt „Plan 2 2.pdf“ vor."
+  },
+  {
+    "en": "„Datei anzeigen“ above the message field now always opens the file the question is about, also after you switched pages.",
+    "de": "„Datei anzeigen“ oberhalb des Nachrichtenfelds öffnet jetzt immer die Datei, auf die sich die Frage bezieht – auch nachdem Sie die Seite gewechselt haben."
   },
   {
     "en": "„Erstelle ein Dokument über …“ now starts a deep research whose finished report is filed in the project under Berichte. If you only want a thorough answer, you still get it in the chat.",

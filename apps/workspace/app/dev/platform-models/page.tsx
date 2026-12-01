@@ -26,7 +26,7 @@ const DEFAULTS = {
     updatedAt: '2026-07-28T09:00:00Z',
     zdrSafe: true,
   },
-  deep_research_router: {
+  intent: {
     model: 'vendor/router-mini',
     updatedByEmail: 'owner@app.example',
     updatedAt: '2026-07-28T09:00:00Z',
@@ -44,7 +44,7 @@ const EFFORTS = {
     updatedByEmail: 'owner@app.example',
     updatedAt: '2026-08-01T09:00:00Z',
   },
-  deep_research: {
+  memory_reflection: {
     effort: 'xhigh',
     updatedByEmail: 'owner@app.example',
     updatedAt: '2026-08-01T09:00:00Z',
@@ -55,8 +55,7 @@ const WORKFLOW_EFFORTS: Record<string, string | null> = {
   follow_ups: 'none',
   clarifier: 'medium',
   shallow_research: 'low',
-  deep_research: 'medium',
-  deep_research_router: 'none',
+  intent: 'none',
   memory_reflection: 'medium',
   ingest_vlm: null,
 }

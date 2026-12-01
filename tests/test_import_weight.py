@@ -16,7 +16,6 @@ LAZY_PACKAGES = [
     "agent",
     "agent.agents",
     "agent.core",
-    "agent.agents.deep_researcher",
     "agent.common",
     "knowledge_layer",
     "knowledge_layer.browse",

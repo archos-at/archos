@@ -32,6 +32,30 @@
       "summary": null,
       "notes": [
         {
+          "section": "features",
+          "area": "answers",
+          "text": {
+            "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
+            "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
+            "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
+          }
+        },
+        {
+          "section": "features",
+          "area": "answers",
+          "text": {
+            "en": "Asked whether a PDF drawing is legible, ARCHOS now checks the drawing's text itself for labels printed on top of each other, also where two labels sit on almost the same spot and look like one in the page image. Before, it only looked at the image and could miss exactly the place that cannot be read.",
+            "de": "Wenn Sie ARCHOS fragen, ob eine PDF-Zeichnung lesbar ist, prüft ARCHOS nun auch den Text der Zeichnung selbst auf übereinanderliegende Beschriftungen – auch wenn zwei Beschriftungen fast an derselben Stelle stehen und im Seitenbild wie eine einzige aussehen. Bisher betrachtete ARCHOS nur das Bild und konnte genau die unleserliche Stelle übersehen."
+          }
+        },
+        {
           "section": "improvements",
           "area": "bim",
           "text": {
@@ -49,10 +73,82 @@
         },
         {
           "section": "fixes",
+          "area": "agents",
+          "text": {
+            "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
+            "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Opening a file from search results in the Archiv now works for files that sit in another folder; before, clicking such a result did nothing.",
+            "de": "Das Öffnen einer Datei aus den Suchergebnissen im Archiv funktioniert jetzt auch bei Dateien in einem anderen Ordner; zuvor passierte beim Anklicken eines solchen Ergebnisses nichts."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A file whose upload to a chat failed or was cancelled can now be added again, and ARCHOS then reads it; before, the chat refused it as „bereits hinzugefügt“ although ARCHOS had never received it.",
+            "de": "Eine Datei, deren Upload in einen Chat fehlgeschlagen ist oder abgebrochen wurde, kann jetzt erneut hinzugefügt werden, woraufhin ARCHOS sie einliest; bisher weist der Chat sie als „bereits hinzugefügt“ ab, obwohl ARCHOS sie nie erhalten hat."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "„Datei anzeigen“ above the message field now always opens the file the question is about, also after you switched pages.",
+            "de": "„Datei anzeigen“ oberhalb des Nachrichtenfelds öffnet jetzt immer die Datei, auf die sich die Frage bezieht – auch nachdem Sie die Seite gewechselt haben."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A file ARCHOS made opens when you click anywhere on its card, and „Im Projekt öffnen“ takes you to the project's Ablage when the file is already open beside the chat.",
+            "de": "Eine von ARCHOS erstellte Datei öffnet sich, wenn Sie auf eine beliebige Stelle ihrer Karte klicken, und „Im Projekt öffnen“ führt Sie zur Ablage des Projekts, wenn die Datei bereits neben dem Chat geöffnet ist."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "bim",
           "text": {
             "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
             "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "When several files of an upload are skipped, the notice now names each file and why it was skipped, such as „bereits hinzugefügt“ or too large; before, it said only „2 Dateien haben Probleme“.",
+            "de": "Wenn mehrere Dateien eines Uploads übersprungen werden, nennt der Hinweis jetzt jede Datei und den Grund dafür, etwa „bereits hinzugefügt“ oder „zu groß“; bisher hieß es nur „2 Dateien haben Probleme“."
+          }
+        },
+        {
+          "section": "deprecations",
+          "area": "tasks",
+          "text": {
+            "en": "Deep research is gone: the chat no longer starts research runs, and the Clarify button on a finding and the update of a finished report are gone with it. Ask a long question in the chat, where long work will later run with a larger budget.",
+            "de": "Die Tiefenrecherche gibt es nicht mehr: Der Chat startet keine Recherchen mehr, und die Schaltfläche „Klären“ an einem Befund sowie das Fortschreiben eines fertigen Berichts entfallen damit. Stellen Sie eine lange Frage im Chat, wo lange Arbeit später mit einem größeren Budget läuft."
+          }
+        },
+        {
+          "section": "upgrade",
+          "area": "tasks",
+          "text": {
+            "en": "Reports from earlier deep research runs stay readable in the chats they were asked in, and a report filed in a project is an ordinary document there. Nothing was deleted.",
+            "de": "Berichte früherer Tiefenrecherchen bleiben in den Chats lesbar, in denen sie angefragt wurden, und ein im Projekt abgelegter Bericht ist dort ein gewöhnliches Dokument. Nichts wurde gelöscht."
+          }
+        },
+        {
+          "section": "upgrade",
+          "area": "tasks",
+          "text": {
+            "en": "Scheduled tasks keep running, now as a chat answer that files its result like any task.",
+            "de": "Geplante Aufgaben laufen weiter, jetzt als Chat-Antwort, die ihr Ergebnis wie jede Aufgabe ablegt."
           }
         }
       ]

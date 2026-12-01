@@ -29,7 +29,6 @@ from agent_host.chat_turn import RunningTurn
 from agent_host.chat_wire import TurnWire
 from agent_host.conversation_bus import CANCEL
 from agent_host.conversation_bus import FRAME
-from agent_host.conversation_bus import HITL_ANSWER
 from agent_host.conversation_bus import STEER
 from agent_host.conversation_bus import SUPERSEDE
 from agent_host.conversation_bus import BusUnavailable
@@ -241,7 +240,7 @@ class ChatRegistry(ConversationFencing):
                 self._take_input(conversation_id, envelope)
 
     def _take_input(self, conversation_id: str, envelope: Envelope) -> None:
-        if envelope.type in {HITL_ANSWER, CANCEL}:
+        if envelope.type == CANCEL:
             self.relayed(envelope.payload)
         elif envelope.type == SUPERSEDE and envelope.origin != self.bus().replica_id:
             self._supersede_local(conversation_id, str((envelope.payload or {}).get("turn_id")))

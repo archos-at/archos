@@ -191,7 +191,7 @@ RUN EMIT_SOURCE_MAPS=1 bun run build \
 # TypeScript scripts, and the runner keeps neither bun nor tsx. Bundle each to
 # one plain ESM file here: `bff/` imports such as the authorization catalog are
 # inlined, packages stay imports and resolve from the production node_modules.
-RUN for script in provision-workos-authz migrate-folder-grants-to-workos; do \
+RUN for script in provision-workos-authz; do \
       bun build "scripts/$script.ts" --target=node --packages=external --format=esm \
         --outfile="dist-scripts/$script.mjs" || exit 1; \
     done

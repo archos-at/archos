@@ -8,7 +8,6 @@ export function backendAutoscaled(c: { backend: BackendConfig }): boolean {
 
 export interface BackendConfig {
   resources: ResourceSpec;
-  legacyResources: ResourceSpec;
   maxActiveJobsPerOrg: number;
   maxQueuedJobsPerOrg: number;
   ingestMaxWorkers: number;
@@ -72,7 +71,6 @@ export function loadChatTier(
   return {
     backend: {
       resources: backendResources,
-      legacyResources: { ...backendResources, requestsCpu: cfg.get("legacyChatRequestsCpu") ?? backendResources.requestsCpu },
       maxActiveJobsPerOrg: num(cfg, "backendMaxActiveJobsPerOrg", 3),
       maxQueuedJobsPerOrg: num(cfg, "backendMaxQueuedJobsPerOrg", 50),
       ingestMaxWorkers: num(cfg, "backendIngestMaxWorkers", 2),

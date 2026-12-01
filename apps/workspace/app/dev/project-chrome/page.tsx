@@ -43,7 +43,7 @@ export default function ProjectChromePreviewPage(): JSX.Element {
         />
         <Chrome
           title="History"
-          subtitle="Every conversation and deep-research run in this project."
+          subtitle="Every conversation and task run in this project."
           action={
             <SearchField
               type="text"

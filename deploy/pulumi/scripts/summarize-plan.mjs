@@ -25,6 +25,21 @@ function nameOf(urn) {
   return urn.split("::").at(-1) ?? urn;
 }
 
+const STATEFUL_SET = "kubernetes:apps/v1:StatefulSet";
+
+function claimTemplatesOf(steps, urn) {
+  const known = steps.filter((step) => step.urn === urn && step.oldState?.inputs);
+  if (known.length === 0) return undefined;
+  return known.flatMap((step) => step.oldState.inputs.spec?.volumeClaimTemplates ?? []);
+}
+
+function holdsState(change, steps) {
+  if (!HOLDS_STATE.includes(change.type)) return false;
+  if (change.type !== STATEFUL_SET) return true;
+  const templates = claimTemplatesOf(steps, change.urn);
+  return templates === undefined || templates.length > 0;
+}
+
 export function summarize(plan) {
   const byKind = Object.fromEntries(CHANGES.map((kind) => [kind, []]));
   for (const step of plan.steps ?? []) {
@@ -34,7 +49,7 @@ export function summarize(plan) {
     byKind[kind].push({ urn: step.urn, type: typeOf(step.urn), name: nameOf(step.urn), reasons: step.diffReasons ?? [] });
   }
   const destructive = [...byKind.replace, ...byKind.delete];
-  const losesState = destructive.filter((change) => HOLDS_STATE.includes(change.type));
+  const losesState = destructive.filter((change) => holdsState(change, plan.steps ?? []));
   return { byKind, destructive, losesState };
 }
 

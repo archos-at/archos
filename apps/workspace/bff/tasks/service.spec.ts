@@ -18,10 +18,6 @@ vi.mock('./repository', () => ({
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
-vi.mock('@/lib/documents/research-report', () => ({
-  fileResearchReport: vi.fn(),
-  queueResearchReportFiling: vi.fn(),
-}))
 vi.mock('@/lib/documents/agent-document', () => ({ fileAgentDocumentDraft: vi.fn() }))
 vi.mock('@/lib/documents/lifecycle', () => ({
   replaceVersionContent: vi.fn(),
@@ -34,7 +30,7 @@ vi.mock('@/lib/runs/service', () => ({ settleRunLedger: vi.fn() }))
 const captureServer = vi.hoisted(() => vi.fn(() => true))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 
-import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { NotFoundError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -43,20 +39,17 @@ import type { TaskRun } from '@/lib/db/schema/task-model'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { replaceVersionContent, transitionDocumentVersion } from '@/lib/documents/lifecycle'
 import { findDocumentInOrg } from '@/lib/documents/repository'
-import { fileResearchReport, queueResearchReportFiling } from '@/lib/documents/research-report'
 import { openDraftForRevision } from '@/lib/documents/revision'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { settleRunLedger } from '@/lib/runs/service'
 import type { SkillSnapshot } from '@/lib/skills/types'
 import * as repository from './repository'
-import type { FileResearchReportPayload } from '@/lib/jobs-queue/types'
 import {
   completeRunForOutcome,
   PREVIOUS_DECISIONS_HEADER,
   previousDecisionsBlock,
   recordRunOutcome,
   reviewTask,
-  runReportFilingJob,
 } from './service'
 
 const emptySkill = {} as SkillSnapshot
@@ -111,13 +104,6 @@ beforeEach(() => {
   storedRow({})
   vi.mocked(repository.insertRun).mockImplementation(async (values) => ({ ...run, ...values }) as TaskRun)
   vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(pinned)
-  vi.mocked(fileResearchReport).mockResolvedValue({
-    documentId: 'doc-9',
-    filename: 'wochenbericht-brandschutz-2026-09-02.pdf',
-    folderId: null,
-    alreadyFiled: false,
-  })
-  vi.mocked(queueResearchReportFiling).mockResolvedValue({ jobId: 'bff-job-1' })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
@@ -128,89 +114,19 @@ async function complete(...args: Parameters<typeof completeRunForOutcome>) {
 }
 
 describe('completeRunForOutcome', () => {
-  it('queues the filing of a run that has no definition behind it — an escalated question', async () => {
+  it('closes a late deep-research outcome and files nothing: the report is no longer written', async () => {
     const escalated = { ...run, definitionId: null, conversationId: 's_conv', runMessageId: 'msg-1' } as TaskRun
 
     const result = await complete(escalated, { status: 'success', report: '# Bericht' })
 
     expect(result.filed).toBeNull()
     expect(result.run.status).toBe('succeeded')
-    expect(result.run.filingStatus).toBe('queued')
+    expect(result.run.filingStatus).toBeUndefined()
+    expect(repository.updateRun).not.toHaveBeenCalledWith('run-1', 'org_1', expect.objectContaining({ filingStatus: 'queued' }))
 
     await recordRunOutcome(escalated, { status: 'success', report: '# Bericht' })
     const emitted = vi.mocked(emitInboxItems).mock.calls.at(-1)?.[0]?.[0]
     expect(emitted?.payload).toMatchObject({ jobId: null, runId: 'run-1', runMessageId: 'msg-1', filedDocumentId: null })
-  })
-
-  it('queues the filing of a finished deep-research report instead of rendering it here', async () => {
-    const result = await complete(run, { status: 'success', report: '# Bericht', cards: [{ type: 'legal_basis' }] })
-
-    expect(queueResearchReportFiling).toHaveBeenCalledWith({
-      organizationId: 'org_1',
-      payload: {
-        runId: 'backend-job-1',
-        projectId: 'proj-1',
-        report: '# Bericht',
-        cards: [{ type: 'legal_basis' }],
-        taskRunId: 'run-1',
-        requester: null,
-      },
-    })
-    expect(fileResearchReport).not.toHaveBeenCalled()
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-    expect(result.filed).toBeNull()
-    expect(result.run.status).toBe('succeeded')
-    expect(result.run.filingStatus).toBe('queued')
-  })
-
-  it('says `queued` before the job exists, so a job that ends at once is never overwritten', async () => {
-    await complete(run, { status: 'success', report: '# Bericht' })
-
-    const order = [
-      vi.mocked(repository.updateRun).mock.invocationCallOrder.at(-1) ?? 0,
-      vi.mocked(queueResearchReportFiling).mock.invocationCallOrder[0],
-    ]
-    expect(order[0]).toBeLessThan(order[1])
-    expect(repository.updateRun).toHaveBeenLastCalledWith('run-1', 'org_1', {
-      filingStatus: 'queued',
-      filingDetail: null,
-      filedDocumentId: null,
-    })
-  })
-
-  it('records a filing it could not queue as failed, with the reason, and still closes the run', async () => {
-    vi.mocked(queueResearchReportFiling).mockRejectedValueOnce(new Error('database gone'))
-
-    const result = await complete(run, { status: 'success', report: '# Bericht' })
-
-    expect(result.run.status).toBe('succeeded')
-    expect(repository.updateRun).toHaveBeenLastCalledWith(
-      'run-1',
-      'org_1',
-      expect.objectContaining({
-        filingStatus: 'failed',
-        filingDetail: 'could not queue the filing: Error: database gone',
-      })
-    )
-  })
-
-  it('records a run that has no backend job id as failed rather than queueing nothing', async () => {
-    const unsubmitted = { ...run, backendJobId: null } as TaskRun
-    storedRow(unsubmitted)
-
-    const result = await complete(unsubmitted, { status: 'success', report: '# Bericht' })
-
-    expect(queueResearchReportFiling).not.toHaveBeenCalled()
-    expect(result.run.filingStatus).toBe('failed')
-  })
-
-  it('queues nothing for a run whose report a worker’s earlier attempt already filed', async () => {
-    storedRow({ status: 'succeeded', filingStatus: 'filed', filedDocumentId: 'doc-9' })
-
-    const result = await complete(run, { status: 'success', report: '# Bericht' })
-
-    expect(queueResearchReportFiling).not.toHaveBeenCalled()
-    expect(result.run.filedDocumentId).toBe('doc-9')
   })
 
   it('closes a failed run without filing anything', async () => {
@@ -218,7 +134,6 @@ describe('completeRunForOutcome', () => {
 
     expect(result.run.status).toBe('failed')
     expect(result.run.error).toBe('Budget exhausted')
-    expect(fileResearchReport).not.toHaveBeenCalled()
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'task.completed', metadata: expect.objectContaining({ status: 'failed' }) })
     )
@@ -229,130 +144,7 @@ describe('completeRunForOutcome', () => {
 
     const result = await complete(chat, { status: 'success', report: 'answer' })
 
-    expect(fileResearchReport).not.toHaveBeenCalled()
     expect(result.filed).toBeNull()
-  })
-})
-
-describe('runReportFilingJob (file_research_report)', () => {
-  const payload = (over: Partial<FileResearchReportPayload> = {}): FileResearchReportPayload => ({
-    runId: 'backend-job-1',
-    projectId: 'proj-1',
-    report: '# Bericht',
-    cards: [{ type: 'legal_basis' }],
-    taskRunId: 'run-1',
-    requester: null,
-    ...over,
-  })
-  const last = { last: true }
-  const notLast = { last: false }
-
-  beforeEach(() => {
-    vi.mocked(repository.findRunById).mockResolvedValue(run)
-  })
-
-  it('files as the run’s pinned requester, resolved now, and records where', async () => {
-    await runReportFilingJob('org_1', payload(), notLast)
-
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({
-      userId: 'user_owner',
-      email: 'owner@example.test',
-      organizationId: 'org_1',
-    })
-    expect(fileResearchReport).toHaveBeenCalledWith({
-      session: pinned,
-      projectId: 'proj-1',
-      runId: 'backend-job-1',
-      report: '# Bericht',
-      cards: [{ type: 'legal_basis' }],
-    })
-    expect(repository.updateRun).toHaveBeenLastCalledWith('run-1', 'org_1', {
-      filingStatus: 'filed',
-      filingDetail: null,
-      filedDocumentId: 'doc-9',
-    })
-  })
-
-  it('files as the reader whose identity the job carries, and resolves nobody', async () => {
-    const requester = {
-      userId: 'user_reader',
-      email: 'reader@example.test',
-      organizationMembershipId: 'om_7',
-      role: 'member',
-      permissions: ['project:documents:write'],
-      featureFlags: ['agent-authored-documents'],
-    }
-
-    await runReportFilingJob('org_1', payload({ requester, taskRunId: null }), notLast)
-
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-    expect(vi.mocked(fileResearchReport).mock.calls[0][0].session).toMatchObject({
-      userId: 'user_reader',
-      organizationId: 'org_1',
-      organizationMembershipId: 'om_7',
-      permissions: ['project:documents:write'],
-      featureFlags: ['agent-authored-documents'],
-      accessToken: '',
-    })
-    expect(repository.updateRun).not.toHaveBeenCalled()
-  })
-
-  it('refuses, and records why, when the requester is no longer a member, and does not retry', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce(null)
-
-    await expect(runReportFilingJob('org_1', payload(), notLast)).resolves.toBeUndefined()
-
-    expect(fileResearchReport).not.toHaveBeenCalled()
-    expect(repository.updateRun).toHaveBeenLastCalledWith(
-      'run-1',
-      'org_1',
-      expect.objectContaining({ filingStatus: 'refused', filedDocumentId: null })
-    )
-  })
-
-  it.each([
-    ['a permission the requester does not hold', new NotFoundError('Project not found')],
-    ['a feature that is off for the organization', new ForbiddenError('disabled')],
-  ])('treats %s as a refusal, never as a failure, and finishes the job', async (_label, error) => {
-    vi.mocked(fileResearchReport).mockRejectedValueOnce(error)
-
-    await expect(runReportFilingJob('org_1', payload(), notLast)).resolves.toBeUndefined()
-
-    expect(repository.updateRun).toHaveBeenLastCalledWith(
-      'run-1',
-      'org_1',
-      expect.objectContaining({ filingStatus: 'refused' })
-    )
-  })
-
-  it('hands a broken filing back to the queue and keeps the row `queued` while a retry is left', async () => {
-    vi.mocked(fileResearchReport).mockRejectedValueOnce(new Error('object store down'))
-
-    await expect(runReportFilingJob('org_1', payload(), notLast)).rejects.toThrow('object store down')
-
-    expect(repository.updateRun).not.toHaveBeenCalled()
-  })
-
-  it('records the failure, with the operator detail, on the attempt after which the queue gives up', async () => {
-    vi.mocked(fileResearchReport).mockRejectedValueOnce(new Error('report exceeds the PDF ceiling'))
-
-    await expect(runReportFilingJob('org_1', payload(), last)).rejects.toThrow('report exceeds the PDF ceiling')
-
-    expect(repository.updateRun).toHaveBeenLastCalledWith(
-      'run-1',
-      'org_1',
-      expect.objectContaining({ filingStatus: 'failed', filingDetail: 'Error: report exceeds the PDF ceiling' })
-    )
-  })
-
-  it('files the same report twice as one document: the filing is idempotent on the run', async () => {
-    await runReportFilingJob('org_1', payload(), notLast)
-    await runReportFilingJob('org_1', payload(), notLast)
-
-    expect(vi.mocked(fileResearchReport).mock.calls.map(([call]) => call.runId)).toEqual([
-      'backend-job-1',
-      'backend-job-1',
-    ])
   })
 })
 
@@ -521,7 +313,6 @@ describe('completeRunForOutcome, by kind', () => {
       const { filed } = await complete(delegated({ kind }), { status: 'success', report: '# Ergebnis' })
       expect(filed).toBeNull()
       expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
-      expect(fileResearchReport).not.toHaveBeenCalled()
     }
   })
 })
@@ -665,7 +456,6 @@ describe('recordRunOutcome', () => {
 
       expect(row()).toMatchObject({ status: 'interrupted', error: 'Vom Betrieb abgebrochen.', finishedAt: new Date(0) })
       expect(result).toEqual({ notified: false, filed: null, closed: false })
-      expect(queueResearchReportFiling).not.toHaveBeenCalled()
       expect(emitInboxItems).not.toHaveBeenCalled()
       expect(captureServer).not.toHaveBeenCalled()
     })
@@ -703,7 +493,6 @@ describe('recordRunOutcome', () => {
       const result = await recordRunOutcome(run, { status: 'success', report: '# Bericht' })
 
       expect(result).toMatchObject({ notified: true, closed: true })
-      expect(queueResearchReportFiling).toHaveBeenCalledTimes(1)
       expect(row().finishedAt).toEqual(new Date(0))
       expect(captureServer).not.toHaveBeenCalled()
     })
@@ -736,7 +525,6 @@ describe('recordRunOutcome', () => {
         expect.objectContaining({ status: 'succeeded', error: null }),
       )
       expect(recordAuditEvent).toHaveBeenCalledTimes(1)
-      expect(queueResearchReportFiling).toHaveBeenCalledTimes(1)
       expect(emitInboxItems).toHaveBeenCalledTimes(1)
     })
 
@@ -748,7 +536,6 @@ describe('recordRunOutcome', () => {
       expect(result).toEqual({ notified: false, filed: null, closed: false })
       expect(repository.updateRun).not.toHaveBeenCalled()
       expect(recordAuditEvent).not.toHaveBeenCalled()
-      expect(fileResearchReport).not.toHaveBeenCalled()
       expect(emitInboxItems).not.toHaveBeenCalled()
     })
 

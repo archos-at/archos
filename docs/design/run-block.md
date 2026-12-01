@@ -15,7 +15,7 @@ pill on the task card — each with its own vocabulary, none of them agreeing ab
 what „running" meant. A person who handed the agent a task and came back an hour
 later had to reconstruct the run from four partial accounts.
 
-The block is the one element. It lives in the thread that commissioned the run,
+The block is the one element. It lives in the thread that commissioned the run (deep research, retired by ADR-0202, no longer starts one; its blocks still render),
 because that is where the person was standing when they asked, and it renders
 from ONE input: the run's ledger.
 

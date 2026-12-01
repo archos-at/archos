@@ -17,6 +17,7 @@ from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionVerb
 from agent.common.wire_action import MeasuredShape
+from agent.common.wire_interaction import InteractionRequestValue
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
 
@@ -24,6 +25,7 @@ WIRE_VERSION: Literal[2] = 2
 
 CLOSE_CLIENT_OUTDATED = 4426
 _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
+CappedReason = Literal["ungrounded", "quote_unverified", "law_unsettled", "open_point"]
 
 Scalar = str | int | float | bool
 
@@ -109,13 +111,18 @@ class ToolStep(_StepBase):
     kind: Literal["tool"] = "tool"
     tool: str = Field(min_length=1)
     status: Literal["running", "ok", "error"] = "running"
-    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate"] | None = Field(
-        default=None,
-        description=(
-            "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, or `estate` for a call "
-            "over every mount the person may see. Absent on every other tool, and on a file tool of a turn "
-            "stored before the field existed, which only ever reached the drafts."
-        ),
+    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate", "results", "history"] | None = (
+        Field(
+            default=None,
+            description=(
+                "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call "
+                "over every mount the person may see, `results` for a tool result the agent set aside to read "
+                "in parts, or `history` for the earlier conversation the agent summarized away. Absent on every "
+                "other tool, and on a file tool of a turn stored before the field existed, which only ever "
+                "reached the drafts."
+            ),
+            json_schema_extra=_UNKNOWN_AS_NULL,
+        )
     )
 
 
@@ -260,9 +267,7 @@ class TurnResult(_Model):
     answer_meta: dict[str, Any] | None = None
     answer_confidence: Literal["low", "medium", "high"] | None = None
     answer_confidence_reason: str | None = Field(default=None, max_length=300)
-    answer_confidence_capped_reason: Literal["ungrounded", "quote_unverified", "law_unsettled", "open_point"] | None = (
-        Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
-    )
+    answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
     routing_decision: Literal["meta", "shallow", "deep", "error"] | None = None
     escalation_reason: str | None = None
     citations_removed: CitationsRemoved | None = None
@@ -277,7 +282,9 @@ class TurnResult(_Model):
     answer_confidence_version: Literal[1, 2] | None = None
     lookup_found_nothing: bool = False
     run: RunHandoff | None = None
+    confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
+    pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
 
 
 class Envelope(_Model):
@@ -364,7 +371,7 @@ class SubagentErrorBody(_Model):
 
 class RunFinishedBody(_Model):
     type: Literal["RUN_FINISHED"] = "RUN_FINISHED"
-    outcome: Literal["answered", "refused", "handed_off", "cancelled"]
+    outcome: Literal["answered", "refused", "handed_off", "cancelled", "awaiting_input"]
     result: TurnResult
 
 
@@ -398,23 +405,9 @@ class HeartbeatValue(_Model):
 
 
 class StageValue(_Model):
-    stage: Literal["follow_ups", "memory_reflection"]
+    stage: Literal["follow_ups", "memory_reflection", "confidence"]
     status: Literal["ready", "empty", "failed"]
     payload: dict[str, Any] | None = Field(default=None, description="Only on `ready`.")
-
-
-class InteractionOption(_Model):
-    id: str = Field(min_length=1)
-    label: str = Field(min_length=1)
-
-
-class InteractionRequestValue(_Model):
-    interaction_id: str = Field(min_length=1)
-    input: Literal["text", "choice"]
-    text: str
-    options: list[InteractionOption] = Field(default_factory=list)
-    placeholder: str | None = None
-    expires_at: int = Field(ge=0, description="Epoch ms; after it the turn ends with RUN_ERROR interaction_expired.")
 
 
 class InteractionResolvedValue(_Model):

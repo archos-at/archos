@@ -60,13 +60,15 @@ ESTATE_LISTING_TOOLS = ("ls", "glob")
 
 
 def is_estate_listing(tool_name: str, call: dict[str, Any] | None) -> bool:
+    from agent.common.estate_paths import AGENT_FILE_MOUNTS
     from agent.common.estate_paths import call_mount
     from agent.common.tool_calls import tool_basename
 
     base = tool_basename(tool_name or "")
     if base not in ESTATE_LISTING_TOOLS or call is None:
         return False
-    return call_mount(base, call.get("args")) not in (None, "drafts", "skills")
+    mount = call_mount(base, call.get("args"))
+    return mount is not None and mount not in AGENT_FILE_MOUNTS
 
 
 def listing_record(text: str, tool: str = LISTING_TOOL) -> WorkspaceRecord | None:
@@ -145,17 +147,6 @@ def record_from_result(operation: str, arguments: dict[str, Any], text: str) -> 
 _PROPOSAL_ID_RE = re.compile(
     r"\bProposal ([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\b"
 )
-
-
-def filed_proposal_ids(messages: Sequence[Any]) -> frozenset[str]:
-    ids: set[str] = set()
-    for message in messages:
-        if not is_workspace_call(getattr(message, "name", "") or ""):
-            continue
-        text = _content_text(getattr(message, "content", "")).strip()
-        if text.startswith(PROPOSED_PREFIX):
-            ids.update(match.lower() for match in _PROPOSAL_ID_RE.findall(text))
-    return frozenset(ids)
 
 
 def records_from_messages(messages: Sequence[Any]) -> list[WorkspaceRecord]:

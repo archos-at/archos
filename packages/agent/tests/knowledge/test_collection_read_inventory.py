@@ -47,7 +47,6 @@ TOOLS: dict[str, tuple[str, str]] = {
         "resolves names only against the turn's inventory rows, which conversation_register loads "
         "from without_restricted(scope)",
     ),
-    "ask_user": ("no_collection_content", "asks the reader; returns the reader's answer"),
     "emit_card": ("no_collection_content", "pushes a card the model composed from what it already read"),
     "describe_card": ("no_collection_content", "returns a card type's schema"),
     "file_draft": ("no_collection_content", "files the conversation's own draft; returns the filing outcome"),
@@ -79,8 +78,6 @@ TOOLS: dict[str, tuple[str, str]] = {
     ),
     "ifc_measure": ("no_collection_content", "same model data as ifc_query"),
     "data_source_registry": ("no_collection_content", "configuration only"),
-    "deep_research_skills": ("no_collection_content", "configuration only"),
-    "deep_research_sandbox": ("no_collection_content", "configuration only"),
     "ris_search": ("external", "the Austrian legal information system"),
     "ris_catalog_lookup": ("external", "the RIS catalog"),
     "ris_fetch_document": ("external", "the Austrian legal information system"),
@@ -88,10 +85,7 @@ TOOLS: dict[str, tuple[str, str]] = {
     "law_lookup": ("external", "a public law source, read through its source record"),
     "tavily_web_search": ("external", "the web"),
     "research_agent": ("agent", "the agent; admits every tool round in its tools node"),
-    "research_workflow": ("agent", "wraps research_agent"),
     "chat_deepresearcher_agent": ("agent", "the chat workflow around the agent"),
-    "deep_research_agent": ("agent", "a restricted collection is never signed into a run's scope (ADR-0087)"),
-    "deep_research_workflow": ("agent", "wraps deep_research_agent"),
     "project_intake_agent": (
         "agent",
         "packages/agent/tests/agents/intake/test_reading.py::test_a_restricted_folders_collection_is_never_read",

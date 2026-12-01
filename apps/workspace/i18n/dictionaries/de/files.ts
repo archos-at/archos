@@ -1014,7 +1014,7 @@ export const files: typeof en.files = {
       maxFilesExceeded:
         'Das wären {total} Dateien; es passen nur noch {available} ({limit} maximal)',
       maxFilesExceededFirst: '{total} Dateien überschreiten das Limit von {limit}',
-      several: '{count} Dateien haben Probleme',
+      more: 'und {count} weitere',
     },
     someUploadsFailed:
       '{failed} von {total} Dokumenten konnten nicht hochgeladen werden. Erster Grund: {reason}',

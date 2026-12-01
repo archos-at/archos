@@ -440,6 +440,3 @@ def _dict_artifact_fields(mapping: dict, tool_input: dict) -> tuple[Any, Any, di
         if not name and key in ("file_path", "path", "filename", "name"):
             name = tool_input[key]
     return content, name, extra_data
-
-
-DeepResearchEventCallback = AgentEventCallback

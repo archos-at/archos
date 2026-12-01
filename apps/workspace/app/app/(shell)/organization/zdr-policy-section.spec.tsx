@@ -88,7 +88,7 @@ describe('ZdrPolicySection', () => {
     section({
       coverage: {
         status: 'checked',
-        blockedGroups: [{ group: 'deep_research', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
+        blockedGroups: [{ group: 'follow_ups', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
         unresolvedGroups: [],
       },
     })
@@ -100,15 +100,15 @@ describe('ZdrGroupNotice', () => {
   it('names the model, where it comes from, and that requests are refused', () => {
     render(
       <ZdrGroupNotice
-        groupId="deep_research"
+        groupId="follow_ups"
         coverage={{
           status: 'checked',
-          blockedGroups: [{ group: 'deep_research', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
+          blockedGroups: [{ group: 'follow_ups', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
           unresolvedGroups: [],
         }}
       />
     )
-    expect(screen.getByTestId('zdr-notice-deep_research')).toHaveTextContent(
+    expect(screen.getByTestId('zdr-notice-follow_ups')).toHaveTextContent(
       'vendor/x (platform default) has no zero-data-retention endpoint'
     )
   })

@@ -184,3 +184,32 @@ async def _turn_drafts() -> DraftBackend | None:
 
 async def draft_tools_for_turn(*, skills: BackendProtocol | None = None) -> list[BaseTool]:
     return draft_tools(await _turn_drafts(), skills=skills)
+
+
+async def turn_drafts() -> DraftBackend | None:
+    return await _turn_drafts()
+
+
+CHAT_FILESYSTEM_TOOLS = (*ESTATE_TOOL_NAMES, *DRAFT_ONLY_TOOL_NAMES)
+
+_CHAT_PERMISSIONS = [
+    FilesystemPermission(
+        operations=["write"], paths=[DRAFT_ROOT.rstrip("/"), DRAFT_ROOT, f"{DRAFT_ROOT}**"], mode="allow"
+    ),
+    FilesystemPermission(operations=["write"], paths=["/**"], mode="deny"),
+]
+
+
+def chat_filesystem(backend: BackendProtocol, estate: Any, *, evict_tokens: int) -> DocumentFilesystem:
+    descriptions = (
+        dict(_ESTATE_DESCRIPTIONS) if estate is not None else {**_TOOL_DESCRIPTIONS, "read_file": _READ_WITH_SKILLS}
+    )
+    return DocumentFilesystem(
+        estate=estate,
+        drafts=True,
+        backend=backend,
+        custom_tool_descriptions=descriptions,
+        permissions=list(_CHAT_PERMISSIONS),
+        tools=list(CHAT_FILESYSTEM_TOOLS),
+        tool_token_limit_before_evict=evict_tokens,
+    )

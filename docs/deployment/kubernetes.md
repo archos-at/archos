@@ -1229,7 +1229,7 @@ schema.
   `Pooler` running PgBouncer in **transaction** mode, and `grid-pg-rw` is the
   primary itself. Every DSN picks one (`via: "pooler" | "direct"`, no default in
   `data/postgres.ts`). Pooled: `NAT_JOB_STORE_DB_URL`, `CHECKPOINT_DB`,
-  `DEEP_CHECKPOINT_DB`, `SUMMARY_DB` and `APP_DATABASE_URL`. Direct:
+  `SUMMARY_DB` and `APP_DATABASE_URL`. Direct:
   `LISTEN_DB_URL` (LISTEN/NOTIFY), `LOCK_DB_URL` (session advisory
   locks), `APP_MIGRATION_DATABASE_URL`, the KEDA scaler DSNs, the init and
   grants Jobs, Langfuse and the SeaweedFS filer. Anything that needs the same
@@ -1961,9 +1961,9 @@ backoff (`common/credit_retry.py`) runs on whichever key the call carries.
 
 ### 6.4 Multi-replica chat tier — IMPLEMENTED
 
-The backend's HTTP routes are the `aiq-api` Deployment's (ADR-0082): it scales
+The backend's HTTP routes are the `api` Deployment's (ADR-0082): it scales
 on CPU between `apiMinReplicas` and `apiMaxReplicas`, holds no volume, and rolls
-without waiting on a chat turn. What follows is the `aiq-agent` chat tier.
+without waiting on a chat turn. What follows is the `chat` tier.
 
 The api tier's work mostly waits on model calls and SSE streams, so CPU can stay
 low while it is saturated. `grid.http.requests_in_flight{role="api",kind="request"}`
