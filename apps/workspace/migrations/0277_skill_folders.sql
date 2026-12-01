@@ -55,6 +55,15 @@ CREATE INDEX IF NOT EXISTS "idx_platform_skill_audit_skill"
 --> statement-breakpoint
 SELECT secure_platform_table('platform_skill_audit');
 --> statement-breakpoint
+-- The audit names platform staff by email: only the platform role reads it.
+REVOKE SELECT ON "platform_skill_audit" FROM PUBLIC;
+--> statement-breakpoint
+DO $$ BEGIN
+  EXECUTE format('REVOKE SELECT ON %I FROM %I', 'platform_skill_audit', rls_role('rw'));
+  EXECUTE 'DROP POLICY IF EXISTS tenant_isolation ON "platform_skill_audit"';
+  EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (current_user::text = rls_role(''platform''))', 'platform_skill_audit');
+END $$;
+--> statement-breakpoint
 INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha256", "is_text")
 SELECT "platform_skills"."id", 'SKILL.md', "file"."content", octet_length("file"."content"),
        encode(sha256("file"."content"), 'hex'), true

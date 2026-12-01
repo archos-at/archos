@@ -5033,6 +5033,7 @@ check_in sf_0277 "SELECT revision FROM platform_skills WHERE name = 'site-report
 sql_in sf_0277 <<<"UPDATE platform_skills SET delivery = 'always' WHERE name = 'site-report';"
 refused_in sf_0277 "UPDATE platform_skills SET delivery = 'standard'" "platform_skills_delivery_check" "0277: delivery admits offer and always only"
 check_in sf_0277 "SELECT count(*) FROM pg_policies WHERE tablename IN ('platform_skill_files', 'platform_skill_audit')" "2" "0277: both new tables are platform tables"
+check_in sf_0277 "SELECT has_table_privilege(rls_role('rw'), 'platform_skill_audit', 'SELECT')" "f" "0277: a tenant connection cannot read the skill audit, which names staff"
 apply_in sf_0277 0277_skill_folders.down.sql
 check_in sf_0277 "SELECT delivery FROM platform_skills WHERE name = 'site-report'" "offer" "0277 down maps always back to offer"
 check_in sf_0277 "SELECT count(*) FROM information_schema.tables WHERE table_name IN ('platform_skill_files', 'platform_skill_audit')" "0" "0277 down drops the new tables"
