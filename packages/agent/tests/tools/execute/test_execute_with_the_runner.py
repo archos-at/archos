@@ -6,6 +6,7 @@ import hmac
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -67,11 +68,12 @@ THROWS = 'export default async function () { throw new Error("Raum fehlt: Zimmer
 LOOPS = "export default async function () { for (;;) {} }"
 
 RAUMBUCH = """
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import ExcelJS from "exceljs";
 
 export default async function () {
-  const data = JSON.parse(await readFile("/workspace/in/ifc_query-r1.json", "utf8"));
+  const [handed] = (await readdir("/workspace/in")).filter((name) => name.startsWith("ifc_query-"));
+  const data = JSON.parse(await readFile(`/workspace/in/${handed}`, "utf8"));
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Raumbuch");
   sheet.addRow(["Geschoss", "Raum", "GlobalId", "Fläche"]);
@@ -374,12 +376,16 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
     monkeypatch.setattr(ifc_query, "run_bim_query", lambda **_: result)
     answer = await ifc_query._query(ifc_query.IfcQueryInput(operation="schedule"), 25)
-    assert "Data for execute: r1 (300 rooms, " in answer
+    kept = re.search(
+        r"Full result \(300 rooms, [^)]*\) at (/large_tool_results/ifc_query-schedule-[0-9a-f]+\.json)", answer
+    )
+    assert kept is not None, answer
+    path = kept.group(1)
 
-    report = await execute(runner_url, RAUMBUCH, data=["r1"])
+    report = await execute(runner_url, RAUMBUCH, data=[path])
 
     assert report.startswith("status: ok"), report
-    assert "data read: r1 at /workspace/in/ifc_query-r1.json" in report
+    assert f"data read: {path} at /workspace/in/{path.rsplit('/', 1)[1]}" in report
     rooms = [(storey["storeyName"], room) for storey in result["schedule"]["storeys"] for room in storey["rooms"]]
     total = sum(Decimal(str(room["netFloorArea"])) for _, room in rooms)
     per_storey = {
