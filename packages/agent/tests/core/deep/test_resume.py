@@ -53,15 +53,13 @@ def _script() -> Iterator[AIMessage]:
 
 
 def _graph(filed: list[str]) -> Any:
-    @tool
+    @tool(description="File a proposal.")
     def propose_file_change(path: str) -> str:
-        """File a proposal."""
         filed.append(path)
         return f"proposal {len(filed)} filed"
 
-    @tool
+    @tool(description="Ask the person.")
     def ask_user(question: str, options: list[str]) -> str:
-        """Ask the person."""
         return str(interrupt({"question": question, "options": options}))
 
     return create_deep_agent(

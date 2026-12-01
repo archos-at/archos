@@ -1243,7 +1243,7 @@
       "additionalProperties": false,
       "properties": {
         "expires_at": {
-          "description": "Epoch ms; after it a turn waiting in-turn ends with RUN_ERROR interaction_expired. 0: the question stays open after its turn (outcome awaiting_input) until the person's next message answers it.",
+          "description": "Epoch ms; 0: open until the next message (awaiting_input).",
           "minimum": 0,
           "title": "Expires At",
           "type": "integer"
@@ -3916,7 +3916,7 @@
             }
           ],
           "default": null,
-          "description": "The question the turn stopped on, set exactly when the outcome is `awaiting_input`. It stays open after the turn: an interaction_response naming this turn and interaction, or the next user_message, resumes the interrupted graph."
+          "description": "Set on awaiting_input."
         },
         "quote_stamps": {
           "items": {

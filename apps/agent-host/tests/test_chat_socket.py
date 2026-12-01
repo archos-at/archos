@@ -31,12 +31,12 @@ from agent.common.fenced_checkpointer import FencedCheckpointer
 from agent.common.human_prompt import build_human_prompt
 from agent.common.human_prompt import extract_user_response
 from agent.common.steering import current_steer_inbox
+from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import AnswerSnapshot
 from agent.common.wire_v2 import CancelTurn
-from agent.common.wire_v2 import InteractionOption
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import RunFinishedBody

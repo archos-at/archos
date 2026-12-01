@@ -11,7 +11,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 from langgraph.types import Interrupt
 
-from agent.common.wire_v2 import InteractionOption
+from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import InteractionRequestValue
 
 OPEN_UNTIL_ANSWERED = 0
