@@ -16,6 +16,7 @@ from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.tool_errors import ReportedFailure
 from agent.knowledge.restricted_use import note_collections_read
 
 from ..canvas.calls import Refused
@@ -298,13 +299,39 @@ async def execute(
     timeout_seconds: int = 0,
     tools: dict[str, Any] | None = None,
 ) -> str:
+    report, _ = await execute_reported(
+        runner_url, code, documents=documents, data=data, timeout_seconds=timeout_seconds, tools=tools
+    )
+    return report
+
+
+FAILED_RUNS = frozenset({"error", "timeout"})
+
+
+async def execute_or_raise(runner_url: str, code: str, **kwargs: Any) -> str:
+    report, failed = await execute_reported(runner_url, code, **kwargs)
+    if failed:
+        raise ReportedFailure(report)
+    return report
+
+
+async def execute_reported(
+    runner_url: str,
+    code: str,
+    *,
+    documents: list[str] | None = None,
+    data: list[str] | None = None,
+    timeout_seconds: int = 0,
+    tools: dict[str, Any] | None = None,
+) -> tuple[str, bool]:
     facts = RunFacts.of(code, documents, data)
     try:
-        return await _execute(
+        report = await _execute(
             facts, runner_url, code, list(documents or []), list(data or []), timeout_seconds, dict(tools or {})
         )
     finally:
         record_run(facts)
+    return report, facts.status in FAILED_RUNS
 
 
 MAX_DATA_PER_RUN = 10
