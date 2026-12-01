@@ -10,8 +10,11 @@ import { PRODUCT_FEEDBACK_IMAGES_MAX } from './types'
 export const FEEDBACK_IMAGE_PATH = '/api/feedback/images/'
 export const TEAM_IMAGE_PATH = '/api/feedback/team-images/'
 
-const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const OWN_IMAGE = new RegExp(`^${FEEDBACK_IMAGE_PATH}(${GUID})$`, 'i')
+const GUID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const OWN_IMAGE = /^\/api\/feedback\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+const IMAGE_LINK =
+  /(?<!!)\[([^\]]*)\]\((https?:\/\/[^/\s()]+)\/api\/feedback\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)/gi
+const POSTHOG_MEDIA = /(https?:\/\/[^/\s()]+)\/uploaded_media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi
 
 const parser = unified().use(remarkParse).use(remarkGfm)
 
@@ -20,7 +23,7 @@ export function feedbackImagePath(mediaId: string): string {
 }
 
 export function isFeedbackImageId(value: string): boolean {
-  return new RegExp(`^${GUID}$`, 'i').test(value)
+  return GUID_ONLY.test(value)
 }
 
 function parse(markdown: string): Root {
@@ -126,21 +129,16 @@ export function plainExcerptText(markdown: string): string {
   return plain(parse(markdown), () => '🖼').trim()
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 export function fromPosthogMarkdown(
   markdown: string,
   config: Pick<PosthogSupportConfig, 'appHost' | 'appOrigin'> | null
 ): string {
   if (!config) return markdown
-  const ownLink = new RegExp(
-    `(?<!!)\\[([^\\]]*)\\]\\(${escapeRegExp(config.appOrigin ?? '')}${escapeRegExp(FEEDBACK_IMAGE_PATH)}(${GUID})\\)`,
-    'gi'
-  )
-  const teamImage = new RegExp(`${escapeRegExp(config.appHost)}/uploaded_media/(${GUID})`, 'gi')
   return markdown
-    .replace(ownLink, (_, alt: string, id: string) => `![${alt}](${feedbackImagePath(id.toLowerCase())})`)
-    .replace(teamImage, (_, id: string) => `${TEAM_IMAGE_PATH}${id.toLowerCase()}`)
+    .replace(IMAGE_LINK, (link: string, alt: string, origin: string, id: string) =>
+      origin === config.appOrigin ? `![${alt}](${feedbackImagePath(id.toLowerCase())})` : link
+    )
+    .replace(POSTHOG_MEDIA, (url: string, origin: string, id: string) =>
+      origin === config.appHost ? `${TEAM_IMAGE_PATH}${id.toLowerCase()}` : url
+    )
 }
