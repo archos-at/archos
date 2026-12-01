@@ -15,11 +15,10 @@ from agent.core.conversation import DEEP_RESEARCH_UNAVAILABLE_NOTE
 from agent.core.deep.handoff import DECLINED_NOTE
 from agent.core.deep.handoff import DEEP_RESEARCH
 from agent.core.deep.handoff import HEADLESS_NOTE
+from agent.core.deep.handoff import PLAN_APPROVE as APPROVE
+from agent.core.deep.handoff import PLAN_DECLINE as DECLINE
 from agent.core.deep.handoff import RUN_STARTED_NOTE
 from agent.core.deep.handoff import deep_research_tool
-from agent.core.deep.interrupts import APPROVE
-from agent.core.deep.interrupts import CHANGE
-from agent.core.deep.interrupts import DECLINE
 from agent.turn.commission import CommissionedRun
 from agent.turn.commission import CommissionRefused
 
@@ -81,7 +80,7 @@ class TestApprovedPlanHandsOff:
         assert len(model.requests) == 1, "the turn ends once the run is commissioned"
         assert _tool_result(values).content == RUN_STARTED_NOTE
         assert BRIEF in person.prompts[0].text and "- OIB-Richtlinie 2 lesen" in person.prompts[0].text
-        assert [option.value for option in person.prompts[0].options] == [APPROVE, CHANGE, DECLINE]
+        assert [option.label for option in person.prompts[0].options] == [APPROVE, DECLINE]
 
     async def test_a_changed_plan_commissions_the_persons_brief(self, emitted_quietly):
         commission = Commission()
@@ -90,7 +89,7 @@ class TestApprovedPlanHandsOff:
         await run_turn(
             outer_agent(model, [deep_research_tool(Inline(), commission=commission)]),
             QUESTION,
-            person=Person(CHANGE, "Nur Brandabschnitte, nur Wien"),
+            person=Person("Nur Brandabschnitte, nur Wien"),
         )
 
         assert commission.briefs == ["Nur Brandabschnitte, nur Wien"]

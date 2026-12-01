@@ -13,8 +13,8 @@ from agent.agents.deep_researcher.models import DeepResearchAgentState
 from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import deep_ask_user_tool
 from agent.core.deep.handoff import DEEP_RESEARCH
+from agent.core.deep.handoff import PLAN_APPROVE as APPROVE
 from agent.core.deep.handoff import deep_research_tool
-from agent.core.deep.interrupts import APPROVE
 from agent.turn.commission import CommissionedRun
 
 FILED: list[str] = []

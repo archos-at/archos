@@ -24,8 +24,8 @@ from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import SteerAppliedBody
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.handoff import DEEP_RESEARCH
+from agent.core.deep.handoff import PLAN_APPROVE as APPROVE
 from agent.core.deep.handoff import deep_research_tool
-from agent.core.deep.interrupts import APPROVE
 from agent.turn.commission import CommissionedRun
 
 QUESTION = "Markier die Tür im Erdgeschoss."

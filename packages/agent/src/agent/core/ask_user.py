@@ -10,17 +10,16 @@ from typing import Literal
 from typing import TypedDict
 
 from langchain_core.messages import AIMessage
-from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
 from langgraph.prebuilt.tool_node import ToolRuntime
-from langgraph.types import Command
 from langgraph.types import interrupt
 
 from agent.auth.request_identity import headless_turn_requested
 from agent.common import build_human_prompt
 from agent.common import extract_user_response
 from agent.core.answer_pipeline import this_turn
+from agent.core.deep.resume import NOT_ANSWERED as CLOSED_UNANSWERED
 from nat.plugin_api import Builder
 from nat.plugin_api import Context
 from nat.plugin_api import FunctionBaseConfig
@@ -279,12 +278,6 @@ class AskRequest(TypedDict):
     options: list[str]
 
 
-class AskReply(TypedDict, total=False):
-    answer: str
-    unanswered: str
-    superseded: str
-
-
 def _put_to_the_person(message: Any, call_id: str | None) -> bool:
     return (
         isinstance(message, ToolMessage)
@@ -316,27 +309,19 @@ def ask_refusal(question: Any, options: Any, messages: Sequence[Any], call_id: s
     return None
 
 
-def unanswered_reply(reason: str) -> str:
-    return f"{reason} {_FALL_BACK_TO_ASSUMPTION}"
+def _answered(reply: Any, option_count: int) -> str:
+    said = str(reply or "").strip()
+    return NOT_ANSWERED if said == CLOSED_UNANSWERED else _reply_for(said, option_count)
 
 
-def _answered(runtime: ToolRuntime, reply: AskReply, option_count: int) -> str | Command:
-    if "answer" in reply:
-        return _reply_for(str(reply["answer"]).strip(), option_count)
-    if "superseded" in reply:
-        note = ToolMessage(content=NOT_ANSWERED, tool_call_id=runtime.tool_call_id, name=ASK_USER)
-        return Command(update={"messages": [note, HumanMessage(content=str(reply["superseded"]))]})
-    return unanswered_reply(str(reply.get("unanswered") or "The question could not be delivered."))
-
-
-async def _deep_ask_user(question: str, options: list[str] | str, runtime: ToolRuntime) -> str | Command:
+async def _deep_ask_user(question: str, options: list[str] | str, runtime: ToolRuntime) -> str:
     messages = list(runtime.state.get("messages", [])) if isinstance(runtime.state, dict) else []
     refusal = ask_refusal(question, options, messages, runtime.tool_call_id)
     if refusal is not None:
         return refusal
     labels = _normalize_options(options)
-    reply: AskReply = interrupt(AskRequest(kind=ASK_USER, question=str(question).strip(), options=labels))
-    return _answered(runtime, reply, len(labels))
+    reply = interrupt(AskRequest(kind=ASK_USER, question=str(question).strip(), options=labels))
+    return _answered(reply, len(labels))
 
 
 deep_ask_user_tool = StructuredTool.from_function(

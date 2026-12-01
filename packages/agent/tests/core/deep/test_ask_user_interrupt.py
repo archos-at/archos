@@ -1,24 +1,19 @@
 from __future__ import annotations
 
 from agent_testing.deep_outer import Person
+from agent_testing.deep_outer import Typed
 from agent_testing.deep_outer import call
-from agent_testing.deep_outer import config
 from agent_testing.deep_outer import outer_agent
 from agent_testing.deep_outer import run_turn
 from agent_testing.deep_outer import scripted
-from agent_testing.deep_outer import turn_context
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
-from langgraph.types import Command
 
 from agent.auth.request_identity import user_context
-from agent.core.answer_pipeline import this_turn
 from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import NOT_ANSWERED
 from agent.core.ask_user import deep_ask_user_tool
-from agent.core.deep.interrupts import superseded_reply
-from nat.plugin_api import HumanPromptRadio
 
 QUESTION = "Wie hoch ist das Gebäude?"
 ASK = {"question": "Welches Modell meinst du?", "options": ["Castle.ifc", "Institute.ifc"]}
@@ -41,9 +36,9 @@ class TestTheQuestionReachesThePerson:
         values = await run_turn(outer_agent(model, [deep_ask_user_tool]), QUESTION, person=person)
 
         prompt = person.prompts[0]
-        assert isinstance(prompt, HumanPromptRadio)
+        assert prompt.input == "choice"
         assert prompt.text == ASK["question"]
-        assert [option.value for option in prompt.options] == ASK["options"]
+        assert [option.label for option in prompt.options] == ASK["options"]
         assert "Castle.ifc" in _reply(values)
         assert values["messages"][-1].content == ANSWER.content
 
@@ -67,31 +62,17 @@ class TestTheQuestionReachesThePerson:
 
         await run_turn(outer_agent(model, [deep_ask_user_tool]), QUESTION, person=person)
 
-        assert [option.value for option in person.prompts[0].options] == ["A.ifc", "B.ifc"]
+        assert [option.label for option in person.prompts[0].options] == ["A.ifc", "B.ifc"]
 
 
-class TestAnUndeliveredQuestionDegradesToAnAssumption:
-    async def test_timeout(self):
-        values = await run_turn(
-            outer_agent(scripted(_asking(), ANSWER), [deep_ask_user_tool]), QUESTION, person=Person(TimeoutError())
-        )
-        assert "did not answer" in _reply(values) and "assumption" in _reply(values)
+class TestAnUnansweredQuestionStaysOpen:
+    async def test_the_turn_ends_on_the_question_and_nothing_is_assumed(self):
+        person = Person()
+        values = await run_turn(outer_agent(scripted(_asking(), ANSWER), [deep_ask_user_tool]), QUESTION, person=person)
 
-    async def test_no_channel(self):
-        values = await run_turn(
-            outer_agent(scripted(_asking(), ANSWER), [deep_ask_user_tool]),
-            QUESTION,
-            person=Person(NotImplementedError()),
-        )
-        assert "No channel" in _reply(values)
-
-    async def test_unexpected_failure(self):
-        values = await run_turn(
-            outer_agent(scripted(_asking(), ANSWER), [deep_ask_user_tool]),
-            QUESTION,
-            person=Person(RuntimeError("gone")),
-        )
-        assert "could not be delivered" in _reply(values)
+        assert [prompt.text for prompt in person.prompts] == [ASK["question"]]
+        assert not any(isinstance(m, ToolMessage) for m in values["messages"])
+        assert values["messages"][-1].tool_calls[0]["name"] == ASK_USER
 
 
 class TestRefusalsAskNobody:
@@ -155,21 +136,12 @@ class TestRefusalsAskNobody:
 class TestANewMessageIsNotAnAnswer:
     async def test_the_model_hears_the_question_went_unanswered_and_reads_the_new_message(self):
         model = scripted(_asking(), AIMessage(content="Zur Dachneigung: 30°."))
-        agent = outer_agent(model, [deep_ask_user_tool])
-        cfg = config("sup")
-        async for _ in agent.astream(
-            {"messages": [HumanMessage(content=QUESTION)]}, config=cfg, context=turn_context("sup")
-        ):
-            pass
-        pending = (await agent.aget_state(cfg)).interrupts
-        assert len(pending) == 1 and pending[0].value["question"] == ASK["question"]
+        person = Person(Typed("Welche Dachneigung hat das Haus?"))
 
-        resume = {pending[0].id: superseded_reply(pending[0].value, "Welche Dachneigung hat das Haus?")}
-        async for _ in agent.astream(Command(resume=resume), config=cfg, context=turn_context("sup")):
-            pass
-        values = (await agent.aget_state(cfg)).values
+        values = await run_turn(outer_agent(model, [deep_ask_user_tool]), QUESTION, person=person)
 
         assert _reply(values) == NOT_ANSWERED
-        assert this_turn(values["messages"]) == [values["messages"][-1]], "the new message is the new turn"
         assert values["messages"][-2].content == "Welche Dachneigung hat das Haus?"
+        assert isinstance(values["messages"][-2], HumanMessage)
+        assert isinstance(values["messages"][-3], ToolMessage) and values["messages"][-3].content == NOT_ANSWERED
         assert model.requests[-1][-1].content == "Welche Dachneigung hat das Haus?"

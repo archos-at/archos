@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import logging
 from collections.abc import AsyncIterator
 from collections.abc import Callable
@@ -27,6 +28,7 @@ from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
 from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.licensed_recall import open_grounding_capture
+from agent.common.message_utils import content_to_text
 from agent.common.message_utils import turn_question
 from agent.common.openrouter import is_data_policy_refusal
 from agent.common.profiler import profiled_span
@@ -54,14 +56,14 @@ from agent.turn.answer_stream import MessagesAnswerRelay
 
 from .build import DeepChat
 from .context import ChatTurnContext
-from .interrupts import AskPerson
-from .interrupts import astream_answering
 from .middleware.guards import DISABLED_SOURCES
 from .middleware.guards import OUT_OF_SCOPE
 from .middleware.guards import turn_disabled_sources
 from .middleware.steering import ASKER_NAME
 from .middleware.turn import TURN_LLM_PROVIDER
 from .middleware.turn import turn_llm_provider
+from .resume import awaiting_input
+from .resume import turn_input
 from .runtime import DeepTurn
 from .runtime import bound_deep_turn
 
@@ -138,12 +140,9 @@ def assembled_state(
 
 
 class DeepChatHarness:
-    def __init__(
-        self, chat: DeepChat, *, ask: AskPerson | None = None, memory_files: MemoryFiles | None = None
-    ) -> None:
+    def __init__(self, chat: DeepChat, *, memory_files: MemoryFiles | None = None) -> None:
         self.chat = chat
         self.graph = chat.graph
-        self.ask = ask
         self.memory_files = memory_files
 
     async def history(self, thread_id: str) -> list[BaseMessage]:
@@ -194,10 +193,12 @@ class DeepChatHarness:
             try:
                 async for body in self._run(state, context):
                     yield body
-                values = (await self.graph.aget_state({"configurable": {"thread_id": thread}})).values
+                config: RunnableConfig = {"configurable": {"thread_id": thread}}
+                values = (await self.graph.aget_state(config)).values
                 final = assembled_state(
                     state, values, provider=provider, skills=turn.skills, lane_hits=get_lane_captures()
                 )
+                final.pending_interaction = await awaiting_input(self.graph, config)
             except BudgetExceededError:
                 raise
             except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
@@ -214,18 +215,15 @@ class DeepChatHarness:
             "callbacks": [ToolStepCallback()],
             "recursion_limit": RECURSION_LIMIT,
         }
-        question = turn_question(state.messages) or HumanMessage(content="")
+        question = turn_question(state.messages)
+        start = await turn_input(self.graph, config, content_to_text(question.content) if question else "")
+        if start.extras:
+            context = dataclasses.replace(context, extras={**context.extras, **start.extras})
         relay = MessagesAnswerRelay.for_turn(_live)
-        legs = astream_answering(
-            self.graph,
-            {"messages": [question]},
-            config=config,
-            context=context,
-            ask=self.ask,
-            stream_mode=STREAM_MODES,
-            subgraphs=True,
+        run = self.graph.astream(
+            start.graph_input, config=config, context=context, stream_mode=STREAM_MODES, subgraphs=True
         )
-        async with contextlib.aclosing(legs) as chunks:
+        async with contextlib.aclosing(run) as chunks:
             async for namespace, mode, chunk in chunks:
                 if mode == "custom":
                     yield chunk

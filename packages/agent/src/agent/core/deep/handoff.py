@@ -6,7 +6,6 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from typing import Any
 from typing import Literal
-from typing import NotRequired
 from typing import Protocol
 from typing import TypedDict
 
@@ -30,6 +29,7 @@ from agent.common.tool_validation import format_no_sources_message
 from agent.core.conversation import CONFINED_DEEP_RESEARCH_NOTE
 from agent.core.conversation import DEEP_RESEARCH_UNAVAILABLE_NOTE
 from agent.core.deep.context import ChatTurnContext
+from agent.core.deep.resume import NOT_ANSWERED
 from agent.core.models import ConversationState
 from agent.turn.commission import CommissionedRun
 from agent.turn.commission import CommissionRefused
@@ -55,14 +55,15 @@ DECLINED_NOTE = (
 )
 
 PLAN_UNANSWERED_NOTE = (
-    "The person did not answer the research plan, so no run was started. Answer directly from what you can "
-    "look up, and say that a deep research run can be started if they want one."
-)
-
-PLAN_SUPERSEDED_NOTE = (
     "The person did not answer the research plan; they wrote the new message that follows instead, so no run "
     "was started. Decide from that message whether the plan still matters."
 )
+
+PLAN_APPROVE = "Recherche starten"
+PLAN_DECLINE = "Ohne Recherche antworten"
+
+_APPROVALS = frozenset({PLAN_APPROVE.casefold(), "approve", "ja", "yes", "ok", "start"})
+_DECLINES = frozenset({PLAN_DECLINE.casefold(), "reject", "cancel", "nein", "no", "abbrechen", "stop"})
 
 HEADLESS_NOTE = (
     "Nobody is watching this turn live, so nobody can approve a research plan; no run was started. Answer "
@@ -78,19 +79,18 @@ REPORT_DELIVERED_NOTE = "The deep research report was delivered to the person as
 
 MAX_REASON_CHARS = 300
 
-PlanDecision = Literal["approve", "edit", "reject", "unanswered", "superseded"]
-
 
 class PlanRequest(TypedDict):
     kind: Literal["plan"]
+    question: str
+    options: list[str]
     brief: str
     plan: list[str]
 
 
-class PlanReply(TypedDict):
-    decision: PlanDecision
-    brief: NotRequired[str]
-    message: NotRequired[str]
+def plan_text(brief: str, plan: list[str]) -> str:
+    steps = [f"- {step}" for step in plan if str(step).strip()]
+    return "\n".join([brief, *([""] if steps else []), *steps])
 
 
 class Commission(Protocol):
@@ -159,18 +159,18 @@ async def _inline(
 
 
 def _approved_brief(runtime: ToolRuntime, brief: str, plan: list[str]) -> str | Command:
-    reply: PlanReply = interrupt(PlanRequest(kind=PLAN, brief=brief, plan=plan))
-    decision = reply.get("decision")
-    if decision == "approve":
+    request = PlanRequest(
+        kind=PLAN, question=plan_text(brief, plan), options=[PLAN_APPROVE, PLAN_DECLINE], brief=brief, plan=plan
+    )
+    reply = str(interrupt(request) or "").strip()
+    if reply == NOT_ANSWERED:
+        return _reply(runtime, PLAN_UNANSWERED_NOTE)
+    if reply.casefold() in _APPROVALS:
         return brief
-    if decision == "edit":
-        return str(reply.get("brief") or "").strip() or brief
-    if decision == "reject":
+    if reply.casefold() in _DECLINES:
         logger.info("Research plan declined; the conversation stays without deep research")
         return _reply(runtime, DECLINED_NOTE, deep_research_declined=True)
-    if decision == "superseded":
-        return _reply(runtime, PLAN_SUPERSEDED_NOTE, then=(HumanMessage(content=str(reply.get("message") or "")),))
-    return _reply(runtime, PLAN_UNANSWERED_NOTE)
+    return reply or brief
 
 
 async def _commission(
