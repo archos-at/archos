@@ -178,6 +178,7 @@ and status words with `common/answer_dialect.py` and `status-marks.ts`.
 
 | Line | Why the model cannot know it |
 |---|---|
+| Each element its own row, by its name, never as identifiers | A blind judge of six project-work answer pairs (2026-12-01) marked down answers that packed several walls into one cell or ended on six raw GlobalIds (`pw07`, `pw13`) |
 | Markdown with KaTeX and Mermaid | What our renderer supports |
 | Show a location, a comparison, a quantity or a sequence; five lines on which visual | What the app can show: the viewer, marks on a drawing, schematic and model cards, blocks, diagrams |
 | A short answer stays a sentence; structure is not length | The counterweight to the line above |
