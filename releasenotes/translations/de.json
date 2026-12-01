@@ -1204,6 +1204,10 @@
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
   },
   {
+    "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
+    "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
+  },
+  {
     "en": "ARCHOS suggests a folder and a Dokumentart for each attachment of a waiting mail, from the file names, the masked subject and the sender's domain only. Several complete mails can then be filed as suggested with one press.",
     "de": "ARCHOS schlägt für jeden Anhang einer wartenden Mail anhand des Dateinamens, des maskierten Betreffs und ausschließlich der Domain des Absenders einen Ordner und eine Dokumentart vor. Mehrere vollständige Mails lassen sich anschließend mit einem Klick wie vorgeschlagen ablegen."
   },
