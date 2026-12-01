@@ -485,7 +485,7 @@ switching it off keeps nothing from the turns before.
 The ordinary answer to a chat question, researched and cited within the turn.
 
 **Deep research** (Tiefenrecherche):
-Retired (ADR-0201). It was a commissioned research run that worked through many
+Retired (ADR-0202). It was a commissioned research run that worked through many
 documents in the background and delivered a report with findings. Its reports
 stay readable in the chats they were asked in, and a report filed into a project
 is an ordinary document. Long work will be the normal chat agent with a larger
