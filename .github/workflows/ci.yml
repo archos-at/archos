@@ -963,12 +963,16 @@ jobs:
           LATEST: ${{ github.ref == 'refs/heads/develop' }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os, subprocess, sys
           registry, sha = os.environ["REGISTRY"], os.environ["GITHUB_SHA"]
           def digest(ref):
               out = subprocess.run(["docker", "buildx", "imagetools", "inspect", ref, "--format", "{{json .Manifest.Digest}}"],
                                    capture_output=True, text=True)
-              return json.loads(out.stdout) if out.returncode == 0 else None
+              if out.returncode == 0:
+                  return json.loads(out.stdout)
+              if "not found" in out.stderr.lower():
+                  return None
+              sys.exit(f"::error::could not read {ref}: {out.stderr.strip()}")
           for image in json.loads(os.environ["IMAGES"]):
               repo = f"{registry}/{image['repository']}"
               source, tagged = f"{repo}:inputs-{image['hash']}", digest(f"{repo}:sha-{sha}")

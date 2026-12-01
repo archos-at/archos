@@ -206,7 +206,7 @@ guard() {
 same_image_or_new() {
   local service="$1" deployed="$2" new="$3" repository old_digest new_digest
   if [ -z "$deployed" ] || [ -z "$new" ] || [ -n "$rollback" ] || [ "$deployed" = "$new" ] \
-    || [ "${deployed%:*}" != "${new%:*}" ]; then
+    || [ "${deployed%:*}" != "${new%:*}" ] || [ -z "$(commit_of "$deployed")" ]; then
     printf '%s' "$new"
     return 0
   fi

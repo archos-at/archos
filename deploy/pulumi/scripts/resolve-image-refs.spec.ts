@@ -217,6 +217,18 @@ describe("resolve-image-refs.sh", () => {
     expect(out.stderr).toContain(`web: ${ref("web", "c5")} is the image already deployed (${same}); keeping ${ref("web", "c3")}`);
   });
 
+  it("never keeps a deployed ref whose tag can move, such as latest", () => {
+    const same = `sha256:${"a".repeat(64)}`;
+    const latest = `ghcr.io/archos-at/${repository("web")}:latest`;
+    const out = resolve({
+      RUN_ID: "123",
+      STUB_OUTPUTS: deployed({ backend: ref("backend", "c3"), frontend: ref("frontend", "c3"), web: latest }),
+      STUB_DIGESTS: [`${repository("web")}:latest ${same}`, `${repository("web")}:sha-${C.c5} ${same}`].join("\n"),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).WEB_IMAGE_REF).toBe(ref("web", "c5"));
+  });
+
   it("moves to the new tag when the digest lookup fails, never guessing the bytes are equal", () => {
     const out = resolve({
       RUN_ID: "123",
