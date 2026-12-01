@@ -1,15 +1,14 @@
 {
   "files": {
-    "packages/agent/src/agent/common/norm_registry.py": 660,
-    "packages/agent/src/agent/common/wire_v2.py": 969,
+    "packages/agent/src/agent/common/wire_v2.py": 961,
     "packages/agent/src/agent/tokenomics/report/_report_template_single.py": 760,
     "packages/ris-adapter/src/ris_adapter/register.py": 636
   },
   "functions": {
     "apps/agent-host/src/agent_host/internal_api.py::post_internal_conversation_message": 63,
     "apps/agent-host/src/agent_host/jobs/conversation_output.py::write_job_turn": 69,
-    "apps/agent-host/src/agent_host/jobs/submit.py::_build_run_agent_payload": 71,
-    "apps/agent-host/src/agent_host/jobs/submit.py::submit_agent_job": 114,
+    "apps/agent-host/src/agent_host/jobs/submit.py::_build_run_agent_payload": 69,
+    "apps/agent-host/src/agent_host/jobs/submit.py::submit_agent_job": 112,
     "apps/agent-host/src/agent_host/routes/cleanup_proposal.py::add_cleanup_proposal_routes": 61,
     "apps/agent-host/src/agent_host/routes/consistency_check.py::add_consistency_check_routes": 93,
     "apps/agent-host/src/agent_host/routes/consistency_check.py::add_consistency_check_routes.consistency_check": 80,
@@ -35,14 +34,10 @@
     "evals/oib-retrieval/src/oib_retrieval/qdrant_parity/variants.py::measure": 99,
     "evals/oib-retrieval/src/oib_retrieval/runner.py::main": 140,
     "evals/oib-retrieval/src/oib_retrieval/runner.py::run_arm": 64,
-    "packages/agent/src/agent/agents/deep_researcher/tools/research.py::build_research_batch_tool": 70,
     "packages/agent/src/agent/cards/register.py::emit_card": 85,
     "packages/agent/src/agent/common/citation_events.py::build_turn_events": 96,
-    "packages/agent/src/agent/core/answer_pipeline.py::finalize_answer": 65,
-    "packages/agent/src/agent/core/conversation_register.py::_turn_runner": 67,
-    "packages/agent/src/agent/core/conversation_register.py::_turn_runner._run": 62,
-    "packages/agent/src/agent/core/decisions.py::questions_for": 66,
-    "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 122,
+    "packages/agent/src/agent/core/conversation_register.py::_turn_runner": 61,
+    "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 110,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,
     "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 93,
     "packages/agent/src/agent/tokenomics/nat_adapter.py::_parse_request": 121,
@@ -84,11 +79,9 @@
     "packages/knowledge-layer/src/knowledge_layer/browse/rows.py::select_files": 66,
     "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 73,
     "packages/knowledge-layer/src/knowledge_layer/ingest/clause_chunking.py::clause_documents": 72,
-    "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 224,
-    "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage._open_range": 65,
+    "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 223,
     "packages/knowledge-layer/src/knowledge_layer/register.py::knowledge_retrieval": 65,
     "packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py::resolve_cross_encoder": 63,
-    "packages/knowledge-layer/src/knowledge_layer/search/fusion.py::merge_results": 76,
     "packages/knowledge-layer/src/knowledge_layer/vector_store/rebuild.py::copy_collection": 66,
     "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document": 72,
     "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document._ris_fetch_document": 61,
@@ -96,9 +89,6 @@
     "packages/ris-adapter/src/ris_adapter/register.py::ris_search._ris_search": 146,
     "packages/tavily-web-search/src/tavily_web_search/register.py::tavily_web_search": 137,
     "packages/tavily-web-search/src/tavily_web_search/register.py::tavily_web_search._search": 73,
-    "scripts/decision_eval.py::_evaluate": 61,
-    "scripts/decision_eval_office.py::evaluate_fit": 74,
-    "scripts/decision_eval_office.py::evaluate_hits": 62,
-    "scripts/decision_eval_office.py::evaluate_precedent": 62
+    "scripts/decision_eval_office.py::evaluate_hits": 62
   }
 }

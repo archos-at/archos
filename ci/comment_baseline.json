@@ -83,7 +83,7 @@
   "apps/workspace/scripts/provision-workos-authz-reconcile.spec.mjs": 5,
   "apps/workspace/scripts/record-vitest-durations.mjs": 6,
   "apps/workspace/scripts/sourcemaps-wiring.spec.mjs": 14,
-  "apps/workspace/scripts/sync-platform-skills.mjs": 18,
+  "apps/workspace/scripts/sync-platform-skills.mjs": 17,
   "apps/workspace/server.js": 50,
   "apps/workspace/ui/features/projects/hooks/use-project-intake-draft.ts": 4,
   "apps/workspace/workers/app-database.js": 9,

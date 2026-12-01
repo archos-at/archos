@@ -33,7 +33,7 @@ export const AGENT_GROUPS: AgentGroupDefinition[] = [
     id: 'deep_research_router',
     label: 'Law look-up planner',
     description: 'Plans the queries of the law look-up and the legal-database search. Small, high-frequency structured outputs.',
-    configLlmRefs: ['ris_planner_llm'],
+    configLlmRefs: ['law_planner_llm'],
     requirements: { requiredParameters: [], minContextLength: 16384 },
   },
   {
