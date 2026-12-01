@@ -126,8 +126,7 @@ Zustand store with `devtools` middleware, named `LayoutStore`.
 | `theme` | `ThemeMode` | `'system'` | UI theme |
 | `availableDataSources` | `DataSourceFromAPI[] \| null` | `null` | Data sources fetched from API (`null` = not loaded) |
 | `knowledgeLayerAvailable` | `boolean` | `false` | Whether file upload (knowledge layer) is available |
-| `dataSourcesLoading` | `boolean` | `false` | Loading state for data sources fetch |
-| `dataSourcesError` | `string \| null` | `null` | Error message from data sources fetch |
+| `sourceCatalog` | `SourceCatalog` | `{ phase: 'unknown' }` | Where the data-source fetch stands: `unknown` → `loading` → `ready` or `failed` (with `error`). Nothing that says "no sources" speaks before `ready` |
 
 ### Actions
 

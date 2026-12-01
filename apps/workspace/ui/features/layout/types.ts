@@ -7,6 +7,12 @@ export type DataSourcesPanelTab = 'connections' | 'files'
 
 export type SourcePresetId = 'law' | 'project' | 'office'
 
+export type SourceCatalog =
+  | { phase: 'unknown' }
+  | { phase: 'loading' }
+  | { phase: 'ready' }
+  | { phase: 'failed'; error: string }
+
 export interface LayoutState {
   isSessionsPanelOpen: boolean
   dataSourcesPanelTab: DataSourcesPanelTab
@@ -15,8 +21,7 @@ export interface LayoutState {
   availableDataSources: DataSourceFromAPI[] | null
   knowledgeLayerAvailable: boolean
   vlmAvailable: boolean
-  dataSourcesLoading: boolean
-  dataSourcesError: string | null
+  sourceCatalog: SourceCatalog
   showTechnicalReasoning: boolean
   activeSourcePreset: SourcePresetId | null
   dataSourcePanelTab: DataSourcesPanelTab

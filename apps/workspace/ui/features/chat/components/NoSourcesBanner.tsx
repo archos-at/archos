@@ -23,6 +23,7 @@ export const NoSourcesBanner: FC<NoSourcesBannerProps> = ({ isAuthenticated = fa
 
   const enabledDataSourceIds = useLayoutStore((state) => state.enabledDataSourceIds)
   const knowledgeLayerAvailable = useLayoutStore((state) => state.knowledgeLayerAvailable)
+  const catalogReady = useLayoutStore((state) => state.sourceCatalog.phase === 'ready')
   const sessionId = useChatStore((state) => state.currentConversation?.id)
 
   const hasAvailableFiles = useDocumentsStore((state) =>
@@ -32,7 +33,7 @@ export const NoSourcesBanner: FC<NoSourcesBannerProps> = ({ isAuthenticated = fa
   )
 
   const hasAnySources = enabledDataSourceIds.length > 0 || knowledgeLayerAvailable
-  const shouldShow = !hasAnySources && !hasAvailableFiles
+  const shouldShow = catalogReady && !hasAnySources && !hasAvailableFiles
 
   const prevShouldShowRef = useRef(shouldShow)
 
