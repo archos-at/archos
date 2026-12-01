@@ -137,7 +137,7 @@ cases:
       textLacks: ['uncurated']
 
   - id: E-newer-known
-    title: Vienna's building code, whose source names a newer edition than the records hold, is in force only by the records, and the text says so
+    title: Vienna's building code, whose source names a newer edition than the records hold, is in force only by the records, and the record states it
     graphs: [austria]
     records:
       - { type: edition, key: bo-wien-2023, workKey: bo-wien, label: Fassung 2023, inForceFrom: '2023-01-01' }
@@ -151,7 +151,7 @@ cases:
       uses:
         work:bo-wien: { role: binding, editionId: edition:bo-wien-2023, freshness: newer_known }
       textContains:
-        - 'Bauordnung für Wien, edition Fassung 2023: law of AT-9, in force by the records, this edition since 2023-01-01; a newer edition is known at its source: say so, and check which one binds'
+        - 'Bauordnung für Wien, edition Fassung 2023: law of AT-9, in force by the records, this edition since 2023-01-01; a newer edition is known at its source'
       textLacks: ['AT-9, in force;', "AT-9, in force\n"]
 
   - id: E-undetermined

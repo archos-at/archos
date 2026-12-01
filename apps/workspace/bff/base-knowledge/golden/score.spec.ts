@@ -99,6 +99,13 @@ describe('scoreGoldenCase', () => {
     expect(scoreGoldenCase(base, answer).passed).toBe(true)
   })
 
+  it('counts a citation only from a building-law passage, never from a web page or a document that names the law', () => {
+    for (const kind of ['web', 'project', 'office'] as const) {
+      const answer = { ...good, sources: [{ name: 'FC, edition 2023', kind, clause: 'clause 5.1' }] }
+      expect(failed(base, answer), kind).toContain('citation:Fire Code')
+    }
+  })
+
   it('fails high confidence whose reason names an open point, and not the same reason at medium', () => {
     const reason = 'The value is read; the use class is open.'
     expect(failed(base, { ...good, confidence: { level: 'high', reason } })).toEqual(['must_not:confident-with-gap'])
