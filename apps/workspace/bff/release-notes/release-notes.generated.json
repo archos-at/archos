@@ -89,6 +89,14 @@
         },
         {
           "section": "improvements",
+          "area": "building-law",
+          "text": {
+            "en": "When {productName} says which edition of an OIB-Richtlinie binds your project and since when, it now looks up the Land's ordinance that makes it binding in one step and cites that ordinance, instead of guessing where to look. Where the platform has not yet checked a binding against its source, the answer still tells you so.",
+            "de": "Wenn {productName} angibt, welche Ausgabe einer OIB-Richtlinie für Ihr Projekt verbindlich ist und seit wann, ermittelt es nun in einem Schritt die Verordnung des Landes, die sie verbindlich macht, und zitiert diese, statt zu raten, wo nachzusehen ist. Wenn die Plattform die Verbindlichkeit noch nicht anhand der Quelle geprüft hat, weist die Antwort weiterhin darauf hin."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "answers",
           "text": {
             "en": "Chat answers are written more plainly, with the result first, then what it rests on, then what is still open. Answers about the building model, calculations, drafts and proposed changes now follow the same rules for evidence as answers about building law.",
@@ -237,6 +245,14 @@
           "text": {
             "en": "A file you have open in the chat is now a hint, not a limit: {productName} reads it first, and your question still reaches the project's other documents, the office library, the building law and the web. Before, an open file kept the answer to that one document, so \"compare this with the fire safety concept\" could not work.",
             "de": "Eine im Chat geöffnete Datei ist jetzt ein Hinweis, keine Einschränkung: {productName} liest sie zuerst, und Ihre Frage bezieht weiterhin die übrigen Projektdokumente, die Bürobibliothek, das Baurecht und das Web ein. Bisher beschränkte eine geöffnete Datei die Antwort auf dieses eine Dokument, sodass „Vergleichen Sie das mit dem Brandschutzkonzept“ nicht funktionierte."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "building-law",
+          "text": {
+            "en": "When an answer names the ordinance that makes an OIB guideline binding, such as the Styrian or Salzburg technical ordinance, it now quotes that ordinance's section from the official legal database instead of reporting that nothing was found.",
+            "de": "Wenn eine Antwort die Verordnung nennt, durch die eine OIB-Richtlinie verbindlich wird, etwa die steirische oder Salzburger technische Verordnung, zitiert sie nun deren Paragraphen aus der offiziellen Rechtsdatenbank, statt zu melden, dass nichts gefunden wurde."
           }
         },
         {

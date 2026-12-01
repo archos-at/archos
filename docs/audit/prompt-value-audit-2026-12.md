@@ -284,6 +284,96 @@ This change was not measured: the build container has no model access.
 
 ## A/B measurement, 2026-12-01
 
-The old and the new prompt are measured on dev with the AT golden set and the
-project-work cases of `configs/knowledge-packs/at-project-work-golden-cases.json`.
-The results land here when the runs are done.
+Three prompts ran on dev on release 746 with everything else identical: OLD (the
+prompt before #2130, its paths mapped to `/context/`), NEW (#2130 with #2136) and
+C (NEW cut toward OLD, #2149). Pass counts come from the AT golden runs; answer
+quality from blind judges who read every answer (rubric: answers the question,
+readable, formatting, trustworthy, no leaked machinery; 1 to 5 each).
+
+| Variant | Run | Pass | Median s | Set cost | Rounds |
+|---|---|---:|---:|---:|---:|
+| NEW | `bee4c213` | 26/28 | 18.85 | $0.81 | 130 |
+| NEW | `c9903c29` | 23/28 | 17.4 | $0.81 | 137 |
+| NEW | `91ec4a9c` | 23/28 (b18 unsettled) | 16.7 | $0.72 | 135 |
+| OLD | `789c4e4b` | 24/28 | 13.7 | $0.76 | 135 |
+| OLD | `83299276` | 24/28 | 15.0 | $0.65 | 126 |
+| OLD | `e25ef82f` | 24/28 (b18 unsettled) | 15.3 | $0.62 | 120 |
+| C | `f71c0764` | 27/28 | 19.9 | $0.87 | 167 |
+| C | `98165a39` | 26/28 | 20.3 | $0.80 | 173 |
+
+OLD ran on a build that also had #2144 (`law_lookup` reads a gazette paragraph),
+so part of its speed is the build. C's extra rounds go to the binding-edition
+cases: its line "cite the act that makes an edition binding" sent it to
+`law_lookup` for an ordinance a knowledge search had already returned.
+
+Blind reading, one run per variant (28 law answers and 26 project-work answers
+asked in `3d-testing-detail`):
+
+| Variant | Law: best / worst / mean | Project work: best / worst / mean |
+|---|---|---|
+| OLD | 12 / 4 / 20.8 | 9.5 / 10 / 21.1 |
+| C | 11 / 10 / 20.7 | 11 / 7 / 20.9 |
+| NEW | 5 / 14 / 20.1 | 5.5 / 9 / 20.5 |
+
+What lost points under every prompt: machinery in the reply (notes about the
+platform's records, IFC class and property names, a closing `Bezug:` line of
+GlobalIds, file paths), unasked caveats (rounding differences, elements without a
+storey, a start date nobody asked for), and replies to a draft or task that show
+none of the result. No answer of any prompt used a rich block, though each spent
+500 to 750 tokens describing them under "only when" and count limits.
+
+### The prompt that followed (D)
+
+D keeps NEW's sections and methods, OLD's brevity, and removes every limit on
+visuals. It was written in review rounds: two reviewers graded each draft against
+the owner's principles, the lessons the Claude 5 and GPT-6 prompting guides share,
+the writing guides and the evidence above; two models of different strength wrote
+the final replies to nine scenarios built from the failures; a grader scored them.
+
+| Line | Why |
+|---|---|
+| Building law is part of the work, whether a request names it or not; a requirement a task touches is checked as part of the task and reported when it is not met or is close | "Answer without a legal frame" read as "law only when asked". In the door-list scenario both models then checked the barrier-free width unasked and flagged the one door that fails |
+| The architect relies on the work | "Copies your values" framed the agent as a lookup; reliance is why evidence matters |
+| An open point is something the answer needs and does not have; a complete answer ends without one | The weaker model ended most replies with a "who must check this" paragraph |
+| Reach for blocks first, with a map from content shape to block | Freedom alone produced no block; the map produced `:::cases` and `:::check` in every scenario that has the shape |
+| The person never saw your tools: class and property names, identifiers, paths, context-file names and remarks about how the platform keeps its records stay in the tool calls | The top point-loser; naming the platform's data in the prompt ("record") had seeded the leaked words |
+| Report what you found; how you looked stays in the tool calls | Narrated searches and cards |
+| Values within rounding or tolerance are one figure | The rounding note survived every earlier wording |
+| A threshold the person sets in the question needs no source | The weaker model added "no legal basis for 0,90 m" to a model question |
+| Cite the binding act only if one lookup returns it | C's 2-3x rounds on binding-edition cases |
+
+### D on dev
+
+| Variant | Run | Pass | Median s | Set cost | Rounds |
+|---|---|---:|---:|---:|---:|
+| D | `f2175eb6` | 23/28 | 15.3 | $0.80 | 140 |
+| D | `5cd76387` | 23/28 | 14.4 | $0.67 | 132 |
+
+The trace's `prompt_version` is `0511bce`, D's file. Blind reading of one run per
+variant, D against OLD and C under shuffled labels (`b20` was the platform's error
+text and `b12` has no trace, both counted against D):
+
+| Variant | Law: best / worst / mean | Project work: best / worst / mean |
+|---|---|---|
+| D | 16.5 / 7 / 21.2 | 12.5 / 3 / 22.3 |
+| OLD | 5 / 9 / 21.0 | 4.5 / 15 / 21.0 |
+| C | 6.5 / 12 / 20.8 | 9 / 8 / 21.2 |
+
+Law answers that talk about the platform's records ("Plattform", "Datensatz",
+"Rechtsstand im ...") fell from 12 to 14 of 28 under OLD, NEW and C to 2 under D,
+and D's answers are the shortest (median 662 characters). D's failed checks are
+`a3` and the citation of the Land ordinance that makes an edition binding (`b02`,
+`b08`, `b13`, `b14`, `b20`): it rests on the legal basis instead of looking the
+ordinance up, which is what kept it as fast as OLD. The route address of #2147
+gives that citation in one lookup. The chat model on dev used one rich block in
+54 answers, where the simulated replies of two other models used one in every
+scenario with that shape: the shape-to-block map moves some models and barely
+this one. In three project-work cases D gave the sum of the room values where the
+case expects the model's declared total, after "values within rounding are one
+figure"; the line should say which figure.
+
+Tried and dropped: a "what you work with" paragraph defining project facts, legal
+basis, draft, proposal, task, card and skill (v7). Both models repeated the
+definitions to the person ("Er wird erst ein Projektdokument, wenn Sie ihn
+ablegen") and the rounding note came back; the grader preferred the version
+without it on both models (4.44 to 4.22, 3.78 to 3.33).

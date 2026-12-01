@@ -132,12 +132,13 @@ describe('the image build wiring', () => {
   })
 
   it('fails the build when a map or its chunk cannot be copied aside', () => {
-    expect(buildStep).toContain('cp "$map" "/sourcemaps/$map" || exit 1')
-    expect(buildStep).toContain('cp "${map%.map}" "/sourcemaps/${map%.map}" || exit 1')
+    expect(buildStep).toMatch(/done \| xargs -d '\\n' cp --parents -t \/sourcemaps\)/)
+    expect(buildStep).toContain('echo "$map"; if [ -f "${map%.map}" ]; then echo "${map%.map}"; fi;')
+    expect(buildStep).toMatch(/cp --parents -t \/sourcemaps\)\s*&&/)
   })
 
   it('copies maps and their chunks aside before it deletes them from the served trees', () => {
-    const copied = buildStep.indexOf('/sourcemaps/$map')
+    const copied = buildStep.indexOf('cp --parents -t /sourcemaps')
     expect(copied).toBeGreaterThan(buildStep.indexOf('sourcemap inject --directory .next/server'))
     expect(copied).toBeLessThan(buildStep.indexOf("-name '*.map' -type f -delete"))
   })
