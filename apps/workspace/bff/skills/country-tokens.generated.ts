@@ -1,15 +1,15 @@
 // AUTO-GENERATED from ci/country_tokens.json — do not edit; run `task generate`
 
-export const COUNTRY_HOSTS: readonly { source: string; country: string; kind: string }[] = [
-  {"source":"gv\\.at","country":"AT","kind":"host"},
-  {"source":"oib\\.or\\.at","country":"AT","kind":"host"},
-  {"source":"austrian-standards\\.at","country":"AT","kind":"host"},
+export const COUNTRY_HOSTS: readonly { pattern: RegExp; country: string; kind: string }[] = [
+  { pattern: /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}_-]+\.)*gv\.at(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_])/giu, country: "AT", kind: "host" },
+  { pattern: /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}_-]+\.)*oib\.or\.at(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_])/giu, country: "AT", kind: "host" },
+  { pattern: /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}_-]+\.)*austrian-standards\.at(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_])/giu, country: "AT", kind: "host" },
 ]
 
-export const COUNTRY_PATTERNS: readonly { source: string; flags: string; country: string; kind: string }[] = [
-  {"source":"oib-(?:rl|richtlinie)[_-]\\d[\\w.-]*","flags":"i","country":"AT","kind":"corpus_file_name"},
-  {"source":"\\bAT-[1-9]\\b","flags":"","country":"AT","kind":"territory"},
-  {"source":"(['\"`])(?:AT|at)\\1","flags":"","country":"AT","kind":"territory"},
+export const COUNTRY_PATTERNS: readonly { pattern: RegExp; country: string; kind: string }[] = [
+  { pattern: /oib-(?:rl|richtlinie)[_-]\d[\w.-]*/ig, country: "AT", kind: "corpus_file_name" },
+  { pattern: /\bAT-[1-9]\b/g, country: "AT", kind: "territory" },
+  { pattern: /(['"`])(?:AT|at)\1/g, country: "AT", kind: "territory" },
 ]
 
 export const COUNTRY_WORDS: readonly { word: string; country: string; kind: string }[] = [

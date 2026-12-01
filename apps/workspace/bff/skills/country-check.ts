@@ -6,21 +6,6 @@ const LETTER_CLASS = '[\\p{L}\\p{Nl}\\p{No}]'
 const LETTER = new RegExp(LETTER_CLASS, 'u')
 const RUN = new RegExp(`${LETTER_CLASS}+`, 'gu')
 const WORD = /[A-ZÄÖÜ]+(?![a-zäöüß])|[A-ZÄÖÜ]?[a-zäöüß]+/g
-const WORD_CHAR = '[\\p{L}\\p{N}_-]'
-
-type Matcher = { pattern: RegExp; country: string; kind: string }
-
-const HOSTS: readonly Matcher[] = COUNTRY_HOSTS.map(({ source, country, kind }) => ({
-  country,
-  kind,
-  pattern: new RegExp(`(?<!${WORD_CHAR})(?:${WORD_CHAR}+\\.)*${source}(?!${WORD_CHAR}|\\.[\\p{L}\\p{N}_])`, 'giu'),
-}))
-
-const PATTERNS: readonly Matcher[] = COUNTRY_PATTERNS.map(({ source, flags, country, kind }) => ({
-  pattern: new RegExp(source, `${flags}g`),
-  country,
-  kind,
-}))
 
 const WORDS = new Map<string, { country: string; kind: string }>()
 const PREFIXES: { prefix: string; country: string; kind: string }[] = []
@@ -58,7 +43,7 @@ function runs(text: string): string[] {
 export function countryHits(source: string): CountryHit[] {
   const found: CountryHit[] = []
   let text = source
-  const matchers = [...HOSTS, ...PATTERNS]
+  const matchers = [...COUNTRY_HOSTS, ...COUNTRY_PATTERNS]
   for (const { pattern, country, kind } of matchers) {
     const matches = [...text.matchAll(pattern)].map((match) => match[0])
     if (matches.length === 0) continue
