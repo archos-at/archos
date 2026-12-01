@@ -25,8 +25,8 @@ def our_middleware(build: BuildContext) -> list[Any]:
     return [
         *turn.middleware(build),
         *prompt.middleware(build),
-        *steering.middleware(build),
         *rounds.middleware(build),
+        *steering.middleware(build),
         *handoff.middleware(build),
         *guards.middleware(build),
         *grounding.middleware(build),

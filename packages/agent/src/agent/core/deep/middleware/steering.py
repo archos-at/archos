@@ -1,24 +1,17 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable
-from collections.abc import Callable
 from collections.abc import Sequence
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware import hook_config
 from langchain_core.messages import AIMessage
-from langchain_core.messages import ToolMessage
-from langgraph.types import Command
 
-from agent.common.steering import HELD_FOR_STEER
 from agent.common.steering import AppliedSteer
 from agent.common.steering import SteerTransport
 from agent.common.steering import ThreadAppendTransport
 from agent.common.steering import current_steer_inbox
-from agent.common.steering import is_write_call
-from agent.common.turn_notices import emit_steered_writes
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.stack import BuildContext
 from agent.core.turn_steering import _announce_steer
@@ -81,20 +74,6 @@ class SteeringMiddleware(AgentMiddleware):
             return None
         logger.info("Steering: a note arrived during the final call; the answer is written again")
         return {"messages": delivered, "jump_to": "model"}
-
-    async def awrap_tool_call(
-        self, request: Any, handler: Callable[[Any], Awaitable[ToolMessage | Command]]
-    ) -> ToolMessage | Command:
-        call = request.tool_call
-        inbox = current_steer_inbox()
-        if inbox is None or not is_write_call(call) or not inbox.has_pending():
-            return await handler(request)
-        chosen, round_index = _round_of(request.state.get("messages", []), call.get("id"))
-        if inbox.first_hold_in(chosen.id if chosen is not None and chosen.id else str(call.get("id"))):
-            writes = sum(1 for each in chosen.tool_calls if is_write_call(each)) if chosen is not None else 1
-            emit_steered_writes(round_index=round_index, withheld=writes)
-            logger.info("Steering: %d write call(s) held back for a note that arrived after them", writes)
-        return ToolMessage(content=HELD_FOR_STEER, tool_call_id=call["id"], name=call["name"])
 
 
 def middleware(build: BuildContext) -> list[Any]:

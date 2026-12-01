@@ -8,18 +8,13 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from agent.common import LLMProvider
-
 
 @dataclass(frozen=True)
 class DeepTurn:
     conversation_id: str | None
-    provider: LLMProvider
     drafts: Any = None
     skills: Any = None
     memory_files: Mapping[str, str] = field(default_factory=dict)
-    disabled_sources: frozenset[str] = frozenset()
-    out_of_scope: Mapping[str, str] = field(default_factory=dict)
     static_prompt: str = ""
 
 

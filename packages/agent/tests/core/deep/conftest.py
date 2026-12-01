@@ -22,13 +22,16 @@ def _offline_turn(monkeypatch):
     async def static_prompt(_messages=()):
         return "static prompt"
 
-    monkeypatch.setattr(harness_mod, "stamp_static_prompt_for_turn", static_prompt)
-    monkeypatch.setattr("agent.core.agent.stamp_static_prompt_for_turn", static_prompt)
-
     async def no_drafts():
         return None
 
+    monkeypatch.setattr(harness_mod, "stamp_static_prompt_for_turn", static_prompt)
+    monkeypatch.setattr("agent.core.agent.stamp_static_prompt_for_turn", static_prompt)
     monkeypatch.setattr(harness_mod, "turn_drafts", no_drafts)
+
+
+@pytest.fixture
+def legacy_pipeline_bypassed():
     with (
         patch.object(SourceRegistry, "all_sources", return_value=[SourceEntry(url="https://example.com")]),
         patch("agent.core.answer_pipeline.verify_citations") as verify,
@@ -47,7 +50,7 @@ def fake_deep_research() -> FakeDeepResearch:
 
 
 @pytest.fixture
-def make_both(fake_deep_research) -> Callable[[list[AIMessage]], tuple[Harness, Harness]]:
+def make_both(fake_deep_research, legacy_pipeline_bypassed) -> Callable[[list[AIMessage]], tuple[Harness, Harness]]:
     def make(script: list[AIMessage]) -> tuple[Harness, Harness]:
         legacy = legacy_harness(ScriptedChatModel(script=list(script)), fake_deep_research)
         return legacy, deep_harness(ScriptedChatModel(script=list(script)))
@@ -56,7 +59,7 @@ def make_both(fake_deep_research) -> Callable[[list[AIMessage]], tuple[Harness, 
 
 
 @pytest.fixture(params=["legacy", "deep"])
-def harness(request, fake_deep_research) -> Callable[[list[AIMessage]], Harness]:
+def harness(request, fake_deep_research, legacy_pipeline_bypassed) -> Callable[[list[AIMessage]], Harness]:
     def make(script: list[AIMessage]) -> Harness:
         model = ScriptedChatModel(script=list(script))
         if request.param == "legacy":

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from types import SimpleNamespace
 
 from agent_testing.deep_chat import ScriptedChatModel
 from langchain_core.messages import AIMessage
@@ -16,14 +17,15 @@ from agent.common import LLMProvider
 from agent.common.licensed_text import expand_messages
 from agent.common.licensed_text import licensed_expansion_off
 from agent.core.deep.backend import ChatBackend
-from agent.core.deep.runtime import DeepTurn
-from agent.core.deep.runtime import bound_deep_turn
+from agent.core.deep.context import ChatTurnContext
+from agent.core.deep.middleware.turn import TURN_LLM_PROVIDER
 from agent.core.deep.summarization import CACHE_TTL_SECONDS
 from agent.core.deep.summarization import CALLED_AT_KEY
 from agent.core.deep.summarization import LEDGER_HEADING
 from agent.core.deep.summarization import ChatSummarization
 from agent.core.deep.summarization import snapped_to_turn
 from agent.core.deep.summarization import turn_summarizer
+from agent.core.models import ConversationState
 
 
 def _answer(text: str, *, prompt_tokens: int, called_at: float | None = None) -> AIMessage:
@@ -114,8 +116,14 @@ async def test_the_summarizer_runs_on_the_turn_model_with_licensed_expansion_off
         return real()
 
     monkeypatch.setattr(summarization_mod, "licensed_expansion_off", watched)
-    with bound_deep_turn(DeepTurn(conversation_id="c", provider=provider)):
-        summary = await turn_summarizer(boot)([HumanMessage(content="⟦licensed:abc⟧ Frage")])
+    context = ChatTurnContext(
+        conversation_id="c",
+        thread_id="c:deep",
+        turn=ConversationState(messages=[]),
+        extras={TURN_LLM_PROVIDER: provider},
+    )
+    monkeypatch.setattr(summarization_mod, "get_runtime", lambda: SimpleNamespace(context=context))
+    summary = await turn_summarizer(boot)([HumanMessage(content="⟦licensed:abc⟧ Frage")])
 
     assert summary == "Zusammenfassung."
     assert boot.requests == [] and len(turn_model.requests) == 1

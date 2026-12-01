@@ -3,39 +3,42 @@ from __future__ import annotations
 import contextlib
 import logging
 from collections.abc import AsyncIterator
+from collections.abc import Callable
 from collections.abc import Iterator
+from collections.abc import Mapping
 from typing import Any
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
-from langgraph.types import Command
-from langgraph.types import Interrupt
 
 from agent import project_context
 from agent.auth.errors import AuthError
 from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
+from agent.citations.session import get_session_registry
 from agent.citations.session import reset_session_registry
 from agent.common import LLMProvider
 from agent.common import LLMRole
-from agent.common import unavailable_source_ids
 from agent.common.action_rows import ToolStepCallback
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
 from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE
 from agent.common.grounding_block import end_grounding_capture
-from agent.common.law_gate import law_sources_withheld
 from agent.common.licensed_recall import open_grounding_capture
+from agent.common.message_utils import turn_question
 from agent.common.openrouter import is_data_policy_refusal
 from agent.common.profiler import profiled_span
 from agent.common.prompt_caching import begin_stable_prefix
 from agent.common.prompt_caching import end_stable_prefix
 from agent.common.reasoning_settings import effort_of
+from agent.common.retrieval_ledger import build_retrieval_ledger
 from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
+from agent.common.turn_status import get_lane_captures
 from agent.common.wire_v2 import EventBody
+from agent.core.live_answer import LiveAnswer
 from agent.core.models import ConversationState
 from agent.core.prompt import stamp_static_prompt_for_turn
 from agent.core.source_capture import _bind_registry
@@ -47,24 +50,40 @@ from agent.skills.events import emit_skills_offered
 from agent.tools.bim.measurement_sources import begin_measurement_capture
 from agent.tools.bim.measurement_sources import end_measurement_capture
 from agent.tools.documents.tools import turn_drafts
+from agent.turn.answer_stream import MessagesAnswerRelay
 
 from .build import DeepChat
 from .context import ChatTurnContext
+from .interrupts import AskPerson
+from .interrupts import astream_answering
+from .middleware.guards import DISABLED_SOURCES
+from .middleware.guards import OUT_OF_SCOPE
+from .middleware.guards import turn_disabled_sources
+from .middleware.steering import ASKER_NAME
+from .middleware.turn import TURN_LLM_PROVIDER
+from .middleware.turn import turn_llm_provider
 from .runtime import DeepTurn
 from .runtime import bound_deep_turn
-from .seams import AnswerSinkFactory
-from .seams import InterruptBridge
-from .seams import MemoryFilesRenderer
-from .seams import UnansweredInterrupts
-from .seams import no_memory_files
-from .seams import silent_answer
 
 logger = logging.getLogger(__name__)
 
 DEEP_THREAD_SUFFIX = ":deep"
 ANSWER_RESULT_KEY = "answer_result"
-HANDOFF_KEYS = ("run_id", "run_message_id", "routing_decision", "escalation_reason", "deep_research_declined")
-STREAM_MODES = ["custom", "messages", "updates"]
+HANDOFF_KEYS = (
+    "run_id",
+    "run_message_id",
+    "routing_decision",
+    "escalation_reason",
+    "deep_research_declined",
+    "job_admission_rejected",
+    "retry_after_seconds",
+    "citations_removed",
+    "research_truncated",
+)
+STREAM_MODES = ["custom", "messages"]
+RECURSION_LIMIT = 9_999
+
+MemoryFiles = Callable[[ChatTurnContext], Mapping[str, str]]
 
 
 def deep_thread_id(thread_id: str) -> str:
@@ -75,11 +94,6 @@ def thread_config(thread_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": deep_thread_id(thread_id)}}
 
 
-def _question(state: ConversationState) -> HumanMessage:
-    asked = next((m for m in reversed(state.messages) if isinstance(m, HumanMessage)), None)
-    return asked if asked is not None else HumanMessage(content="")
-
-
 def _failure_text(error: Exception) -> str:
     if isinstance(error, AuthError):
         return str(error)
@@ -88,8 +102,18 @@ def _failure_text(error: Exception) -> str:
     return GENERIC_ERROR_MESSAGE
 
 
+def _live(handed: frozenset[int]) -> LiveAnswer | None:
+    registry = get_session_registry()
+    return LiveAnswer(registry, handed=handed) if registry is not None else None
+
+
 def assembled_state(
-    state: ConversationState, values: dict[str, Any], *, provider: LLMProvider, skills: Any = None
+    state: ConversationState,
+    values: Mapping[str, Any],
+    *,
+    provider: LLMProvider,
+    skills: Any = None,
+    lane_hits: Any = (),
 ) -> ConversationState:
     messages: list[BaseMessage] = list(values.get("messages") or [])
     lifted = {
@@ -100,6 +124,7 @@ def assembled_state(
     handoff = {name: values[name] for name in HANDOFF_KEYS if values.get(name) is not None}
     update: dict[str, Any] = {
         "routing_decision": "shallow",
+        "retrieval_ledger": build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None,
         **lifted,
         **handoff,
         "reasoning_effort": effort_of(provider.get(LLMRole.RESEARCHER)),
@@ -114,17 +139,11 @@ def assembled_state(
 
 class DeepChatHarness:
     def __init__(
-        self,
-        chat: DeepChat,
-        *,
-        answer_sink: AnswerSinkFactory = silent_answer,
-        interrupts: InterruptBridge | None = None,
-        memory_files: MemoryFilesRenderer = no_memory_files,
+        self, chat: DeepChat, *, ask: AskPerson | None = None, memory_files: MemoryFiles | None = None
     ) -> None:
         self.chat = chat
         self.graph = chat.graph
-        self.answer_sink = answer_sink
-        self.interrupts = interrupts or UnansweredInterrupts()
+        self.ask = ask
         self.memory_files = memory_files
 
     async def history(self, thread_id: str) -> list[BaseMessage]:
@@ -134,8 +153,18 @@ class DeepChatHarness:
     async def has_thread(self, thread_id: str) -> bool:
         return bool(await self.history(thread_id))
 
+    async def _context(self, state: ConversationState, conversation_id: str, thread: str) -> ChatTurnContext:
+        extras: dict[str, Any] = {
+            TURN_LLM_PROVIDER: await turn_llm_provider(self.chat.provider),
+            DISABLED_SOURCES: turn_disabled_sources(state),
+            OUT_OF_SCOPE: scope_refusals(list(self.chat.tools)),
+        }
+        asker = (state.user_info or {}).get("name")
+        if asker:
+            extras[ASKER_NAME] = asker
+        return ChatTurnContext(conversation_id=conversation_id, thread_id=thread, turn=state, extras=extras)
+
     async def _turn(self, state: ConversationState, context: ChatTurnContext) -> DeepTurn:
-        from agent.core.register import _active_provider
         from agent.core.register import _resolve_skill_runtime
 
         config = self.chat.research_config
@@ -145,14 +174,9 @@ class DeepChatHarness:
             record_trace_metadata(skills_offered=len(skills.skills))
         return DeepTurn(
             conversation_id=context.conversation_id or None,
-            provider=await _active_provider(self.chat.provider),
             drafts=await turn_drafts(),
             skills=skills,
-            memory_files=dict(self.memory_files(context)),
-            disabled_sources=frozenset(
-                unavailable_source_ids(state.data_sources) | law_sources_withheld(reads_turn_sources=True)
-            ),
-            out_of_scope=scope_refusals(list(self.chat.tools)),
+            memory_files=dict(self.memory_files(context)) if self.memory_files is not None else {},
             static_prompt=await stamp_static_prompt_for_turn(state.messages),
         )
 
@@ -161,8 +185,9 @@ class DeepChatHarness:
     ) -> AsyncIterator[EventBody | ConversationState]:
         conversation_id = project_context.get_conversation_id_from_context() or thread_id or ""
         thread = deep_thread_id(thread_id or conversation_id)
-        context = ChatTurnContext(conversation_id=conversation_id, thread_id=thread, turn=state)
+        context = await self._context(state, conversation_id, thread)
         turn = await self._turn(state, context)
+        provider: LLMProvider = context.extras[TURN_LLM_PROVIDER]
         with profiled_span("shallow_research"), bound_deep_turn(turn), _turn_captures(turn, conversation_id):
             history = await self.history(thread)
             grounding = await open_grounding_capture(state.licensed_text_allowed, [*history, *state.messages])
@@ -170,7 +195,9 @@ class DeepChatHarness:
                 async for body in self._run(state, context):
                     yield body
                 values = (await self.graph.aget_state({"configurable": {"thread_id": thread}})).values
-                final = assembled_state(state, values, provider=turn.provider, skills=turn.skills)
+                final = assembled_state(
+                    state, values, provider=provider, skills=turn.skills, lane_hits=get_lane_captures()
+                )
             except BudgetExceededError:
                 raise
             except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
@@ -185,27 +212,30 @@ class DeepChatHarness:
         config: RunnableConfig = {
             "configurable": {"thread_id": context.thread_id},
             "callbacks": [ToolStepCallback()],
+            "recursion_limit": RECURSION_LIMIT,
         }
-        sink = self.answer_sink(context)
-        command: Any = {"messages": [_question(state)]}
-        while command is not None:
-            pending: list[Interrupt] = []
-            run = self.graph.astream(command, config=config, context=context, stream_mode=STREAM_MODES, subgraphs=True)
-            async with contextlib.aclosing(run) as chunks:
-                async for namespace, mode, chunk in chunks:
-                    if mode == "custom":
-                        yield chunk
-                    elif mode == "messages" and not namespace:
-                        message, metadata = chunk
-                        for body in sink.chunk(message, metadata):
-                            yield body
-                    elif mode == "updates" and not namespace and "__interrupt__" in chunk:
-                        pending.extend(chunk["__interrupt__"])
-            command = await self.interrupts.resume(pending, context) if pending else None
-            if command is not None and not isinstance(command, Command):
-                raise TypeError(f"An interrupt bridge resumes with a Command, not {type(command).__name__}")
-        for body in sink.finish():
-            yield body
+        question = turn_question(state.messages) or HumanMessage(content="")
+        relay = MessagesAnswerRelay.for_turn(_live)
+        legs = astream_answering(
+            self.graph,
+            {"messages": [question]},
+            config=config,
+            context=context,
+            ask=self.ask,
+            stream_mode=STREAM_MODES,
+            subgraphs=True,
+        )
+        async with contextlib.aclosing(legs) as chunks:
+            async for namespace, mode, chunk in chunks:
+                if mode == "custom":
+                    yield chunk
+                elif mode == "messages" and not namespace and relay is not None:
+                    message, metadata = chunk
+                    for body in await relay.feed(message, metadata):
+                        yield body
+        if relay is not None:
+            for body in await relay.close():
+                yield body
 
     async def append_context_message(self, thread_id: str, text: str) -> None:
         if not thread_id or not text:

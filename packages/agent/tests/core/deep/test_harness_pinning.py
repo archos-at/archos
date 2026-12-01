@@ -13,6 +13,8 @@ from agent.core.deep import pinning
 from agent.core.deep.pinning import PinnedHarness
 from agent.core.deep.pinning import compare_arm
 
+pytestmark = pytest.mark.usefixtures("legacy_pipeline_bypassed")
+
 
 def _pair(mode: str, legacy_script: list[str], deep_script: list[str]) -> tuple[Harness, Harness, Harness]:
     legacy = legacy_harness(ScriptedChatModel(script=[AIMessage(content=t) for t in legacy_script]), FakeDeepResearch())

@@ -8,7 +8,6 @@ import httpx
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from agent.common import LLMProvider
 from agent.core.deep.runtime import DeepTurn
 from agent.core.deep.runtime import bound_deep_turn
 from agent.tools.bim import register as query_register
@@ -55,7 +54,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
 
 @pytest.fixture
 def deep_turn():
-    with bound_deep_turn(DeepTurn(conversation_id=CONVERSATION, provider=LLMProvider())) as turn:
+    with bound_deep_turn(DeepTurn(conversation_id=CONVERSATION)) as turn:
         yield turn
 
 

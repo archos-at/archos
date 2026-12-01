@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from langgraph.store.memory import InMemoryStore
 
-from agent.common import LLMProvider
 from agent.core.deep.backend import NO_CONVERSATION
 from agent.core.deep.backend import NO_SKILLS
 from agent.core.deep.backend import ChatBackend
@@ -20,9 +19,7 @@ SKILL = "---\nname: brandschutz\ndescription: Prüft den Brandschutz.\n---\n\n# 
 
 def _turn(store: InMemoryStore, conversation_id: str | None, *, skills=None, memory=None) -> DeepTurn:
     drafts = DraftBackend(store=store, conversation_id=conversation_id) if conversation_id else None
-    return DeepTurn(
-        conversation_id=conversation_id, provider=LLMProvider(), drafts=drafts, skills=skills, memory_files=memory or {}
-    )
+    return DeepTurn(conversation_id=conversation_id, drafts=drafts, skills=skills, memory_files=memory or {})
 
 
 async def test_a_draft_of_conversation_a_is_never_visible_in_b():

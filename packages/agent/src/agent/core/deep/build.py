@@ -24,6 +24,8 @@ from agent.common import LLMRole
 from agent.common import get_checkpointer
 from agent.common import get_langchain_llm
 from agent.common.fenced_checkpointer import FencedCheckpointer
+from agent.core.ask_user import ASK_USER
+from agent.core.ask_user import deep_ask_user_tool
 from agent.core.turn_tools import sorted_by_name
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.tools import chat_filesystem
@@ -31,6 +33,7 @@ from agent.tools.execute.turn_scope import describe_once
 
 from .backend import ChatBackend
 from .context import ChatTurnContext
+from .handoff import deep_research_tool
 from .stack import BuildContext
 from .stack import our_middleware
 from .stack import slot_middleware
@@ -140,7 +143,9 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     llm = await get_langchain_llm(builder, research_config.llm)
     provider = LLMProvider()
     provider.set_default(llm, group=AgentGroup.RESEARCH)
-    tools = describe_once(_chat_bound(await _load_tools(research_config, builder), research_config, builder))
+    loaded = _chat_bound(await _load_tools(research_config, builder), research_config, builder)
+    deep_research = deep_research_tool((await builder.get_function("deep_research_agent")).ainvoke)
+    tools = describe_once([*(t for t in loaded if t.name != ASK_USER), deep_research, deep_ask_user_tool])
     graph, bound, backend = compose_deep_chat(
         model=provider.get(LLMRole.RESEARCHER),
         tools=tools,

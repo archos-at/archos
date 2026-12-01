@@ -14,13 +14,14 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import AnyMessage
 from langchain_core.messages import HumanMessage
+from langgraph.runtime import get_runtime
 
 from agent.citations.session import get_session_registry
-from agent.common import LLMRole
 from agent.common import content_to_text
 from agent.common.licensed_text import licensed_expansion_off
 
-from .runtime import current_deep_turn
+from .context import ChatTurnContext
+from .middleware.turn import turn_model as run_context_model
 
 TRIGGER_PROMPT_TOKENS = 70_000
 KEEP_TOKENS = 30_000
@@ -31,8 +32,11 @@ MAX_LEDGER_LINES = 60
 
 
 def turn_model(boot: BaseChatModel) -> BaseChatModel:
-    turn = current_deep_turn()
-    return turn.provider.get(LLMRole.RESEARCHER) if turn is not None else boot
+    try:
+        context = getattr(get_runtime(), "context", None)
+    except RuntimeError, KeyError:
+        context = None
+    return run_context_model(context if isinstance(context, ChatTurnContext) else None) or boot
 
 
 def _last_answer(messages: Sequence[AnyMessage]) -> AIMessage | None:

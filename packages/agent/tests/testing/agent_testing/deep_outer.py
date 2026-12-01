@@ -16,8 +16,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.interrupts import astream_answering
+from agent.core.deep.middleware.handoff import TURN_FIELDS
+from agent.core.deep.middleware.guards import ToolGuardMiddleware
 from agent.core.deep.middleware.handoff import HandoffMiddleware
 from agent.core.deep.middleware.steering import SteeringMiddleware
+from agent.core.deep.middleware.turn import TurnStartMiddleware
 from agent.core.models import ConversationState
 from nat.plugin_api import HumanResponseRadio
 from nat.plugin_api import HumanResponseText
@@ -67,7 +70,13 @@ def outer_agent(model: ScriptedModel, tools: Sequence[Any], *, middleware: Seque
     return create_agent(
         model,
         tools=list(tools),
-        middleware=[SteeringMiddleware(), HandoffMiddleware(), *middleware],
+        middleware=[
+            TurnStartMiddleware(dict.fromkeys(TURN_FIELDS)),
+            SteeringMiddleware(),
+            HandoffMiddleware(),
+            ToolGuardMiddleware(),
+            *middleware,
+        ],
         context_schema=ChatTurnContext,
         checkpointer=InMemorySaver(),
     )

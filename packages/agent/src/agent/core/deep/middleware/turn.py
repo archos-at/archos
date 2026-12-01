@@ -4,8 +4,10 @@ from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Mapping
 from typing import Any
+from typing import NotRequired
 
 from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware import AgentState
 from langchain.agents.middleware import ModelRequest
 from langchain.agents.middleware import ModelResponse
 from langchain_core.language_models import BaseChatModel
@@ -29,7 +31,13 @@ def turn_model(context: ChatTurnContext | None) -> BaseChatModel | None:
     return provider.get(LLMRole.RESEARCHER) if isinstance(provider, LLMProvider) else None
 
 
+class TurnFreshState(AgentState):
+    answer_result: NotRequired[dict[str, Any] | None]
+
+
 class TurnStartMiddleware(AgentMiddleware[Any, ChatTurnContext]):
+    state_schema = TurnFreshState
+
     def __init__(self, fresh: Mapping[str, Any]) -> None:
         super().__init__()
         self._fresh = dict(fresh)
@@ -51,9 +59,10 @@ class TurnModelMiddleware(AgentMiddleware[Any, ChatTurnContext]):
 
 
 def turn_fresh() -> dict[str, Any]:
+    from .handoff import TURN_FIELDS
     from .rounds import TURN_FRESH
 
-    return {**TURN_FRESH}
+    return {**TURN_FRESH, **dict.fromkeys(TURN_FIELDS), "answer_result": None}
 
 
 def middleware(build: BuildContext) -> list[Any]:

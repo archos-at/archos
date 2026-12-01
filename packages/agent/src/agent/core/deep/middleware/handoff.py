@@ -38,10 +38,6 @@ TURN_FIELDS: tuple[str, ...] = (
 class HandoffMiddleware(AgentMiddleware):
     state_schema = HandoffState
 
-    async def abefore_agent(self, state: Any, runtime: Any) -> dict[str, Any] | None:
-        stale = {field: None for field in TURN_FIELDS if state.get(field) is not None}
-        return stale or None
-
     @hook_config(can_jump_to=["end"])
     async def abefore_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
         if state.get("run_id"):
