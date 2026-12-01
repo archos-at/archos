@@ -5,12 +5,14 @@ from dataclasses import dataclass
 from dataclasses import field
 from html import unescape
 from typing import Any
+from urllib.parse import urlparse
 
 from public_sources.engines.base import Engine
 from public_sources.engines.base import EngineConfig
 from public_sources.engines.base import EngineError
 from public_sources.engines.base import ParsedDocument
 from public_sources.engines.base import Passage
+from public_sources.engines.base import ProvisionLink
 
 
 class RisXmlConfig(EngineConfig):
@@ -228,6 +230,30 @@ def html_to_text(
     return title, "\n".join(collapsed).strip()
 
 
+_ELI_RE = re.compile(
+    r"^/eli/(?P<gazette>[a-z]+)/(?:(?P<part>[a-z]{1,3})/)?(?P<year>\d{4})/(?P<number>\d+[a-z]?)"
+    r"/(?P<unit>[a-z0-9]+)(?:/(?P<reference>[a-z]{2,}\d+))?/?$",
+    re.IGNORECASE,
+)
+_ELI_PARAGRAPH_RE = re.compile(r"P(\d+[a-z]?)", re.IGNORECASE)
+
+
+def provision_link(url: str) -> ProvisionLink | None:
+    match = _ELI_RE.match(urlparse(url).path) if url.lower().startswith(("http://", "https://")) else None
+    paragraph = _ELI_PARAGRAPH_RE.fullmatch(match["unit"]) if match else None
+    if paragraph is None:
+        return None
+    part = f"{match['part']}/" if match["part"] else ""
+    number = paragraph.group(1).lower()
+    return ProvisionLink(
+        instrument=f"/eli/{match['gazette']}/{part}{match['year']}/{match['number']}/".lower(),
+        provision="" if number == "0" else number,
+        sign="§",
+        terms=f"{match['number']}/{match['year']}",
+        reference=(match["reference"] or "").upper(),
+    )
+
+
 class RisXml(Engine):
     name = "ris_xml"
     config_model = RisXmlConfig
@@ -241,6 +267,9 @@ class RisXml(Engine):
 
     def search(self, payload: dict[str, Any]) -> RisSearchResult:
         return parse_search_response(payload, self.config.host_rewrites)
+
+    def provision_link(self, url: str) -> ProvisionLink | None:
+        return provision_link(url)
 
     def text(self, markup: str) -> tuple[str, str]:
         return html_to_text(markup, self.config.content_selector, self.config.drop_selectors)

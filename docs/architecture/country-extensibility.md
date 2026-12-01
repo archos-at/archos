@@ -231,7 +231,14 @@ OGD API v2.6 (`data.bka.gv.at`) and the fixture
   (`https://www.ris.bka.gv.at/eli/bgbl/i/1997/55/P0/NOR11013163`,
   `https://ris.bka.gv.at/eli/lgbl/WI/1930/11/A1/LWI40000064`), so a work and a
   provision can be addressed through the `http_eli` access type that already
-  reads Fedlex.
+  reads Fedlex. `law_lookup` reads a paragraph ELI (`…/P<n>`, with or without
+  its document number) through the engine's `provision_link`: one search by
+  the gazette number, the hit under the same ELI path, the § cut out of the
+  whole law, as for "§ 1 S.BTV 2025". `…/P0/<number>` is the instrument's
+  contents page (title, promulgation clause, headings): the lookup reads the
+  whole law in its place, and a page whose every § is only a heading
+  (`sections.is_listing`) is never a passage, never ingested, and is
+  answered through `coverage_gap` with its headings as an index.
 - **Akoma Ntoso: no.** A hit offers four content types, `Xml`, `Html`, `Pdf`
   and `Rtf`, and the XML is RIS's own schema: the root is `<risdok
   xmlns="http://www.bka.gv.at">` with `<nutzdaten>`, `<abschnitt>` and

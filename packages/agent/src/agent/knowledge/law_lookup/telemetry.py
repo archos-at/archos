@@ -64,6 +64,10 @@ def _span_context(question: str, address: Address, trace: LookupTrace, passages:
         context["versions_dropped"] = trace.versions_dropped
     if trace.as_of_today:
         context["as_of_read_as_today"] = trace.as_of_today
+    if address.link is not None:
+        context["provision_link"] = address.link.instrument
+    if trace.listings:
+        context["listings"] = list(trace.listings)
     if not passages:
         context["empty"] = True
     return context
