@@ -4925,3 +4925,162 @@ refused_in nf_0271 "$DOC271 ('org_0271', 'user_1', 'Plan.pdf', 'k/0271/11', 'pro
 apply_in nf_0271 0271_documents_unique_name_per_folder.sql
 check_in nf_0271 "SELECT count(*) FROM pg_indexes WHERE indexname = 'uniq_documents_live_name_per_collection' AND indexdef ILIKE '%normalize(%'" "1" "0271 applies again after its down"
 echo "==> 0271 per-folder name index, its guard and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0272: a golden case can be a conversation (ADR-0165 amendment).
+# A case and a run's case that existed read as one question with no settled
+# turn; follow-ups are a list of at most eleven, a run's turns a list of at
+# most twelve. The down drops both columns while no case holds follow-ups,
+# and refuses while one does: it would turn a conversation into its first
+# question under the same record.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0272 golden follow-ups and turns and its down migration on gf_0272"
+migrate_before gf_0272 0272_golden_case_follow_ups
+CR272="c0000000-0000-4000-8000-000000000272"
+RV272="e0000000-0000-4000-8000-000000000272"
+RV272B="e1000000-0000-4000-8000-000000000272"
+RUN272="a0000000-0000-4000-8000-000000000272"
+GOLDEN272="INSERT INTO knowledge_golden_case_revisions (revision_id, record_id, organization_id, question, language, context, expected, must_not, tags)"
+sql_in gf_0272 <<SQL
+INSERT INTO knowledge_change_requests (id, title, country_id, created_by) VALUES ('$CR272', 'XA', 'XA', 'user_author');
+INSERT INTO knowledge_records (id, organization_id, type, country_id, created_by) VALUES ('golden_case:xa-0272', NULL, 'golden_case', 'XA', 'user_author'), ('golden_case:xa-0272-talk', NULL, 'golden_case', 'XA', 'user_author');
+INSERT INTO knowledge_revisions (revision_id, record_id, record_type, organization_id, created_by, change_request_id) VALUES
+  ('$RV272', 'golden_case:xa-0272', 'golden_case', NULL, 'user_author', '$CR272'),
+  ('$RV272B', 'golden_case:xa-0272-talk', 'golden_case', NULL, 'user_author', '$CR272');
+$GOLDEN272 VALUES ('$RV272', 'golden_case:xa-0272', NULL, 'How long may the escape route be?', 'en', '{}', '{"values": []}', '[]', '{fixture}');
+INSERT INTO knowledge_golden_runs (id, country_id, asked_in, started_by) VALUES ('$RUN272', 'XA', 'org_platform', 'user_author');
+INSERT INTO knowledge_golden_run_cases (run_id, record_id, revision_id, position) VALUES ('$RUN272', 'golden_case:xa-0272', '$RV272', 0);
+SQL
+apply_in gf_0272 0272_golden_case_follow_ups.sql
+apply_in gf_0272 0272_golden_case_follow_ups.sql   # up twice: idempotent
+check_in gf_0272 "SELECT follow_ups::text FROM knowledge_golden_case_revisions WHERE revision_id = '$RV272'" "[]" "0272: a case that existed is one question"
+check_in gf_0272 "SELECT turns::text FROM knowledge_golden_run_cases WHERE run_id = '$RUN272'" "[]" "0272: a run's case that existed has no settled turn"
+refused_in gf_0272 "UPDATE knowledge_golden_run_cases SET turns = '{}' WHERE run_id = '$RUN272'" "knowledge_golden_run_cases_turns_array" "0272: turns that are no list"
+refused_in gf_0272 "UPDATE knowledge_golden_run_cases SET turns = (SELECT jsonb_agg(n) FROM generate_series(1, 13) n) WHERE run_id = '$RUN272'" "knowledge_golden_run_cases_turns_array" "0272: thirteen turns"
+refused_in gf_0272 "INSERT INTO knowledge_golden_case_revisions (revision_id, record_id, organization_id, question, language, context, expected, must_not, tags, follow_ups) VALUES ('$RV272B', 'golden_case:xa-0272-talk', NULL, 'How long?', 'en', '{}', '{}', '[]', '{}', '{}')" "knowledge_golden_case_revisions_follow_ups_array" "0272: follow-ups that are no list"
+apply_in gf_0272 0272_golden_case_follow_ups.down.sql
+check_in gf_0272 "SELECT count(*) FROM information_schema.columns WHERE column_name IN ('follow_ups', 'turns') AND table_name LIKE 'knowledge_golden_%'" "0" "0272 down drops both columns while no case holds follow-ups"
+apply_in gf_0272 0272_golden_case_follow_ups.sql
+sql_in gf_0272 <<<"INSERT INTO knowledge_golden_case_revisions (revision_id, record_id, organization_id, question, language, context, expected, must_not, tags, follow_ups) VALUES ('$RV272B', 'golden_case:xa-0272-talk', NULL, 'How long?', 'en', '{}', '{\"values\": []}', '[]', '{fixture}', '[{\"question\": \"And at the top?\"}]')"
+DOWN272="$(<migrations/0272_golden_case_follow_ups.down.sql)"
+refused_in gf_0272 "$DOWN272" "golden cases with follow-ups exist" "0272 down: a case with follow-ups stops the rollback"
+check_in gf_0272 "SELECT count(*) FROM information_schema.columns WHERE column_name IN ('follow_ups', 'turns') AND table_name LIKE 'knowledge_golden_%'" "2" "0272 down: a refused rollback leaves both columns"
+echo "==> 0272 golden follow-ups and turns and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0274: a skill is held by a person, the office or a project
+# (ADR-0203). A row that existed is the office's; a personal row is read by its
+# owner only; a project row names a project of its own organization; the down
+# refuses while a personal or project skill exists.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0274 skill scopes and their down migration on sk_0274"
+migrate_before sk_0274 0274_skill_scopes
+P274="aaaaaaaa-0000-4000-8000-000000000274"
+SKILL274="INSERT INTO skills (organization_id, name, description, body, created_by, scope, project_id, owner_user_id) VALUES"
+sql_in sk_0274 <<SQL
+INSERT INTO projects (id, organization_id, name, created_by, collection_name) VALUES ('$P274', 'org_0274', 'Skills 0274', 'user_a', 'proj_0274');
+INSERT INTO skills (organization_id, name, description, body, created_by) VALUES ('org_0274', 'site-visit', 'd', 'b', 'user_a');
+SQL
+apply_in sk_0274 0274_skill_scopes.sql
+apply_in sk_0274 0274_skill_scopes.sql   # up twice: idempotent
+check_in sk_0274 "SELECT scope FROM skills WHERE name = 'site-visit'" "organization" "0274: a skill that existed is the office's"
+sql_in sk_0274 <<SQL
+$SKILL274 ('org_0274', 'site-visit', 'd', 'b', 'user_a', 'user', NULL, 'user_a'),
+          ('org_0274', 'site-visit', 'd', 'b', 'user_a', 'project', '$P274', NULL);
+SQL
+refused_in sk_0274 "$SKILL274 ('org_0274', 'loose', 'd', 'b', 'user_a', 'user', NULL, NULL)" "skills_scope_holder" "0274: a personal skill without its owner"
+refused_in sk_0274 "$SKILL274 ('org_0274', 'site-visit', 'd', 'b', 'user_a', 'organization', NULL, NULL)" "idx_skills_org_name" "0274: a second office skill of one name"
+refused_in sk_0274 "$SKILL274 ('org_other', 'stray', 'd', 'b', 'user_a', 'project', '$P274', NULL)" "skills_project_fk" "0274: a project skill naming another organization's project"
+SEEN274() {
+  PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d sk_0274 -qtA -v ON_ERROR_STOP=1 \
+    -c "BEGIN" -c "SELECT set_config('app.organization_id', 'org_0274', true), set_config('app.user_id', '$1', true)" \
+    -c "SELECT string_agg(scope, ',' ORDER BY scope) FROM skills" -c "COMMIT" | sed -n '2p'
+}
+for pair in "user_a:organization,project,user" "user_b:organization,project"; do
+  GOT274="$(SEEN274 "${pair%%:*}")"
+  if [ "$GOT274" != "${pair#*:}" ]; then
+    echo "MIGRATION ASSERTION FAILED on sk_0274: ${pair%%:*} reads skills '$GOT274', expected '${pair#*:}'" >&2
+    exit 1
+  fi
+done
+DOWN274="$(<migrations/0274_skill_scopes.down.sql)"
+refused_in sk_0274 "$DOWN274" "personal or project skills exist" "0274 down: a personal or project skill stops the rollback"
+sql_in sk_0274 <<<"DELETE FROM skills WHERE scope <> 'organization';"
+apply_in sk_0274 0274_skill_scopes.down.sql
+check_in sk_0274 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'skills' AND column_name IN ('scope', 'project_id', 'owner_user_id')" "0" "0274 down drops the holder columns while every skill is the office's"
+apply_in sk_0274 0274_skill_scopes.sql
+check_in sk_0274 "SELECT count(*) FROM skills WHERE scope = 'organization'" "1" "0274 applies again after its down"
+echo "==> 0274 skill scopes and their down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0277: every platform skill is a folder (ADR-0206). An existing row
+# gets the SKILL.md its columns spell and the revision folder.spec.ts computes
+# for that file; `always` is admitted; the down maps it back to `offer`.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0277 skill folders and their down migration on sf_0277"
+migrate_before sf_0277 0277_skill_folders
+sql_in sf_0277 <<'SQL'
+INSERT INTO platform_skills (name, description, body, metadata, created_by)
+VALUES ('site-report', E'Line "one"\nline two', 'Body', '{"agents": "researcher"}', 'owner');
+SQL
+apply_in sf_0277 0277_skill_folders.sql
+apply_in sf_0277 0277_skill_folders.sql   # up twice: idempotent
+check_in sf_0277 "SELECT convert_from(content, 'UTF8') FROM platform_skill_files WHERE path = 'SKILL.md'" \
+  "$(printf -- '---\nname: "site-report"\ndescription: "Line \\"one\\"\\nline two"\nmetadata: {"agents": "researcher"}\n---\n\nBody')" \
+  "0277: a row's SKILL.md is built from its columns"
+check_in sf_0277 "SELECT revision FROM platform_skills WHERE name = 'site-report'" \
+  "c762819d510134db9bf52b0a35df8cdcae15390288b2ee333a5e92943386902b" "0277: the revision is sha256 over the sorted path:sha256 lines"
+sql_in sf_0277 <<<"UPDATE platform_skills SET delivery = 'always' WHERE name = 'site-report';"
+refused_in sf_0277 "UPDATE platform_skills SET delivery = 'standard'" "platform_skills_delivery_check" "0277: delivery admits offer and always only"
+check_in sf_0277 "SELECT count(*) FROM pg_policies WHERE tablename IN ('platform_skill_files', 'platform_skill_audit')" "2" "0277: both new tables are platform tables"
+check_in sf_0277 "SELECT has_table_privilege(rls_role('rw'), 'platform_skill_audit', 'SELECT')" "f" "0277: a tenant connection cannot read the skill audit, which names staff"
+apply_in sf_0277 0277_skill_folders.down.sql
+check_in sf_0277 "SELECT delivery FROM platform_skills WHERE name = 'site-report'" "offer" "0277 down maps always back to offer"
+check_in sf_0277 "SELECT count(*) FROM information_schema.tables WHERE table_name IN ('platform_skill_files', 'platform_skill_audit')" "0" "0277 down drops the new tables"
+apply_in sf_0277 0277_skill_folders.sql
+check_in sf_0277 "SELECT count(*) FROM platform_skill_files" "1" "0277 applies again after its down"
+echo "==> 0277 skill folders and their down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0278: the platform skills are seeded as published `always` folders
+# (ADR-0206); a decision about a dropped builtin goes, and a task definition
+# that attached one runs as its prompt or gets office-pdf.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0278 platform skill seed and its down migration on sf_0278"
+migrate_before sf_0278 0278_seed_platform_skills
+sql_in sf_0278 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000278', 'org_0278', 'Skills 0278', 'user_1', 'proj_0278');
+INSERT INTO curated_skill_activations (organization_id, skill_name, enabled, updated_by) VALUES
+  ('org_0278', 'office-pdf-charts', true, 'user_1'),
+  ('org_0278', 'fire-safety', true, 'user_1'),
+  ('org_0278', 'requirement-check', false, 'user_1'),
+  ('org_0278', 'house-offer', true, 'user_1');
+INSERT INTO task_definitions (organization_id, project_id, kind, title, plan, requester_user_id, trigger) VALUES
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'charts', '{"prompt":"x","skill":{"name":"office-html-pdf","body":"old","origin":"platform"},"dataSources":null}', 'user_1', 'manual'),
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'check', '{"prompt":"x","skill":{"name":"requirement-check","body":"old","origin":"platform"},"dataSources":null}', 'user_1', 'manual'),
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'own', '{"prompt":"x","skill":{"name":"requirement-check","body":"ours","origin":"org"},"dataSources":null}', 'user_1', 'manual'),
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'plain', '{"prompt":"x","skill":{},"dataSources":null}', 'user_1', 'manual');
+SQL
+apply_in sf_0278 0278_seed_platform_skills.sql
+apply_in sf_0278 0278_seed_platform_skills.sql   # up twice: idempotent
+check_in sf_0278 "SELECT string_agg(name, ',' ORDER BY name) FROM platform_skills WHERE published AND delivery = 'always' AND created_by = 'migration'" \
+  "excalidraw-sketch,execute,ifc-spatial-reasoning,office-design,office-excel,office-pdf,office-powerpoint,office-word" "0278 seeds the eight skills published and always"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_files" "45" "0278 seeds every file of every folder, once"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_files WHERE sha256 <> encode(sha256(content), 'hex') OR size <> octet_length(content)" "0" "0278: each file's sha256 and size describe its content"
+check_in sf_0278 "SELECT count(*) FROM platform_skills JOIN (SELECT skill_id, encode(sha256(convert_to(string_agg(path || ':' || sha256, E'\n' ORDER BY convert_to(path, 'UTF8')), 'UTF8')), 'hex') AS revision FROM platform_skill_files GROUP BY skill_id) AS folder ON folder.skill_id = platform_skills.id AND folder.revision = platform_skills.revision" \
+  "8" "0278: each revision is sha256 over the sorted path:sha256 lines of its files"
+check_in sf_0278 "SELECT revision FROM platform_skills WHERE name = 'execute'" "d7a3e48db8c10aee3867afb645dbe00633f7b6f977b8370d7c0b297a354ad996" "0278: execute carries the revision folder.ts computed"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_audit WHERE actor = 'migration' AND action = 'import'" "8" "0278 audits each seed once, however often it runs"
+check_in sf_0278 "SELECT string_agg(skill_name, ',') FROM curated_skill_activations" "house-offer" "0278 drops the decisions about dropped builtins and their old names"
+check_in sf_0278 "SELECT string_agg(title || ':' || coalesce(plan #>> '{skill,name}', '-') || ':' || coalesce(plan #>> '{skill,origin}', '-'), ',' ORDER BY title) FROM task_definitions" \
+  "charts:office-pdf:platform,check:-:-,own:requirement-check:org,plain:-:-" "0278 maps the PDF skills to office-pdf, detaches the other dropped builtins and keeps an office's own skill"
+check_in sf_0278 "SELECT (SELECT plan #>> '{skill,body}' FROM task_definitions WHERE title = 'charts') = (SELECT body FROM platform_skills WHERE name = 'office-pdf')" "t" "0278: the mapped definition carries office-pdf's body"
+sql_in sf_0278 <<<"UPDATE platform_skills SET revision = 'stale' WHERE name = 'execute';"
+refused_in sf_0278 "$(sed -n '/^DO \$\$$/,$p' migrations/0278_seed_platform_skills.sql)" "not seeded as published always folders with their revision: execute" "0278 raises when a seeded skill is not as expected"
+apply_in sf_0278 0278_seed_platform_skills.down.sql
+check_in sf_0278 "SELECT count(*) FROM platform_skills" "0" "0278 down removes the seeded skills"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_files" "0" "0278 down removes their files"
+apply_in sf_0278 0278_seed_platform_skills.sql
+check_in sf_0278 "SELECT count(*) FROM platform_skills" "8" "0278 applies again after its down"
+echo "==> 0278 platform skill seed and its down migration verified"

@@ -196,9 +196,6 @@ export const chat: typeof en.chat = {
       not_applicable: 'nicht anwendbar',
     },
     grounding: { sourced: 'belegt', derived: 'abgeleitet', open: 'ohne Beleg' },
-    clarify: 'Klären',
-    clarifyClosed: 'Abgeschlossenes Projekt: keine neue Recherche zu offenen Befunden.',
-    commissioned: 'Aufgabe angelegt',
     change: {
       new: 'neu',
       changed: 'geändert',
@@ -797,6 +794,15 @@ export const chat: typeof en.chat = {
       showAll: 'Ganz anzeigen ({length} Zeichen)',
       showLess: 'Weniger anzeigen',
       readAllFirst: '{count, plural, one {Lies den gekürzten Wert ganz, bevor du übernimmst.} other {Lies die # gekürzten Werte ganz, bevor du übernimmst.}}',
+      group: {
+        title: '{count, plural, one {# Aktion vorgeschlagen} other {# Aktionen vorgeschlagen}}',
+        acceptAll: 'Alle übernehmen',
+        applying: 'Wird übernommen …',
+        nothingReady: 'Noch nichts übernehmbar: lies zuerst die gekürzten Werte unten.',
+        refused: '{count, plural, one {# Aktion konnte nicht übernommen werden:} other {# Aktionen konnten nicht übernommen werden:}}',
+        unknown: 'Die Anfrage kam nicht zurück; jede Aktion unten zeigt, was mit ihr geschehen ist.',
+        note: 'Jede Aktion wird einzeln übernommen; eine Aktion mit gekürztem Wert wartet, bis du ihn gelesen hast.',
+      },
       targetsLabel: 'Betrifft',
       target: {
         project: 'Projekt {name}',
@@ -1326,6 +1332,7 @@ export const chat: typeof en.chat = {
           draftEdit: 'Entwurf wird überarbeitet …',
           fileProposal: 'Vorschlag für Ihre Ablage wird vorbereitet …',
           draftFiled: 'Entwurf wird im Projekt abgelegt …',
+          draftPresented: 'Entwurf wird bereitgestellt …',
           codeRun: 'Bereitet die Arbeit vor …',
           fileMake: '{format} wird erstellt: {file} …',
           filesMake: '{count, plural, one {#\u00A0Datei wird} other {#\u00A0Dateien werden}} erstellt …',
@@ -1342,6 +1349,9 @@ export const chat: typeof en.chat = {
           annotationsReply: 'Antwort auf eine Anmerkung wird geschrieben …',
           look: 'Betrachtet das Dokument …',
           workspaceCall: 'Arbeitet im Arbeitsbereich …',
+          deepResearch: 'Übergibt die Frage an die Tiefenrecherche …',
+          resultsRead: 'Liest ein früheres Ergebnis in Teilen …',
+          historyRead: 'Liest im früheren Chatverlauf nach …',
         },
         synthesis: 'Antwort wird formuliert …',
         citations: 'Belege werden gegen die Quellen geprüft …',
@@ -1438,6 +1448,9 @@ export const chat: typeof en.chat = {
       note: 'Notiz',
       card: 'Karte',
       compliance: 'Normprüfung',
+      deepResearch: 'Tiefenrecherche',
+      results: 'Früheres Ergebnis',
+      history: 'Früherer Chatverlauf',
     },
     nodeName: {
       clarification: 'Rückfrage',
@@ -1902,6 +1915,9 @@ export const chat: typeof en.chat = {
         'Welche Fassung hier verbindlich ist, steht für diesen Standort noch nicht geprüft fest; die Einschätzung ist deshalb höchstens mittel.',
       openPoint:
         'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene niedrigere Einschätzung. Die Prüfung hebt die Stufe nicht darüber.',
+      pending: 'Belegprüfung läuft …',
+      pendingTooltip:
+        'Die Antwort ist fertig. {productName} prüft noch, ob ihre Quellen sie tragen; die Einschätzung erscheint hier, sobald die Prüfung steht.',
       unavailable: 'Belegprüfung nicht verfügbar',
       unavailableTooltip:
         'Die Belegprüfung konnte für diese Antwort nicht laufen. {productName} zeigt deshalb keine Einschätzung; die Antwort selbst ist unverändert.',

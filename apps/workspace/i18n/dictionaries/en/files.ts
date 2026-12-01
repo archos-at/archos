@@ -117,6 +117,8 @@ export const files = {
     heldNoPreview:
       "No preview is available while the file is held back. The reasons and the Request review button are in the details.",
     tryAgain: 'Try again',
+    reloadPage: 'Reload the page',
+    loadFailedAgain: "The preview still doesn't load. Reloading the page usually helps; you can download the file below.",
     renditionPending: 'Creating PDF preview…',
     renditionNote: 'PDF preview · Original: {name}',
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
@@ -998,7 +1000,7 @@ export const files = {
       totalSizeExceededFirst: '{total} is over the {limit} limit',
       maxFilesExceeded: 'That would be {total} files; only {available} more fit ({limit} maximum)',
       maxFilesExceededFirst: '{total} files is over the limit of {limit}',
-      several: '{count} files have issues',
+      more: 'and {count} more',
     },
     someUploadsFailed:
       '{failed} of {total} documents could not be uploaded. First reason: {reason}',

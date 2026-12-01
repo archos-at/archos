@@ -6,7 +6,6 @@ requires = ["setuptools>=84.2.1", "setuptools-scm>=10.3.4"]
 package-dir = {"" = "src"}
 
 [tool.setuptools.package-data]
-"agent.agents.deep_researcher" = ["skills/**/*"]
 "agent.common" = ["identity.json"]
 
 [project]
@@ -26,7 +25,6 @@ dependencies = [
     "deepagents==0.7.32",
     "langgraph-checkpoint-postgres>=3.2.0",
     "langgraph-checkpoint-sqlite>=2.0.0",
-    "langchain-modal==0.0.7",
     "psycopg[binary]>=3.3.6",
     "asyncpg>=0.29.0",
     "redis>=5.0.0,<9",
@@ -45,6 +43,7 @@ dependencies = [
     "py3langid>=0.4.0,<0.5",
     "validators>=0.35,<0.37",
     "hatchet-sdk[otel]==1.44.0",
+    "websockets>=15,<16",
 ]
 
 [project.optional-dependencies]
@@ -77,7 +76,6 @@ viz = [
 [project.entry-points."nat.plugins"]
 researcher_conversation = "agent.core.conversation_register"
 researcher = "agent.core.register"
-deep_researcher = "agent.agents.deep_researcher.register"
 data_source_registry = "agent.common.data_source_registry"
 project_memory = "agent.memory.register"
 cards = "agent.cards.register"

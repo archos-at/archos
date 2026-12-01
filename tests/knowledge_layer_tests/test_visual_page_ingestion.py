@@ -178,11 +178,11 @@ class TestVlmModelOverride:
     def test_none_without_org(self):
         assert vision_credentials._resolve_vlm_model_override(None) is None
 
-    def test_reads_ingest_vlm_group_for_org(self, monkeypatch):
+    def test_reads_the_vision_slot_for_org(self, monkeypatch):
         from agent.common import model_overrides
 
         monkeypatch.setattr(
-            model_overrides, "resolve_org_model_overrides", lambda org: {"ingest_vlm": "tenant/vision-model"}
+            model_overrides, "resolve_org_model_overrides", lambda org: {"vision": "tenant/vision-model"}
         )
         assert vision_credentials._resolve_vlm_model_override("org-1") == "tenant/vision-model"
 

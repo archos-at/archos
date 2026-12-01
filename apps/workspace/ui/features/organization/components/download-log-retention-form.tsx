@@ -67,7 +67,7 @@ export const DownloadLogRetentionForm: FC<DownloadLogRetentionFormProps> = ({ in
         {!valid && <FieldError>{t('downloadLog.retentionCard.invalid')}</FieldError>}
       </Field>
       <div>
-        <Button type="submit" disabled={saving || !dirty}>
+        <Button type="submit" disabled={saving || !dirty} data-attr="office-download-log-retention-save">
           {saving ? t('downloadLog.retentionCard.saving') : t('downloadLog.retentionCard.save')}
         </Button>
       </div>

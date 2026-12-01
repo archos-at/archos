@@ -29,6 +29,22 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'POST /api/feedback/images': {
+    category: 'other',
+    reason: 'the image bytes the feedback editor uploads on paste or drop into the office bucket; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
+  },
+  'GET /api/feedback/team-images/[mediaId]': {
+    category: 'other',
+    reason: 'the bytes of an image the team put in a PostHog reply, for an <img> in the thread; feedback-thread-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/feedback/images/[mediaId]': {
+    category: 'other',
+    reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
+  },
+  'POST /api/proposals/apply-many': {
+    category: 'other',
+    reason: '„Alle übernehmen“ on one answer’s cards: it walks the proposals the person picked through applyProposal and adds no capability; an agent applies each with proposal-apply, which the person decides',
+  },
   'GET /api/personal-shelf/folders': {
     category: 'other',
     reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',

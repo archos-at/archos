@@ -1,0 +1,17 @@
+---
+# area: documents
+features:
+  - >
+    Select several files as in Finder or Explorer: Shift-click selects a range,
+    Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box
+    that selects every file it touches.
+fixes:
+  - >
+    Clicking a source number in an answer now opens the source at the cited
+    passage; before, it only pinned the preview.
+  - >
+    A fast second click on „Weiter“ in the project intake no longer saves past
+    the review step it just showed.
+  - >
+    An e-mail someone else handled while you had it open now updates itself
+    instead of offering a retry that could never succeed.

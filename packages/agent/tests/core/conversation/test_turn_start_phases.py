@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import threading
-
 import pytest
 from langchain_core.messages import AIMessage
 
 from agent.common.wire_v2 import UserMessage
-from agent.core import conversation_register as register_mod
 from agent.core.models import ResearchAgentState
 
 
@@ -31,18 +28,6 @@ def phases():
     state._event_stream.set(Subject())
 
 
-class TestBootPaysTheEncoder:
-    async def test_the_workflow_build_loads_the_encoder_off_the_loop(self, workflow_harness, monkeypatch):
-        loop_thread = threading.current_thread()
-        threads: list[threading.Thread] = []
-        monkeypatch.setattr(register_mod, "warm_token_encoder", lambda: threads.append(threading.current_thread()))
-
-        await workflow_harness["turn"](UserMessage(conversation_id="c", message_id="m", text="Hallo"), _shallow)
-
-        assert len(threads) == 1
-        assert threads[0] is not loop_thread
-
-
 class TestTheTurnStartIsObservable:
     async def test_every_phase_before_the_graph_has_its_observation(self, workflow_harness, phases):
         await workflow_harness["turn"](
@@ -56,7 +41,5 @@ class TestTheTurnStartIsObservable:
             "setup.shown_restricted_notes",
             "setup.answer_streaming",
             "admission.wait",
-            "setup.checkpoint_digest",
-            "history.trim",
         ):
             assert name in phases, name

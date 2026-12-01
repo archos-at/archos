@@ -23,6 +23,15 @@ MOUNT_ROOTS: dict[Mount, str] = {
 
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
+AgentFileMount = Literal["results", "history"]
+
+AGENT_FILE_ROOTS: dict[AgentFileMount, str] = {
+    "results": "/large_tool_results/",
+    "history": "/conversation_history/",
+}
+
+AGENT_FILE_MOUNTS = frozenset({"drafts", "skills", *AGENT_FILE_ROOTS})
+
 SHELF_MOUNTS: dict[str, Mount] = {
     "project": "project",
     "office_shelf": "office",
@@ -92,6 +101,14 @@ def is_skill_path(path: str | None) -> bool:
     return candidate == root.rstrip("/") or candidate.startswith(root)
 
 
+def agent_file_mount(path: str | None) -> AgentFileMount | None:
+    candidate = (path or "").strip()
+    for mount, root in AGENT_FILE_ROOTS.items():
+        if candidate == root.rstrip("/") or candidate.startswith(root):
+            return mount
+    return None
+
+
 def mount_of_path(path: str | None) -> Mount | None:
     if is_draft_path(path):
         return "drafts"
@@ -118,7 +135,7 @@ def call_path(tool: str, args: Any) -> str | None:
     return text or None
 
 
-def call_mount(tool: str, args: Any) -> Mount | Literal["estate"] | None:
+def call_mount(tool: str, args: Any) -> Mount | AgentFileMount | Literal["estate"] | None:
     if tool in WRITE_TOOLS:
         return "drafts"
     if tool not in PATH_ARGUMENTS:
@@ -126,6 +143,9 @@ def call_mount(tool: str, args: Any) -> Mount | Literal["estate"] | None:
     path = call_path(tool, args)
     if path is None or path.strip() in ("/", ""):
         return "estate"
+    own = agent_file_mount(path)
+    if own is not None:
+        return own
     mount = mount_of_path(path)
     return mount if mount is not None else "estate"
 
@@ -137,8 +157,8 @@ def reads_the_estate(tool_names: Any) -> bool:
     return ESTATE_VERBS <= frozenset(tool_names)
 
 
-def reaches_drafts_only(tool: str, args: Any) -> bool:
-    return call_mount(tool, args) in ("drafts", "skills")
+def reaches_agent_files_only(tool: str, args: Any) -> bool:
+    return call_mount(tool, args) in AGENT_FILE_MOUNTS
 
 
 @dataclass(frozen=True)

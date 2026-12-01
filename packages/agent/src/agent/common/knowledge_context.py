@@ -500,9 +500,13 @@ def gate_note(context: KnowledgeContext) -> str | None:
         lines.append(WEB_IS_INFORMATION)
     if context.site_assumed and gate_policy(context.gate).may_bind:
         lines.append(ASSUMED_SITE_NOTE)
-    if context.updated_since_last_answer:
-        lines.append(
-            "The building-law base was updated since this conversation's last answer "
-            f"({', '.join(context.updated_since_last_answer)}). Where this answer differs from an earlier one, say so."
-        )
     return "\n\n".join(lines) or None
+
+
+def base_update_note(context: KnowledgeContext) -> str | None:
+    if not context.updated_since_last_answer:
+        return None
+    return (
+        "The building-law base was updated since this conversation's last answer "
+        f"({', '.join(context.updated_since_last_answer)}). Where this answer differs from an earlier one, say so."
+    )

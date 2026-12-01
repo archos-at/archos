@@ -8,6 +8,7 @@
  */
 
 import cardTypeScale from './card-type-scale.mjs'
+import clickLabel from './click-label.mjs'
 import fieldFocusInside from './field-focus-inside.mjs'
 import layoutBeforePaint from './layout-before-paint.mjs'
 import motionVocabulary from './motion-vocabulary.mjs'
@@ -27,5 +28,6 @@ export default {
     'layout-before-paint': layoutBeforePaint,
     'no-restricted-syntax': noRestrictedSyntax,
     'touch-target': touchTarget,
+    'click-label': clickLabel,
   },
 }

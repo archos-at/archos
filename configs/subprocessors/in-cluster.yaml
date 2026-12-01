@@ -111,7 +111,6 @@ env:
   NEXT_INTERNAL_URL: our own Next.js server behind server.js
   BFF_URL: our own BFF, for the inbound-mail Worker
   SWEEP_URL: our own BFF's sweep route, for the worker CronJob
-  RESEARCH_RUNS_URL: our own API route for research runs
   PUBLIC_APP_URL: our own app's public address
   LANDING_URL: our own website's address
   PUBLIC_SITE_URL: our own website's address

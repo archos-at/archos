@@ -37,7 +37,7 @@ EXCLUDED = re.compile(
             r"\.d\.ts$",
             r"(^|/)migrations/",
             r"(^|/)drizzle/",
-            r"^packages/agent/src/agent/skills/review/skill-check/",
+            r"^apps/agent-host/src/agent_host/routes/prompts/skill-check\.md$",
         )
     )
 )

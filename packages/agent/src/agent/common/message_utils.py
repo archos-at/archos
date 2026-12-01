@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
@@ -32,10 +33,34 @@ def response_text(response: object) -> str:
     return content_to_text(getattr(response, "content", response))
 
 
+STEER_KEY = "steer"
+
+
+def is_steer(message: object) -> bool:
+    kwargs = getattr(message, "additional_kwargs", None)
+    return isinstance(kwargs, dict) and STEER_KEY in kwargs
+
+
+def is_question(message: object) -> bool:
+    return isinstance(message, HumanMessage) and not is_steer(message)
+
+
+def turn_question_index(messages: Sequence[object]) -> int | None:
+    for index in range(len(messages) - 1, -1, -1):
+        if is_question(messages[index]):
+            return index
+    return None
+
+
+def turn_question(messages: Sequence[object]) -> HumanMessage | None:
+    index = turn_question_index(messages)
+    return messages[index] if index is not None else None  # type: ignore[return-value]
+
+
 def get_latest_user_query(messages: list[BaseMessage]) -> str:
-    for message in reversed(messages):
-        if isinstance(message, HumanMessage):
-            return content_to_text(message.content)
+    question = turn_question(messages)
+    if question is not None:
+        return content_to_text(question.content)
 
     if messages:
         last_message = messages[-1]

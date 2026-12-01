@@ -22,6 +22,8 @@ const mockSession = vi.mocked(requireAuthorizedSession)
 const mockList = vi.mocked(listSkills)
 const mockCreate = vi.mocked(createSkill)
 
+type SkillListItem = Awaited<ReturnType<typeof import('@/lib/skills/service').listSkills>>['skills'][number]
+
 const asSkill = (row: Pick<Skill, 'id' | 'name'>): Skill => row as unknown as Skill
 const validBody = { name: 'my-skill', description: 'Does things.', body: 'Body text.' }
 
@@ -66,7 +68,7 @@ describe('GET /api/skills', () => {
   it('lists the merged toolbox when the skills flag is on', async () => {
     session.featureFlags = ['skills']
     mockList.mockResolvedValue({
-      skills: [asSkill({ id: 'skill-1', name: 'a' })],
+      skills: [asSkill({ id: 'skill-1', name: 'a' }) as unknown as SkillListItem],
       categories: [
         { id: 'cat-1', name: 'Brandschutz', description: null, slug: null, sortOrder: 0, scope: 'org' as const },
       ],
@@ -79,7 +81,7 @@ describe('GET /api/skills', () => {
         { id: 'cat-1', name: 'Brandschutz', description: null, slug: null, sortOrder: 0, scope: 'org' },
       ],
     })
-    expect(mockList).toHaveBeenCalledWith(session)
+    expect(mockList).toHaveBeenCalledWith(session, {})
   })
 })
 

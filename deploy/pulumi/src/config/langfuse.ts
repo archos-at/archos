@@ -176,11 +176,10 @@ export function loadLangfuse(
     domain: langfuseDomain,
     webImage:
       cfg.get("langfuseWebImage") ??
-      // Digest read from the registry on 2026-11-03; 26.8 is a moving tag upstream, so the pin stays until a trivy-clean bump.
-      "ghcr.io/langfuse/langfuse@sha256:0814758db3db8e923f733be3884e7d7a9e3afd60568d874a610d78aae47476c5",
+      "ghcr.io/langfuse/langfuse@sha256:89e3523e9b361b7136cbbfbcaa4b55e07c36c8dfafedb6b573a79d6dcb9f8700",
     workerImage:
       cfg.get("langfuseWorkerImage") ??
-      "ghcr.io/langfuse/langfuse-worker@sha256:da9f618dd784219aa6508ab6941c4a89c4ef6fb429fb1734c4163df3baa8f1ca",
+      "ghcr.io/langfuse/langfuse-worker@sha256:3927458cda8f27d4271510cc33c911b59c93a78774203902df79d6492d483ab3",
     clickhouseImage:
       cfg.get("clickhouseImage") ??
       "clickhouse/clickhouse-server@sha256:13f4949b03320e04fe1d2f75ed38734530e78b55469168cc6d5062f198563269",

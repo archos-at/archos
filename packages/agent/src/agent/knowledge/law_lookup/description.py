@@ -53,7 +53,8 @@ not a search string.
 question, then the project's site, and the answer states which.
     instrument (str): An address: "{work}", "{sign} 63 {work}", a {name} document number or a \
 {_document_host(law)} URL. Naming a {sign} makes the lookup deterministic: the provision is cut out by its \
-number. Up to six in one call ("{plural} 75 {conjunction} 81 {work}"); past six it names those it did not read.
+number. Up to six in one call ("{plural} 75 {conjunction} 81 {work}"); past six it names those it did not read. \
+A line of the building-law record that names a route address gives the instrument of its route, verbatim.
     application (str): Only for the non-statute collections: {_collections_line(law)}. Empty for statute law.
     as_of (str): Optional YYYY-MM-DD: the version in force on that day (e.g. the filing day of a \
 submission). A past day is read only from {name} version documents of that day, a miss rather than today's \

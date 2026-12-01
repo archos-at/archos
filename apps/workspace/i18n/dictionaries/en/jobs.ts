@@ -26,7 +26,6 @@ export const jobs = {
     noSkill: 'No skill',
     output: {
       chat: 'Chat',
-      'deep-research': 'Report',
     },
   },
 

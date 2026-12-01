@@ -5,6 +5,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from agent.common.model_overrides import AgentGroup
+from agent.common.model_overrides import follow_group
 from agent.knowledge.base import BaseIngestor
 from agent.knowledge.base import TTLCleanupMixin
 from agent.knowledge.factory import register_ingestor
@@ -138,6 +140,14 @@ class LlamaIndexIngestor(
 
     def _embed_fingerprint_metadata(self) -> dict[str, str]:
         return embed_fingerprint_metadata(self.embed_model_name, self.embed_base_url)
+
+    @property
+    def summary_llm(self) -> Any:
+        return follow_group(self._summary_llm, AgentGroup.SMALL)
+
+    @summary_llm.setter
+    def summary_llm(self, llm: Any) -> None:
+        self._summary_llm = llm
 
     def generate_summary(self, text_content: str, file_name: str) -> str | None:
         if not self.generate_summary_enabled:

@@ -657,10 +657,10 @@ table stays, unread, until a migration drops it.
 - **A run is given back, not lost.** Hatchet reassigns what a lost worker held,
   up to the task's retries; when they are spent the on-failure task writes
   FAILURE unless a verdict stands.
-- **Elastic.** The `agent-worker` tier scales through KEDA on the `research-run`
-  backlog in Hatchet, not on CPU, which a job that waits on a model never moves
-  (`deploy/pulumi/src/app/agent-worker.ts`). The backlog is in Hatchet's
-  dashboard (`hatchet_tenant_queue_size`).
+- **Elastic.** The `agent-worker` tier that scaled on the `research-run` backlog
+  is gone with deep research (ADR-0202); the `ingest-worker` and `bff-jobs`
+  tiers scale the same way, on their Hatchet backlog and not on CPU. The backlog
+  is in Hatchet's dashboard (`hatchet_tenant_queue_size`).
 
 ### L4 — cost
 

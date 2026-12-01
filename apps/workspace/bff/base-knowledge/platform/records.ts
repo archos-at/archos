@@ -33,7 +33,9 @@ export function referencesOf(record: ProposedRecord): { id: string; type: Knowle
         ...(record.values.basisEditionId ? [{ id: record.values.basisEditionId, type: 'edition' as const }] : []),
       ]
     case 'golden_case':
-      return record.expected.edition ? [{ id: `edition:${record.expected.edition.editionKey}`, type: 'edition' }] : []
+      return [record.expected, ...record.followUps.map((followUp) => followUp.expected)].flatMap((expected) =>
+        expected.edition ? [{ id: `edition:${expected.edition.editionKey}`, type: 'edition' as const }] : [],
+      )
     default:
       return []
   }
@@ -133,6 +135,7 @@ export function bodyOf(record: ProposedRecord): Record<string, unknown> {
         context: record.context,
         expected: record.expected,
         mustNot: record.mustNot,
+        followUps: record.followUps,
         tags: record.tags,
       }
   }

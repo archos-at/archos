@@ -15,6 +15,7 @@ from agent.common.knowledge_context import trace_metadata
 from agent.common.knowledge_context import turn_knowledge_context
 from agent.common.law_gate import building_law_block
 from agent.common.law_gate import jurisdiction_note
+from agent.common.law_gate import law_base_update
 from agent.common.law_gate import law_sources_withheld
 from agent.common.law_gate import research_doctrine
 from agent.turn.context_client import _parse_blocks
@@ -254,11 +255,12 @@ def test_the_prompt_reads_the_gate_and_shows_the_chain_only_where_law_is_read(ga
     assert (building_law_block("Building law at this site") is None) is context.withholds_law
 
 
-def test_core_coverage_has_no_note_and_says_when_the_base_moved():
+def test_core_coverage_has_no_note_and_says_when_the_base_moved_apart_from_the_note():
     set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT"))
-    assert jurisdiction_note() is None
+    assert jurisdiction_note() is None and law_base_update() is None
     set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", updated_since_last_answer=("AT",)))
-    assert "updated since this conversation's last answer (AT)" in (jurisdiction_note() or "")
+    assert jurisdiction_note() is None
+    assert "updated since this conversation's last answer (AT)" in (law_base_update() or "")
 
 
 def test_an_assumed_site_is_read_from_the_leaf_s_certainty():

@@ -485,13 +485,15 @@ switching it off keeps nothing from the turns before.
 The ordinary answer to a chat question, researched and cited within the turn.
 
 **Deep research** (Tiefenrecherche):
-A commissioned research run that works through many documents in the background
-and delivers a report with findings, not a chat answer. ARCHOS proposes it, with
-a reason, when a question needs it.
+Retired (ADR-0202). It was a commissioned research run that worked through many
+documents in the background and delivered a report with findings. Its reports
+stay readable in the chats they were asked in, and a report filed into a project
+is an ordinary document. Long work will be the normal chat agent with a larger
+budget.
 
 **Rechercheplan** (research plan):
-What a deep research run will do and which documents it will read, shown for
-approval before it starts.
+What a deep research run was to do and which documents it was to read. It shows
+in old chats only.
 
 **Grundlage / Ausgeschlossen / Rahmen** (basis / excluded / frame):
 How a research plan treats documents: a Grundlage is read in full, an
@@ -521,8 +523,19 @@ _Avoid_: Auftrag, for this or for a run (the word stays only for a client's
 commission to the office); job, which is a claim-queue item in the code and
 nothing a person or an agent reads.
 
+**Skill** (skill):
+A way of working ARCHOS follows: the steps of a job, what to check, what to
+ask, what to deliver. Never a country's rules or thresholds, which ARCHOS
+reads from the knowledge of the site. *Persönlich* (personal, `user`), *Büro*
+(office, `organization`) or *Projekt* (project) says who holds it; of two with
+one name the project's wins, then the person's, then the office's, then the
+platform's (ADR-0203). A skill is not an Aufgabe: it says how, an Aufgabe says
+what and when.
+_Avoid_: a skill named after a subject or a regulation (*Brandschutz*), which
+is knowledge, not a way of working; Automatisierung for skills.
+
 **Lauf** (task run):
-One attempt at an Aufgabe, or one commissioned deep research: a single message
+One attempt at an Aufgabe (in an old chat also one retired deep research): a single message
 in the thread that asked for it. Agents read "task run".
 _Avoid_: Auftrag; "Aufgabe" for one attempt; job.
 

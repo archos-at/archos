@@ -155,14 +155,15 @@ def test_a_pull_request_or_queue_diffs_its_whole_base_and_a_push_its_last_green_
     )
 
 
-def test_a_merge_queue_run_is_full_and_builds_what_a_pull_request_would():
+def test_a_merge_queue_run_is_full_and_pushes_the_images_its_push_adopts():
     outputs = plan(event="merge_group", depth="full")
 
     assert "checks_requested" in CI["on"]["merge_group"]["types"]
-    assert all(runs(job, event="merge_group", outputs=outputs) for job in FULL_ONLY)
+    assert all(runs(job, event="merge_group", outputs=outputs) for job in FULL_ONLY if job != "image")
     assert not runs("backend-affected", event="merge_group", outputs=outputs)
     assert not runs("infra-preview", event="merge_group", outputs=outputs)
-    assert not runs("image-push", event="merge_group", outputs=outputs)
+    assert runs("image-push", event="merge_group", outputs=outputs)
+    assert not runs("image", event="merge_group", outputs=outputs)
     assert not runs("publish", event="merge_group", outputs=outputs)
 
 
@@ -716,21 +717,30 @@ def test_source_maps_are_uploaded_after_ci_by_a_workflow_nothing_waits_on():
         },
     }
     assert evaluate(job["if"], github=green_push)
-    for change in ({"event": "pull_request"}, {"conclusion": "failure"}, {"head_repository": {"full_name": "fork/x"}}):
+    for change in ({"event": "merge_group"}, {"conclusion": "failure"}):
+        run = green_push["event"]["workflow_run"] | change
+        assert evaluate(job["if"], github=green_push | {"event": {"workflow_run": run}})
+    assert "gh-readonly-queue/**" in workflow["on"]["workflow_run"]["branches"]
+    for change in (
+        {"event": "pull_request"},
+        {"conclusion": "cancelled"},
+        {"head_repository": {"full_name": "fork/x"}},
+    ):
         run = green_push["event"]["workflow_run"] | change
         assert not evaluate(job["if"], github=green_push | {"event": {"workflow_run": run}})
     assert "POSTHOG_CLI_API_KEY" not in json.dumps(JOBS)  # no job of CI holds the key any more
 
 
 def test_the_upload_runs_the_cli_the_build_injected_with():
-    package = json.loads((WORKFLOWS.parents[1] / "apps/workspace/package.json").read_text(encoding="utf-8"))
     steps = load("sourcemaps.yml")["jobs"]["upload"]["steps"]
     upload = next(s for s in steps if s.get("name") == "Upload to PostHog")
     fetch = next(s for s in steps if s.get("name") == "Fetch the run's source maps")
     assert "continue-on-error" not in fetch
     assert fetch["if"] == upload["if"] == "steps.maps.outputs.exported == 'true'"
 
-    assert upload["env"]["POSTHOG_CLI_VERSION"] == package["devDependencies"]["@posthog/cli"]
+    assert "POSTHOG_CLI_VERSION" not in upload["env"]
+    assert "contents/apps/workspace/package.json?ref=$RELEASE_VERSION" in upload["run"]
+    assert """.devDependencies["@posthog/cli"]""" in upload["run"]
     assert "--release-name workspace-ui" in upload["run"] and '--release-version "$RELEASE_VERSION"' in upload["run"]
 
 
@@ -740,6 +750,21 @@ def test_only_the_pushed_frontend_build_exports_its_source_maps():
 
     assert push["with"]["export-sourcemaps"] == "${{ matrix.name == 'frontend' }}"
     assert "export-sourcemaps" not in pull_request["with"]
+
+
+def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_it():
+    for job in ("image", "image-push"):
+        build = next(s for s in JOBS[job]["steps"] if s.get("uses") == "./.github/actions/build-image")
+        assert build["with"]["next-cache"] == "${{ matrix.name == 'frontend' }}", job
+
+    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
+    steps = action["runs"]["steps"]
+    builds = [s for s in steps if "docker/build-push-action" in s.get("uses", "")]
+    assert {s["with"].get("build-contexts") for s in builds} == {"${{ steps.seed.outputs.context }}"}
+    seed = next(s for s in steps if s.get("id") == "seed")
+    assert "@$digest" in seed["run"]
+    keep = next(s for s in builds if s["with"].get("target") == "next-cache")
+    assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true'"
 
 
 def test_every_ci_job_runs_the_node_version_the_repository_pins():
@@ -812,6 +837,9 @@ def test_the_staging_preview_runs_on_a_pull_request_from_this_repository_only():
 CLUSTER = {"CI_RUNNER": "dev-cluster"}
 ON_CLUSTER = "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"
 CLUSTER_WORKFLOWS = ["ci.yml", "testmon.yml", "sourcemaps.yml"]
+# The run's first and last job: on the cluster each waited up to 1.6 min for a cold runner
+# at both ends of every run, for under a minute of work.
+GATE_JOBS = {"changes", "ci-ok"}
 ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
@@ -888,6 +916,9 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
 @pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
 def test_a_job_runs_on_github_exactly_when_it_needs_docker_root_a_secret_or_a_write_token(workflow):
     for name, job in load(workflow)["jobs"].items():
+        if workflow == "ci.yml" and name in GATE_JOBS:
+            assert job["runs-on"] == "ubuntu-latest", name
+            continue
         reasons = github_only(job)
         if reasons:
             assert job["runs-on"] == "ubuntu-latest", f"{workflow} {name} could land on the cluster: {reasons}"
@@ -925,7 +956,7 @@ def test_the_cluster_path_swaps_each_container_for_the_runner_images_binary():
 def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {"packages", "hatchet", "image", "image-push", "publish", "infra-preview"}
+    assert hosted == {"packages", "hatchet", "image", "image-push", "publish", "infra-preview", *GATE_JOBS}
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 
@@ -972,3 +1003,11 @@ def test_the_trivy_scan_runs_the_binary_on_a_runner_without_docker(tmp_path):
     log = calls.read_text(encoding="utf-8").splitlines()
     assert log and all(line.startswith("trivy ") for line in log)
     assert f"--ignorefile {tmp_path}/.trivyignore.yaml" in log[-1]
+
+
+def test_one_commit_publishes_its_sha_tag_once_across_branches():
+    group = JOBS["publish"]["concurrency"]
+    assert group == {"group": "publish-${{ github.sha }}", "cancel-in-progress": False}
+    step = next(s for s in JOBS["publish"]["steps"] if s.get("name", "").startswith("Tag sha-"))
+    assert "tags = [] if tagged else" in step["run"]  # an existing sha- tag is never rewritten
+    assert 'f"{repo}@{source}"' in step["run"]  # tagged from the digest, not the movable inputs- name

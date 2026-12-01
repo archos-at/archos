@@ -10,22 +10,16 @@ class AgentConfig:
     """Imports the agent module on first use and returns the agent class."""
 
     config_name: str
-    """Agent-runtime config function name, e.g., 'deep_research_agent'"""
+    """Agent-runtime config function name, e.g., 'shallow_research_agent'"""
 
     description: str = ""
     """Human-readable description of the agent."""
 
 
-def _deep_researcher() -> type:
-    from agent.agents.deep_researcher.agent import DeepResearcherAgent
-
-    return DeepResearcherAgent
-
-
 def _chat() -> type:
-    from agent.core.agent import ChatAgent
+    from agent.core.deep.job import DeepChatJob
 
-    return ChatAgent
+    return DeepChatJob
 
 
 def _project_intake() -> type:
@@ -35,11 +29,6 @@ def _project_intake() -> type:
 
 
 AGENT_REGISTRY: dict[str, AgentConfig] = {
-    "deep_researcher": AgentConfig(
-        load=_deep_researcher,
-        config_name="deep_research_agent",
-        description="Performs comprehensive multi-loop deep research",
-    ),
     "researcher": AgentConfig(
         load=_chat,
         config_name="shallow_research_agent",

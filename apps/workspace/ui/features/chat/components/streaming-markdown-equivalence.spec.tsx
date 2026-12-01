@@ -35,6 +35,7 @@ const stepKey = (step: Step): string =>
   JSON.stringify([step.body, [...step.numbers], step.cards, step.callout, step.streaming])
 
 const RUN_STRIDE = 8
+const EMPTY_CELL = '\u200b'
 const EVERY_PREFIX = process.env.STREAM_EQUIVALENCE_EVERY_PREFIX === '1'
 const PLAIN = /[\p{L}\p{N} ]/u
 function telling(text: string, length: number): boolean {
@@ -218,7 +219,7 @@ describe('a reveal step', () => {
     const { container, rerender } = render(view(start))
     const walker = document.createTreeWalker(container.querySelector('.markdown-content')!)
     const shown: Node[] = []
-    while (walker.nextNode()) shown.push(walker.currentNode)
+    while (walker.nextNode()) if (walker.currentNode.textContent !== EMPTY_CELL) shown.push(walker.currentNode)
     expect(shown.length).toBeGreaterThan(3)
     for (const step of steps) {
       rerender(view(step))

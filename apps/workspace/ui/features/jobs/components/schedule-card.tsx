@@ -179,6 +179,7 @@ export function ScheduleEnableSwitch({
         checked={job.enabled}
         disabled={toggling}
         onCheckedChange={(checked) => void toggleEnabled(checked)}
+        data-attr="job-toggle"
         aria-label={
           job.enabled
             ? t('list.disableAria', { name: job.name })

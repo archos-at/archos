@@ -6,5 +6,5 @@ export default async function SkillsRedirect({
   params: Promise<{ id: string }>
 }): Promise<never> {
   const { id } = await params
-  redirect(`/app/projects/${encodeURIComponent(id)}/automation?tab=skills`)
+  redirect(`/app/projects/${encodeURIComponent(id)}/settings/skills`)
 }

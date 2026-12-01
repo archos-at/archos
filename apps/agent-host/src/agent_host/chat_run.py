@@ -23,6 +23,8 @@ from agent.common.wire_v2 import UserMessage
 from agent.common.write_fence import TurnFenced
 from agent.common.write_fence import bind_write_fence
 from agent.common.write_fence import unbind_write_fence
+from agent.core.deep.resume import bind_reply
+from agent.core.deep.resume import reset_reply
 from agent.observability import answer_failure
 from agent.observability.answer_scores import steer_scores
 from agent.observability.langfuse_scores import emit_scores
@@ -126,12 +128,14 @@ async def _drive(
     record_turn_trigger(request.trigger)
     steering = bind_steer_inbox(turn.inbox)
     thread = bind_thread_reply(turn.thread_reply)
+    answering = bind_reply(turn.reply)
     try:
         await _run_in_session(turn, request, session_manager=session_manager, socket=socket, caller=caller, tags=tags)
     except Exception as exc:
         record_turn_error(_error_for(exc).code, str(exc))
         raise
     finally:
+        reset_reply(answering)
         reset_thread_reply(thread)
         unbind_steer_inbox(steering)
         end_trace_contributions(contributions)

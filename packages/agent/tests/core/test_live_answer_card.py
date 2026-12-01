@@ -92,8 +92,7 @@ def test_the_tool_cards_are_read_once_per_call():
 
 
 async def test_the_live_positions_are_the_terminals():
-    from agent.common.answer_envelope import AnswerMeta
-    from agent.core.envelope_cards import _register_envelope_cards
+    from agent.core.envelope_cards import register_answer_cards
 
     prose = "Die Tabelle:\n\n[[card:1]]\n\nDie Karte:\n\n[[card:2]]"
     envelope = [
@@ -105,7 +104,7 @@ async def test_the_live_positions_are_the_terminals():
         live = LiveAnswer(_registry())
         placed = live.place(prose)
         streamed = [*live.tool_cards(), *(live.card(payload) for payload in envelope)]
-        terminal = await _register_envelope_cards(AnswerMeta(cards=envelope), prose, [], None)
+        terminal, _ = await register_answer_cards(envelope, prose, [], None)
     finally:
         reset_card_registry(token)
     assert placed == terminal

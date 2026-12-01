@@ -6,6 +6,7 @@ const config :Workerd.Config = (
     (name = "run-storage", disk = (path = "/run/code-runner/do", writable = true)),
     (name = "no-network", network = (allow = [])),
     (name = "browser-renderer", external = (address = "127.0.0.1:9", http = ())),
+    (name = "tool-relay", external = (address = "127.0.0.1:9", http = ())),
   ],
   sockets = [ (name = "http", address = "127.0.0.1:8081", http = (), service = "main") ],
 );
@@ -24,6 +25,7 @@ const runner :Workerd.Worker = (
     (name = "RUNNER", durableObjectNamespace = "Runner"),
     (name = "BROWSER_RENDERER", service = "browser-renderer"),
     (name = "BROWSER_RENDERER_ADDR", fromEnvironment = "BROWSER_RENDERER_ADDR"),
+    (name = "TOOL_RELAY", service = "tool-relay"),
   ],
   durableObjectNamespaces = [ (className = "Runner", uniqueKey = "code-runner", enableSql = true) ],
   durableObjectStorage = (localDisk = "run-storage"),

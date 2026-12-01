@@ -2,8 +2,8 @@
 
 A stored-data rewrite that a migration cannot do in one transaction (a rename
 that must wait until every writer is switched, a Qdrant payload copy) is a
-**registered backfill**. The deploy runs every one of them on every deploy;
-nobody runs one with `kubectl exec`.
+**registered backfill**. The deploy runs every one of them whenever the app or
+the backfills change; nobody runs one with `kubectl exec`.
 
 ## Register one
 
@@ -30,7 +30,8 @@ first line):
 | `expires` | `drop after release YYYY-Www`: the contract deletes the directory with the legacy readers. |
 
 Every backfill is idempotent: on dev and prod every registered backfill runs on
-every deploy, and almost every run finds 0.
+every deploy that moves the backend or frontend image or a backfill, and almost
+every run finds 0.
 
 ## What the deploy does
 
@@ -51,8 +52,9 @@ container, in name order, so they run one after another:
   (`deploy/pulumi/src/app/backfills.ts`): Qdrant, `SUMMARY_DB` and the BFF credentials.
   The frontend admits it through `allow-same-namespace`.
 
-The Job runs again whenever the image tag or a registered file changes, so on
-every deploy. Pulumi awaits it (65 minutes at most; `activeDeadlineSeconds` 60
+The Job runs again whenever the backend or frontend image (its
+`deploy/app-images` annotation) or a registered backfill changes. Staging pins
+images by digest, so a deploy that rebuilt neither app image skips it. Pulumi awaits it (65 minutes at most; `activeDeadlineSeconds` 60
 minutes). A count above 0 after the apply fails the container, the Job (one
 retry), and so the deploy: a failed `before-readers` backfill stops the rollout
 before any new reader starts; a failed `after-switch` one leaves the release

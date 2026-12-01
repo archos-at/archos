@@ -157,6 +157,12 @@ env:
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'
+    - 'js:@tiptap/extension-image'
+    - 'js:@tiptap/extensions'
+    - 'js:@tiptap/markdown'
+    - 'js:@tiptap/pm'
+    - 'js:@tiptap/react'
+    - 'js:@tiptap/starter-kit'
     - 'js:github-slugger'
     - 'js:micromark'
     - 'js:micromark-extension-gfm'
@@ -319,6 +325,7 @@ packages:
     - 'py:pyjwt'
     - 'py:redis'
     - 'py:sqlalchemy'
+    - 'py:websockets'
   'DNS lookups of a mail sender''s domain (DKIM, DMARC, SPF) through the cluster''s resolver; no message content':
     - 'js:mailauth'
   'the agent runtime and its frameworks: network only through the models and exporters the rows above name':

@@ -2667,16 +2667,6 @@
    "withheld": null,
    "reason": null
   },
-  "task-run-commission": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": "native:create_task",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent proposes a task, or commissions a run, with its own `create_task`, whose card the person confirms"
-  },
   "task-run-document-add": {
    "kind": "catalog",
    "domain": "tasks",
@@ -4739,6 +4729,46 @@
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
   },
   "platform-skill-delete": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
+  "platform-skill-export": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
+  "platform-skill-files-put": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
+  "platform-skill-get": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
+  "platform-skill-import": {
    "kind": "catalog",
    "domain": "platform",
    "sensitivity": null,

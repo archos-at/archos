@@ -85,7 +85,7 @@ describe('hand-written controls in answer content', () => {
 
   it('FindingsMatrix sizes every button and link for a finger', () => {
     const { container } = render(
-      createElement(FindingsMatrix, { findings, anchorPrefix: 'src-', onCommission: async () => true })
+      createElement(FindingsMatrix, { findings, anchorPrefix: 'src-' })
     )
     const controls = controlsIn(container)
     expect(controls.length).toBeGreaterThan(0)

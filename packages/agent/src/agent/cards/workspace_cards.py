@@ -81,8 +81,10 @@ class DocumentDraftCard(CardModel):
             "description": (
                 "A document the agent wrote into this conversation's working directory.\n"
                 "\n"
-                "System-emitted by the working directory's ``write_file`` / ``edit_file``, and\n"
-                "again by ``file_draft`` once the draft has become a project document.\n"
+                "System-emitted by ``present_draft``, when the agent shows the person a file it\n"
+                "made, and by ``file_draft`` once the draft has become a project document. Until\n"
+                "then a file in the working directory has no card. Once shown, every later\n"
+                "``write_file`` / ``edit_file`` or run that changes it updates this card.\n"
                 "\n"
                 "**The card has two states, and the difference is three fields.** Unfiled, it\n"
                 "reports a file that exists in this conversation and nowhere else: not filed,\n"

@@ -43,7 +43,7 @@ const fixtures = (now: number) => {
     }),
     row({
       id: 'task-1b',
-      kind: 'deep-research',
+      kind: 'compliance_check',
       title: 'Wöchentlicher OIB-Brandschutz-Scan',
       goal: null,
       trigger: 'schedule',
@@ -87,7 +87,7 @@ const fixtures = (now: number) => {
   ]
   const arriving = row({
     id: 'task-new',
-    kind: 'deep-research',
+    kind: 'compliance_check',
     title: 'Recherche Lärmschutz Innenhof',
     goal: 'Welche Grenzwerte gelten für den Innenhof zur Nachbarliegenschaft?',
     status: 'running',

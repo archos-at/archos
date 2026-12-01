@@ -5,7 +5,7 @@ config:
 
   grid-oib:imageRegistry: ghcr.io/archos-at
 
-  grid-oib:imageTag: sha-a96fc2b68e4173d5d8e5091c33885a71f92d5248
+  grid-oib:imageTag: sha-9a3629d2f6a287b38eb453afcd676f8ccd8c1cf6
   grid-oib:knowledgeCarry: "true"
 
   grid-oib:storageClass: premium
@@ -50,7 +50,6 @@ config:
   grid-oib:seaweedfsAccessKey: grid
 
   grid-oib:backendRequestsCpu: "1400m"
-  grid-oib:legacyChatRequestsCpu: "400m"
   grid-oib:backendRequestsMemory: 2Gi
   grid-oib:backendLimitsCpu: "4"
   grid-oib:backendLimitsMemory: 8Gi

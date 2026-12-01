@@ -8,6 +8,8 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 ACCOUNTING_FIELDS = ("cost", "is_byok")
+PROVIDER_USAGE_KEY = "token_usage"
+PROVIDER_GENERATION_ID_KEY = "id"
 
 
 def as_int(value: Any) -> int:
@@ -64,9 +66,26 @@ def chunk_accounting(usage: Any) -> dict[str, Any] | None:
     return accounting or None
 
 
+def carry_stream_usage(generation: Any, chunk: Any) -> None:
+    from agent.common.cost_tracking import RESPONSES_ACCOUNTING_KEY
+
+    if generation is None or not isinstance(chunk, dict):
+        return
+    metadata = generation.message.response_metadata
+    accounting = chunk_accounting(chunk.get("usage"))
+    if accounting:
+        metadata[RESPONSES_ACCOUNTING_KEY] = dict(accounting)
+    usage = chunk.get("usage")
+    if not isinstance(usage, dict) or not isinstance(usage.get("prompt_tokens"), int | float):
+        return
+    metadata[PROVIDER_USAGE_KEY] = dict(usage)
+    generation_id = chunk.get("id")
+    if isinstance(generation_id, str) and generation_id:
+        metadata[PROVIDER_GENERATION_ID_KEY] = generation_id
+
+
 def install_chat_stream_cost_carrier() -> bool:
     logger = logging.getLogger(__name__)
-    from agent.common.cost_tracking import RESPONSES_ACCOUNTING_KEY
 
     try:
         from langchain_openai.chat_models.base import BaseChatOpenAI
@@ -83,9 +102,7 @@ def install_chat_stream_cost_carrier() -> bool:
     def convert(self: Any, chunk: Any, *args: Any, **kwargs: Any) -> Any:
         generation = original(self, chunk, *args, **kwargs)
         try:
-            accounting = chunk_accounting(chunk.get("usage")) if isinstance(chunk, dict) else None
-            if generation is not None and accounting:
-                generation.message.response_metadata[RESPONSES_ACCOUNTING_KEY] = dict(accounting)
+            carry_stream_usage(generation, chunk)
         except Exception:  # noqa: BLE001 - accounting must never break an answer
             logger.warning("Could not carry the streamed usage cost", exc_info=True)
         return generation

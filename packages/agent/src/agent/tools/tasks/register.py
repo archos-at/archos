@@ -9,6 +9,13 @@ from agent import project_context
 from agent.cards.workspace_cards import TaskKind
 from agent.common.bff_http import SignedEnvelope
 from agent.common.brand import PRODUCT_NAME
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -124,6 +131,23 @@ _CREATE_TASK_DESCRIPTION = (
     "work is CREATED, not done. "
     "A task belongs to a project: without a project in this conversation none is created; tell "
     "the user so instead of retrying."
+)
+
+
+declare(
+    ToolDeclaration(
+        name="create_task",
+        nat_type="create_task",
+        chat=True,
+        evidence=NotASource("hands work over; the confirmation is not evidence"),
+        corpus=None,
+        status="status.action.taskCreated",
+        step="task",
+        writes_project_state=False,
+        needs=frozenset({Needs.PROJECT, Needs.PERSON}),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "queues work; returns the task it created"),
+    )
 )
 
 

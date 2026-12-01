@@ -129,7 +129,7 @@ async def validate_token_with_validators(token: str, validators: list) -> dict[s
 def detect_internal_caller(headers: dict[bytes, bytes]) -> dict[str, Any]:
     token = extract_auth_token(headers)
     headless = is_headless_request(headers)
-    marks = {"skip_clarifier": headless, **({"headless": True} if headless else {})}
+    marks = {"headless": True} if headless else {}
     if token:
         return {"type": "unverified_jwt", "token": token, **marks}
     return {"type": "internal", **marks}
@@ -149,7 +149,6 @@ async def resolve_request_user(
         user, error_code = await validate_token_with_error(token, validators)
         if user is not None:
             if is_headless_request(headers):
-                user["skip_clarifier"] = True
                 user["headless"] = True
             return user, None, is_external, None
 
@@ -158,7 +157,7 @@ async def resolve_request_user(
 
     if is_external:
         if not require_auth:
-            return {"type": "anonymous", "skip_clarifier": True}, None, is_external, None
+            return {"type": "anonymous"}, None, is_external, None
         return None, 401, is_external, "token_missing"
 
     return detect_internal_caller(headers), None, is_external, None
@@ -220,7 +219,7 @@ class AuthMiddleware:
             return
 
         if is_external and path in AUTH_EXEMPT_PATHS:
-            user = {"type": "anonymous", "skip_clarifier": True}
+            user = {"type": "anonymous"}
             await self._call_app(scope, receive, send, headers, user)
             return
 

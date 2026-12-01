@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { createJobSchema, patchJobSchema } from '@/lib/jobs/types'
-import { commissionRunSchema } from '@/lib/runs/commission-wire'
 import { planDocumentSchema } from '@/lib/runs/plan-documents'
 import {
   RUN_REPORT_MAX_CHARS,
@@ -108,7 +107,7 @@ export const tasksOperations = [
     summary: 'List the task runs of a project',
     description:
       'A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by ' +
-      '`taskId`, `kind` (`deep-research` needs the deep-research feature), `status`, `review` (`none`: awaiting ' +
+      '`taskId`, `kind`, `status`, `review` (`none`: awaiting ' +
       'task-run-review). Answers `{ runs, nextCursor }`, at most ' +
       `${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as \`cursor\` for the next.`,
     method: 'GET',
@@ -130,21 +129,6 @@ export const tasksOperations = [
     params: runParams,
     body: reviewTaskSchema,
     load: () => import('@/app/api/projects/[id]/runs/[runId]/review/route'),
-  },
-  {
-    name: 'task-run-commission',
-    domain: 'tasks',
-    links: 'task-run',
-    summary: 'Commission a research run',
-    description:
-      'Start a deep research run in a project conversation (`conversationId`, conversation-list): `question`, ' +
-      'optional `context` and `documents` ({ basis, excluded } document names). Answers `{ runId, ' +
-      'runMessageId, conversationId, status }`; poll task-run-get.',
-    method: 'POST',
-    path: '/api/projects/[id]/runs',
-    params: projectParams,
-    body: commissionRunSchema,
-    load: () => import('@/app/api/projects/[id]/runs/route'),
   },
   {
     name: 'task-run-get',

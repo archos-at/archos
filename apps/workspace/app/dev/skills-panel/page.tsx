@@ -1,82 +1,102 @@
 'use client'
 
 import type { JSX } from 'react'
-import type { SkillCategoryListItem } from '@/adapters/api/skills-client'
+import type { SkillCategoryListItem, SkillListItem } from '@/adapters/api/skills-client'
 
 import { I18nProvider } from '@/i18n'
-import { SkillsPanel } from '@/features/skills/components/skills-panel'
+import { SkillsSection } from '@/features/skills/components/skills-section'
 
 const CATEGORIES: SkillCategoryListItem[] = [
   {
-    id: 'cat-oib',
-    name: 'OIB',
+    id: 'cat-processes',
+    name: 'Arbeitsweisen',
     description: null,
-    slug: 'oib',
+    slug: 'processes',
     sortOrder: 10,
     scope: 'platform',
   },
   {
     id: 'cat-eigene',
-    name: 'Eigene Prüfungen',
-    description: 'Büro-interne Abläufe.',
+    name: 'Büroabläufe',
+    description: 'Wie dieses Büro arbeitet.',
     slug: null,
     sortOrder: 0,
     scope: 'org',
   },
 ]
 
-const SKILLS = [
+const own = { metadata: {}, origin: 'org' as const, clonedFrom: null, projectId: null, createdAt: '2026-11-10T09:00:00Z', updatedAt: '2026-11-16T09:00:00Z' }
+const offer = { origin: 'platform' as const, scope: 'platform' as const, projectId: null, shadowedBy: null, canEdit: true, clonedFrom: null, createdAt: null, updatedAt: null }
+
+const SKILLS: SkillListItem[] = [
   {
+    ...own,
     id: 'skill-1',
-    name: 'acoustic-report',
-    description: 'Drafts the acoustic compliance report (OIB-Richtlinie 5).',
-    body: 'Draft a report on sound insulation per OIB Richtlinie 5.\n\nUse the project documents as the source of truth for the building’s construction.',
-    metadata: {},
-    origin: 'org',
+    name: 'baustellenprotokoll',
+    description: 'Ein Protokoll der Baustellenbesprechung: Teilnehmer, Punkte, wer bis wann.',
+    body: '1. Teilnehmer und Datum aus der Einladung.\n2. Jeder Punkt mit Zuständigen und Frist.\n3. Offene Punkte der letzten Besprechung zuerst.',
+    scope: 'user',
+    shadowedBy: null,
+    canEdit: true,
     enabled: true,
-    clonedFrom: null,
-    categoryId: 'cat-eigene',
-    createdAt: '2026-07-10T09:00:00Z',
-    updatedAt: '2026-07-16T09:00:00Z',
+    categoryId: null,
   },
   {
+    ...own,
     id: 'skill-2',
-    name: 'escape-routes',
-    description: 'Verifies escape route widths and lengths against OIB-Richtlinie 2.3.',
-    body: 'Verify every escape route’s width and length against OIB-Richtlinie 2.3.\n\nName each deviation with its exact clause.',
-    metadata: { 'grid-agents': 'deep_researcher' },
-    origin: 'org',
-    enabled: false,
-    clonedFrom: null,
-    categoryId: null,
-    createdAt: '2026-07-12T10:00:00Z',
-    updatedAt: '2026-07-12T10:00:00Z',
-  },
-  {
-    id: null,
-    name: 'oib-fire-check',
-    description: 'Checks a project against the OIB fire-safety guideline (OIB-Richtlinie 2).',
-    body: 'Act as a fire-safety reviewer.\n\n1. Read the project brief and identify every fire-safety relevant building part.\n2. Verify each against OIB-Richtlinie 2 (brandschutztechnische Anforderungen).\n3. List deviations with the exact clause number and a suggested fix.',
-    metadata: { 'grid-catalog': 'curated' },
-    origin: 'platform',
+    name: 'planlauf',
+    description: 'Wie das Büro einen Planstand an die Fachplaner verschickt und den Rücklauf verfolgt.',
+    body: '1. Planliste aus dem aktuellen Stand.\n2. Verteiler aus dem Steckbrief.\n3. Rücklauf je Fachplaner mit Frist.',
+    scope: 'organization',
+    shadowedBy: null,
+    canEdit: true,
     enabled: true,
-    clonedFrom: null,
-    categoryId: 'cat-oib',
-    createdAt: null,
-    updatedAt: null,
+    categoryId: 'cat-eigene',
   },
   {
-    id: null,
-    name: 'energy-certificate-check',
-    description: 'Reviews the energy certificate against OIB-Richtlinie 6.',
-    body: 'Compare the project’s energy certificate against OIB-Richtlinie 6 and list every value that misses its limit.',
-    metadata: { 'grid-catalog': 'curated', 'grid-agents': 'deep_researcher' },
-    origin: 'platform',
-    enabled: false,
-    clonedFrom: null,
+    ...own,
+    id: 'skill-3',
+    name: 'baustellenprotokoll',
+    description: 'Das Büroformat für Baustellenprotokolle.',
+    body: 'Kopf, Teilnehmer, Punkte, Verteiler.',
+    scope: 'organization',
+    shadowedBy: 'user',
+    canEdit: true,
+    enabled: true,
+    categoryId: 'cat-eigene',
+  },
+  {
+    ...own,
+    id: 'skill-4',
+    name: 'uebergabe-bauherr',
+    description: 'Wie in diesem Projekt Unterlagen an die Bauherrschaft übergeben werden.',
+    body: '1. Mappe nach Planliste.\n2. Übergabe mit Protokoll.',
+    scope: 'project',
+    projectId: 'p1',
+    shadowedBy: null,
+    canEdit: false,
+    enabled: true,
     categoryId: null,
-    createdAt: null,
-    updatedAt: null,
+  },
+  {
+    ...offer,
+    id: null,
+    name: 'submission-check',
+    description: 'What this building application still lacks for the authority it goes to.',
+    body: '# Completeness of the submission, not the quality of the design',
+    metadata: { catalog: 'curated' },
+    enabled: true,
+    categoryId: 'cat-processes',
+  },
+  {
+    ...offer,
+    id: null,
+    name: 'existing-building',
+    description: 'What still binds after a conversion, change of use or major renovation.',
+    body: '# The regime first, then the requirement',
+    metadata: { catalog: 'curated' },
+    enabled: false,
+    categoryId: 'cat-processes',
   },
 ]
 
@@ -98,7 +118,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       const method = (init?.method ?? 'GET').toUpperCase()
-      if (url === '/api/skills') {
+      if (url === '/api/skills' || url.startsWith('/api/skills?')) {
         return Response.json({ skills: SKILLS, categories })
       }
       if (url === '/api/skill-categories' && method === 'GET') {
@@ -142,8 +162,10 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 export default function SkillsDevPage(): JSX.Element {
   return (
     <I18nProvider initialLocale="de" fixedLocale>
-      <main className="mx-auto flex flex-col gap-6 p-8" data-testid="skills-panel-preview">
-        <SkillsPanel canManageOrgSkills />
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8" data-testid="skills-panel-preview">
+        <SkillsSection holder="user" canWrite />
+        <SkillsSection holder="organization" canWrite />
+        <SkillsSection holder="project" projectId="p1" canWrite={false} />
       </main>
     </I18nProvider>
   )

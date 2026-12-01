@@ -1,19 +1,24 @@
 from __future__ import annotations
 
+import functools
 import html
 import logging
-from collections.abc import Mapping
+from collections.abc import Generator
 from collections.abc import Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from deepagents.backends import CompositeBackend
 from deepagents.middleware.skills import SkillsMiddleware
 from langchain.agents.middleware.types import ModelRequest
 
-from .backend import OFFICE_SOURCE
 from .backend import SKILLS_ROOT
 from .backend import SkillsBackend
-from .backend import skill_path
+from .backend import mounted_path
+from .files import SkillFilesUnavailable
+from .files import SkillFolders
+from .files import platform_authored
 from .legacy_names import canonical_skill_name
 from .legacy_names import find_skill
 from .models import Skill
@@ -47,12 +52,11 @@ _CARDS_DOCTRINE = (
 )
 
 
-def skills_middleware(backend: Any, sources: Sequence[str]) -> SkillsMiddleware:
-    return SkillsMiddleware(backend=backend, sources=list(sources), system_prompt=SKILLS_PROMPT)
+CATALOG_SOURCE = (SKILLS_ROOT, "Office")
 
 
-def source_path(source: str) -> str:
-    return f"{SKILLS_ROOT}{source}/"
+def skills_middleware(backend: Any) -> SkillsMiddleware:
+    return SkillsMiddleware(backend=backend, sources=[CATALOG_SOURCE], system_prompt=SKILLS_PROMPT)
 
 
 def preferred_cards_block(skill: Skill) -> str | None:
@@ -68,37 +72,33 @@ def preferred_cards_block(skill: Skill) -> str | None:
 
 
 class SkillRuntime:
-    def __init__(self, sources: Mapping[str, Sequence[Skill]] | None = None) -> None:
-        self._sources = {name: tuple(skills) for name, skills in (sources or {}).items() if skills}
-        self._by_name: dict[str, Skill] = {}
-        self._path: dict[str, str] = {}
-        for source, skills in self._sources.items():
-            for skill in skills:
-                self._by_name[skill.name] = skill
-                self._path[skill.name] = f"{SKILLS_ROOT.rstrip('/')}{skill_path(source, skill.name)}"
+    def __init__(self, skills: Sequence[Skill] = ()) -> None:
+        self._by_name: dict[str, Skill] = {skill.name: skill for skill in skills}
         self._activated: list[str] = []
         self._pinned: list[str] = []
-        self.backend = SkillsBackend(self._sources, on_read=self._record_activation, read_suffix=preferred_cards_block)
-
-    @classmethod
-    def office(cls, skills: Sequence[Skill]) -> SkillRuntime:
-        return cls({OFFICE_SOURCE: skills})
+        self._folders = SkillFolders()
+        self.backend = SkillsBackend(
+            tuple(self._by_name.values()),
+            folders=self._folders,
+            on_read=self._record_activation,
+            read_suffix=preferred_cards_block,
+        )
 
     @property
     def skills(self) -> tuple[Skill, ...]:
         return tuple(self._by_name.values())
 
-    @property
-    def sources(self) -> tuple[str, ...]:
-        return tuple(self._sources)
-
     def mounted(self) -> CompositeBackend:
         return CompositeBackend(default=self.backend, routes={SKILLS_ROOT: self.backend})
 
+    @functools.cached_property
+    def catalog(self) -> str | None:
+        return self.catalog_block()
+
     def catalog_block(self) -> str | None:
-        if not self._sources:
+        if not self._by_name:
             return None
-        middleware = skills_middleware(self.mounted(), [source_path(s) for s in self._sources])
+        middleware = skills_middleware(self.mounted())
         loaded = middleware.before_agent({}, None, None) or {}  # ty: ignore[invalid-argument-type]
         request = ModelRequest(model=None, messages=[], state=dict(loaded))  # ty: ignore[invalid-argument-type]
         message = middleware.modify_request(request).system_message
@@ -125,7 +125,7 @@ class SkillRuntime:
             cards = preferred_cards(skill.metadata)
             if cards:
                 body = f"{body}\n\n{_CARDS_LINE.format(types=', '.join(f'`{c}`' for c in cards))}"
-            attrs = f'name="{html.escape(name, quote=True)}" path="{html.escape(self._path[name], quote=True)}"'
+            attrs = f'name="{html.escape(name, quote=True)}" path="{html.escape(mounted_path(name), quote=True)}"'
             parts.append(f"<skill {attrs}>\n{body}\n</skill>")
         return "\n\n".join(parts)
 
@@ -146,8 +146,10 @@ class SkillRuntime:
             return
         self._activated.append(skill.name)
         from .events import emit_skill_activated
+        from .events import report_skill_activated
 
         emit_skill_activated(skill)
+        report_skill_activated(skill)
 
     def record_applied(self, names: Sequence[str]) -> tuple[str, ...]:
         accepted: list[str] = []
@@ -162,3 +164,32 @@ class SkillRuntime:
             self._record_activation(self._by_name[name])
             accepted.append(name)
         return tuple(accepted)
+
+    def run_folders(self) -> tuple[dict[str, dict[str, bytes]], dict[str, str]]:
+        folders: dict[str, dict[str, bytes]] = {}
+        failed: dict[str, str] = {}
+        for name in dict.fromkeys((*self._activated, *self._pinned)):
+            skill = self._by_name[name]
+            if not platform_authored(skill):
+                continue
+            try:
+                folders[name] = self._folders.folder(skill)
+            except SkillFilesUnavailable as exc:
+                failed[name] = str(exc)
+        return folders, failed
+
+
+_turn_skills: ContextVar[SkillRuntime | None] = ContextVar("turn_skills", default=None)
+
+
+@contextmanager
+def bound_skills(runtime: SkillRuntime | None) -> Generator[None]:
+    token = _turn_skills.set(runtime)
+    try:
+        yield
+    finally:
+        _turn_skills.reset(token)
+
+
+def current_skills() -> SkillRuntime | None:
+    return _turn_skills.get()

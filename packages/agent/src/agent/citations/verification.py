@@ -14,6 +14,7 @@ from agent.citations.entries import NO_SOURCE_REASON
 from agent.citations.entries import CitationVerificationResult
 from agent.citations.entries import SourceEntry
 from agent.citations.extraction import URL_TRIM_CHARS
+from agent.citations.labelled_sources import number_labelled_sources
 from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.references import REFERENCE_SECTION_RE
@@ -95,7 +96,7 @@ def verify_citations(
     drop_unresolved: bool = False,
     check_locus: bool = False,
 ) -> CitationVerificationResult:
-    report_text = normalize_citation_syntax(report_text)
+    report_text = number_labelled_sources(normalize_citation_syntax(report_text))
 
     all_sources = registry.all_sources()
     if not all_sources:

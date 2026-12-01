@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from functools import cache
 from typing import Any
 
 from langchain_core.messages import ToolMessage
@@ -10,6 +11,8 @@ from langchain_core.tools import BaseTool
 from agent.citations.entries import EmptySourceRegistryError
 from agent.common import citation_events
 from agent.common import get_source_id_for_tool
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import declared_tools
 from agent.common.tool_validation import validate_tool_availability
 
 logger = logging.getLogger(__name__)
@@ -22,13 +25,19 @@ def _source_lookup_attempted(messages: Sequence[Any]) -> bool:
     )
 
 
-RECORD_TOOLS = frozenset({"project_lookup"})
+@cache
+def record_tools() -> frozenset[str]:
+    return frozenset(
+        declaration.name
+        for declaration in declared_tools()
+        if isinstance(declaration.evidence, Source) and declaration.evidence.records
+    )
 
 
 def _passage_lookup_attempted(messages: Sequence[Any]) -> bool:
     return any(
         isinstance(msg, ToolMessage)
-        and (name := getattr(msg, "name", "") or "") not in RECORD_TOOLS
+        and (name := getattr(msg, "name", "") or "") not in record_tools()
         and get_source_id_for_tool(name) is not None
         for msg in messages
     )

@@ -683,6 +683,71 @@ describe('a question for the asker', () => {
   })
 })
 
+describe('a question the turn ended on (awaiting_input)', () => {
+  const QUESTION = {
+    interaction_id: 'int-1',
+    input: 'choice',
+    text: 'Welches Modell?',
+    options: [
+      { id: '1', label: 'Castle.ifc' },
+      { id: '2', label: 'Institute.ifc' },
+    ],
+    placeholder: null,
+    expires_at: 0,
+  }
+  const ended = [
+    eventOf(frameOf(1, { type: 'RUN_STARTED', message_id: 'answer-1' })),
+    eventOf(
+      frameOf(2, {
+        type: 'RUN_FINISHED',
+        outcome: 'awaiting_input',
+        result: { message_id: 'answer-1', text: QUESTION.text, pending_interaction: QUESTION },
+      })
+    ),
+  ]
+  const storedPrompt: ChatMessage = {
+    id: 'answer-1',
+    role: 'assistant',
+    content: QUESTION.text,
+    timestamp: new Date('2026-09-25T09:00:01.000Z'),
+    messageType: 'prompt',
+    promptId: 'int-1',
+    promptInputType: 'choice',
+    promptOptions: QUESTION.options,
+    isPromptResponded: false,
+  }
+
+  it('stays open as one prompt in the answer’s place, and leaves the composer to the next question', () => {
+    const { result } = openTurn(ended)
+    deliver(ended)
+
+    expect(messages().filter((message) => message.messageType === 'prompt')).toEqual([
+      expect.objectContaining({ id: 'answer-1', promptId: 'int-1', isPromptResponded: false }),
+    ])
+    expect(messages().some((message) => message.messageType === 'agent_response')).toBe(false)
+    expect(result.current.pendingInteraction).toBeNull()
+    expect(answering('conv_1')).toBe(false)
+  })
+
+  it('answers the stored question after a reload for its stored turn, and runs the reply as a turn', () => {
+    const { result } = open(conversationOf('conv_1', [questionOf('turn-1'), storedPrompt]))
+
+    act(() => result.current.respondToInteraction('2'))
+
+    expect(sentOf('interaction_response')).toEqual([
+      {
+        type: 'interaction_response',
+        conversation_id: 'conv_1',
+        turn_id: 'answer-1',
+        interaction_id: 'int-1',
+        answer: { option_id: '2' },
+      },
+    ])
+    expect(messages().at(-1)).toMatchObject({ isPromptResponded: true, promptResponse: '2' })
+    expect(useChatStore.getState().turns['bf1b3b18-bf98-573b-8e22-6db79bf4f639']?.phase).toBe('running')
+  })
+})
+
 describe('the socket', () => {
   it('asks for a reload when the server speaks a newer wire (4426)', () => {
     open(conversationOf(CONVERSATION))

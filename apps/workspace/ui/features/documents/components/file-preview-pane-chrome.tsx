@@ -255,6 +255,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
               className="pointer-coarse:min-w-11 @md:px-3 h-8 shrink-0 gap-1.5 px-2"
               onClick={() => void actions.download()}
               disabled={actions.isDownloading}
+              data-attr="document-download"
               aria-label={t('preview.download')}
               title={t('preview.download')}
             >

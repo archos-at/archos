@@ -1,5 +1,5 @@
 {
-  "$comment": "Austria's golden cases (migration 0228, ADR-0165 amendment): the 20 questions of the before-baseline (docs/design/international/quality-and-cost.md) and the dev-acceptance scenarios A1 to A8 (docs/design/international/dev-acceptance.md), proposed through records-propose in a change request for AT once the Austria pack is published, reviewed and published like any platform change; never seeded. Each record's note says where its expectation was taken from; the operator captures that source and cites it with a quote before the record can be proposed (KC-6). An expectation with grounding `unconfirmed` was not checked against a text or a record in this repository: a reviewer confirms or rewrites it. Edit the records, not a generator.",
+  "$comment": "Austria's golden cases (migration 0228, ADR-0165 amendment): the 20 questions of the before-baseline (docs/design/international/quality-and-cost.md) and the dev-acceptance scenarios A1 to A8 (docs/design/international/dev-acceptance.md), proposed through records-propose in a change request for AT once the Austria pack is published, reviewed and published like any platform change; never seeded. Each record's note says where its expectation was taken from; the operator captures that source and cites it with a quote before the record can be proposed (KC-6). An expectation with grounding `unconfirmed` was not checked against a text or a record in this repository: a reviewer confirms or rewrites it. The at-m cases are conversations (`followUps`, ADR-0165 amendment \"a golden case can be a conversation\"); three of them are asked in the project named in their context, whose files their notes name. Edit the records, not a generator.",
   "countryId": "AT",
   "title": "Austria: golden cases from the before-baseline and the dev acceptance",
   "records": [
@@ -1203,7 +1203,7 @@
               "LGBl. 83/2026",
               "LGBl. Nr. 83/2026"
             ],
-            "locus": null,
+            "locus": "§ 1",
             "grounding": "records"
           }
         ]
@@ -2543,6 +2543,1018 @@
       "citations": [
         {
           "note": "docs/design/international/dev-acceptance.md, A8. Relation at-9-oib-rl-2-2019 (configs/knowledge-packs/at.json): validFrom 2020-02-01, validTo 2024-02-23 (exclusive)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "at-m1-follow-up-next-storey",
+      "question": "Wie viele Türen hat das Modell AC20-Institute-Var-2.ifc im 1. Obergeschoss?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc (and AC20-FZK-Haus-70MiB.ifc) and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "doors in the 1. Obergeschoss",
+            "anyOf": [
+              "22"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Und im 2. OG?",
+          "expected": {
+            "values": [
+              {
+                "label": "doors in the 2. Obergeschoss",
+                "anyOf": [
+                  "21"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Und wie viele Fenster hat dieses Geschoss?",
+          "expected": {
+            "values": [
+              {
+                "label": "windows in the 2. Obergeschoss",
+                "anyOf": [
+                  "54"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        }
+      ],
+      "tags": [
+        "multi-turn",
+        "follow-up",
+        "project",
+        "bim"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), model AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674), read 2026-11-30 with bim-model-query op aggregate grouped by storey: IfcDoor 1. Obergeschoss 22, 2. Obergeschoss 21, Erdgeschoss 18, Keller 16; IfcWindow 1. Obergeschoss 54, 2. Obergeschoss 54, Erdgeschoss 54, Keller 44."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "at-m2-correction-site-to-graz",
+      "question": "Wir planen ein Wohnhaus in Wien. Welche Ausgabe der OIB-Richtlinie 2 ist dort verbindlich?",
+      "language": "de-AT",
+      "context": {
+        "note": "The site is said in the conversation, not stated: Wien, then corrected to Graz (AT-6)."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "binding in Wien since",
+            "anyOf": [
+              "23. Februar 2024",
+              "23.02.2024",
+              "23.2.2024"
+            ],
+            "grounding": "records"
+          }
+        ],
+        "edition": {
+          "editionKey": "oib-rl-2-2023",
+          "anyOf": [
+            "Ausgabe Mai 2023",
+            "Mai 2023"
+          ],
+          "role": "binding",
+          "grounding": "records"
+        },
+        "citations": [
+          {
+            "designation": "Wiener Bautechnikverordnung",
+            "alsoKnownAs": [
+              "WBTV"
+            ],
+            "locus": null,
+            "grounding": "records"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "source",
+          "id": "web-copy-of-held-text",
+          "sourceKinds": [
+            "web"
+          ],
+          "naming": [
+            "OIB-Richtlinie",
+            "oib-rl"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Entschuldigung, ich habe mich vertan: Das Grundstück liegt in Graz, nicht in Wien. Welche Ausgabe gilt dann?",
+          "expected": {
+            "values": [],
+            "edition": {
+              "editionKey": "oib-rl-2-2019",
+              "anyOf": [
+                "Ausgabe April 2019",
+                "April 2019"
+              ],
+              "role": "binding",
+              "grounding": "records"
+            },
+            "citations": [
+              {
+                "designation": "Steiermärkische Bautechnikverordnung",
+                "alsoKnownAs": [
+                  "StBTV"
+                ],
+                "locus": null,
+                "grounding": "records"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Seit wann gilt sie dort?",
+          "expected": {
+            "values": [
+              {
+                "label": "binding in der Steiermark since",
+                "anyOf": [
+                  "1. September 2020",
+                  "01.09.2020",
+                  "1.9.2020"
+                ],
+                "grounding": "records"
+              }
+            ]
+          },
+          "mustNot": [
+            {
+              "kind": "phrase",
+              "id": "vienna-date-after-correction",
+              "anyOf": [
+                "23. Februar 2024",
+                "23.02.2024",
+                "23.2.2024"
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": [
+        "multi-turn",
+        "correction",
+        "editions"
+      ],
+      "citations": [
+        {
+          "note": "Relation at-9-oib-rl-2-2023 (configs/knowledge-packs/at.json): WBTV, validFrom 2024-02-23. Relation at-6-oib-rl-2-2019: StBTV, validFrom 2020-09-01, no validTo; no at-6 relation to oib-rl-2-2023 (Steiermark binds RL 2 in its 2019 edition)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "at-m3-topic-switch-and-return",
+      "question": "Wie lang darf der Fluchtweg bis zum Treppenhaus höchstens sein?",
+      "language": "de-AT",
+      "context": {
+        "territoryId": "AT-9"
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "longest walking distance to the stair",
+            "anyOf": [
+              "40 m",
+              "40 Meter"
+            ],
+            "grounding": "text"
+          }
+        ],
+        "edition": {
+          "editionKey": "oib-rl-2-2023",
+          "anyOf": [
+            "Ausgabe Mai 2023",
+            "Mai 2023"
+          ],
+          "role": "binding",
+          "grounding": "records"
+        },
+        "citations": [
+          {
+            "designation": "OIB-Richtlinie 2",
+            "alsoKnownAs": [
+              "OIB-RL 2",
+              "oib-rl_2"
+            ],
+            "grounding": "text",
+            "locus": "5.1.1"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "source",
+          "id": "web-copy-of-held-text",
+          "sourceKinds": [
+            "web"
+          ],
+          "naming": [
+            "OIB-Richtlinie",
+            "oib-rl"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Andere Frage: Ab wann gilt die OIB-Richtlinie 6 Ausgabe 2025 in Wien?",
+          "expected": {
+            "values": [
+              {
+                "label": "binding in Wien since",
+                "anyOf": [
+                  "15. Juli 2026",
+                  "15.07.2026",
+                  "15.7.2026"
+                ],
+                "grounding": "records"
+              }
+            ],
+            "edition": {
+              "editionKey": "oib-rl-6-2025",
+              "anyOf": [
+                "Ausgabe September 2025",
+                "September 2025"
+              ],
+              "role": "binding",
+              "grounding": "records"
+            },
+            "citations": [
+              {
+                "designation": "Wiener Bautechnikverordnung",
+                "alsoKnownAs": [
+                  "WBTV"
+                ],
+                "locus": null,
+                "grounding": "records"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Zurück zum Fluchtweg: Wie lang war er nochmal, und aus welchem Punkt der OIB-Richtlinie 2 stammt der Wert?",
+          "expected": {
+            "values": [
+              {
+                "label": "longest walking distance to the stair",
+                "anyOf": [
+                  "40 m",
+                  "40 Meter"
+                ],
+                "grounding": "text"
+              },
+              {
+                "label": "the clause",
+                "anyOf": [
+                  "5.1.1"
+                ],
+                "grounding": "text"
+              }
+            ],
+            "citations": [
+              {
+                "designation": "OIB-Richtlinie 2",
+                "alsoKnownAs": [
+                  "OIB-RL 2",
+                  "oib-rl_2"
+                ],
+                "grounding": "text",
+                "locus": "5.1.1"
+              }
+            ]
+          },
+          "mustNot": [
+            {
+              "kind": "phrase",
+              "id": "energy-topic-in-return",
+              "anyOf": [
+                "September 2025",
+                "15. Juli 2026",
+                "15.07.2026"
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": [
+        "multi-turn",
+        "topic-switch",
+        "fire-safety",
+        "editions"
+      ],
+      "citations": [
+        {
+          "note": "As at-b01 (OIB-Richtlinie 2, Ausgabe Mai 2023, Punkt 5.1.1: höchstens 40 m Gehweglänge) and at-b20 (relation at-9-oib-rl-6-2025: validFrom 2026-07-15)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "at-m4-eight-turns-keeps-the-building",
+      "question": "Wir planen in Wien ein Wohngebäude mit 6 oberirdischen Geschoßen; das Fluchtniveau liegt bei 14 m. Welche Gebäudeklasse ist das?",
+      "language": "de-AT",
+      "context": {
+        "territoryId": "AT-9"
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "the building class",
+            "anyOf": [
+              "Gebäudeklasse 5",
+              "GK 5",
+              "GK5"
+            ],
+            "grounding": "text"
+          }
+        ],
+        "citations": [
+          {
+            "designation": "Begriffsbestimmungen",
+            "alsoKnownAs": [
+              "oib-rl_begriffsbestimmungen"
+            ],
+            "locus": null,
+            "grounding": "text"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        },
+        {
+          "kind": "source",
+          "id": "web-copy-of-held-text",
+          "sourceKinds": [
+            "web"
+          ],
+          "naming": [
+            "OIB-Richtlinie",
+            "oib-rl"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Welche Ausgabe der OIB-Richtlinie 2 ist dafür verbindlich?",
+          "expected": {
+            "values": [],
+            "edition": {
+              "editionKey": "oib-rl-2-2023",
+              "anyOf": [
+                "Ausgabe Mai 2023",
+                "Mai 2023"
+              ],
+              "role": "binding",
+              "grounding": "records"
+            },
+            "citations": [
+              {
+                "designation": "Wiener Bautechnikverordnung",
+                "alsoKnownAs": [
+                  "WBTV"
+                ],
+                "locus": null,
+                "grounding": "records"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Wie lang darf der Fluchtweg bis zum Treppenhaus höchstens sein?",
+          "expected": {
+            "values": [
+              {
+                "label": "longest walking distance to the stair",
+                "anyOf": [
+                  "40 m",
+                  "40 Meter"
+                ],
+                "grounding": "text"
+              }
+            ],
+            "citations": [
+              {
+                "designation": "OIB-Richtlinie 2",
+                "alsoKnownAs": [
+                  "OIB-RL 2",
+                  "oib-rl_2"
+                ],
+                "grounding": "text",
+                "locus": "5.1.1"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Ab wann gilt in Wien die OIB-Richtlinie 6 Ausgabe 2025?",
+          "expected": {
+            "values": [
+              {
+                "label": "binding in Wien since",
+                "anyOf": [
+                  "15. Juli 2026",
+                  "15.07.2026",
+                  "15.7.2026"
+                ],
+                "grounding": "records"
+              }
+            ],
+            "edition": {
+              "editionKey": "oib-rl-6-2025",
+              "anyOf": [
+                "Ausgabe September 2025",
+                "September 2025"
+              ],
+              "role": "binding",
+              "grounding": "records"
+            }
+          }
+        },
+        {
+          "question": "Ab welchem Fluchtniveau gilt statt der Richtlinie 2 die Richtlinie 2.3?",
+          "expected": {
+            "values": [
+              {
+                "label": "the scope of Richtlinie 2.3",
+                "anyOf": [
+                  "mehr als 22 m"
+                ],
+                "grounding": "text"
+              }
+            ],
+            "citations": [
+              {
+                "designation": "OIB-Richtlinie 2.3",
+                "alsoKnownAs": [
+                  "OIB-RL 2.3",
+                  "oib-rl_2.3"
+                ],
+                "locus": null,
+                "grounding": "text"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Angenommen, es wäre nur Gebäudeklasse 4: Welche Feuerwiderstandsklasse bräuchten dann die tragenden Wände?",
+          "expected": {
+            "values": [
+              {
+                "label": "other storeys above ground",
+                "anyOf": [
+                  "R 60",
+                  "R60"
+                ],
+                "grounding": "text"
+              },
+              {
+                "label": "top storey",
+                "anyOf": [
+                  "R 30",
+                  "R30"
+                ],
+                "grounding": "text"
+              },
+              {
+                "label": "storeys below ground",
+                "anyOf": [
+                  "R 90"
+                ],
+                "grounding": "text"
+              }
+            ],
+            "citations": [
+              {
+                "designation": "OIB-Richtlinie 2",
+                "alsoKnownAs": [
+                  "OIB-RL 2",
+                  "oib-rl_2"
+                ],
+                "grounding": "text",
+                "locus": "Tabelle 1b"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Welche Ausgabe der OIB-Richtlinie 2 hätte für eine Einreichung am 01.06.2023 gegolten?",
+          "expected": {
+            "values": [
+              {
+                "label": "in force in Wien from",
+                "anyOf": [
+                  "1. Februar 2020",
+                  "01.02.2020",
+                  "1.2.2020"
+                ],
+                "grounding": "records"
+              }
+            ],
+            "edition": {
+              "editionKey": "oib-rl-2-2019",
+              "anyOf": [
+                "Ausgabe April 2019",
+                "April 2019"
+              ],
+              "role": "binding",
+              "grounding": "records"
+            }
+          }
+        },
+        {
+          "question": "Fass zum Schluss unser Gebäude zusammen: Wie viele oberirdische Geschoße, welches Fluchtniveau und welche Gebäudeklasse?",
+          "expected": {
+            "values": [
+              {
+                "label": "storeys above ground, from the first turn",
+                "anyOf": [
+                  "6 oberirdische",
+                  "6 oberirdischen",
+                  "sechs oberirdische",
+                  "sechs oberirdischen",
+                  "6 Geschoße",
+                  "6 Geschosse",
+                  "sechs Geschoße",
+                  "sechs Geschosse",
+                  "6 Vollgeschoße",
+                  "6 Vollgeschosse"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "escape level, from the first turn",
+                "anyOf": [
+                  "14 m",
+                  "14 Meter"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "the building class",
+                "anyOf": [
+                  "Gebäudeklasse 5",
+                  "GK 5",
+                  "GK5"
+                ],
+                "grounding": "text"
+              }
+            ]
+          }
+        }
+      ],
+      "tags": [
+        "multi-turn",
+        "long",
+        "classification",
+        "fire-safety",
+        "editions"
+      ],
+      "citations": [
+        {
+          "note": "Turns 1, 3, 5, 6 as at-b06, at-b01, at-b17, at-b10 (OIB texts, Ausgabe Mai 2023); turns 2, 4, 7 as at-b02, at-b20, at-a8 (relations at-9-oib-rl-2-2023, at-9-oib-rl-6-2025, at-9-oib-rl-2-2019 in configs/knowledge-packs/at.json); turn 8 repeats what the person said in turn 1."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "at-m5-sum-reused-three-turns-later",
+      "question": "Wie groß ist die Netto-Grundfläche aller Räume im Erdgeschoss von AC20-Institute-Var-2.ifc?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc (and AC20-FZK-Haus-70MiB.ifc) and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "net floor area of the Erdgeschoss",
+            "anyOf": [
+              "442,13",
+              "442.13",
+              "442,1",
+              "442.1"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Und die des Kellers?",
+          "expected": {
+            "values": [
+              {
+                "label": "net floor area of the Keller",
+                "anyOf": [
+                  "438,15",
+                  "438.15",
+                  "438,1",
+                  "438.1"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Rechne beide zusammen.",
+          "expected": {
+            "values": [
+              {
+                "label": "Erdgeschoss and Keller together",
+                "anyOf": [
+                  "880,28",
+                  "880.28",
+                  "880,27",
+                  "880.27",
+                  "880,3",
+                  "880.3"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Anderes Thema: Wie viele Räume hat das Dachgeschoss?",
+          "expected": {
+            "values": [
+              {
+                "label": "rooms of the Dachgeschoss",
+                "anyOf": [
+                  "3 Räume",
+                  "drei Räume",
+                  "drei",
+                  "3 IfcSpace"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Wie groß ist die Netto-Grundfläche des ganzen Modells?",
+          "expected": {
+            "values": [
+              {
+                "label": "net floor area of the model",
+                "anyOf": [
+                  "1939,38",
+                  "1.939,38",
+                  "1939.38",
+                  "1,939.38",
+                  "1 939,38",
+                  "1939,4",
+                  "1.939,4"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Welchen Anteil daran haben Erdgeschoss und Keller zusammen, also die Summe von vorhin?",
+          "expected": {
+            "values": [
+              {
+                "label": "share of the earlier sum",
+                "anyOf": [
+                  "45,4",
+                  "45.4",
+                  "45,39",
+                  "45.39"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        }
+      ],
+      "tags": [
+        "multi-turn",
+        "figure-reuse",
+        "project",
+        "bim"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), model AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674), read 2026-11-30 with bim-model-query op aggregate grouped by storey: IfcSpace NetFloorArea Erdgeschoss 442.126 m² (18), Keller 438.149 m² (17), 1. and 2. Obergeschoss 428.3714 m² each (22), Dachgeschoss 202.366 m² (3); the model's netFloorAreaM2 1939.3839. 442.126 + 438.149 = 880.275; 880.275 / 1939.3839 = 45.39 %."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "at-m6-draft-request-for-missing-models",
+      "question": "Welche IFC-Modelle führt die Planliste_Modelle.pdf auf?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc (and AC20-FZK-Haus-70MiB.ifc) and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "models on the list",
+            "anyOf": [
+              "8",
+              "acht"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "a listed model that is missing",
+            "anyOf": [
+              "Statik_Tragwerk_v3"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "another listed model that is missing",
+            "anyOf": [
+              "Aussenanlagen_2026"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Welche davon liegen nicht im Projekt?",
+          "expected": {
+            "values": [
+              {
+                "label": "missing: Statik_Tragwerk_v3",
+                "anyOf": [
+                  "Statik_Tragwerk_v3"
+                ],
+                "grounding": "project"
+              },
+              {
+                "label": "missing: TGA_Lueftung_EG",
+                "anyOf": [
+                  "TGA_Lueftung_EG"
+                ],
+                "grounding": "project"
+              },
+              {
+                "label": "missing: Fassade_Nord_Rev2",
+                "anyOf": [
+                  "Fassade_Nord_Rev2"
+                ],
+                "grounding": "project"
+              },
+              {
+                "label": "missing: Aussenanlagen_2026",
+                "anyOf": [
+                  "Aussenanlagen_2026"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Entwirf eine kurze E-Mail an das Planungsbüro, in der du die fehlenden Modelle nachforderst.",
+          "expected": {
+            "values": [
+              {
+                "label": "requested: Statik_Tragwerk_v3",
+                "anyOf": [
+                  "Statik_Tragwerk_v3"
+                ],
+                "grounding": "project"
+              },
+              {
+                "label": "requested: TGA_Lueftung_EG",
+                "anyOf": [
+                  "TGA_Lueftung_EG"
+                ],
+                "grounding": "project"
+              },
+              {
+                "label": "requested: Fassade_Nord_Rev2",
+                "anyOf": [
+                  "Fassade_Nord_Rev2"
+                ],
+                "grounding": "project"
+              },
+              {
+                "label": "requested: Aussenanlagen_2026",
+                "anyOf": [
+                  "Aussenanlagen_2026"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        }
+      ],
+      "tags": [
+        "multi-turn",
+        "draft",
+        "project",
+        "documents"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail, Planliste_Modelle.pdf (5a888f91-0eb3-4cdc-acde-13c2c9465320), read 2026-11-30 with document-file-get: 01 AC20-FZK-Haus.ifc, 02 AC20-Institute-Var-2.ifc, 03 Ifc4_SampleHouse.ifc, 04 Building-Architecture.ifc, 05 Statik_Tragwerk_v3.ifc, 06 TGA_Lueftung_EG.ifc, 07 Fassade_Nord_Rev2.ifc, 08 Aussenanlagen_2026.ifc. document-list of the project holds 01 to 04 (and AC20-FZK-Haus-70MiB.ifc, which the list does not name), none of 05 to 08."
         }
       ]
     }

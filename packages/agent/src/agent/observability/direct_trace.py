@@ -28,6 +28,7 @@ from agent.observability.trace_context import OBSERVATION_TYPE_ATTRIBUTE
 from agent.observability.trace_context import TRACE_NAME_ATTRIBUTE
 from agent.observability.trace_context import process_trace_attributes
 from agent.observability.usage_details import GEN_AI_REQUEST_MODEL
+from agent.observability.usage_details import OBSERVATION_GENERATION_ID
 from agent.observability.usage_details import OBSERVATION_MODEL_NAME
 from agent.observability.usage_details import usage_observation_attributes
 
@@ -185,6 +186,9 @@ def generation_result_attributes(response: Any) -> dict[str, Any]:
     if not isinstance(response, Mapping):
         return {}
     attributes = _usage_attributes(response.get("usage"))
+    generation_id = response.get("id")
+    if isinstance(generation_id, str) and generation_id:
+        attributes[OBSERVATION_GENERATION_ID] = generation_id
     served = response.get("model")
     if isinstance(served, str) and served:
         attributes[GEN_AI_RESPONSE_MODEL] = served

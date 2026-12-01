@@ -57,7 +57,6 @@ vi.mock('@/lib/annotations/attention', () => ({
 import { requirePinnedSession, requireVerifiedContext } from '@/lib/api/internal-envelope'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER, decisionOf, signDecision } from '@/lib/conversation-context/wire'
-import { LEGACY_AGENT_DIRECT_EDITS_OFF } from '@/lib/authz/legacy-feature-flags'
 import { listAnnotationsForAgent, proposeAnnotations, replyToAnnotation } from '@/lib/annotations/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findConversationInOrg } from '@/lib/conversations/repository'
@@ -1099,8 +1098,8 @@ describe('POST /api/internal/document-annotations — an office that has the age
   })
 
   const refusal = {
-    code: LEGACY_AGENT_DIRECT_EDITS_OFF.code,
-    details: { reason: LEGACY_AGENT_DIRECT_EDITS_OFF.reason },
+    code: 'AGENT_DIRECT_EDITS_OFF',
+    details: { reason: 'agent-direct-edits-off' },
   }
 
   it('refuses to set a mark open for the asker, typed, and writes nothing', async () => {

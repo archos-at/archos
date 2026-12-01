@@ -36,7 +36,6 @@ def _reset_cache():
 @pytest.fixture
 def resolved() -> dict[str, Skill]:
     resolver = SkillResolver(agent=AGENT)
-    resolver._builtin_by_name = {}
     with mock.patch.object(resolver, "_fetch_org_skills", return_value=served_rows()):
         return {skill.name: skill for skill in resolver.resolve(ORGANIZATION)}
 

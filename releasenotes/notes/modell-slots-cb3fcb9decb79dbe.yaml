@@ -1,0 +1,8 @@
+---
+# area: administration
+features:
+  - >
+    The AI model settings now have three choices instead of six: Agent, which
+    answers in the chat, Small, for the helpers around each answer, and Vision,
+    which reads images and drawings. Every job now sits under the slot that
+    names it, and the search and document summaries follow your choice too.

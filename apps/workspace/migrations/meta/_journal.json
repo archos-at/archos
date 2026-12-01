@@ -1905,6 +1905,55 @@
       "when": 1795603000000,
       "tag": "0271_documents_unique_name_per_folder",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1795603100000,
+      "tag": "0272_golden_case_follow_ups",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1795603200000,
+      "tag": "0273_drop_project_folder_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1795603300000,
+      "tag": "0274_skill_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1795603400000,
+      "tag": "0275_product_feedback_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1795603500000,
+      "tag": "0276_model_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1795603600000,
+      "tag": "0277_skill_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1795603700000,
+      "tag": "0278_seed_platform_skills",
+      "breakpoints": true
     }
   ]
 }

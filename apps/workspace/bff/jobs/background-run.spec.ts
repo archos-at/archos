@@ -59,7 +59,7 @@ const submit = (conversationId: string | null = null) =>
     ownerEmail: null,
     prompt: 'Welche Brandschutzanforderungen gelten?',
     skills: [],
-    output: 'deep-research',
+    output: 'chat',
     conversationId,
     dataSources: null,
     priority: 'bulk',

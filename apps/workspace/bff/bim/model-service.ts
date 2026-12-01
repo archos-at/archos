@@ -5,6 +5,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { s3Client, signingS3Client } from '@/lib/s3'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { resolveDocumentBucket } from '@/lib/storage/bucket'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { getHiddenFolderIds, isFolderVisibleTo } from '@/lib/authz/folder-access'
 
@@ -133,7 +134,22 @@ export async function queryAccessibleModel(
   if (typeof baseModelId === 'string' && baseModelId !== model.id) {
     await getAccessibleModel(session, baseModelId)
   }
-  return runBimQuery(request, { modelId: model.id, organizationId: session.organizationId })
+  const result = await runBimQuery(request, { modelId: model.id, organizationId: session.organizationId })
+  if (request.op === 'compliance' && result.complianceSummary) {
+    const summary = result.complianceSummary
+    captureServer({
+      event: 'model_check_run',
+      distinctId: session.userId,
+      organizationId: session.organizationId,
+      properties: {
+        rules: summary.rulesApplicable,
+        rules_not_applicable: summary.rulesNotApplicable,
+        failed: summary.rulesFailing,
+        undecidable: summary.rulesUndecidable,
+      },
+    })
+  }
+  return result
 }
 
 export interface BimModelSource {
@@ -297,7 +313,7 @@ export async function exportAccessibleComplianceBcf(
   )
 
   const root = model.summary?.spatial
-  return buildComplianceBcf({
+  const bcf = buildComplianceBcf({
     projectId,
     projectName: project?.name ?? null,
     model: {
@@ -309,6 +325,13 @@ export async function exportAccessibleComplianceBcf(
     results,
     author: session.email,
   })
+  captureServer({
+    event: 'model_check_exported',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: { format: 'bcf', topics: bcf.topics },
+  })
+  return bcf
 }
 
 export async function withdrawAccessibleCheck(

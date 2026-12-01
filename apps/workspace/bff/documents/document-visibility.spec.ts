@@ -254,10 +254,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:just-written'],
     why: "Reads back the agent's own document or file it just filed, to record its draft version.",
   },
-  'lib/documents/research-report.ts#openReviewRound': {
-    makes: ['internal:just-written'],
-    why: "Reads back the agent's report it just filed, to open its review.",
-  },
   'lib/tasks/service.ts#fileResultFor': {
     makes: ['internal:just-written'],
     why: "Reads back the task result it just filed as the agent's document.",

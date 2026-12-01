@@ -1,4 +1,5 @@
 import 'server-only'
+import { maskChatText } from '@/lib/upload-screening/service'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { sessionCollectionName } from '@/lib/retrieval-scope/collection-scope'
@@ -80,13 +81,13 @@ async function listed(
   return reach
 }
 
-function folderView(row: TreeFolderRow): EstateTreeFolder {
+async function folderView(organizationId: string, row: TreeFolderRow): Promise<EstateTreeFolder> {
   return {
     id: row.id,
     parent_id: row.parentId,
     name: row.name,
     path: row.path,
-    description: row.description,
+    description: row.description ? (await maskChatText(organizationId, row.description)).text : null,
     card: row.cardStatus ? { status: row.cardStatus, generated_at: row.cardGeneratedAt?.toISOString() ?? null } : null,
   }
 }
@@ -133,7 +134,7 @@ export async function readEstateTree(
   return {
     shelf: request.shelf,
     collection,
-    folders: folders.rows.map(folderView),
+    folders: await Promise.all(folders.rows.map((row) => folderView(context.organizationId, row))),
     folders_truncated: folders.truncated,
     documents: page.map(documentView),
     next_cursor: rows.length > limit && last ? encodeTreeCursor({ filename: last.filename, id: last.id }) : null,

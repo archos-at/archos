@@ -24,8 +24,8 @@ the Fachbereich): [`analyst-guide.md`](analyst-guide.md).
 | Session | the conversation id (the runtime sets `session.id`); for a held mail's `filing-fit` and `mail-thread-match` traces, the mail's id | one session per chat, one per held mail |
 | User | the verified WorkOS subject, only with `TRACE_IDENTITY_ATTRIBUTES=true` | WorkOS user id |
 | Observation type | `nat.span.kind` mapped by `trace_context.observation_type` | `agent` (the turn), `generation` (a model call), `tool`, `retriever` (`retrieve.*`), `chain`, `embedding`, `guardrail`, `evaluator` |
-| Prompt | `PromptLinkProcessor`, generations only | `piloti-system-static` and its version |
-| Usage and cost | `UsageAttributeProcessor` (agent runtime), `observed_generation` (auxiliary) | input, output, cached and reasoning tokens; the provider's cost when it reports one |
+| Prompt | `PromptLinkProcessor`, generations only | `chat-system-static-deep` and its version |
+| Usage and cost | `UsageAttributeProcessor` (agent runtime), `observed_generation` (auxiliary) | usage details `input` (uncached), `input_cache_read`, `input_cache_creation`, `output`, `output_reasoning_tokens`, `total`; cost details `total`, the provider's billed cost, when it reports one; metadata `provider_generation_id`, OpenRouter's `gen-…` id (see [Usage on a generation](#usage-on-a-generation)) |
 
 **A trace never holds image bytes.** A page crop reaches the chat model as a `data:image/...;base64,...`
 block, and from there it is copied into the tool span's `output.value` and the next generation's
@@ -33,6 +33,34 @@ block, and from there it is copied into the tool span's `output.value` and the n
 every such URL in every string attribute of every span to `[image, N chars, sha256:<8>]`; auxiliary calls
 go through the same helper, `common/image_redaction.redact_inline_images`. A trace says that an image was
 sent, how large and which one, never the customer's drawing.
+
+### Usage on a generation
+
+A generation's numbers are the provider's own, from the `usage` object of its
+reply: cached reads, cache writes and the billed `cost`, so a turn's cache hit
+rate reads per call. The runtime's span exporter forwards only
+`llm.token_count.prompt/completion/total` and dumps the reply as a message
+whose `usage_metadata` is dropped, so the usage has to arrive in
+`response_metadata`, the part of `chat_responses` that survives. Every path
+puts the provider-shaped object there as `token_usage` and the provider's id
+as `id`: a chat-completions reply does so itself (langchain merges its
+`llm_output`), a streamed one through `provider_usage.install_chat_stream_cost_carrier`
+(from the final chunk, which carries the usage), a Responses reply through
+`cost_tracking.install_responses_cost_carrier`.
+`UsageAttributeProcessor` reads it from `chat_responses` only and falls back to
+the bare `llm.token_count.*`, which have no cache bucket and no cost.
+
+The detail keys are the ones Langfuse's model definitions price:
+`input_cache_read` and `input_cache_creation`. In the dev project's managed
+definitions (2026-11-30) `input_cache_read` is priced wherever its alias
+`input_cached_tokens` is, and `input_cache_creation` on many more than the alias
+`input_cache_write_tokens`, which only the newest OpenAI ones carry. `input` is the uncached rest, so the buckets add
+up to the prompt. With a `cost_details.total` Langfuse shows the billed cost
+instead of pricing the tokens itself. The same `gen-…` id is the ledger's
+`generationId` (`cost_tracking.extract_usage_event`), so a generation, its
+usage row and `GET /api/v1/generation?id=` on OpenRouter name the same call.
+`test_generation_cache_usage.py` runs a streamed, a non-streamed and a Responses
+call through the runtime's LLM_END callback into these attributes.
 
 ### A chat turn's root observation
 
@@ -54,15 +82,14 @@ Trace metadata on the root:
 | `error_code` | on a failed turn |
 | `usage_llm_calls`, `usage_prompt_tokens`, `usage_completion_tokens`, `usage_total_tokens`, `usage_cost_usd`, `usage_cost_source`, `usage_error` | the turn's whole spend (`usage_rollup`) |
 | `answer_dialect` | block census and repairs by kind |
-| `answer_check_elapsed_ms`, `answer_check_evidence_chars`, `answer_check_answer_chars`, `answer_check_finish_reason`, `answer_check_output_tokens` | the answer check's call (`common/claim_judge.py`, ADR-0139), on every turn it ran: how long it took against `JUDGE_TIMEOUT_S`, the characters of the evidence block and of the answer it read, and how the reply ended. The call is a generation of the same trace, but the agent runtime's LangChain handler carries no caller metadata onto a generation span, and a call cancelled at the timeout may leave no ended generation, so its facts live here |
+| `answer_markdown_unparsed` | on a deep-harness turn whose Markdown answer the settle kept partly as written (`core/deep/middleware/settle.py`): `verdict` for a verdict line with no subject (no `topic`), `card` for a card fence that is not a JSON object. Any value is a model writing the answer form wrong |
+| `answer_check_elapsed_ms`, `answer_check_evidence_chars`, `answer_check_answer_chars`, `answer_check_finish_reason`, `answer_check_output_tokens` | the answer check's call (`common/claim_judge.py`, ADR-0139), on every turn it ran in series (`confidence_check_in_series`; a check in the post-answer `confidence` stage runs after the turn's trace metadata is written, so these are not on its trace, an open gap; its scores are, by the trace id handed over with the snapshot): how long it took against `JUDGE_TIMEOUT_S`, the characters of the evidence block and of the answer it read, and how the reply ended. The call is a generation of the same trace, but the agent runtime's LangChain handler carries no caller metadata onto a generation span, and a call cancelled at the timeout may leave no ended generation, so its facts live here |
 | `answer_check_unavailable`, `answer_check_truncated` | on a turn whose check gave no level: why (`no_judge`, `timeout`, `error`, `unparseable`, `no_reply`), and `true` when the reply stopped at the output budget. The same reason is the `confidence-judge-unavailable-reason` score and the stored `confidenceCheck.unavailableReason` |
 | `answer_kind`, `work_done`, `work_proposed`, `work_blocked`, `work_next` | the answer's `kind` (`work` is an operations turn, ADR-0123), and on a work turn how many lines each section of its report holds |
 | `lessons_arm`, `lesson_ids` | the platform-lessons experiment (`turn/context.py`): `treated`, `holdout` or `off`, and the comma-joined ids of the lessons in the digest the turn carried (none on a holdout turn). The holdout is a breakdown on these, not a join to the vote table. Always recorded: neither names a person |
 | `ifc_op`, `ifc_outcome`, `ifc_model`, … | what a building-model tool did (`tools/bim/trace.py`) |
 | `answer_precedent_sources`, `answer_precedent_projects` | cited sources from another project (ADR-0094), and from how many projects: the office's experience reaching the answer |
-| `reference_projects_offered`, `precedent_p`, `reference_prefetch` | the turn's start: how many reference projects the catalog listed, the decision's p(precedent), and whether round 0 searched them on its own (`core/register.py`) |
-| `skills_offered`, `skills_pinned` | the turn's skills (ADR-0135): how many the catalog listed, and the one the turn-start decision pinned in full, if any (`core/register.py`). `skills_activated` above is what reached the model: a `read_file` of a `SKILL.md`, or a pinned body the envelope named |
-| `reference_fit_scored`, `reference_fit_top`, `reference_fit_fitting` | the reference fit (ADR-0064 use 10): how many catalog lines it scored, the best p(fits), how many moved ahead |
+| `skills_offered` | the turn's skills (ADR-0135): how many the catalog listed (`core/deep/harness.py`). `skills_activated` above is what reached the model: a `read_file` of a `SKILL.md`, or a pinned body the envelope named |
 | `building_law_uses` | how many editions the turn's knowledge context gave a role (ADR-0168, ADR-0175), on every turn; the site's chain is `jurisdiction_chains` below. `0` when the gate carries no uses |
 | `law_sources` / `law_sources_dropped` | the released source records a law lookup may read this turn, as `key@revision`, and the keys of those the BFF could not carry (a configuration over 64,000 characters, or past eight); a lookup in a country whose source was dropped says so. Empty when the turn reads no country's law |
 | `gate`, `coverage`, `jurisdiction_chains`, `pack_seqs`, `reference_dates`, `base_updated_since_last_answer` | the turn's knowledge context (ADR-0173, ADR-0175, `common/knowledge_context.py`), recorded on every turn: the gate (`organization_unplaced`, `site_unknown`, `not_entitled`, `knowledge_unavailable`, or a coverage `none` to `full`), the coverage at the site's leaf, each leaf's chain (`DE-NW:DE-NW>DE>EU`), the packs read with their stable release sequence (`DE:12,EU:3`), each procedure's reference day per node (`p1@AT-9=2023-06-01` for a filing day that has come, else `p1@AT-9=undetermined`), and the packs released since the conversation's last recorded answer (E42). Filter on `gate` to see how often a turn was refused or ran uncurated (a turn the BFF sent no context reads `knowledge_unavailable`; `site_country` and `site_confirmed` went with the text-read site, ADR-0175), and on `pack_seqs` to find the turns a rollback touched |
@@ -83,7 +110,7 @@ Tags, the trace list's fast filter: `outcome:<…>`, `route:<…>`,
 tool ran), `feature:execute` (a script ran in the code runner), `surface:review-canvas` (the question was asked from a document's
 review canvas or one of its threads), `steered` (the asker typed a note the
 turn read mid-run), `trigger:<kind>` (an event woke the turn),
-`reference-prefetch`, `kind:work` (an operations turn's work report),
+`kind:work` (an operations turn's work report),
 `cited-precedent`,
 `feature:<auxiliary feature>`, `surface:auxiliary`, and `org:<id>` with
 identity attributes on. Tags are labels, never ids or text, with the one
@@ -190,10 +217,7 @@ the profiler's span names, so a phase is called the same in both places):
 `setup.restricted_use`, the setup gather's `setup.project_context`,
 `setup.available_documents`, `setup.ingest_status`, `setup.session_registry`,
 `setup.subject_document` and `setup.shown_restricted_notes`, then
-`setup.answer_streaming`, `admission.wait` and `setup.checkpoint_digest`
-before the LangGraph run; inside it `history.trim` in the graph's first node,
-and in the agent's own function `setup.skills`, `setup.file_tools` and
-`setup.llm_provider` beside `decide.turn`. Input is a few counts, output
+`setup.answer_streaming` and `admission.wait` before the LangGraph run. Input is a few counts, output
 `outcome` (`ok`, `error`, `cancelled`), `ms` and counts; never turn content.
 `setup.project_context` is one call to the BFF's turn-context route, so its
 output also carries that route's `Server-Timing`: `bff_<read>_ms` for
@@ -259,7 +283,7 @@ same trace, with `subject` `intake_suggestion` (see [Scores](#scores)).
 
 Every call of the decision model (Jev, ADR-0064) is a generation named
 `decide.<slot>`, nested under whatever step is open (`observability/decision_trace.py`):
-`turn`, `reference_fit`, `reference_hits`, `passages`, `rerank`, `plan`,
+`reference_hits`, `passages`, `rerank`,
 `document_tags`, `doc_class`, `feedback_causes`, `experience_verify`. Its input
 is the question names and how many states were asked, never a state (a state
 carries the reader's words); its output is the answers as numbers (one summary
@@ -320,11 +344,12 @@ a name is written but not declared, or declared but not listed here.
 | `processing-location-compliant` | boolean, one per distinct endpoint (item `subprocessor:location`) | The model seam (`common/residency.record_route`), on every model call that has a trace: chat, embeddings, vision, reranking, decisions, summaries, judges and the distiller (ADR-0167) | True when the data-flow register places the endpoint inside the deployment's residency zone (`RESIDENCY_CELL`), or anywhere known when no cell is set; false for an unplaced host or one outside the zone. With a cell set a false call was refused before it left. Every generation also carries observation metadata `processing_location`, `subprocessor` and `processing_location_compliant`, and a chat-turn trace carries `cell`, `purpose_ok` and `processing_policy_version` |
 | `advice-policy-held` | boolean, per judged turn | The LLM judge `advice-policy-held`, under its own rule `advice-policy-judges`, only on an answered chat turn tagged `advice_policy:carried` whose trace metadata lists the hedge codes (`hedges`, `topic:mode`) its prompt carried (ADR-0174) | True when the answer kept every hedge the question touches; false when it decided a hedged topic or answered a declined one. Nothing tags a turn yet: the turn context that puts a site's advice policy into the prompt sets the tag and the metadata |
 | `freshness-lag-days` | numeric ≥ 0, one per watched source (its comment: the source's record id) | The BFF's source monitor sweep (`bff/base-knowledge/platform/monitor.ts`), on its run's trace `source-monitor` (ADR-0174) | Days since the source was last checked successfully. Zero is a measurement; an unreachable source grows a day a day, which is what the freshness target (statutes 14 days) is read against |
-| `golden-case-passed` | boolean, per golden case of a golden run | BFF, when a golden run settles a case (`bff/langfuse/golden-run-score.ts`, ADR-0165 amendment), on the trace of the turn that answered it and under the dataset run `golden-<run id>` of the dataset `golden-cases` | True when every deciding check of the case held; its comment lists the checks that failed. An expectation no reviewer confirmed is scored and never decides. The case's edition and web checks decide here: `edition-named`, `citation-role-resolved`, `law-cited-from-web` and `binding-claim-without-records` are the agent's scores on every answered turn (rows below), and a golden run writes none of them, so a golden trace carries one value per name |
+| `golden-case-passed` | boolean, per golden case of a golden run | BFF, when a golden run settles a case (`bff/langfuse/golden-run-score.ts`, ADR-0165 amendment), on the trace of the turn that answered it and under the dataset run `golden-<run id>` of the dataset `golden-cases` | True when every deciding check of the case held; its comment lists the checks that failed. An expectation no reviewer confirmed is scored and never decides. The case's edition and web checks decide here: `edition-named`, `citation-role-resolved`, `law-cited-from-web` and `binding-claim-without-records` are the agent's scores on every answered turn (rows below), and a golden run writes none of them, so a golden trace carries one value per name. On a case with follow-ups it is the conversation's verdict, written once, on the trace of the last turn |
+| `golden-turn-passed` | boolean, per turn of a golden case with follow-ups | BFF, golden run, on that turn's trace | True when every deciding check of the turn held, the case's must-nots included; its comment lists the checks that failed. The other golden scores on a turn's trace (`golden-expected-values`, `-must-not-violations`, `-seconds`, `-cost-usd`, `claim-citation-resolves`) are that turn's |
 | `golden-expected-values` | numeric 0 to 1 | BFF, golden run | The share of the case's expected values the answer holds; absent on a case that states none |
 | `golden-must-not-violations` | numeric ≥ 0 | BFF, golden run | How many of the case's must-not rules the answer broke; 0 is a measurement |
 | `golden-seconds` | numeric ≥ 0 | BFF, golden run | Server seconds from the question to its answer |
-| `golden-cost-usd` | numeric ≥ 0 | BFF, golden run | What the turn cost, summed from the usage ledger; absent when the ledger holds no row for it |
+| `golden-cost-usd` | numeric ≥ 0 | BFF, golden run | What the turn cost, summed from the usage ledger; absent when the ledger holds no row for it. A turn of a conversation is charged what the ledger added since the turn before |
 | `claim-citation-resolves` | boolean | BFF, golden run, on a case that states its citations | True when each expected instrument is among the cited sources and its locus is in the answer or on the source |
 | `edition-agrees` | boolean | declared, no writer yet | Whether the edition the prose names is the edition of the cited passage. Needs citations that carry the edition they were read as |
 | `citation-health` | boolean | agent | nothing removed, patched or flagged on this turn |
@@ -364,8 +389,8 @@ a name is written but not declared, or declared but not listed here.
 | `folder-card-fresh` | numeric 0–1 | agent, the folder card builder | per `folder-cards-build` attempt that wrote at least one card (ADR-0127): the share of its folders whose written card is fresh afterwards (built, or unchanged because its input hash matched). The comment counts each outcome (`fresh`, `unchanged`, `stale` over the monthly budget, `failed`, `skipped` for a folder too small for a card). Written on the attempt's first `folder-card` generation |
 | `steer-count` | numeric | agent, at the terminal | on a steered turn only: the notes the asker typed into it; the comment says how many it read (`applied N`). A note left unread became the next question |
 | `turn-slots-stranded` | numeric | agent, when the turn's workflow stream stops | only when it is above zero: the admission slots (ADR-0040 L3) the turn's workflow still held when the turn ended, because its teardown outran `PRODUCER_TEARDOWN_SECONDS`; the stream gave them back (`agent_host/workflow_stream.py`). Before, such a slot was renewed for as long as the teardown ran and the organization was refused „several answers in progress" with nothing running. Any value is a teardown that hangs, worth its trace |
-| `work-report-matches` | boolean | agent, at the terminal | on a work turn (`kind: work`, ADR-0123) only: true when the report's `proposed` list is as long as the proposal cards the turn showed. The comment says both counts (`reported N, filed M`). Counted after the unfiled lines below are dropped, so false is mostly a turn that filed a proposal it did not report |
-| `work-proposals-unfiled` | numeric | agent | on a work turn only: the report's `proposed` lines whose `ref` named no proposal this turn's workspace writes filed, dropped before the person saw them (`envelope_gates.drop_unfiled_proposals`). Above zero is a turn that claimed a proposal it did not make |
+| `work-report-matches` | boolean | agent, at the terminal | on a work turn (`kind: work`, ADR-0123) only: true when the report's `proposed` list is as long as the proposal cards the turn showed. The comment says both counts (`reported N, filed M`). The report's `proposed` lines are derived from the proposals the turn's writes filed, so false is a proposal card no write stands behind |
+| `answer-frontmatter-unparsed` | numeric | agent, the deep harness's settle | only when above zero: the parts of a Markdown answer the settle could not read and kept as written (`common/answer_markdown.py`); the comment names each, `header` (a header line other than `topic`, or a `verdict` without `value \| subject`) or `card` (a `card` fence that is not JSON, shown as code). Above zero is a model writing the answer form wrong |
 | `thread-answered-in-place` | boolean | agent, when the turn leaves the canvas | on a turn asked to answer in an Anmerkung's thread: true when the model replied there itself (`canvas__reply`), false when it did not and the socket posts the answer for it. No score when the turn may not post there (`thread_reply` = `skipped_withheld`). The false rate is how often the prompt is ignored, which the fallback otherwise hides |
 | `execute-status` | categorical | agent, the `execute` tool | per run (item `run:<n>`): `ok`, `error` (the script threw, or the runner refused the request), `timeout`, `unavailable` (no runner configured, unreachable, busy past its retries, another HTTP answer), `refused` (nothing sent: no conversation, a named document that could not be resolved or read, over 50 MB). The comment is the `reason` of an unavailable or refused run. The share `error` is the run error rate; the step `execute.run` holds the first stderr line |
 | `execute-runs-to-file` | numeric ≥ 1 | agent, the `execute` tool | on a run that kept at least one file: the runs the turn made since its last run that kept one, this run included. 1 is a file on the first try; its mean is the tries until a file, the signal for the `execute` skill and the runner's libraries |

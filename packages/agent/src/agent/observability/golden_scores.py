@@ -11,7 +11,18 @@ GOLDEN_SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
         description=(
             "Per golden case of a golden run: true when every deciding check held (each expected value present, "
             "the edition named, each citation resolving, no must-not violated). Its comment lists the checks that "
-            "failed. An expectation no reviewer confirmed yet is scored and never decides."
+            "failed. An expectation no reviewer confirmed yet is scored and never decides. On a case with follow-ups "
+            "it is the whole conversation's verdict, on the trace of its last turn: every turn's deciding checks held."
+        ),
+        writer="bff",
+    ),
+    ScoreDefinition(
+        name="golden-turn-passed",
+        data_type="BOOLEAN",
+        description=(
+            "Per turn of a golden case with follow-ups, on that turn's trace: true when every deciding check of the "
+            "turn held, the case's must-nots included. Its comment lists the checks that failed. The other golden "
+            "scores on a turn's trace are that turn's; golden-case-passed is the conversation's."
         ),
         writer="bff",
     ),

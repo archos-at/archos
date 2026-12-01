@@ -111,7 +111,7 @@ exists only as a stream.
 | # | Store | Who writes | Agent's access | Durability | Visible to user |
 |---|---|---|---|---|---|
 | 1 | **The estate** — `documents` + `project_folders` + SeaweedFS + Chroma + `document_metadata` | the user, through the BFF | read, and only through retrieval (`knowledge_search`) or `surface_documents` | permanent | yes — the Files/Archiv panes |
-| 2 | **Run scratch** — DeepAgents `StateBackend` (`deepagents_runtime.py`) | the deep researcher | full read/write | the run | no |
+| 2 | **Run scratch** — DeepAgents `StateBackend` | the deep researcher (retired, ADR-0201) | full read/write | the run | no |
 | 3 | **Skills mount** — `SkillsBackend` at `/skills/` (ADR-0135): one run's resolved skills, builtin files and the `skills` table's rows, in memory and read-only (until 2026-10-27 a `FilesystemBackend(/skills/, virtual_mode=True)` over the builtins alone) | this repository / an org admin | read | permanent | partly (org rows) |
 | 4 | **Memory** — `project_memory` rows | agent (`remember`), user | insert, never update | permanent | yes — memory panels |
 | 5 | **Work products** — BCF export, Raumbuch, Massenermittlung, the deep-research report, every card | the agent, per request | writes them to a *stream* | **none** | for one screenful |
@@ -353,7 +353,7 @@ project; the shipped default is the one above.
 file out of the run state, returns it as the answer, and the whole
 `StateBackend` — the outline, the per-subagent notes, the draft, the sources
 file — is discarded with the run
-(`agents/deep_researcher/agent.py`, `deepagents_runtime.py`). There is even a
+(the deep researcher, retired by ADR-0201). There is even a
 fallback that mines the last assistant message when the file is missing, which
 is the system telling us that the file, not the message, is the real artifact.
 
@@ -452,9 +452,9 @@ Four consumers, one meaning:
 3. A URL — because every view being addressable is what already made IFC links,
    cards and chips fall out of one decision.
 4. A **retrieval scope** — `ceiling ∩ selector` is exactly the shape
-   `shelves_for_turn` already implements for `focus_file_name` / `focus_shelf` /
-   `source_preset`. Generalizing those three ad-hoc intents into one selector is
-   a simplification, not a new mechanism.
+   `shelves_for_turn` already implements for `source_preset` (the open file,
+   `focus_file_name`, only ranks first and narrows nothing). Generalizing those
+   ad-hoc intents into one selector is a simplification, not a new mechanism.
 
 Saved to `/projects/<p>/views/<name>.view`, a selector is a **smart folder**:
 durable, nameable, shareable, and usable as "answer only from this set". The
@@ -655,7 +655,7 @@ second is worth writing.
 | Package | Where | What it gives us | Verdict |
 |---|---|---|---|
 | **fsspec** — `AbstractFileSystem`, `DirFileSystem`, chained URLs (`zip://…::s3://…`), `MemoryFileSystem`, transactions, callbacks, a filesystem registry | Python. **Already in `uv.lock` at 2026.4.0**, pulled in by dask, llama-index and huggingface-hub | The backend interface and the path plumbing, including semi-atomic writes (`with fs.transaction:`) and a plugin registry we would otherwise reinvent | **Adopt.** A mount becomes an fsspec filesystem; `DirFileSystem` is the subtree wrapper; zero new dependencies |
-| **deepagents backends** — `CompositeBackend`, `StateBackend`, `FilesystemBackend`, `StoreBackend`, and the `ls/read_file/write_file/edit_file/glob/grep` tool surface | Python. Already a dependency, already wired in `deepagents_runtime.py` | The agent-facing shape, sub-agent file sharing, and the route table this design's mount table already resembles | **Adopt as the agent-facing shape.** One document-filesystem backend implementing the backend protocol is the whole integration for the deep researcher |
+| **deepagents backends** — `CompositeBackend`, `StateBackend`, `FilesystemBackend`, `StoreBackend`, and the `ls/read_file/write_file/edit_file/glob/grep` tool surface | Python. Already a dependency, already wired in `core/deep/backend.py` | The agent-facing shape, sub-agent file sharing, and the route table this design's mount table already resembles | **Adopt as the agent-facing shape.** One document-filesystem backend implementing the backend protocol is the whole integration for the deep researcher |
 | **unstorage** (unjs) — unix-style **driver mounting**, metadata, watching, 20+ drivers, ~5 kB core | TypeScript, i.e. the BFF, which is where writes actually execute | The same mount routing on the single-writer side | **Adopt cautiously.** It is a key–value store with mountpoints, not a versioned file system: use it for routing, keep node/version/ref in Drizzle |
 | **Cloudflare `computer`** — a Workspace whose authoritative state is SQLite in a Durable Object, with execution backends (container FUSE mount, isolate with workspace-backed `node:fs/promises`) as lazily-connected **projections** of it | TS / Workers; preview quality | Architectural confirmation, and the right answer for the sandbox | **Borrow the architecture.** State is authoritative in the store and every runtime is a projection — so Modal becomes a projection of a selected subtree, synced back through the version machinery, not a second world with its own disk |
 | **lakeFS** — git-like commits, branches, rollback as a metadata layer over S3 | a Go server in the storage path | Commit/rollback over object storage | **Borrow, don't adopt.** The commit idea is §4; branches and merges are what §13 rejects, and a metadata server in the data path re-solves what ADR-0043's per-tenant buckets already solved |
@@ -672,7 +672,7 @@ simultaneously a filter, a view, a URL and a retrieval scope.
 
 ## 13. Alternatives considered
 
-**Mount the estate into the Modal sandbox and give the agent a shell.** Rejected:
+**Mount the estate into a code sandbox and give the agent a shell.** Rejected:
 the sandbox is network-blocked and job-scoped by design, a POSIX mount gives up
 provenance and versioning at the moment of the write, and `rm -rf` over a
 tenant's Einreichung has no undo. Copy-in / copy-out of an explicit selection is

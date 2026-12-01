@@ -1,0 +1,9 @@
+---
+# area: documents
+fixes:
+  - >
+    When a file's preview fails twice in a row, it now offers to reload the
+    page instead of the same „Erneut versuchen“ again.
+  - >
+    The usage limit dialog in a project's settings keeps what you typed when
+    the page refreshes in the background.

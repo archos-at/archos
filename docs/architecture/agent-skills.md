@@ -39,6 +39,30 @@ no env fallback — `isSkillsEnabled` / `requireSkillsEnabled` in
 ride the same flag: the two ship as one feature and are turned on together, so
 a second flag would only add a way for them to disagree.
 
+## A skill is a way of working, and someone holds it (ADR-0203)
+
+A skill says how to do a job: the steps, what to check, what to ask, what to
+deliver. It holds no law, threshold or national rule; the agent reads those at
+run time from the knowledge records and the corpus
+([`country-extensibility.md`](country-extensibility.md)).
+`bff/skills/folder.ts` refuses a platform skill any of whose files names a
+country's law, on every write, import and seed (ADR-0206); an office may name
+its own country.
+
+Every `skills` row has a holder, `scope`:
+
+| `scope` | holder | who writes it | who reads it |
+|---|---|---|---|
+| `user` | `owner_user_id` | its owner | its owner only (service and RLS) |
+| `organization` | the office | `org:skills:manage` | every member |
+| `project` | `project_id` | `project:skills:manage` on that project | everyone with `project:view` |
+
+The skills in reach for a person in a project are the platform's, the office's,
+their own and the project's. Of two with the same name the narrower wins:
+**project, then person, then office, then platform**. The resolve route, the
+`/` menu, the agent surface's search and read, and a task's snapshot all apply
+that order (`SCOPE_RANK` in `bff/skills/service.ts`).
+
 ## Skill model
 
 A skill is a `SKILL.md` with YAML frontmatter (agentskills.io contract),
@@ -49,7 +73,7 @@ validated strictly by `packages/agent/src/agent/skills/models.py`:
 | `name` | 1–64 chars, lowercase `a-z0-9` + hyphens; for filesystem skills it must equal the parent dir name |
 | `description` | 1–1024 chars, non-empty; the one-line L1 summary the model sees |
 | `body` | The full markdown instructions (L2), read only when the model opens `/skills/<source>/<name>/SKILL.md` with `read_file` |
-| `metadata` | String-map; reserved keys are validated — `grid-agents` (who may use it), `grid-cards` (preferred output card types), `grid-title`, `grid-hidden` (mute the live line), `grid-catalog` (`curated` = offer, absent = machinery). Every other key is opaque |
+| `metadata` | String-map; reserved keys are validated — `grid-agents` (who may use it), `grid-cards` (preferred output card types), `grid-title`, `grid-hidden` (mute the live line). `grid-catalog` is no longer read: a platform skill's `delivery` says who gets it (ADR-0206). Every other key is opaque |
 | `license` / `compatibility` / `allowed_tools` | Optional free-form strings |
 
 `Skill` carries one more field that is **not** frontmatter and cannot be written
@@ -62,8 +86,8 @@ is retired (ADR-0060); the backend has no such field, and a `standard` marker
 left on a BFF payload is ignored rather than obeyed.
 
 Unlike deepagents' warn-and-continue scan, the platform's substrate validates
-**strictly**: an invalid builtin SKILL.md is a deployment error
-(`builtin.py` raises), an invalid org row is dropped individually with a
+**strictly**: an invalid platform folder is refused at the write
+(`bff/skills/folder.ts`), an invalid served row is dropped individually with a
 warning (`resolver._build_org_skills`), never silently half-loaded.
 
 **A skill says nothing about when or how it runs.** `grid-execution` and
@@ -90,34 +114,38 @@ turn the `describe_card` round-trip it would otherwise always pay (see
 `cards.md` § The vocabulary is two levels). The block stays phrased as a
 *preference* either way: an author naming three cards must not be able to force a
 `comparison_table` onto an answer that has nothing to compare. Unknown names
-are a parse error for a builtin
-(authored in this repo, reviewed) and are logged-and-dropped for an org row
+are logged-and-dropped for a served row
 (tenant data over the wire, where one stale name must not delete the skill).
 
 ### Origins
 
-- **Builtin** (`origin="platform"`): SKILL.md files shipped under
-  `packages/agent/src/agent/skills/builtin/<collection>/<name>/SKILL.md`, discovered
-  deterministically by `discover_builtin_skills()`. The BFF sees the same
-  files through the generated `@/lib/skills/platform-skills` module
-  (`apps/workspace/scripts/sync-platform-skills.mjs`), so both tiers read one
-  source of truth.
+Every skill is a folder in the database (ADR-0206); no skill ships as a file in
+this repository.
+
+- **Platform row** (`origin="platform"`, `id` set): a `platform_skills` row and
+  its folder of files, written in **Platform → Skills** or through the agent
+  door. `SKILL.md` is the source of truth; the row's `name`, `description`,
+  `metadata` and `body` are derived from it on every write. The skills every
+  environment starts with are seeded by migration
+  `0278_seed_platform_skills.sql`, its SQL generated through `bff/skills/folder.ts`,
+  and are edited in the console like any other row from then on.
 - **Org** (`origin="org"` / `"platform-clone"`): rows in the `skills` table,
-  authored in the organization. The backend reads them through the BFF internal
-  endpoint `GET /api/internal/skills/resolve`. An org row whose name matches a
-  builtin **shadows** it — the tenant's version wins, mirroring BYOK's "explicit
-  org value beats deployment default" ordering (ADR-0022).
-  `platform-clone` is a legacy origin: it recorded a skill CLONED from a builtin
-  (see below), a flow the product no longer has. Existing rows keep the value
-  and behave as ordinary org rows; nothing writes it any more.
+  authored by a person, the office or a project. The backend reads them through
+  the BFF internal endpoint `GET /api/internal/skills/resolve`. An office, person
+  or project row whose name matches an offer **shadows** it — the tenant's version
+  wins, mirroring BYOK's "explicit org value beats deployment default" ordering
+  (ADR-0022); an `always` skill's name wins over all three.
+  `platform-clone` is a legacy origin: it recorded a skill CLONED from a platform
+  skill, a flow the product no longer has. Existing rows keep the value and
+  behave as ordinary org rows; nothing writes it any more.
 
 ### Three sources, three audiences
 
 | source | who writes it | who sees it |
 |---|---|---|
-| `packages/agent/src/agent/skills/builtin/**` (files) | this repository | **nobody.** Pipeline machinery: never listed, never switchable, always resolved. |
+| `platform_skills` rows, `delivery: 'always'` | the platform owner, in **Platform → Skills** (never through the agent door) | every agent of every office: listed in the agent's catalog and read on demand, never switchable, never on the Skills tab. It wins over an office, person or project row of its name. |
 | `platform_skills` rows, `delivery: 'offer'` | the platform owner, in **Platform → Skills** | every organization, as an OFFER it may switch on. |
-| `skills` (rows) | an organization | that organization. |
+| `skills` (rows) | a person, an office or a project | that holder. |
 
 The middle row is the fleet-wide channel: write a skill once in the platform
 dashboard, publish it, and it reaches every organization — as something it may
@@ -143,9 +171,8 @@ form.) A switch replaces it: one living copy, ours, and switching off returns
 the org to where it started.
 
 An org's decision lives in `curated_skill_activations` (one row per
-organization × skill it has decided about). No row means the default: a
-chat-usable FILE offer starts ON, a dashboard offer or a deep-research-only
-file starts OFF. It is NOT a `skills` row, precisely because a `skills` row
+organization × skill it has decided about). No row means the default: an
+offer starts OFF. It is NOT a `skills` row, precisely because a `skills` row
 carries a body and a body is a copy that drifts.
 
 ### The `standard` tier, and why it is gone
@@ -198,12 +225,10 @@ standard **stops running** for everyone. It is listed on each organization's
 Skills tab and starts OFF until that organization switches it on. Anything in it
 that must keep applying to every turn belongs in the platform prompt.
 
-**One property of the retired tier survives as a general rule.** A dashboard row
-never replaces a shipped FILE of the same name. The write boundary refuses that
-create, and the other direction is a deploy — a new `SKILL.md` matching a row
-published months ago — which no write boundary can see coming, so
-`livePlatformSkills()` skips any published row whose name `findPlatformSkill`
-knows. The file is product code, the row is dashboard copy, and product wins.
+**`always` is not the `standard` tier.** A `delivery: 'always'` skill is served to
+every agent of every office and cannot be switched off, but like any skill it is
+a line in the catalog the model reads on demand; nothing forces it into the
+prompt. ADR-0060's reasoning stands.
 
 **And what every skill inherits: `grid-agents` still applies.** That gate
 answers "which agent CAN run this", which is a different question from "who
@@ -218,88 +243,89 @@ in the catalog and read its `SKILL.md`, or (ADR-0063) was given its body
 pinned in the prompt and named it in the envelope's `skills_applied` — so the panel names
 exactly the bodies that reached the model and that it says it followed.
 
-**Fail-open drops offers and keeps machinery** — see Resolution below. Offers
-reach a run through the BFF payload, and the backend's fail-open baseline is the
-filesystem, so a BFF outage suspends the org's chosen skills for the duration
-rather than taking chat down. The 60s resolver cache also means a newly
+**Fail-open keeps the `always` skills and drops offers** — see Resolution
+below. Every skill reaches a run through the BFF payload, and the backend's
+fail-open baseline is its last-known copy of the `always` rows, so a BFF outage
+suspends the org's chosen skills for the duration rather than taking chat down. The 60s resolver cache also means a newly
 published offer reaches a given org's runs within a cache TTL, not instantly.
 
-### Machinery vs. offers (`grid-catalog`)
+### `always` vs. offers (`delivery`)
 
-A builtin FILE has one of two audiences, declared by `grid-catalog` in its
-frontmatter metadata:
+A published platform skill has one of two audiences, its `delivery`:
 
 | value | meaning |
 |---|---|
-| *(absent — the default)* | **Machinery.** The pipeline's own instructions. Never listed on the Skills tab, never switchable, always resolved. |
-| `curated` | **An offer.** Listed on the Skills tab with a switch. A chat-usable FILE starts ON; a dashboard offer or a deep-research-only file starts OFF. |
+| `always` | Served to every agent of every office, listed in the agent's catalog and read on demand. Never on the Skills tab, never in the `/` menu, search or read-by-name (`resolveSelectableSkills` leaves it out), never switchable (`setCuratedSkillEnabled` 404s it). Its name wins over an office, person or project row of the same name, which is shown `shadowedBy: 'platform'`. |
+| `offer` | Listed on every office's Skills tab with a switch, OFF until the office switches it on. |
 
-Machinery is the default deliberately: a new builtin that says nothing about
-itself stays invisible, and exposing one to every tenant has to be a sentence
-somebody wrote. The door exists so a builtin can become org-facing without
-first becoming a database row; day to day, curation happens in `platform_skills`.
-Genre methods (Brandschutz, Gebäudeklasse, Hygiene) stay
-machinery so an ordinary question still auto-loads them. Job playbooks
-(`submission-check`, `existing-building`) declare `grid-catalog: curated`: they appear on
-the Skills tab. A chat-usable FILE offer starts ON; a dashboard offer starts
-OFF. The org can still switch a file offer off. Deep research's skill
-filesystem hides curated directories, so an offer the org did not take up is
-not readable via `read_file` either.
+The execute and office skills, `ifc-spatial-reasoning` and `excalidraw-sketch`
+are `always` (migration 0278). The eleven builtins not carried over
+(`requirement-check`, `submission-check`, `existing-building`,
+`inspection-report-writer`, `data-table-analysis`, `lightweight-calculation`,
+`forecast-analysis`, `prediction-report-writer`, `long-form-report-writer`,
+`office-pdf-charts`, `office-html-pdf`) are gone: 0278 dropped the offices'
+decisions about them and detached them from stored task definitions.
 
-## Renamed builtins and their old names
+## Retired skill names
 
-Eight builtins were renamed to English (migration `0169`): `einreichcheck` →
-`submission-check`, `brandschutz` → `fire-safety`, `bestand` → `existing-building`,
-`nutzungssicherheit` → `safety-in-use`, `gebaeudeklasse` → `building-class`,
-`waermeschutz` → `thermal-protection`, `bebauung` → `plot-development`,
-`pruefbericht-writer` → `inspection-report-writer`. A skill's name is what people
-type after a slash, what a stored schedule's prompt says and what the activation
-rows refer to, so the old names keep resolving for one release: `LEGACY_SKILL_NAMES`
-(`skills/legacy_names.py`, mirrored in `bff/skills/legacy-names.ts` and pinned against
-each other by `legacy-names.spec.ts`) is the one table. The pinned skill, the skills a
-reply reports as followed, the slash chip and menu, a job's skill snapshot and the
-organization's switch all pass a name through `canonical_skill_name` /
-`canonicalSkillName`; nothing writes an old name again.
+A skill's name is what people type after a slash, what a stored schedule's
+prompt says and what the activation rows refer to, so a retired name keeps
+resolving to the skill that replaced it for one release: `LEGACY_SKILL_NAMES`
+(`skills/legacy_names.py`, mirrored in `bff/skills/legacy-names.ts` and pinned
+against each other by `legacy-names.spec.ts`) is the one table. Today it holds
+`office-pdf-charts` and `office-html-pdf`, both → `office-pdf`. The pinned skill,
+the skills a reply reports as followed, the slash chip and menu, a job's skill
+snapshot and the organization's switch all pass a name through
+`canonical_skill_name` / `canonicalSkillName`; nothing writes an old name again.
+The German and topic names migration 0169 and ADR-0203 aliased
+(`einreichcheck`, `fire-safety`, …) went with the skills they pointed at.
 
 The split is enforced on both tiers, and both must agree:
 
-- BFF — `isCuratedPlatformSkill` (`lib/skills/types.ts`) and
-  `livePlatformSkills()` (`lib/skills/service.ts`), which reads the published
-  offer rows, unions them with any `grid-catalog: curated` file, and skips a row
-  whose name a builtin already has. `curatedOffers()` is the thin wrapper over
-  the result. `listSkills` lists org rows plus offers — never machinery;
+- BFF — `livePlatformSkills()` (`bff/skills/service.ts`) reads the published
+  rows once and answers two lists, offers and `always` rows. `listSkills` lists
+  org rows plus offers — never an `always` row, and marks an office, person or
+  project row named like an `always` skill `shadowedBy: 'platform'`;
   `resolveSkillsForAgent` and `resolveSkillSnapshot` gate offers on the
   activation; `setCuratedSkillEnabled` 404s anything that is not an offer, so
-  the machinery cannot be switched off by hand-crafting a request.
-- Backend — `_is_curated` and `SkillResolver.always_on`
-  (`packages/agent/src/agent/skills/resolver.py`). `resolve()` starts from `always_on`
-  rather than every builtin, because the BFF payload can only ADD to that
-  baseline: a curated skill left in it would be on for every tenant regardless
-  of what any of them decided. An activated one arrives through the org payload
-  like any other row — which is also how a `platform_skills` row reaches a run,
-  since the backend has no copy of those at all. Fail-open therefore drops offers and keeps machinery,
-  which is the right way round — offers are additive, machinery is how deep
-  research works.
-
-Anything unrecognised in `grid-catalog` reads as machinery on both sides: a typo
-must not expose an internal instruction to every tenant as something switchable.
+  an `always` skill cannot be switched off by hand-crafting a request.
+- Backend — `SkillResolver` (`packages/agent/src/agent/skills/resolver.py`)
+  serves what the payload holds and has no skill of its own. It remembers the
+  payload's `always` rows as its last-known-good copy, so fail-open drops offers
+  and keeps the `always` skills.
 
 ## Resolution
+
+The BFF answers the set in `resolveAll` (`bff/skills/service.ts`), in this
+order, later entries winning by name: the offers the organization took; the
+office's, the person's and the project's rows, narrowest last; then the
+published `always` rows, each removing every row of its name and
+its legacy names first. Each platform row carries its `id`, `delivery`,
+`revision` and the manifest of its files; an organization row its `id`,
+`delivery: null`, `revision: ''`, `files: []`.
 
 `SkillResolver(agent)` in `packages/agent/src/agent/skills/resolver.py` produces the
 effective skill set for one run:
 
-1. Builtin set is discovered once per resolver instance (never per turn).
-2. Org rows are fetched per organization from the BFF fail-open:
+1. Served rows are fetched from `GET /api/internal/skills/resolve` fail-open, with or
+   without an organization (ADR-0206). Without one the route answers the published
+   `always` platform skills, so an org-less run gets them too. Each row carries its
+   `SKILL.md` body inline plus `id`, `delivery`, `revision` and a manifest
+   `files: [{path, size, sha256, is_text}]`; only a platform row (`origin: platform`)
+   keeps `delivery` and `files` (`Skill.files`, `SkillFile`), an office, person or
+   project row never does.
    - Cached in the shared Dragonfly/Redis cache
      (`agent.common.cache`, ADR-0020) keyed
-     `skills:{organization_id}:{agent}` for
-     `SKILLS_CACHE_TTL_SECONDS` (default 60s).
-   - Any failure (no `INTERNAL_API_TOKEN`, timeout, non-2xx, malformed
-     payload) degrades to the builtin set — skills are an additive
-     capability and must never take chat down.
-3. Per-agent filtering (below).
-4. The runtime config's `skills_enabled` / `skill_allowlist` (see Config).
+     `skills:{organization_id}:{project_id}:{user_id}:{agent}` (`_` for an absent
+     part; ADR-0203: the turn's project and person, from the signed request context)
+     for `SKILLS_CACHE_TTL_SECONDS` (default 60s).
+   - **Last known good.** Every successful fetch also stores its `always` platform
+     rows, never an office row, under `skills:always:{agent}` for 24 h. Any failure (no
+     `INTERNAL_API_TOKEN`, timeout, non-2xx, malformed payload) degrades to that
+     copy — skills are an additive capability and must
+     never take chat down, and an `always` skill should outlive a BFF outage.
+2. Per-agent filtering (below).
+3. The runtime config's `skills_enabled` / `skill_allowlist` (see Config).
 
 ### Agent targeting
 
@@ -358,35 +384,19 @@ rows. The alias is not decoration: an unknown name is IGNORED, and an allowlist
 of only ignored names reads as absent — so dropping it would silently offer
 every chat-scoped skill to deep research as well.
 
-Every builtin declares `grid-agents`, and the value splits the corpus in two.
-
-The six in `research/` and `synthesis/` declare `deep_researcher` **and nothing
-else**. They are DeepAgents subagent skills: their instructions call `execute`,
-read and write `/shared/` and return `ResearchNotes`, none of which exists in a
-chat turn. That one key is what keeps the agent from being
-offered a procedure it cannot carry out.
-
-The nine in `bim/` and `oib/` are chat skills: `ifc-spatial-reasoning` and the
-eight `oib/` domain skills name both agents, because the questions they are
-about get asked in chat. A builtin FILE does not reach deep research through
-`grid-agents` at all: `resolve_served_skills` keeps only BFF-served rows
-(`origin == "org"`), and the builtins reach deep subagents through the
-collection assignment in `deep_research_skills` instead, which today names
-`research` and `synthesis` and nothing else. So `deep_researcher` on these nine
-claims a channel that does not exist. It is harmless, and a skill added now
-should not copy it without checking.
+A skill that names no agent is offered to every agent. The seeded platform
+skills name `researcher`; a skill written for deep research names
+`deep_researcher` and nothing else, because its instructions call what only a
+deep-research subagent has.
 
 There is no `presentation/` collection any more. Its one skill, `diagrams`,
 was retired because every rule it held was already in the static prompt
-(`chat_static.md` `<formatting>`), and loading it cost a full round. What a
+(`chat_static_deep.md` `<formatting>`), and loading it cost a full round. What a
 diagram is drawn as, and why, is in
 [`docs/design/answer-visuals.md`](../design/answer-visuals.md).
 
-Since `grid-agents` is the ONLY thing doing the targeting,
-`platform-skills.spec.ts` asserts every builtin still declares it. The BFF forwards platform metadata
-**verbatim** on the resolve endpoint (an empty `metadata: {}` would merge over
-the backend's own filesystem copy and erase this targeting), and the agent
-filter applies to platform rows as well as org rows.
+The BFF forwards platform metadata **verbatim** on the resolve endpoint, and
+the agent filter applies to platform rows as well as org rows.
 
 ## Selection & progressive disclosure
 
@@ -400,11 +410,15 @@ skill onto a turn: not the request, not the deployment, not a job.
   instead — the model reads the mention and decides, exactly as it decides
   whether to search.
 - Remote submissions: `/v1/internal/skills/submit` still takes a `skills` name
-  list, for the log. The attached skill's BODY is already inside the composed
-  `input` the BFF sends, so the run has the instruction without a tool call and
-  the worker's agent state carries no force list. Agent selection follows the
-  JOB's `output`, never anything read off the skill. Deep-research runs get
-  their skills the deepagents-native way (see Config).
+  list, for the log. A task's attached skill reaches its run as the same
+  MENTION the composer writes: `buildFirePrompt` (`bff/jobs/service.ts`) puts
+  `/<name>` in front of the task's prompt unless the prompt already starts with
+  it. The run resolves the catalog exactly as a chat turn by the task's
+  requester in the task's project does (`_resolve_skill_runtime`, through the
+  `ResearchAgentConfig` the worker hands `DeepChatJob` in
+  `jobs/agent_construction.py`), so the mention names a skill the model can
+  read. The worker's agent state carries no force list. Agent selection follows
+  the JOB's `output`, never anything read off the skill.
 - Standing instructions are not skills. What must hold on every answer is
   prompt text: the platform prompt, and the office's own bounded block
   (`X-Grid-Org-Instructions` → `## Office instructions`, rendered in the
@@ -417,20 +431,29 @@ one measured shortcut (ADR-0063 as amended, ADR-0064).
 
 **One backend.** `SkillRuntime` (`packages/agent/src/agent/skills/runtime.py`) is built
 per run from the skills already resolved for this tenant and agent (see
-Resolution), laid out as sources on one `SkillsBackend`
-(`packages/agent/src/agent/skills/backend.py`): an in-memory, read-only filesystem that
-serves each skill as `/<source>/<name>/SKILL.md`, rendered from the validated
-model (frontmatter, then body), mounted at `/skills/` behind a
-`CompositeBackend`. Nothing is on disk behind it, and every write verb refuses.
-The sources are the gate on who sees what:
+Resolution), on one `SkillsBackend` (`packages/agent/src/agent/skills/backend.py`):
+an in-memory, read-only filesystem mounted at `/skills/` behind a
+`CompositeBackend`, one source for every skill (ADR-0206). Every write verb refuses.
 
-| Agent | Sources it lists | What is in them |
-|---|---|---|
-| The agent | `/skills/office/` | everything `SkillResolver(agent="researcher")` resolved: machinery, the offers the office took up, its own rows, after `skill_allowlist` |
-| Deep research, researcher | `/skills/oib/`, `/skills/bim/` (`deep_research_skills.agents`) | the non-curated builtins of each assigned collection |
-| Deep research, writer | `/skills/synthesis/`, then `/skills/office/` | the assigned collection, then what `resolve_served_skills("deep_researcher", org)` served: offers taken up and the office's rows |
+| Path | What it serves |
+|---|---|
+| `/skills/<name>/SKILL.md` | the validated model rendered back (frontmatter, then body); the catalog lists this path |
+| `/skills/<name>/<path>` | any other file of the skill's folder, fetched on first read |
+| `/skills/office/<name>/…` | the old layout, an alias for one release (`skills/legacy_paths.py`, `drop after release 2026-W51`): checkpointed conversations still name it |
 
-A later source wins a name clash, which is the middleware's own layering.
+- **The folder.** `ls` and `glob` under `/skills/<name>/` list the manifest, without
+  fetching: a platform row's `files`, an office row's `SKILL.md` alone. A platform row's files come from
+  `GET /api/internal/skills/files?skill_id=&revision=` (`skills/files.py`), cached under
+  `skillfiles:{skill_id}:{revision}` for 24 h; the revision is a hash of the folder, so the
+  key never goes stale. A fetch that fails (409 when the skill changed after the turn
+  began, 404, unreachable) answers the read with an error naming why and the turn goes
+  on. A binary file reads as one line: its path, its size, and that execute has it at
+  `/workspace/skills/<name>/<path>`.
+- **The mount in execute.** A run receives the folders of the platform skills this turn
+  read or pinned, at `/workspace/skills/<name>/`, and drops whatever it writes there
+  ([`agent-code-execution.md`](../design/agent-code-execution.md#one-run)). The turn's
+  runtime reaches the tool through a `ContextVar` (`skills.runtime.bound_skills`), set by
+  `ToolGuardMiddleware.awrap_tool_call` around every tool call.
 
 - **L1 — the catalog.** One entry per skill (name, description, the path to
   read), rendered by the middleware with our template (`SKILLS_PROMPT`, English,
@@ -440,10 +463,11 @@ A later source wins a name clash, which is the middleware's own layering.
   `middleware` takes the skills slot by name). The agent's loop is its own
   LangGraph graph, not `create_agent`, so it cannot host `AgentMiddleware`, and
   its system prompt must stay byte-identical across turns
-  (`test_turn_context_message.py`); `SkillRuntime.catalog_block` therefore runs
+  (`test_turn_note_deep.py`); `SkillRuntime.catalog_block` therefore runs
   the middleware's own `before_agent` (load from the backend) and
   `modify_request` (render) and puts the section in the turn context
-  (`system.j2` `skills_block`). Same text, same loader, both agents. Nothing a
+  (`system.j2` `skills_block`). The one source is labelled `Office`, so the
+  section reads ``**Office Skills**: `/skills/` ``. Nothing a
   person sets takes a row out: `grid-auto-invoke: false` still parses and
   decides nothing.
 - **L2 — the body.** The model reads `SKILL.md` with `read_file`. In deep
@@ -499,7 +523,7 @@ applies.
 
 - **Endpoint:** `GET /api/skills/invocable` → `listInvocableSkills`, filtered
   to enabled *offers* and org-authored skills a chat turn can actually run
-  (`researcher`). Pipeline machinery is not in
+  (`researcher`). An `always` skill is not in
   this list: it is resolved for every run anyway, and putting it in a `/` menu
   would hand somebody a name they cannot look up, edit or switch off. Deep-research
   skills stay out for the same reason they stay out of chat. Any org member
@@ -537,9 +561,10 @@ contract and panel as `MentionPicker`) and `components/InvokedSkillChip.tsx`
 
 ## Activation transparency (`skills_activated`)
 
-The runtime records which skills were actually **loaded** — the ones whose
-`SKILL.md` the model read (`SkillsBackend.read`, not the catalog's own
-download), plus a pinned body the envelope named, in order, deduped — and the
+The runtime records which skills were actually **loaded** — the ones any of
+whose files the model read (`SkillsBackend.read`, not the catalog's own
+download; a script or reference counts as much as `SKILL.md`), plus a pinned
+body the envelope named, in order, deduped — and the
 agent lifts that list onto the terminal `system_response_message` as
 `skills_activated`. It is also Langfuse trace metadata (`skills_activated`, with
 `skills_offered` and `skills_pinned` for the turn,
@@ -579,14 +604,12 @@ there on **every** turn, greetings included: there is no classifier and no
 whether a turn reads a skill is the model's call. The allowlist filters the
 resolved set; an unknown name in it is simply ignored (fail-open, so a typo
 never errors a turn). The WorkOS `skills` entitlement gates authoring and jobs
-in the BFF; it does not gate the catalog, which carries the pipeline's own
-machinery for every organization.
+in the BFF; it does not gate the catalog, which carries the `always` platform
+skills for every organization.
 
-The deep-research side has no such keys. `deep_research_skills` (a
-`DeepResearchSkillsConfig` function-ref) names the builtin collections each
-subagent lists, and the office's skills are added to the writer's sources when
-the BFF served any. Both reach the subagents through the one `SkillsMiddleware`
-and backend described under Selection; there is no second channel.
+The deep-research side has no such keys: its subagents list the same resolved
+set through the one `SkillsMiddleware` and backend described under Selection;
+there is no second channel.
 
 ## Data model (`app`, Drizzle)
 
@@ -628,7 +651,15 @@ tenant table joins the tenant boundary with a `secure_table()` line (ADR-0041).
 `0086_task_definitions.sql` adds the collapsed pair and re-secures them the same
 way.
 
-`skills` — the org toolbox
+`skills` — the skills a person, the office or a project holds (ADR-0203)
+- `scope` text NOT NULL default `'organization'` (`organization` | `project` |
+  `user`), `project_id` uuid (a composite FK to `projects (id,
+  organization_id)`, CASCADE), `owner_user_id` text; CHECK
+  `skills_scope_holder` holds that exactly the scope's holder is set
+  (migration 0274)
+- RLS: the organization's, plus a project row's project in the same
+  organization, plus a personal row visible only to its owner or a system
+  reader
 - `id` uuid PK, `organization_id` text NOT NULL (denormalized WorkOS org id,
   never a FK — ADR-0007)
 - `name` / `description` / `body` — the SKILL.md contract, validated at the
@@ -639,26 +670,60 @@ way.
 - `origin` text NOT NULL default `'org'` (`org` | `platform-clone`),
   `cloned_from` text (the platform name a clone came from)
 - `enabled` boolean NOT NULL default true, author columns, timestamps
-- Indexes: unique `idx_skills_org_name` on `(organization_id, name)` — one
-  skill per name per org, and the point query the fire/resolve paths make —
-  plus `(organization_id)`
-- Platform-authored skills are **not** rows here — they are files
-  (`builtin/**`) or rows of `platform_skills` (see Origins).
+- Indexes: a name is unique within its holder — `idx_skills_org_name` on
+  `(organization_id, name)` for office rows, `idx_skills_project_name` on
+  `(organization_id, project_id, name)`, `idx_skills_user_name` on
+  `(organization_id, owner_user_id, name)` — plus `(organization_id)`
+- Platform-authored skills are **not** rows here — they are rows of
+  `platform_skills` (see Origins).
 
 `platform_skills` — the fleet-wide catalogue
 - `id` uuid PK, `name` text with a UNIQUE index (`idx_platform_skills_name`):
   the name is the key an organization's activation decision refers to, so two
   curated skills sharing one would make that decision ambiguous
-- `description` / `body` / `metadata` — the same SKILL.md contract as an org row
+- `description` / `body` / `metadata` — derived from the skill's `SKILL.md` on
+  every write (ADR-0206), so readers of the columns keep working
+- `revision` text NOT NULL default `''` (0277) — SHA-256 hex over the folder's
+  `path:sha256` lines, sorted by the path's UTF-8 bytes and joined with a
+  newline. A write may name the revision it read (`409` on a mismatch); the
+  agent caches a skill's files under it
 - `published` boolean NOT NULL default **false** — a draft is invisible
   fleet-wide, which is what makes the dashboard usable as a writing surface
-- `delivery` text NOT NULL default **`'offer'`** (migration 0050), constrained by
-  `platform_skills_delivery_check` to `offer` and nothing else since 0088. The
-  column is kept with one legal value rather than dropped: it still says
-  something true — a curated skill is OFFERED — and a column with one legal
-  value and no CHECK is a column that accepts the next typo. Orthogonal to
-  `published`, and the two closed defaults mean different things: unpublished is
-  *invisible*, `offer` *requires consent*
+- `delivery` text NOT NULL default **`'offer'`** (migration 0050);
+  `platform_skills_delivery_check` admits `offer` and, since 0277, `always`
+  (0088 had narrowed it to `offer`). Orthogonal to `published`: unpublished is
+  *invisible*, `offer` *requires consent*, `always` reaches every office
+
+`platform_skill_files` — every file of a platform skill (0277)
+- PK `(skill_id, path)`, `skill_id` FK to `platform_skills` ON DELETE CASCADE,
+  `content` bytea, `size`, `sha256` (hex), `is_text` (valid UTF-8 without NUL)
+- 0277 gave each existing row a `SKILL.md` spelled from its columns and set its
+  `revision`; `scripts/rls-test-db.sh` holds the bytes and the revision
+- Secured with `secure_platform_table`
+
+`platform_skill_audit` — one row per write to a platform skill (0277)
+- `skill_id` (no FK: a deleted skill keeps its history), `skill_name`, `action`
+  (`create`, `update`, `files`, `import`, `publish`, `unpublish`, `delete`),
+  `revision`, `delivery`, `published`, `actor`, `actor_email`, `created_at`.
+  Written in the same transaction as the change. No organization owns a platform
+  skill, so the WorkOS audit log, which is per organization, cannot hold it
+- Secured with `secure_platform_table`
+
+The folder validator, `bff/skills/folder.ts`, checks every write and import:
+the Agent Skills frontmatter (`name` lowercase-hyphen, at most 64, equal to the
+folder; `description` 1 to 1024; optional `license`, `compatibility` at most
+500, `metadata` a string map, `allowed-tools`; any other key refused); only
+`SKILL.md`, `LICENSE*`, `NOTICE*`, `scripts/`, `references/` and `assets/` at the
+top; `references/` one level deep, each linked from `SKILL.md` by its path in
+the folder or by the path the agent serves it at, under `/skills/<name>/`; NFC paths with no `.` or
+`..` segment, absolute path, backslash, NUL, empty segment or case-only
+duplicate; 256 KiB a file, 2 MiB and 64 files a skill; the `SKILL.md` body at
+most 32,000 characters. A platform skill's text files and paths pass the country
+check built from `ci/country_tokens.json` (`country-tokens.generated.ts`, matched
+as `scripts/check_country_in_code.py` matches); an office, person or project
+skill skips it but may hold text only, with no `scripts/` and no `.js`, `.mjs`,
+`.cjs`, `.ts`, `.mts`, `.cts`, `.tsx` or `.jsx`. Every problem comes back at once
+as a `422` with `details.problems: [{ path, message, tokens? }]`.
 - No `organization_id`: one row reaches every tenant at once. Secured with
   `secure_platform_table` — every tenant reads it, only the platform role
   writes it, so the fleet catalogue is an enforced boundary rather than a
@@ -714,39 +779,62 @@ adapters. Every query is additionally org-filtered.
 
 Org toolbox (`apps/workspace/app/api/skills/…`):
 
-- `GET  /api/skills` — what the organization has: its own rows plus the
-  platform's **offers** (each carrying the org's on/off decision), org
-  rows shadowing an offer of the same name. Never the machinery. Any member
-  may read.
-- `POST /api/skills` — author a skill (`org:skills:manage`). Validates the
+- `GET  /api/skills[?projectId=]` — every skill in reach: the platform's
+  **offers** (each carrying the org's on/off decision), the office's rows, the
+  caller's own and, with `projectId` (`project:view`), the project's. Each row
+  carries `scope`, `canEdit` and `shadowedBy` (the narrower holder whose skill
+  of the same name wins); an offer shadowed by a row is left out. Never an
+  `always` skill.
+- `POST /api/skills` — write a skill for `scope` `user` (anyone, for
+  themself), `organization` (`org:skills:manage`) or `project` with
+  `projectId` (`project:skills:manage` there). Validates the
   name/description rules and the reserved `grid-cards` value against the
   model-facing card catalog. No name is reserved fleet-wide any more: an org row
   named after a platform offer shadows it, and the tenant's version is the one
   that runs. (`clonedFrom` is still accepted for compatibility but nothing sends
   it: the clone flow is gone.)
-- `PATCH`/`DELETE /api/skills/{skillId}` — `org:skills:manage`.
+- `PATCH`/`DELETE /api/skills/{skillId}` — what the row's scope needs: its
+  owner, `org:skills:manage` or `project:skills:manage`. Another person's
+  personal row answers 404.
+- `/api/skills/invocable`, `/api/skills/search` and `/api/skills/by-name/{name}`
+  take the same optional `projectId`.
 - `PATCH /api/skills/curated/{name}` — switch a platform **offer** on or
   off for this organization, body `{ enabled }` (`org:skills:manage`).
   Addressed by NAME, not by id: a curated skill's id belongs to the platform
   catalogue, and handing it to a tenant would invite a PATCH against the
   fleet's copy. The service 404s any name that is not a published offer, so
-  the machinery cannot be switched off by hand-crafting a request.
+  an `always` skill cannot be switched off by hand-crafting a request.
 
 Platform catalogue (`apps/workspace/app/api/platform/skills/…`) — platform
 owners only (ADR-0016), no per-org feature flag; this is the layer *under*
 every tenant's skill list:
 
 - `GET  /api/platform/skills` — the whole catalogue, drafts included, each row
-  carrying its `delivery`.
+  carrying its `delivery`, `revision` and `fileCount`.
+- `GET  /api/platform/skills/{skillId}` — one skill with every file, `text` for
+  a text file and `base64` otherwise.
 - `POST /api/platform/skills` — add one. Created as a DRAFT and as an OFFER
-  unless `published` / `delivery` say otherwise. A name that belongs to a builtin
-  is refused: a curated skill shadowing the machinery would silently replace how
-  deep research writes its report for every org that switched it on.
-- `PATCH`/`DELETE /api/platform/skills/{skillId}` — edit (including publishing
-  and withdrawing) or withdraw from the fleet. A withdrawal leaves activation
-  rows alone, so re-creating the skill under the same name restores the fleet as
-  it was. `delivery` takes one value, so there is no promotion to make: a
-  published row is an offer, and each organization decides.
+  unless `published` / `delivery` say otherwise; its `SKILL.md` is written from
+  the fields. Another row's name or legacy name is a `409`.
+- `PATCH /api/platform/skills/{skillId}` — edit, publish, withdraw, or change
+  the delivery. An edit of name, description, body or metadata rewrites
+  `SKILL.md` and keeps the other files. A published skill cannot be renamed;
+  renaming a draft deletes the activation rows of its old name.
+- `PUT  /api/platform/skills/{skillId}/files` — replace the whole folder in
+  one transaction, with the `revision` it was read at.
+- `POST /api/platform/skills/import` and `GET /api/platform/skills/{skillId}/export`
+  — a standard skill folder as a zip, in and out. Import makes an unpublished
+  offer, or with `replace: true` replaces the files of the row of that name.
+- `DELETE /api/platform/skills/{skillId}` — withdraw from the fleet. A
+  withdrawal leaves activation rows alone, so re-creating the skill under the
+  same name restores the fleet as it was.
+
+Every write lands a `platform_skill_audit` row with the actor and their email.
+The agent door (`bff/agent-api/catalog/platform-skills.ts`, operations
+`platform-skill-get`, `-files-put`, `-import`, `-export` beside the older four)
+may not set `delivery: 'always'` nor change `scripts/` of a published skill:
+the route passes `viaAgent` when an acting session made the call and the
+service answers `403`. A person does both in the console.
 - `GET  /api/skills/invocable` — the `/name` picker's list (name +
   description only, chat-executable, enabled). Any org member.
 
@@ -770,7 +858,7 @@ Project tasks (`…/api/projects/[id]/tasks/…`, read = `project:view`,
 mutate/run = `project:skills:manage` via `requireProjectAccess`). The routes,
 their keyset pages and the run list (`…/runs?taskId=`) are in
 [`bff-routes.md`](../api/bff-routes.md#tasks-and-task-runs-adr-0051-adr-0131).
-`skillName` is resolved (org row first, builtin fallback; unknown → 404) and
+`skillName` is resolved (an `always` skill first, then the narrowest org row, then an offer the office took up; unknown → 404) and
 snapshotted with its name as a pair; the request carries no `output`, because
 every task the service creates files a report. Nothing about the attached skill
 vetoes a schedule: whether something may run on a timer is a property of the
@@ -782,7 +870,15 @@ compose network):
 
 - `GET /api/internal/skills/resolve?organization_id=…&agent=…` — the backend
   resolver's source for org skills. Note the **snake_case** query contract and
-  that `agent` is optional but must be non-empty when present.
+  that `agent` is optional but must be non-empty when present. Each skill is
+  `{ id, name, description, body, metadata, origin, scope, delivery, revision,
+  files: [{ path, size, sha256, is_text }] }`. `organization_id` is optional:
+  without it the route answers the published `always` rows, under the platform
+  bypass.
+- `GET /api/internal/skills/files?skill_id=…&revision=…` — the files of a
+  published platform skill at that revision, `{ skill_id, revision, files:
+  [{ path, base64 }] }`; another revision is a `409`, a draft or unknown id a
+  `404`. Drafts are never served.
 
 ### The fire path
 
@@ -1151,18 +1247,22 @@ there is no deployment to ease off them.
 
 ## UI
 
-**Two project sections, not one.** The project rail carries a flag-gated
-`skills` entry (`G` then `W`) and, next to it, a flag-gated `jobs` entry
-(`G` then `J`) — both under the same `showSkills` gate in
-`components/shell/project-sections.ts`, because they ship together and a job
-builder whose skill picker resolves nothing is not worth having on its own.
-They are separate pages because they answer different questions: the toolbox is
-organization-wide ("what procedures do we have"), jobs are project-scoped
-("what should run, and when").
+**A skill stands on the page of whoever holds it (ADR-0203)**, under the
+`skills` flag, as one `SkillsSection` (`features/skills/components/skills-section.tsx`):
+a card of rows, each with a switch and a menu (Bearbeiten, Löschen) where the
+server says `canEdit`, the name opening `skill-detail.tsx`, „Neuer Skill"
+opening `skill-editor-dialog.tsx` with the section's holder.
 
-- `app/app/projects/[id]/skills` — the org toolbox **alone**
-  (`features/skills/components/skills-panel.tsx` → `skill-toolbox.tsx`,
-  `skill-editor-dialog.tsx`). Read-only without `org:skills:manage`.
+- a person's skills: the profile page;
+- the office's skills and the platform's offers: the Organisation page, beside
+  the standing instructions, for every member (writing needs
+  `org:skills:manage`), with the category manager;
+- a project's skills: the project settings tab `settings/skills`
+  (`project:skills:manage` to write), listing the office's and the person's
+  skills in use there below its own.
+- `/app/projects/[id]/automation` holds tasks only. Its old `?tab=skills` and
+  `?skill=` links and `/app/projects/[id]/skills` redirect to the project's
+  skills tab (`skillsHrefFor`).
 
   The builder is a **stepped form**, wearing the schedule wizard's `Stepper`
   and nav (both now `components/ui/step-form.tsx`, so the two cannot drift):
@@ -1204,6 +1304,45 @@ organization-wide ("what procedures do we have"), jobs are project-scoped
   times on the timing step. `app/app/projects/[id]/jobs` still redirects here.
   Managed with `project:skills:manage`.
 
+**The platform's own skills are written in Platform → Skills** (ADR-0206),
+`app/app/(shell)/platform/skills/`, and each is a folder there, not a form:
+
+- The catalogue (`platform-skill-catalog.tsx`) lists every skill with its
+  Published switch, an „Immer“ badge on an `always` skill and its file count;
+  the name opens the skill's page. „Neuer kuratierter Skill“
+  (`platform-skill-create-dialog.tsx`) asks only for the name and description,
+  creates a draft with a starter `SKILL.md` and opens its page. „Zip
+  importieren“ posts the zip to `/import`; a name that exists answers `409`,
+  and the console asks before it sends `replace: true`.
+- The skill's page, `/app/platform/skills/[skillId]`
+  (`platform-skill-page.tsx`), puts the folder as a tree
+  (`skill-folder-tree.tsx`, built by `buildTree` in `skill-folder.ts`) beside
+  the open file. `SKILL.md` is first and open by default; a text file is a
+  monospace field, a binary one a panel with its size, replace and download.
+  The tree adds a file (a path, optionally an upload), renames and deletes
+  one; `SKILL.md` is neither renamed nor deleted.
+- Delivery, category and Published sit above the folder and are written at
+  once with `PATCH`. `always` is confirmed first, and the line under the
+  choice says what it means: it reaches every agent of every office and no
+  office can switch it off. Taking a `PATCH` answer changes nothing of the
+  folder's `revision` the page holds, so a save still detects a colleague's.
+- Every change to the files stays in the browser until „Speichern“, which
+  `PUT`s the whole folder with the `revision` it was read at
+  (`savePayload`). A `409` that carries `details.revision` is a colleague's
+  save: the page says so and offers „Neu laden“, which drops the local
+  changes. A `422` lists the validator's problems: each beside its file in the
+  tree and above its editor, a folder-wide one above the folder. Leaving with
+  unsaved changes asks first (`use-leave-guard.tsx`, in-app links and the
+  browser's own unload).
+- „Zip importieren“ on the page unzips in the browser (`draftFromZip`) into
+  the editor as unsaved changes, so the zip is read and saved like any edit,
+  with the page's revision; the import route is not used here because it
+  replaces whichever skill the zip names. „Zip exportieren“ downloads the
+  saved folder from `/export`.
+
+Previews: `/dev/platform-skills` (the catalogue) and
+`/dev/platform-skill-folder` (a skill's page, its save answering a `422`).
+
 Both pages use the same server shell (session → flag `notFound()` →
 `requireProjectAccess` → project lookup → capabilities). Org skill authoring
 and job management are independent permissions, so each capability is computed
@@ -1234,19 +1373,18 @@ history surfaces, and the run-history link and job-glyph rendering that
 
 ## Tests
 
-- `packages/agent/tests/skills/` — model validation, builtin discovery, resolver
-  caching/shadowing/fail-open (including the resolve query contract: URL,
+- `packages/agent/tests/skills/` — model validation, resolver
+  caching/fail-open/last-known-good (including the resolve query contract: URL,
   token header, both param cases), and the rule that nothing may require a
   skill: `test_runtime.py` pins the catalog the middleware renders, that only a
   read body (or a pinned one the envelope named) counts as activated, and that
   the runtime offers and cannot require; `test_backend.py` pins the backend:
   read-only, what it serves parses back as the skill, an office skill is
-  visible only to its organization, and a curated offer is absent until taken
-  up.
+  visible only to its organization, and a platform skill's files are served and
+  mounted in a run only when read or pinned this turn.
 - `packages/agent/tests/tools/documents/test_draft_tools.py` — the one `read_file`
   reading drafts and skills, and a skill path never writable;
-  `packages/agent/tests/agents/deep_researcher/test_factory.py` — the office's skills
-  go to the writer alone; `packages/agent/tests/test_deepagents_contract.py` — the
+  `packages/agent/tests/test_deepagents_contract.py` — the
   Deep Agents internals the backend and the catalog render rest on.
 - `packages/agent/tests/turn/test_payload.py` and
   `packages/agent/tests/turn/test_payload_parsing.py` — the envelope parsing,
@@ -1259,9 +1397,8 @@ history surfaces, and the run-history link and job-glyph rendering that
   same name shadows it, a job may snapshot it, and nothing marks it on the wire),
   `lib/skills/platform-service.spec.ts` (the closed `delivery` default and
   editing a row without touching the document),
-  `lib/skills/types.spec.ts`, `lib/skills/platform-skills.spec.ts` (which
-  asserts every builtin still declares `grid-agents`, now the only thing
-  keeping them out of chat), `features/skills/lib/slash-command.spec.ts`,
+  `lib/skills/types.spec.ts`, `bff/skills/folder.spec.ts` (the validator,
+  the country check included), `features/skills/lib/slash-command.spec.ts`,
   `agent-scope.spec.ts`, `card-catalog.spec.ts`, `skill-document.spec.ts` and
   `components/skills-transparency.spec.tsx`.
 - BFF vitest, jobs: `lib/jobs/service.spec.ts` (the fire path, the skill pair,

@@ -5,7 +5,6 @@ import pytest
 from pydantic import ValidationError
 
 from agent.cards.card_examples import CARD_EXAMPLES
-from agent.cards.envelope import ENVELOPE_SHAPE_TYPES
 from agent.cards.formula_card import formula_inputs
 from agent.cards.formula_card import stated_result_fields
 from agent.cards.models import answer_card_adapter
@@ -142,9 +141,6 @@ class TestTheModelNamesACaseNeverANumber:
         text = json.dumps(card)
         assert "result" not in text and "limits" not in text
         assert card["title"] == "U-Wert Außenwand AW 01"
-
-    def test_the_static_prompt_no_longer_carries_the_formula_shape(self):
-        assert "formula" not in ENVELOPE_SHAPE_TYPES
 
 
 class TestAStatedResultIsCounted:

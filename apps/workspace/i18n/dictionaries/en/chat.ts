@@ -191,9 +191,6 @@ export const chat = {
       not_applicable: 'not applicable',
     },
     grounding: { sourced: 'sourced', derived: 'derived', open: 'unsourced' },
-    clarify: 'Clarify',
-    clarifyClosed: 'Closed project: no new research to clarify open findings.',
-    commissioned: 'Task created',
     change: {
       new: 'new',
       changed: 'changed',
@@ -788,6 +785,15 @@ export const chat = {
       showAll: 'Show all ({length} characters)',
       showLess: 'Show less',
       readAllFirst: '{count, plural, one {Read the shortened value in full before you apply.} other {Read the # shortened values in full before you apply.}}',
+      group: {
+        title: '{count, plural, one {# action proposed} other {# actions proposed}}',
+        acceptAll: 'Apply all',
+        applying: 'Applying …',
+        nothingReady: 'Nothing can be applied yet: read the shortened values below first.',
+        refused: '{count, plural, one {# action could not be applied:} other {# actions could not be applied:}}',
+        unknown: 'The request did not come back; each action below shows what happened to it.',
+        note: 'Each action is applied on its own; an action with a shortened value waits until you read it.',
+      },
       targetsLabel: 'Applies to',
       target: {
         project: 'Project {name}',
@@ -1324,6 +1330,7 @@ export const chat = {
           draftEdit: 'Revising the draft …',
           fileProposal: 'Preparing a suggestion for your files …',
           draftFiled: 'Filing the draft in the project …',
+          draftPresented: 'Showing the draft …',
           codeRun: 'Getting ready …',
           fileMake: 'Making the {format}: {file} …',
           filesMake: 'Making {count, plural, one {#\u00A0file} other {#\u00A0files}} …',
@@ -1340,6 +1347,9 @@ export const chat = {
           annotationsReply: 'Replying to an annotation …',
           look: 'Looking at the document …',
           workspaceCall: 'Working in the workspace …',
+          deepResearch: 'Handing the question to deep research …',
+          resultsRead: 'Reading an earlier result in parts …',
+          historyRead: 'Rereading the earlier conversation …',
         },
         synthesis: 'Composing the answer …',
         citations: 'Checking every citation against the sources …',
@@ -1437,6 +1447,9 @@ export const chat = {
       note: 'Note',
       card: 'Card',
       compliance: 'Compliance check',
+      deepResearch: 'Deep research',
+      results: 'Earlier result',
+      history: 'Earlier conversation',
     },
     nodeName: {
       clarification: 'Clarifying question',
@@ -1887,6 +1900,9 @@ export const chat = {
         'Which edition binds at this site is not yet settled by reviewed records, so the level is at most medium.',
       openPoint:
         'Capped by the answer itself: an open point it names, or its own lower assessment. The check does not raise the level above it.',
+      pending: 'Checking evidence …',
+      pendingTooltip:
+        'The answer is complete. {productName} is still checking whether its sources back it; the level appears here once the check is done.',
       unavailable: 'Evidence check unavailable',
       unavailableTooltip:
         'The evidence check could not run for this answer, so {productName} shows no level; the answer itself is unchanged.',

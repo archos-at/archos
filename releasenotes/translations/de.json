@@ -336,8 +336,16 @@
     "de": "Ein fehlgeschlagener Abruf taucht nicht mehr als Quelle in der Herleitung auf."
   },
   {
+    "en": "A fast second click on „Weiter“ in the project intake no longer saves past the review step it just showed.",
+    "de": "Ein schneller zweiter Klick auf „Weiter“ in der Projektaufnahme speichert nicht mehr über den gerade angezeigten Prüfschritt hinaus."
+  },
+  {
     "en": "A field over the list finds mail by sender or subject.",
     "de": "Mit einem Feld oberhalb der Liste finden Sie E-Mails nach Absender oder Betreff."
+  },
+  {
+    "en": "A file ARCHOS made opens when you click anywhere on its card, and „Im Projekt öffnen“ takes you to the project's Ablage when the file is already open beside the chat.",
+    "de": "Eine von ARCHOS erstellte Datei öffnet sich, wenn Sie auf eine beliebige Stelle ihrer Karte klicken, und „Im Projekt öffnen“ führt Sie zur Ablage des Projekts, wenn die Datei bereits neben dem Chat geöffnet ist."
   },
   {
     "en": "A file ARCHOS makes in a Persönlich chat can now be kept: the card offers „In Meine Ablage legen“ and saves it to your own shelf. Until now the card offered „Ins Projekt ablegen“ there and it always failed, because a Persönlich chat has no project.",
@@ -464,8 +472,16 @@
     "de": "Bei einer Datei, deren Upload noch läuft, steht wieder „Wird hochgeladen“ statt „Wird gelesen“."
   },
   {
+    "en": "A file whose upload to a chat failed or was cancelled can now be added again, and ARCHOS then reads it; before, the chat refused it as „bereits hinzugefügt“ although ARCHOS had never received it.",
+    "de": "Eine Datei, deren Upload in einen Chat fehlgeschlagen ist oder abgebrochen wurde, kann jetzt erneut hinzugefügt werden, woraufhin ARCHOS sie einliest; bisher weist der Chat sie als „bereits hinzugefügt“ ab, obwohl ARCHOS sie nie erhalten hat."
+  },
+  {
     "en": "A file you filed as the next revision of another, and that the content check held back, is now linked to that older revision once a reviewer allows it, instead of arriving on its own. If the older revision has been archived or removed by then, the allowed file arrives on its own; if it was renamed, the link still finds it.",
     "de": "Eine Datei, die Sie als nächste Revision einer anderen eingereicht haben und die bei der Inhaltsprüfung zurückgehalten wurde, wird nach der Freigabe durch einen Prüfer nun mit der älteren Revision verknüpft, statt eigenständig zu erscheinen. Ist die ältere Revision zu diesem Zeitpunkt archiviert oder entfernt, erscheint die freigegebene Datei eigenständig; wurde sie umbenannt, wird sie für die Verknüpfung weiterhin gefunden."
+  },
+  {
+    "en": "A file you have open in the chat is now a hint, not a limit: {productName} reads it first, and your question still reaches the project's other documents, the office library, the building law and the web. Before, an open file kept the answer to that one document, so \"compare this with the fire safety concept\" could not work.",
+    "de": "Eine im Chat geöffnete Datei ist jetzt ein Hinweis, keine Einschränkung: {productName} liest sie zuerst, und Ihre Frage bezieht weiterhin die übrigen Projektdokumente, die Bürobibliothek, das Baurecht und das Web ein. Bisher beschränkte eine geöffnete Datei die Antwort auf dieses eine Dokument, sodass „Vergleichen Sie das mit dem Brandschutzkonzept“ nicht funktionierte."
   },
   {
     "en": "A file you upload no longer shows you as having approved it. Nobody reviewed it, and the history now says so.",
@@ -672,6 +688,10 @@
     "de": "Eine fehlende Chat-Berechtigung nennt jetzt Piloti statt eines internen Rechercheschritts. Der letzte Schritt der Herleitung zeigt, wie weit das Lesen gekommen ist, nicht eine Bewertung der Antwort."
   },
   {
+    "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
+    "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
+  },
+  {
     "en": "A name now has to be unique only within its folder: the same name in another folder is a document of its own, with its own Fassungen, so a project folder from your office server arrives whole even when hundreds of files share a name across subfolders.",
     "de": "Ein Name muss jetzt nur noch in seinem Ordner eindeutig sein: Derselbe Name in einem anderen Ordner ist ein eigenes Dokument mit eigenen Fassungen, sodass ein Projektordner von Ihrem Büroserver vollständig ankommt, auch wenn sich Hunderte Dateien in verschiedenen Unterordnern einen Namen teilen."
   },
@@ -860,6 +880,10 @@
     "de": "Eine Frage zu einer gerade angehängten Datei wartet jetzt, bis die Datei durchsuchbar ist, statt aus allem außer diesem Dokument beantwortet zu werden. Der Chat sagt, worauf er wartet, und ein Klick fragt sofort."
   },
   {
+    "en": "A question about a place outside the covered region is answered at once, saying that the place is not covered, without a web search.",
+    "de": "Eine Frage zu einem Ort außerhalb der abgedeckten Region wird sofort beantwortet: Der Ort ist nicht abgedeckt – ohne Websuche."
+  },
+  {
     "en": "A question about a whole OIB-Richtlinie now reads every part of it — OIB-Richtlinie 2 covers 2, 2.1, 2.2 and 2.3 — and says plainly when a part was not read, instead of quietly answering from the parts it happened to find.",
     "de": "Bei einer Frage zur gesamten OIB-Richtlinie werden jetzt alle Teile gelesen – bei der OIB-Richtlinie 2 die Teile 2, 2.1, 2.2 und 2.3 – und klar darauf hingewiesen, wenn ein Teil nicht gelesen wurde, statt stillschweigend nur anhand der gefundenen Teile zu antworten."
   },
@@ -906,6 +930,10 @@
   {
     "en": "A question sent the moment the chat opens now searches your sources like any other, instead of sometimes answering without consulting any of them.",
     "de": "Eine Frage, die beim Öffnen des Chats sofort gesendet wird, durchsucht jetzt wie jede andere Frage Ihre Quellen, statt manchmal beantwortet zu werden, ohne dass eine davon herangezogen wird."
+  },
+  {
+    "en": "A question that needs several lookups, such as the same rule in two states, is answered in one step instead of one lookup after another, and every passage it read is cited as before.",
+    "de": "Eine Frage, für die mehrere Nachschlagevorgänge nötig sind, etwa dieselbe Regelung in zwei Bundesländern, wird in einem Schritt statt mit mehreren aufeinanderfolgenden Nachschlagevorgängen beantwortet, und jede gelesene Passage wird wie bisher zitiert."
   },
   {
     "en": "A question that touches the Richtlinien, the RIS and the web now checks all three in its first round instead of saving one for later.",
@@ -1068,6 +1096,10 @@
     "de": "Bei einem Standort, an dem das Baurecht Hunderte technische Normen verbindlich macht, wird nun das betreffende Gesetz in der Antwort genannt, statt mitzuteilen, dass die Wissensdatenbank nicht gelesen werden kann."
   },
   {
+    "en": "A skill can now be personal, for the whole office or for one project, and each stands where it belongs: yours on your profile, the office's on the Organisation page, a project's under its settings. When two share a name, the project's is used, then yours, then the office's.",
+    "de": "Ein Skill kann jetzt persönlich, für das ganze Büro oder für ein einzelnes Projekt gelten. Sie finden ihn dort, wo er hingehört: Ihren im Profil, den des Büros auf der Seite „Organisation“ und den eines Projekts in dessen Einstellungen. Haben zwei Skills denselben Namen, wird zuerst der des Projekts verwendet, dann Ihr persönlicher und schließlich der des Büros."
+  },
+  {
     "en": "A skill your organization writes may now carry any name; if it shares a name with an offered skill, yours applies.",
     "de": "Ein Skill Ihrer Organisation darf jetzt jeden Namen tragen; heißt er wie ein angebotener Skill, gilt Ihre Fassung."
   },
@@ -1156,6 +1188,10 @@
     "de": "Ein Auftrag läuft jetzt in der Unterhaltung, in der er erteilt wurde, mit Fortschritt und Bericht als eine Nachricht dort. Ein wiederkehrender Auftrag bekommt eine eigene Unterhaltung, in der jede Ausführung unter der vorigen erscheint."
   },
   {
+    "en": "A task now works with the same skills as a chat with {productName} in its project, and follows the skill you attached to it. Until now a task run saw no skills at all and ignored the attached one.",
+    "de": "Ein Task verwendet jetzt dieselben Skills wie ein Chat mit {productName} in seinem Projekt und folgt dem ihm zugewiesenen Skill. Bisher standen einem Task-Run keine Skills zur Verfügung, und der angehängte Skill wurde ignoriert."
+  },
+  {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
     "de": "Ein Auftrag, den Sie Piloti übergeben, erscheint jetzt als Block in der Unterhaltung, in der Sie ihn erteilt haben: Titel, Stand, Phasen und Laufzeit, laufend aktualisiert, mit dem fertigen Bericht darunter."
   },
@@ -1184,12 +1220,20 @@
     "de": "Eine Wortsuche, die nicht alle Ihre Dokumente durchsuchen konnte, wird in der Herleitung nicht mehr als vollständig angezeigt. Sie ist mit einem gestrichelten Ring markiert und weist darauf hin, dass ein fehlender Treffer kein Beweis ist; eine unvollständige Suche ohne Treffer erscheint unter „Offen“."
   },
   {
+    "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
+    "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
   {
     "en": "ARCHOS now opens with a new chat in the area you last worked in, a project's or your own. Every project is in the „Projektübersicht“, a window over the page you are on, opened from „Übersicht“ in the project picker.",
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
+  },
+  {
+    "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
+    "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
   },
   {
     "en": "ARCHOS suggests a folder and a Dokumentart for each attachment of a waiting mail, from the file names, the masked subject and the sender's domain only. Several complete mails can then be filed as suggested with one press.",
@@ -1474,6 +1518,10 @@
   {
     "en": "An e-mail from outside the office that nobody filed within its 14 days can now be restored for 7 days under „Bearbeitet“, as every other expired or dismissed e-mail can. Its row in the E-Mail-Eingang says until when it stays („Bleibt bis 03.12. im E-Mail-Eingang“) instead of that it will be removed.",
     "de": "Eine E-Mail von außerhalb des Büros, die innerhalb von 14 Tagen niemand abgelegt hat, kann jetzt wie jede andere abgelaufene oder verworfene E-Mail unter „Bearbeitet“ für 7 Tage wiederhergestellt werden. In ihrer Zeile im E-Mail-Eingang wird angezeigt, bis wann sie dort bleibt („Bleibt bis 03.12. im E-Mail-Eingang“), statt dass dort steht, dass sie entfernt wird."
+  },
+  {
+    "en": "An e-mail someone else handled while you had it open now updates itself instead of offering a retry that could never succeed.",
+    "de": "Eine E-Mail, die jemand anderes bearbeitet, während Sie sie geöffnet haben, wird jetzt automatisch aktualisiert, statt einen erneuten Versuch anzubieten, der ohnehin nicht funktionieren kann."
   },
   {
     "en": "An empty Von Piloti filter explains what it would show: research reports and diagrams Piloti filed, not the documents you uploaded.",
@@ -1772,6 +1820,10 @@
     "de": "Wenn Sie Piloti über Ihren eigenen Agenten (Claude, Cursor oder einen anderen MCP-Client) fragen, greift Piloti wieder auf den Baurechtskorpus, die Projektdokumente und RIS zu, statt zu melden, dass diese Quellen deaktiviert sind. Auch Kommentar-Threads, die Piloti aktivieren, und die Prüfung neuer Dokumente berücksichtigen alle Quellen, die Ihr Büro freigegeben hat."
   },
   {
+    "en": "Asked whether a PDF drawing is legible, ARCHOS now checks the drawing's text itself for labels printed on top of each other, also where two labels sit on almost the same spot and look like one in the page image. Before, it only looked at the image and could miss exactly the place that cannot be read.",
+    "de": "Wenn Sie ARCHOS fragen, ob eine PDF-Zeichnung lesbar ist, prüft ARCHOS nun auch den Text der Zeichnung selbst auf übereinanderliegende Beschriftungen – auch wenn zwei Beschriftungen fast an derselben Stelle stehen und im Seitenbild wie eine einzige aussehen. Bisher betrachtete ARCHOS nur das Bild und konnte genau die unleserliche Stelle übersehen."
+  },
+  {
     "en": "Asked which OIB-Richtlinien it has, Piloti now lists every one of them, and it still names each of your own documents individually.",
     "de": "Auf die Frage, welche OIB-Richtlinien vorliegen, zählt Piloti jetzt alle vollständig auf und nennt Ihre eigenen Unterlagen weiterhin einzeln beim Namen."
   },
@@ -1904,6 +1956,10 @@
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
   {
+    "en": "Chat answers are written more plainly, with the result first, then what it rests on, then what is still open. Answers about the building model, calculations, drafts and proposed changes now follow the same rules for evidence as answers about building law.",
+    "de": "Chat-Antworten sind einfacher formuliert: zuerst das Ergebnis, dann dessen Grundlage und schließlich offene Punkte. Antworten zum Gebäudemodell, zu Berechnungen, Entwürfen und Änderungsvorschlägen folgen nun denselben Regeln zur Beleglage wie Antworten zum Baurecht."
+  },
+  {
     "en": "Chat answers can now show requirement checks, procedure steps, option comparisons and key figures as their own blocks. Each check shows whether its value meets the limit, and copying or exporting an answer keeps that status.",
     "de": "Chat-Antworten zeigen Anforderungsprüfungen, Verfahrensschritte, Variantenvergleiche und Kennzahlen jetzt als eigene Blöcke. Jede Prüfung zeigt, ob ihr Wert den Grenzwert einhält, und beim Kopieren oder Exportieren einer Antwort bleibt dieser Status erhalten."
   },
@@ -1982,6 +2038,10 @@
   {
     "en": "Clicking a row in the task list now opens the run itself, with the same rounds, sources and references as in the conversation, and a link to that conversation.",
     "de": "Ein Klick auf eine Zeile der Aufträge-Liste öffnet jetzt den Lauf selbst, mit denselben Runden, Quellen und Fundstellen wie im Verlauf, und einem Link in diesen Verlauf."
+  },
+  {
+    "en": "Clicking a source number in an answer now opens the source at the cited passage; before, it only pinned the preview.",
+    "de": "Ein Klick auf eine Quellennummer in einer Antwort öffnet jetzt die Quelle an der zitierten Stelle; zuvor fixiert der Klick nur die Vorschau."
   },
   {
     "en": "Clicking into a text field marks it with its border alone instead of a thick frame, and the logo is a little larger and no longer jumps when you open a project.",
@@ -2134,6 +2194,10 @@
   {
     "en": "Deep research answers are now marked as preliminary when the research time runs out, instead of reading like fully verified results.",
     "de": "Deep-Research-Antworten werden jetzt als vorläufig gekennzeichnet, wenn die Recherchezeit abläuft, statt den Eindruck vollständig verifizierter Ergebnisse zu vermitteln."
+  },
+  {
+    "en": "Deep research is gone: the chat no longer starts research runs, and the Clarify button on a finding and the update of a finished report are gone with it. Ask a long question in the chat, where long work will later run with a larger budget.",
+    "de": "Die Tiefenrecherche gibt es nicht mehr: Der Chat startet keine Recherchen mehr, und die Schaltfläche „Klären“ an einem Befund sowie das Fortschreiben eines fertigen Berichts entfallen damit. Stellen Sie eine lange Frage im Chat, wo lange Arbeit später mit einem größeren Budget läuft."
   },
   {
     "en": "Deep research no longer has a side panel: each run is a block in the chat that started it, with its status, findings per round, Jetzt schreiben, Abbrechen and finally the report.",
@@ -2468,6 +2532,10 @@
     "de": "Fakten, die Piloti aus den Dokumenten eines abgeschlossenen Projekts vorschlägt, werden mit den zitierten Wörtern abgeglichen, sodass ein Wert, der dem Zitat widerspricht, nicht mehr vorgeschlagen wird."
   },
   {
+    "en": "Feedback and replies to the team are now written in a rich text editor: format your text, add links and lists, and paste or drop screenshots right where they belong. Screenshots stay in your office's storage.",
+    "de": "Feedback und Antworten an das Team verfassen Sie jetzt in einem Rich-Text-Editor: Formatieren Sie Ihren Text, fügen Sie Links und Listen hinzu und fügen Sie Screenshots direkt an der passenden Stelle ein. Screenshots bleiben im Speicher Ihres Büros."
+  },
+  {
     "en": "File names keep their ending on a phone, so revision letters and drawing numbers stay readable, and folders are listed as compact rows.",
     "de": "Dateinamen behalten auf dem Smartphone ihre Endung, sodass Revisionsbuchstaben und Plannummern lesbar bleiben; Ordner werden als kompakte Zeilen aufgelistet."
   },
@@ -2534,6 +2602,10 @@
   {
     "en": "Files uploaded in the project wizard now get the same inbox notice and upload summary as any other upload, and appear in the project's upload history.",
     "de": "Im Projekt-Assistenten hochgeladene Dateien erhalten jetzt dieselbe Meldung im Postfach und dieselbe Upload-Zusammenfassung wie jeder andere Upload und erscheinen im Upload-Verlauf des Projekts."
+  },
+  {
+    "en": "Files {productName} only works with, such as data it sets aside while working through a model, no longer show up as drafts in the chat. You see the documents and files that are meant for you; once one is shown, its card keeps up with every later change.",
+    "de": "Dateien, mit denen {productName} nur arbeitet, etwa Daten, die beim Bearbeiten eines Modells zwischengespeichert werden, erscheinen nicht mehr als Entwürfe im Chat. Sie sehen die für Sie bestimmten Dokumente und Dateien; sobald eine angezeigt wird, wird ihre Karte bei jeder späteren Änderung aktualisiert."
   },
   {
     "en": "Files, project mail, open points and the bin now read as sheets lying on a desk: documents are white with a soft edge, buttons are raised, headings are bolder and mail that needs you stands out. Where every row offers the same action, it shows as a small icon until you point at the row.",
@@ -3476,6 +3548,10 @@
     "de": "Offene Punkte werden nur dann farblich markiert, wenn sie Ihnen zugewiesen oder überfällig sind. Die Filter stehen in einer Zeile aus abgerundeten Chips; „Alle“ setzt sie zurück. Wer für einen Punkt zuständig ist und bis wann, steht rechts jeweils in einer eigenen Spalte."
   },
   {
+    "en": "Opening a chat no longer flashes the warning that no data sources are selected, the label „Project knowledge only“ on the sources button, or a greyed-out attach button while the sources are still loading.",
+    "de": "Beim Öffnen eines Chats werden während des Ladens der Quellen nicht mehr kurzzeitig die Warnung angezeigt, dass keine Datenquellen ausgewählt sind, die Beschriftung „Nur Projektwissen“ auf dem Quellen-Button oder ein ausgegrauter Anhängen-Button."
+  },
+  {
     "en": "Opening a chat no longer shows „ARCHOS wird verfügbar, sobald Ihre Organisation verifiziert ist“ and a sign-in button for a few seconds while your sign-in is still loading.",
     "de": "Beim Öffnen eines Chats werden nicht mehr für einige Sekunden „ARCHOS wird verfügbar, sobald Ihre Organisation verifiziert ist“ und ein Login-Button angezeigt, während Ihr Login noch geladen wird."
   },
@@ -3486,6 +3562,10 @@
   {
     "en": "Opening a citation of a drawing or photo now marks the drawing it refers to, such as the floor plan or the section, with a labeled box instead of only opening the page. The box shows which drawing on the sheet was read, not the exact object within it.",
     "de": "Beim Öffnen eines Verweises auf eine Zeichnung oder ein Foto wird die zugehörige Zeichnung, etwa der Grundriss oder der Schnitt, mit einem beschrifteten Kasten markiert, statt nur die Seite zu öffnen. Der Kasten zeigt, welche Zeichnung auf dem Blatt gelesen wurde, nicht das genaue Objekt darin."
+  },
+  {
+    "en": "Opening a file from search results in the Archiv now works for files that sit in another folder; before, clicking such a result did nothing.",
+    "de": "Das Öffnen einer Datei aus den Suchergebnissen im Archiv funktioniert jetzt auch bei Dateien in einem anderen Ordner; zuvor passierte beim Anklicken eines solchen Ergebnisses nichts."
   },
   {
     "en": "Opening a file on a phone shows its name again. In the file preview, long filenames and the „Von Piloti erstellt\" line were being squeezed out by the row of buttons beside them.",
@@ -3980,6 +4060,10 @@
     "de": "Fragen zu bewilligungsfreien und anzeigepflichtigen Bauvorhaben in Salzburg werden aus dem Baupolizeigesetz beantwortet, und die Tiroler Bauordnung wird nach Paragraphen gelesen."
   },
   {
+    "en": "Questions that walk through a model step by step, such as every window, its wall and the light it gets, or each storey in turn, are now worked through in one calculation instead of many single queries, so the answer comes faster and the check covers every element.",
+    "de": "Fragen, die ein Modell Schritt für Schritt durchgehen, etwa jedes Fenster, seine Wand und den Lichteinfall oder nacheinander jedes Geschoss, werden jetzt in einer Berechnung statt in vielen einzelnen Abfragen verarbeitet. Dadurch liegt die Antwort schneller vor und die Prüfung umfasst jedes Element."
+  },
+  {
     "en": "Quotes from a passage Piloti opened directly now stay in the answer. Before, a check rejected them and left the answer without evidence.",
     "de": "Zitate aus einer Stelle, die Piloti direkt geöffnet hat, bleiben jetzt in der Antwort. Bisher hat eine Prüfung sie verworfen, sodass die Antwort ohne Beleg blieb."
   },
@@ -4046,6 +4130,10 @@
   {
     "en": "Reports Piloti writes are not cited as sources until someone approves and publishes them. To use one sooner, upload it yourself once you have checked it.",
     "de": "Berichte, die Piloti schreibt, werden erst als Quelle zitiert, wenn jemand sie freigegeben und veröffentlicht hat. Wenn Sie einen Bericht früher nutzen möchten, laden Sie ihn nach Prüfung selbst hoch."
+  },
+  {
+    "en": "Reports from earlier deep research runs stay readable in the chats they were asked in, and a report filed in a project is an ordinary document there. Nothing was deleted.",
+    "de": "Berichte früherer Tiefenrecherchen bleiben in den Chats lesbar, in denen sie angefragt wurden, und ein im Projekt abgelegter Bericht ist dort ein gewöhnliches Dokument. Nichts wurde gelöscht."
   },
   {
     "en": "Reports from runs finished before this change stay where they were, in their conversation. Nothing was filed retroactively.",
@@ -4124,6 +4212,10 @@
     "de": "Geplante Aufgaben werden nicht mehr übersprungen, wenn die Recherchekapazität ausgelastet ist: Ein Lauf, der warten muss, wird in Aufgaben als wartend angezeigt und startet, sobald wieder Kapazität frei ist. Die geplanten Läufe eines Büros kommen nach dessen eigenen Fragen und nie vor der Arbeit eines anderen Büros."
   },
   {
+    "en": "Scheduled tasks keep running, now as a chat answer that files its result like any task.",
+    "de": "Geplante Aufgaben laufen weiter, jetzt als Chat-Antwort, die ihr Ergebnis wie jede Aufgabe ablegt."
+  },
+  {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",
     "de": "Die Suche findet alles, was das Büro hat, von überall mit Strg+K: Dokumente nach ihrem Namen, nach ihrer Art und nach ihrem Inhalt, mit der passenden Fundstelle und Seite, dazu Anmerkungen, Ordner, Projekte und Unterhaltungen. Sie durchsucht alle Projekte und die Büroablage auf einmal oder nur ein Projekt oder einen Ordner."
   },
@@ -4150,6 +4242,10 @@
   {
     "en": "See what a new version of a document changed: filter for documents whose stated facts differ from the version they replaced, such as a new building class or one more storey, and each result names the change, before and after. The filter panel also says how many documents Piloti has not read yet, so a count never suggests they lack a value.",
     "de": "Sehen Sie, was eine neue Fassung geändert hat: Filtern Sie nach Dokumenten, deren Angaben von der ersetzten Fassung abweichen, etwa eine neue Gebäudeklasse oder ein Geschoss mehr, und jeder Treffer nennt die Änderung mit altem und neuem Wert. Die Filterleiste sagt außerdem, wie viele Dokumente Piloti noch nicht gelesen hat, damit eine Zahl nie den Eindruck erweckt, ihnen fehle ein Wert."
+  },
+  {
+    "en": "Select several files as in Finder or Explorer: Shift-click selects a range, Ctrl- or Cmd-click adds one file, and dragging over empty space draws a box that selects every file it touches.",
+    "de": "Wählen Sie mehrere Dateien wie im Finder oder Explorer aus: Mit Umschalt-Klick wählen Sie einen Bereich aus, mit Strg- oder Cmd-Klick fügen Sie eine Datei hinzu. Ziehen Sie über eine freie Fläche, um einen Rahmen aufzuziehen, der alle berührten Dateien auswählt."
   },
   {
     "en": "Select text in an answer and choose „Dazu fragen“ to ask about exactly that part, which appears above the message field until you send or remove it. A follow-up no longer has to describe or retype the sentence it means.",
@@ -4370,6 +4466,10 @@
   {
     "en": "The @ list shows your colleagues again as soon as the sign-in connection is restored. Before this, one failed lookup could leave it empty for several minutes.",
     "de": "Die @-Liste zeigt Ihre Kolleginnen und Kollegen wieder an, sobald die Verbindung zur Anmeldung wiederhergestellt ist. Zuvor konnte eine fehlgeschlagene Abfrage sie für mehrere Minuten leer lassen."
+  },
+  {
+    "en": "The AI model settings now have three choices instead of six: Agent, which answers in the chat, Small, for the helpers around each answer, and Vision, which reads images and drawings. Every job now sits under the slot that names it, and the search and document summaries follow your choice too.",
+    "de": "Bei den KI-Modelleinstellungen stehen jetzt drei statt sechs Optionen zur Auswahl: Agent beantwortet Fragen im Chat, Small unterstützt die Helfer rund um jede Antwort und Vision liest Bilder und Zeichnungen. Jede Aufgabe ist jetzt dem Slot zugeordnet, der sie bezeichnet, und auch Suche und Dokumentzusammenfassungen richten sich nach Ihrer Auswahl."
   },
   {
     "en": "The ARCHOS wordmark at the top of the sidebar opens the project overview, from Persönlich as well as from a project.",
@@ -4604,6 +4704,10 @@
     "de": "Die Adresse im Dialog für ein neues Projekt behält Ihre Eingabe bei. Bisher wurde nach drei Buchstaben eine Liste der Bundesländer angezeigt und der Text gelöscht."
   },
   {
+    "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
+    "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
+  },
+  {
     "en": "The answer and the input field share one column, the thread header no longer lets the conversation show through or squeezes its title under \"New chat\", and the input field's controls fit in one row on a phone.",
     "de": "Antwort und Eingabefeld befinden sich in derselben Spalte, der Thread-Header lässt die Unterhaltung nicht mehr durchscheinen und quetscht seinen Titel nicht mehr unter „Neuer Chat“, und die Steuerelemente des Eingabefelds passen auf dem Smartphone in eine Zeile."
   },
@@ -4666,6 +4770,10 @@
   {
     "en": "The built-in skills have English names: /submission-check, /fire-safety, /existing-building, /safety-in-use, /building-class, /thermal-protection, /plot-development and /inspection-report-writer. The old names, such as /einreichcheck, still work when typed and in scheduled tasks, and typing one still finds the skill in the menu.",
     "de": "Die integrierten Skills haben englische Namen: /submission-check, /fire-safety, /existing-building, /safety-in-use, /building-class, /thermal-protection, /plot-development und /inspection-report-writer. Die bisherigen Namen, etwa /einreichcheck, funktionieren weiterhin bei der Eingabe und in geplanten Aufgaben. Wenn Sie einen davon eingeben, wird der Skill weiterhin im Menü angezeigt."
+  },
+  {
+    "en": "The built-in skills now describe a way of working and read the rules of the site from the knowledge base, so they work the same in any country. The six topic skills, such as fire-safety and building-class, are now one method, requirement-check; a scheduled task that named one of them gets it.",
+    "de": "Die integrierten Skills beschreiben jetzt eine Arbeitsweise und lesen die Regeln der Website aus der Wissensdatenbank, sodass sie in jedem Land gleich funktionieren. Die sechs thematischen Skills, etwa Brandschutz und Gebäudeklasse, sind jetzt in der Methode requirement-check zusammengefasst. Ein geplanter Task, der einen davon angegeben hat, erhält jetzt diese Methode."
   },
   {
     "en": "The button that opens the chat history at the top of a chat is now labelled „Chats“ on every screen, on a phone too, instead of an icon alone.",
@@ -5352,6 +5460,10 @@
     "de": "Die Upload-Übersicht zeigt jetzt, welche Dateien eine neue Version eines bereits vorhandenen Dokuments waren (Geändert), und welche in einen Ordner mit eigener Zugriffsliste kamen (Geschützt). Sie zählt beides und markiert jede betroffene Datei."
   },
   {
+    "en": "The usage limit dialog in a project's settings keeps what you typed when the page refreshes in the background.",
+    "de": "Der Dialog zum Nutzungslimit in den Projekteinstellungen behält Ihre Eingabe bei, wenn die Seite im Hintergrund aktualisiert wird."
+  },
+  {
     "en": "The usage overview now includes the AI requests that sort search results before Piloti answers. Until now, those requests were not counted in the usage overview or any budget.",
     "de": "Die Nutzungsübersicht erfasst jetzt auch die KI-Anfragen, mit denen Piloti Suchergebnisse sortiert, bevor es antwortet. Bisher wurden diese Anfragen weder in der Nutzungsübersicht noch in einem Budget gezählt."
   },
@@ -5628,6 +5740,10 @@
     "de": "Wenn ARCHOS für einen Anhang keinen Ordner vorschlagen kann und die meisten früheren Anhänge dieses Absenders in einem Ordner abgelegt wurden, wird dieser Ordner eingetragen und mit „Wie bei den letzten E-Mails von …“ gekennzeichnet. Ohne Ihr Zutun wird dort nichts abgelegt: Antworten, die ohne Klick abgelegt werden, landen weiterhin nur im von ARCHOS vorgeschlagenen Ordner."
   },
   {
+    "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
+    "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
+  },
+  {
     "en": "When ARCHOS starts an answer over while writing it, the new answer is now shown as it is written. Before, only its heading appeared and the text stayed hidden until the answer was finished.",
     "de": "Wenn ARCHOS eine Antwort während des Schreibens neu startet, wird die neue Antwort jetzt bereits während des Schreibens angezeigt. Bisher war nur die Überschrift sichtbar; der Text blieb verborgen, bis die Antwort fertig war."
   },
@@ -5796,6 +5912,10 @@
     "de": "Ist eine Datei noch in Bearbeitung, sagt Piloti das in der Antwort, statt eine unvollständige Antwort wie eine vollständige aussehen zu lassen."
   },
   {
+    "en": "When a file's preview fails twice in a row, it now offers to reload the page instead of the same „Erneut versuchen“ again.",
+    "de": "Wenn die Dateivorschau zweimal hintereinander fehlschlägt, wird jetzt angeboten, die Seite neu zu laden, statt erneut „Erneut versuchen“ anzuzeigen."
+  },
+  {
     "en": "When a filter in Dateien matches nothing, the list now names the filter and offers a way back to the full list, instead of saying the project has no documents.",
     "de": "Wenn ein Filter in Dateien nichts findet, nennt die Liste jetzt den Filter und bietet einen Weg zurück zur Gesamtliste an, statt zu melden, das Projekt habe keine Dokumente."
   },
@@ -5872,8 +5992,16 @@
     "de": "Wenn eine Antwort eine am Projektstandort verbindliche Fassung einer Richtlinie oder Norm nennt, gibt sie nun auch an, seit wann diese dort verbindlich ist und durch welchen Rechtsakt – laut den Aufzeichnungen der Plattform."
   },
   {
+    "en": "When an answer names the ordinance that makes an OIB guideline binding, such as the Styrian or Salzburg technical ordinance, it now quotes that ordinance's section from the official legal database instead of reporting that nothing was found.",
+    "de": "Wenn eine Antwort die Verordnung nennt, durch die eine OIB-Richtlinie verbindlich wird, etwa die steirische oder Salzburger technische Verordnung, zitiert sie nun deren Paragraphen aus der offiziellen Rechtsdatenbank, statt zu melden, dass nichts gefunden wurde."
+  },
+  {
     "en": "When an answer numbers its sources without listing them, each number now points to the passage this answer read that says what the sentence says, and the source list is added for you, instead of an unrelated source from earlier in the conversation.",
     "de": "Wenn eine Antwort ihre Quellen nummeriert, ohne sie aufzulisten, verweist nun jede Nummer auf die gelesene Passage, die die jeweilige Aussage belegt, und die Quellenliste wird automatisch ergänzt – statt auf eine unpassende Quelle aus dem früheren Gespräch."
+  },
+  {
+    "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
+    "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
   },
   {
     "en": "When an answer rests on one place in a document, Piloti now opens it beside the chat once the answer is there, at that page with the passage or area marked, and a row under the answer undoes it in one click. It opens only what you may see yourself and never while you are typing, and a switch under the answer or on your profile page turns it off.",
@@ -5914,6 +6042,10 @@
   {
     "en": "When reading a project's documents stops before it finishes, the person who started it now gets a Postfach entry saying so, instead of nothing.",
     "de": "Wenn das Einlesen der Projektdokumente vorzeitig abbricht, erhält die Person, die es gestartet hat, jetzt einen entsprechenden Eintrag im Postfach statt gar keiner Nachricht."
+  },
+  {
+    "en": "When several files of an upload are skipped, the notice now names each file and why it was skipped, such as „bereits hinzugefügt“ or too large; before, it said only „2 Dateien haben Probleme“.",
+    "de": "Wenn mehrere Dateien eines Uploads übersprungen werden, nennt der Hinweis jetzt jede Datei und den Grund dafür, etwa „bereits hinzugefügt“ oder „zu groß“; bisher hieß es nur „2 Dateien haben Probleme“."
   },
   {
     "en": "When something fails, the error message now carries a short reference for support that you can copy with one click.",
@@ -6178,6 +6310,14 @@
   {
     "en": "When your own assistant is connected to Piloti, Piloti's proposals now appear as Piloti's card inside Claude, ChatGPT and VS Code, in your assistant's colours and language. You apply or discard the change there with one press, with your rights, and the assistant keeps the card's buttons from its own model.",
     "de": "Wenn Ihr eigener Assistent mit Piloti verbunden ist, erscheinen die Vorschläge von Piloti jetzt als Piloti-Karte in Claude, ChatGPT und VS Code – in den Farben und der Sprache Ihres Assistenten. Mit einem Klick übernehmen oder verwerfen Sie die Änderung dort, mit Ihren Berechtigungen. Die Schaltflächen auf der Karte stammen weiterhin vom eigenen Modell des Assistenten."
+  },
+  {
+    "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
+    "de": "Wenn {productName} das Gesetz über einen Link zu einem einzelnen Paragraphen in einem Gesetzblatt aufruft, liest und zitiert es diesen Paragraphen jetzt, statt zu melden, dass es das Gesetz gefunden, aber nicht lesen konnte. Ein Link zum Inhaltsverzeichnis eines Gesetzes wird nicht mehr so zitiert, als wären dessen Überschriften der Gesetzestext."
+  },
+  {
+    "en": "When {productName} says which edition of an OIB-Richtlinie binds your project and since when, it now looks up the Land's ordinance that makes it binding in one step and cites that ordinance, instead of guessing where to look. Where the platform has not yet checked a binding against its source, the answer still tells you so.",
+    "de": "Wenn {productName} angibt, welche Ausgabe einer OIB-Richtlinie für Ihr Projekt verbindlich ist und seit wann, ermittelt es nun in einem Schritt die Verordnung des Landes, die sie verbindlich macht, und zitiert diese, statt zu raten, wo nachzusehen ist. Wenn die Plattform die Verbindlichkeit noch nicht anhand der Quelle geprüft hat, weist die Antwort weiterhin darauf hin."
   },
   {
     "en": "Where a text does not show a structure well, Piloti draws its own diagram, such as for a branching procedure, for who hands what to whom, or for a construction schedule from the project documents. You can file the drawing in the project.",
@@ -6472,6 +6612,10 @@
     "de": "Zero Data Retention ist für jede Organisation standardmäßig aktiviert und gilt für KI-Anfragen zu Chat, Dokumentlesen, Suche und Recherche-Berichten, solange ein Admin sie nicht unter Organisation → Modelle abschaltet. Bietet ein Anbieter EU-Hosting, bevorzugt Piloti ihn; das ist eine Präferenz und keine Garantie dafür, wo Daten verarbeitet werden."
   },
   {
+    "en": "{productName} answers faster. It stops looking once a retrieved passage or the project's record answers the question, makes independent lookups at the same time, and keeps an answer about one value short.",
+    "de": "{productName} antwortet schneller. Es sucht nicht weiter, sobald eine gefundene Textstelle oder der Projektdatensatz die Frage beantwortet, führt unabhängige Abfragen parallel durch und hält Antworten zu einzelnen Werten kurz."
+  },
+  {
     "en": "{productName} can now lay out a PDF like a designed report, draw diagrams such as a process or a schedule, and make a picture of a page or a chart, for a Word file or a presentation.",
     "de": "{productName} kann jetzt ein PDF wie einen gestalteten Bericht layouten, Diagramme wie Abläufe oder Zeitpläne zeichnen und Bilder von Seiten oder Diagrammen für Word-Dateien oder Präsentationen erstellen."
   },
@@ -6508,6 +6652,10 @@
     "de": "„Beide behalten“ schlägt für „Plan 2.pdf“ jetzt „Plan 3.pdf“ statt „Plan 2 2.pdf“ vor."
   },
   {
+    "en": "„Datei anzeigen“ above the message field now always opens the file the question is about, also after you switched pages.",
+    "de": "„Datei anzeigen“ oberhalb des Nachrichtenfelds öffnet jetzt immer die Datei, auf die sich die Frage bezieht – auch nachdem Sie die Seite gewechselt haben."
+  },
+  {
     "en": "„Erstelle ein Dokument über …“ now starts a deep research whose finished report is filed in the project under Berichte. If you only want a thorough answer, you still get it in the chat.",
     "de": "„Erstelle ein Dokument über …“ startet jetzt eine Tiefenrecherche, deren fertiger Bericht im Projekt unter „Berichte“ abgelegt wird. Wer nur eine gründliche Antwort will, bekommt sie weiterhin im Chat."
   },
@@ -6534,6 +6682,10 @@
   {
     "en": "„Mir zugewiesen“ in the Prüfansicht finds your Anmerkungen also while the connection to your colleagues is down.",
     "de": "Unter „Mir zugewiesen“ finden Sie in der Prüfansicht Ihre Anmerkungen auch dann, wenn die Verbindung zu Ihren Kolleginnen und Kollegen unterbrochen ist."
+  },
+  {
+    "en": "„Neuer Chat“ now always opens an empty chat. Before, it could reopen your last chat instead, and after that pressing it again did nothing.",
+    "de": "„Neuer Chat“ öffnet jetzt immer einen leeren Chat. Zuvor konnte sich stattdessen Ihr letzter Chat erneut öffnen, und ein weiterer Klick auf „Neuer Chat“ bewirkte nichts."
   },
   {
     "en": "„Neuer Chat“ starts a new chat every time. A second press on the same page did nothing and left the address showing the old chat.",

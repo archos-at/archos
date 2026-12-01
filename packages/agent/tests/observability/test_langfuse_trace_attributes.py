@@ -379,7 +379,7 @@ class TestUsageObservationMapping:
             "input": 692,
             "output": 203,
             "total": 1535,
-            "input_cached_tokens": 512,
+            "input_cache_read": 512,
             "output_reasoning_tokens": 128,
         }
         assert json.loads(attributes[OBSERVATION_COST_DETAILS]) == {"total": 0.00214}
@@ -605,7 +605,7 @@ class TestResponsesApiSpanUsage:
             model="openai/gpt-5.6-luna",
         )
         details = json.loads(attributes[OBSERVATION_USAGE_DETAILS])
-        assert details["input_cached_tokens"] == 35072
+        assert details["input_cache_read"] == 35072
         assert details["input"] == 41883 - 35072
         assert details["output"] == 514 - 192
 
@@ -738,7 +738,7 @@ class TestUsageAttributeProcessor:
             "input": 692,
             "output": 331,
             "total": 1535,
-            "input_cached_tokens": 512,
+            "input_cache_read": 512,
         }
         assert json.loads(span.attributes["langfuse.observation.cost_details"]) == {"total": 0.00214}
 
@@ -917,6 +917,6 @@ def test_cache_writes_ride_their_own_usage_bucket():
         "input": 1_000,
         "output": 500,
         "total": 30_500,
-        "input_cached_tokens": 4_000,
-        "input_cache_write_tokens": 25_000,
+        "input_cache_read": 4_000,
+        "input_cache_creation": 25_000,
     }

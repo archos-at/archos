@@ -40,29 +40,28 @@ HIDDEN = Skill(
 )
 
 
-def _read(runtime: SkillRuntime, name: str, source: str = "office") -> str:
-    result = runtime.mounted().read(f"/skills/{source}/{name}/SKILL.md", 0, 1000)
+def _read(runtime: SkillRuntime, name: str) -> str:
+    result = runtime.mounted().read(f"/skills/{name}/SKILL.md", 0, 1000)
     assert result.error is None, result.error
     return result.file_data["content"]
 
 
 def _runtime(*skills: Skill) -> SkillRuntime:
-    return SkillRuntime.office(skills or (S1, S2))
+    return SkillRuntime(skills or (S1, S2))
 
 
 class TestTheCatalog:
     def test_no_skills_yields_no_prompt(self) -> None:
-        runtime = SkillRuntime.office(())
+        runtime = SkillRuntime(())
         assert runtime.prompt_block() is None
         assert runtime.catalog_block() is None
-        assert runtime.sources == ()
         assert runtime.activated == ()
 
     def test_the_catalog_is_skillsmiddlewares_own_rendering(self) -> None:
         block = _runtime().catalog_block() or ""
         assert block.startswith(SKILLS_PROMPT.split("\n", 1)[0])
         assert "- **alpha**: Erster Skill." in block
-        assert "Read `/skills/office/alpha/SKILL.md` for full instructions" in block
+        assert "Read `/skills/alpha/SKILL.md` for full instructions" in block
         assert "read_file" in block
         assert "alpha body" not in block
         assert "beta body" not in block
@@ -81,13 +80,10 @@ class TestTheCatalog:
     def test_preferred_cards_cost_nothing_in_the_catalog(self) -> None:
         assert "Preferred cards" not in (_runtime(S1, CARDS).prompt_block() or "")
 
-    def test_a_later_source_wins_a_name_clash(self) -> None:
-        office_copy = Skill(name="alpha", description="Die Fassung des Büros.", body="office alpha")
-        runtime = SkillRuntime({"synthesis": (S1,), "office": (office_copy,)})
-        block = runtime.catalog_block() or ""
-        assert "Die Fassung des Büros." in block
-        assert "Erster Skill." not in block
-        assert [s.description for s in runtime.skills] == ["Die Fassung des Büros."]
+    def test_one_source_lists_every_skill_at_its_own_folder(self) -> None:
+        block = _runtime().catalog_block() or ""
+        assert "**Office Skills**: `/skills/`" in block
+        assert "/skills/alpha/SKILL.md" in block and "/skills/beta/SKILL.md" in block
 
 
 class TestActivation:
@@ -100,7 +96,7 @@ class TestActivation:
 
     def test_loading_the_catalog_activates_nothing(self) -> None:
         runtime = _runtime()
-        runtime.mounted().download_files(["/skills/office/alpha/SKILL.md", "/skills/office/beta/SKILL.md"])
+        runtime.mounted().download_files(["/skills/alpha/SKILL.md", "/skills/beta/SKILL.md"])
         runtime.catalog_block()
         assert runtime.activated == ()
 
@@ -113,8 +109,8 @@ class TestActivation:
 
     def test_a_failed_read_activates_nothing(self) -> None:
         runtime = _runtime()
-        assert runtime.mounted().read("/skills/office/nope/SKILL.md").error
-        assert runtime.mounted().read("/skills/office/alpha/SKILL.md", offset=5000).error
+        assert runtime.mounted().read("/skills/nope/SKILL.md").error
+        assert runtime.mounted().read("/skills/alpha/SKILL.md", offset=5000).error
         assert runtime.activated == ()
 
     def test_two_runtimes_share_no_activation_state(self) -> None:
@@ -128,7 +124,7 @@ class TestActivation:
         for gone in ("forced", "forced_block", "force_names", "inline_also", "build_tools"):
             assert not hasattr(runtime, gone), gone
         with pytest.raises(TypeError):
-            SkillRuntime({"office": (S1,)}, force_names=["alpha"])  # type: ignore[call-arg]
+            SkillRuntime((S1,), force_names=["alpha"])  # type: ignore[call-arg]
 
 
 class TestPreferredCards:
@@ -163,7 +159,7 @@ class TestPinned:
         runtime = _runtime(S1, CARDS)
         assert runtime.pin("gamma")
         block = runtime.prompt_block() or ""
-        assert '<skill name="gamma" path="/skills/office/gamma/SKILL.md">\ngamma body' in block
+        assert '<skill name="gamma" path="/skills/gamma/SKILL.md">\ngamma body' in block
         assert "skills_applied" in block
         assert "Preferred cards: `stair_diagram`, `calculation`" in block
         assert "## Preferred cards" not in block
@@ -199,11 +195,11 @@ class TestPinned:
         assert runtime.record_applied(["alpha"]) == ()
         assert runtime.activated == ("alpha",)
 
-    def test_the_old_name_of_a_renamed_builtin_pins_the_new_one(self) -> None:
-        renamed = Skill(name="submission-check", description="Was noch fehlt.", body="renamed body")
+    def test_a_retired_platform_name_pins_the_skill_that_replaced_it(self) -> None:
+        renamed = Skill(name="office-pdf", description="PDF.", body="renamed body", delivery="always")
         runtime = _runtime(renamed)
-        assert runtime.pin("einreichcheck")
-        assert runtime.record_applied(["einreichcheck"]) == ("submission-check",)
+        assert runtime.pin("office-pdf-charts")
+        assert runtime.record_applied(["office-pdf-charts"]) == ("office-pdf",)
 
     def test_a_stored_house_skill_pins_and_applies_under_either_name(self) -> None:
         from agent.skills.legacy_names import LEGACY_PLATFORM_SKILL_NAMES
@@ -270,7 +266,7 @@ class TestActivationEvents:
         assert emitted.steps == [SkillStep(id="skill_selection", phase="offered", count=2, channel="technical")]
 
     def test_a_turn_with_no_skills_says_nothing(self, emitted) -> None:
-        emit_skills_offered(SkillRuntime.office(()))
+        emit_skills_offered(SkillRuntime(()))
         assert emitted == []
 
 
@@ -287,3 +283,105 @@ def test_an_ordinary_activated_skill_is_not_hidden() -> None:
     runtime = _runtime(S1)
     _read(runtime, "alpha")
     assert runtime.hidden_activated == ()
+
+
+class TestSkillActivatedAnalytics:
+    @pytest.fixture
+    def sent(self, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict]]:
+        from agent.observability import posthog_client
+
+        events: list[tuple[str, dict]] = []
+
+        def capture(event: str, *, distinct_id=None, properties=None, organization_id=None) -> bool:
+            assert distinct_id is None and organization_id is None, "identity comes from the signed envelope"
+            events.append((event, dict(properties or {})))
+            return True
+
+        monkeypatch.setattr(posthog_client, "capture", capture)
+        return events
+
+    def test_one_event_per_activation_however_often_it_is_read(self, sent) -> None:
+        runtime = _runtime(S1, S2)
+        _read(runtime, "alpha")
+        _read(runtime, "alpha")
+        _read(runtime, "beta")
+
+        assert [event for event, _ in sent] == ["skill_activated", "skill_activated"]
+
+    def test_a_platform_skill_is_named(self, sent) -> None:
+        _read(_runtime(S1.model_copy(update={"delivery": "always"})), "alpha")
+
+        assert sent == [("skill_activated", {"hidden": False, "builtin": True, "scope": "platform", "name": "alpha"})]
+
+    @pytest.mark.parametrize(
+        ("scope", "reported"), [("organization", "office"), ("project", "project"), ("user", "personal")]
+    )
+    def test_an_offices_or_persons_own_skill_is_never_named(self, sent, scope: str, reported: str) -> None:
+        own = TITLED.model_copy(update={"scope": scope})
+        _read(_runtime(own), own.name)
+
+        ((event, properties),) = sent
+        assert event == "skill_activated"
+        assert properties == {"hidden": False, "builtin": False, "scope": reported}
+        assert own.name not in str(properties)
+
+    def test_a_hidden_skill_says_so(self, sent) -> None:
+        _read(_runtime(HIDDEN), HIDDEN.name)
+
+        assert sent[0][1]["hidden"] is True
+
+    def test_a_failing_capture_does_not_break_the_read(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from agent.observability import posthog_client
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("down")
+
+        monkeypatch.setattr(posthog_client, "capture", boom)
+
+        assert "alpha body" in _read(_runtime(S1), "alpha")
+
+
+class TestWhatARunReceives:
+    def test_only_a_platform_skill_read_or_pinned_this_turn_goes_into_a_run(self) -> None:
+        from agent_testing.skill_folders import office_skill_folders
+
+        word, excel, pdf = office_skill_folders()
+        office = Skill(name="ours", description="Unser Ablauf.", body="ours body", origin="org", scope="organization")
+        runtime = SkillRuntime((word, excel, office, pdf))
+        _read(runtime, "office-word")
+        _read(runtime, "ours")
+        runtime.pin("office-excel")
+        folders, failed = runtime.run_folders()
+        assert list(folders) == ["office-word", "office-excel"]
+        assert "scripts/memo.js" in folders["office-word"]
+        assert "SKILL.md" in folders["office-word"]
+        assert failed == {}
+
+    def test_a_folder_that_cannot_be_fetched_is_named_with_its_reason(self, monkeypatch) -> None:
+        from agent_testing.bff import fake_bff
+
+        from agent.skills.models import SkillFile
+
+        fake_bff(monkeypatch, error=OSError("down"), token="test-token")
+        platform = Skill(
+            name="house-rules",
+            description="d.",
+            body="b",
+            origin="org",
+            id="id-1",
+            revision="rev-1",
+            files=(SkillFile(path="SKILL.md", size=1),),
+        )
+        runtime = SkillRuntime((platform,))
+        _read(runtime, "house-rules")
+        assert runtime.run_folders() == ({}, {"house-rules": "the skill's files could not be fetched"})
+
+    def test_the_turns_runtime_is_bound_only_inside_its_scope(self) -> None:
+        from agent.skills.runtime import bound_skills
+        from agent.skills.runtime import current_skills
+
+        runtime = _runtime()
+        assert current_skills() is None
+        with bound_skills(runtime):
+            assert current_skills() is runtime
+        assert current_skills() is None

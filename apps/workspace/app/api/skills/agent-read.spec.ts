@@ -67,9 +67,9 @@ describe('skill-search', () => {
     vi.mocked(searchSkills).mockResolvedValue({ skills: [], total: 0 })
     const result = await callOperation(operation('skill-search'), { query: { query: 'Stiegen prüfen', limit: 5 } }, session)
     expect(result.status).toBe(200)
-    expect(searchSkills).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'Stiegen prüfen', 5)
+    expect(searchSkills).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'Stiegen prüfen', 5, undefined)
     await callOperation(operation('skill-search'), {}, session)
-    expect(searchSkills).toHaveBeenLastCalledWith(expect.anything(), '', 10)
+    expect(searchSkills).toHaveBeenLastCalledWith(expect.anything(), '', 10, undefined)
   })
 
   it('refuses a limit past the most one search answers, before the route runs', async () => {
@@ -80,11 +80,11 @@ describe('skill-search', () => {
 
 describe('skill-get', () => {
   it('answers the skill the route reads by name, body and all', async () => {
-    const skill = { name: 'stair-check', description: 'Checks stairs.', origin: 'org' as const, body: '# Stairs' }
+    const skill = { name: 'stair-check', description: 'Checks stairs.', origin: 'org' as const, scope: 'organization' as const, body: '# Stairs' }
     vi.mocked(readSkill).mockResolvedValue({ skill })
     const result = await callOperation(operation('skill-get'), { params: { name: 'stair-check' } }, session)
     expect(result).toMatchObject({ status: 200, body: { skill } })
-    expect(readSkill).toHaveBeenCalledWith(expect.anything(), 'stair-check')
+    expect(readSkill).toHaveBeenCalledWith(expect.anything(), 'stair-check', undefined)
   })
 
   it('answers 404 for a name the office has not enabled', async () => {

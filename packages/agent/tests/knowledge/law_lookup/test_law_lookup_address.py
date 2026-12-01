@@ -48,6 +48,20 @@ class TestTheSection:
         assert parse_address("?", "§ 63 Abs 1 Bauordnung für Wien", "").law == "Bauordnung für Wien"
 
 
+class TestTheLawsName:
+    @pytest.mark.parametrize(
+        ("instrument", "law"),
+        [
+            ("§ 1 Abs. 1 Z 1 StBTV 2020, LGBl. Nr. 73/2020", "StBTV 2020"),
+            ("NÖ BTV 2014 idF LGBl. 41/2025", "NÖ BTV 2014"),
+            ("Sbg. BTV, LGBl. 83/2026, § 1", "Sbg. BTV"),
+            ("§ 63 Abs 1 BO für Wien", "BO für Wien"),
+        ],
+    )
+    def test_a_gazette_citation_is_no_part_of_the_name(self, instrument, law):
+        assert parse_address("Was gilt?", instrument, "").law == law
+
+
 class TestTheDirectAddress:
     def test_a_ris_url_is_an_address(self):
         url = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006"

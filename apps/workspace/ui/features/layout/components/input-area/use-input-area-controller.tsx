@@ -36,7 +36,7 @@ import { useSlashCommand } from '@/features/skills/hooks/use-slash-command'
 import { useDocumentReference } from '@/features/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
 import { useLayoutStore } from '../../store'
-import { computePresetSourceIds } from '../../lib/source-presets'
+import { selectKnowledgeLayerOpen } from '../../source-catalog'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
@@ -175,17 +175,8 @@ export function useInputAreaController({
     return () => setChatSendFn(null)
   }, [sendMessage, setChatSendFn])
 
-  const knowledgeLayerAvailable = useLayoutStore((s) => s.knowledgeLayerAvailable)
-  const applySourcePreset = useLayoutStore((s) => s.applySourcePreset)
+  const knowledgeLayerAvailable = useLayoutStore(selectKnowledgeLayerOpen)
   const projectId = useChatStore((s) => s.projectId)
-
-  useEffect(() => {
-    if (!composerSubject) return
-    if (composerSubject.shelf && composerSubject.shelf !== 'project') return
-    const sources = useLayoutStore.getState().availableDataSources ?? []
-    applySourcePreset('project', computePresetSourceIds('project', sources))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composerSubject?.resourceId, composerSubject?.shelf, applySourcePreset])
 
   const isStreaming = useChatStore((s) => s.isStreaming)
 
@@ -373,6 +364,7 @@ export function useInputAreaController({
   const slash = useSlashCommand({
     text: message,
     enabled: !cannotContribute && !isResponseMode,
+    projectId,
     onReplaceText: replaceComposerText,
   })
   syncSlashQueryRef.current = slash.syncQuery

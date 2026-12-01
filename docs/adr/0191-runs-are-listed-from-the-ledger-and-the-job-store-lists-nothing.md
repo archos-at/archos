@@ -62,8 +62,8 @@ does not, once the reconciler has copied its verdict).
   run's state (running, report ready, failed), and its Deep Research filter
   narrows the one list of chats to those chats. A run is stopped from its block
   in the thread, which goes through `POST /api/projects/{id}/runs/{runId}/cancel`.
-- `kind=deep-research` on the run list asks for the deep-research entitlement;
-  `403 feature_disabled` hides the filter and leaves the chats unmarked.
+- `kind=deep-research` on the run list is read with the skills gate alone since
+  ADR-0202 retired the deep-research entitlement, so past reports stay listed.
 - The task run history labels a status with `RUN_STATUS_VARIANT` and the
   `tasks` copy `status.*` (`bff/tasks/run-display.ts`).
 - The agent host keeps per-job routes (status, stream, state, report and the
@@ -91,8 +91,8 @@ does not, once the reconciler has copied its verdict).
 
 * `app/api/jobs/async/[...path]/route.spec.ts`: the list path answers `404`
   without an upstream request.
-* `app/api/projects/[id]/runs/route.list.spec.ts`: `kind=deep-research` is gated
-  on the deep-research entitlement; an unknown kind is `400`.
+* `app/api/projects/[id]/runs/route.list.spec.ts`: `kind=deep-research` is read
+  under the skills gate; an unknown kind is `400`.
 * `tests/test_expire_terminal_jobs.py` writes its jobs through the runtime's
   `JobStore`, so a status vocabulary the store does not write cannot pass.
 * The section's specs build runs from `TaskRunView` with every ledger status.
@@ -101,3 +101,5 @@ does not, once the reconciler has copied its verdict).
 
 Revisit if a surface needs runs the ledger does not record (a job with no
 `task_runs` row by design); give it a ledger row rather than a job-store list.
+
+_Amended 2026-12-01 ([ADR-0202](0202-deep-research-is-retired-and-long-work-is-the-chat-agent-with-a-larger-budget.md)): deep research starts no more runs; the list still reads the ones it left._

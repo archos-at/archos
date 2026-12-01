@@ -10,10 +10,13 @@ from agent.common.knowledge_context import UNAVAILABLE
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.knowledge.personal_memory import PERSONAL_MEMORY_HEADER
-from agent.project_context import MEMORY_HEADER_MAX_CHARS
 from agent.project_context import RequestContext
 from agent.project_context import normalize_org_instructions
 from agent.project_context import normalize_project_context
+from agent.turn.context_parts import NOTES_MAX_CHARS
+from agent.turn.context_parts import ContextParts
+from agent.turn.context_parts import bounded
+from agent.turn.context_parts import split_composite
 
 INTERNAL_TURN_CONTEXT_PATH = "/api/internal/turn-context"
 REQUEST_TIMEOUT_SECONDS = 5
@@ -24,6 +27,14 @@ class ContextBlocks:
     project_context: str | None
     project_memory: str | None
     org_instructions: str | None
+    standing_memory: str | None = None
+    office_memory: str | None = None
+    recalled_memory: str | None = None
+    proposal_decisions: str | None = None
+    review_decisions: str | None = None
+    folder_descriptions: str | None = None
+    office_folder_descriptions: str | None = None
+    unavailable: frozenset[str] = frozenset()
     drew_on_other_projects: bool = False
     reference_projects: str | None = None
     workspace: str | None = None
@@ -125,15 +136,52 @@ def parse_server_timing(header: str | None) -> dict[str, float | str]:
     return facts
 
 
+def _optional_text(data: dict[str, object], field: str) -> str | None:
+    value = data.get(field)
+    return value if isinstance(value, str) else None
+
+
+def _memory_parts(data: dict[str, object]) -> ContextParts:
+    within = split_composite(_nullable_text(data, "projectMemory"))
+    sent = ContextParts(
+        notes=within.notes or within.profile,
+        proposal_decisions=_optional_text(data, "proposalDecisions"),
+        review_decisions=_optional_text(data, "reviewDecisions"),
+        folder_descriptions=_optional_text(data, "folderDescriptions"),
+        office_folder_descriptions=_optional_text(data, "officeFolderDescriptions"),
+    )
+    return bounded(sent.or_else(within))
+
+
+def _recalled(data: dict[str, object], ranked: str | None) -> str | None:
+    if "standingProjectMemory" not in data:
+        return ranked
+    return normalize_project_context(_optional_text(data, "recalledMemory"), max_chars=NOTES_MAX_CHARS)
+
+
+def _unavailable(data: dict[str, object]) -> frozenset[str]:
+    named = data.get("unavailable")
+    return frozenset(name for name in named if isinstance(name, str)) if isinstance(named, list) else frozenset()
+
+
 def _parse_blocks(body: object) -> ContextBlocks:
     if not isinstance(body, dict) or not isinstance(body.get("data"), dict):
         raise TurnContextError("the turn-context API returned an invalid data envelope")
     data = body["data"]
+    memory = _memory_parts(data)
     return ContextBlocks(
         project_context=normalize_project_context(_nullable_text(data, "projectContext")),
-        project_memory=normalize_project_context(
-            _nullable_text(data, "projectMemory"), max_chars=MEMORY_HEADER_MAX_CHARS
+        project_memory=memory.notes,
+        standing_memory=normalize_project_context(
+            _optional_text(data, "standingProjectMemory"), max_chars=NOTES_MAX_CHARS
         ),
+        office_memory=normalize_project_context(_optional_text(data, "officeMemory"), max_chars=NOTES_MAX_CHARS),
+        recalled_memory=_recalled(data, memory.notes),
+        proposal_decisions=memory.proposal_decisions,
+        review_decisions=memory.review_decisions,
+        folder_descriptions=memory.folder_descriptions,
+        office_folder_descriptions=memory.office_folder_descriptions,
+        unavailable=_unavailable(data),
         org_instructions=normalize_org_instructions(_nullable_text(data, "orgInstructions")),
         drew_on_other_projects=data.get("drewOnOtherProjects") is True,
         reference_projects=_bounded_lines(
@@ -160,13 +208,6 @@ def _model_kinds(value: object) -> frozenset[str] | None:
     if not isinstance(value, dict):
         return None
     return frozenset(kind for kind in ("ifc", "dxf", "pdf") if value.get(kind) is True)
-
-
-def with_base_knowledge(memory: str | None, base_knowledge: str | None) -> str | None:
-    if not base_knowledge:
-        return memory
-    block = f"<office_base_knowledge>\n{base_knowledge}\n</office_base_knowledge>"
-    return f"{memory}\n\n{block}" if memory else block
 
 
 def fetch_turn_context(request: RequestContext, *, query: str | None = None) -> ContextBlocks:

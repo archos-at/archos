@@ -5,11 +5,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   addRunDocument,
   cancelRun,
-  commissionRun,
   fetchLiveRunView,
   fetchRunView,
   runCancelPath,
-  runsPath,
   RunViewError,
   runViewPath,
 } from './run-view-client'
@@ -93,40 +91,6 @@ describe('cancelRun', () => {
 
   it('rejects a body this build does not recognise rather than casting it', async () => {
     await expect(cancelRun('p1', 'run-1', respond(200, { cancelled: true }))).rejects.toThrow()
-  })
-})
-
-describe('commissionRun', () => {
-  it('posts the brief to the project’s runs door and parses the ids it answers', async () => {
-    const answered = {
-      runId: 'run-9',
-      runMessageId: 'msg-9',
-      conversationId: 's_conv',
-      status: 'queued',
-    }
-    const run = respond(201, answered)
-
-    const result = await commissionRun(
-      'p 1',
-      { conversationId: 's_conv', question: 'Klären: X', context: 'ctx' },
-      run
-    )
-
-    expect(run.mock.calls[0][0]).toBe(runsPath('p 1'))
-    expect(run).toHaveBeenCalledWith(
-      '/api/projects/p%201/runs',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ conversationId: 's_conv', question: 'Klären: X', context: 'ctx' }),
-      })
-    )
-    expect(result).toEqual(answered)
-  })
-
-  it('throws a typed error carrying the status on a refusal', async () => {
-    await expect(
-      commissionRun('p1', { conversationId: 's', question: 'q' }, respond(403, { error: 'no' }))
-    ).rejects.toMatchObject({ status: 403 })
   })
 })
 

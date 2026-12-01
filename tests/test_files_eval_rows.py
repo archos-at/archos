@@ -209,18 +209,14 @@ class TestTheArms:
         assert pairs["functions.shallow_research_agent.tools"] == "web_search_tool,knowledge_search,look"
         assert pairs["functions.knowledge_search.match_modes"] == "meaning"
 
-    def test_grep_drops_the_prefetch_and_ranked_search(self):
+    def test_grep_drops_the_ranked_search(self):
         pairs = dict(files_eval.arm_overrides("grep", self.TOOLS))
-        assert pairs == {
-            "functions.shallow_research_agent.prefetch": "false",
-            "functions.shallow_research_agent.tools": "web_search_tool,read_passage,list_files,look",
-        }
+        assert pairs == {"functions.shallow_research_agent.tools": "web_search_tool,read_passage,list_files,look"}
 
     def test_grep_unbinds_ranked_search_once_grep_is_a_tool(self):
         pairs = dict(files_eval.arm_overrides("grep", self.COMING))
         assert pairs == {
             "functions.shallow_research_agent.tools": "web_search_tool,ls,glob,grep,read_file,look",
-            "functions.shallow_research_agent.prefetch": "false",
         }
 
     def test_the_names_before_adr_0133_are_the_same_arms(self):
@@ -237,14 +233,10 @@ class TestTheArms:
     def test_the_overrides_name_keys_the_config_and_its_schema_accept(self):
         from knowledge_layer.register import KnowledgeRetrievalConfig
 
-        from agent.core.register import ResearchAgentConfig
-
         for arm in ("semantic", "grep"):
             pairs = dict(files_eval.arm_overrides(arm, self.TOOLS))
             if "functions.knowledge_search.match_modes" in pairs:
                 KnowledgeRetrievalConfig(match_modes=pairs["functions.knowledge_search.match_modes"])
-            if "functions.shallow_research_agent.prefetch" in pairs:
-                ResearchAgentConfig(llm="x", prefetch=pairs["functions.shallow_research_agent.prefetch"])
         tools = files_eval.configured_tools()
         assert {"knowledge_search", "list_files"} <= set(tools)
         assert "read_passage" not in tools

@@ -1,12 +1,11 @@
 import re
 
+from agent_testing.deep_prompt import rendered_note
 from langchain_core.messages import HumanMessage
 
 from agent.common.wire_v2 import FocusRegion
 from agent.core.models import ResearchAgentState
 from agent.core.prompt import focus_region_block
-from agent.core.prompt import render_turn_context
-from agent.core.prompt import system_prompt_template
 
 HEADING = "## Focus region"
 BOUNDARY_ANCHOR = "<turn_context>"
@@ -25,7 +24,7 @@ def _state(**fields) -> ResearchAgentState:
 
 
 def _render(tools=CANVAS, **fields) -> str:
-    return render_turn_context(system_prompt_template(), _state(**fields), tools)
+    return rendered_note(_state(**fields), tools)
 
 
 class TestTheBlockReachesTheModel:

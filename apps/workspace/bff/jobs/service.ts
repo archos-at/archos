@@ -17,6 +17,7 @@ import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { DefinitionTrigger, TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { snapshotOf, type SkillSnapshot } from '@/lib/skills/types'
+import { canonicalSkillName } from '@/lib/skills/legacy-names'
 import { nextOccurrence, validateCron, validateDueAt, minIntervalMinutesFromEnv } from './schedule'
 import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backend-client'
 import * as repository from '@/lib/tasks/repository'
@@ -50,7 +51,7 @@ function toTaskView(definition: TaskDefinition): TaskView {
     name: definition.title,
     prompt: definition.plan.prompt,
     skillName: skill && skill.name ? skill.name : null,
-    output: definition.kind === 'deep-research' ? 'deep-research' : 'chat',
+    output: 'chat',
     dataSources: definition.plan.dataSources,
     enabled: definition.enabled,
     scheduleCron: definition.scheduleCron,
@@ -67,11 +68,12 @@ function toTaskView(definition: TaskDefinition): TaskView {
 async function resolveAttachedSkill(
   skillName: string | null | undefined,
   organizationId: string,
+  reach: { userId: string; projectId: string },
 ): Promise<{ skillName: string | null; skillSnapshot: SkillSnapshot }> {
   if (skillName == null || skillName === '') {
     return { skillName: null, skillSnapshot: emptySkillSnapshot() }
   }
-  const snapshot = await resolveSkillSnapshot(skillName, organizationId)
+  const snapshot = await resolveSkillSnapshot(skillName, organizationId, reach)
   return { skillName: snapshot.name, skillSnapshot: snapshotOf(snapshot) }
 }
 
@@ -161,13 +163,16 @@ export async function createJob(
 
   const scheduleTimezone = input.scheduleTimezone ?? 'UTC'
   const enabled = input.enabled ?? true
-  const attached = await resolveAttachedSkill(input.skillName, session.organizationId)
+  const attached = await resolveAttachedSkill(input.skillName, session.organizationId, {
+    userId: session.userId,
+    projectId,
+  })
   const { nextRunAt } = resolveScheduleInputs(scheduleCron, scheduleTimezone, dueAt, enabled)
 
   const definition = await repository.insertDefinition({
     projectId,
     organizationId: session.organizationId,
-    kind: 'deep-research',
+    kind: 'chat',
     title: input.name,
     plan: {
       prompt: input.prompt,
@@ -216,7 +221,10 @@ export async function updateJob(
     const attached =
       patch.skillName === undefined
         ? { skillSnapshot: plan.skill }
-        : await resolveAttachedSkill(patch.skillName, session.organizationId)
+        : await resolveAttachedSkill(patch.skillName, session.organizationId, {
+            userId: session.userId,
+            projectId,
+          })
     plan = {
       ...plan,
       prompt: patch.prompt ?? plan.prompt,
@@ -277,10 +285,15 @@ export async function runJobNow(
 
 export interface FirePromptInput {
   prompt: string
+  skillName?: string | null
 }
 
-export function buildFirePrompt({ prompt }: FirePromptInput): string {
-  return prompt.trim()
+export function buildFirePrompt({ prompt, skillName }: FirePromptInput): string {
+  const text = prompt.trim()
+  if (!skillName) return text
+  const first = text.match(/^\/(\S+)/)?.[1]
+  if (first !== undefined && canonicalSkillName(first) === canonicalSkillName(skillName)) return text
+  return `/${skillName} ${text}`
 }
 
 export interface AgentRunSpec {
@@ -365,7 +378,8 @@ export async function fireJob(
 
   try {
     const decisions = await previousDecisionsBlock(definition)
-    const firePrompt = [buildFirePrompt({ prompt: definition.plan.prompt }), decisions]
+    const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
+    const firePrompt = [fired, decisions]
       .filter(Boolean)
       .join('\n\n')
     const thread = await createTaskThread(definition)
@@ -377,7 +391,7 @@ export async function fireJob(
       title: definition.title,
       prompt: firePrompt,
       skillSnapshot: definition.plan.skill.name ? definition.plan.skill : null,
-      output: definition.kind === 'deep-research' ? 'deep-research' : 'chat',
+      output: 'chat',
       dataSources: definition.plan.dataSources ?? null,
       runId,
       conversationId: thread,
@@ -522,7 +536,7 @@ export async function fireScheduledJob(
         job_id: definition.id,
         run_id: run.id,
         trigger: 'schedule',
-        output: definition.kind === 'deep-research' ? 'deep-research' : 'chat',
+        output: 'chat',
       },
     })
     return { fired: true, jobId: run.backendJobId ?? undefined }

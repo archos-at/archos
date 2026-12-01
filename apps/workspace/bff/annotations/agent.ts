@@ -3,7 +3,6 @@ import { AGENT_REFUSAL_LOCALE, requireNoPersonalShelfEgress } from '@/lib/conver
 import { ApiError, BadRequestError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isAgentActsEnabled } from '@/lib/authz/feature-flags'
-import { LEGACY_AGENT_DIRECT_EDITS_OFF } from '@/lib/authz/legacy-feature-flags'
 import { recordAgentChanges, type AppliedChange, type ChangeOrigin } from '@/lib/changes/service'
 import { fieldsOf, markState, replyState } from '@/lib/changes/state'
 import { findConversationInOrg } from '@/lib/conversations/repository'
@@ -42,14 +41,19 @@ const WRITING_OPS: ReadonlySet<InternalAnnotationRequest['op']> = new Set(['prop
 const carriesLabel = (request: InternalAnnotationRequest): boolean =>
   (request.op === 'point' || request.op === 'highlight') && Boolean(request.label?.trim())
 
+export const AGENT_DIRECT_EDITS_OFF = {
+  code: 'AGENT_DIRECT_EDITS_OFF',
+  reason: 'agent-direct-edits-off',
+} as const
+
 export class AgentActsOffError extends ApiError {
   constructor(op: InternalAnnotationRequest['op']) {
     super(
       403,
-      LEGACY_AGENT_DIRECT_EDITS_OFF.code,
+      AGENT_DIRECT_EDITS_OFF.code,
       'This organization has ' + PRODUCT_NAME + ' propose only: it does not set, change or delete Anmerkungen for a person. ' +
         'Propose the mark instead, or tell the person to make the change themselves.',
-      { reason: LEGACY_AGENT_DIRECT_EDITS_OFF.reason, op }
+      { reason: AGENT_DIRECT_EDITS_OFF.reason, op }
     )
   }
 }

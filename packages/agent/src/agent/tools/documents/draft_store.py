@@ -54,6 +54,10 @@ FILED_AS_REVISION = "revision"
 
 MADE_BY_KEY = "made_by"
 
+PRESENTED_KEY = "presented"
+
+PRESENTED_TITLE_KEY = "presented_title"
+
 MADE_BY_RUN = "execute"
 
 _DRAFT_ROOT_BARE = DRAFT_ROOT.rstrip("/")
@@ -113,8 +117,39 @@ def filing_from_value(value: dict) -> dict[str, str]:
 
 
 def own_keys(value: dict) -> dict:
-    keys = (*FILING_KEYS, FILED_AT_DRAFT_VERSION_KEY, FILED_KIND_KEY, MADE_BY_KEY, DERIVED_FROM_KEY)
+    keys = (
+        *FILING_KEYS,
+        FILED_AT_DRAFT_VERSION_KEY,
+        FILED_KIND_KEY,
+        MADE_BY_KEY,
+        DERIVED_FROM_KEY,
+        PRESENTED_KEY,
+        PRESENTED_TITLE_KEY,
+    )
     return {key: value[key] for key in keys if key in value}
+
+
+def is_presented(value: dict) -> bool:
+    return bool(value.get(PRESENTED_KEY)) or bool(filing_from_value(value))
+
+
+def show_draft(file_path: str, value: dict, *, removed: bool = False) -> bool:
+    if not is_presented(value):
+        return False
+    binary = value.get("encoding") == BASE64 or value.get(MADE_BY_KEY) == MADE_BY_RUN
+    raw = value.get("content")
+    text = "\n".join(raw) if isinstance(raw, list) else str(raw or "")
+    return emit_draft_card(
+        path=file_path,
+        content="" if binary else text,
+        version=int(value.get(VERSION_KEY) or 1),
+        filing=filing_from_value(value),
+        title=str(value.get(PRESENTED_TITLE_KEY) or "") or None,
+        size=stored_size(value) if binary else None,
+        filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
+        derived_from=derived_from_value(value),
+        removed=removed,
+    )
 
 
 def filing_record(body: dict) -> dict[str, str]:
@@ -296,16 +331,8 @@ class DraftBackend(StoreBackend):
         if item is None:
             return
         value = {**item.value, **own, VERSION_KEY: version}
-        filing = filing_from_value(value)
         store.put(namespace, file_path, value)
-        emit_draft_card(
-            path=file_path,
-            content=str(value.get("content") or ""),
-            version=version,
-            filing=filing,
-            filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
-            derived_from=derived_from_value(value),
-        )
+        show_draft(file_path, value)
 
     async def _arecord(self, file_path: str, version: int, own: dict) -> None:
         store = self._get_store()
@@ -314,16 +341,8 @@ class DraftBackend(StoreBackend):
         if item is None:
             return
         value = {**item.value, **own, VERSION_KEY: version}
-        filing = filing_from_value(value)
         await store.aput(namespace, file_path, value)
-        emit_draft_card(
-            path=file_path,
-            content=str(value.get("content") or ""),
-            version=version,
-            filing=filing,
-            filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
-            derived_from=derived_from_value(value),
-        )
+        show_draft(file_path, value)
 
     async def arecord_filing(
         self,
@@ -457,20 +476,21 @@ class DraftBackend(StoreBackend):
             MADE_BY_KEY: MADE_BY_RUN,
         }
         await store.aput(namespace, file_path, value)
-        self._card(file_path, value, size=len(data))
+        show_draft(file_path, value)
         return None
 
-    def _card(self, file_path: str, value: dict, *, size: int, removed: bool = False) -> None:
-        emit_draft_card(
-            path=file_path,
-            content="",
-            version=int(value.get(VERSION_KEY) or 1),
-            filing=filing_from_value(value),
-            size=size,
-            filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
-            derived_from=derived_from_value(value),
-            removed=removed,
-        )
+    async def apresent(self, file_path: str, title: str = "") -> dict | None:
+        store = self._get_store()
+        namespace = self._get_namespace()
+        item = await store.aget(namespace, file_path)
+        if item is None:
+            return None
+        value = {**item.value, PRESENTED_KEY: True}
+        value.pop(PRESENTED_TITLE_KEY, None)
+        value.update({PRESENTED_TITLE_KEY: title} if title else {})
+        await store.aput(namespace, file_path, value)
+        show_draft(file_path, value)
+        return value
 
     async def aremove(self, file_path: str, *, version: int | None = None) -> bool:
         store = self._get_store()
@@ -481,7 +501,7 @@ class DraftBackend(StoreBackend):
         if version is not None and int(existing.value.get(VERSION_KEY) or 0) != version:
             return False
         await store.adelete(namespace, file_path)
-        self._card(file_path, existing.value, size=stored_size(existing.value), removed=True)
+        show_draft(file_path, existing.value, removed=True)
         return True
 
     async def aversions(self, paths: list[str]) -> dict[str, int]:

@@ -4,7 +4,7 @@
 FROM node:22-slim
 # Bun installs and type checks (`bun check`, ADR-0103). See deploy/Dockerfile
 # for why the base is still a Node image rather than an `oven/bun` one.
-COPY --from=oven/bun:1.4.3-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY package.json bun.lock ./
 # `patchedDependencies` in package.json: bun applies these while installing.

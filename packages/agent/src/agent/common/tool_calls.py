@@ -2,30 +2,19 @@ from __future__ import annotations
 
 import json
 import logging
+from functools import cache
 from typing import Any
 
-from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_DELETE
-from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_PROPOSE
-from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_READ
-from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_REPLY
 from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_SET
-from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_UPDATE
 from agent.common.status_keys import KEY_ACTION_CARD
-from agent.common.status_keys import KEY_ACTION_CODE_RUN
-from agent.common.status_keys import KEY_ACTION_DRAFT_EDIT
-from agent.common.status_keys import KEY_ACTION_DRAFT_FILED
-from agent.common.status_keys import KEY_ACTION_DRAFT_LIST
-from agent.common.status_keys import KEY_ACTION_DRAFT_READ
-from agent.common.status_keys import KEY_ACTION_DRAFT_WRITE
-from agent.common.status_keys import KEY_ACTION_FILE_PROPOSAL
-from agent.common.status_keys import KEY_ACTION_LOOK
-from agent.common.status_keys import KEY_ACTION_REMEMBER
-from agent.common.status_keys import KEY_ACTION_TASK_CREATED
-from agent.common.status_keys import KEY_ACTION_WORKSPACE_CALL
+from agent.common.status_keys import KEY_ACTION_HISTORY_READ
+from agent.common.status_keys import KEY_ACTION_RESULTS_READ
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
 from agent.common.status_keys import KEY_RETRIEVAL_PAGE
+from agent.common.tool_declaration import declared_member
+from agent.common.tool_declaration import declared_tool
+from agent.common.tool_declaration import declared_tools
 from agent.common.turn_status import clip
-from agent.common.workspace_records import is_workspace_call
 
 logger = logging.getLogger(__name__)
 
@@ -38,42 +27,26 @@ READ_PASSAGE_TOOL = "read_passage"
 READ_FILE_TOOL = "read_file"
 
 
-_LEGAL_DATABASE_CORPUS = "ris"
+LEGAL_DATABASE = "ris"
 
-_SEARCH_CORPORA: tuple[tuple[str, str], ...] = (
-    (KNOWLEDGE_SEARCH_TOOL, "knowledge"),
-    (READ_PASSAGE_TOOL, "knowledge"),
-    ("ris_", _LEGAL_DATABASE_CORPUS),
-    ("law_lookup", _LEGAL_DATABASE_CORPUS),
+_UNBOUND_SEARCH_CORPORA: tuple[tuple[str, str], ...] = (
+    ("ris_", LEGAL_DATABASE),
     ("advanced_web_search", "web"),
-    ("web_search", "web"),
-    ("surface_documents", "documents"),
-    ("list_files", "documents"),
-    ("ifc_", "ifc"),
-    ("dxf_measure", "documents"),
-    ("drawing_measure", "documents"),
-    ("project_lookup", "otherProjects"),
 )
 
 
-_ACTION_KEYS = {
-    "remember": KEY_ACTION_REMEMBER,
-    "emit_card": KEY_ACTION_CARD,
-    "ls": KEY_ACTION_DRAFT_LIST,
-    "read_file": KEY_ACTION_DRAFT_READ,
-    "write_file": KEY_ACTION_DRAFT_WRITE,
-    "edit_file": KEY_ACTION_DRAFT_EDIT,
-    "propose_file_change": KEY_ACTION_FILE_PROPOSAL,
-    "file_draft": KEY_ACTION_DRAFT_FILED,
-    "execute": KEY_ACTION_CODE_RUN,
-    "create_task": KEY_ACTION_TASK_CREATED,
-    "marks": KEY_ACTION_ANNOTATIONS_READ,
-    "mark": KEY_ACTION_ANNOTATIONS_PROPOSE,
-    "update": KEY_ACTION_ANNOTATIONS_UPDATE,
-    "delete": KEY_ACTION_ANNOTATIONS_DELETE,
-    "reply": KEY_ACTION_ANNOTATIONS_REPLY,
-    "look": KEY_ACTION_LOOK,
-}
+_UNBOUND_ACTION_KEYS = {"emit_card": KEY_ACTION_CARD}
+
+
+@cache
+def _search_prefixes() -> tuple[tuple[str, str], ...]:
+    declared = tuple(
+        (declaration.name, declaration.corpus) for declaration in declared_tools() if declaration.corpus is not None
+    )
+    return (*declared, *_UNBOUND_SEARCH_CORPORA)
+
+
+_AGENT_FILE_READ_KEYS = {"results": KEY_ACTION_RESULTS_READ, "history": KEY_ACTION_HISTORY_READ}
 
 
 def _flag(args: Any, name: str) -> bool:
@@ -81,11 +54,21 @@ def _flag(args: Any, name: str) -> bool:
 
 
 def action_status_key(base: str, args: Any, name: str = "") -> str | None:
-    if is_workspace_call(name):
-        return KEY_ACTION_WORKSPACE_CALL
     if base == "mark" and _flag(args, "open"):
         return KEY_ACTION_ANNOTATIONS_SET
-    return _ACTION_KEYS.get(base)
+    if base in FILESYSTEM_READ_TOOLS:
+        from agent.common.estate_paths import call_mount
+
+        key = _AGENT_FILE_READ_KEYS.get(str(call_mount(base, args)))
+        if key is not None:
+            return key
+    member = declared_member(name)
+    if member is not None:
+        return member.status
+    tool = declared_tool(base)
+    if tool is not None:
+        return tool.status
+    return _UNBOUND_ACTION_KEYS.get(base)
 
 
 _QUERY_KEYS = ("query", "search_query", "question", "q", "text", "name_contains", "pattern")
@@ -131,7 +114,10 @@ def tool_basename(tool_name: str) -> str:
 
 
 def _search_corpus(base: str) -> str | None:
-    for prefix, corpus in _SEARCH_CORPORA:
+    tool = declared_tool(base)
+    if tool is not None:
+        return tool.corpus
+    for prefix, corpus in _search_prefixes():
         if base.startswith(prefix):
             return corpus
     return None
@@ -143,10 +129,11 @@ FILESYSTEM_READ_TOOLS = frozenset({"ls", "glob", "grep", READ_FILE_TOOL})
 def call_corpus(base: str, args: Any) -> str | None:
     if base not in FILESYSTEM_READ_TOOLS:
         return _search_corpus(base)
+    from agent.common.estate_paths import AGENT_FILE_MOUNTS
     from agent.common.estate_paths import call_mount
 
     mount = call_mount(base, args)
-    if mount in (None, "drafts", "skills"):
+    if mount is None or mount in AGENT_FILE_MOUNTS:
         return None
     return "knowledge" if mount == "law" else "documents"
 
@@ -262,9 +249,9 @@ def fetch_signature(call: Any) -> str | None:
 
 def _filesystem_signature(base: str, args: dict[str, Any]) -> str | None:
     from agent.common.estate_paths import nfc
-    from agent.common.estate_paths import reaches_drafts_only
+    from agent.common.estate_paths import reaches_agent_files_only
 
-    if reaches_drafts_only(base, args):
+    if reaches_agent_files_only(base, args):
         return None
     if base == READ_FILE_TOOL and not _argument_text(args, "file_path"):
         return None

@@ -4,6 +4,8 @@ from typing import Any
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.model_overrides import AgentGroup
+from agent.common.model_overrides import follow_group
 from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search.ranked_search import RankedSearch
 from nat.plugin_api import Context
@@ -181,8 +183,24 @@ class KnowledgeSearch:
         self.drop_noise = noise_filter_enabled(config.drop_ocr_noise)
 
     @property
+    def rerank_llm(self) -> Any:
+        return follow_group(self._rerank_llm, AgentGroup.SMALL)
+
+    @rerank_llm.setter
+    def rerank_llm(self, llm: Any) -> None:
+        self._rerank_llm = llm
+
+    @property
+    def requery_llm(self) -> Any:
+        return follow_group(self._requery_llm, AgentGroup.SMALL)
+
+    @requery_llm.setter
+    def requery_llm(self, llm: Any) -> None:
+        self._requery_llm = llm
+
+    @property
     def reranks(self) -> bool:
-        return self.rerank_llm is not None or self.cross_encoder is not None
+        return self._rerank_llm is not None or self.cross_encoder is not None
 
     async def search(self, query: str, *, path: str | None = None, **arguments: Any) -> str:
         if path is not None and str(path).strip():

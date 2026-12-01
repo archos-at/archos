@@ -121,7 +121,7 @@ def _vision_settings(organization_id: str | None) -> ResolvedCredential:
         from agent.common.model_overrides import AgentGroup
         from agent.common.model_overrides import resolve_org_model_overrides
 
-        override = resolve_org_model_overrides(organization_id).get(AgentGroup.INGEST_VLM.value)
+        override = resolve_org_model_overrides(organization_id).get(AgentGroup.VISION.value)
     except Exception:  # noqa: BLE001 - model selection must never take the comparison down
         logger.warning("Vision model override could not be read for a Fassung comparison", exc_info=True)
         override = None

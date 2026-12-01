@@ -74,7 +74,7 @@ describe('the chain text', () => {
         BINDING_HEADER,
         '- Bauordnung für Wien, edition Fassung 2024: law of AT-9, in force, this edition since 2024-01-01',
         '- Wiener Bautechnikverordnung, the consolidated text in force at its source: ordinance of AT-9, in force',
-        '- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by Wiener Bautechnikverordnung (§ 1 WBTV 2023) since 2024-02-23',
+        '- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by Wiener Bautechnikverordnung (§ 1 WBTV 2023) since 2024-02-23; route address „Wiener Bautechnikverordnung, § 1 WBTV 2023“',
         '  - pkt_3.1 does not apply here; Wiener Bautechnikverordnung par_4 applies instead',
         'Interpretation:',
         '- Kommentar zur Bauordnung für Wien, edition 2019: interpretation only, on edition Fassung 2018; never the source of a requirement',
@@ -160,10 +160,10 @@ describe('the chain text', () => {
     const at = (inputs: BuildingInputs['inputs']) =>
       renderChainText(scoped, resolveChain(scoped, 'AT-9', '2026-11-10', { buildings: [{ buildingId: 'bldg1', inputs }] }), 'AT-9')
     expect(at({})).toContain(
-      "(§ 1 WBTV 2023) since 2024-02-23; applies only if the building's escape_level_m put it in scope, not yet known: ask for it, and do not say it binds or does not bind before then",
+      "(§ 1 WBTV 2023) since 2024-02-23; applies only if the building's escape_level_m put it in scope, which the project does not state yet; route address „Wiener Bautechnikverordnung, § 1 WBTV 2023“",
     )
     expect(at({ escape_level_m: 30 })).toContain("(§ 1 WBTV 2023) since 2024-02-23; applies to this project by its building's escape_level_m")
     expect(at({ escape_level_m: 9 })).not.toContain('Ausgabe Mai 2023')
-    expect(text('AT-9')).toContain('(§ 1 WBTV 2023) since 2024-02-23\n')
+    expect(text('AT-9')).toContain('(§ 1 WBTV 2023) since 2024-02-23; route address')
   })
 })

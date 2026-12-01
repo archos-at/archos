@@ -98,6 +98,7 @@ backend:
   - 'apps/workspace/bff/jobs/types.ts'
   - 'apps/workspace/bff/mail-thread/render-copy.ts'
   - 'apps/workspace/bff/model-config/agent-groups.ts'
+  - 'apps/workspace/bff/navigation/app-routes.ts'
   - 'apps/workspace/bff/platform/vector-reconcile.ts'
   - 'apps/workspace/bff/project-profile/legacy-names.json'
   - 'apps/workspace/bff/projects/project-status.ts'
@@ -117,6 +118,7 @@ backend:
   - 'apps/workspace/scripts/legacy-env-names.cjs'
   - 'apps/workspace/shared/brand/identity.json'
   - 'apps/workspace/shared/cards/generated.ts'
+  - 'apps/workspace/shared/components/MarkdownRenderer/status-marks.ts'
   - 'apps/workspace/tests/fixtures/backend-tools.schema.json'
   - 'apps/workspace/tests/fixtures/base-knowledge.schema.json'
   - 'apps/workspace/tests/fixtures/conversation-decision.schema.json'
@@ -139,7 +141,6 @@ backend:
   - 'apps/workspace/tests/fixtures/surface-parity.json'
   - 'apps/workspace/tests/fixtures/turn-outcome.schema.json'
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
-  - 'apps/workspace/tests/fixtures/workspace/rendered.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_requests.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_responses.json'
   - 'apps/workspace/tests/test-utils/generated-file.ts'
@@ -226,6 +227,7 @@ workspace:
   - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
+  - '.github/actions/setup-workspace/**'
   # `scripts/rls-test-db.sh` IS the tenant-isolation gate. Without
   # this line a change to it leaves `workspace` false, the gate job
   # is skipped, and `ci-ok` counts skipped as passed — so a broken
@@ -376,7 +378,6 @@ runner_e2e:
   - 'apps/code-runner/**'
   - 'packages/agent/src/agent/tools/execute/**'
   - 'packages/agent/src/agent/tools/documents/**'
-  - 'packages/agent/src/agent/skills/builtin/office/**'
   - 'packages/agent/src/agent/common/bff_http.py'
   - 'packages/agent/src/agent/project_context.py'
   - 'packages/agent/tests/tools/execute/**'
@@ -460,3 +461,4 @@ hatchet:
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
+  - '.github/actions/setup-workspace/**'

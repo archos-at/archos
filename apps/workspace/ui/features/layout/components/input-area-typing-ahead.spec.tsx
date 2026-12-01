@@ -115,8 +115,7 @@ const mockLayoutState = () => ({
   toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
-  dataSourcesLoading: false,
-  dataSourcesError: null as string | null,
+  sourceCatalog: { phase: 'ready' as const },
 })
 
 type MockLayoutState = ReturnType<typeof mockLayoutState>

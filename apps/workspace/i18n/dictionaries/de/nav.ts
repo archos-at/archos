@@ -53,7 +53,7 @@ export const nav: typeof en.nav = {
   },
   sectionSubtitles: {
     automation:
-      'Was {productName} erledigt hat, während Sie weg waren, was als Nächstes ansteht — und die Skills, mit denen es arbeitet.',
+      'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
     intake: 'Geführtes Briefing für dieses Projekt.',

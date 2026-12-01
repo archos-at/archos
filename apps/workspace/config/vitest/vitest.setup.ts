@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { beforeAll, afterEach, afterAll, vi } from 'vitest'
 import { resetDatabase } from '../../tests/mocks/database'
 import { refuseNetwork } from './network-guard'
+import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 
 // specs). A `@vitest-environment node` spec renders nothing for a DOM matcher
 // DOM setup costs ~0.17 s per file (measured 2026-10-22 on empty specs).
@@ -172,6 +173,9 @@ class MutationObserver {
   observe() {}
   unobserve() {}
   disconnect() {}
+  takeRecords() {
+    return []
+  }
 }
 
 Object.defineProperty(global, 'localStorage', { value: localStorageMock, configurable: true })
@@ -202,8 +206,7 @@ if (typeof globalThis.localStorage?.removeItem !== 'function') {
 }
 // @ts-expect-error - Partial mock
 global.IntersectionObserver = IntersectionObserver
-// @ts-expect-error - Partial mock
-global.MutationObserver = MutationObserver
+global.MutationObserver = MutationObserver as unknown as typeof globalThis.MutationObserver
 
 const originalDateToLocaleString = Date.prototype.toLocaleString
 const originalDateToLocaleDateString = Date.prototype.toLocaleDateString
@@ -263,6 +266,7 @@ beforeAll(() => {
 afterEach(() => {
   server?.resetHandlers()
   resetDatabase()
+  resetHoverPopovers()
 })
 
 afterAll(() => {
