@@ -42,7 +42,7 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
     startNewSessionDraft()
     if (pathname) router.replace(pathname, { scroll: false })
   }, [pathname, router, startNewSessionDraft])
-  useNewChatParam(newParam, isAuthenticated, startNewChat)
+  useNewChatParam(newParam, isAuthenticated && Boolean(userId), startNewChat)
 
   const sessionParam = searchParams?.get('session') ?? null
   useEffect(() => {
