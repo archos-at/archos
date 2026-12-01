@@ -876,10 +876,10 @@ environment:
      Job `grid-app-folder-grants`, which waited on the frontend rollout, the
      migrations and the catalog Job. Both Kubernetes stacks ran it on every
      deploy from 2026-10 until 2026-12, when it was removed: every run after the
-     first was a no-op (`docs/audit/deploy-resources-2026-12.md`). Compose still
-     runs both scripts in `workos-authz`, once the frontend is healthy. A new
-     Kubernetes environment that starts with old role lists runs the script by
-     hand, below.
+     first was a no-op (`docs/audit/deploy-resources-2026-12.md`). Migration
+     `0273` then dropped `project_folder_grants`, and the script went with it.
+     An environment that still holds role lists from before `0128` runs the
+     script by hand from a checkout before 2026-12, below, before it upgrades.
 
 For every folder with its own list, every active member of the organization who
 holds a role the list names gets the folder role for the best level those roles
@@ -891,7 +891,7 @@ not yet registered in WorkOS and never removes a folder role, and saving a list
 in the new dialog deletes that folder's old grant rows, so a list someone
 changed is never carried over again and every later deploy's run is a no-op.
 
-By hand, for an environment no stack deploys against, from `apps/workspace`:
+By hand, from `apps/workspace` of a checkout before 2026-12:
 
 ```bash
 WORKOS_API_KEY=sk_… APP_MIGRATION_DATABASE_URL=postgres://… \
@@ -916,9 +916,8 @@ someone given the role afterwards is added to the folder by hand. The other
 way round too: someone who loses the role later keeps the folder role until
 someone takes them off the list.
 
-`project_folder_grants` stays until the carry-over has run in every
-environment; the migration that drops it also deletes the second half of
-`workos-authz`.
+`project_folder_grants` was dropped by migration `0273` (2026-12), together
+with the script and the second half of Compose's `workos-authz`.
 
 ## How the app consumes this
 

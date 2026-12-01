@@ -250,12 +250,12 @@ One-shot WorkOS authorization rollout from the frontend image, the compose
 equivalent of the Kubernetes Job `grid-app-authz-catalog`
 (`deploy/pulumi/src/app/workos-authz-jobs.ts`). It
 runs `provision:authz --apply`, which creates the catalog's missing permissions
-and roles, then `migrate:folder-grants --apply`, which carries folder role
-grants over to WorkOS folder roles (ADR-0097) and is a no-op once done; the
-Kubernetes stacks ran it on every deploy until 2026-12, when it had long found
-nothing (`docs/audit/deploy-resources-2026-12.md`). Both are
-bundled to plain ESM in `dist-scripts/` by the image build, because the runtime
-image has neither bun nor tsx.
+and roles. It is bundled to plain ESM in `dist-scripts/` by the image build,
+because the runtime image has neither bun nor tsx. Until 2026-12 it also ran
+`migrate:folder-grants --apply`, the ADR-0097 carry-over; migration `0273` drops
+the table it read. An install still on data from before migration `0128` runs
+the carry-over from a checkout before 2026-12 first
+([the rollout](workos-provisioning.md#rolling-out-folder-roles-adr-0097)).
 
 It waits on `frontend` being healthy, and nothing waits on it: the carry-over
 must not run while the old dialog can still narrow a list

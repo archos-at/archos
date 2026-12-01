@@ -41,7 +41,6 @@ All schemas are in `apps/workspace/bff/db/schema/` and barrel-exported from `ind
 | `documents.ts` | `documents` |
 | `project-folders.ts` | `project_folders` |
 | `folder-cards.ts` | `folder_cards` (the tier-1 abstract and key facts of a folder, migration 0180, ADR-0127) |
-| `project-folder-grants.ts` | `project_folder_grants` (deprecated by ADR-0097, read only by the conversion script) |
 | `user-preferences.ts` | `user_preferences` |
 | `answer-feedback.ts` | `answer_feedback` |
 | `platform-lessons.ts` | `platform_lessons`, `platform_lesson_reports`, `platform_lesson_events` |
@@ -831,18 +830,18 @@ export const projectFolders = pgTable('project_folders', {
 
 **Why a row has to state its tenant (ADR-0078).** Before the Archiv had folders, "same project" implied "same organization". An Archiv folder has no project, so the tenant is a column and `documents` references the folder through it: see `documents_folder_id_organization_id_scope_fkey`.
 
-### project_folder_grants (migration 0111, ADR-0088; deprecated by ADR-0097)
+### project_folder_grants (migration 0111, ADR-0088; dropped by `0273`)
 
-One role's access to a folder with its own list, as ADR-0088 had it. **Nothing
-in the app reads or writes it since migration `0128`.** Its one reader is the
-conversion script `apps/workspace/scripts/migrate-folder-grants-to-workos.ts`
-(`migrate:folder-grants`, run by Compose's `workos-authz` and, until 2026-12, by the deploy Job `grid-app-folder-grants`), which
-turns each role entry into folder roles of the people who hold that role
-([the rollout](../deployment/workos-provisioning.md#rolling-out-folder-roles-adr-0097)).
-`0128` itself carried the `*` entries over: one that read became
+One role's access to a folder with its own list, as ADR-0088 had it. Nothing
+in the app read or wrote it after migration `0128`; the conversion script
+`migrate-folder-grants-to-workos.ts` turned each role entry into folder roles of
+the people who held that role
+([the rollout](../deployment/workos-provisioning.md#rolling-out-folder-roles-adr-0097)),
+and `0128` itself carried the `*` entries over: one that read became
 `project_folders.everyone_reads`, one that wrote turned the folder back to
-`inherit`. A later migration drops the table once the script has run in every
-environment.
+`inherit`. **Migration `0273` drops the table** (2026-12), with the script, once
+every deploy's run had long found nothing (`docs/audit/deploy-resources-2026-12.md`).
+Its down recreates the table empty. The columns below are as they stood.
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
