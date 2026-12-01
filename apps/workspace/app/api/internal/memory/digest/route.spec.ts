@@ -230,7 +230,7 @@ describe('what a person decided about the drafts this conversation filed', () =>
     expect(buildReviewDecisionsBlock).not.toHaveBeenCalled()
   })
 
-  it('hands the turn the notes recalled beyond the standing ones on their own, picked by id (ADR-0203)', async () => {
+  it('hands the turn the notes recalled beyond the standing ones on their own, picked by id (ADR-0204)', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
     vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1\n- x', 'RECALLED_MEMORY v1\n- y'))

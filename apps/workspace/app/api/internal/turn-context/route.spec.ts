@@ -198,7 +198,7 @@ describe('POST /api/internal/turn-context', () => {
     expect(baseKnowledgeForTurn).not.toHaveBeenCalled()
   })
 
-  it('reads the law and the office standards on the day the conversation began, so a day passing changes nothing (ADR-0203)', async () => {
+  it('reads the law and the office standards on the day the conversation began, so a day passing changes nothing (ADR-0204)', async () => {
     vi.mocked(officeStandardsEnabled).mockResolvedValue(true)
     vi.mocked(findConversationStartedAt).mockResolvedValueOnce(new Date('2026-11-03T23:30:00Z'))
     await call()
