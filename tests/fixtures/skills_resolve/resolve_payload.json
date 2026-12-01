@@ -21,16 +21,23 @@
     ]
   },
   {
-    "id": null,
+    "id": "ps-always",
     "name": "data-table-analysis",
     "description": "Analysiert Tabellen deterministisch.",
     "body": "# Data Table Analysis\n\nRechne deterministisch.",
     "metadata": {},
     "origin": "platform",
     "scope": "platform",
-    "delivery": null,
-    "revision": "",
-    "files": []
+    "delivery": "always",
+    "revision": "rev-always",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 42,
+        "sha256": "sha-ps-always",
+        "is_text": true
+      }
+    ]
   },
   {
     "id": "skill-1",

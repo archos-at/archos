@@ -15,14 +15,6 @@ export const METADATA_AGENTS = 'agents'
 
 export const METADATA_CARDS = 'cards'
 
-export const METADATA_CATALOG = 'catalog'
-
-export const CATALOG_CURATED = 'curated'
-
-export function isCuratedPlatformSkill(metadata: Record<string, string>): boolean {
-  return (readMetadata(metadata, METADATA_CATALOG) ?? '').trim().toLowerCase() === CATALOG_CURATED
-}
-
 export const METADATA_HIDDEN = 'hidden'
 
 const HIDDEN_TRUE: ReadonlySet<string> = new Set(['true', '1', 'yes'])

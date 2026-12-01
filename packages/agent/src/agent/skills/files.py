@@ -1,15 +1,12 @@
 from __future__ import annotations
 
 import base64
-import functools
 import logging
-from pathlib import Path
 from typing import Any
 
 from agent.common import bff_http
 from agent.common import cache as shared_cache
 
-from .builtin import BUILTIN_SKILLS_DIR
 from .models import SKILL_MD
 from .models import Skill
 from .models import SkillFile
@@ -22,46 +19,15 @@ FILES_TTL_SECONDS = 24 * 60 * 60
 
 _REQUEST_TIMEOUT_SECONDS = 10.0
 
-_PLATFORM = "platform"
-
 
 class SkillFilesUnavailable(Exception): ...
 
 
-def builtin_folder(skill: Skill) -> Path | None:
-    if skill.origin != _PLATFORM or not skill.collection:
-        return None
-    folder = BUILTIN_SKILLS_DIR / skill.collection / skill.name
-    return folder if (folder / SKILL_MD).is_file() else None
-
-
 def platform_authored(skill: Skill) -> bool:
-    return builtin_folder(skill) is not None or bool(skill.files and skill.id and skill.revision)
-
-
-def _is_text(data: bytes) -> bool:
-    try:
-        data.decode("utf-8")
-    except UnicodeDecodeError:
-        return False
-    return b"\0" not in data
-
-
-@functools.cache
-def _disk_folder(folder: Path) -> dict[str, bytes]:
-    return {
-        path.relative_to(folder).as_posix(): path.read_bytes()
-        for path in sorted(folder.rglob("*"))
-        if path.is_file() and not path.name.startswith(".")
-    }
+    return bool(skill.files and skill.id and skill.revision)
 
 
 def manifest(skill: Skill, document: str) -> tuple[SkillFile, ...]:
-    folder = builtin_folder(skill)
-    if folder is not None:
-        return tuple(
-            SkillFile(path=path, size=len(data), is_text=_is_text(data)) for path, data in _disk_folder(folder).items()
-        )
     if skill.files:
         return skill.files
     return (SkillFile(path=SKILL_MD, size=len(document.encode("utf-8"))),)
@@ -115,13 +81,9 @@ class SkillFolders:
     def folder(self, skill: Skill) -> dict[str, bytes]:
         if skill.name in self._loaded:
             return self._loaded[skill.name]
-        disk = builtin_folder(skill)
-        if disk is not None:
-            files = dict(_disk_folder(disk))
-        elif skill.files and skill.id and skill.revision:
-            files = fetch_platform_files(skill.id, skill.revision)
-        else:
+        if not (skill.files and skill.id and skill.revision):
             raise SkillFilesUnavailable("the skill holds no files beside its SKILL.md")
+        files = fetch_platform_files(skill.id, skill.revision)
         self._loaded[skill.name] = files
         return files
 

@@ -945,7 +945,6 @@
  "bff/similar-passages/service.spec.ts": 340,
  "bff/skills/legacy-names.spec.ts": 10,
  "bff/skills/platform-service.spec.ts": 10,
- "bff/skills/platform-skills.spec.ts": 60,
  "bff/skills/resolve-payload-contract.spec.ts": 10,
  "bff/skills/service.spec.ts": 40,
  "bff/skills/types.spec.ts": 30,

@@ -52,7 +52,7 @@ def emit_skill_activated(skill: Skill) -> None:
 
 
 def skill_activated_properties(skill: Skill) -> dict[str, str | bool]:
-    builtin = skill.origin == "platform"
+    builtin = skill.delivery is not None
     scope = "platform" if builtin else _ANALYTICS_SCOPE.get(skill.scope or "")
     properties: dict[str, str | bool] = {"hidden": skill_hidden(skill.metadata), "builtin": builtin}
     if scope:

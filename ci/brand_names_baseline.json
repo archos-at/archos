@@ -265,8 +265,6 @@
   "apps/workspace/bff/revision-notice/job.spec.ts": 2,
   "apps/workspace/bff/revision-notice/notice.spec.ts": 1,
   "apps/workspace/bff/search/document-search.spec.ts": 1,
-  "apps/workspace/bff/skills/platform-skills.spec.ts": 6,
-  "apps/workspace/bff/skills/platform-skills.ts": 30,
   "apps/workspace/bff/skills/resolve-payload-contract.spec.ts": 13,
   "apps/workspace/bff/skills/service.spec.ts": 18,
   "apps/workspace/bff/skills/types.spec.ts": 4,

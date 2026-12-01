@@ -293,13 +293,12 @@ architect changes in their CAD (`missing.remedy`), kept apart from a call that
 could not be made (`failures.py`).
 
 **The vocabulary is also taught to the model.** `VALID_OPERATIONS`, `MEASURES`,
-`KINDS`, `RELATIONS` and their siblings are pinned by the
-`ifc-spatial-reasoning` skill
-(`packages/agent/src/agent/skills/builtin/bim/ifc-spatial-reasoning/SKILL.md`),
-which routes between the two tools by operation name. A skill naming a call that
-cannot be made costs the reader a whole turn.
-`packages/agent/tests/skills/test_ifc_spatial_skill.py` fails an operation or
-enum value the skill names on the wrong side of its routing table.
+`KINDS`, `RELATIONS` and their siblings are taught by the
+`ifc-spatial-reasoning` platform skill, which routes between the two tools by
+operation name. A skill naming a call that cannot be made costs the reader a
+whole turn. The skill lives in the database (ADR-0206) and no test reads it: a
+change to an operation or enum value updates it in Platform → Skills in the same
+release.
 
 **Field and enum descriptions reach outside agents.** The MCP door serves the
 descriptions in `measure_input.py` and `measure_vocab.py` to outside agents with

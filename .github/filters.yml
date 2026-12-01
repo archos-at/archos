@@ -378,7 +378,6 @@ runner_e2e:
   - 'apps/code-runner/**'
   - 'packages/agent/src/agent/tools/execute/**'
   - 'packages/agent/src/agent/tools/documents/**'
-  - 'packages/agent/src/agent/skills/builtin/office/**'
   - 'packages/agent/src/agent/common/bff_http.py'
   - 'packages/agent/src/agent/project_context.py'
   - 'packages/agent/tests/tools/execute/**'

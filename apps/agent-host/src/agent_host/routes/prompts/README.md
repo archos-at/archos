@@ -1,13 +1,10 @@
-# Vendored review rulebooks
+# Vendored review rulebook
 
-This directory holds third-party rulebooks that the agent's own reviewers *read*. It
-is deliberately **not** `../builtin/`: `discover_builtin_skills` globs
-`builtin/*/*/SKILL.md` and hands everything it finds to agents as an invocable
-skill. What lives here is a rulebook for a reviewer, not a capability any agent
-may call, and putting it one directory over would have published it to every
-agent in the platform.
+The rulebook the skill reviewer (`../skill_review.py`) reads as its system prompt.
+It is a prompt, not a skill: skills live in the database (ADR-0206), and nothing
+here is served to an agent.
 
-## `skill-check/SKILL.md`
+## `skill-check.md`
 
 | | |
 |---|---|

@@ -207,7 +207,7 @@ task runner:serve     # build, then node bin/server.mjs on :8080
 `task runner:e2e` is the whole path from the agent's side
 (`packages/agent/tests/tools/execute/test_execute_with_the_runner.py`, marker `code_runner`): it
 starts `node bin/server.mjs` on a free port (`PORT=0`, the port read from its first log line), runs
-three office-skill examples (Word memo, Excel area schedule with `SUM`, vega chart) through
+three office modules from its `fixtures/` (Word memo, Excel area schedule with `SUM`, vega chart) through
 `agent.tools.execute.run.execute` into an in-memory draft store, checks the bytes with `zipfile` and
 openpyxl, rewrites the workbook in a second run (draft version 1 to 2), files all three through
 `file_draft` with only `bff_http.post_json` stubbed, and checks a thrown error and an endless loop.

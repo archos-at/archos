@@ -567,7 +567,7 @@ spatial or free-form; flows and hierarchies stay mermaid. The doctrine holds by
 subject: a sketch claims no dimension, and says so.
 
 - **Taught by a skill.** `excalidraw-sketch`
-  (`packages/agent/src/agent/skills/builtin/drawing/`) holds the format, the layout rules
+  (an `always` platform skill, edited in Platform → Skills) holds the format, the layout rules
   and the recurring shapes, read on demand (ADR-0135); the static prompt only
   points at it.
 - **Checked twice.** `common/sketch_fence.py` runs in the dialect pass and

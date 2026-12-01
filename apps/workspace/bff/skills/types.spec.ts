@@ -6,7 +6,6 @@ import { LEGACY_METADATA_KEYS } from './legacy-names'
 import {
   createCategorySchema,
   createSkillSchema,
-  isCuratedPlatformSkill,
   isHiddenSkill,
   METADATA_AUTO_INVOKE,
   METADATA_CARDS,
@@ -140,13 +139,12 @@ describe('snapshotOf', () => {
 })
 
 describe('a skill with only the new keys reads the same as one with only the old', () => {
-  it('reads catalog, hidden and cards alike', () => {
-    const fresh = { catalog: 'curated', hidden: 'true', cards: 'calculation' }
+  it('reads hidden and cards alike', () => {
+    const fresh = { hidden: 'true', cards: 'calculation' }
     const stored = Object.fromEntries(
       Object.entries(fresh).map(([key, value]) => [LEGACY_METADATA_KEYS[key as keyof typeof LEGACY_METADATA_KEYS], value]),
     )
     for (const metadata of [fresh, stored]) {
-      expect(isCuratedPlatformSkill(metadata)).toBe(true)
       expect(isHiddenSkill(metadata)).toBe(true)
       expect(preferredCardsOf(metadata)).toEqual(['calculation'])
     }

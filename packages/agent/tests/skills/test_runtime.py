@@ -195,11 +195,11 @@ class TestPinned:
         assert runtime.record_applied(["alpha"]) == ()
         assert runtime.activated == ("alpha",)
 
-    def test_the_old_name_of_a_renamed_builtin_pins_the_new_one(self) -> None:
-        renamed = Skill(name="submission-check", description="Was noch fehlt.", body="renamed body")
+    def test_a_retired_platform_name_pins_the_skill_that_replaced_it(self) -> None:
+        renamed = Skill(name="office-pdf", description="PDF.", body="renamed body", delivery="always")
         runtime = _runtime(renamed)
-        assert runtime.pin("einreichcheck")
-        assert runtime.record_applied(["einreichcheck"]) == ("submission-check",)
+        assert runtime.pin("office-pdf-charts")
+        assert runtime.record_applied(["office-pdf-charts"]) == ("office-pdf",)
 
     def test_a_stored_house_skill_pins_and_applies_under_either_name(self) -> None:
         from agent.skills.legacy_names import LEGACY_PLATFORM_SKILL_NAMES
@@ -308,8 +308,8 @@ class TestSkillActivatedAnalytics:
 
         assert [event for event, _ in sent] == ["skill_activated", "skill_activated"]
 
-    def test_a_built_in_skill_is_named(self, sent) -> None:
-        _read(_runtime(S1), "alpha")
+    def test_a_platform_skill_is_named(self, sent) -> None:
+        _read(_runtime(S1.model_copy(update={"delivery": "always"})), "alpha")
 
         assert sent == [("skill_activated", {"hidden": False, "builtin": True, "scope": "platform", "name": "alpha"})]
 
@@ -342,21 +342,18 @@ class TestSkillActivatedAnalytics:
 
 
 class TestWhatARunReceives:
-    def _builtin(self, name: str) -> Skill:
-        from agent.skills.builtin import discover_builtin_skills
-
-        return next(s for s in discover_builtin_skills() if s.name == name)
-
     def test_only_a_platform_skill_read_or_pinned_this_turn_goes_into_a_run(self) -> None:
-        word, excel = self._builtin("office-word"), self._builtin("office-excel")
+        from agent_testing.skill_folders import office_skill_folders
+
+        word, excel, pdf = office_skill_folders()
         office = Skill(name="ours", description="Unser Ablauf.", body="ours body", origin="org", scope="organization")
-        runtime = SkillRuntime((word, excel, office, self._builtin("office-pdf")))
+        runtime = SkillRuntime((word, excel, office, pdf))
         _read(runtime, "office-word")
         _read(runtime, "ours")
         runtime.pin("office-excel")
         folders, failed = runtime.run_folders()
         assert list(folders) == ["office-word", "office-excel"]
-        assert "examples/1-memo.mjs" in folders["office-word"]
+        assert "scripts/memo.js" in folders["office-word"]
         assert "SKILL.md" in folders["office-word"]
         assert failed == {}
 

@@ -14,7 +14,6 @@ from agent.common.source_kinds import Shelf
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DICTIONARIES = REPO_ROOT / "apps" / "workspace" / "i18n" / "dictionaries"
 PROMPTS = sorted((REPO_ROOT / "packages" / "agent" / "src" / "agent" / "agents").glob("*/prompts/*"))
-BUILTIN_SKILLS = sorted((REPO_ROOT / "packages" / "agent" / "src" / "agent" / "skills" / "builtin").rglob("SKILL.md"))
 
 NAME_DE = "Bürobibliothek"
 NAME_EN = "Office library"
@@ -65,10 +64,6 @@ class TestTheOldNamesStayOut:
         assert PROMPTS, "no prompt files found under packages/agent/src/agent/agents/*/prompts"
         pattern = re.compile(rf"{_OFFICE_ARCHIVE_TERM.pattern}|office[- ]archive", re.IGNORECASE)
         assert _hits(PROMPTS, pattern, copy_only=False) == []
-
-    def test_no_builtin_skill_says_office_archive(self):
-        assert BUILTIN_SKILLS
-        assert _hits(BUILTIN_SKILLS, _OFFICE_ARCHIVE_TERM, copy_only=False) == []
 
     def test_no_knowledge_tool_tells_the_model_the_old_name(self):
         offenders: list[str] = []

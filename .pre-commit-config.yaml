@@ -29,13 +29,6 @@ repos:
 
   - repo: local
     hooks:
-      - id: sync-platform-skills
-        name: platform-skills.ts is generated from the builtin SKILL.md files
-        entry: node apps/workspace/scripts/sync-platform-skills.mjs
-        language: system
-        pass_filenames: false
-        files: ^(packages/agent/src/agent/skills/builtin/.*/SKILL\.md|apps/workspace/bff/skills/platform-skills\.ts|apps/workspace/scripts/sync-platform-skills\.mjs)$
-
       - id: country-tokens
         name: the skill validator's country tokens are generated from ci/country_tokens.json
         entry: node apps/workspace/scripts/generate-country-tokens.mjs
@@ -251,7 +244,7 @@ repos:
     hooks:
       - id: markdown-link-check
         args: ["-q", "--config", "ci/markdown-link-check-config.json"]
-        exclude: ^packages/agent/src/agent/skills/review/skill-check/SKILL\.md$
+        exclude: ^apps/agent-host/src/agent_host/routes/prompts/skill-check\.md$
 
 default_language_version:
   python: python3

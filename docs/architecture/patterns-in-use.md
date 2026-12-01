@@ -54,15 +54,15 @@ it, so the guard cannot drift from what it guards.
 
 Several committed files are generated. The failure mode is always the same: a
 stale generated module type-checks perfectly, so nothing local objects and only
-CI knows. `platform-skills.ts` broke the build from behind three times before
-its guard existed.
+CI knows. A generated mirror of the skill files broke the build from behind
+three times before its guard existed; the skills now live in the database
+(ADR-0206) and the mirror is gone.
 
 The guard is the generator itself in `--check` mode: run it, diff the output,
 fail on a difference.
 
 | Artifact | Generated from | Guarded |
 |---|---|---|
-| `apps/workspace/bff/skills/platform-skills.ts` | `packages/agent/src/agent/skills/builtin/*/SKILL.md` | yes, the `sync-platform-skills` pre-commit hook |
 | `contracts/cards/schemas.json` | the card models (`packages/agent/src/agent/cards/models.py` and its card modules), via `scripts/generate_card_schema.py` | yes, the `card-schemas` pre-commit hook |
 | `apps/workspace/shared/cards/generated.ts` | `contracts/cards/schemas.json`, via `apps/workspace/scripts/generate-card-schemas.mjs` | yes, the same hook |
 | `docs/architecture/lifecycles.generated.md` | the declarations in `apps/workspace/bff/lifecycles/registry.ts` | yes, `apps/workspace/bff/lifecycles/registry.spec.ts` (rewrite with `task generate`) |
