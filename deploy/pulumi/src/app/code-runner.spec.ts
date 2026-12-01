@@ -195,7 +195,7 @@ describe("code-runner", () => {
     expect(pol.egress).toEqual([]);
     expect(pol.ingress).toEqual([
       {
-        from: ["aiq-agent", "chat", "agent-worker"].map((name) => ({
+        from: ["chat", "agent-worker"].map((name) => ({
           podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
         })),
         ports: [{ protocol: "TCP", port: 8080 }],

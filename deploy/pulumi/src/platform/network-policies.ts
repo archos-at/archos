@@ -6,7 +6,7 @@ import { CLAMAV } from "../clamav-constants";
 import { BACKFILL_POD, EDGE_RATE_LIMIT, GOTENBERG, LANGFUSE, PORT, QDRANT } from "../constants";
 import { KEDA_NAMESPACE, KEDA_OPERATOR_LABEL } from "./keda";
 import { MCP_GATEWAY, MCP_GATEWAY_PORT } from "./mcp-gateway-config";
-import { API_TIERS, CHAT_TIER, CHAT_TIERS } from "../app/tier-names";
+import { API_TIER, CHAT_TIER } from "../app/tier-names";
 import { PUBLIC_SOURCE_FETCHER } from "../app/public-source-fetcher";
 import { BROWSER_RENDERER } from "../app/browser-renderer";
 import { CODE_RUNNER } from "../app/code-runner";
@@ -25,11 +25,11 @@ export const CNPG_INSTANCE_LABEL = "cnpg.io/cluster";
 
 export const CNPG_POOLER_LABEL = "cnpg.io/poolerName";
 
-export const LANGFUSE_BACKEND_CALLERS = [...CHAT_TIERS, ...API_TIERS, "agent-worker"] as const;
+export const LANGFUSE_BACKEND_CALLERS = [CHAT_TIER, API_TIER, "agent-worker"] as const;
 
 export const QDRANT_CALLERS = [
-  ...CHAT_TIERS,
-  ...API_TIERS,
+  CHAT_TIER,
+  API_TIER,
   "agent-worker",
   "ingest-worker",
   "ingest-worker-heavy",

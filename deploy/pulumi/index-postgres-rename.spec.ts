@@ -45,7 +45,7 @@ describe("the rename of the legacy databases and role", () => {
 
   it("runs before the init Job, and so before every tier that connects", () => {
     expect(graph.waitsOn(JOB, "pg-init-tables", JOB, "pg-rename-legacy-names")).toBe(true);
-    expect(graph.waitsOn(STATEFULSET, "aiq-agent", JOB, "pg-rename-legacy-names")).toBe(true);
+    expect(graph.waitsOn(STATEFULSET, "chat", JOB, "pg-rename-legacy-names")).toBe(true);
     expect(graph.waitsOn(DEPLOYMENT, "api", JOB, "pg-rename-legacy-names")).toBe(true);
     expect(graph.waitsOn(JOB, "pg-rename-legacy-names", CLUSTER, "grid-pg")).toBe(true);
   });

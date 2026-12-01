@@ -1961,9 +1961,9 @@ backoff (`common/credit_retry.py`) runs on whichever key the call carries.
 
 ### 6.4 Multi-replica chat tier — IMPLEMENTED
 
-The backend's HTTP routes are the `aiq-api` Deployment's (ADR-0082): it scales
+The backend's HTTP routes are the `api` Deployment's (ADR-0082): it scales
 on CPU between `apiMinReplicas` and `apiMaxReplicas`, holds no volume, and rolls
-without waiting on a chat turn. What follows is the `aiq-agent` chat tier.
+without waiting on a chat turn. What follows is the `chat` tier.
 
 The api tier's work mostly waits on model calls and SSE streams, so CPU can stay
 low while it is saturated. `grid.http.requests_in_flight{role="api",kind="request"}`

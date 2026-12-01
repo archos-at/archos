@@ -7,7 +7,7 @@ import { commonLabels } from "../platform/namespaces";
 import { hardenedContainerSecurityContext } from "../platform/security";
 import { JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, UID } from "../constants";
 import { AppSecrets, AppWiring } from "./config";
-import { authzCatalogEnv, folderGrantsCarryOverEnv } from "./job-env";
+import { authzCatalogEnv } from "./job-env";
 import { logicalName } from "../names";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
@@ -68,24 +68,6 @@ export function reconcileAuthzCatalog(
     "authz-catalog",
     "provision-workos-authz.mjs",
     authzCatalogEnv(cfg),
-    w,
-    cfg,
-    secrets,
-    dependsOn,
-  );
-}
-
-export function carryOverFolderGrants(
-  w: AppWiring,
-  cfg: DeployConfig,
-  secrets: AppSecrets,
-  dependsOn: pulumi.Resource[],
-): k8s.batch.v1.Job {
-  return workosJob(
-    logicalName("grid-app-folder-grants"),
-    "folder-grants",
-    "migrate-folder-grants-to-workos.mjs",
-    folderGrantsCarryOverEnv(),
     w,
     cfg,
     secrets,

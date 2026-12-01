@@ -48,6 +48,7 @@ The one live backlog is the
 | [`upload-governance-traceability-2026-10-06.md`](upload-governance-traceability-2026-10-06.md) | Every sentence of the upload-governance request and every checkbox of tickets 4, 5, 6 traced to code and tests, the leak matrix, the gap list | 2026-10-06 |
 | [`project-lifecycle-2026-10.md`](project-lifecycle-2026-10.md) | The project lifecycle and the experience of closing: thirteen findings, the state machine of ADR-0098, what was deferred | 2026-10-10 |
 | [`blast-radius-2026-10.md`](blast-radius-2026-10.md) | What a one-file change costs CI: selection sizes, fan-in hubs, import and setup cost, CI wall time; the quick wins taken, the ratchets added, and the structural fixes ranked | 2026-10-27 |
+| [`deploy-resources-2026-12.md`](deploy-resources-2026-12.md) | Every resource the dev deploy touches: what it does, whether it still earns its place, what it costs the deploy; the legacy tiers and the folder-grants Job removed, and the cluster slowdown of 2026-11-29 traced as far as the history goes | 2026-12-01 |
 | [`ux-system-audit.md`](ux-system-audit.md) | UX system audit, rounds 0–8 | from 2026-07-10 |
 | [`overnight-run-log.md`](overnight-run-log.md) | Overnight run cycles, one entry per cycle | from 2026-07-05 |
 | [`overnight-run-backlog.md`](overnight-run-backlog.md) | The overnight loop's tier queue (`T*`, `PF-*`, `DEL-*` ids), the repo root's `backlog.md` until 2026-10 | 2026-07-05 to 2026-10-08 |

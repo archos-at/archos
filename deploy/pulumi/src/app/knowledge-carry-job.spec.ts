@@ -6,6 +6,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig } from "../test-support/stack-config";
 import { LEGACY_PROJECT } from "../names";
+import { DependencyGraph } from "../test-support/dependency-graph";
 
 const repoRoot = join(__dirname, "..", "..", "..", "..");
 
@@ -31,6 +32,7 @@ function resolve<T>(value: pulumi.Input<T>): Promise<T> {
 describe("the knowledge carry Job", () => {
   let job: (typeof RESOURCES)[number];
   let digest = "";
+  let graph: DependencyGraph;
 
   beforeAll(async () => {
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), [`${LEGACY_PROJECT}:knowledgeCarry`]: "true", [`${LEGACY_PROJECT}:imageTag`]: "sha-" + "a".repeat(40) });
@@ -38,6 +40,7 @@ describe("the knowledge carry Job", () => {
     const { buildSecrets } = await import("./config");
     const { runKnowledgeCarry, knowledgeReleasesDigest } = await import("./knowledge-carry-job");
     const cfg = loadConfig();
+    graph = new DependencyGraph();
     const wiring = {
       cfg,
       namespace: "grid",
@@ -65,6 +68,10 @@ describe("the knowledge carry Job", () => {
       writeFileSync(join(dir, "xa-1.json.gz"), "two");
       expect(knowledgeReleasesDigest(dir)).not.toBe(first);
     });
+  });
+
+  it("keeps its spec while the bundles are unchanged, so a new image tag does not run it again", () => {
+    expect(graph.find("kubernetes:batch/v1:Job", job.name).ignoreChanges).toEqual(["spec"]);
   });
 
   it("is not awaited by the deploy, and runs the bundled carry from the frontend image", async () => {

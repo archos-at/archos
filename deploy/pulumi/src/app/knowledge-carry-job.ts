@@ -89,6 +89,6 @@ export function runKnowledgeCarry(
         },
       },
     },
-    { provider: w.provider, dependsOn: [secrets.secret, ...dependsOn] },
+    { provider: w.provider, dependsOn: [secrets.secret, ...dependsOn], ignoreChanges: ["spec"] },
   );
 }

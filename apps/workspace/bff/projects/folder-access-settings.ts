@@ -14,7 +14,6 @@ import { resolveSubjectMembership } from '@/lib/authz/project-membership'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
-import { projectFolderGrants } from '@/lib/db/schema/project-folder-grants'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { placeProjectDocuments, type PlacementResult } from './collection-placement'
@@ -157,7 +156,6 @@ export async function setFolderAccess(
         )
         .returning({ id: projectFolders.id })
       if (rows.length === 0) return rows
-      await tx.delete(projectFolderGrants).where(eq(projectFolderGrants.folderId, input.folderId))
       if (access.mode === 'inherit' && folder.accessMode === 'custom') {
         await removeFolderResource(organizationId, input.projectId, input.folderId).catch((error: unknown) => {
           console.warn(`[folder-access] folder ${input.folderId} inherits again; its WorkOS resource stays:`, error)

@@ -305,8 +305,8 @@ describe("Qdrant, three peers on the data group", () => {
 
   it("hands every backend tier the URL and the key, and no Chroma or backend selector", () => {
     const tiers: Array<["StatefulSet" | "Deployment", string]> = [
-      ["StatefulSet", "aiq-agent"],
-      ["Deployment", "aiq-api"],
+      ["StatefulSet", "chat"],
+      ["Deployment", "api"],
       ["Deployment", "agent-worker"],
       ["Deployment", "ingest-worker"],
     ];
@@ -326,7 +326,7 @@ describe("Qdrant, three peers on the data group", () => {
   });
 
   it("rolls the backend tiers out after Qdrant is up", () => {
-    expect(graph.waitsOn(DEPLOYMENT, "aiq-api", SERVICE, "qdrant")).toBe(true);
+    expect(graph.waitsOn(DEPLOYMENT, "api", SERVICE, "qdrant")).toBe(true);
     expect(graph.waitsOn(DEPLOYMENT, "ingest-worker", SERVICE, "qdrant")).toBe(true);
     expect(graph.waitsOn(DEPLOYMENT, "agent-worker", SERVICE, "qdrant")).toBe(true);
   });
@@ -339,8 +339,8 @@ describe("Qdrant, three peers on the data group", () => {
     const callers = app.from.map((f) => f.podSelector.matchLabels["app.kubernetes.io/name"]);
     expect(callers).toEqual(
       expect.arrayContaining([
-        "aiq-agent",
-        "aiq-api",
+        "chat",
+        "api",
         "agent-worker",
         "ingest-worker",
         "qdrant-snapshot",
