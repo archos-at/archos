@@ -89,6 +89,14 @@
         },
         {
           "section": "improvements",
+          "area": "building-law",
+          "text": {
+            "en": "When {productName} says which edition of an OIB-Richtlinie binds your project and since when, it now looks up the Land's ordinance that makes it binding in one step and cites that ordinance, instead of guessing where to look. Where the platform has not yet checked a binding against its source, the answer still tells you so.",
+            "de": "Wenn {productName} angibt, welche Ausgabe einer OIB-Richtlinie für Ihr Projekt verbindlich ist und seit wann, ermittelt es nun in einem Schritt die Verordnung des Landes, die sie verbindlich macht, und zitiert diese, statt zu raten, wo nachzusehen ist. Wenn die Plattform die Verbindlichkeit noch nicht anhand der Quelle geprüft hat, weist die Antwort weiterhin darauf hin."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "answers",
           "text": {
             "en": "Chat answers are written more plainly, with the result first, then what it rests on, then what is still open. Answers about the building model, calculations, drafts and proposed changes now follow the same rules for evidence as answers about building law.",
