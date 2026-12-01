@@ -13,6 +13,8 @@ SELECT
     e.distinct_id AS distinct_id,
     e.`$session_id` AS session_id,
     e.properties AS properties,
+    -- The clicked element and its ancestors, with their data-attr labels (feature_events reads them).
+    e.elements_chain AS elements_chain,
     coalesce(
         e.properties.app_host,
         e.properties.$host,

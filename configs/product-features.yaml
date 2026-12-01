@@ -30,6 +30,7 @@ features:
     visits: ['/app/projects/[id]/setup', '/app/projects/[id]/intake']
     agent_tools: [intake_needs, record_values, finish_intake]
     gap: project_setup_completed
+    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder]
   - id: projects.settings
     capability: Projects
     label: Steckbrief, Status, ähnliche Projekte
@@ -66,6 +67,7 @@ features:
       - /app/personal/chat
       - '/app/projects/[id]/chat'
       - '/app/projects/[id]/history'
+    clicks: [effort-dial-trigger]
   - id: chat.sources
     capability: Chat and answers
     label: Quellen öffnen und im Viewer zeigen
@@ -91,6 +93,7 @@ features:
     uses:
       - event: report_exported
         where: {kind: [answer]}
+    clicks: [chat-download-docx, chat-copy-with-sources]
   - id: chat.attachments
     capability: Chat and answers
     label: Dateien in den Chat legen
@@ -128,6 +131,7 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
+    clicks: [files-select, project-upload-trigger, folder-upload-confirm]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek
@@ -218,6 +222,7 @@ features:
       - event: mail_thread_original_downloaded
       - event: inbound_mail_received
     visits: ['/app/projects/[id]/files/mail', '/app/projects/[id]/files/mail/[mailId]']
+    clicks: [decision-file, decision-open, filing-next]
   - id: mail.address
     capability: Project mail
     label: Projekt-Adresse
@@ -227,12 +232,14 @@ features:
       - event: inbound_mail_address_forwards_changed
       - event: inbound_mail_address_copied
       - event: inbound_mail_address_contact_saved
+    clicks: [address-copy, address-create, address-save-contact, address-manage, inbound-mail-address-open]
   - id: mail.archive_import
     capability: Project mail
     label: Mail-Archiv importieren
     uses:
       - event: document_uploaded
         where: {source: [mail]}
+    clicks: [mail-import-choose]
 
   - id: model.viewer
     capability: The building model
@@ -267,6 +274,7 @@ features:
       - event: norm_recognized_at_upload
       - event: office_norm_cited
     visits: [/app/base-knowledge]
+    clicks: [norm-dialog-confirm]
   - id: knowledge.law
     capability: Knowledge and law
     label: Gesetze und Normen nachschlagen
@@ -318,6 +326,7 @@ features:
     label: Teilen
     uses:
       - event: resource_shared
+    clicks: [share-open]
   - id: team.mentions_assignments
     capability: Working as a team
     label: Erwähnen und zuweisen
@@ -328,6 +337,7 @@ features:
     capability: Working as a team
     label: Postfach
     visits: [/app/inbox]
+    clicks: [inbox-archive-all]
   - id: team.push
     capability: Working as a team
     label: Benachrichtigungen aufs Handy

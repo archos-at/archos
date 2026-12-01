@@ -57,9 +57,82 @@
   ],
   "cookieless_server_hash_mode": 2,
   "marketing_analytics_config": {
-    "conversion_goals": [],
+    "conversion_goals": [
+      {
+        "conversion_goal_id": "website-demo-form",
+        "conversion_goal_name": "Demo angefragt",
+        "kind": "EventsNode",
+        "name": "form_submitted",
+        "event": "form_submitted",
+        "math": "dau",
+        "properties": [
+          {
+            "key": "form",
+            "type": "event",
+            "operator": "exact",
+            "value": "demo"
+          }
+        ],
+        "schema_map": {
+          "utm_campaign_name": "utm_campaign",
+          "utm_source_name": "utm_source"
+        }
+      },
+      {
+        "conversion_goal_id": "website-contact-form",
+        "conversion_goal_name": "Kontakt aufgenommen",
+        "kind": "EventsNode",
+        "name": "form_submitted",
+        "event": "form_submitted",
+        "math": "dau",
+        "properties": [
+          {
+            "key": "form",
+            "type": "event",
+            "operator": "exact",
+            "value": "contact"
+          }
+        ],
+        "schema_map": {
+          "utm_campaign_name": "utm_campaign",
+          "utm_source_name": "utm_source"
+        }
+      },
+      {
+        "conversion_goal_id": "website-sign-in",
+        "conversion_goal_name": "Zur Anmeldung",
+        "kind": "EventsNode",
+        "name": "$autocapture",
+        "event": "$autocapture",
+        "math": "dau",
+        "properties": [
+          {
+            "key": "$host",
+            "type": "event",
+            "operator": "exact",
+            "value": [
+              "archos.tech",
+              "www.archos.tech"
+            ]
+          },
+          {
+            "key": "href",
+            "type": "element",
+            "operator": "exact",
+            "value": [
+              "/sign-in"
+            ]
+          }
+        ],
+        "schema_map": {
+          "utm_campaign_name": "utm_campaign",
+          "utm_source_name": "utm_source"
+        }
+      }
+    ],
     "attribution_window_days": 90,
-    "attribution_mode": "last_touch"
+    "attribution_mode": "last_touch",
+    "filter_test_accounts": true
   },
   "session_recording_trigger_groups": {
     "version": 2,

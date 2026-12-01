@@ -11,7 +11,7 @@ SELECT
     nullIf(tupleElement(t, 8), '') AS gap
 FROM (SELECT arrayJoin([
         tuple(1, 'projects.overview', 'Projekte', 'Projekte anlegen und öffnen', true, true, true, ''),
-        tuple(2, 'projects.setup', 'Projekte', 'Projekt einrichten', false, true, true, 'project_setup_completed'),
+        tuple(2, 'projects.setup', 'Projekte', 'Projekt einrichten', true, true, true, 'project_setup_completed'),
         tuple(3, 'projects.settings', 'Projekte', 'Steckbrief, Status, ähnliche Projekte', true, true, false, 'project_status_changed'),
         tuple(4, 'projects.members', 'Projekte', 'Projektmitglieder', true, true, false, ''),
         tuple(5, 'projects.usage', 'Projekte', 'Verbrauch und Budget', true, true, false, ''),
@@ -53,7 +53,7 @@ FROM (SELECT arrayJoin([
         tuple(41, 'automation.skills', 'An den Agenten übergeben', 'Skills verwalten', true, true, false, ''),
         tuple(42, 'team.sharing', 'Im Team', 'Teilen', true, false, false, ''),
         tuple(43, 'team.mentions_assignments', 'Im Team', 'Erwähnen und zuweisen', true, false, false, ''),
-        tuple(44, 'team.inbox', 'Im Team', 'Postfach', false, true, false, ''),
+        tuple(44, 'team.inbox', 'Im Team', 'Postfach', true, true, false, ''),
         tuple(45, 'team.push', 'Im Team', 'Benachrichtigungen aufs Handy', true, false, false, ''),
         tuple(46, 'office.admin', 'Büro', 'Büro verwalten', true, true, false, ''),
         tuple(47, 'person.profile', 'Person', 'Profil und Einstellungen', true, true, false, ''),
