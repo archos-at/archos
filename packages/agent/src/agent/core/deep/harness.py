@@ -56,6 +56,8 @@ from agent.turn.answer_stream import MessagesAnswerRelay
 
 from .build import DeepChat
 from .context import ChatTurnContext
+from .middleware.grounding import begin_full_results
+from .middleware.grounding import end_full_results
 from .middleware.guards import DISABLED_SOURCES
 from .middleware.guards import OUT_OF_SCOPE
 from .middleware.guards import turn_disabled_sources
@@ -136,6 +138,9 @@ def assembled_state(
         update["skills_hidden"] = list(skills.hidden_activated) or None
     turn = state.model_copy(update=update)
     turn.messages = messages
+    settled = (values.get(ANSWER_RESULT_KEY) or {}).get("content")
+    if isinstance(settled, str) and messages and isinstance(messages[-1], AIMessage):
+        turn.messages = [*messages[:-1], messages[-1].model_copy(update={"content": settled})]
     return turn
 
 
@@ -250,9 +255,11 @@ def _turn_captures(turn: DeepTurn, conversation_id: str) -> Iterator[None]:
     turn_capture = begin_turn_capture()
     measurement_capture = begin_measurement_capture()
     lane_capture = begin_lane_capture()
+    full_results = begin_full_results()
     try:
         yield
     finally:
+        end_full_results(full_results)
         end_lane_capture(lane_capture)
         end_measurement_capture(measurement_capture)
         end_turn_capture(turn_capture)

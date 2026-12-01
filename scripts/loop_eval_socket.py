@@ -12,9 +12,6 @@ DATA_SOURCES: tuple[str, ...] = ("knowledge_layer", "ris", "web_search")
 CLARIFICATION_ANSWER = "skip"
 
 
-PLAN_DECLINE = "Ohne Recherche antworten"
-
-
 HELLO_TIMEOUT_SECONDS = 10.0
 
 
@@ -55,6 +52,7 @@ def read_event(turn: SocketTurn, event: object) -> object | None:
 
 def interaction_answer(value: object) -> object:
     from agent.common import wire_v2
+    from agent.core.deep.handoff import PLAN_DECLINE
 
     for option in value.options:
         if option.label == PLAN_DECLINE:

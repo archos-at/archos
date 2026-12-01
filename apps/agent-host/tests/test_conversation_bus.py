@@ -7,6 +7,7 @@ import pytest
 from agent_host import conversation_bus
 from agent_host.conversation_bus import CANCEL
 from agent_host.conversation_bus import FRAME
+from agent_host.conversation_bus import HITL_ANSWER
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import ConversationBus
 from agent_host.conversation_bus import Envelope
@@ -79,6 +80,17 @@ async def test_relay_ignores_its_own_published_frames():
     await asyncio.sleep(0.05)
     task.cancel()
     assert got == []
+
+
+@pytest.mark.asyncio
+async def test_hitl_answer_flows_relay_to_owner():
+    owner, relay = _two_replicas()
+    task, inbox = _start_collector(owner.subscribe_input(CONV), 1)
+    await asyncio.sleep(0.05)
+    await relay.publish_input(CONV, HITL_ANSWER, {"message": {"type": "interaction_response"}, "subject": "u1"})
+    await _await_collector(task)
+    assert inbox[0].type == HITL_ANSWER
+    assert inbox[0].payload["subject"] == "u1"
 
 
 @pytest.mark.asyncio

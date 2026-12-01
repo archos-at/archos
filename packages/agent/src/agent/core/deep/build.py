@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -24,6 +25,8 @@ from agent.common import LLMRole
 from agent.common import get_checkpointer
 from agent.common import get_langchain_llm
 from agent.common.fenced_checkpointer import FencedCheckpointer
+from agent.common.openrouter import PLATFORM_FIXED
+from agent.common.openrouter import pin_chat_model
 from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import deep_ask_user_tool
 from agent.core.turn_tools import sorted_by_name
@@ -107,11 +110,14 @@ def compose_deep_chat(
     estate: Any = None,
     research_config: Any = None,
     builder: Any = None,
+    models: Mapping[str, BaseChatModel] | None = None,
 ) -> tuple[CompiledStateGraph, tuple[BaseTool, ...], ChatBackend]:
     plain_profile(model)
     bound = tuple(sorted_by_name(list(tools)))
     backend = ChatBackend(store=store, estate=estate)
-    build = BuildContext(config=research_config, builder=builder, tools=bound, backend=backend)
+    build = BuildContext(
+        config=research_config, builder=builder, tools=bound, backend=backend, models=dict(models or {})
+    )
     slots = slot_middleware(build)
     graph = create_deep_agent(
         model=model,
@@ -146,8 +152,13 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     loaded = _chat_bound(await _load_tools(research_config, builder), research_config, builder)
     deep_research = deep_research_tool((await builder.get_function("deep_research_agent")).ainvoke)
     tools = describe_once([*(t for t in loaded if t.name != ASK_USER), deep_research, deep_ask_user_tool])
+    models: dict[str, BaseChatModel] = {}
+    if research_config.card_repair_llm:
+        repair = await get_langchain_llm(builder, research_config.card_repair_llm)
+        models["card_repair"] = pin_chat_model(repair, PLATFORM_FIXED)
     graph, bound, backend = compose_deep_chat(
         model=provider.get(LLMRole.RESEARCHER),
+        models=models,
         tools=tools,
         store=await get_draft_store(),
         checkpointer=FencedCheckpointer(await get_checkpointer(config.checkpoint_db)),

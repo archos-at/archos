@@ -57,6 +57,7 @@ from agent_host.chat_wire import TurnWire
 from agent_host.chat_wire import _now_ms
 from agent_host.chat_wire import for_open_tabs
 from agent_host.conversation_bus import CANCEL
+from agent_host.conversation_bus import HITL_ANSWER
 from agent_host.conversation_bus import STEER
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import is_multi_replica_bus
@@ -79,7 +80,7 @@ BUSY_REFUSAL = "The conversation is running another turn; ask again once it has 
 _NOT_ASKER_STOP = "Only the person who asked can stop this turn."
 
 
-def _relayable(message: CancelTurn | Steer) -> dict[str, Any]:
+def _relayable(message: InteractionResponse | CancelTurn | Steer) -> dict[str, Any]:
     return message.model_dump(mode="json", exclude={"shown"} if isinstance(message, CancelTurn) else None)
 
 
@@ -286,6 +287,10 @@ class ChatSocket:
             if text != message.answer.text:
                 message = message.model_copy(update={"answer": TextAnswer(text=text)})
         turn = self.registry.running(message.conversation_id, message.turn_id)
+        if turn is None and await self._waiting_elsewhere(message):
+            self.registry.set_socket(message.conversation_id, self.socket)
+            await self._to_owner(HITL_ANSWER, message)
+            return
         if turn is None:
             await self.on_user_message(*reply_turn(message))
             return
@@ -293,6 +298,15 @@ class ChatSocket:
         refusal = turn.answer(message, subject=self.subject, internal=self.internal)
         if refusal is not None:
             await self._reject(message.model_dump(), "interaction_response", refusal)
+
+    async def _waiting_elsewhere(self, message: InteractionResponse) -> bool:
+        if not is_multi_replica_bus():
+            return False
+        try:
+            holder = await self.registry.bus().running_holder(message.conversation_id)
+        except BusUnavailable:
+            return False
+        return holder is not None and holder.turn_id == message.turn_id
 
     async def on_cancel(self, message: CancelTurn) -> None:
         turn = self.registry.running(message.conversation_id, message.turn_id)
@@ -326,7 +340,7 @@ class ChatSocket:
         if not known:
             await self._reject(message.model_dump(), "attach", "turn_not_found")
 
-    async def _to_owner(self, input_type: str, message: CancelTurn | Steer) -> None:
+    async def _to_owner(self, input_type: str, message: InteractionResponse | CancelTurn | Steer) -> None:
         of = message.type
         if not is_multi_replica_bus():
             await self._reject(message.model_dump(), of, "turn_not_found")

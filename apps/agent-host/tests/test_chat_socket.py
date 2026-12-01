@@ -817,6 +817,24 @@ async def test_a_question_goes_out_and_the_asker_s_choice_comes_back(harness):
     assert resolved["value"] == {"interaction_id": "ask_01", "outcome": "answered"}
 
 
+async def test_a_legacy_turn_waiting_on_another_replica_gets_the_answer_relayed(harness):
+    owner, relay, _ = _replicas()
+    answers: list[str] = []
+    asker = harness(_asking(answers), owner).connect()
+    asker_elsewhere = harness(_asking(answers), relay).connect()
+
+    asker.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: "interaction_request" in _types(asker.events()))
+    await asyncio.sleep(0.02)  # the owner's input subscription lands
+    asker_elsewhere.client(
+        type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"}
+    )
+    await until(lambda: asker.events("t1")[-1]["type"] == "RUN_FINISHED")
+
+    assert answers == ["Institute.ifc"]
+    assert "RUN_STARTED" not in _types(asker_elsewhere.events()), "no reply turn starts beside the waiting one"
+
+
 async def test_an_unanswered_question_expires_and_ends_the_turn(harness, monkeypatch):
     monkeypatch.setattr(chat_turn, "HITL_RESPONSE_TIMEOUT_SECONDS", 0.02)
     sock = harness(_asking([])).connect()
