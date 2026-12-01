@@ -214,6 +214,7 @@ Readers of the derived kind: `turn_outcome.py:112`, `langfuse_scores.py:445`, `_
 - BFF `turns/turn-fold.ts` and `conversations/agent-answer-metadata.ts`: persist the open question on the assistant message.
 - UI `use-websocket-chat.ts:583` and the answer controller: render an open question on a finished turn and send the reply as `interaction_response` with the stored turn id.
 - A plain `user_message` that arrives while an interrupt is pending resumes with that text.
+- As built (S10): the turn ends `awaiting_input` at the interrupt; there is no in-turn wait for the deep harness. An open interrupt is the thread's state, and the person's next message resumes it: a button reply (`interaction_response`, run by agent-host as a reply turn carrying `core/deep/resume.Reply`) with that value; a typed `user_message` with `NOT_ANSWERED`, the message then following the closed call (`FollowUpAfterUnansweredMiddleware`), so the model decides. The harness takes its input from `core/deep/resume.turn_input` and its open question from `awaiting_input`. The `HITL_ANSWER` relay is gone.
 
 ## 4. Build slices
 
