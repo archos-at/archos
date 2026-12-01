@@ -16,5 +16,3 @@ export const LIMITS = Object.freeze({
 });
 
 export const WORKSPACE_ROOT = "/workspace";
-
-export const SKILLS_ROOT = "/skills";

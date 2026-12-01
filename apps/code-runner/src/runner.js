@@ -8,7 +8,7 @@ import { browserHost } from "./browser/host.js";
 import { toolsHost } from "./tools/host.js";
 import TYPST_COMPILER from "./typst-compiler.wasm";
 import TYPST_FILES from "./typst-files.bin";
-import { LIMITS, SKILLS_ROOT, WORKSPACE_ROOT } from "./limits.js";
+import { LIMITS, WORKSPACE_ROOT } from "./limits.js";
 import { BadRequest, parseRunRequest } from "./request.js";
 
 const MiB = 1024 * 1024;
@@ -85,7 +85,6 @@ function backend(env, modules, browser, tools) {
   const binaries = binariesFor(modules);
   return new CodemodeBackend({
     loader: withBinaryModules(env.LOADER, binaries),
-    root: "/",
     globalOutbound: null,
     modules: hostModules(modules, browser, tools),
     defaultTimeoutMs: LIMITS.defaultTimeoutMs,
@@ -161,7 +160,7 @@ export class Runner extends DurableObject {
     const started = Date.now();
     const browser = browserHost(this.env);
     const tools = toolsHost(this.env, run.tools);
-    const ws = new Workspace({ storage: this.ctx.storage, backends: [backend(this.env, librariesFor(run.source, [...run.files, ...run.skills]), browser, tools)] });
+    const ws = new Workspace({ storage: this.ctx.storage, backends: [backend(this.env, librariesFor(run.source, run.files), browser, tools)] });
     try {
       await ws.ready();
       const result = await runIn(ws.stub(), run);
@@ -178,7 +177,6 @@ export class Runner extends DurableObject {
 async function runIn(ws, run) {
   const sent = new Map();
   await ws.fs.mkdir(WORKSPACE_ROOT, { recursive: true });
-  await mountSkills(ws, run.skills);
   for (const file of run.files) {
     await ws.fs.mkdir(file.path.slice(0, file.path.lastIndexOf("/")), { recursive: true });
     await ws.fs.writeFile(file.path, file.bytes);
@@ -192,17 +190,6 @@ async function runIn(ws, run) {
   return { ...outcome, files: collected.files, deleted: collected.deleted };
 }
 
-const TYPESCRIPT_FILE = /\.(c|m)?tsx?$/;
-
-async function mountSkills(ws, skills) {
-  if (skills.length > 0) await ws.fs.mkdir(SKILLS_ROOT, { recursive: true });
-  for (const file of skills) {
-    await ws.fs.mkdir(file.path.slice(0, file.path.lastIndexOf("/")), { recursive: true });
-    const bytes = TYPESCRIPT_FILE.test(file.path) ? new TextEncoder().encode(stripTypes(decoder.decode(file.bytes))) : file.bytes;
-    await ws.fs.writeFile(file.path, bytes);
-  }
-}
-
 async function execute(ws, run) {
   const failed = { status: "error", value: null, stdout: "" };
   let source;
@@ -214,7 +201,6 @@ async function execute(ws, run) {
   try {
     const handle = await ws.runtime.exec(source, {
       backend: "codemode",
-      cwd: WORKSPACE_ROOT,
       encoding: "utf8",
       input: run.input,
       timeoutMs: run.timeoutMs,
