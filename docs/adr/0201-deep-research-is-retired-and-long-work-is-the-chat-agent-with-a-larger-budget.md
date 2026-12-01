@@ -13,7 +13,7 @@ informed: everyone who builds runs, tasks, the run block or the agent surface
 Deep research was a second answering path beside the chat agent: a separate
 agent (`deep_researcher`), its own Hatchet workflow on the `agent-worker`
 tier, its own checkpoint database wiring, its own feature flag, two model
-groups, a commissioning route and a report-filing job. Piloti answers with one
+groups, a commissioning route and a report-filing job. The workspace answers with one
 agent per turn (ADR-0052), and a long question is a question the same agent
 should work longer on, not a second product to start, wait for and read apart
 from the thread.
