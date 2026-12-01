@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 from typing import Any
+from typing import Literal
 
 from langchain_core.messages import HumanMessage
 from pydantic import Field
@@ -40,6 +41,9 @@ from agent.conversation_context import register_context_appender
 from agent.core.clarify import ClarifierSettings
 from agent.core.clarify import build_clarifier
 from agent.core.conversation import ConversationGraph
+from agent.core.deep.build import build_deep_chat
+from agent.core.deep.harness import DeepChatHarness
+from agent.core.deep.pinning import PinnedHarness
 from agent.core.history import warm_token_encoder
 from agent.core.models import ConversationState
 from agent.core.turn_tools import set_project_models
@@ -63,6 +67,7 @@ from agent.tools.canvas.policy import withhold_restricted_for_thread
 from agent.tools.canvas.presence import begin_canvas_presence
 from agent.tools.canvas.presence import leave_canvas
 from agent.turn.admission import PROFILE_AGENT_NAME
+from agent.turn.admission import AnsweringAgent
 from agent.turn.admission import TurnLedgers
 from agent.turn.admission import TurnOutcome
 from agent.turn.admission import answer_turn
@@ -130,6 +135,16 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
         ),
     )
     verbose: bool = Field(default=False, description="Enable verbose logging")
+    chat_harness: Literal["legacy", "deep", "compare"] = Field(
+        default="legacy",
+        description=(
+            "Which agent answers a chat turn. `legacy`: the ConversationGraph around ChatAgent. `deep`: one "
+            "create_deep_agent graph per conversation on the thread `<conversation>:deep`; a conversation with "
+            "only a legacy thread is seeded from its prose first. `compare`: both are built, a new conversation "
+            "goes to one of them by a stable hash of its id and stays there, so dev can compare them side by "
+            "side. Pinning is one-way: a conversation that has a deep thread never returns to legacy."
+        ),
+    )
     enable_clarifier: bool = Field(default=False, description="Enable clarification of research queries")
     clarifier: ClarifierSettings | None = Field(
         default=None,
@@ -206,7 +221,15 @@ async def _build_clarifier(config: ChatDeepResearcherConfig, builder: Builder):
     return await build_clarifier(config.clarifier, builder)
 
 
-async def _build_agent(config: ChatDeepResearcherConfig, builder: Builder) -> ConversationGraph:
+async def _build_agent(config: ChatDeepResearcherConfig, builder: Builder) -> AnsweringAgent:
+    legacy = await _build_legacy(config, builder)
+    if config.chat_harness == "legacy":
+        return legacy
+    deep = DeepChatHarness(await build_deep_chat(config, builder))
+    return PinnedHarness(legacy=legacy, deep=deep, mode=config.chat_harness)
+
+
+async def _build_legacy(config: ChatDeepResearcherConfig, builder: Builder) -> ConversationGraph:
     research_fn_impl = await builder.get_function("shallow_research_agent")
     deep_fn = await builder.get_function("deep_research_agent")
     return ConversationGraph(
@@ -331,7 +354,7 @@ class _TurnRuntime:
 
 @dataclass(frozen=True)
 class _Turn:
-    agent: ConversationGraph
+    agent: AnsweringAgent
     state: ConversationState
     session_registry: Any
     context: TurnContext
@@ -342,7 +365,7 @@ class _Turn:
 
 
 async def _prepare_turn(
-    agent: ConversationGraph,
+    agent: AnsweringAgent,
     request: RequestContext,
     inputs: TurnInputs,
     header_scope,
@@ -445,7 +468,7 @@ async def _decide_turn(
     )
 
 
-def _turn_runner(agent: ConversationGraph, config: ChatDeepResearcherConfig, stage_llms: dict):
+def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_llms: dict):
     any_stage_llm = any(llm is not None for llm in stage_llms.values())
 
     async def _run(query: object) -> Annotated[AsyncGenerator[EventBody], Streaming(convert=fold_turn)]:
