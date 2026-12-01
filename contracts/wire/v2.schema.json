@@ -1243,7 +1243,7 @@
       "additionalProperties": false,
       "properties": {
         "expires_at": {
-          "description": "Epoch ms; after it the turn ends with RUN_ERROR interaction_expired.",
+          "description": "Epoch ms; after it a turn waiting in-turn ends with RUN_ERROR interaction_expired. 0: the question stays open after its turn (outcome awaiting_input) until the person's next message answers it.",
           "minimum": 0,
           "title": "Expires At",
           "type": "integer"
@@ -2158,7 +2158,8 @@
             "answered",
             "refused",
             "handed_off",
-            "cancelled"
+            "cancelled",
+            "awaiting_input"
           ],
           "title": "Outcome",
           "type": "string"
@@ -3904,6 +3905,18 @@
           "minLength": 1,
           "title": "Message Id",
           "type": "string"
+        },
+        "pending_interaction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InteractionRequestValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The question the turn stopped on, set exactly when the outcome is `awaiting_input`. It stays open after the turn: an interaction_response naming this turn and interaction, or the next user_message, resumes the interrupted graph."
         },
         "quote_stamps": {
           "items": {

@@ -278,6 +278,14 @@ class TurnResult(_Model):
     lookup_found_nothing: bool = False
     run: RunHandoff | None = None
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
+    pending_interaction: InteractionRequestValue | None = Field(
+        default=None,
+        description=(
+            "The question the turn stopped on, set exactly when the outcome is `awaiting_input`. It stays open "
+            "after the turn: an interaction_response naming this turn and interaction, or the next user_message, "
+            "resumes the interrupted graph."
+        ),
+    )
 
 
 class Envelope(_Model):
@@ -364,7 +372,7 @@ class SubagentErrorBody(_Model):
 
 class RunFinishedBody(_Model):
     type: Literal["RUN_FINISHED"] = "RUN_FINISHED"
-    outcome: Literal["answered", "refused", "handed_off", "cancelled"]
+    outcome: Literal["answered", "refused", "handed_off", "cancelled", "awaiting_input"]
     result: TurnResult
 
 
@@ -414,7 +422,13 @@ class InteractionRequestValue(_Model):
     text: str
     options: list[InteractionOption] = Field(default_factory=list)
     placeholder: str | None = None
-    expires_at: int = Field(ge=0, description="Epoch ms; after it the turn ends with RUN_ERROR interaction_expired.")
+    expires_at: int = Field(
+        ge=0,
+        description=(
+            "Epoch ms; after it a turn waiting in-turn ends with RUN_ERROR interaction_expired. 0: the question "
+            "stays open after its turn (outcome awaiting_input) until the person's next message answers it."
+        ),
+    )
 
 
 class InteractionResolvedValue(_Model):
