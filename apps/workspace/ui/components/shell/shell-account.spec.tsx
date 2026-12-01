@@ -48,9 +48,10 @@ const ACCOUNT = {
   canManageOrganization: true,
   canViewOrganization: true,
   canManagePlatform: false,
+  showSkills: true,
 } satisfies Required<ShellAccount>
 
-const ACCOUNT_KEYS = ['authRequired', 'canManageOrganization', 'canManagePlatform', 'canViewOrganization', 'organizationName', 'organizations', 'user']
+const ACCOUNT_KEYS = ['authRequired', 'canManageOrganization', 'canManagePlatform', 'canViewOrganization', 'organizationName', 'organizations', 'showSkills', 'user']
 
 afterEach(() => {
   avatars.length = 0

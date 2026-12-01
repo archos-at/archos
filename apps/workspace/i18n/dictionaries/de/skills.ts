@@ -2,21 +2,35 @@ import type { en } from '../en'
 
 export const skills: typeof en.skills = {
   title: 'Skills',
+  backToApp: 'Zurück',
   subtitle:
-    'Wiederverwendbare Anweisungen, die Ihre Organisation einmal schreibt und danach im Chat mit „/“ aufruft oder an einen Job anhängt. Eine Bearbeitung ändert nie einen Job, der den Skill bereits verwendet — dieser behält seinen gespeicherten Stand.',
+    'Wie Sie, Ihr Büro und Ihre Projekte arbeiten: die Schritte, was zu prüfen ist, was abzugeben ist. {productName} folgt einem Skill, wenn die Arbeit ihn braucht, oder wenn Sie ihn mit „/“ aufrufen. Die Regeln selbst kommen aus dem Wissen des Standorts, nie aus einem Skill.',
+  projectSubtitle:
+    'Die Skills, die in diesem Projekt gelten: die des Projekts, Ihre eigenen und die des Büros. Tragen zwei denselben Namen, gilt der des Projekts, dann Ihrer, dann der des Büros.',
 
   toolbox: {
     ownHeading: 'Ihre Skills',
     newSkill: 'Neuer Skill',
+    newFor: {
+      user: 'Für mich',
+      organization: 'Für das Büro',
+      project: 'Für dieses Projekt',
+    },
     loadError: 'Ihre Skills konnten nicht geladen werden.',
     empty: {
       title: 'Noch keine Skills',
       description:
-        'Schreiben Sie einen für Ihre Organisation. Ein Skill ist ein Name, eine Beschreibung, wann er gilt, und die Anweisung selbst.',
+        'Schreiben Sie einen für sich, Ihr Büro oder dieses Projekt. Ein Skill ist ein Name, eine Beschreibung, wann er gilt, und die Arbeitsweise selbst.',
       action: 'Neuer Skill',
     },
     origin: {
       disabled: 'Ausgeschaltet',
+    },
+    holder: {
+      user: 'Persönlich',
+      organization: 'Büro',
+      project: 'Projekt',
+      shadowedBy: 'Nicht in Verwendung: der Skill gleichen Namens ({holder}) gilt',
     },
     scope: {
       chatOnly: 'Nur Chat-Agent',

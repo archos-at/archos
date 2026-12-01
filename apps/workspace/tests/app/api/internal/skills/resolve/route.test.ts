@@ -30,6 +30,7 @@ const resolvedSkill = {
   body: '# Skill',
   metadata: {},
   origin: 'platform' as const,
+  scope: 'platform' as const,
 }
 
 beforeEach(() => {
@@ -68,13 +69,23 @@ describe('GET /api/internal/skills/resolve', () => {
     )
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ skills: [resolvedSkill] })
-    expect(mockResolve).toHaveBeenCalledWith('org_1', 'deep_researcher')
+    expect(mockResolve).toHaveBeenCalledWith('org_1', 'deep_researcher', { userId: null, projectId: null })
+  })
+
+  it('resolves for the person and the project the turn names', async () => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+    mockResolve.mockResolvedValue({ skills: [] })
+    const project = '6f0c2f8e-6a4e-4a3e-9f6a-1c2d3e4f5a6b'
+    await GET(
+      makeRequest(`/api/internal/skills/resolve?organization_id=org_1&project_id=${project}&user_id=user_7`, REAL_TOKEN)
+    )
+    expect(mockResolve).toHaveBeenCalledWith('org_1', undefined, { userId: 'user_7', projectId: project })
   })
 
   it('omits the agent argument when the query has none', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     mockResolve.mockResolvedValue({ skills: [] })
     await GET(makeRequest('/api/internal/skills/resolve?organization_id=org_1', REAL_TOKEN))
-    expect(mockResolve).toHaveBeenCalledWith('org_1', undefined)
+    expect(mockResolve).toHaveBeenCalledWith('org_1', undefined, { userId: null, projectId: null })
   })
 })

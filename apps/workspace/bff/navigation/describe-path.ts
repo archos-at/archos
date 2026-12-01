@@ -10,6 +10,7 @@ const PROJECT_SECTION_SEGMENTS: readonly ProjectSectionKey[] = [
   'files',
   'knowledge',
   'automation',
+  'skills',
   'intake',
   'settings',
 ]
@@ -31,6 +32,7 @@ const APP_SECTIONS: Record<string, PathLabel> = {
   platform: { namespace: 'nav', key: 'returnTargets.platform' },
   profile: { namespace: 'nav', key: 'returnTargets.profile' },
   chat: { namespace: 'nav', key: 'sections.chat' },
+  skills: { namespace: 'nav', key: 'sections.skills' },
 }
 
 export function describeAppPath(path: string): PathLabel | null {

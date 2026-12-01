@@ -7,13 +7,19 @@ from .legacy_brand_names import LEGACY_PLATFORM_SKILL_NAMES
 
 LEGACY_SKILL_NAMES: dict[str, str] = {
     "einreichcheck": "submission-check",
-    "brandschutz": "fire-safety",
     "bestand": "existing-building",
-    "nutzungssicherheit": "safety-in-use",
-    "gebaeudeklasse": "building-class",
-    "waermeschutz": "thermal-protection",
-    "bebauung": "plot-development",
     "pruefbericht-writer": "inspection-report-writer",
+    "brandschutz": "requirement-check",
+    "fire-safety": "requirement-check",
+    "nutzungssicherheit": "requirement-check",
+    "safety-in-use": "requirement-check",
+    "gebaeudeklasse": "requirement-check",
+    "building-class": "requirement-check",
+    "waermeschutz": "requirement-check",
+    "thermal-protection": "requirement-check",
+    "bebauung": "requirement-check",
+    "plot-development": "requirement-check",
+    "hygiene": "requirement-check",
 }
 
 _CURRENT_SKILL_NAME: dict[str, str] = {**LEGACY_SKILL_NAMES, **LEGACY_PLATFORM_SKILL_NAMES}

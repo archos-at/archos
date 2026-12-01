@@ -1,8 +1,8 @@
 ---
 name: ifc-spatial-reasoning
 description: >
-  Measure on the model with ifc_measure or ifc_query before any OIB figure is
-  asserted.
+  Measure on the model with ifc_measure or ifc_query before any figure a building rule
+  is checked against is asserted.
 metadata:
   grid-agents: researcher,deep_researcher
   grid-cards: ifc_viewer,ifc_element,ifc_schedule,ifc_compliance,ifc_diff
@@ -105,7 +105,7 @@ empty where the export wrote nothing. `ifc_measure` measures on the
 | All measures that apply to ONE element | `ifc_measure`: `element_profile` |
 | A measure that arises from TWO elements | `ifc_measure`: `distance`, `clearance`, `overhang` |
 | What borders what, what sits in what, what lies above | `ifc_measure`: `relations` |
-| A whole OIB 2 or OIB 6 question at once | `ifc_measure`: `fire`, `envelope`, each with `kind` |
+| A whole fire-safety or envelope question at once | `ifc_measure`: `fire`, `envelope`, each with `kind` |
 
 Which measures `measure` and `survey` know and what each means is stated in full
 in the tool description. Repeating them here would trade room for judgement
@@ -120,7 +120,7 @@ guess a model.
 Building → storey → room → element. Each step supplies the GlobalId for the
 next; an invented GlobalId is rejected by name.
 
-The procedure is the same for **every** OIB guideline, and only the measures
+The procedure is the same for **every** technical rule, and only the measures
 change:
 
 1. **Which provision**: from the knowledge base, not from the model. It names
@@ -135,30 +135,30 @@ Three chains as examples of this procedure, not as the procedure. For a
 guideline not listed here, 1 to 4 apply just the same, and every chain gets
 shorter as soon as a step runs over a set instead of over one element.
 
-**"Is the room height sufficient?" (OIB 3)**: a `survey` with
+**"Is the room height sufficient?"**: a `survey` with
 `measure: "clearHeight"` over the rooms of the storey. One call, all rooms,
 range included. The minimum height comes from the provision, not from the
 model.
 
-**"Does this window work with the roof for daylight?" (OIB 3)**: the longest
+**"Does this window work with the roof for daylight?"**: the longest
 chain here, and it does not start at the model: `find_elements` with
 `ifc_type: "IfcWindow"` → `relations` with `relation: "hostedIn"` for the wall →
 `overhang` with the roof as `global_id` and this wall as `other_global_id` →
 `light_incidence` on the window, with `angle_deg` and `swivel_deg` from the
-**provision** (for OIB 3: 45 and 30). That means they must have been fetched
+**provision** that binds at the site. That means they must have been fetched
 from the knowledge base beforehand, which itself costs a round. For area and
 percentage, `lightEntryArea` returns both in one measure instead of two. This is
 the chain where the budget gets tight first; if a selection misses, what is
 missing belongs in the answer per section 1, instead of being guessed at the
 end.
 
-**"How long is the escape route, and how wide are the doors in it?" (OIB 2)**:
+**"How long is the escape route, and how wide are the doors in it?"**:
 `measure: "egressPath"` on the room names rooms, doors and length in one call;
 the doors from it go as an id list into a single `measure: "clearWidth"`. Before
 any statement about *all* routes, `fire` with `kind: "doorGraph"` says how sound
 the basis is at all. And the length must be accompanied by the note that it is a
 polyline through midpoints and therefore a **lower bound**, not an escape-route
-length in the sense of OIB 2. Without that sentence a route that is too long
+length in the sense of the rule. Without that sentence a route that is too long
 looks unremarkable.
 
 Do not try three operators to see which returns something: the four geometric
@@ -276,10 +276,10 @@ bound from the clause. That is why `light_incidence` without `angle_deg`
 refuses to answer instead of assuming 45: supplying the angle would mean
 applying the clause.
 
-Concretely for daylight: a cut 45-degree prism enlarges the required light
+Concretely for daylight: a cut light prism enlarges the required light
 entry area; it does not forbid the window. Whoever turns "prism cut" into "not
 met" has not applied the provision but skipped it. The same holds for every
-number from this package: no Gebäudeklasse, no "erfüllt", no limit that is not
+number from this package: no building class, no "erfüllt", no limit that is not
 cited from a clause.
 
 A good answer to a measurement question states the number with unit and

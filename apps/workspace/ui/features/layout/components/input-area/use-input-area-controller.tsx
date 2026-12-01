@@ -373,6 +373,7 @@ export function useInputAreaController({
   const slash = useSlashCommand({
     text: message,
     enabled: !cannotContribute && !isResponseMode,
+    projectId,
     onReplaceText: replaceComposerText,
   })
   syncSlashQueryRef.current = slash.syncQuery

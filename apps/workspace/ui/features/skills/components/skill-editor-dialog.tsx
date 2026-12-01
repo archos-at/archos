@@ -19,6 +19,7 @@ import {
   updateSkill,
   type CreateSkillInput,
   type SkillCategoryListItem,
+  type SkillScope,
   type SkillListItem,
 } from '@/adapters/api/skills-client'
 import {
@@ -71,6 +72,7 @@ interface SkillEditorDialogProps {
   onOpenChange: (open: boolean) => void
   skill: SkillListItem | null
   persistence?: SkillPersistence
+  holder?: { scope: SkillScope; projectId?: string }
   categories?: SkillCategoryListItem[]
   onSaved: () => void
 }
@@ -80,6 +82,7 @@ export function SkillEditorDialog({
   onOpenChange,
   skill,
   persistence,
+  holder,
   categories = [],
   onSaved,
 }: SkillEditorDialogProps): JSX.Element {
@@ -194,15 +197,16 @@ export function SkillEditorDialog({
           toast.success(t('editor.updateSuccess'))
         } else {
           const { categoryId: unsorted, ...createPayload } = payload
-          await createSkill(
-            unsorted !== null && unsorted !== undefined
+          await createSkill({
+            ...(unsorted !== null && unsorted !== undefined
               ? { ...createPayload, categoryId: unsorted }
-              : createPayload,
-          )
+              : createPayload),
+            ...holder,
+          })
           toast.success(t('editor.createSuccess'))
         }
         capturePosthog(isEdit ? 'skill_updated' : 'skill_created', {
-          scope: persistence ? 'platform' : 'organization',
+          scope: persistence ? 'platform' : (holder?.scope ?? skill?.scope ?? 'organization'),
           enabled,
           hidden,
           preferred_card_count: preferredCards.length,

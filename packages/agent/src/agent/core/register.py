@@ -8,7 +8,7 @@ from pydantic import field_validator
 from agent.common import get_all_tool_refs
 from agent.common import validate_tool_availability
 from agent.common.agent_tools import load_agent_tools
-from agent.project_context import get_organization_id_from_context
+from agent.project_context import RequestContext
 from agent.skills import SkillResolver
 from agent.skills import SkillRuntime
 from nat.plugin_api import Builder
@@ -124,7 +124,10 @@ async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | 
     if not config.skills_enabled:
         return None
     resolver = SkillResolver(agent="researcher")
-    resolved = await asyncio.to_thread(resolver.resolve, get_organization_id_from_context())
+    context = RequestContext.from_context()
+    resolved = await asyncio.to_thread(
+        resolver.resolve, context.organization_id, project_id=context.project_id, user_id=context.user_id
+    )
     if config.skill_allowlist:
         allow = set(config.skill_allowlist)
         resolved = tuple(skill for skill in resolved if skill.name in allow)

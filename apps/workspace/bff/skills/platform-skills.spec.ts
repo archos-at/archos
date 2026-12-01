@@ -38,7 +38,7 @@ describe('architect job playbooks are offers', () => {
     (name) => {
       const skill = listPlatformSkills().find((row) => row.name === name)
       expect(skill).toBeDefined()
-      expect(skill?.metadata['grid-catalog']).toBe('curated')
+      expect(readMetadata(skill?.metadata ?? {}, 'catalog')).toBe('curated')
     },
   )
 })
@@ -52,7 +52,7 @@ describe('nvidia leftover skills are offers, not machinery', () => {
   ] as const)('%s declares grid-catalog curated', (name) => {
     const skill = listPlatformSkills().find((row) => row.name === name)
     expect(skill).toBeDefined()
-    expect(skill?.metadata['grid-catalog']).toBe('curated')
+    expect(readMetadata(skill?.metadata ?? {}, 'catalog')).toBe('curated')
     expect(skill?.metadata['grid-agents']).toBe('deep_researcher')
   })
 })

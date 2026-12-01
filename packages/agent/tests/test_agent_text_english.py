@@ -87,7 +87,7 @@ def _builtin_skill_bodies() -> list[tuple[str, str]]:
 def test_builtin_skills_are_scanned() -> None:
     files = {where.split(":")[0] for where, _ in _builtin_skill_bodies()}
     assert any(f.endswith("bim/ifc-spatial-reasoning/SKILL.md") for f in files)
-    assert any(f.endswith("oib/fire-safety/SKILL.md") for f in files)
+    assert any(f.endswith("processes/requirement-check/SKILL.md") for f in files)
 
 
 def test_builtin_skill_instructions_are_english() -> None:

@@ -1912,6 +1912,13 @@
       "when": 1795603100000,
       "tag": "0272_golden_case_follow_ups",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1795603200000,
+      "tag": "0273_skill_scopes",
+      "breakpoints": true
     }
   ]
 }

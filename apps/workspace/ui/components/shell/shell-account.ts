@@ -9,6 +9,7 @@ export interface ShellAccount {
   canManageOrganization?: boolean
   canViewOrganization?: boolean
   canManagePlatform?: boolean
+  showSkills?: boolean
 }
 
 const SHELL_ACCOUNT_KEYS = [
@@ -19,6 +20,7 @@ const SHELL_ACCOUNT_KEYS = [
   'canManageOrganization',
   'canViewOrganization',
   'canManagePlatform',
+  'showSkills',
 ] as const satisfies readonly (keyof ShellAccount)[]
 
 type Exhaustive<Listed extends readonly PropertyKey[], All extends PropertyKey> = [All] extends [Listed[number]] ? Listed : never

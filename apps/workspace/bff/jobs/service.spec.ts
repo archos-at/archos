@@ -327,7 +327,10 @@ describe('createJob', () => {
     })
 
     const insert = vi.mocked(repository.insertDefinition).mock.calls[0][0]
-    expect(resolveSkillSnapshot).toHaveBeenCalledWith('submission-check', 'org_1')
+    expect(resolveSkillSnapshot).toHaveBeenCalledWith('submission-check', 'org_1', {
+      userId: 'user_1',
+      projectId: '11111111-1111-4111-8111-111111111111',
+    })
     expect(insert.plan.skill).toEqual(skillSnapshot)
     expect(insert.plan.dataSources).toEqual(['knowledge_layer', 'ris', 'web'])
   })

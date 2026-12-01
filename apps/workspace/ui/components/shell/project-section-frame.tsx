@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils'
 const PROJECT_SECTION_KEYS = [
   'files',
   'automation',
+  'skills',
   'referenzen',
   'settings',
   'knowledge',

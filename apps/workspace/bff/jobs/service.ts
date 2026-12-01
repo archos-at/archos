@@ -67,11 +67,12 @@ function toTaskView(definition: TaskDefinition): TaskView {
 async function resolveAttachedSkill(
   skillName: string | null | undefined,
   organizationId: string,
+  reach: { userId: string; projectId: string },
 ): Promise<{ skillName: string | null; skillSnapshot: SkillSnapshot }> {
   if (skillName == null || skillName === '') {
     return { skillName: null, skillSnapshot: emptySkillSnapshot() }
   }
-  const snapshot = await resolveSkillSnapshot(skillName, organizationId)
+  const snapshot = await resolveSkillSnapshot(skillName, organizationId, reach)
   return { skillName: snapshot.name, skillSnapshot: snapshotOf(snapshot) }
 }
 
@@ -161,7 +162,10 @@ export async function createJob(
 
   const scheduleTimezone = input.scheduleTimezone ?? 'UTC'
   const enabled = input.enabled ?? true
-  const attached = await resolveAttachedSkill(input.skillName, session.organizationId)
+  const attached = await resolveAttachedSkill(input.skillName, session.organizationId, {
+    userId: session.userId,
+    projectId,
+  })
   const { nextRunAt } = resolveScheduleInputs(scheduleCron, scheduleTimezone, dueAt, enabled)
 
   const definition = await repository.insertDefinition({
@@ -216,7 +220,10 @@ export async function updateJob(
     const attached =
       patch.skillName === undefined
         ? { skillSnapshot: plan.skill }
-        : await resolveAttachedSkill(patch.skillName, session.organizationId)
+        : await resolveAttachedSkill(patch.skillName, session.organizationId, {
+            userId: session.userId,
+            projectId,
+          })
     plan = {
       ...plan,
       prompt: patch.prompt ?? plan.prompt,

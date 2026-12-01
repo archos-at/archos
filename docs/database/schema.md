@@ -1884,13 +1884,16 @@ job is a `task_definitions` row with a schedule; a skill may be attached to it,
 exactly as typing `/name` before a message would attach it, and its snapshot
 is kept in the definition's `plan.skill`.
 
-- `skills`: the org toolbox — denormalized `organization_id`, the SKILL.md
-  contract (`name`, `description`, `body`, `metadata` jsonb with the reserved
-  `grid-agents` / `grid-cards` keys), `origin`
+- `skills`: the skills a person, the office or a project holds (ADR-0203) —
+  denormalized `organization_id`, `scope` (`organization` | `project` |
+  `user`) with its holder `project_id` (composite FK to `projects (id,
+  organization_id)`) or `owner_user_id` (CHECK `skills_scope_holder`, migration
+  0273), the SKILL.md contract (`name`, `description`, `body`, `metadata` jsonb
+  with the reserved `grid-agents` / `grid-cards` keys), `origin`
   (`org` | `platform-clone`) + `cloned_from`, `enabled`,
-  `created_by`/`created_by_email`. Unique index `idx_skills_org_name` on
-  `(organization_id, name)`: one skill per name per org, and the point query
-  the fire/resolve paths make. Platform-authored skills are **not** rows — they
+  `created_by`/`created_by_email`. A name is unique within its holder
+  (`idx_skills_org_name`, `idx_skills_project_name`, `idx_skills_user_name`).
+  RLS reads a personal row for its owner or a system reader only. Platform-authored skills are **not** rows — they
   ship as files under `packages/agent/src/agent/skills/builtin/<collection>/`.
 
 **Migration 0044** adds `conversations.job_id` (see the `conversations` section

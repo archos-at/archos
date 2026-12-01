@@ -37,6 +37,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 
 interface SkillToolboxProps {
   canManage: boolean
+  projectId?: string
   onEdit: (skill: SkillListItem | null) => void
   reloadKey?: number
   onCategoriesChanged?: () => void
@@ -64,6 +65,7 @@ function syncSelectionToUrl(value: string | null): void {
 
 export function SkillToolbox({
   canManage,
+  projectId,
   onEdit,
   reloadKey = 0,
   onCategoriesChanged,
@@ -82,13 +84,13 @@ export function SkillToolbox({
   const load = useCallback(() => {
     setSkills(null)
     setError(false)
-    listSkills()
+    listSkills(projectId)
       .then(({ skills: rows, categories: categories }) => {
         setSkills(rows)
         setCategories(categories)
       })
       .catch(() => setError(true))
-  }, [])
+  }, [projectId])
 
   useEffect(() => {
     load()
@@ -99,7 +101,9 @@ export function SkillToolbox({
     setDeletingId(confirmId)
     try {
       await deleteSkill(confirmId)
-      capturePosthog('skill_deleted', { scope: 'organization' })
+      capturePosthog('skill_deleted', {
+        scope: skills?.find((skill) => skill.id === confirmId)?.scope ?? 'organization',
+      })
       setConfirmId(null)
       setSelected((current) => {
         const doomed = skills?.find((skill) => skill.id === confirmId)
@@ -123,7 +127,7 @@ export function SkillToolbox({
     try {
       if (skill.id) {
         await updateSkill(skill.id, { enabled })
-        capturePosthog('skill_enabled_changed', { scope: 'organization', enabled })
+        capturePosthog('skill_enabled_changed', { scope: skill.scope, enabled })
       } else {
         const { setCuratedSkillEnabled } = await import('@/adapters/api/skills-client')
         await setCuratedSkillEnabled(skill.name, enabled)
@@ -292,12 +296,10 @@ export function SkillToolbox({
           title={t('toolbox.empty.title')}
           description={t('toolbox.empty.description')}
           action={
-            canManage ? (
-              <Button onClick={() => onEdit(null)}>
-                <Plus className="size-4" aria-hidden />
-                {t('toolbox.empty.action')}
-              </Button>
-            ) : undefined
+            <Button onClick={() => onEdit(null)}>
+              <Plus className="size-4" aria-hidden />
+              {t('toolbox.empty.action')}
+            </Button>
           }
         />
       )}
@@ -307,7 +309,6 @@ export function SkillToolbox({
           <CategorySection
             key={group.category?.id ?? '__unsorted__'}
             group={group}
-            canManage={canManage}
             togglingIds={togglingIds}
             onOpen={openDetail}
             onEdit={onEdit}
@@ -333,7 +334,7 @@ export function SkillToolbox({
         categoryName={selectedSkill ? categoryName(selectedSkill.categoryId) : null}
         open={selected !== null}
         resolving={selected !== null && selectedSkill === null && skills === null}
-        canManage={canManage}
+        canManage={selectedSkill?.scope === 'platform' ? canManage : (selectedSkill?.canEdit ?? false)}
         onEdit={(skill) => {
           closeDetail()
           onEdit(skill)
@@ -369,7 +370,6 @@ function selectionKey(skill: SkillListItem): string {
 
 interface CategorySectionProps {
   group: CategoryGroup
-  canManage: boolean
   togglingIds: string[]
   onOpen: (skill: SkillListItem) => void
   onEdit: (skill: SkillListItem | null) => void
@@ -379,7 +379,6 @@ interface CategorySectionProps {
 
 function CategorySection({
   group,
-  canManage,
   togglingIds,
   onOpen,
   onEdit,
@@ -442,6 +441,11 @@ function CategorySection({
                       Under the description, not beside the switch: next to it
                       the badge took the row's width on a phone and the skill's
                       name was cut to "/energy". */}
+                  {skill.scope !== 'platform' && (
+                    <Badge variant="outline" className="mt-1" data-testid="skill-holder">
+                      {t(`toolbox.holder.${skill.scope}`)}
+                    </Badge>
+                  )}
                   {agentScopeLabelKey(readMetadata(skill.metadata, 'agents')) && (
                     <Badge variant="outline" className="mt-1">
                       {t(`toolbox.scope.${agentScopeLabelKey(readMetadata(skill.metadata, 'agents'))}`)}
@@ -453,7 +457,7 @@ function CategorySection({
                   className="flex shrink-0 items-center gap-2"
                   onClick={(event) => event.stopPropagation()}
                 >
-                  {canManage && (
+                  {skill.canEdit && (
                     <Switch
                       checked={skill.enabled}
                       disabled={togglingIds.includes(selectionKey(skill))}
@@ -467,7 +471,7 @@ function CategorySection({
               {/* `mt-auto` pins the actions to the bottom of the white block,
                   so they line up across a grid row whose descriptions ran to
                   different lengths. */}
-              {canManage && (
+              {skill.canEdit && (
                 <div
                   className="mt-auto flex flex-wrap items-center gap-2"
                   onClick={(event) => event.stopPropagation()}
@@ -509,6 +513,11 @@ function CategorySection({
                 <div className="flex w-full items-center gap-2">
                   {!skill.enabled && (
                     <span className="min-w-0 truncate">{t('toolbox.origin.disabled')}</span>
+                  )}
+                  {skill.enabled && skill.shadowedBy && (
+                    <span className="min-w-0 truncate" data-testid="skill-shadowed">
+                      {t('toolbox.holder.shadowedBy', { holder: t(`toolbox.holder.${skill.shadowedBy}`) })}
+                    </span>
                   )}
                   <CollapsibleTrigger asChild>
                     <Button

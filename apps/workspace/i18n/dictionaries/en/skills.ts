@@ -1,20 +1,34 @@
 export const skills = {
   title: 'Skills',
+  backToApp: 'Back',
   subtitle:
-    'Reusable instructions your organization writes once, then invokes with “/” in chat or attaches to a job. Editing one never changes a job that already uses it — the job keeps the snapshot it saved.',
+    'How you, your office and your projects work: the steps, what to check, what to deliver. {productName} follows a skill when the work calls for it, or when you invoke it with “/”. The rules themselves come from the knowledge of the site, never from a skill.',
+  projectSubtitle:
+    'The skills in reach in this project: the project’s own, yours and the office’s. When two share a name, the project’s wins, then yours, then the office’s.',
 
   toolbox: {
     ownHeading: 'Your skills',
     newSkill: 'New skill',
+    newFor: {
+      user: 'For me',
+      organization: 'For the office',
+      project: 'For this project',
+    },
     loadError: 'Your skills could not be loaded.',
     empty: {
       title: 'No skills yet',
       description:
-        'Write one for your organization. A skill is a name, a description saying when it applies, and the instruction itself.',
+        'Write one for yourself, your office or this project. A skill is a name, a description saying when it applies, and the way of working itself.',
       action: 'New skill',
     },
     origin: {
       disabled: 'Switched off',
+    },
+    holder: {
+      user: 'Personal',
+      organization: 'Office',
+      project: 'Project',
+      shadowedBy: 'Not in use: the {holder} skill of this name wins',
     },
     scope: {
       chatOnly: 'Chat agent only',

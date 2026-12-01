@@ -40,6 +40,10 @@ const orgSkill: client.SkillListItem = {
   body: 'Draft a report on sound insulation per OIB Richtlinie 5.',
   metadata: {},
   origin: 'org',
+  scope: 'organization',
+  projectId: null,
+  shadowedBy: null,
+  canEdit: true,
   enabled: true,
   clonedFrom: null,
   categoryId: null,
@@ -62,6 +66,10 @@ const curatedSkill: client.SkillListItem = {
   body: 'Act as a fire-safety reviewer. Check the project against OIB Richtlinie 2.',
   metadata: {},
   origin: 'platform',
+  scope: 'platform',
+  projectId: null,
+  shadowedBy: null,
+  canEdit: false,
   enabled: false,
   clonedFrom: null,
   categoryId: null,
@@ -219,8 +227,8 @@ describe('SkillToolbox', () => {
     await waitFor(() => expect(listSkillsMock).toHaveBeenCalledTimes(2))
   })
 
-  test('is read-only without org:skills:manage', async () => {
-    toolbox([curatedSkill, orgSkill])
+  test('is read-only where the server grants no edit', async () => {
+    toolbox([curatedSkill, { ...orgSkill, canEdit: false }])
     render(<SkillToolbox canManage={false} onEdit={noop} />)
 
     expect(await screen.findByText('acoustic-report')).toBeInTheDocument()
@@ -331,7 +339,7 @@ describe('SkillsPanel', () => {
 
   test('a new skill opens an empty form even after editing one', async () => {
     toolbox([orgSkill])
-    render(<SkillsPanel canManageOrgSkills />)
+    render(<SkillsPanel canManageOrgSkills={false} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /^Edit$/ }))
     expect(await screen.findByLabelText(/^Name/)).toHaveValue('acoustic-report')
@@ -339,5 +347,30 @@ describe('SkillsPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /New skill/ }))
     await waitFor(() => expect(screen.getByLabelText(/^Name/)).toHaveValue(''))
+  })
+})
+
+describe('who holds a skill (ADR-0203)', () => {
+  test('names the holder of every own row, and says when another of its name wins', async () => {
+    toolbox([
+      { ...orgSkill, id: 'office', name: 'site-visit' },
+      { ...orgSkill, id: 'mine', name: 'site-visit', scope: 'user' as const },
+      { ...orgSkill, id: 'project', name: 'handover', scope: 'project' as const, projectId: 'p1' },
+    ].map((row) => (row.id === 'office' ? { ...row, shadowedBy: 'user' as const } : row)))
+    render(<SkillToolbox canManage onEdit={noop} projectId="p1" />)
+
+    await screen.findAllByText('site-visit')
+    expect(listSkillsMock).toHaveBeenCalledWith('p1')
+    expect(screen.getAllByTestId('skill-holder').map((badge) => badge.textContent)).toEqual(
+      expect.arrayContaining(['Office', 'Personal', 'Project'])
+    )
+    expect(screen.getByTestId('skill-shadowed')).toHaveTextContent('the Personal skill of this name wins')
+  })
+
+  test('a member without the office’s right writes a personal skill straight away', async () => {
+    toolbox([])
+    render(<SkillsPanel canManageOrgSkills={false} />)
+    const button = await screen.findByTestId('new-skill')
+    expect(button).not.toHaveAttribute('aria-haspopup')
   })
 })
