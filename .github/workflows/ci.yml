@@ -979,7 +979,7 @@ jobs:
               tagged = digest(f"{repo}:sha-{sha}")
               tags = [] if tagged else ["-t", f"{repo}:sha-{sha}"]
               if tagged and tagged != source:
-                  print(f"::warning::{repo}:sha-{sha} already names {tagged}; a sha- tag never moves (deploy/pulumi/scripts/resolve-image-refs.sh keeps a deployed ref by its digest)")
+                  print(f"::warning::{repo}:sha-{sha} already names {tagged}; a sha- tag never moves: prod pins it, and it must name the bytes this commit first published")
               if os.environ["LATEST"] == "true":
                   tags += ["-t", f"{repo}:latest"]
               if not tags:

@@ -68,24 +68,20 @@ beforeAll(() => {
       '[ -z "${STUB_REGISTRY_DOWN:-}" ] || exit 2',
       'service="$2"; shift 2',
       'for tag in "$@"; do',
-      '  if printf \'%s\\n\' "${STUB_PUBLISHED:-}" | grep -qxF "$service $tag"; then echo "$tag"; exit 0; fi',
+      '  if printf \'%s\\n\' "${STUB_PUBLISHED:-}" | grep -qxF "$service $tag"; then',
+      '    [ -n "${WITH_DIGEST:-}" ] || { echo "$tag"; exit 0; }',
+      '    d="$(printf \'%s\\n\' "${STUB_DIGESTS:-}" | awk -v k="$service $tag" \'$1 " " $2 == k { print $3 }\')"',
+      '    echo "$tag ${d:-sha256:$(printf %s "$service $tag" | sha256sum | cut -c1-64)}"; exit 0',
+      "  fi",
       "done",
       "exit 1",
     ].join("\n"),
   );
   stub(
-    "image-digest",
-    [
-      '[ -z "${STUB_DIGEST_DOWN:-}" ] || exit 2',
-      'digest="$(printf \'%s\\n\' "${STUB_DIGESTS:-}" | awk -v k="$2:$3" \'$1 == k { print $2 }\')"',
-      '[ -n "$digest" ] || exit 1',
-      'echo "$digest"',
-    ].join("\n"),
-  );
-  stub(
     "curl",
     [
-      'url=""; for a in "$@"; do case "$a" in https://*) url="$a" ;; esac; done',
+      'url=""; headers=""; prev=""; for a in "$@"; do case "$a" in https://*) url="$a" ;; esac; [ "$prev" != "-D" ] || headers="$a"; prev="$a"; done',
+      '[ -z "$headers" ] || printf "HTTP/2 200\\r\\ndocker-content-digest: sha256:%064d\\r\\n\\r\\n" 7 >"$headers"',
       'case "$url" in',
       '  *"/token?"*) echo \'{"token":"t"}\' ;;',
       '  *"/manifests/"*)',
@@ -115,7 +111,6 @@ function run(script: string, env: Record<string, string>, args: string[] = []): 
       GITHUB_ACTOR: "ci",
       GH_TOKEN: "token",
       FIND_PUBLISHED_TAG: join(BIN, "find-published-tag"),
-      IMAGE_DIGEST: join(BIN, "image-digest"),
       RUN_ID: "",
       EXPLICIT_TAG: "",
       ...env,
@@ -186,57 +181,6 @@ describe("resolve-image-refs.sh", () => {
       CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
       BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
     });
-  });
-
-  it("keeps the deployed ref of a service whose new tag names the same image, so it does not roll", () => {
-    const same = `sha256:${"a".repeat(64)}`;
-    const out = resolve({
-      RUN_ID: "123",
-      STUB_OUTPUTS: deployed({
-        backend: ref("backend", "c3"),
-        frontend: ref("frontend", "c3"),
-        web: ref("web", "c3"),
-        cms: ref("cms", "c3"),
-      }),
-      STUB_DIGESTS: [
-        `${repository("web")}:sha-${C.c3} ${same}`,
-        `${repository("web")}:sha-${C.c5} ${same}`,
-        `cms:sha-${C.c3} ${same}`,
-        `cms:sha-${C.c5} ${same}`,
-        `${repository("backend")}:sha-${C.c3} ${same}`,
-        `${repository("backend")}:sha-${C.c5} sha256:${"b".repeat(64)}`,
-      ].join("\n"),
-    });
-    expect(out.status, out.stderr).toBe(0);
-    expect(pinned(out)).toMatchObject({
-      BACKEND_IMAGE_REF: ref("backend", "c5"),
-      FRONTEND_IMAGE_REF: ref("frontend", "c5"),
-      WEB_IMAGE_REF: ref("web", "c3"),
-      CMS_IMAGE_REF: ref("cms", "c3"),
-    });
-    expect(out.stderr).toContain(`web: ${ref("web", "c5")} is the image already deployed (${same}); keeping ${ref("web", "c3")}`);
-  });
-
-  it("never keeps a deployed ref whose tag can move, such as latest", () => {
-    const same = `sha256:${"a".repeat(64)}`;
-    const latest = `ghcr.io/archos-at/${repository("web")}:latest`;
-    const out = resolve({
-      RUN_ID: "123",
-      STUB_OUTPUTS: deployed({ backend: ref("backend", "c3"), frontend: ref("frontend", "c3"), web: latest }),
-      STUB_DIGESTS: [`${repository("web")}:latest ${same}`, `${repository("web")}:sha-${C.c5} ${same}`].join("\n"),
-    });
-    expect(out.status, out.stderr).toBe(0);
-    expect(pinned(out).WEB_IMAGE_REF).toBe(ref("web", "c5"));
-  });
-
-  it("moves to the new tag when the digest lookup fails, never guessing the bytes are equal", () => {
-    const out = resolve({
-      RUN_ID: "123",
-      STUB_DIGEST_DOWN: "1",
-      STUB_OUTPUTS: deployed({ backend: ref("backend", "c3"), frontend: ref("frontend", "c3"), web: ref("web", "c3") }),
-    });
-    expect(out.status, out.stderr).toBe(0);
-    expect(pinned(out).WEB_IMAGE_REF).toBe(ref("web", "c5"));
   });
 
   it("refuses to move a service to a commit older than the one deployed", () => {
@@ -383,6 +327,60 @@ describe("resolve-image-refs.sh", () => {
   });
 });
 
+describe("resolve-image-refs.sh with PIN_DIGESTS=1", () => {
+  const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer"];
+  const digest = (service: string, commitName: string) => {
+    return `sha256:${execFileSync("sha256sum", { input: `${service} sha-${C[commitName]}`, encoding: "utf8" }).slice(0, 64)}`;
+  };
+  const at = (service: string, d: string) => `ghcr.io/archos-at/${repository(service)}@${d}`;
+  const pin = (env: Record<string, string>) => resolve({ PIN_DIGESTS: "1", RUN_ID: "123", STUB_PUBLISHED: publishedAt("c5"), ...env });
+
+  it("pins each service to its image's digest and names the commit it was built at", () => {
+    const out = pin({});
+    expect(out.status, out.stderr).toBe(0);
+    const env = pinned(out);
+    for (const service of SERVICES) {
+      const v = service.toUpperCase().replace(/-/g, "_");
+      expect(env[`${v}_IMAGE_REF`]).toBe(at(service, digest(service, "c5")));
+      expect(env[`${v}_IMAGE_COMMIT`]).toBe(C.c5);
+    }
+    expect(JSON.parse(env.IMAGE_COMMITS)).toEqual(Object.fromEntries(SERVICES.map((s) => [s, C.c5])));
+  });
+
+  it("leaves an unchanged image exactly as deployed, with the commit it was built at", () => {
+    const same = "sha256:" + "a".repeat(64);
+    const out = pin({
+      STUB_DIGESTS: `cms sha-${C.c5} ${same}`,
+      STUB_OUTPUTS: JSON.stringify({ deployedImages: { cms: at("cms", same) }, deployedCommits: { cms: C.c2 } }),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CMS_IMAGE_REF).toBe(at("cms", same));
+    expect(pinned(out).CMS_IMAGE_COMMIT).toBe(C.c2);
+    expect(pinned(out).BACKEND_IMAGE_COMMIT).toBe(C.c5);
+    expect(out.stderr).toContain(`cms: unchanged at ${at("cms", same)}`);
+  });
+
+  it("still refuses a downgrade when the deployed ref is a digest, reading the commit from deployedCommits", () => {
+    const out = resolve({
+      PIN_DIGESTS: "1",
+      STUB_PUBLISHED: publishedAt("c3"),
+      STUB_OUTPUTS: JSON.stringify({
+        deployedImages: { backend: at("backend", "sha256:" + "b".repeat(64)) },
+        deployedCommits: { backend: C.c5 },
+      }),
+    });
+    expect(out.status).toBe(1);
+    expect(out.stdout).toBe("");
+    expect(out.stderr).toContain("::error::backend: refusing to downgrade");
+  });
+
+  it("fails rather than pin a tag whose digest the registry did not name", () => {
+    const out = pin({ STUB_REGISTRY_DOWN: "1" });
+    expect(out.status).toBe(1);
+    expect(out.stderr).toContain("could not read the digest");
+  });
+});
+
 describe("resolve-image-refs.sh, the code runner", () => {
   const older = () => ["backend", "frontend", "web", "cms"].map((s) => `${s} sha-${C.c2}`).join("\n");
 
@@ -436,6 +434,16 @@ describe("find-published-tag.sh", () => {
     const out = find("archos-at/grid-oib-backend:sha-b 200\narchos-at/grid-oib-backend:sha-c 200", "sha-a", "sha-b", "sha-c");
     expect(out.status, out.stderr).toBe(0);
     expect(out.stdout.trim()).toBe("sha-b");
+  });
+
+  it("prints the tag and the digest GHCR serves for it with WITH_DIGEST=1", () => {
+    const out = run("find-published-tag.sh", { STUB_CURL_CODES: `archos-at/${repository("backend")}:sha-a 200`, WITH_DIGEST: "1" }, [
+      "archos-at",
+      "backend",
+      "sha-a",
+    ]);
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.trim()).toBe(`sha-a sha256:${"7".padStart(64, "0")}`);
   });
 
   it("exits 1 when every tag is a 404", () => {

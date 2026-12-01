@@ -194,7 +194,8 @@ jobs:
           fi
 
           # Captured first, so a failed guard appends nothing to GITHUB_ENV.
-          refs="$(./scripts/resolve-image-refs.sh)"
+          # Digests, so a service whose image did not change does not roll.
+          refs="$(PIN_DIGESTS=1 ./scripts/resolve-image-refs.sh)"
           printf '%s\n' "$refs" >> "$GITHUB_ENV"
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
@@ -224,8 +225,11 @@ jobs:
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
         id: backend-release
         run: |
-          tag="${BACKEND_IMAGE_REF##*:}"
-          echo "version=${tag#sha-}" >> "$GITHUB_OUTPUT"
+          # The commit the backend image was built at: it stays while the image
+          # does, so an unchanged backend keeps its release and its pods.
+          version="${BACKEND_IMAGE_COMMIT:-}"
+          if [ -z "$version" ]; then tag="${BACKEND_IMAGE_REF##*:}"; version="${tag#sha-}"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Resolve the backend's PostHog release
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
@@ -253,6 +257,7 @@ jobs:
           [ -z "$CODE_RUNNER_IMAGE_REF" ] || pulumi config set grid-oib:codeRunnerImage "$CODE_RUNNER_IMAGE_REF"
           [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || pulumi config set grid-oib:browserRendererImage "$BROWSER_RENDERER_IMAGE_REF"
           [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
+          pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # `--json` puts the plan on stdout, but policy-pack violations are NOT
           # part of it — a mandatory CrossGuard failure shows up as a bare
           # "error: preview failed" with the reason nowhere in the JSON. On
@@ -281,9 +286,15 @@ jobs:
           # One rollback command only when all three services had a ref and ran
           # the same tag: a rollback pins all three to one tag. Otherwise the
           # summary names the refs there were and no command.
-          deployed="$(pulumi stack output deployedImages --json)"
-          tags="$(jq -r '[.backend, .frontend, .web] | if any(. == null or . == "") then "" else map(sub("^.*:"; "")) | unique | join(" ") end' <<<"$deployed")"
-          refs="$(jq -r '[.backend, .frontend, .web] | map(select(. != null)) | join(", ")' <<<"$deployed")"
+          outputs="$(pulumi stack output --json)"
+          # A digest-pinned stack runs each image at its own build commit; every
+          # image also carries the tag the deploy pinned, deployedTag.
+          tags="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] as $refs
+            | if ((.deployedTag // "") | test("^sha-[0-9a-f]{40}$")) and ($refs | all(. != null and test("@sha256:"))) then [.deployedTag]
+              elif ($refs | any(. == null or . == "")) then []
+              else $refs | map(sub("^.*:"; "")) end
+            | unique | join(" ")' <<<"$outputs")"
+          refs="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] | map(select(. != null)) | join(", ")' <<<"$outputs")"
           case "$tags" in *" "*|"") echo "tag=" >> "$GITHUB_OUTPUT" ;; *) echo "tag=$tags" >> "$GITHUB_OUTPUT" ;; esac
           echo "refs=$refs" >> "$GITHUB_OUTPUT"
         env:
@@ -303,6 +314,7 @@ jobs:
           [ -z "$CODE_RUNNER_IMAGE_REF" ] || pulumi config set grid-oib:codeRunnerImage "$CODE_RUNNER_IMAGE_REF"
           [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || pulumi config set grid-oib:browserRendererImage "$BROWSER_RENDERER_IMAGE_REF"
           [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
+          pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # The plan step above previewed this exact config a minute ago, under
           # the same concurrency group; `up` would preview it again (~10 s).
           pulumi up --yes --skip-preview
@@ -522,9 +534,15 @@ jobs:
           # One rollback command only when all three services had a ref and ran
           # the same tag: a rollback pins all three to one tag. Otherwise the
           # summary names the refs there were and no command.
-          deployed="$(pulumi stack output deployedImages --json)"
-          tags="$(jq -r '[.backend, .frontend, .web] | if any(. == null or . == "") then "" else map(sub("^.*:"; "")) | unique | join(" ") end' <<<"$deployed")"
-          refs="$(jq -r '[.backend, .frontend, .web] | map(select(. != null)) | join(", ")' <<<"$deployed")"
+          outputs="$(pulumi stack output --json)"
+          # A digest-pinned stack runs each image at its own build commit; every
+          # image also carries the tag the deploy pinned, deployedTag.
+          tags="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] as $refs
+            | if ((.deployedTag // "") | test("^sha-[0-9a-f]{40}$")) and ($refs | all(. != null and test("@sha256:"))) then [.deployedTag]
+              elif ($refs | any(. == null or . == "")) then []
+              else $refs | map(sub("^.*:"; "")) end
+            | unique | join(" ")' <<<"$outputs")"
+          refs="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] | map(select(. != null)) | join(", ")' <<<"$outputs")"
           case "$tags" in *" "*|"") echo "tag=" >> "$GITHUB_OUTPUT" ;; *) echo "tag=$tags" >> "$GITHUB_OUTPUT" ;; esac
           echo "refs=$refs" >> "$GITHUB_OUTPUT"
         env:

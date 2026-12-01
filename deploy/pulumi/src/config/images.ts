@@ -30,6 +30,20 @@ export interface ImagesConfig {
   web?: string;
   pullPolicyOverride?: string;
   pullCredentials?: { username: string; password: pulumi.Output<string> };
+  /** The commit each service's image was built at, when its ref is a digest. */
+  commits: Record<string, string>;
+}
+
+const COMMIT = /^[0-9a-f]{40}$/;
+
+function imageCommits(cfg: pulumi.Config): Record<string, string> {
+  const raw = cfg.getObject<Record<string, unknown>>("imageCommits") ?? {};
+  for (const [service, commit] of Object.entries(raw)) {
+    if (typeof commit !== "string" || !COMMIT.test(commit)) {
+      throw new Error(`grid-oib:imageCommits.${service} must be a 40-hex commit, got ${JSON.stringify(commit)}`);
+    }
+  }
+  return raw as Record<string, string>;
 }
 
 export function loadImages(cfg: pulumi.Config): ImagesConfig {
@@ -41,7 +55,7 @@ export function loadImages(cfg: pulumi.Config): ImagesConfig {
       "grid-oib:registryUsername and grid-oib:registryPassword must be set together (or neither).",
     );
   }
-      return {
+  return {
     registry: cfg.get("imageRegistry") ?? "ghcr.io/archos-at",
     tag: imageTag,
     backend: cfg.get("backendImage"),
@@ -52,5 +66,6 @@ export function loadImages(cfg: pulumi.Config): ImagesConfig {
       registryUsername && registryPassword
         ? { username: registryUsername, password: registryPassword }
         : undefined,
+    commits: imageCommits(cfg),
   };
 }

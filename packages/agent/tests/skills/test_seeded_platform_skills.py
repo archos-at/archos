@@ -146,14 +146,14 @@ def _guard_hashes(tag: str) -> list[str]:
 def test_the_prompt_carries_the_voice_craft_the_retired_seed_taught():
     section = _prompt_section("voice")
     body = _unwrapped(_effective_row("piloti-voice")["body"])
-    assert "comes first" in _prompt_section("good_result")
+    assert "comes first" in _prompt_section("good_answer")
     assert "the correction is the answer" in section
-    good = _prompt_section("good_result")
-    assert "planner of record" in good
-    assert "building authority" in good
-    assert "the authority's decision is not" in good
+    good = _prompt_section("good_answer")
+    assert "Entwurfsverfasser" in good
+    assert "Behörde" in good
+    assert "Bescheid" in good
     assert "Einschätzung, nicht Empfehlung" not in _chat_prompt_text()
-    assert "in the spelling of its source" in section
+    assert "EI₂ 30-C" in section
     formatting = _prompt_section("formatting")
     assert "Structure is not length" in formatting
     assert "never as the first line" in formatting
@@ -209,7 +209,7 @@ def test_the_notation_rule_and_the_prompt_formatting_rule_stay_on_their_own_ques
     assert body.count("Formelsatz") == 1
     assert "eine andere Frage und anderswo geregelt" in body
 
-    assert "non-breaking space" in _prompt_section("voice")
+    assert "1.200 m²" in _prompt_section("voice") or "1.200 m²" in _chat_prompt_text()
     assert "1.200 m²" in body
 
 

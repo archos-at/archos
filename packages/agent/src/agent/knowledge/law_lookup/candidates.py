@@ -51,6 +51,8 @@ class Search:
 async def collect_candidates(search: Search, question: str, address: Address, trace: LookupTrace, as_of: str = ""):
     if as_of:
         return await dated_candidates(search, question, address, trace, as_of)
+    if address.link is not None and not (address.link.reference and address.link.provision):
+        return await linked_candidates(search, address, trace)
     addressed = candidate_from_address(address, search.law)
     if addressed is not None:
         trace.searched = f"the address you passed ({addressed.citation_url})"
@@ -88,6 +90,47 @@ def candidate_from_address(address: Address, law: LawSource) -> Candidate | None
     if not url:
         return None
     return Candidate(title="", url=url, citation_url=url, document_number=address.document_number, origin="address")
+
+
+async def linked_candidates(search: Search, address: Address, trace: LookupTrace) -> list[Candidate]:
+    law, link = search.law, address.link
+    trace.searched = f"the instrument the link {address.url} belongs to ({link.terms!r})"
+    for collection, territory in _link_searches(law, address, trace.collection):
+        plan = {"collection": collection, "terms": link.terms, "title": "", "territory": territory}
+        args = _search_args(law, plan, "")
+        if address.has_section and _takes_provision(law):
+            args.update(provision=address.number, provision_kind=address.kind)
+        own = [hit for hit in await _hits(search, args) if _under(hit, link.instrument, law)]
+        if own:
+            trace.collection = collection
+            return [candidate_from_hit(own[0], law)]
+    if link.reference:
+        return [Candidate(title="", url=address.url, citation_url=address.url, origin="address")]
+    return [
+        Candidate(
+            title="",
+            citation_url=address.url,
+            origin="address",
+            unavailable=(
+                f"{law.wording.source} serves no document at this link without its document number, and a search "
+                f"for {link.terms!r} found no instrument under {link.instrument}. Name the "
+                f"{law.section_sign} and the law instead, e.g. instrument='{law.section_sign} 1 <law>'"
+            ),
+        )
+    ]
+
+
+def _link_searches(law: LawSource, address: Address, named: str) -> list[tuple[str, str]]:
+    if named:
+        return list(dict.fromkeys(((named, address.territory), (named, ""))))
+    regional, national = law.lookup.statute(subdivision=True).id, law.lookup.statute(subdivision=False).id
+    first = [(regional, address.territory)] if address.territory else []
+    return list(dict.fromkeys((*first, (national, ""), (regional, ""))))
+
+
+def _under(hit, instrument: str, law: LawSource) -> bool:
+    own = law.engine.provision_link(law.public_host(hit.citation_url or hit.fetch_url))
+    return own is not None and own.instrument == instrument
 
 
 def listed_candidates(question: str, address: Address, law: LawSource) -> list[Candidate] | None:

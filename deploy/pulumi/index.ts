@@ -428,6 +428,9 @@ export const dnsRecords = dns
   ? pulumi.all(managedRecordNames(dns)).apply((names) => names.join(", "))
   : pulumi.output("(none: dnsEnabled=false — records are maintained by hand)");
 export const { inboundMailWorker, inboundMailOperator, inboundMailCloudflare } = inboundMailOutputs(cfg, inboundMail);
+export const deployedCommits = cfg.images.commits;
+// The tag this deploy pinned; every image carries it, so it is the one to roll back to.
+export const deployedTag = cfg.images.tag;
 export const deployedImages = {
   backend: backendImage(cfg),
   frontend: frontendImage(cfg),

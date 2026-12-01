@@ -4,6 +4,8 @@ import logging
 import re
 from dataclasses import dataclass
 
+from public_sources.engines.base import ProvisionLink
+
 from agent.knowledge.law_lookup.locus import Grammar
 from agent.knowledge.law_lookup.source import LawSource
 
@@ -36,6 +38,7 @@ class Address:
     document_number: str = ""
     territory: str = ""
     territory_source: str = ""
+    link: ProvisionLink | None = None
 
     @property
     def has_section(self) -> bool:
@@ -111,11 +114,14 @@ def parse_address(question: str, instrument: str, jurisdiction: str, law: LawSou
     url = instrument if law.addressable(instrument) else ""
     number = instrument if not url and _DOCUMENT_NUMBER_RE.match(instrument) else ""
     source = instrument if instrument and not url and not number else ""
+    link = law.engine.provision_link(url) if url else None
     kind, section, where = _first_section(source, grammar)
-    if not section:
+    if link is not None and link.provision:
+        source, kind, section, where = "", link.sign, link.provision, -1
+    elif not section:
         source = question or ""
         kind, section, where = _first_section(source, grammar)
-    items = _list_from(source, kind, where, grammar)[0] if kind else ()
+    items = _list_from(source, kind, where, grammar)[0] if kind and source else ()
     listed = items if len(items) > 1 else ()
     subsection = (
         None if listed else (grammar.subsection.search(instrument) or grammar.subsection.search(question or ""))
@@ -132,6 +138,7 @@ def parse_address(question: str, instrument: str, jurisdiction: str, law: LawSou
         document_number=number,
         territory=territory,
         territory_source=territory_source,
+        link=link,
     )
 
 

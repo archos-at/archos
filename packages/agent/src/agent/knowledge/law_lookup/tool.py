@@ -31,7 +31,9 @@ from agent.knowledge.law_lookup.miss import miss_message
 from agent.knowledge.law_lookup.passages import build_passages
 from agent.knowledge.law_lookup.picker import make_picker
 from agent.knowledge.law_lookup.planner import make_planner
+from agent.knowledge.law_lookup.render import format_listing
 from agent.knowledge.law_lookup.render import format_passages
+from agent.knowledge.law_lookup.render import listing_notes
 from agent.knowledge.law_lookup.render import unread_versions
 from agent.knowledge.law_lookup.source import LawSource
 from agent.knowledge.law_lookup.source import law_source
@@ -224,14 +226,18 @@ class _Lookup:
         documents = await fetch_documents(bound.client, trace.candidates, trace, self.ttl)
         selections = await select_passages(bound.picker, question, address, documents, trace, law)
         passages = build_passages(selections, address, law)
-        ingested = await ingest_documents(documents, self.config.ingest_into_knowledge, law, self.ttl)
+        ingested = await ingest_documents(
+            documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings
+        )
         emit_lookup_span(question, address, trace, passages, tool)
         outcome.hits = len(passages)
         notes = [line for line in (note, today_note(as_of, now) if current else "") if line]
+        if not passages and trace.listings:
+            return format_listing(trace.listings, address, law, tool, notes)
         if not passages:
             return "\n".join([*notes, miss_message(question, address, trace, law)])
         capture_passages(passages)
-        notes += unread_versions(trace, law)
+        notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
         return format_passages(passages, ingested, address, law, tool, notes)
 
 
