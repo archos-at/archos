@@ -546,7 +546,7 @@ seam so every producer rides one switch rather than one each.
 
 The seam was real, and this is the proof: changing the output format was **a new
 renderer at an existing call site**, not a new pipeline. `fileGeneratedDocument`
-is untouched; `research-report.ts` swapped `answer-export/docx` for
+is untouched; the (since retired) research report filing swapped `answer-export/docx` for
 `@/lib/pdf/markdown-pdf` and passed the same two provenance options.
 
 **Why the format changed.** `PREVIEW_TYPES` in
