@@ -22,10 +22,9 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'List the skills in reach',
     description:
-      'Every skill you can see: the platform’s offers, the office’s, your own and, with `projectId`, the project’s. ' +
-      'Each row has its `scope` (`platform`, `organization`, `user`, `project`), whether it is enabled, whether you ' +
-      'may edit it (`canEdit`) and `shadowedBy` when a narrower skill of the same name wins (project, then yours, ' +
-      'then the office’s, then the platform’s). Ids feed skill-update and skill-delete; names feed task-create.',
+      'Every skill you can see: the platform’s, the office’s, yours and, with `projectId`, the project’s. Each row ' +
+      'has `scope`, `enabled`, `canEdit` and `shadowedBy` when a narrower skill of that name wins (project, yours, ' +
+      'office, platform). Ids feed skill-update and skill-delete; names feed task-create.',
     method: 'GET',
     path: '/api/skills',
     query: skillReachQuerySchema,
@@ -36,10 +35,9 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Find the office’s procedures for a task',
     description:
-      'The office’s skills are its written procedures: search them before acting on office work. Ranks the enabled ' +
-      'skills by your words (name, description, then body) and answers each hit’s name, description and up to ' +
-      'three matching body lines with their line numbers. Empty `query` lists them all. With `projectId`, the ' +
-      'project’s skills are searched too. Read one with skill-get.',
+      'Skills are the office’s ways of working: search them before office work. Ranks enabled skills by name, ' +
+      'description, then body, with up to three matching body lines per hit. With `projectId`, the project’s too. ' +
+      'Read one with skill-get.',
     method: 'GET',
     path: '/api/skills/search',
     query: skillSearchQuerySchema,
@@ -50,9 +48,8 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Read one of the office’s procedures',
     description:
-      'One enabled skill by name (from skill-search): its description and its full Markdown body, the steps to ' +
-      'follow. Pass the same `projectId` you searched with, so the project’s skill of that name wins. Load it ' +
-      'before doing the work it describes.',
+      'One enabled skill by name, with its full Markdown body. Pass the `projectId` you searched with, so the ' +
+      'project’s skill of that name wins. Read it before the work it describes.',
     method: 'GET',
     path: '/api/skills/by-name/[name]',
     query: skillReachQuerySchema,
@@ -64,9 +61,8 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'List the skills a conversation turn may invoke',
     description:
-      'The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue ' +
-      'behind the composer’s "/" menu and the one the agent is given at turn start. With `projectId`, the ' +
-      'project’s skills are in it too.',
+      'Name and description of each skill this member may invoke in a turn: the composer’s "/" menu. With ' +
+      '`projectId`, the project’s too.',
     method: 'GET',
     path: '/api/skills/invocable',
     query: skillReachQuerySchema,
@@ -77,11 +73,9 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Write a skill for yourself, the office or a project',
     description:
-      'Create a skill: a way of working (steps, checks, questions, what to deliver), never a country’s rules, which ' +
-      'the agent reads from the knowledge records. `scope` is `user` (only you; needs nothing), `organization` ' +
-      '(the whole office; needs org:skills:manage, the default) or `project` with `projectId` (needs ' +
-      'project:skills:manage there). Lowercase hyphenated `name`, unique within its scope, `description`, markdown ' +
-      '`body`, and optionally `metadata`, `enabled` or `categoryId` (skill-category-list).',
+      'Create a way of working (steps, checks, questions, deliverables), never a country’s rules. `scope`: `user` ' +
+      '(only you), `organization` (default; needs org:skills:manage) or `project` with `projectId` (needs ' +
+      'project:skills:manage). A lowercase hyphenated `name` unique in its scope, `description` and Markdown `body`.',
     method: 'POST',
     path: '/api/skills',
     body: createSkillSchema,
@@ -92,9 +86,8 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Change a skill',
     description:
-      'Patch any of a skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` ' +
-      'removes it from its category). Platform skills have no id here; a person switches those on or off. Needs ' +
-      'what its scope needs: your own, org:skills:manage for the office’s, project:skills:manage for a project’s.',
+      'Patch a skill’s fields; `categoryId: null` removes its category. Needs your own skill, ' +
+      'org:skills:manage for the office’s or project:skills:manage for a project’s.',
     method: 'PATCH',
     path: '/api/skills/[skillId]',
     params: skillParams,
@@ -107,8 +100,8 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Delete a skill',
     description:
-      'Delete a skill you may change (see skill-update). Tasks keep the copy they took when they were made. To ' +
-      'switch a skill off while keeping it, use skill-update with `enabled: false`.',
+      'Delete a skill you may change. Tasks keep their copy. To keep it but switch it off, use skill-update with ' +
+      '`enabled: false`.',
     method: 'DELETE',
     path: '/api/skills/[skillId]',
     params: skillParams,
@@ -148,8 +141,8 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'List the skill categories',
     description:
-      'The categories that arrange the toolbox: platform categories first (read-only), then the organization’s own. ' +
-      'Category ids feed skill-create, skill-update and the category operations.',
+      'Platform categories first (read-only), then the organization’s. Ids feed skill-update and the category ' +
+      'operations.',
     method: 'GET',
     path: '/api/skill-categories',
     load: () => import('@/app/api/skill-categories/route'),
@@ -159,8 +152,7 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Create a skill category',
     description:
-      'Add an organization category with a `name`, optional `description` and `sortOrder`. Needs org:skills:manage. ' +
-      'Returns the new category with its id.',
+      'Add an organization category: `name`, optional `description` and `sortOrder`. Needs org:skills:manage.',
     method: 'POST',
     path: '/api/skill-categories',
     body: createCategorySchema,
@@ -171,8 +163,7 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Edit a skill category',
     description:
-      'Rename, re-describe or re-order one of the organization’s categories. Platform categories answer 404 here. ' +
-      'Needs org:skills:manage.',
+      'Rename, re-describe or re-order an organization category (a platform one is 404). Needs org:skills:manage.',
     method: 'PATCH',
     path: '/api/skill-categories/[categoryId]',
     params: categoryParams,
@@ -185,7 +176,7 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Delete a skill category',
     description:
-      'Remove one of the organization’s categories. Platform categories answer 404 here. Needs org:skills:manage.',
+      'Remove an organization category (a platform one is 404). Needs org:skills:manage.',
     method: 'DELETE',
     path: '/api/skill-categories/[categoryId]',
     params: categoryParams,
