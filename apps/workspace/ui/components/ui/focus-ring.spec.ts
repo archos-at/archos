@@ -56,8 +56,7 @@ vi.mock('@/features/layout/store', () => {
     toggleDataSource: vi.fn(),
     setEnabledDataSources: vi.fn(),
     fetchDataSources: vi.fn(),
-    dataSourcesLoading: false,
-    dataSourcesError: null as string | null,
+    sourceCatalog: { phase: 'ready' as const },
   })
   return { useLayoutStore: Object.assign(vi.fn((selector?: (s: ReturnType<typeof state>) => unknown) => (selector ? selector(state()) : state())), { getState: state }) }
 })

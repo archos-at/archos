@@ -10,6 +10,7 @@ import type { AttachSource } from '../components/ComposerAttach'
 import type { SetComposerNote } from '../components/input-area/composer-types'
 import { useChatDropTarget } from '../components/chat-drop-zone'
 import { useLayoutStore } from '../store'
+import { selectKnowledgeLayerOpen } from '../source-catalog'
 import { composerDropRefusal } from '../lib/composer-drop-refusal'
 
 interface ComposerAttachmentsInput {
@@ -37,7 +38,7 @@ export function useComposerAttachments({
   const ensureSession = useChatStore((state) => state.ensureSession)
   const ensureConversationExists = useChatStore((state) => state._ensureConversationExists)
   const isStreaming = useChatStore((s) => s.isStreaming)
-  const knowledgeLayerAvailable = useLayoutStore((s) => s.knowledgeLayerAvailable)
+  const knowledgeLayerAvailable = useLayoutStore(selectKnowledgeLayerOpen)
 
   const handleFilesSelected = useCallback(
     async (selected: File[], source: AttachSource = 'picker') => {

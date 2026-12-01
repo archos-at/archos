@@ -36,6 +36,7 @@ import { useSlashCommand } from '@/features/skills/hooks/use-slash-command'
 import { useDocumentReference } from '@/features/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
 import { useLayoutStore } from '../../store'
+import { selectKnowledgeLayerOpen } from '../../source-catalog'
 import { computePresetSourceIds } from '../../lib/source-presets'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
@@ -175,7 +176,7 @@ export function useInputAreaController({
     return () => setChatSendFn(null)
   }, [sendMessage, setChatSendFn])
 
-  const knowledgeLayerAvailable = useLayoutStore((s) => s.knowledgeLayerAvailable)
+  const knowledgeLayerAvailable = useLayoutStore(selectKnowledgeLayerOpen)
   const applySourcePreset = useLayoutStore((s) => s.applySourcePreset)
   const projectId = useChatStore((s) => s.projectId)
 

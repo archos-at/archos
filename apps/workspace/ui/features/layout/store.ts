@@ -18,8 +18,7 @@ const initialState: LayoutState = {
   availableDataSources: null,
   knowledgeLayerAvailable: false, // Default to false until API confirms availability
   vlmAvailable: false, // Default to false until API confirms the VLM capability
-  dataSourcesLoading: false,
-  dataSourcesError: null,
+  sourceCatalog: { phase: 'unknown' },
   activeSourcePreset: null,
   dataSourcePanelTab: 'connections',
 }
@@ -75,7 +74,7 @@ export const useLayoutStore = create<LayoutStore>()(
         ),
 
       fetchDataSources: async (authToken?: string) => {
-        set({ dataSourcesLoading: true, dataSourcesError: null }, false, 'fetchDataSources/start')
+        set({ sourceCatalog: { phase: 'loading' } }, false, 'fetchDataSources/start')
 
         try {
           const client = createDataSourcesClient({ authToken })
@@ -90,8 +89,7 @@ export const useLayoutStore = create<LayoutStore>()(
               vlmAvailable: response.vlm_available,
               enabledDataSourceIds: enabledIds,
               activeSourcePreset: null,
-              dataSourcesLoading: false,
-              dataSourcesError: null,
+              sourceCatalog: { phase: 'ready' },
             },
             false,
             'fetchDataSources/success'
@@ -99,10 +97,7 @@ export const useLayoutStore = create<LayoutStore>()(
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Failed to fetch data sources'
           set(
-            {
-              dataSourcesLoading: false,
-              dataSourcesError: errorMessage,
-            },
+            { sourceCatalog: { phase: 'failed', error: errorMessage } },
             false,
             'fetchDataSources/error'
           )
