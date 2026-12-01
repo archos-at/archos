@@ -265,6 +265,14 @@
         },
         {
           "section": "fixes",
+          "area": "tasks",
+          "text": {
+            "en": "A task now works with the same skills as a chat with {productName} in its project, and follows the skill you attached to it. Until now a task run saw no skills at all and ignored the attached one.",
+            "de": "Ein Task verwendet jetzt dieselben Skills wie ein Chat mit {productName} in seinem Projekt und folgt dem ihm zugewiesenen Skill. Bisher standen einem Task-Run keine Skills zur Verfügung, und der angehängte Skill wurde ignoriert."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "bim",
           "text": {
             "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",

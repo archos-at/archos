@@ -1188,6 +1188,10 @@
     "de": "Ein Auftrag läuft jetzt in der Unterhaltung, in der er erteilt wurde, mit Fortschritt und Bericht als eine Nachricht dort. Ein wiederkehrender Auftrag bekommt eine eigene Unterhaltung, in der jede Ausführung unter der vorigen erscheint."
   },
   {
+    "en": "A task now works with the same skills as a chat with {productName} in its project, and follows the skill you attached to it. Until now a task run saw no skills at all and ignored the attached one.",
+    "de": "Ein Task verwendet jetzt dieselben Skills wie ein Chat mit {productName} in seinem Projekt und folgt dem ihm zugewiesenen Skill. Bisher standen einem Task-Run keine Skills zur Verfügung, und der angehängte Skill wurde ignoriert."
+  },
+  {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
     "de": "Ein Auftrag, den Sie Piloti übergeben, erscheint jetzt als Block in der Unterhaltung, in der Sie ihn erteilt haben: Titel, Stand, Phasen und Laufzeit, laufend aktualisiert, mit dem fertigen Bericht darunter."
   },
