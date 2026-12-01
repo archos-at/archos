@@ -169,6 +169,10 @@ turns, which reverses two parts of this decision for that harness only; the lega
   new skill) is an appended `<context_update>` carrying only the changed parts, never a rewrite of
   the head (`core/deep/memory.head_messages`). The question-ranked memory digest stays in the note,
   for the reason found by the review above.
+* **Personal memory is stored in the checkpoint.** Because the head is a stored message, `me.md`
+  lands in the conversation's checkpoint. That is accepted: personal memory is loaded only in a
+  solo conversation, which only its owner reads, and the checkpoint is erased with the
+  conversation.
 * **Breakpoints:** the static system block and the head, plus the tail the caching branch adds;
   `prepare_request` refuses more than four (`prompt_caching.check_breakpoint_budget`).
 
