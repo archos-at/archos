@@ -12,8 +12,10 @@ from agent.core.deep import memory as deep_memory
 from agent.core.deep.memory import HEAD_TAG
 from agent.core.deep.memory import head_messages
 from agent.core.deep.middleware import prompt as deep_prompt
+from agent.core.deep.middleware.prompt import OFFICE_KEY
 from agent.core.deep.middleware.prompt import render_turn_note
 from agent.core.deep.middleware.prompt import turn_messages
+from agent.core.deep.middleware.prompt import with_static_block
 
 DROPPED = {
     "skills_block": "the catalog rides the conversation head (/skills/ section), once per conversation",
@@ -72,8 +74,12 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
     sent = "".join(content_to_text(m.content) for m in turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES))
     for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf", "GK 4"):
         assert text in sent, text
-    for text in ("name=Wohnbau", "Kurz antworten.", "Abstand immer mit Fundstelle", "mag kurze Antworten"):
+    for text in ("name=Wohnbau", "Abstand immer mit Fundstelle", "mag kurze Antworten"):
         assert sent.count(text) == 1, text
+    blocks = with_static_block(None, "STATIC", context.extras[OFFICE_KEY]).content
+    system = content_to_text(blocks)
+    assert "Kurz antworten." not in sent and system.count("Kurz antworten.") == 1
+    assert blocks[0]["text"] == "STATIC" and blocks[1]["text"].startswith("<office_instructions>")
     for text in ("Wohnbau Graz", "restricted_conversation", "deep_research_off"):
         assert text not in sent, text
 
@@ -96,3 +102,10 @@ def test_the_head_and_the_note_are_stored_messages_before_the_question():
     assert HEAD_TAG in head.additional_kwargs
     assert content_to_text(note.content).startswith("<turn_context>")
     assert asked is question
+
+
+def test_an_office_without_instructions_gets_the_static_prompt_alone():
+    context = _context([], org_instructions=None)
+    turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES)
+    system = with_static_block(None, "STATIC", context.extras[OFFICE_KEY])
+    assert content_to_text(system.content) == "STATIC" and len(system.content) == 1

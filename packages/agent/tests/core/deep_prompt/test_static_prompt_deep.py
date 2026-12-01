@@ -33,10 +33,16 @@ def _section(name: str) -> str:
     return _committed().split(f"\n<{name}>\n")[1].split(f"\n</{name}>")[0]
 
 
-def _examples() -> list[tuple[str, str]]:
-    block = _committed().split("<examples>\n")[1].split("</examples>")[0]
-    turns = [turn for turn in re.split(r"^User: ", block, flags=re.MULTILINE) if turn.strip()]
-    return [tuple(turn.split("\n", 1)) for turn in turns]  # ty: ignore[invalid-return-type]
+ANSWER_AS_THE_FORM_DESCRIBES = """---
+topic: Corridor
+verdict: 1,20\u00a0m | Minimum corridor width | Guideline N, 0.0, edition YYYY
+---
+The corridor must be at least **1,20\u00a0m** wide [1]. Section A-A shows 1,25\u00a0m [2], a reading.
+
+**References:**
+- [1] guideline_n.pdf, p.12
+- [2] section_a-a.pdf, p.1
+"""
 
 
 def test_the_deep_prompt_stays_within_its_budget():
@@ -47,7 +53,7 @@ def test_the_deep_prompt_stays_within_its_budget():
 def test_the_sections_are_the_recorded_ones_in_order_and_each_is_closed():
     text = "\n" + _committed()
     opened = re.findall(r"\n<([a-z_]+)>\n", text)
-    assert tuple(name for name in opened if name != "examples") == SECTIONS
+    assert tuple(opened) == SECTIONS
     for name in opened:
         assert text.count(f"\n<{name}>\n") == text.count(f"\n</{name}>\n") == 1, name
 
@@ -93,27 +99,35 @@ def test_the_answer_form_names_what_the_parsers_read():
     assert form.index("{{ card_index }}") > form.index("```card")
 
 
-def test_the_examples_open_with_the_header_and_read_as_the_parser_reads_an_answer():
-    examples = _examples()
-    assert examples
-    keys: set[str] = set()
-    for question, reply in examples:
-        assert question.strip()
-        assert reply.startswith("---\n"), question
-        answer = read_answer(reply)
-        assert answer.fields, question
-        assert set(answer.fields) <= set(HEADER_KEYS)
-        keys |= set(answer.fields)
-        if "verdict" in answer.fields:
-            verdict = flat_verdict(answer.fields["verdict"], answer.fields.get("topic"))
-            assert verdict is not None and len(verdict["value"]) < 60, question
-            assert verdict["value"] in answer.prose, "the header claims nothing the prose does not say"
-        cited = set(INLINE_CITATION_RE.findall(answer.prose))
-        listed = {number for number, _ in CITATION_LINE_RE.findall(answer.sources_text)}
-        assert cited == listed, question
-        if listed:
-            assert is_sources_heading(answer.sources_text.strip().splitlines()[0])
-    assert keys == set(HEADER_KEYS)
+def test_the_header_is_described_in_the_order_the_parser_writes_it():
+    form = _section("answer_form")
+    places = [form.index(f"`{key}: <") for key in HEADER_KEYS]
+    assert places == sorted(places)
+    assert "`topic` before `verdict`" in form and "before any prose" in form
+    assert "Leave the line out" in form
+
+
+def test_an_answer_written_as_the_form_describes_reads_as_the_parser_reads_it():
+    answer = read_answer(ANSWER_AS_THE_FORM_DESCRIBES)
+    assert answer.fields is not None and tuple(answer.fields) == HEADER_KEYS
+    verdict = flat_verdict(answer.fields["verdict"], answer.fields["topic"])
+    assert verdict is not None and len(verdict["value"]) < 60
+    assert set(verdict["reference"]) == {"document", "section", "edition"}
+    assert verdict["value"] in answer.prose and "---" not in answer.prose
+    cited = set(INLINE_CITATION_RE.findall(answer.prose))
+    listed = {number for number, _ in CITATION_LINE_RE.findall(answer.sources_text)}
+    assert cited == listed == {"1", "2"}
+    assert is_sources_heading(answer.sources_text.strip().splitlines()[0])
+    assert read_answer("Plain reply.").fields is None
+
+
+def test_the_prompt_holds_no_example_and_no_german_but_the_tokens_code_reads():
+    text = _committed()
+    assert "<examples>" not in text and "User:" not in text
+    outside_code = re.sub(r"`[^`\n]*`", "", text)
+    assert not re.search(r"[äöüÄÖÜß„“]", outside_code)
+    german_tokens = set(re.findall(r"`([^`\n]*[äöüÄÖÜß][^`\n]*)`", text))
+    assert german_tokens <= {"erfüllt", "nicht erfüllt", "zu prüfen"}
 
 
 def test_the_rich_blocks_taught_are_the_ones_the_server_keeps():
@@ -131,7 +145,7 @@ def test_the_rich_blocks_taught_are_the_ones_the_server_keeps():
 def test_every_status_word_taught_is_one_the_renderer_marks():
     rendered = set(re.findall(r"\['([^']+)', '[a-z]+'", STATUS_MARKS.read_text(encoding="utf-8")))
     assert len(rendered) > 20
-    line = next(line for line in _section("formatting").splitlines() if line.startswith("A Status cell"))
+    line = next(line for line in _section("formatting").splitlines() if line.startswith("A status cell"))
     taught = re.findall(r"`([^`]+)`", line)
     assert len(taught) >= 10
     assert set(taught) <= rendered, set(taught) - rendered

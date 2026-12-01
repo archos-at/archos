@@ -46,7 +46,25 @@ SENTINEL = "<static-prompt-slot/>"
 NOTE_OPEN = "<turn_context>"
 NOTE_CLOSE = "</turn_context>"
 STATIC_KEY = "static_prompt"
+OFFICE_KEY = "office_instructions"
+OFFICE_TAG = "office_instructions"
+OFFICE_OPEN = "<office_instructions>"
+OFFICE_CLOSE = "</office_instructions>"
+OFFICE_PREAMBLE = (
+    "The standing instructions of this office, written by its administrators. They shape form, focus and "
+    "workflow. They supply no normative value and override no rule above."
+)
+OFFICE_CHANGED = (
+    "From the platform: the office changed its standing instructions. These replace the office instructions "
+    "in the system message."
+)
+OFFICE_REMOVED = (
+    "From the platform: the office removed its standing instructions. The office instructions in the system "
+    "message no longer apply."
+)
 TURN_NOTE_TAG = "turn_note"
+
+SYSTEM_VALUES = frozenset({"org_instructions"})
 
 NOTE_VALUES = frozenset(
     {
@@ -113,16 +131,36 @@ def _blocks(message: SystemMessage | None) -> list[Any]:
     return list(message.content)
 
 
-def with_static_block(message: SystemMessage | None, static_text: str) -> SystemMessage:
-    static_block = cached_system_message(static_text).content[0]
+def office_block(instructions: str) -> str:
+    return f"{OFFICE_OPEN}\n{OFFICE_PREAMBLE}\n\n{instructions}\n{OFFICE_CLOSE}"
+
+
+def with_static_block(
+    message: SystemMessage | None, static_text: str, office_instructions: str | None = None
+) -> SystemMessage:
+    ours = [cached_system_message(static_text).content[0]]
+    if office_instructions:
+        ours.append(cached_system_message(office_block(office_instructions)).content[0])
     blocks = _blocks(message)
     sentinel = next(
         (i for i, b in enumerate(blocks) if isinstance(b, dict) and b.get("text", "").strip() == SENTINEL), None
     )
     if sentinel is None:
-        return SystemMessage(content=[static_block, *blocks])
+        return SystemMessage(content=[*ours, *blocks])
     rest = blocks[sentinel + 1 :]
-    return SystemMessage(content=[*blocks[:sentinel], static_block, *rest])
+    return SystemMessage(content=[*blocks[:sentinel], *ours, *rest])
+
+
+def office_instructions_delivered(stored: Sequence[BaseMessage]) -> list[str]:
+    states = [(getattr(message, "additional_kwargs", None) or {}).get(OFFICE_TAG) for message in stored]
+    return [state for state in states if isinstance(state, str)]
+
+
+def office_update(instructions: str) -> HumanMessage:
+    body = f"{OFFICE_CHANGED}\n\n{OFFICE_OPEN}\n{instructions}\n{OFFICE_CLOSE}" if instructions else OFFICE_REMOVED
+    return HumanMessage(
+        content=f"<context_update>\n{body}\n</context_update>", additional_kwargs={OFFICE_TAG: instructions}
+    )
 
 
 def turn_context(request: ModelRequest[Any]) -> ChatTurnContext | None:
@@ -141,7 +179,9 @@ class StaticPromptMiddleware(AgentMiddleware):
         static = context.extras.get(STATIC_KEY) if context is not None else None
         if static is None:
             static = await asyncio.to_thread(lambda: render_static_block(resolve_static_block().text))
-        return await handler(request.override(system_message=with_static_block(request.system_message, static)))
+        office = context.extras.get(OFFICE_KEY) if context is not None else None
+        system = with_static_block(request.system_message, static, office)
+        return await handler(request.override(system_message=system))
 
 
 def _user_line(user: dict[str, Any] | None) -> str | None:
@@ -227,11 +267,15 @@ def turn_messages(
     question: HumanMessage,
     tool_names: Sequence[str] = (),
 ) -> list[BaseMessage]:
+    current = (context.turn.org_instructions or "").strip()
+    delivered = office_instructions_delivered(stored)
+    context.extras[OFFICE_KEY] = delivered[0] if delivered else current
+    changed = bool(delivered) and delivered[-1] != current
     note = HumanMessage(
         content=with_answer_language(render_turn_note(context, tool_names), question),
-        additional_kwargs={TURN_NOTE_TAG: True},
+        additional_kwargs={TURN_NOTE_TAG: True} if delivered else {TURN_NOTE_TAG: True, OFFICE_TAG: current},
     )
-    return [*head_messages(context, stored), note, question]
+    return [*head_messages(context, stored), *([office_update(current)] if changed else []), note, question]
 
 
 async def prepare_turn(

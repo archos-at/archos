@@ -173,7 +173,12 @@ turns, which reverses two parts of this decision for that harness only; the lega
   lands in the conversation's checkpoint. That is accepted: personal memory is loaded only in a
   solo conversation, which only its owner reads, and the checkpoint is erased with the
   conversation.
-* **Breakpoints:** the static system block and the head, plus the tail the caching branch adds;
+* **The office's instructions left the head (2026-12-01).** They are an added system prompt, not
+  memory, so they are the second block of the system message, after the static prompt and with
+  their own breakpoint (`core/deep/middleware/prompt.with_static_block`). The block is fixed per
+  conversation from a stamp on the first turn's note, and a change is one appended
+  `<context_update>`. `/memory/office.md` keeps the platform's lessons.
+* **Breakpoints:** the static system block, the office block and the head, plus the tail the caching branch adds;
   `prepare_request` refuses more than four (`prompt_caching.check_breakpoint_budget`).
 
 Confirmation: `tests/core/deep_prompt/test_cross_turn_prefix_deep.py` holds that turn N+1's first
