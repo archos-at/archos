@@ -257,6 +257,23 @@ describe('InputArea', () => {
   })
 
   describe('composer control row (WS-3)', () => {
+    test('an open project file leaves the Datengrundlage as the person chose it', () => {
+      mockAvailableDataSources = [
+        { id: 'knowledge_layer', name: 'Projektunterlagen' },
+        { id: 'ris', name: 'RIS – Österreichisches Recht' },
+      ]
+      mockComposerSubject = {
+        resourceType: 'document',
+        resourceId: 'doc-1',
+        filename: 'Baubeschreibung.pdf',
+        shelf: 'project',
+      }
+
+      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+
+      expect(mockApplySourcePreset).not.toHaveBeenCalled()
+    })
+
     test.skip('the trigger names the mix rather than counting it, and opens the picker', async () => {
       const user = userEvent.setup()
       render(<InputArea isAuthenticated={true} connectionMode="sse" />)

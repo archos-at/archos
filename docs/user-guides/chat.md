@@ -477,6 +477,12 @@ that cite two or more project files — picking would be a guess. Dismissing
 the peek drops the retrieval focus; it does not come back on the next render
 of the same answer.
 
+**An open file is a hint, not a limit.** While you ask about a file, „dieses
+Dokument“ means that file and its passages come first, but ARCHOS still reads
+the project's other documents, the Bürobibliothek, the building law and the web:
+„Vergleiche das mit dem Brandschutzkonzept“ works over an open Baubeschreibung.
+Only a choice you make in the Datengrundlage picker narrows the sources.
+
 **Sizing the peek.** The seam between the conversation and the file is a drag
 handle: pull it to give the document as much of the row as you want, between
 280px and 960px, and the chat column keeps its own floor (40% of the row), so on
