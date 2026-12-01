@@ -303,7 +303,6 @@ features:
       - event: job_run_finished
         where: {output: [chat, null]}
     visits: ['/app/projects/[id]/automation', '/app/projects/[id]/jobs']
-    agent_tools: [execute]
   - id: automation.skills
     capability: Work handed to {name}
     label: Skills verwalten

@@ -33,7 +33,6 @@ SELECT
         tool = 'tavily_search', 'knowledge.web',
         tool = 'web_search_tool', 'knowledge.web',
         tool = 'remember', 'memory.personal',
-        tool = 'execute', 'automation.tasks',
         NULL
     ) AS feature,
     JSONExtractString(e.properties, 'langfuse_user_id') AS langfuse_user_id,
