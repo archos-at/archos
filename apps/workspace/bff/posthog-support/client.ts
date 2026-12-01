@@ -102,10 +102,10 @@ function withRichContentImages(content: string, richContent: unknown): string {
 const ticketsUrl = (config: PosthogSupportConfig): string =>
   `${config.appHost}/api/projects/${config.projectId}/conversations/tickets/`
 
-export const ticketUrl = (config: PosthogSupportConfig, id: string): string =>
+const ticketUrl = (config: PosthogSupportConfig, id: string): string =>
   `${ticketsUrl(config)}${encodeURIComponent(id)}/`
 
-export const privateHeaders = (config: PosthogSupportConfig): Record<string, string> => ({
+const privateHeaders = (config: PosthogSupportConfig): Record<string, string> => ({
   Authorization: `Bearer ${config.personalApiKey}`,
   Accept: 'application/json',
 })
@@ -124,7 +124,7 @@ export async function send(
   }
 }
 
-export async function jsonOf(response: Response, what: string): Promise<unknown> {
+async function jsonOf(response: Response, what: string): Promise<unknown> {
   if (!response.ok) {
     throw new PosthogSupportUnavailableError(
       `PostHog Support ${what}: HTTP ${response.status}`,
@@ -141,7 +141,7 @@ export async function jsonOf(response: Response, what: string): Promise<unknown>
   }
 }
 
-export function parseOrThrow<T>(
+function parseOrThrow<T>(
   schema: z.ZodType<T, unknown>,
   body: unknown,
   what: string

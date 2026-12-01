@@ -4,11 +4,11 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { BadRequestError } from '@/lib/api/errors'
-import { supportImageUrl, type TipTapNode } from '@/lib/posthog-support/media'
 import type { PosthogSupportConfig } from '@/lib/posthog-support/types'
 import { PRODUCT_FEEDBACK_IMAGES_MAX } from './types'
 
 export const FEEDBACK_IMAGE_PATH = '/api/feedback/images/'
+export const TEAM_IMAGE_PATH = '/api/feedback/team-images/'
 
 const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const OWN_IMAGE = new RegExp(`^${FEEDBACK_IMAGE_PATH}(${GUID})$`, 'i')
@@ -107,7 +107,7 @@ const IMAGE_SLOT = '\uE000'
 
 export async function maskedTicketText(
   markdown: string,
-  config: Pick<PosthogSupportConfig, 'appHost'>,
+  config: Pick<PosthogSupportConfig, 'appOrigin'>,
   mask: (text: string) => Promise<string>
 ): Promise<ReadFeedbackMessage> {
   const tree = parse(markdown)
@@ -116,7 +116,7 @@ export async function maskedTicketText(
   const masked = await Promise.all(pieces.map((piece) => (piece.trim() ? mask(piece) : piece)))
   const plainText = masked
     .map((piece, index) =>
-      index < imageIds.length ? `${piece}![Bild ${index + 1}](${supportImageUrl(config, imageIds[index] ?? '')})` : piece
+      index < imageIds.length ? `${piece}[Bild ${index + 1}](${config.appOrigin ?? ''}${feedbackImagePath(imageIds[index] ?? '')})` : piece
     )
     .join('')
   return { imageIds, plainText }
@@ -130,26 +130,17 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-export function fromPosthogMarkdown(markdown: string, config: Pick<PosthogSupportConfig, 'appHost'> | null): string {
+export function fromPosthogMarkdown(
+  markdown: string,
+  config: Pick<PosthogSupportConfig, 'appHost' | 'appOrigin'> | null
+): string {
   if (!config) return markdown
-  const posthogImage = new RegExp(`${escapeRegExp(config.appHost)}/uploaded_media/(${GUID})`, 'gi')
-  return markdown.replace(posthogImage, (_, id: string) => feedbackImagePath(id.toLowerCase()))
-}
-
-export function imageNote(
-  ids: readonly string[],
-  config: Pick<PosthogSupportConfig, 'appHost'>,
-  lead: string
-): { message: string; richContent: { type: 'doc'; content: TipTapNode[] } } {
-  const urls = ids.map((id) => supportImageUrl(config, id))
-  return {
-    message: [lead, ...urls.map((url, index) => `![Bild ${index + 1}](${url})`)].join('\n\n'),
-    richContent: {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: lead }] },
-        ...urls.map((src, index) => ({ type: 'image', attrs: { src, alt: `Bild ${index + 1}` } })),
-      ],
-    },
-  }
+  const ownLink = new RegExp(
+    `(?<!!)\\[([^\\]]*)\\]\\(${escapeRegExp(config.appOrigin ?? '')}${escapeRegExp(FEEDBACK_IMAGE_PATH)}(${GUID})\\)`,
+    'gi'
+  )
+  const teamImage = new RegExp(`${escapeRegExp(config.appHost)}/uploaded_media/(${GUID})`, 'gi')
+  return markdown
+    .replace(ownLink, (_, alt: string, id: string) => `![${alt}](${feedbackImagePath(id.toLowerCase())})`)
+    .replace(teamImage, (_, id: string) => `${TEAM_IMAGE_PATH}${id.toLowerCase()}`)
 }

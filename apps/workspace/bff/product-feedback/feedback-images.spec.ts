@@ -5,14 +5,13 @@ vi.mock('server-only', () => ({}))
 
 import {
   fromPosthogMarkdown,
-  imageNote,
   maskedTicketText,
   plainExcerptText,
   readFeedbackMarkdown,
 } from './feedback-images'
 
 const ID = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
-const config = { appHost: 'https://eu.posthog.com' }
+const config = { appHost: 'https://eu.posthog.com', appOrigin: 'https://app.piloti.at' }
 const own = (alt = 'Fehler') => `![${alt}](/api/feedback/images/${ID})`
 const maskTerms = async (text: string) => text.replace(/Haus_Sonne|Anna Müller/g, '[maskiert]')
 
@@ -47,14 +46,14 @@ describe('the text the ticket gets', () => {
     expect(plainText).toBe('Projekt [maskiert] für [maskiert]')
   })
 
-  test('keeps the images as PostHog links and never sends their alt text or file name', async () => {
+  test('names each image as a link into the app, and never sends its alt text', async () => {
     const mask = vi.fn(maskTerms)
 
     const { plainText, imageIds } = await maskedTicketText(`Vorher\n\n${own('Grundriss Anna Müller')}\n\nNachher`, config, mask)
 
     expect(imageIds).toEqual([ID])
-    expect(plainText).toBe(`Vorher\n\n![Bild 1](https://eu.posthog.com/uploaded_media/${ID})\n\nNachher`)
-    expect(mask.mock.calls.flat().join('')).not.toContain('uploaded_media')
+    expect(plainText).toBe(`Vorher\n\n[Bild 1](https://app.piloti.at/api/feedback/images/${ID})\n\nNachher`)
+    expect(mask.mock.calls.flat().join('')).not.toContain('/api/feedback/images')
   })
 
   test('reads lists, links and code as plain text', async () => {
@@ -65,18 +64,12 @@ describe('the text the ticket gets', () => {
 })
 
 describe('around the ticket', () => {
-  test('points the member back at the BFF for PostHog images', () => {
-    expect(fromPosthogMarkdown(`![Bild 1](https://eu.posthog.com/uploaded_media/${ID})`, config)).toBe(
-      `![Bild 1](/api/feedback/images/${ID})`
+  test('shows the member their own image links as images again, and the team’s PostHog images through the BFF', () => {
+    expect(fromPosthogMarkdown(`So:\n\n[Bild 1](https://app.piloti.at/api/feedback/images/${ID})`, config)).toBe(
+      `So:\n\n![Bild 1](/api/feedback/images/${ID})`
     )
-    expect(fromPosthogMarkdown('![x](https://elsewhere.test/uploaded_media/abc)', config)).toContain('elsewhere.test')
-  })
-
-  test('shows the images to the team as a TipTap note', () => {
-    expect(imageNote([ID], config, 'Bilder:').richContent.content).toEqual([
-      { type: 'paragraph', content: [{ type: 'text', text: 'Bilder:' }] },
-      { type: 'image', attrs: { src: `https://eu.posthog.com/uploaded_media/${ID}`, alt: 'Bild 1' } },
-    ])
+    expect(fromPosthogMarkdown(`![](https://eu.posthog.com/uploaded_media/${ID})`, config)).toBe(`![](/api/feedback/team-images/${ID})`)
+    expect(fromPosthogMarkdown(`[Bild](https://elsewhere.test/api/feedback/images/${ID})`, config)).toContain('elsewhere.test')
   })
 
   test('reads as plain words where only an excerpt fits, without escapes or blank-paragraph entities', () => {

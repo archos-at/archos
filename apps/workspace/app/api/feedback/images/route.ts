@@ -3,9 +3,9 @@ import { FEEDBACK_IMAGE_LIMIT } from '@/lib/limits/catalog'
 import { uploadFeedbackImage } from '@/lib/product-feedback/service'
 
 export const POST = apiRoute(
-  async ({ request }) => uploadFeedbackImage((await parseFormData(request)).get('image')),
+  async ({ session, request }) => uploadFeedbackImage(session, (await parseFormData(request)).get('image')),
   {
-    authz: { enforcedBy: 'any member: the image goes to the platform PostHog project, bounded by FEEDBACK_IMAGE_LIMIT' },
+    authz: { enforcedBy: 'uploadFeedbackImage (any member; the image is stored in their organization, keyed to session.userId)' },
     limits: { rule: FEEDBACK_IMAGE_LIMIT },
     status: 201,
   }

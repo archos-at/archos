@@ -12,7 +12,7 @@ import {
 import { maskChatText } from '@/lib/upload-screening/service'
 import { fromPosthogMarkdown, maskedTicketText, readFeedbackMarkdown } from './feedback-images'
 import { ownReport, readableReport } from './report-access'
-import { showImagesInTicket } from './report-submission'
+import { assertOwnImages, attachOwnImages } from './image-service'
 import { markOwnProductFeedbackSeen } from './repository'
 import { toOwnSummary } from './own-summary'
 import { announceToSupport } from './support-analytics'
@@ -90,7 +90,8 @@ export async function replyToOwnProductFeedback(
   if (!config || !row.posthogTicketId || !row.posthogWidgetSessionId) {
     throw new ConflictError('This report cannot be answered here.')
   }
-  readFeedbackMarkdown(message)
+  const { imageIds } = readFeedbackMarkdown(message)
+  await assertOwnImages(session, imageIds, row.id)
   let masked: Awaited<ReturnType<typeof maskedTicketText>>
   try {
     masked = await maskedTicketText(message, config, async (text) => (await maskChatText(session.organizationId, text)).text)
@@ -110,6 +111,6 @@ export async function replyToOwnProductFeedback(
     throw error
   }
   announceToSupport('product_feedback_reply_sent', session, row, row.posthogTicketId)
-  await showImagesInTicket(config, row.posthogTicketId, masked.imageIds)
+  await attachOwnImages(session, imageIds, row.id)
   return getOwnProductFeedbackThread(session, id)
 }

@@ -332,11 +332,11 @@ const FEEDBACK_REPORT_LIMIT = { name: 'feedback-report', limit: 10, windowMs: 60
 const FEEDBACK_REPLY_LIMIT = { name: 'feedback-reply', limit: 60, windowMs: 60 * 60 * 1000 }
 
 /**
- * An image a member puts into feedback, uploaded to PostHog's media store.
+ * An image a member puts into feedback, uploaded into their office's bucket.
  *
- * Each upload is a file in the platform's PostHog project that nothing deletes,
- * so this rule bounds what one member can leave there. Ten images a report and
- * a few reports an hour stay well inside it.
+ * Each upload is stored before the message is sent, so this rule bounds what one
+ * member can leave there. Ten images a report and a few reports an hour stay
+ * well inside it.
  * @type {LimitRule}
  */
 const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 * 60 * 1000 }
@@ -344,9 +344,10 @@ const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 *
 /**
  * Reading a feedback image back through the BFF.
  *
- * Every read fetches the image from PostHog, whose rate limits the platform's
- * Support work shares. A thread holds a few dozen images at most and the
- * browser keeps each for a day, so this stops a loop, never a reader.
+ * Every read fetches the bytes from object storage, or from PostHog for an
+ * image the team put in a reply, whose rate limits the platform's Support work
+ * shares. A thread holds a few dozen images at most and the browser keeps each
+ * for a day, so this stops a loop, never a reader.
  * @type {LimitRule}
  */
 const FEEDBACK_IMAGE_READ_LIMIT = {

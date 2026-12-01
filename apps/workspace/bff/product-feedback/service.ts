@@ -8,4 +8,4 @@ export { claimProductFeedbackTicket, getProductFeedbackForPlatform, triageProduc
 export { hasUpdateSince } from './own-summary'
 export { listOfficeProductFeedbackThreads, listOwnProductFeedbackThreads } from './thread-list'
 export { getOwnProductFeedbackThread, replyToOwnProductFeedback } from './own-thread'
-export { feedbackImageResponse, uploadFeedbackImage } from './image-service'
+export { feedbackImageResponse, teamImageResponse, uploadFeedbackImage } from './image-service'

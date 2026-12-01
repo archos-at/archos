@@ -104,8 +104,7 @@ date.
   `organization:read`, `annotation:write`) and repository variable
   `POSTHOG_PROJECT_ID=269895` ([`contributing/ci.md`](../contributing/ci.md)).
 - [ ] **Support key for product feedback**: a person with PostHog access creates a
-  personal API key with scopes `ticket:read`, `ticket:write`,
-  `uploaded_media:write` (images in feedback) and
+  personal API key with scopes `ticket:read`, `ticket:write` and
   `organization_member:read` (the last is what the Slack alert's „Übernehmen"
   button needs to find the clicker in PostHog by email), and
   puts it in each stack's ESC environment: `esc env set

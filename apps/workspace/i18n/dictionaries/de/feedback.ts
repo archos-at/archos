@@ -24,7 +24,7 @@ export const feedback: typeof en.feedback = {
       upload: 'Das Bild konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.',
       tooMany: 'Höchstens {max} Bilder pro Nachricht.',
       type: 'Nur Bilder lassen sich einfügen: PNG, JPEG, GIF, WebP, AVIF oder BMP.',
-      tooLarge: 'Ein Bild darf höchstens 4 MB groß sein.',
+      tooLarge: 'Ein Bild darf höchstens 10 MB groß sein.',
     },
     allowContact: 'Sie dürfen mich dazu kontaktieren',
     allowContactHint: 'Wir antworten an {email}, wenn wir eine Rückfrage oder Neuigkeiten haben.',

@@ -55,38 +55,44 @@ is Markdown, which the stored report and the agent operations carry.
 still uploading, and an upload that lands after the text was sent or cleared
 is dropped. Images in pasted HTML (a copied web page) are left out.
 
-- **Images go to PostHog, and only there.** Each one is uploaded on insert
-  through `POST /api/feedback/images` (any member, `FEEDBACK_IMAGE_LIMIT`, 60 an
-  hour) to the project's media store (`POST /api/projects/<id>/uploaded_media/`,
-  scope `uploaded_media:write`), under a generic file name (`image.png`), never
-  the member's. Nothing of it is stored on our side. PostHog's own rules apply:
-  PNG, JPEG, GIF, WebP, AVIF or BMP, at most 4 MB, at most 10 images a message
+- **Images stay in the office.** A screenshot shows what the office works on
+  and cannot be masked the way text is, and PostHog serves every image it
+  stores to anyone holding the link, with no private option (checked in its
+  source: [PostHog's media API](https://github.com/PostHog/posthog/blob/master/posthog/api/uploaded_media.py)
+  and the ticket `attachments` action). So
+  each image is uploaded on insert through `POST /api/feedback/images` (any
+  member, `FEEDBACK_IMAGE_LIMIT`, 60 an hour) into the office's bucket, at
+  `org/<org id>/product-feedback/<image id>.<ext>`, with a row in
+  `product_feedback_images` (migration `0273`). PNG, JPEG, GIF, WebP, AVIF or
+  BMP, at most 10 MB, at most 10 images a message
   (`PRODUCT_FEEDBACK_IMAGES_MAX`). The editor refuses other types and sizes
   before uploading; the BFF decides the type by the bytes.
-- **PostHog serves an uploaded image to anyone holding its link**, without a
-  login, and an image cannot be masked against „Sensible Daten" the way the
-  text is. The data-flow register says so (`configs/subprocessors/posthog.yaml`,
-  flow `support`). An image a member uploads and then removes, or never sends,
-  stays in PostHog, and nothing on our side records who uploaded it: finding or
-  deleting one goes through PostHog.
-- **In the Markdown** an image is `![alt](/api/feedback/images/<media id>)`,
-  the BFF's own path. The BFF reads the message as a Markdown tree
-  (`readFeedbackMarkdown` in
+- **In the Markdown** an image is `![alt](/api/feedback/images/<image id>)`.
+  The BFF reads the message as a Markdown tree (`readFeedbackMarkdown` in
   `apps/workspace/bff/product-feedback/feedback-images.ts`): an image with any
-  other source, an image reference, or HTML holding `<img>` is refused (400)
-  before anything is stored, and every image counts toward the ten.
+  other source, an image reference, HTML holding `<img>`, or an image the
+  sender did not upload (or already sent with another report) is refused (400)
+  before anything is stored. Sending claims the images for the report
+  (`report_id`).
+- **Who may open an image** (`GET /api/feedback/images/<id>`,
+  `FEEDBACK_IMAGE_READ_LIMIT`): its uploader; an office admin
+  (`org:settings:manage`) once it was sent; platform staff
+  (`platform:settings:view`) once it was sent, from any office, under the
+  platform bypass. Everybody else gets a 404. Served sandboxed (`nosniff`,
+  `sandbox` CSP).
 - **Towards PostHog** the ticket gets plain text, not Markdown: the tree's
   words as typed (escapes and emphasis gone), masked piece by piece between the
-  images, and each image as `![Bild n](<app host>/uploaded_media/<id>)`. The
-  alt text never leaves. The images are also posted as an internal note
-  (`is_private`, TipTap `rich_content` image nodes) so the ticket shows them
-  inline; the widget API takes plain text only. A failed note keeps the ticket.
-- **Back from PostHog** the thread rewrites PostHog image URLs to
-  `/api/feedback/images/<id>`, including images the team pasted in PostHog's
-  editor, which live only in a reply's `rich_content` and are appended to its
-  text. That route reads the image from PostHog and answers it sandboxed
-  (`nosniff`, `sandbox` CSP), bounded by `FEEDBACK_IMAGE_READ_LIMIT`. The
-  member's browser never talks to PostHog for it.
+  images, and each image as a link, `[Bild n](<app origin>/api/feedback/images/<id>)`.
+  The alt text never leaves. PostHog shows the link as a link and fetches
+  nothing; the team opens it in the app, signed in. Slack gets the same link.
+- **Back from PostHog** the thread turns those links into images again, so the
+  member sees the images of their own replies. An image the team pastes in
+  PostHog's editor is PostHog-hosted and public by PostHog's design; it lives in
+  a reply's `rich_content`, is appended to its text, and reaches the member
+  through `GET /api/feedback/team-images/<id>`, which reads it from PostHog, so
+  the member's browser never talks to PostHog.
+- **Not built yet:** an image uploaded and never sent (`report_id` NULL) is
+  never cleaned up, and images do not count toward the office's storage quota.
 - **Excerpts** (the case list, the inbox rows) read the same tree as plain
   words, an image as 🖼.
 
@@ -135,7 +141,7 @@ report text to PostHog.
   platform page lists the report as not in PostHog yet.
 
 The server needs `POSTHOG_PERSONAL_API_KEY` (secret; scopes `ticket:read`,
-`ticket:write`, and `uploaded_media:write` for images) and `POSTHOG_PROJECT_ID`, from the Pulumi keys
+`ticket:write`) and `POSTHOG_PROJECT_ID`, from the Pulumi keys
 `grid-oib:posthogPersonalApiKey` and `grid-oib:posthogProjectId`. The widget
 token is read keyless from the project's public remote config, and the ticket
 call carries this deployment's origin, which must be listed in PostHog's

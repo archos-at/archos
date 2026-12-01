@@ -22,7 +22,7 @@ export const feedback = {
       upload: 'The image could not be uploaded. Please try again.',
       tooMany: 'At most {max} images per message.',
       type: 'Only images can be added: PNG, JPEG, GIF, WebP, AVIF or BMP.',
-      tooLarge: 'An image can be at most 4 MB.',
+      tooLarge: 'An image can be at most 10 MB.',
     },
     allowContact: 'You may contact me about this',
     allowContactHint: 'We reply to {email} if we have a question or news.',

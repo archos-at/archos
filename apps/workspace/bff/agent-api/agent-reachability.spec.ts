@@ -31,7 +31,11 @@ interface Exemption {
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'POST /api/feedback/images': {
     category: 'other',
-    reason: 'the image bytes the feedback editor uploads on paste or drop; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
+    reason: 'the image bytes the feedback editor uploads on paste or drop into the office bucket; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
+  },
+  'GET /api/feedback/team-images/[mediaId]': {
+    category: 'other',
+    reason: 'the bytes of an image the team put in a PostHog reply, for an <img> in the thread; feedback-thread-get names it by its path, and an agent reads no pixels through the API',
   },
   'GET /api/feedback/images/[mediaId]': {
     category: 'other',

@@ -4,11 +4,11 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { openFeedbackTicket } from '@/lib/posthog-support/client'
-import { addInternalNote } from '@/lib/posthog-support/media'
 import type { PosthogSupportConfig } from '@/lib/posthog-support/types'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { announceProductFeedback } from './announce'
-import { imageNote, maskedTicketText, readFeedbackMarkdown } from './feedback-images'
+import { maskedTicketText, readFeedbackMarkdown } from './feedback-images'
+import { assertOwnImages, attachOwnImages } from './image-service'
 import { insertProductFeedback, setProductFeedbackTicket } from './repository'
 import { announceToSupport } from './support-analytics'
 import { supportConfig } from './support-config'
@@ -37,22 +37,8 @@ async function openTicketFor(
     })
     await setProductFeedbackTicket(report.id, ticketId, widgetSessionId)
     announceToSupport('product_feedback_ticket_opened', session, report, ticketId)
-    await showImagesInTicket(config, ticketId, masked.imageIds)
   } catch (error) {
     console.error(`[product-feedback] report ${report.id} stored, but no Support ticket opened:`, error)
-  }
-}
-
-export async function showImagesInTicket(
-  config: PosthogSupportConfig,
-  ticketId: string,
-  ids: readonly string[]
-): Promise<void> {
-  if (ids.length === 0) return
-  try {
-    await addInternalNote(config, ticketId, imageNote(ids, config, 'Bilder aus der Nachricht des Mitglieds:'))
-  } catch (error) {
-    console.warn(`[product-feedback] ticket ${ticketId}: the images were not shown as a note:`, error)
   }
 }
 
@@ -60,7 +46,8 @@ export async function submitProductFeedback(
   session: AuthorizedSession,
   input: SubmitProductFeedbackInput
 ): Promise<SubmittedProductFeedbackView> {
-  readFeedbackMarkdown(input.message)
+  const { imageIds } = readFeedbackMarkdown(input.message)
+  await assertOwnImages(session, imageIds, null)
   const report = await insertProductFeedback({
     organizationId: session.organizationId,
     userId: session.userId,
@@ -73,6 +60,7 @@ export async function submitProductFeedback(
     allowContact: input.allowContact,
   })
 
+  await attachOwnImages(session, imageIds, report.id)
   await announceProductFeedback(report, await getOrganizationDisplayName(session.organizationId))
 
   const config = supportConfig()

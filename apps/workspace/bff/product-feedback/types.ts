@@ -25,7 +25,7 @@ export const PRODUCT_FEEDBACK_MESSAGE_MIN = 10
 
 export const PRODUCT_FEEDBACK_IMAGES_MAX = 10
 
-export const PRODUCT_FEEDBACK_IMAGE_BYTES_MAX = 4 * 1024 * 1024
+export const PRODUCT_FEEDBACK_IMAGE_BYTES_MAX = 10_000_000
 
 export const PRODUCT_FEEDBACK_IMAGE_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp'
 
