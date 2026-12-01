@@ -135,8 +135,14 @@ async function resolveFor(organizationId: string, inputs: ContextDigestInputs, t
   }
 }
 
-async function resolution(organizationId: string, projectId: string | null, time: PhaseTimer, asOf?: string): Promise<KnowledgeContext> {
-  const read = await readContextInputs(organizationId, projectId)
+async function resolution(
+  organizationId: string,
+  projectId: string | null,
+  time: PhaseTimer,
+  asOf?: string,
+  today: string | null = null,
+): Promise<KnowledgeContext> {
+  const read = await readContextInputs(organizationId, projectId, today)
   const inputs = asOf ? { ...read, asOf } : read
   const key = contextCacheKey(organizationId, projectId, contextDigest(inputs))
   return getCached(key, CONTEXT_TTL_MS, () => resolveFor(organizationId, inputs, time))
@@ -155,7 +161,11 @@ export function unavailableContext(date: string): KnowledgeContext {
   return { gate: { state: 'knowledge_unavailable', reason: null, leaves: [] }, packs: [], chains: {}, date, procedures: [], uses: [], text: null, retrieval: { countries: [] } }
 }
 
-export async function readContextInputs(organizationId: string, projectId: string | null): Promise<ContextDigestInputs> {
+export async function readContextInputs(
+  organizationId: string,
+  projectId: string | null,
+  today: string | null = null,
+): Promise<ContextDigestInputs> {
   const [countries, profile, zone, stamp, setupRecords] = await Promise.all([
     readOrganizationCountries(organizationId),
     projectId ? findProjectProfileInOrg(projectId, organizationId) : Promise.resolve(null),
@@ -167,7 +177,7 @@ export async function readContextInputs(organizationId: string, projectId: strin
   const officeAssumed = assumedSubdivisionOf(setupRecords, countries.homeCountry)?.territoryId ?? null
   const sites = siteLeaves(profile?.profile, subdivisionTerritories(setupRecords), officeAssumed)
   const facts = profile?.profile?.facts ?? {}
-  const date = calendarDayIn(zone)
+  const date = today ?? calendarDayIn(zone)
   return {
     homeCountry: countries.homeCountry,
     entitled,
@@ -215,10 +225,11 @@ export async function knowledgeContextForTurn(
   time: PhaseTimer = untimed,
   conversationId: string | null = null,
   reader: ContextReader = 'turn',
+  today: string | null = null,
 ): Promise<KnowledgeContext> {
   return time('knowledge', async () => {
     try {
-      const context = await resolution(organizationId, projectId, time)
+      const context = await resolution(organizationId, projectId, time, undefined, today)
       if (!conversationId) return context
       await rememberTurnContext(organizationId, conversationId, context)
       const previous = await lastAnswerPackSeqs(organizationId, conversationId)
