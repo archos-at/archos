@@ -109,6 +109,15 @@ deployed_ref() {
   jq -r --arg s "$1" '.deployedImages[$s] // empty' <<<"$deployed_json"
 }
 
+# The commit the deployed image was built at: `deployedCommits` once the stack
+# pins digests (pin-digests.sh), else the commit in its sha-<40 hex> tag.
+deployed_commit() {
+  local commit
+  commit="$(jq -r --arg s "$1" '.deployedCommits[$s] // empty' <<<"$deployed_json")"
+  [ -n "$commit" ] || commit="$(commit_of "$2")"
+  printf '%s' "$commit"
+}
+
 # Newest sha-<commit> tag GHCR has for the service on develop's first-parent
 # history, at or before DEPLOY_SHA.
 newest_published_tag() {
@@ -179,7 +188,7 @@ resolve_ref() {
 # an operator asked for exactly that.
 guard() {
   local service="$1" deployed="$2" new="$3" old_commit new_commit
-  old_commit="$(commit_of "$deployed")"
+  old_commit="$(deployed_commit "$service" "$deployed")"
   new_commit="$(commit_of "$new")"
   if [ -z "$old_commit" ] || [ -z "$new_commit" ]; then
     log "::warning::${service}: deployed ref '${deployed:-none}' or resolved ref '${new}' is not a sha-<40 hex> tag; cannot check it is not a downgrade."

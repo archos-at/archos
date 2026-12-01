@@ -191,10 +191,16 @@ export function installBackfills(
     { metadata: { namespace: w.namespace, labels: commonLabels(name) }, data: files },
     { provider: w.provider },
   );
+  const rev = cfg.images.backfillsRevision;
+  const keyed = rev !== undefined;
   return new k8s.batch.v1.Job(
-    name,
+    keyed ? `${name}-${rev.slice(0, 10)}` : name,
     {
-      metadata: { namespace: w.namespace, labels: commonLabels(name) },
+      metadata: {
+        namespace: w.namespace,
+        labels: commonLabels(name),
+        ...(keyed ? { annotations: { "pulumi.com/deletionPropagationPolicy": "background" } } : {}),
+      },
       spec: {
         backoffLimit: 1,
         activeDeadlineSeconds: BACKFILL_DEADLINE_MINUTES * 60,
@@ -202,7 +208,9 @@ export function installBackfills(
         template: {
           metadata: {
             labels: commonLabels(BACKFILL_POD),
-            annotations: { "deploy/image-tag": cfg.images.tag, "deploy/backfills": digest },
+            annotations: keyed
+              ? { "deploy/backfills-revision": rev, "deploy/backfills": digest }
+              : { "deploy/image-tag": cfg.images.tag, "deploy/backfills": digest },
           },
           spec: {
             enableServiceLinks: false, // see platform/security.ts — service-link env collisions
@@ -228,6 +236,7 @@ export function installBackfills(
       provider: w.provider,
       dependsOn: [secrets.secret, scripts, ...dependsOn],
       customTimeouts: { create: `${BACKFILL_DEADLINE_MINUTES + 5}m`, update: `${BACKFILL_DEADLINE_MINUTES + 5}m` },
+      ...(keyed ? { ignoreChanges: ["spec"] } : {}),
     },
   );
 }

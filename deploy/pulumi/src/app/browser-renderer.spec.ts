@@ -66,7 +66,7 @@ describe("browser-renderer", () => {
 
   it("is off by default, needs the code runner, and comes from the registry the app images come from", async () => {
     const { loadBrowserRenderer } = await import("../config/browser-renderer");
-    const images = { registry: "ghcr.io/archos-at", tag: "sha-abc" };
+    const images = { registry: "ghcr.io/archos-at", tag: "sha-abc", commits: {}, rolloutAwait: "pulumi" as const };
     const off = loadBrowserRenderer(config({}), images, true);
     expect(off.enabled).toBe(false);
     expect(off.image).toBe("ghcr.io/archos-at/browser-renderer:sha-abc");
