@@ -1,23 +1,34 @@
 # ARCHOS
 
-ARCHOS is the workspace for architects: an Austrian planning office runs its
-work in it, every project and every process, and ARCHOS, the agent, is a
-colleague in that office who does part of the work, with a source for every
-claim. Building law is one of the things it knows, not the frame around it
-([`VISION.md`](VISION.md)). This file is its domain language: what the words mean, in the product and
-in conversation about it. The engineering vocabulary (tenancy helpers, CI,
-deploys, tooling) is in [`docs/glossary.md`](docs/glossary.md).
+ARCHOS is the workspace for architects: a planning office runs its work in it,
+every project and every process, and ARCHOS, the agent, is a colleague in that
+office who does part of the work, with a source for every claim. Building law
+is one of the things it knows, not the frame around it
+([`VISION.md`](VISION.md)). This file is its domain language: what the words
+mean, in the product and in conversation about it. The engineering vocabulary
+(tenancy helpers, CI, deploys, tooling) is in [`docs/glossary.md`](docs/glossary.md).
 
-Product copy is German, so many terms are German. The English gloss follows the
-term, and the English word is the canonical one for anything an agent reads:
-an operation's name and description, a tool's text, a refusal (AGENTS.md,
-"Industry standard first"). The German word is what a person reads, through
-i18n; the English word is what an agent reads and what the code says. Until
-October 2026 the German word was canonical everywhere, and agents read German
-descriptions and refusals; every agent client then paid a translation, and one
-concept had two or three names. The agent's words and their standard
-equivalents are in
-[`docs/glossary.md`](docs/glossary.md#agent-surface-and-standard-terms).
+## How this file names things
+
+- **A concept's name is English and holds in any country.** It leads its entry,
+  and it is the word in code, in docs and in what an agent reads
+  ([`naming.md`](docs/contributing/naming.md)).
+- **A German word is copy**: what a German-speaking office reads, through i18n.
+  It follows the name in parentheses, or stands in „…“ where the copy itself is
+  the subject. It never names the concept and never appears in code.
+- **A country's institutions and laws are records** of its pack
+  ([`country-extensibility.md`](docs/architecture/country-extensibility.md)).
+  An entry names the concept (guideline, legal database) and gives one
+  country's instance as the example.
+- **A new entry says where its concept comes from**: `_From_:` names the
+  standard or the product whose concept and word it takes, `_Ours_:` says why
+  nothing that exists fits
+  ([the concept before the name](docs/contributing/naming.md#the-concept-before-the-name)).
+
+`scripts/check_domain_language.py` holds all four. Until 2026-11-28 an entry
+led with its German word and many bodies still write the German word for the
+concept; a change that touches an entry rewrites its body, and the baseline
+(`ci/domain_language_baseline.json`) only falls.
 
 ## The office and its work
 
@@ -36,19 +47,19 @@ _Avoid_: tenant, in product copy.
 One building project inside an organization, with its own documents, intake
 facts and members, who are a subset of the organization's people.
 
-**Steckbrief** (project record):
+**Project record** (Steckbrief):
 The project's profile page: its facts (federal state, building class, plot,
 planned work) and the people on it, kept apart from them (ADR-0091, ADR-0101).
 _Code_: `projectRecord` (`lib/projects/project-record-*`, `ProjectRecordView`);
 the Bundesland is `federalState`, the Gebäudeklasse `buildingClass`.
 
-**Aktiv / Ruhend / Abgeschlossen** (active / paused / closed):
+**Active / paused / closed** (Aktiv / Ruhend / Abgeschlossen):
 The three states of a project's lifecycle, moved between only on purpose: a
 paused project is waiting and will go on, a closed one is over and has become
 the office's reference, read-only and readable by everyone in it.
 _Avoid_: archived, finished or done for a closed project; "inactive" for a paused one.
 
-**Abschluss** (completion):
+**Completion** (Abschluss):
 The month a project's work ended, named when it is closed, never a field of a
 running project. A closed project is **fertiggestellt** (completed) or **nicht
 realisiert** (not realized).
@@ -58,20 +69,20 @@ _Avoid_: end date, as if it were a plan.
 The operator level above every organization, which sets the defaults each
 organization inherits unless it overrides them.
 
-**Entwurfsverfasser** (design author):
+**Design author** (Entwurfsverfasser):
 The planner of record who signs the submission. ARCHOS supports this person and
 never replaces them.
 
-**Behörde** (building authority):
+**Building authority** (Behörde):
 The authority that decides on a submission and issues the Bescheid. ARCHOS does
 not stand in for it.
 
-**Wert / Schätzung / noch offen** (value / estimate / still open):
+**Value / estimate / still open** (Wert / Schätzung / noch offen):
 The three answer modes of a project intake question. A Wert becomes a fact, a
 Schätzung an unconfirmed assumption, and noch offen an open question ARCHOS asks
 about when an answer depends on it.
 
-**Projekterfassung** (project setup from the documents):
+**Project intake** (Projekterfassung, the setup from the documents):
 The way into a new project where ARCHOS reads the project's documents, suggests
 each value with the page it was found on (*Vorschlag*), and asks only the
 *Rückfragen* whose answer would change the Gebäudeklasse; a person confirms.
@@ -81,22 +92,26 @@ ARCHOS. A project created as abgeschlossen is set up the same way and closed
 when its Erfassung is finished.
 _Avoid_: wizard, for the Projekterfassung; „Plan" for any of the documents it reads.
 
-**Gebäudeklasse** (building class):
+**Building class** (Gebäudeklasse):
 The OIB classification of a building that many requirements depend on. ARCHOS
 asks for it when an answer turns on it.
 
 ## Sources
 
-**OIB-Richtlinie** (OIB guideline):
+The entries that name one country's institutions are that country's records,
+given here as the example a German-speaking office in Austria reads. The
+concept is the entry's name.
+
+**Guideline** (Richtlinie; in Austria's records the OIB-Richtlinie):
 One of the Austrian Institute of Construction Engineering's technical
 guidelines (Richtlinie 1 to 6, with 2.1 to 2.3), the binding text most answers
 rest on.
 
-**Punkt** (point):
+**Clause** (Punkt):
 A numbered clause of an OIB-Richtlinie, and the unit ARCHOS cites ("OIB 2 Pkt.
 3.5.2").
 
-**RIS** (Rechtsinformationssystem):
+**Legal database** (in Austria's records the RIS, Rechtsinformationssystem):
 The Austrian federal legal information system, the source for exact pointers
 into laws and ordinances.
 
@@ -108,7 +123,7 @@ documents, Bescheide and uploads) and *Web*. A *Modellmessung* (a value measured
 the project's BIM model) is shown beside them but is never a source for a legal
 verdict.
 
-**Grundlagen des Büros** (office standards):
+**Office standards** (Grundlagen des Büros):
 The standards, commentaries, authority directives, guidelines and laws an office holds itself, each a
 Bürobibliothek file recorded as base knowledge with its kind, Ausgabe, where it applies, licence and last
 check (ADR-0163). Shown as the Bürobibliothek's place „Normen & Richtlinien“ beside „Dateien“, with topic folders under
@@ -139,17 +154,17 @@ until KAN-86): beside the project's „Ablage“ the two names read as one place
 „Bürobibliothek“, what the office keeps for every project. Answers written under the old name still resolve
 (`RETIRED_SHELF_QUALIFIERS`). „Archiv“, the name before that, meant soft-archived to anyone who had archived a file.
 
-**Dokumentart** (document type):
+**Document type** (Dokumentart):
 What a document is (an OIB-Richtlinie, a law, a standard, a Grundriss, a
 Gutachten…), set by a person and always trusted over a guess from the file name.
 *Korrespondenz* (correspondence) is a letter or e-mail exchanged between
-parties; a filed **E-Mail-Verlauf** is one. „E-Mail“ is the format (the lane
+parties; a filed **Mail thread** is one. „E-Mail“ is the format (the lane
 „Projektwissen · E-Mail“), *Korrespondenz* the type. A Bescheid that arrived by
 e-mail is a copy („Kopie per E-Mail“), not its Zustellung, and Fristen run from
 the Zustellung.
 _Code_: the type token `correspondence`.
 
-**Fassung** (revision):
+**Revision** (Fassung):
 One state of a document, whether it was uploaded again under the same name into
 the same folder or filed under another name and linked: both are Fassungen in one
 timeline, numbered „Fassung 3 von 5“ (“Revision 3 of 5”). A later Fassung replaces an
@@ -169,56 +184,91 @@ Index and Rev read off a title block, a different thing. The routes are
 `/api/documents/{id}/revision`, `…/revision-compare` and `…/revision-candidates`
 (the `fassung` paths redirect for one release), and the listing property is `revision`.
 
-**Freigabe** (approval):
+**Approval** (Freigabe):
 The office approving one Fassung, and only that. Its status (*Freigabestatus*)
 has eight words: Entwurf, In Prüfung, Änderungen angefordert, Freigegeben,
 Veröffentlicht, Ersetzt, Abgelehnt, Stillgelegt (Draft, In review, Changes
 requested, Approved, Published, Replaced, Rejected, Retired). Approval asserts
 the content; ARCHOS answers only from a *veröffentlicht* Fassung (ADR-0054), so
 say „{productName} antwortet aus dieser Fassung“, never „Grundlage für Antworten“.
-_Avoid_: „freigeben“ for a held upload (see **Zurückgehalten**) or for sharing
+_Avoid_: „freigeben“ for a held upload (see **Held back**) or for sharing
 (see **Share**); „Änderungen erbeten“; “Superseded”.
 
-**Anmerkung** (annotation):
-A mark someone sets on one page of one Fassung: a point or a drawn box (*Bereich*)
-with what it says, a running number („Nummer 4“, what a Jour fixe and a
-Protokoll name), optionally a person responsible (*Zuständige*, someone who
-may change the document, because they answer the mark and close it) and a
-date (its *Frist*, of which the Zuständige is reminded when it is near and
-when it has passed), and a thread of answers. It is *offen*, *erledigt* or *verworfen*.
-An open mark that still holds on a new Fassung is carried over to it
-(*auf die aktuelle Fassung übernehmen*), at its place, with its number and its
-thread; when another document replaces its own, it goes on there as a linked
-mark, and the old one is closed with the link. The agent's own findings are
-*Vorschläge* until a person takes them over (*übernehmen*); only then are they
-the office's. A mark the person asked ARCHOS to set is open at once, in that
-person's name, and when asked ARCHOS changes or deletes marks as the person
-could, leaving a short note in the mark's thread. Marks are set and discussed
-in the *Prüfansicht*, the document opened full screen, together and live.
-A person can hand an open mark to ARCHOS (*an {productName} delegieren*): the mark
-keeps its *Zuständige*, and ARCHOS works it on behalf of the person who
-delegated („{productName} arbeitet daran · für Miriam“) and hands it back when that
-turn has ended, whatever its outcome, or when ARCHOS could not start on it at
-all; taking it back stops ARCHOS. An answer in
-the thread that names ARCHOS (the @-mention), or answers the agent's own open Rückfrage,
-*weckt* ARCHOS: it answers there even when nobody has the chat open (ADR-0106).
-Each change ARCHOS makes to a mark is recorded with its turn and can be undone
-while nobody has changed it since, including a mark it set for you and a reply
-it wrote for you, as long as nobody else has answered in that thread.
-_Avoid_: ticket, issue, Mangel for every mark (a Mangel is one *Art*); comment,
-for the mark itself rather than an answer in its thread; „{productName} zuweisen“:
-work is assigned to people and delegated to ARCHOS.
+**Issue** („Anmerkung“; the project's list of them is „Offene Punkte“):
+One matter on a project that someone has to settle: what it says, a kind (hint,
+question or defect), a running number („Nummer 4“, what a meeting and its
+minutes name), at most one **assignee**, optionally a due date, of which the
+assignee is reminded when it is near and when it has passed, a status, and a
+thread of comments. Its status is *triage*, *open*, *resolved* or *dismissed*.
+Today every issue is anchored to one page of one revision, at a point or a
+drawn region, and is set and discussed in the review view, the document opened
+full screen, together and live. An issue anchored to a model element, to a
+mail, or to nothing is the direction ([`VISION.md`](VISION.md#the-issue)).
+An open issue that still holds on a new revision is carried over to it, at its
+place, with its number and its thread; when another document replaces its own,
+it goes on there as a linked issue, and the old one is closed with the link.
+An issue the person asked the agent to set is open at once, in that person's
+name, and when asked the agent changes or deletes issues as the person could,
+leaving a short comment in the thread. Each change the agent makes to an issue
+is recorded with its turn and can be undone while nobody has changed it since,
+including an issue it set for you and a comment it wrote for you, as long as
+nobody else has answered in that thread.
+_From_: the issue of Linear and GitHub; a BCF topic when it travels to a CAD
+program; its anchor on a page is a W3C Web Annotation.
+_Avoid_: ticket; „Mangel“ or defect for every issue (a defect is one kind);
+comment, for the issue itself rather than an answer in its thread; open point,
+mark and note as names of the concept.
+_Code_: today `annotation` (`apps/workspace/bff/annotations/`,
+`document_annotations`) with
+the statuses `proposed`, `open`, `resolved`, `dismissed`. The target is `issue`
+with the status `triage`, and `annotation` for the anchor alone
+([`naming.md`](docs/contributing/naming.md#terms-under-review)).
 
-**Zurückgehalten** (held back):
+**Triage**:
+The status of an issue nobody in the office has accepted yet: one the agent
+raised unasked from a check or a new revision, shown in German copy as its
+„Vorschlag“. A person accepts it (*übernehmen*), and only then is it the
+office's, or dismisses it. The direction: an issue a guest raises waits here
+too.
+_From_: Linear's Triage.
+_Avoid_: proposal or suggestion for an issue in triage: a **proposal** changes
+the record and is a different thing.
+
+**Delegate**:
+The agent working an open issue for a person who handed it over („an
+{productName} delegieren“). The issue keeps its assignee, the agent works it on
+behalf of the person who delegated („{productName} arbeitet daran · für
+Miriam“) and hands it back when that turn has ended, whatever its outcome, or
+when it could not start at all; taking it back stops the agent. A comment in
+the thread that mentions the agent, or answers the agent's own open question,
+wakes it: it answers there even when nobody has the conversation open
+(ADR-0106).
+_From_: Linear, where an issue is assigned to a person and delegated to an
+agent, and the agent's activity is a session on the issue.
+_Avoid_: „{productName} zuweisen“: work is assigned to people and delegated to
+the agent.
+
+**Proposal** (Vorschlag):
+A change to the office's record that the agent prepared and a person accepts or
+dismisses: moving, renaming or foldering files, a fact of the project record, a
+memory note, the filing of a standard, a write the agent attempted through the
+MCP server. Accepted, it runs as the person who accepted it; until then nothing
+changes. It has no assignee, no due date and no thread, and once decided it is
+part of the record or gone, which is why it is not an issue.
+_From_: the suggested change of a GitHub review and the suggestion of a shared
+document: an edit someone else prepared that the owner applies or dismisses.
+_Code_: `proposal` (`apps/workspace/bff/proposals/`, `proposed_changes`).
+
+**Held back** (Zurückgehalten):
 An upload the content check (*Inhaltsprüfung*) keeps from every model until
 someone with the right *prüft* it and lets it through (*zulassen*, “allow”) or
 deletes it (ADR-0086). It waits in the *Quarantäne*: „zurückgehalten“ is the
 state, the Quarantäne the place.
-_Avoid_: „freigeben“, “release”: both collide with **Freigabe**; „zurückgehalten“
-for a file the **Namensprüfung** stopped, or for a mail waiting in the
-**E-Mail-Eingang**.
+_Avoid_: „freigeben“, “release”: both collide with **Approval**; „zurückgehalten“
+for a file the **Name check** stopped, or for a mail waiting in the
+**Inbound mail**.
 
-**Namensprüfung** (name check):
+**Name check** (Namensprüfung):
 The check of a file's name and its folders' names against the office's list,
 before the upload (ADR-0086): in the browser, before any byte or name leaves;
 repeated by the server, and by the e-mail import. When a mail arrives at a
@@ -230,26 +280,26 @@ counts it by term, never by name. The uploader may upload one file anyway
 (*Trotzdem hochladen*, “Upload anyway”), their own call, which the audit trail
 records.
 _Avoid_: „zurückgehalten“, „Quarantäne“ (the *Inhaltsprüfung*'s, see
-**Zurückgehalten**), „ausgeschlossen“, „Namensfilter“, „bleibt auf Ihrem
+**Held back**), „ausgeschlossen“, „Namensfilter“, „bleibt auf Ihrem
 Rechner“ as the state's name.
 
 **Piloti-Dokument**:
 A document ARCHOS wrote and a person approved and published, which then counts
 as office knowledge. Its *Herkunft* (origin) names who wrote and who approved it.
 
-**Fundstelle** (locus):
+**Locus** (Fundstelle):
 The exact place a statement is pinned to: a Punkt, a section, a page.
 
 ## Project mail
 
-**E-Mail-Eingang** (Project mail):
+**Inbound mail** (E-Mail-Eingang):
 Where mail sent to a project's e-mail address waits until a person files it
 (ADR-0137). A member who may file in the project and whose domain signed their
 own mail has it **direkt abgelegt**, as them, without a click (the amendment of
 2026-11-03); a mail that only carries such a member's address waits for that
 member, who alone files or restores it (**Haben Sie diese E-Mail gesendet?**). Each part of a mail, its own text and each attachment, is
 *abgelegt* (into a folder the person chooses, under a name and a Dokumentart,
-possibly as a new Fassung; the text usually into its **E-Mail-Verlauf**) or
+possibly as a new Fassung; the text usually into its **Mail thread**) or
 not; a mail nobody wants is *verworfen*, and one nobody decides *läuft ab*
 after 30 days (mail from outside the office after 14, and then it is gone);
 both can otherwise be *wiederhergestellt* for seven days. Until a person
@@ -266,19 +316,19 @@ may add documents to the project decides; the folder's write right still
 applies to where a file goes. The list's filter is „Wartet auf Ablage ·
 Bearbeitet“ (Abgelegt, Verworfen, Abgelaufen).
 _Avoid_: Postfach (the notifications), Posteingang (Outlook's folder), Inbox,
-Intake; „annehmen“, „ablehnen“, „freigeben“, „zulassen“, „prüfen“ (**Freigabe**
-and **Zurückgehalten** own those); „übernehmen“ for a mail; „anhängen“ (collides
+Intake; „annehmen“, „ablehnen“, „freigeben“, „zulassen“, „prüfen“ (**Approval**
+and **Held back** own those); „übernehmen“ for a mail; „anhängen“ (collides
 with Anhänge); „Abgelegt“ as a mail's state; Quarantäne; „Nachricht“ for an
 e-mail („3 neue E-Mails“); „Absender bestätigt“ (DKIM proves a domain, not a
 person); „Echte Adresse“ (read as odd); „Kollege“ for the member a mail names (say *Mitglied*); „mit
 Schreibrecht“ (say *wer im Projekt ablegen darf*); “release” for filing a
-held mail (**Zurückgehalten** owns it).
+held mail (**Held back** owns it).
 _Code_: `inbound mail` (`lib/inbound-mail`, `inbound_mails`, operations
 `inbound-mail-*`, route `files/mail`); the verbs `file`, `dismiss`, `restore`;
 the states `waiting`, `settled`, `filed`, `dismissed`, `expired`; never
 `inbox` or `intake`.
 
-**Direkt abgelegt** (filed directly):
+**Filed directly** (Direkt abgelegt):
 A mail the project's own member filed by sending it: their domain signed it
 (aligned with the From address), the signed To or Cc names the project's
 address, it is not flagged as re-sent, misdated or automatic, and the member
@@ -294,7 +344,7 @@ flag, see below), “by itself”.
 _Code_: the sender class `verified_writer`; the decision's `via = 'sender'`;
 `waitReason: 'not_filed'` and `'paused'`.
 
-**Haben Sie diese E-Mail gesendet?** (did you send this mail?):
+**Did you send this mail?** (Haben Sie diese E-Mail gesendet?):
 The question a mail that carries a member's address, but does not prove the
 member sent it, puts to that member: their domain did not confirm it, it is
 their Bcc copy, it reads as re-sent or misdated, or it was sent automatically.
@@ -311,7 +361,7 @@ _Code_: the sender class `unverified_writer`; `acknowledgeSender`,
 `onlySenderReleases`, the refusal `sender_only`, `mailClaimOf`
 (`own` / `colleague`).
 
-**Absender** (sender, as the E-Mail-Eingang classes it):
+**Sender class** (Absender, as inbound mail classes it):
 Who the sender is to the project, judged once when the mail is held: a member
 who may file whose mail is proved (*direkt abgelegt*), a member who may file
 whose mail is not (*Haben Sie diese E-Mail gesendet?*), a member who may only
@@ -322,7 +372,7 @@ confirmed is gone at once).
 _Code_: `INBOUND_MAIL_SENDER_CLASSES`: `verified_writer`, `unverified_writer`,
 `office_member`, `external` (`inbound_mails.sender_class`).
 
-**E-Mail-Adresse des Projekts** (project mail address):
+**Inbound mail address** (E-Mail-Adresse des Projekts):
 The address `<name>.<token>@example.org` a project receives mail at. Whoever
 knows it can put mail in front of the office, never into the project. A leaked
 address is replaced (*neue Adresse erzeugen*): the old one stops working at
@@ -331,8 +381,7 @@ _Avoid_: Projektadresse, which is where the building stands.
 _Code_: `inbound mail address` (`inbound_mail_addresses`,
 `inbound-mail-address-*`, verb `rotate`).
 
-**bestehende E-Mail-Adresse für das Projekt** (an existing email address for
-the project): An address the office already runs for a project in its own mail
+**Existing project address** (bestehende E-Mail-Adresse für das Projekt): An address the office already runs for a project in its own mail
 system (projekt-x@buero.at), redirected to the E-Mail-Adresse des Projekts by a
 rule. A signed To or Cc naming one counts as sent to the project.
 _Avoid_: Projektadresse (the building's), „weiterleiten“ for the Outlook rule
@@ -340,7 +389,7 @@ _Avoid_: Projektadresse (the building's), „weiterleiten“ for the Outlook rul
 _Code_: `forwarded_from` (`inbound_mail_addresses`), `forwardedFrom`,
 `inbound-mail-address-forwards-set`.
 
-**E-Mail-Verlauf** (mail thread):
+**Mail thread** (E-Mail-Verlauf):
 One e-mail conversation filed as one document of Dokumentart *Korrespondenz*:
 each filed e-mail is a section, *angefügt* (added) to it, and each one filed later adds a Fassung, so
 the newest Fassung holds the whole conversation and ARCHOS cites one e-mail of
@@ -357,14 +406,14 @@ document's state, and the reader took it for a plan's).
 _Code_: `mail thread` (`lib/mail-thread`, `mail_threads`, `mail_thread_entries`
 for its e-mails, verb `detach`).
 
-**Verlauf folgen** (follow a mail thread):
-A person's standing, revocable decision about one **E-Mail-Verlauf**, named in
+**Follow a mail thread** (Verlauf folgen):
+A person's standing, revocable decision about one **Mail thread**, named in
 the app for what it does („Antworten ohne Klick ablegen“ · „Einschalten“,
 „Antworten werden bis … ohne Klick abgelegt“, „Beenden“; „folgen“ read as
 notifications, and the Postfach's notices say „ohne Klick“ too): while it runs (until 60 days pass with nothing filed into the Verlauf), the text of later
 replies from confirmed domains already in the conversation is added without a
 click, in that person's name; attachments still wait in the
-**E-Mail-Eingang**. It ends when the person or a manager ends it, when it runs
+**Inbound mail**. It ends when the person or a manager ends it, when it runs
 out, when the person loses access, when the address is replaced or switched
 off, or when an e-mail is herausgelöst from that Verlauf.
 _Avoid_: abonnieren, automatisch ablegen, „Folgen“ as the press (a
@@ -378,7 +427,7 @@ download.
 _Avoid_: Rohdaten, Quelltext.
 _Code_: `original` (`_mail-originals/`, the operations `*-original-get`).
 
-**E-Mail-Import** (mail import):
+**Mail import** (E-Mail-Import):
 A person's own Outlook archive (.pst/.ost) filed into a project as that person
 (ADR-0085): attachments into one folder per e-mail, the e-mails' text into the
 project's E-Mail-Verläufe, skipping any e-mail the project already has.
@@ -386,10 +435,12 @@ Starting it is the person's decision, so it does not wait in the
 E-Mail-Eingang.
 _Code_: `mail import` (`lib/mail-import`, `mail_imports`).
 
-**Postfach** (inbox):
+**Inbox** (Postfach):
 Where a person's notifications wait: requests, notices, warnings. Not a
-mailbox; no e-mail is in it.
-_Avoid_: Posteingang, E-Mail-Eingang.
+mailbox; no e-mail is in it, and no issue waits in it: an issue waits in
+triage, a mail in inbound mail.
+_From_: the inbox of Linear and GitHub.
+_Avoid_: „Posteingang“, „E-Mail-Eingang“.
 _Code_: `inbox`.
 
 ## An answer
@@ -398,12 +449,12 @@ _Code_: `inbox`.
 One question and everything ARCHOS does to answer it, from the first step to the
 settled answer.
 
-**Herleitung** (derivation):
+**Derivation** (Herleitung):
 The visible trace of a turn above its answer: what ARCHOS searched, what it
 found, where it checked.
 _Code_: `derivation`.
 
-**Belegt durch** (backed by):
+**Backed by** (Belegt durch):
 The row of source chips under an answer, one per document that backs its claims.
 
 **Citation**:
@@ -469,7 +520,7 @@ about, so a note about the person is personal even when it was said in a
 project chat. Project memory is read by the project's members and organization
 memory by everyone in the office.
 
-**Thema** (topic):
+**Topic** (Thema):
 What a note is about ("Brandschutz", "Stellplätze"), the folder its note sits in
 on a memory shelf. A word on the note, not a shelf of its own: one name on two
 shelves is two topics, and a reader counts only the notes they may see.
@@ -489,44 +540,49 @@ A commissioned research run that works through many documents in the background
 and delivers a report with findings, not a chat answer. ARCHOS proposes it, with
 a reason, when a question needs it.
 
-**Rechercheplan** (research plan):
+**Research plan** (Rechercheplan):
 What a deep research run will do and which documents it will read, shown for
 approval before it starts.
 
-**Grundlage / Ausgeschlossen / Rahmen** (basis / excluded / frame):
+**Basis / excluded / frame** (Grundlage / Ausgeschlossen / Rahmen):
 How a research plan treats documents: a Grundlage is read in full, an
 Ausgeschlossen document is never used, and the Rahmen is which kinds of source
 the run may draw on at all.
 
-**Befund** (finding):
+**Finding** (Befund):
 One requirement checked: *erfüllt* (met), *nicht erfüllt* (not met), *offen*
 (open) or *nicht anwendbar* (not applicable), with its Fundstelle. The
 *Befundmatrix* is the table of all of a report's findings.
 _Code_: `finding`, `findingsMatrix`; the four results are `met`, `notMet`, `open`
 and `notApplicable` in identifiers.
 
-**Abdeckung** (coverage):
+**Coverage** (Abdeckung):
 Whether the sources a search found answer the question. *Abdeckung:
 unzureichend* says they do not, without hiding what was found; the agent reads it
 as the result's `Coverage: insufficient —` line.
 
 ## Delegated work
 
-**Aufgabe** (task):
-Work handed to ARCHOS to carry out, such as a *Soll-Ist* check (target against
-actual), an *Einreichcheck* (submission check), a document or a revision. A
-*stehende Aufgabe* (standing task) runs on a *Zeitplan* (schedule); a one-off
-runs once, at a due time or by hand. Agents read "task" (the task definition).
-_Avoid_: Auftrag, for this or for a run (the word stays only for a client's
-commission to the office); job, which is a claim-queue item in the code and
-nothing a person or an agent reads.
+**Task** (Aufgabe):
+A procedure handed to the agent to carry out, such as a target-against-actual
+check, a submission check, a document or a revision. A standing task runs on a
+schedule; a one-off runs once, at a due time or by hand. A task is not an
+issue: an issue is a matter to settle and has an assignee, a task is work the
+agent repeats or runs to the end, and what a task run finds it raises as
+issues in triage.
+_From_: a scheduled workflow and its runs (GitHub Actions); one attempt is an
+A2A Task, which is why agents read "task" for the definition and "task run"
+for the attempt.
+_Avoid_: „Auftrag“, for this or for a run (the word stays only for a client's
+commission to the office); job, which is a queue item in the code and nothing a
+person or an agent reads.
 
-**Lauf** (task run):
+**Task run** (Lauf):
 One attempt at an Aufgabe, or one commissioned deep research: a single message
 in the thread that asked for it. Agents read "task run".
 _Avoid_: Auftrag; "Aufgabe" for one attempt; job.
 
-**Laufblock** (run block):
+**Run block** (Laufblock):
 The element in the thread that shows a run: *angelegt* (created), *läuft*
 (running), *wartet* (waiting), *fertig* (done), *fehlgeschlagen* (failed),
 *abgebrochen* (cancelled) or *unterbrochen* (stopped early, with a report from
@@ -534,16 +590,18 @@ what was there).
 _Code_: `RunBlock`; the states are `running`, `waiting`, `done`, `cancelled` and
 `interrupted`.
 
-**Chat** (conversation):
+**Conversation** (Chat):
 A thread with ARCHOS and the people in it, in a project, in the office or on
 its own. Agents read "conversation".
 _Avoid_: Unterhaltung, Gespräch.
 
-**Zuständig** (assignee):
-The person an Anmerkung or a document is assigned to, who answers it. Agents
-read "assignee".
-_Avoid_: Verantwortlich.
-**Anfrage eines Agenten** (ask):
+**Assignee** (Zuständig):
+The one person an issue or a document is assigned to, who answers it and closes
+it: someone who may change the document.
+_From_: the assignee of Linear and GitHub.
+_Avoid_: „Verantwortlich“; a second assignee.
+
+**Ask** (Anfrage eines Agenten):
 A question an agent the person connected (Claude, Cursor, an A2A agent) puts
 to ARCHOS on their behalf. ARCHOS answers it like a typed question, as that
 person and on their budget, in a private conversation of theirs.

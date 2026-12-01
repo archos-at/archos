@@ -4,7 +4,7 @@
 
 > Branding note (2026-07-17): the user-facing product brand — wordmark, tab titles, all UI copy — is **the product name** (`src/lib/brand.ts`). The internal platform name stays unchanged, including this design language and its tokens (e.g. the `--law-blue` alias).
 
-The single reference every page redesign builds against. Goal: an **understated, premium, precise** workspace for architects and planning offices, where they run projects, files, the building model, tasks and research. Linear/Vercel/Stripe-dashboard restraint, not consumer SaaS. Calm, trustworthy, dense-but-legible. No gradients, no emojis, no decorative color.
+The single reference every page redesign builds against. Goal: an **understated, premium, precise** workspace for architects and planning offices, where they run projects, files, the building model, tasks and research. Two references: Linear for how a workspace people live in behaves (instant, keyboard-first, restrained, one opinion per default), and the architect's own drawing set for how exact its content is (a title block, an index, a sheet that is right or is not). Not consumer SaaS. Calm, trustworthy, dense-but-legible. No gradients, no emojis, no decorative color.
 
 The visual language is **warm paper monochrome + provenance signal colors** (adopted from the click-dummy overhaul, see `docs/design/click-dummy-overhaul-spec.md` §1/§4): warm paper surfaces, a near-black ink ramp, hairline alpha-ink borders, layered soft shadows, **near-black action buttons** — and the *only* chroma in the app is the source/provenance signal system.
 
