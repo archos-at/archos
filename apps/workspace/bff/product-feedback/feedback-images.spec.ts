@@ -56,6 +56,17 @@ describe('the text the ticket gets', () => {
     expect(mask.mock.calls.flat().join('')).not.toContain('/api/feedback/images')
   })
 
+  test('keeps a literal private-use character in the text, and an image in a footnote out of the links', async () => {
+    const other = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d71'
+    const markdown = `Zeichen \uE000 bleibt\n\n[^1]: ![a](/api/feedback/images/${ID})\n\nText[^1]\n\n![b](/api/feedback/images/${other})`
+
+    const { plainText } = await maskedTicketText(markdown, config, async (text) => text)
+
+    expect(plainText).toContain('Zeichen \uE000 bleibt')
+    expect(plainText).toContain(`[Bild 1](https://app.piloti.at/api/feedback/images/${other})`)
+    expect(plainText).not.toContain(ID)
+  })
+
   test('reads lists, links and code as plain text', async () => {
     const { plainText } = await maskedTicketText('- eins\n- [Plan](https://x.test/p)\n\n`code`', config, maskTerms)
 
@@ -74,7 +85,7 @@ describe('around the ticket', () => {
 
   test('reads as plain words where only an excerpt fits, without escapes or blank-paragraph entities', () => {
     expect(plainExcerptText(`## Upload\n\n- **bleibt** bei [99 %](https://x.test)\n\nHaus\\_Sonne\n\n&nbsp;\n\n${own()}`)).toBe(
-      'Upload\n\n- bleibt bei 99 % (https://x.test)\n\nHaus_Sonne\n\n🖼'
+      'Upload\n\n- bleibt bei 99 % (https://x.test)\n\nHaus_Sonne'
     )
   })
 })

@@ -92,6 +92,7 @@ export async function replyToOwnProductFeedback(
   }
   const { imageIds } = readFeedbackMarkdown(message)
   await assertOwnImages(session, imageIds, row.id)
+  await attachOwnImages(session, imageIds, row.id)
   let masked: Awaited<ReturnType<typeof maskedTicketText>>
   try {
     masked = await maskedTicketText(message, config, async (text) => (await maskChatText(session.organizationId, text)).text)
@@ -111,6 +112,5 @@ export async function replyToOwnProductFeedback(
     throw error
   }
   announceToSupport('product_feedback_reply_sent', session, row, row.posthogTicketId)
-  await attachOwnImages(session, imageIds, row.id)
   return getOwnProductFeedbackThread(session, id)
 }

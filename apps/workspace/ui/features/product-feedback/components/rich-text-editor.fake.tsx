@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { useRef } from 'react'
 import type { RichTextEditorProps } from '@/components/ui/rich-text-editor'
 
 export function FakeRichTextEditor({
@@ -16,6 +17,8 @@ export function FakeRichTextEditor({
   onSubmitShortcut,
   trailing,
 }: RichTextEditorProps): JSX.Element {
+  const latest = useRef(value)
+  latest.current = value
   return (
     <div>
       <textarea
@@ -44,7 +47,7 @@ export function FakeRichTextEditor({
             const file = event.target.files?.[0]
             if (!file) return
             uploadImage(file)
-              .then(({ src, alt }) => onChange(`${value}\n\n![${alt ?? ''}](${src})`))
+              .then(({ src, alt }) => onChange(`${latest.current}\n\n![${alt ?? ''}](${src})`))
               .catch(() => onImageRefused?.('upload'))
           }}
         />

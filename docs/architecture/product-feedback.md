@@ -85,6 +85,8 @@ is dropped. Images in pasted HTML (a copied web page) are left out.
   images, and each image as a link, `[Bild n](<app origin>/api/feedback/images/<id>)`.
   The alt text never leaves. PostHog shows the link as a link and fetches
   nothing; the team opens it in the app, signed in. Slack gets the same link.
+  Without a pinned app origin the ticket says `[Bild n]` with no link, and the
+  team finds the image on Platform → Feedback.
 - **Back from PostHog** the thread turns those links into images again, so the
   member sees the images of their own replies. An image the team pastes in
   PostHog's editor is PostHog-hosted and public by PostHog's design; it lives in
@@ -94,7 +96,7 @@ is dropped. Images in pasted HTML (a copied web page) are left out.
 - **Not built yet:** an image uploaded and never sent (`report_id` NULL) is
   never cleaned up, and images do not count toward the office's storage quota.
 - **Excerpts** (the case list, the inbox rows) read the same tree as plain
-  words, an image as 🖼.
+  words and leave images out.
 
 ## Who is told
 

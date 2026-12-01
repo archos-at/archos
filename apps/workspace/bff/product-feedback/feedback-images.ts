@@ -51,7 +51,7 @@ function ownImageIds(tree: Root): string[] {
   return ids
 }
 
-function plain(node: Nodes, image: () => string): string {
+function plain(node: Nodes, image: (node: Nodes) => string): string {
   const inline = (children: Nodes[]): string => children.map((child) => plain(child, image)).join('')
   const blocks = (children: Nodes[], gap: string): string =>
     children
@@ -76,7 +76,7 @@ function plain(node: Nodes, image: () => string): string {
     }
     case 'image':
     case 'imageReference':
-      return image()
+      return image(node)
     case 'text':
     case 'inlineCode':
     case 'code':
@@ -106,7 +106,11 @@ export function readFeedbackMarkdown(markdown: string): ReadFeedbackMessage {
   return { imageIds, plainText: plain(tree, () => `[Bild ${++count}]`).trim() }
 }
 
-const IMAGE_SLOT = '\uE000'
+const IMAGE_SLOT = '\u0000'
+
+function imageLink(index: number, id: string, appOrigin: string | null): string {
+  return appOrigin ? `[Bild ${index + 1}](${appOrigin}${feedbackImagePath(id)})` : `[Bild ${index + 1}]`
+}
 
 export async function maskedTicketText(
   markdown: string,
@@ -115,18 +119,23 @@ export async function maskedTicketText(
 ): Promise<ReadFeedbackMessage> {
   const tree = parse(markdown)
   const imageIds = ownImageIds(tree)
-  const pieces = plain(tree, () => IMAGE_SLOT).trim().split(IMAGE_SLOT)
+  const shown: string[] = []
+  const pieces = plain(tree, (node) => {
+    const own = node.type === 'image' ? OWN_IMAGE.exec(node.url)?.[1] : undefined
+    if (own) shown.push(own.toLowerCase())
+    return own ? IMAGE_SLOT : ''
+  })
+    .trim()
+    .split(IMAGE_SLOT)
   const masked = await Promise.all(pieces.map((piece) => (piece.trim() ? mask(piece) : piece)))
   const plainText = masked
-    .map((piece, index) =>
-      index < imageIds.length ? `${piece}[Bild ${index + 1}](${config.appOrigin ?? ''}${feedbackImagePath(imageIds[index] ?? '')})` : piece
-    )
+    .map((piece, index) => (index < shown.length ? `${piece}${imageLink(index, shown[index] ?? '', config.appOrigin)}` : piece))
     .join('')
   return { imageIds, plainText }
 }
 
 export function plainExcerptText(markdown: string): string {
-  return plain(parse(markdown), () => '🖼').trim()
+  return plain(parse(markdown), () => '').trim()
 }
 
 export function fromPosthogMarkdown(

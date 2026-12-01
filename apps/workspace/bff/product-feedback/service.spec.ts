@@ -218,7 +218,7 @@ describe('submitProductFeedback', () => {
         userName: 'Maria Huber',
         userEmail: 'maria@buero.test',
         kind: 'bug',
-      }),
+      }), []
     )
   })
 
@@ -254,7 +254,7 @@ describe('submitProductFeedback', () => {
       expect(opened?.message).toContain(`[Bild 1](https://app.piloti.at/api/feedback/images/${IMAGE})`)
       expect(opened?.message).not.toContain('Fehler')
       expect(opened?.message).not.toContain('uploaded_media')
-      expect(images.attachImagesToReport).toHaveBeenCalledWith('org_tenant', 'user_reporter', [IMAGE], REPORT_ID)
+      expect(repository.insertProductFeedback).toHaveBeenCalledWith(expect.anything(), [IMAGE])
     })
 
     it('refuses an image from anywhere else before storing anything', async () => {
@@ -262,6 +262,16 @@ describe('submitProductFeedback', () => {
 
       await expect(submitProductFeedback(session, foreign)).rejects.toMatchObject({ status: 400 })
       expect(repository.insertProductFeedback).not.toHaveBeenCalled()
+    })
+
+    it('writes no link the team could not open when the app origin is unknown', async () => {
+      vi.mocked(posthogSupportConfigFromEnv).mockReturnValue({ ...config, appOrigin: null })
+
+      await submitProductFeedback(session, withImage)
+
+      const opened = vi.mocked(openFeedbackTicket).mock.calls[0]?.[1]
+      expect(opened?.message).toContain('[Bild 1]')
+      expect(opened?.message).not.toContain('/api/feedback/images')
     })
 
     it('refuses an image someone else uploaded, or one already sent with another report', async () => {
@@ -393,7 +403,7 @@ describe('submitProductFeedback', () => {
       `[bug] #${REPORT_ID} /app/projects\nHonorar [maskiert] zu hoch`,
     )
     expect(repository.insertProductFeedback).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Honorar 48.000 EUR zu hoch' }),
+      expect.objectContaining({ message: 'Honorar 48.000 EUR zu hoch' }), []
     )
   })
 

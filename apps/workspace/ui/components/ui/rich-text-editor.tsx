@@ -219,14 +219,14 @@ export function RichTextEditor({
   }
 
   React.useEffect(() => {
-    editor?.setEditable(!disabled)
+    editor?.setEditable(!disabled, false)
   }, [editor, disabled])
 
+  const previousValue = React.useRef(value)
   React.useEffect(() => {
-    if (editor && value === '' && !editor.isEmpty) {
-      generation.current += 1
-      editor.commands.clearContent()
-    }
+    if (value === '' && previousValue.current !== '') generation.current += 1
+    previousValue.current = value
+    if (editor && value === '' && !editor.isEmpty) editor.commands.clearContent()
   }, [editor, value])
 
   const active = useEditorState({
@@ -354,6 +354,7 @@ function LinkButton({ editor, active, disabled }: { editor: Editor; active: bool
 
   function apply(event: React.FormEvent): void {
     event.preventDefault()
+    event.stopPropagation()
     const target = normalizedHref(href)
     const chain = editor.chain().focus().extendMarkRange('link')
     ;(target ? chain.setLink({ href: target }) : chain.unsetLink()).run()
@@ -377,7 +378,7 @@ function LinkButton({ editor, active, disabled }: { editor: Editor; active: bool
         <form onSubmit={apply} className="flex flex-col gap-2">
           <Input
             autoFocus
-            type="url"
+            type="text"
             inputMode="url"
             value={href}
             onChange={(event) => setHref(event.target.value)}

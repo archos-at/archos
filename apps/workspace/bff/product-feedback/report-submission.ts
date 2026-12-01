@@ -8,7 +8,7 @@ import type { PosthogSupportConfig } from '@/lib/posthog-support/types'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { announceProductFeedback } from './announce'
 import { maskedTicketText, readFeedbackMarkdown } from './feedback-images'
-import { assertOwnImages, attachOwnImages } from './image-service'
+import { assertOwnImages } from './image-service'
 import { insertProductFeedback, setProductFeedbackTicket } from './repository'
 import { announceToSupport } from './support-analytics'
 import { supportConfig } from './support-config'
@@ -58,9 +58,8 @@ export async function submitProductFeedback(
     pagePath: input.pagePath ?? null,
     context: input.context,
     allowContact: input.allowContact,
-  })
+  }, [...new Set(imageIds)])
 
-  await attachOwnImages(session, imageIds, report.id)
   await announceProductFeedback(report, await getOrganizationDisplayName(session.organizationId))
 
   const config = supportConfig()

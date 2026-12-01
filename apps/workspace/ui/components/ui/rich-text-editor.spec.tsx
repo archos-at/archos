@@ -95,6 +95,24 @@ describe('RichTextEditor', () => {
     expect(uploadImage).not.toHaveBeenCalled()
   })
 
+  test('applies a link without submitting the form around it, and takes one without a scheme', async () => {
+    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault())
+    const onChange = vi.fn()
+    render(
+      <form onSubmit={onSubmit}>
+        <RichTextEditor value="Plan" onChange={onChange} testId="editor" />
+      </form>
+    )
+    const user = userEvent.setup()
+    await screen.findByTestId('editor')
+
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    await user.type(screen.getByRole('textbox', { name: 'Link' }), 'example.com')
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   test('offers no image button without an upload', async () => {
     setup()
     await screen.findByTestId('editor')
