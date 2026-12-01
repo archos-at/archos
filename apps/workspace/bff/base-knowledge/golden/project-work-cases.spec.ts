@@ -133,6 +133,7 @@ describe('scoring a project-work case', () => {
     expect(scoreGoldenCase(walls, answer(`Keine der 121 Wände hat einen FireRating.${counts}`)).passed).toBe(true)
     expect(scoreGoldenCase(walls, answer(`Allen 121 Wänden fehlt der FireRating.${counts}`)).passed).toBe(true)
     expect(scoreGoldenCase(walls, answer(`Alle 121 Wände haben einen FireRating.${counts}`)).passed).toBe(false)
+    expect(scoreGoldenCase(walls, answer(`Allen 121 Wänden fehlt eine Dämmungsangabe. Alle 121 Wände haben einen FireRating.${counts}`)).passed).toBe(false)
   })
 
   it('ties a window count to its room, and a model’s count to the model', () => {
