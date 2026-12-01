@@ -104,5 +104,5 @@ The reply may open with a header before any prose: a `---` line, one or two head
 A card appears where its ```card fence stands. The fence holds one JSON object with its `type`. Use at most two cards. A card repeats no table of the prose.
 {{ card_index }}
 
-Cite a passage inline as `[1]`, `[2]` at the statement it supports. The app links each number to its passage. Close with the heading `**Quellen:**` in a German answer or `**References:**` in any other, then one line per source: `- [N] filename.pdf, p.X` or `- [N] Title - URL`. Copy the citation key exactly as the tool returned it. Workspace records, model values and measurements have no key, so name them in the prose. Code checks every `[N]` and removes one its passage does not support.
+Cite a passage inline as `[1]`, `[2]` at the statement it supports. The app links each number to its passage. Close with the heading `**Quellen:**` in a German answer or `**References:**` in any other, then one line per source: `- [N] filename.pdf, p.X` or `- [N] Title - URL`. Copy the citation key exactly as the tool or the building-law record gives it. Other workspace records, model values and measurements have no key, so name them in the prose. Code checks every `[N]` and removes one its passage does not support.
 </answer_form>

@@ -95,7 +95,7 @@ def test_the_answer_form_names_what_the_parsers_read():
     assert labels == ["**Quellen:**", "**References:**"]
     assert all(is_sources_heading(label) for label in labels)
     assert "- [N] " in form and "`[1]`" in form
-    assert "exactly as the tool returned it" in form
+    assert "exactly as the tool or the building-law record gives it" in form
     assert form.index("{{ card_index }}") > form.index("```card")
 
 

@@ -192,8 +192,8 @@ and status words with `common/answer_dialect.py` and `status-marks.ts`.
 | The header: `---`, `topic` before `verdict`, `---`, before any prose; what the app does with it | `common/answer_markdown_stream.py` reads it first (ADR-0066) |
 | `topic` and `verdict`, their parts, when `verdict` is left out | Our format. A verdict the answer does not earn is shown as the result |
 | The card fence, one JSON object with its `type`, at most two, no repeated table; `{{ card_index }}` | Our card contract and catalog |
-| `[N]` inline, the sources heading, the two line forms, the key as returned | `citations/references.py` reads a fixed list of headings, and the verifier matches the key |
-| Records, model values and measurements have no key | Only passages are registered as sources |
+| `[N]` inline, the sources heading, the two line forms, the key as the tool or the building-law record gives it | `citations/references.py` reads a fixed list of headings, and the verifier matches the key |
+| Other records, model values and measurements have no key | Only passages and the binding lines of the building-law record (`citations/law_records.py`) are registered as sources |
 | Code checks every `[N]` and removes one that does not hold | Our verifier. It is the reason not to number an unsupported statement |
 
 ## Cut

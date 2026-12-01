@@ -29,6 +29,7 @@ export function contextUse(designation: string, editionLabel: string, overrides:
     language: null,
     textStatus: null,
     applicability: null,
+    record: null,
     issuer: null,
     ...overrides,
   }

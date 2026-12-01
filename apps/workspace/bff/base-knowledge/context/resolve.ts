@@ -2,7 +2,7 @@ import { chainAt, resolveChain, roleRank } from '../chain/resolve'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
-import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
+import { bindingRecord, nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
 import {
@@ -113,6 +113,7 @@ function contextUse(
   use: ReturnType<typeof resolveChain>['uses'][number],
   coverage: CoverageLevel,
   inputs: ContextInputs,
+  chain: readonly string[],
 ): ContextUse | null {
   const work = graph.works.get(use.workId)
   if (!work) return null
@@ -142,6 +143,7 @@ function contextUse(
       qualifier = null
     }
   }
+  const notes: UseNotes = { qualifier, freshness: fresh.freshness, lastCheckedAt: fresh.lastCheckedAt, labels, connectsBy }
   return {
     workId: use.workId,
     editionId: use.editionId,
@@ -164,6 +166,7 @@ function contextUse(
     language: edition?.text?.language ?? null,
     textStatus: edition?.text?.status ?? null,
     applicability: use.applicability,
+    record: role === 'binding' ? bindingRecord(graph, use, chain, notes) : null,
   }
 }
 
@@ -220,7 +223,7 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
   }
   if (coverage === 'none') return base
   const resolved = resolveChain(graph, first.territoryId, inputs.date, inputs.building ?? null)
-  const uses = resolved.uses.map((use) => contextUse(graph, use, coverage, inputs)).filter((use): use is ContextUse => use !== null)
+  const uses = resolved.uses.map((use) => contextUse(graph, use, coverage, inputs, resolved.chain)).filter((use): use is ContextUse => use !== null)
   const carried = [...uses].sort((a, b) => roleRank(a.role) - roleRank(b.role))
   return {
     ...base,

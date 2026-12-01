@@ -8,6 +8,9 @@ if TYPE_CHECKING:
 from agent.citations.citation_keys import parse_citation_key
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
+from agent.citations.law_records import LAW_RECORD_LANE
+from agent.citations.law_records import LAW_RECORD_LANE_LABEL
+from agent.citations.law_records import is_law_record
 from agent.citations.registry import SourceRegistry
 
 
@@ -22,6 +25,8 @@ def source_lane(entry: SourceEntry, registry: NormRegistry | None = None) -> tup
     from agent.common.norm_registry import lane_for_hit
     from agent.common.norm_registry import lane_for_knowledge_hit
 
+    if is_law_record(entry):
+        return (LAW_RECORD_LANE, LAW_RECORD_LANE_LABEL)
     file_name = None
     if entry.citation_key:
         file_name, _ = parse_citation_key(entry.citation_key)
