@@ -1940,6 +1940,10 @@
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
   {
+    "en": "Chat answers are written more plainly, with the result first, then what it rests on, then what is still open. Answers about the building model, calculations, drafts and proposed changes now follow the same rules for evidence as answers about building law.",
+    "de": "Chat-Antworten sind einfacher formuliert: zuerst das Ergebnis, dann dessen Grundlage und schließlich offene Punkte. Antworten zum Gebäudemodell, zu Berechnungen, Entwürfen und Änderungsvorschlägen folgen nun denselben Regeln zur Beleglage wie Antworten zum Baurecht."
+  },
+  {
     "en": "Chat answers can now show requirement checks, procedure steps, option comparisons and key figures as their own blocks. Each check shows whether its value meets the limit, and copying or exporting an answer keeps that status.",
     "de": "Chat-Antworten zeigen Anforderungsprüfungen, Verfahrensschritte, Variantenvergleiche und Kennzahlen jetzt als eigene Blöcke. Jede Prüfung zeigt, ob ihr Wert den Grenzwert einhält, und beim Kopieren oder Exportieren einer Antwort bleibt dieser Status erhalten."
   },

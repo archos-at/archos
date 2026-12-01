@@ -73,6 +73,14 @@
         },
         {
           "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "Chat answers are written more plainly, with the result first, then what it rests on, then what is still open. Answers about the building model, calculations, drafts and proposed changes now follow the same rules for evidence as answers about building law.",
+            "de": "Chat-Antworten sind einfacher formuliert: zuerst das Ergebnis, dann dessen Grundlage und schließlich offene Punkte. Antworten zum Gebäudemodell, zu Berechnungen, Entwürfen und Änderungsvorschlägen folgen nun denselben Regeln zur Beleglage wie Antworten zum Baurecht."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "general",
           "text": {
             "en": "Feedback and replies to the team are now written in a rich text editor: format your text, add links and lists, and paste or drop screenshots right where they belong. Screenshots stay in your office's storage.",
