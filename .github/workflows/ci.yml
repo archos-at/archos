@@ -965,13 +965,21 @@ jobs:
           python3 - <<'PY'
           import json, os, subprocess
           registry, sha = os.environ["REGISTRY"], os.environ["GITHUB_SHA"]
+          def digest(ref):
+              out = subprocess.run(["docker", "buildx", "imagetools", "inspect", ref, "--format", "{{json .Manifest.Digest}}"],
+                                   capture_output=True, text=True)
+              return json.loads(out.stdout) if out.returncode == 0 else None
           for image in json.loads(os.environ["IMAGES"]):
               repo = f"{registry}/{image['repository']}"
+              source, tagged = f"{repo}:inputs-{image['hash']}", digest(f"{repo}:sha-{sha}")
+              if tagged is not None and tagged != digest(source):
+                  print(f"::warning::{repo}:sha-{sha} already names {tagged}; a sha- tag never moves (deploy/pulumi/scripts/resolve-image-refs.sh keeps a deployed ref by its digest)")
+                  continue
               tags = ["-t", f"{repo}:sha-{sha}"]
               if os.environ["LATEST"] == "true":
                   tags += ["-t", f"{repo}:latest"]
               print(f"{repo}:inputs-{image['hash']} -> sha-{sha}", flush=True)
-              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, f"{repo}:inputs-{image['hash']}"], check=True)
+              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, source], check=True)
           PY
 
   ci-ok:

@@ -10,12 +10,12 @@ owner="$(printf '%s' "${1:?owner}" | tr '[:upper:]' '[:lower:]')"
 image_path="${owner}/${2:?repository}"
 tag="${3:?tag}"
 
-pull_token="$(curl -sSL -u "${GITHUB_ACTOR}:${GH_TOKEN}" \
+pull_token="$(curl -sSL --connect-timeout 10 --max-time 30 -u "${GITHUB_ACTOR}:${GH_TOKEN}" \
   "https://ghcr.io/token?service=ghcr.io&scope=repository:${image_path}:pull" \
   | jq -r '.token // empty' || true)"
 [ -n "$pull_token" ] || exit 2
 
-digest="$(curl -sSL --head \
+digest="$(curl -sSL --connect-timeout 10 --max-time 30 --head \
   -H "Authorization: Bearer ${pull_token}" \
   -H 'Accept: application/vnd.oci.image.index.v1+json' \
   -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
