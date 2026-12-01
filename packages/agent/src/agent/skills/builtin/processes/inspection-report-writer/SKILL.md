@@ -68,8 +68,8 @@ per point: the rule, what it requires, how this project meets or misses it.
 
 ## 5. Into the project
 
-Write the report as Markdown to `/drafts/<Name>.md`, headed with its title.
-File it with `file_draft` only when the person asks; it then waits for their
+Write the report as Markdown to `/drafts/<Name>.md`, headed with its title,
+and show it to the person with `present_draft`. File it with `file_draft` only when the person asks; it then waits for their
 Freigabe like any draft.
 
 ## Done

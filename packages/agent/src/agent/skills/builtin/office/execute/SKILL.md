@@ -31,9 +31,10 @@ the person can open it, read it and work on with it.
   (`readFile`, `writeFile`, `readdir`). I/O at module scope fails ("can't run at
   module scope", or "Disallowed operation called within global scope").
 - `/workspace/` is the working directory. Write each file directly into it,
-  `/workspace/<Name>.<ext>`: it is kept, appears in the chat, and is
-  `/drafts/<Name>.<ext>` outside the run. Files from earlier runs of this
-  conversation are there again. To change one, load it, change it and write it
+  `/workspace/<Name>.<ext>`: it is kept, and is `/drafts/<Name>.<ext>` outside
+  the run. The person does not see it until `present_draft` shows it, so a
+  working file you keep for yourself stays out of the chat. Files from earlier
+  runs of this conversation are there again. To change one, load it, change it and write it
   back to the same path, so the person has one current file; a new name only
   when they want both versions.
 - A document named in `documents` is at `/workspace/in/<file name>`, read-only;
@@ -142,9 +143,13 @@ Nothing here renders a page to look at, so check the content instead:
 
 ## After the file is made
 
+- Show the file the person asked for with `present_draft`: in the run that
+  writes it (`await tools.present_draft({ path: "/workspace/<Name>.<ext>" })`,
+  done once the run has kept it) or as its own call afterwards. It then appears
+  in the chat, where the person can open it; later runs that change it update
+  that card. Never show a working file (data, an intermediate part).
 - Say in one sentence what you made: its name, what is in it, the figure that
-  matters. The file is shown in the chat, where the person can open it; do not
-  repeat its content.
+  matters. Do not repeat its content.
 - File it into the project with `file_draft` (`/drafts/<Name>.<ext>`) only
   when the person asks. It takes .docx, .xlsx, .pptx, .pdf, .svg and .png.
 - A figure in the file that came from a document keeps its citation in your

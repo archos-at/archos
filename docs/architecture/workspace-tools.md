@@ -33,7 +33,15 @@ tier holds no second path to that API: the BFF is the single writer of `app`
 (ADR-0003). The design of record:
 [`agent-writes-artifacts-and-approval.md`](../roadmap/agent-writes-artifacts-and-approval.md).
 
-The card the working directory emits (`document_draft`) reports a file. Once
+The card the working directory emits (`document_draft`) reports a file the
+person was meant to see. Writing a draft shows nothing: `write_file`,
+`edit_file` and the files an `execute` run writes stay private, because the
+agent also keeps working files there. `present_draft` (`documents/register.py`)
+shows one, and marks it (`presented` in the draft's stored value, re-stamped
+like the filing keys), so every later change to it, in this turn or a later
+one, updates its card. A filed draft counts as presented. A run may call
+`present_draft` for a file it writes; `CodeTools` holds that call until the
+run's files are kept, so "write it and show it" is one run. Once
 `file_draft` has run it also names the project document, and its two controls,
 „Im Projekt öffnen“ and „Zur Freigabe einreichen“, go through the routes the
 Files pane already uses, in the reader's own session. A tool here that wrote a

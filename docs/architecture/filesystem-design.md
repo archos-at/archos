@@ -452,9 +452,9 @@ Four consumers, one meaning:
 3. A URL — because every view being addressable is what already made IFC links,
    cards and chips fall out of one decision.
 4. A **retrieval scope** — `ceiling ∩ selector` is exactly the shape
-   `shelves_for_turn` already implements for `focus_file_name` / `focus_shelf` /
-   `source_preset`. Generalizing those three ad-hoc intents into one selector is
-   a simplification, not a new mechanism.
+   `shelves_for_turn` already implements for `source_preset` (the open file,
+   `focus_file_name`, only ranks first and narrows nothing). Generalizing those
+   ad-hoc intents into one selector is a simplification, not a new mechanism.
 
 Saved to `/projects/<p>/views/<name>.view`, a selector is a **smart folder**:
 durable, nameable, shareable, and usable as "answer only from this set". The

@@ -109,21 +109,22 @@ class TestResolveTargetCollections:
 
 
 class TestRestrictScopeToTurn:
-    def test_session_focus_drops_office_shelf_but_keeps_the_building_code(self):
+    @pytest.mark.parametrize("shelf", ["session", "project", "office_shelf"])
+    def test_an_open_file_keeps_every_shelf_in_the_search(self, shelf):
         from agent.common.focus_file import set_turn_intent
         from agent.common.source_kinds import Shelf
         from agent.knowledge.scoping import ScopedCollection
 
-        set_turn_intent(shelf="session")
+        set_turn_intent(file_name="Baubeschreibung.pdf", shelf=shelf)
         try:
             entries = [
                 ScopedCollection("base_corpus", Shelf.BASE),
                 ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
+                ScopedCollection("proj_1", Shelf.PROJECT),
                 ScopedCollection("s_1", Shelf.SESSION),
             ]
             kept = [entry.collection for entry in restrict_scope_to_turn(entries)]
-            assert "archiv_org" not in kept
-            assert set(kept) == {"s_1", "base_corpus"}
+            assert kept == ["base_corpus", "archiv_org", "proj_1", "s_1"]
         finally:
             set_turn_intent()
 
@@ -149,6 +150,14 @@ class TestRestrictScopeToTurn:
             set_turn_intent()
 
 
+@pytest.fixture
+def open_file():
+    from agent.common.focus_file import set_turn_intent
+
+    yield lambda name: set_turn_intent(file_name=name)
+    set_turn_intent()
+
+
 class TestMergeResults:
     def test_merge_orders_by_per_collection_rank_not_by_raw_score(self):
         r1 = _result([_chunk(0.5, "a.pdf", rank=0), _chunk(0.9, "b.pdf", rank=1)])
@@ -157,18 +166,40 @@ class TestMergeResults:
         assert merged.success is True
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.5), ("c.pdf", 0.7), ("b.pdf", 0.9)]
 
-    def test_focused_file_does_not_pad_with_other_corpora(self, monkeypatch):
-        monkeypatch.setattr(
-            "agent.common.focus_file.get_focused_file_name",
-            lambda: "upload.pdf",
-        )
-        monkeypatch.setattr(
-            "agent.common.focus_file.get_focused_shelf",
-            lambda: None,
-        )
+    def test_the_open_file_leads_and_the_other_documents_still_fill_the_slate(self, open_file):
+        open_file("upload.pdf")
         r1 = _result([_chunk(0.95, "upload.pdf"), _chunk(0.9, "archiv-plan.pdf")])
         merged = merge_results([r1], query="q", top_k=5, backend_name="llamaindex")
-        assert [c.file_name for c in merged.chunks] == ["upload.pdf"]
+        assert [c.file_name for c in merged.chunks] == ["upload.pdf", "archiv-plan.pdf"]
+
+    def test_a_better_match_elsewhere_reaches_the_slate_behind_the_open_file(self, open_file):
+        open_file("Baubeschreibung.pdf")
+        project = _result(
+            [
+                _chunk(0.91, "Brandschutzkonzept.pdf", rank=0, collection="proj_1"),
+                _chunk(0.88, "Brandschutzkonzept.pdf", rank=1, collection="proj_1"),
+                _chunk(0.42, "Baubeschreibung.pdf", rank=2, collection="proj_1"),
+            ]
+        )
+        law = _result([_chunk(0.8, "oib-rl_2.pdf", rank=0, collection="base_corpus")])
+        merged = merge_results([law, project], query="q", top_k=4, backend_name="llamaindex")
+        assert [c.file_name for c in merged.chunks] == [
+            "Baubeschreibung.pdf",
+            "oib-rl_2.pdf",
+            "Brandschutzkonzept.pdf",
+            "Brandschutzkonzept.pdf",
+        ]
+
+    def test_the_open_file_takes_no_more_than_its_share_of_the_slate(self, open_file):
+        open_file("Baubeschreibung.pdf")
+        own = [_chunk(0.9 - i / 100, "Baubeschreibung.pdf", rank=i) for i in range(5)]
+        other = [_chunk(0.5, "Brandschutzkonzept.pdf", rank=5)]
+        merged = merge_results([_result([*own, *other])], query="q", top_k=3, backend_name="llamaindex")
+        assert [c.file_name for c in merged.chunks] == [
+            "Baubeschreibung.pdf",
+            "Baubeschreibung.pdf",
+            "Brandschutzkonzept.pdf",
+        ]
 
     def test_truncates_to_top_k_of_the_fused_order(self):
         r1 = _result([_chunk(0.5, "a.pdf", rank=0), _chunk(0.9, "b.pdf", rank=1), _chunk(0.1, "c.pdf", rank=2)])
