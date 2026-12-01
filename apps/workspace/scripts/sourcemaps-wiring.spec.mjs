@@ -150,6 +150,7 @@ describe('the image build wiring', () => {
     const then = buildStep.indexOf(survivor) + survivor.length
     expect(buildStep.slice(then, buildStep.indexOf('fi', then))).toContain('exit 1')
     expect(buildStep).toContain("[ ! -d /sourcemaps/static ] || grep -rL 'chunkId=' --include='*.js' /sourcemaps | grep -q .")
+    expect(buildStep).toContain('tar -C /sourcemaps -cf /sourcemaps.tar . && rm -rf /sourcemaps')
   })
 
   it('ships no node_modules from the builder, where the CLI fetched its binary', () => {
@@ -163,7 +164,7 @@ describe('the image build wiring', () => {
     const sourcemaps = stage('sourcemaps')
     expect(sourcemaps.from.getImage()).toBe('scratch')
     expect(sourcemaps.instructions[0].getKeyword()).toBe('COPY')
-    expect(copyOf(sourcemaps.instructions[0])).toEqual({ from: 'builder', sources: ['/sourcemaps'], destination: '/' })
+    expect(copyOf(sourcemaps.instructions[0])).toEqual({ from: 'builder', sources: ['/sourcemaps.tar'], destination: '/' })
   })
 
   it('exports that stage from the build-image action only when asked', () => {
@@ -173,5 +174,6 @@ describe('the image build wiring', () => {
     expect(steps.filter((step) => step.with?.target === 'sourcemaps')).toEqual([build])
     const kept = steps.find((step) => step.with?.name === 'sourcemaps-frontend')
     expect(kept?.if).toBe(exportIf)
+    expect(kept?.with?.path).toBe('${{ runner.temp }}/sourcemaps/sourcemaps.tar')
   })
 })
