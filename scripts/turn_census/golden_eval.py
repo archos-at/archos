@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -14,18 +15,45 @@ def normalized(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).lower().split())
 
 
-def holds_phrase(text: str, phrase: str) -> bool:
-    haystack, needle = normalized(text), normalized(phrase)
+def _phrase_starts(haystack: str, needle: str) -> list[int]:
+    starts: list[int] = []
     if not needle:
-        return False
+        return starts
     at = haystack.find(needle)
     while at >= 0:
         before = haystack[at - 1] if at > 0 else " "
         end = at + len(needle)
         after = haystack[end] if end < len(haystack) else " "
         if not (needle[0].isalnum() and before.isalnum()) and not (needle[-1].isalnum() and after.isalnum()):
-            return True
+            starts.append(at)
         at = haystack.find(needle, at + 1)
+    return starts
+
+
+def holds_phrase(text: str, phrase: str) -> bool:
+    return bool(_phrase_starts(normalized(text), normalized(phrase)))
+
+
+LABEL_REACH = 60
+
+CLAUSE_END = re.compile(r"[.!?;] ")
+
+
+def holds_bound(text: str, phrases: list[str], labels: list[str], all_labels: list[str]) -> bool:
+    haystack = normalized(text)
+    placed = [
+        (label, start + len(normalized(label)))
+        for label in all_labels
+        for start in _phrase_starts(haystack, normalized(label))
+    ]
+    for phrase in phrases:
+        for start in _phrase_starts(haystack, normalized(phrase)):
+            before = [(label, end) for label, end in placed if end <= start and start - end <= LABEL_REACH]
+            if not before:
+                continue
+            nearest = max(before, key=lambda entry: (entry[1], len(entry[0])))
+            if nearest[0] in labels and not CLAUSE_END.search(haystack[nearest[1] : start]):
+                return True
     return False
 
 
@@ -88,8 +116,16 @@ def turns_of(case: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _turn_checks(turn: dict[str, Any], answer: dict[str, Any]) -> list[dict[str, Any]]:
     expected = turn.get("expected") or {}
+    all_labels = [label for value in expected.get("values") or [] for label in value.get("after") or []]
     values = [
-        _check("value", value["label"], _holds_any(answer["text"], value["anyOf"]), value["grounding"])
+        _check(
+            "value",
+            value["label"],
+            holds_bound(answer["text"], value["anyOf"], value["after"], all_labels)
+            if value.get("after")
+            else _holds_any(answer["text"], value["anyOf"]),
+            value["grounding"],
+        )
         for value in expected.get("values") or []
     ]
     edition = expected.get("edition")

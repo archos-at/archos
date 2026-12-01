@@ -22,6 +22,7 @@ const grounding = z
 const expectedValue = z.object({
   label: z.string().trim().min(1).max(120).describe('What the value is, e.g. "longest escape route to the stair".'),
   anyOf: phrases.describe('The value as an answer may write it; one of them must appear in the answer.'),
+  after: phrases.optional().describe('Owner labels; counts only within 60 characters after one.'),
   grounding,
 })
 
@@ -169,6 +170,10 @@ export const GOLDEN_SCORE_NAMES = [
   'claim-citation-resolves',
 ] as const
 
+export const GOLDEN_MEASURES = ['rounds', 'inputTokens', 'secondsToFirstWord'] as const
+
+export type GoldenUnmeasured = Partial<Record<(typeof GOLDEN_MEASURES)[number], string>>
+
 export interface GoldenTurnResult {
   turn: number
   askId: string
@@ -181,6 +186,10 @@ export interface GoldenTurnResult {
   seconds: number | null
   costUsd: number | null
   traceId: string | null
+  rounds?: number | null
+  inputTokens?: number | null
+  secondsToFirstWord?: number | null
+  unmeasured?: GoldenUnmeasured
 }
 
 export interface GoldenCaseResult {
@@ -192,6 +201,10 @@ export interface GoldenCaseResult {
   seconds: number | null
   costUsd: number | null
   traceId: string | null
+  rounds?: number | null
+  inputTokens?: number | null
+  secondsToFirstWord?: number | null
+  unmeasured?: GoldenUnmeasured
   turns?: GoldenTurnResult[]
 }
 

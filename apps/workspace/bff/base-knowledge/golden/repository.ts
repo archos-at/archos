@@ -207,6 +207,26 @@ export async function goldenCaseOfConversation(conversationId: string): Promise<
   return row ? { askedIn: row.askedIn, golden: toStored(row.body).golden } : null
 }
 
+export interface AnswerLedger {
+  agentRounds: number
+  inputTokens: number
+}
+
+export async function answerLedger(organizationId: string, conversationId: string, messageId: string): Promise<AnswerLedger | null> {
+  const [row] = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({
+        calls: sql<string>`count(*)`,
+        agentRounds: sql<string>`count(*) filter (where ${llmUsageEvents.agentGroup} is null)`,
+        inputTokens: sql<string>`coalesce(sum(${llmUsageEvents.promptTokens}), 0)`,
+      })
+      .from(llmUsageEvents)
+      .where(and(eq(llmUsageEvents.organizationId, organizationId), eq(llmUsageEvents.conversationId, conversationId), eq(llmUsageEvents.messageId, messageId))),
+  )
+  if (!row || Number(row.calls) === 0) return null
+  return { agentRounds: Number(row.agentRounds), inputTokens: Number(row.inputTokens) }
+}
+
 export async function ledgerCostUsd(organizationId: string, conversationIds: readonly string[]): Promise<Map<string, number>> {
   if (conversationIds.length === 0) return new Map()
   const rows = await withTenant({ organizationId }, () =>

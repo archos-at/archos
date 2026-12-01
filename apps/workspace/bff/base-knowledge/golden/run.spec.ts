@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 
 import type { GoldenTurnResult } from '../wire/golden-case'
-import { conversationResult, isDue, isRunning, nextToAsk, turnCost } from './run'
+import { conversationResult, FIRST_WORD_UNRECORDED, isDue, isRunning, nextToAsk, NO_LEDGER_CALLS, turnCost, turnUsage } from './run'
 
 const turn = (n: number, overrides: Partial<GoldenTurnResult> = {}): GoldenTurnResult => ({
   turn: n,
@@ -97,5 +97,48 @@ describe('the result of a conversation', () => {
     expect(result.checks.filter((check) => !check.passed).map((check) => `${check.turn}:${check.id}`)).toEqual(['2:value 2'])
     expect(result).toMatchObject({ seconds: null, costUsd: null })
     expect(result.scores).not.toHaveProperty('golden-seconds')
+  })
+})
+
+describe('what a turn cost in rounds, input tokens and time to the first word', () => {
+  it('reads the rounds and input tokens off the answer’s ledger rows and says the first word is not recorded', () => {
+    expect(turnUsage({ agentRounds: 7, inputTokens: 91_204 })).toEqual({
+      rounds: 7,
+      inputTokens: 91_204,
+      secondsToFirstWord: null,
+      unmeasured: { secondsToFirstWord: FIRST_WORD_UNRECORDED },
+    })
+  })
+
+  it('records null with the reason where the ledger holds no call for the answer', () => {
+    expect(turnUsage(null)).toEqual({
+      rounds: null,
+      inputTokens: null,
+      secondsToFirstWord: null,
+      unmeasured: { rounds: NO_LEDGER_CALLS, inputTokens: NO_LEDGER_CALLS, secondsToFirstWord: FIRST_WORD_UNRECORDED },
+    })
+  })
+
+  it('adds the turns of a conversation up, and keeps a reason only for a measure no turn has', () => {
+    const result = conversationResult([
+      turn(1, { ...turnUsage({ agentRounds: 4, inputTokens: 1_000 }) }),
+      turn(2, { ...turnUsage(null) }),
+      turn(3, { ...turnUsage({ agentRounds: 2, inputTokens: 500 }) }),
+    ])
+    expect(result).toMatchObject({ rounds: 6, inputTokens: 1_500, secondsToFirstWord: null })
+    expect(result.unmeasured).toEqual({ secondsToFirstWord: FIRST_WORD_UNRECORDED })
+    expect(result.turns?.map((entry) => entry.rounds)).toEqual([4, null, 2])
+  })
+
+  it('records every measure as null with its reason for a conversation no turn measured', () => {
+    const result = conversationResult([turn(1, { ...turnUsage(null) }), turn(2, { ...turnUsage(null) })])
+    expect(result).toMatchObject({ rounds: null, inputTokens: null, secondsToFirstWord: null })
+    expect(result.unmeasured).toEqual({ rounds: NO_LEDGER_CALLS, inputTokens: NO_LEDGER_CALLS, secondsToFirstWord: FIRST_WORD_UNRECORDED })
+  })
+
+  it('leaves the usage out of a result an earlier run stored, and reports each measure as unrecorded', () => {
+    const result = conversationResult([turn(1), turn(2)])
+    expect(result).toMatchObject({ rounds: null, inputTokens: null, secondsToFirstWord: null })
+    expect(Object.keys(result.unmeasured ?? {})).toEqual(['rounds', 'inputTokens', 'secondsToFirstWord'])
   })
 })

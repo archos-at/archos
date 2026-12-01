@@ -16,8 +16,10 @@ import { knowledgeContextForStatedSite } from '../context/service'
 import { COVERAGE_LEVELS } from '../wire/vocab'
 import { readOrganizationCountries } from '../platform/entitlements'
 import { requirePlatform } from '../platform/service-gate'
-import type { GoldenAnswer, GoldenCase, GoldenCaseResult, GoldenRunCaseView, GoldenRunView, GoldenTurnResult } from '../wire/golden-case'
+import { GOLDEN_MEASURES } from '../wire/golden-case'
+import type { GoldenAnswer, GoldenCase, GoldenCaseResult, GoldenRunCaseView, GoldenRunView, GoldenTurnResult, GoldenUnmeasured } from '../wire/golden-case'
 import {
+  answerLedger,
   changeRequestGoldenCases,
   claimCaseForAsking,
   findGoldenRun,
@@ -28,6 +30,7 @@ import {
   settleCase,
   settleTurn,
   stableReleaseSeq,
+  type AnswerLedger,
   type GoldenRunState,
   type StoredGoldenCase,
 } from './repository'
@@ -223,11 +226,13 @@ async function settle(operator: AuthorizedSession, state: GoldenRunState, entry:
     await settleCase(state.run.id, entry.recordId, { failure: `${label}${view.state}: ${view.reason ?? 'no answer'}` })
     return
   }
-  const [recordsReleased, costs, traceId] = await Promise.all([
+  const [recordsReleased, costs, traceId, ledgerOfAnswer] = await Promise.all([
     recordsReleasedAt(operator.organizationId, entry.golden, state.run.countryId),
     ledgerCostUsd(operator.organizationId, [view.conversationId]),
     traceIdOf(operator, view),
+    answerLedger(operator.organizationId, view.conversationId, view.answer.messageId),
   ])
+  const usage = turnUsage(ledgerOfAnswer)
   const answer = goldenAnswerOf(view, recordsReleased)
   const seconds = view.endedAt ? Math.round((Date.parse(view.endedAt) - Date.parse(view.createdAt)) / 100) / 10 : null
   const ledger = costs.get(view.conversationId) ?? null
@@ -243,6 +248,7 @@ async function settle(operator: AuthorizedSession, state: GoldenRunState, entry:
       seconds,
       costUsd: ledger,
       traceId,
+      ...usage,
     }
     await settleCase(state.run.id, entry.recordId, { passed: scored.passed, result })
     await recordGoldenScores({ runId: state.run.id, countryId: state.run.countryId, golden: entry.golden, result })
@@ -262,6 +268,7 @@ async function settle(operator: AuthorizedSession, state: GoldenRunState, entry:
     seconds,
     costUsd,
     traceId,
+    ...usage,
   }
   if (index + 1 < turnCount(entry.golden)) {
     await settleTurn(state.run.id, entry.recordId, turn)
@@ -283,6 +290,37 @@ const micro = (value: number) => Math.round(value * 1e6) / 1e6
 export function turnCost(ledger: number | null, earlier: readonly Pick<GoldenTurnResult, 'costUsd'>[]): number | null {
   if (ledger === null) return null
   return Math.max(0, micro(ledger - earlier.reduce((sum, turn) => sum + (turn.costUsd ?? 0), 0)))
+}
+
+export const FIRST_WORD_UNRECORDED = 'the ask door starts the turn and reads only its end, so no first streamed text timestamp is recorded'
+
+export const NO_LEDGER_CALLS = 'the usage ledger holds no model call for the answer message'
+
+type Usage = Pick<GoldenTurnResult, 'rounds' | 'inputTokens' | 'secondsToFirstWord' | 'unmeasured'>
+
+export function turnUsage(ledger: AnswerLedger | null): Usage {
+  return {
+    rounds: ledger?.agentRounds ?? null,
+    inputTokens: ledger?.inputTokens ?? null,
+    secondsToFirstWord: null,
+    unmeasured: { secondsToFirstWord: FIRST_WORD_UNRECORDED, ...(ledger ? {} : { rounds: NO_LEDGER_CALLS, inputTokens: NO_LEDGER_CALLS }) },
+  }
+}
+
+function conversationUsage(turns: readonly GoldenTurnResult[]): Usage {
+  const sum = (pick: (turn: GoldenTurnResult) => number | null | undefined) => total(turns.map((turn) => pick(turn) ?? null), (value) => value)
+  const unmeasured: GoldenUnmeasured = {}
+  for (const measure of GOLDEN_MEASURES) {
+    const known = turns.some((turn) => turn[measure] !== null && turn[measure] !== undefined)
+    const reason = turns.find((turn) => turn.unmeasured?.[measure])?.unmeasured?.[measure]
+    if (!known) unmeasured[measure] = reason ?? 'no turn recorded it'
+  }
+  return {
+    rounds: sum((turn) => turn.rounds),
+    inputTokens: sum((turn) => turn.inputTokens),
+    secondsToFirstWord: turns[0]?.secondsToFirstWord ?? null,
+    unmeasured,
+  }
 }
 
 const total = (values: readonly (number | null)[], round: (value: number) => number): number | null => {
@@ -310,6 +348,7 @@ export function conversationResult(turns: readonly GoldenTurnResult[]): GoldenCa
     seconds,
     costUsd,
     traceId: last?.traceId ?? null,
+    ...conversationUsage(turns),
     turns: [...turns],
   }
 }

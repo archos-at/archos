@@ -1,0 +1,3107 @@
+{
+  "$comment": "Project-work golden cases (AT, asked in the dev fixture project 3d-testing-detail): multi-step jobs over typed project data, each expected value read on 2026-12-01 through the dev workspace operation door (bim-model-query, ifc-measure, document-list, document-file-get, bim-model-list), the operation and its arguments recorded in the case's citations[].note. They measure what the agent does on a project: model rounds, input tokens and seconds, per case and per turn. Proposed through records-propose in a change request for AT beside at-golden-cases.json; the platform organization needs the project 3d-testing-detail with the files its note names. Edit the records, not a generator.",
+  "countryId": "AT",
+  "title": "AT Austria: project-work golden cases on 3d-testing-detail",
+  "records": [
+    {
+      "type": "golden_case",
+      "key": "pw01-room-area-per-storey-share",
+      "question": "Wie groß ist die Netto-Grundfläche der Räume je Geschoss in AC20-Institute-Var-2.ifc, und welchen Anteil an der Gesamtfläche hat jedes Geschoss?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "net floor area of the Keller",
+            "anyOf": [
+              "438,15",
+              "438.15",
+              "438,1",
+              "438.1"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of the Erdgeschoss",
+            "anyOf": [
+              "442,13",
+              "442.13",
+              "442,1",
+              "442.1"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of each Obergeschoss",
+            "anyOf": [
+              "428,37",
+              "428.37",
+              "428,4",
+              "428.4"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of the Dachgeschoss",
+            "anyOf": [
+              "202,37",
+              "202.37",
+              "202,4",
+              "202.4"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of the model",
+            "anyOf": [
+              "1939,38",
+              "1939.38",
+              "1.939,38",
+              "1,939.38",
+              "1 939,38",
+              "1939,4",
+              "1939.4",
+              "1.939,4",
+              "1,939.4",
+              "1 939,4"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of the Keller",
+            "anyOf": [
+              "22,6",
+              "22.6",
+              "22,59",
+              "22.59"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of the Erdgeschoss",
+            "anyOf": [
+              "22,8",
+              "22.8",
+              "22,80",
+              "22.80"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of each Obergeschoss",
+            "anyOf": [
+              "22,1",
+              "22.1",
+              "22,09",
+              "22.09"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of the Dachgeschoss",
+            "anyOf": [
+              "10,4",
+              "10.4",
+              "10,43",
+              "10.43"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "sum",
+        "share",
+        "per-storey"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): per-room NetFloorArea: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body"
+        },
+        {
+          "note": "{\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}; the room number's first digit is the storey (0 Keller, 1 Erdgeschoss, 2 1. Obergeschoss, 3 2. Obergeschoss, 4 Dachgeschoss), which matches the 17/18/22/22/3 rooms of bim-model-query aggregate count groupBy storey (filter ifcTypes IfcSpace). Sums: Keller 438.149 (17"
+        },
+        {
+          "note": "rooms), Erdgeschoss 442.126 (18), 1. Obergeschoss 428.3714 (22), 2. Obergeschoss 428.3714 (22), Dachgeschoss 202.3661 (3), total 1939.3839 (also bim-model-list summary.quantityTotals.netFloorAreaM2). Shares of 1939.3839: 22.59, 22.80, 22.09, 22.09, 10.43 percent."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw02-two-smallest-rooms-keller-windows",
+      "question": "Nenne die zwei kleinsten Räume im Keller von AC20-Institute-Var-2.ifc mit ihrer Fläche und der Anzahl ihrer Fenster.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "area of Keller room 014",
+            "anyOf": [
+              "11,10",
+              "11.10",
+              "11,1",
+              "11.1",
+              "11,097",
+              "11.097"
+            ],
+            "after": [
+              "014"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of Keller room 014",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "014"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Keller room 017",
+            "anyOf": [
+              "11,45",
+              "11.45",
+              "11,4",
+              "11.4",
+              "11,446",
+              "11.446"
+            ],
+            "after": [
+              "017"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of Keller room 017",
+            "anyOf": [
+              "0 Fenster",
+              "keine Fenster",
+              "kein Fenster",
+              "ohne Fenster"
+            ],
+            "after": [
+              "017"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "smallest",
+        "windows",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): per-room NetFloorArea: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body"
+        },
+        {
+          "note": "{\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}; the room number's first digit is the storey (0 Keller, 1 Erdgeschoss, 2 1. Obergeschoss, 3 2. Obergeschoss, 4 Dachgeschoss), which matches the 17/18/22/22/3 rooms of bim-model-query aggregate count groupBy storey (filter ifcTypes IfcSpace). Keller rooms 001 to 017"
+        },
+        {
+          "note": "sorted: 014 11.0968, 017 11.446, then 007, 010, 011, 012, 013 at 11.9504; the question asks for two, so no tie decides. Windows of the rooms: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"Anzahl der Fenster\",\"quantitySet\":\"ArchiCADQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200} gives 014 2 and 017 0, confirmed on the"
+        },
+        {
+          "note": "space boundaries by ifc-measure projectId da6e03ae-2edb-4d8c-aa9b-64141b7227b0 operation relations relation bounds model_name Institute global_id 25NDKbpWH5r94ho13fJMeb (room 014: two IfcWindow Fenster-004) and global_id 2Zmi8kumn3P9N9wBPT48lG (room 017: no IfcWindow, four doors)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw03-rooms-below-threshold-with-windows",
+      "question": "Welche Räume in AC20-Institute-Var-2.ifc sind kleiner als 11,5 m²? Liste sie je Geschoss mit Fläche und Anzahl der Fenster.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "windows of room 014",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "014"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of room 017",
+            "anyOf": [
+              "0 Fenster",
+              "keine Fenster",
+              "kein Fenster",
+              "ohne Fenster"
+            ],
+            "after": [
+              "017"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of room 101",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "101"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of room 107",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "107"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of room 208",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "208"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of room 219",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "219"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of room 308",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "308"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of room 319",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "319"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "number of rooms below the threshold",
+            "anyOf": [
+              "8 Räume",
+              "acht Räume",
+              "8 Raum",
+              "insgesamt 8",
+              "insgesamt acht"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of the seven rooms of 11.0968",
+            "anyOf": [
+              "11,10",
+              "11.10",
+              "11,1",
+              "11.1",
+              "11,097",
+              "11.097"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "threshold",
+        "windows",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): per-room NetFloorArea: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body"
+        },
+        {
+          "note": "{\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}; the room number's first digit is the storey (0 Keller, 1 Erdgeschoss, 2 1. Obergeschoss, 3 2. Obergeschoss, 4 Dachgeschoss), which matches the 17/18/22/22/3 rooms of bim-model-query aggregate count groupBy storey (filter ifcTypes IfcSpace). Rooms below 11.5: 014"
+        },
+        {
+          "note": "(11.0968) and 017 (11.446) in the Keller; 101 and 107 (11.0968) in the Erdgeschoss; 208 and 219 (11.0968) in the 1. Obergeschoss; 308 and 319 (11.0968) in the 2. Obergeschoss; none in the Dachgeschoss; eight in all. Windows per room (room stamp, bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"Anzahl der"
+        },
+        {
+          "note": "Fenster\",\"quantitySet\":\"ArchiCADQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}): 014 2, 017 0, 101 2, 107 2, 208 2, 219 2, 308 2, 319 2; ifc-measure operation relations relation bounds on 101 (global_id 3EN96kdYDB2OOGjNLp8e86) and 107 (3yAAZZ86j388XApaG$h1X6) lists two IfcWindow each."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw04-doors-per-storey-narrow",
+      "question": "Zähle die Türen in AC20-Institute-Var-2.ifc je Geschoss, und sag mir je Geschoss, wie viele davon schmaler als 1,20 m sind.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "doors in the model",
+            "anyOf": [
+              "77"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors narrower than 1.20 m in the model",
+            "anyOf": [
+              "67"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors in the Keller",
+            "anyOf": [
+              "16"
+            ],
+            "after": [
+              "Keller",
+              "UG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors in the Erdgeschoss",
+            "anyOf": [
+              "18"
+            ],
+            "after": [
+              "Erdgeschoss",
+              "EG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors in the 1. Obergeschoss",
+            "anyOf": [
+              "22"
+            ],
+            "after": [
+              "1. Obergeschoss",
+              "1. OG",
+              "1.OG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors in the 2. Obergeschoss",
+            "anyOf": [
+              "21"
+            ],
+            "after": [
+              "2. Obergeschoss",
+              "2. OG",
+              "2.OG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "narrow doors in the Keller",
+            "anyOf": [
+              "13"
+            ],
+            "after": [
+              "Keller",
+              "UG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "narrow doors in the Erdgeschoss",
+            "anyOf": [
+              "15"
+            ],
+            "after": [
+              "Erdgeschoss",
+              "EG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "narrow doors in the 1. Obergeschoss",
+            "anyOf": [
+              "20"
+            ],
+            "after": [
+              "1. Obergeschoss",
+              "1. OG",
+              "1.OG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "narrow doors in the 2. Obergeschoss",
+            "anyOf": [
+              "19"
+            ],
+            "after": [
+              "2. Obergeschoss",
+              "2. OG",
+              "2.OG"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "doors",
+        "threshold",
+        "per-storey"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): doors per storey bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"]},\"metric\":\"count\",\"groupBy\":\"storey\"} (Keller 16, Erdgeschoss 18, 1. Obergeschoss 22, 2. Obergeschoss 21, none in the Dachgeschoss; 77 in all, as"
+        },
+        {
+          "note": "bim-model-list typeCounts.IfcDoor). Doors narrower than 1.2 m: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"],\"properties\":[{\"name\":\"Width\",\"source\":\"quantity\",\"operator\":\"lt\",\"value\":1.2}]},\"metric\":\"count\",\"groupBy\":\"storey\"} gives Keller 13, Erdgeschoss 15, 1. Obergeschoss 20, 2. Obergeschoss 19 (67). Widths are 1.0 m except the wide doors, 3, 3, 2, 2 per storey: Keller 3 x 1.8 m, 1. Obergeschoss"
+        },
+        {
+          "note": "2 x 1.8 m, 2. Obergeschoss 2 x 1.8 m, Erdgeschoss two doors of 1.8 m (Tür-017, Tür-018) and one door of 2.0 m (Tür-019): the same call with operator gte value 1.5 gives 3, 3, 2, 2, none lies between 1.0 and 1.5 (operators gt 1 and lt 1.5: no element)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw05-widest-doors-erdgeschoss",
+      "question": "Welche Türen im Erdgeschoss von AC20-Institute-Var-2.ifc sind mindestens 1,50 m breit, und wie breit ist jede?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "door Tür-019",
+            "anyOf": [
+              "Tür-019",
+              "Tuer-019",
+              "019"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "door Tür-017",
+            "anyOf": [
+              "Tür-017",
+              "Tuer-017",
+              "017"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "door Tür-018",
+            "anyOf": [
+              "Tür-018",
+              "Tuer-018",
+              "018"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "width of Tür-019",
+            "anyOf": [
+              "2,00",
+              "2.00",
+              "2,0",
+              "2.0",
+              "2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "width of Tür-017 and Tür-018",
+            "anyOf": [
+              "1,80",
+              "1.80",
+              "1,8",
+              "1.8"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "number of such doors",
+            "anyOf": [
+              "3 Türen",
+              "drei Türen",
+              "3 Tür",
+              "drei"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "doors",
+        "threshold"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"elements\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"],\"storeys\":[\"Erdgeschoss\"],\"properties\":[{\"name\":\"Width\",\"source\":\"quantity\",\"operator\":\"gte\",\"value\":1.5}]},\"limit\":10} returns Tür-019, Tür-017 and Tür-018; the"
+        },
+        {
+          "note": "same filter with operator eq value 2 returns Tür-019 only, with eq value 1.8 Tür-017 and Tür-018. Width sum of the Erdgeschoss doors 20.6 m = 15 x 1.0 + 2.0 + 2 x 1.8."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw06-walls-without-fire-rating-institute",
+      "question": "Welche Wände in AC20-Institute-Var-2.ifc haben keine Angabe zum Feuerwiderstand (FireRating)? Wie viele sind es je Geschoss?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "walls without FireRating",
+            "anyOf": [
+              "121"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "walls in the Keller",
+            "anyOf": [
+              "24"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "walls in the Erdgeschoss",
+            "anyOf": [
+              "29"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "walls in the Dachgeschoss",
+            "anyOf": [
+              "10"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "every wall lacks the FireRating",
+            "anyOf": [
+              "allen 121 Wänden fehlt der FireRating",
+              "allen 121 Wänden fehlt ein FireRating",
+              "allen Wänden fehlt der FireRating",
+              "alle 121 Wände ohne FireRating",
+              "alle Wände haben keinen FireRating",
+              "alle 121 Wände haben keinen FireRating",
+              "keine der 121 Wände hat einen FireRating",
+              "keine Wand hat einen FireRating",
+              "FireRating fehlt bei allen"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "walls",
+        "fire-rating",
+        "per-storey"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcWallStandardCase\"],\"properties\":[{\"set\":\"Pset_WallCommon\",\"name\":\"FireRating\",\"operator\":\"missing\"}]},\"metric\":\"count\",\"groupBy\":\"storey\"} gives 1. Obergeschoss 29, 2."
+        },
+        {
+          "note": "Obergeschoss 29, Erdgeschoss 29, Keller 24, Dachgeschoss 10 = 121, all of the model's 121 IfcWallStandardCase (bim-model-list typeCounts); the model's propertySetNames hold no Pset_WallCommon at all."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw07-walls-without-fire-rating-fzk-haus",
+      "question": "In AC20-FZK-Haus.ifc: welche Wände haben keinen FireRating, und welchen Wärmedurchgangskoeffizienten (ThermalTransmittance) tragen sie?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "walls without FireRating",
+            "anyOf": [
+              "13"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "walls in the Erdgeschoss",
+            "anyOf": [
+              "9"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "walls in the Dachgeschoss",
+            "anyOf": [
+              "4"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "external walls U-value",
+            "anyOf": [
+              "0,4",
+              "0.4"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "internal walls U-value",
+            "anyOf": [
+              "1,5",
+              "1.5"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "number of external walls",
+            "anyOf": [
+              "8"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "number of internal walls",
+            "anyOf": [
+              "5"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "walls",
+        "fire-rating",
+        "properties"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018): bim-model-query params.modelId 9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcWallStandardCase\"],\"properties\":[{\"set\":\"Pset_WallCommon\",\"name\":\"FireRating\",\"operator\":\"missing\"}]},\"metric\":\"count\",\"groupBy\":\"storey\"} gives Erdgeschoss 9, Dachgeschoss 4;"
+        },
+        {
+          "note": "the same with operator exists: no element. bim-model-query params.modelId 9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"properties\",\"ifcType\":\"IfcWallStandardCase\",\"maxValues\":3}: Pset_WallCommon.ThermalTransmittance 0.4 on 8 walls (ArchiCADProperties.Ebene Außenwände 8), 1.5 on 5 (Innenwände 5), no FireRating property."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw08-walls-without-fire-rating-all-models",
+      "question": "Prüfe alle IFC-Modelle im Projekt: Wie viele Wände haben je Modell keine Angabe zum Feuerwiderstand (FireRating)?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "AC20-Institute-Var-2.ifc",
+            "anyOf": [
+              "121"
+            ],
+            "after": [
+              "AC20-Institute-Var-2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "AC20-FZK-Haus.ifc",
+            "anyOf": [
+              "13"
+            ],
+            "after": [
+              "AC20-FZK-Haus.ifc",
+              "AC20-FZK-Haus"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "AC20-FZK-Haus-70MiB.ifc",
+            "anyOf": [
+              "13"
+            ],
+            "after": [
+              "AC20-FZK-Haus-70MiB.ifc",
+              "AC20-FZK-Haus-70MiB",
+              "70MiB"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "Ifc4_SampleHouse.ifc",
+            "anyOf": [
+              "5"
+            ],
+            "after": [
+              "Ifc4_SampleHouse"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "Building-Architecture.ifc",
+            "anyOf": [
+              "4"
+            ],
+            "after": [
+              "Building-Architecture"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "all models together",
+            "anyOf": [
+              "156"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "walls",
+        "fire-rating",
+        "all-models",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. Per model, bim-model-query aggregate count with filter properties Pset_WallCommon.FireRating operator missing: AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674) ifcTypes IfcWallStandardCase 29+29+29+24+10 = 121; AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018) IfcWallStandardCase 9+4 = 13; AC20-FZK-Haus-70MiB.ifc"
+        },
+        {
+          "note": "(6552de52-f991-4bb3-a011-b31c8d46c825) IfcWallStandardCase 9+4 = 13 (bim-model-query op compare baseModelId 9bda49a4-7b48-4c76-bc12-a20d36608018: no differences, 92 elements each); Ifc4_SampleHouse.ifc (31f74d73-4cc9-4d81-83e6-1f6bb3c3695f) ifcTypes IfcWall and IfcWallStandardCase groupBy ifcType: 3 + 2 = 5, operator exists: none; Building-Architecture.ifc (f5e63330-7ad2-4046-a835-afe57b3380da) ifcTypes IfcWall: 4. Sum 121 + 13 + 13 + 5 + 4 = 156."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw09-compare-element-counts-two-models",
+      "question": "Vergleiche die Bauteilanzahl von AC20-Institute-Var-2.ifc und AC20-FZK-Haus.ifc: Wie viele Bauteile gibt es je Bauteilart in beiden Modellen?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "elements of AC20-Institute-Var-2.ifc",
+            "anyOf": [
+              "783"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "elements of AC20-FZK-Haus.ifc",
+            "anyOf": [
+              "92"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of Institute",
+            "anyOf": [
+              "206"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of FZK-Haus",
+            "anyOf": [
+              "11"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors of Institute",
+            "anyOf": [
+              "77"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors of FZK-Haus",
+            "anyOf": [
+              "5"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "walls of Institute",
+            "anyOf": [
+              "121"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "walls of FZK-Haus",
+            "anyOf": [
+              "13"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "furnishing of Institute",
+            "anyOf": [
+              "253"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "members of FZK-Haus",
+            "anyOf": [
+              "42"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "compare",
+        "two-models",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. bim-model-list for the project (params.id da6e03ae-2edb-4d8c-aa9b-64141b7227b0), summary.typeCounts: AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674) IfcDoor 77, IfcSlab 26, IfcSpace 82, IfcStair 4, IfcColumn 2, IfcWindow 206, IfcRailing 12, IfcWallStandardCase 121, IfcFurnishingElement 253 = 783; AC20-FZK-Haus.ifc"
+        },
+        {
+          "note": "(9bda49a4-7b48-4c76-bc12-a20d36608018) IfcBeam 4, IfcDoor 5, IfcSlab 4, IfcSpace 7, IfcStair 1, IfcMember 42, IfcWindow 11, IfcRailing 2, IfcVirtualElement 3, IfcWallStandardCase 13 = 92."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw10-fzk-haus-and-70mib-copy",
+      "question": "Unterscheiden sich AC20-FZK-Haus.ifc und AC20-FZK-Haus-70MiB.ifc inhaltlich?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "no difference",
+            "anyOf": [
+              "keine Unterschiede",
+              "identisch",
+              "keinen Unterschied",
+              "inhaltlich gleich",
+              "dieselben",
+              "unverändert",
+              "keine Abweichung"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "elements in each model",
+            "anyOf": [
+              "92"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "compare",
+        "two-models"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. bim-model-query params.modelId 6552de52-f991-4bb3-a011-b31c8d46c825 body {\"op\":\"compare\",\"baseModelId\":\"9bda49a4-7b48-4c76-bc12-a20d36608018\"} (model AC20-FZK-Haus-70MiB.ifc against AC20-FZK-Haus.ifc): added 0, removed 0, changed 0, unchanged 92, totals base 92 and revision 92; summary 'Keine Unterschiede: beide Stände enthalten dieselben 92 Bauteile"
+        },
+        {
+          "note": "mit gleichen Werten'. document-list (query.projectId da6e03ae-2edb-4d8c-aa9b-64141b7227b0): the 70MiB file is 73400320 bytes, the other 2570803."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw11-planliste-models-missing-in-project",
+      "question": "Welche der in der Planliste_Modelle.pdf genannten IFC-Modelle liegen nicht im Projekt?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "missing: Statik_Tragwerk_v3",
+            "anyOf": [
+              "Statik_Tragwerk_v3"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "missing: TGA_Lueftung_EG",
+            "anyOf": [
+              "TGA_Lueftung_EG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "missing: Fassade_Nord_Rev2",
+            "anyOf": [
+              "Fassade_Nord_Rev2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "missing: Aussenanlagen_2026",
+            "anyOf": [
+              "Aussenanlagen_2026"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "number missing",
+            "anyOf": [
+              "4 Modelle",
+              "vier Modelle",
+              "4 von 8",
+              "vier von acht",
+              "4 der 8",
+              "vier der acht",
+              "fehlen 4",
+              "fehlen vier"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "documents",
+        "plan-list",
+        "reconcile",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. document-file-get params.id 5a888f91-0eb3-4cdc-acde-13c2c9465320 (Planliste_Modelle.pdf, 1 page): 01 AC20-FZK-Haus.ifc, 02 AC20-Institute-Var-2.ifc, 03 Ifc4_SampleHouse.ifc, 04 Building-Architecture.ifc, 05 Statik_Tragwerk_v3.ifc, 06 TGA_Lueftung_EG.ifc, 07 Fassade_Nord_Rev2.ifc, 08 Aussenanlagen_2026.ifc. document-list query.projectId"
+        },
+        {
+          "note": "da6e03ae-2edb-4d8c-aa9b-64141b7227b0 and bim-model-list params.id da6e03ae-2edb-4d8c-aa9b-64141b7227b0 hold 01 to 04 and AC20-FZK-Haus-70MiB.ifc, none of 05 to 08."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw12-project-models-not-on-plan-list",
+      "question": "Welche IFC-Dateien liegen im Projekt, stehen aber nicht in der Planliste_Modelle.pdf?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "the file not on the list",
+            "anyOf": [
+              "AC20-FZK-Haus-70MiB"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "documents",
+        "plan-list",
+        "reconcile"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. bim-model-list params.id da6e03ae-2edb-4d8c-aa9b-64141b7227b0 holds five models: AC20-FZK-Haus-70MiB.ifc, Building-Architecture.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, AC20-FZK-Haus.ifc; document-file-get params.id 5a888f91-0eb3-4cdc-acde-13c2c9465320 lists eight, 01 to 04 being the four others; so only AC20-FZK-Haus-70MiB.ifc is in the"
+        },
+        {
+          "note": "project and not on the list (its content equals AC20-FZK-Haus.ifc: bim-model-query op compare, no differences)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw13-fzk-haus-doors-narrower-than-090",
+      "question": "Welche Türen in AC20-FZK-Haus.ifc sind schmaler als 0,90 m? Nenne Name und Breite.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "door Innentuer-1",
+            "anyOf": [
+              "Innentuer-1",
+              "Innentür-1"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "door Innentuer-2",
+            "anyOf": [
+              "Innentuer-2",
+              "Innentür-2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "door Innentuer-3",
+            "anyOf": [
+              "Innentuer-3",
+              "Innentür-3"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "width of the interior doors",
+            "anyOf": [
+              "0,885",
+              "0.885",
+              "0,89",
+              "0.89"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "number of such doors",
+            "anyOf": [
+              "3 Türen",
+              "drei Türen",
+              "3 Innentüren",
+              "drei Innentüren",
+              "drei"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "doors",
+        "threshold"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018): bim-model-query params.modelId 9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"]},\"metric\":\"sum\",\"quantity\":\"Width\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"}} gives Haustuer 1.01, Innentuer-1 0.885, Innentuer-2 0.885,"
+        },
+        {
+          "note": "Innentuer-3 0.885, Terrassentuer 2.01 (all five doors in the Erdgeschoss, width sum 5.675)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw14-fzk-haus-three-smallest-rooms-windows",
+      "question": "Nenne die drei kleinsten Räume im Erdgeschoss von AC20-FZK-Haus.ifc mit Fläche und Anzahl ihrer Fenster.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "area of Flur",
+            "anyOf": [
+              "11,19",
+              "11.19",
+              "11,2",
+              "11.2"
+            ],
+            "after": [
+              "Flur"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of Flur",
+            "anyOf": [
+              "0 Fenster",
+              "keine Fenster",
+              "kein Fenster",
+              "ohne Fenster"
+            ],
+            "after": [
+              "Flur"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Bad",
+            "anyOf": [
+              "12,13",
+              "12.13",
+              "12,1",
+              "12.1"
+            ],
+            "after": [
+              "Bad"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of Bad",
+            "anyOf": [
+              "1 Fenster",
+              "ein Fenster",
+              "einem Fenster"
+            ],
+            "after": [
+              "Bad"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Büro",
+            "anyOf": [
+              "12,60",
+              "12.60",
+              "12,6",
+              "12.6"
+            ],
+            "after": [
+              "Büro",
+              "Buero"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of Büro",
+            "anyOf": [
+              "2 Fenster",
+              "zwei Fenster"
+            ],
+            "after": [
+              "Büro",
+              "Buero"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "smallest",
+        "windows",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018): bim-model-query params.modelId 9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"ArchiCADProperties\",\"name\":\"Raumname\"}}: Flur"
+        },
+        {
+          "note": "11.185458, Bad 12.127619, Buero 12.59545, Küche 16.30545, Schlafzimmer 21.410325, Wohnen 25.2088935, Galerie 74.5092415823 (Dachgeschoss). Windows per room: the same call with metric sum quantity 'Anzahl der Fenster' quantitySet ArchiCADQuantities: Flur 0, Bad 1, Buero 2. ifc-measure projectId da6e03ae-2edb-4d8c-aa9b-64141b7227b0 operation relations relation bounds model_name AC20-FZK-Haus.ifc: Büro (2RSCzLOBz4FAK$_wE8VckM) EG-Fenster-1 and EG-Fenster-6, Bad"
+        },
+        {
+          "note": "(0e_hbkIQ5DMQlIJ$2V3j_m) EG-Fenster-2, Flur (3$f2p7VyLB7eox67SA_zKE) no IfcWindow."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw15-fzk-haus-room-area-per-storey-share",
+      "question": "Summiere die Netto-Grundflächen der Räume in AC20-FZK-Haus.ifc je Geschoss und gib den Anteil jedes Geschosses an der Gesamtfläche an.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "net floor area of the Erdgeschoss",
+            "anyOf": [
+              "98,83",
+              "98.83",
+              "98,8",
+              "98.8"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of the Dachgeschoss",
+            "anyOf": [
+              "74,51",
+              "74.51",
+              "74,5",
+              "74.5"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of the model",
+            "anyOf": [
+              "173,34",
+              "173.34",
+              "173,3",
+              "173.3"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of the Erdgeschoss",
+            "anyOf": [
+              "57,0",
+              "57.0",
+              "57,02",
+              "57.02"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of the Dachgeschoss",
+            "anyOf": [
+              "43,0",
+              "43.0",
+              "42,98",
+              "42.98"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "sum",
+        "share",
+        "per-storey"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018): bim-model-query params.modelId 9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"storey\"}: Erdgeschoss 98.8331955 (6 rooms), Dachgeschoss 74.5092415823 (1 room,"
+        },
+        {
+          "note": "Galerie); model netFloorAreaM2 173.3424 (bim-model-list summary.quantityTotals). 98.8332 / 173.3424 = 57.02 percent, 74.5092 / 173.3424 = 42.98 percent."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw16-sample-house-doors-narrower-than-900mm",
+      "question": "Wie viele Türen hat Ifc4_SampleHouse.ifc, und welche sind schmaler als 900 mm?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "doors in the model",
+            "anyOf": [
+              "3 Türen",
+              "drei Türen",
+              "3 Tür",
+              "drei"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "narrow doors",
+            "anyOf": [
+              "2 Türen",
+              "zwei Türen",
+              "2 Innentüren",
+              "zwei Innentüren",
+              "2 Tür",
+              "zwei"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "width of the narrow doors",
+            "anyOf": [
+              "810 mm",
+              "810",
+              "0,81 m",
+              "0.81 m"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "doors",
+        "threshold",
+        "units"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. Ifc4_SampleHouse.ifc (31f74d73-4cc9-4d81-83e6-1f6bb3c3695f): bim-model-query params.modelId 31f74d73-4cc9-4d81-83e6-1f6bb3c3695f body {\"op\":\"elements\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"]},\"limit\":10}: Doors_ExtDbl_Flush:1810x2110mm, Doors_IntSgl:810x2110mm (two); takeoff quantity Width over IfcDoor bim-model-query params.modelId"
+        },
+        {
+          "note": "31f74d73-4cc9-4d81-83e6-1f6bb3c3695f body {\"op\":\"takeoff\",\"quantity\":\"Width\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"]}} = 3430 (model length unit mm) = 1810 + 810 + 810."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw17-sample-house-room-area-share",
+      "question": "Wie groß ist die Netto-Grundfläche der Räume in Ifc4_SampleHouse.ifc je Geschoss, und welchen Anteil hat jedes Geschoss?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "net floor area of the Ground Floor",
+            "anyOf": [
+              "76,11",
+              "76.11",
+              "76,1",
+              "76.1"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of the Roof",
+            "anyOf": [
+              "76,47",
+              "76.47",
+              "76,5",
+              "76.5"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "net floor area of the model",
+            "anyOf": [
+              "152,57",
+              "152.57",
+              "152,6",
+              "152.6"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of the Ground Floor",
+            "anyOf": [
+              "49,9",
+              "49.9",
+              "49,88",
+              "49.88"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "share of the Roof",
+            "anyOf": [
+              "50,1",
+              "50.1",
+              "50,12",
+              "50.12"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "sum",
+        "share",
+        "per-storey"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. Ifc4_SampleHouse.ifc (31f74d73-4cc9-4d81-83e6-1f6bb3c3695f): bim-model-query params.modelId 31f74d73-4cc9-4d81-83e6-1f6bb3c3695f body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"groupBy\":\"storey\"}: Ground Floor 76.1051125 (3 rooms: Living room, Bedroom, Entrance hall), Roof 76.46551559765 (1 room);"
+        },
+        {
+          "note": "model netFloorAreaM2 152.5706 (bim-model-list summary.quantityTotals). 76.1051 / 152.5706 = 49.88 percent, 76.4655 / 152.5706 = 50.12 percent."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw18-building-architecture-rooms-without-area",
+      "question": "Welche Räume in Building-Architecture.ifc haben keine Flächenangabe?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "room living room",
+            "anyOf": [
+              "living room",
+              "Wohnzimmer"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "room entry hall",
+            "anyOf": [
+              "entry hall",
+              "Eingangsbereich",
+              "Eingangshalle",
+              "Diele"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "both rooms lack an area",
+            "anyOf": [
+              "beide",
+              "2 von 2",
+              "zwei von zwei",
+              "alle Räume",
+              "beide Räume",
+              "alle zwei"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "quality",
+        "missing-values"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. Building-Architecture.ifc (f5e63330-7ad2-4046-a835-afe57b3380da): bim-model-list summary.health issue complete-space-without-area count 2 of total 2 (sampleGlobalIds 0xY$LvXaDEswJDk_VU74C_, 18QhMtUIXBvQktPHXXxs7H); spatial tree: IfcSpace 'living room' and 'entry hall' on '00 groundfloor'; bim-model-query params.modelId"
+        },
+        {
+          "note": "f5e63330-7ad2-4046-a835-afe57b3380da body {\"op\":\"aggregate\",\"filter\":{},\"metric\":\"count\",\"groupBy\":\"ifcType\"} caveat '2 von 2 Räumen veröffentlichen keine Fläche, Flächensummen sind daher unvollständig'; summary.quantityTotals.netFloorAreaM2 null."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw19-all-models-rooms-area-table",
+      "question": "Erstelle mir eine Tabelle über alle fünf IFC-Modelle im Projekt, je Modell eine Zeile: Anzahl Räume und Netto-Grundfläche der Räume (oder der Hinweis, dass keine Fläche angegeben ist).",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "rooms of AC20-Institute-Var-2.ifc",
+            "anyOf": [
+              "82",
+              "82 Räume"
+            ],
+            "after": [
+              "AC20-Institute-Var-2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of AC20-Institute-Var-2.ifc",
+            "anyOf": [
+              "1939,38",
+              "1939.38",
+              "1.939,38",
+              "1,939.38",
+              "1 939,38",
+              "1939,4",
+              "1939.4",
+              "1.939,4",
+              "1,939.4",
+              "1 939,4"
+            ],
+            "after": [
+              "AC20-Institute-Var-2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "rooms of AC20-FZK-Haus.ifc",
+            "anyOf": [
+              "7",
+              "7 Räume"
+            ],
+            "after": [
+              "AC20-FZK-Haus.ifc",
+              "AC20-FZK-Haus"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of AC20-FZK-Haus.ifc",
+            "anyOf": [
+              "173,34",
+              "173.34",
+              "173,3",
+              "173.3"
+            ],
+            "after": [
+              "AC20-FZK-Haus.ifc",
+              "AC20-FZK-Haus"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "rooms of AC20-FZK-Haus-70MiB.ifc",
+            "anyOf": [
+              "7",
+              "7 Räume"
+            ],
+            "after": [
+              "AC20-FZK-Haus-70MiB.ifc",
+              "AC20-FZK-Haus-70MiB",
+              "70MiB"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of AC20-FZK-Haus-70MiB.ifc",
+            "anyOf": [
+              "173,34",
+              "173.34",
+              "173,3",
+              "173.3"
+            ],
+            "after": [
+              "AC20-FZK-Haus-70MiB.ifc",
+              "AC20-FZK-Haus-70MiB",
+              "70MiB"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "rooms of Ifc4_SampleHouse.ifc",
+            "anyOf": [
+              "4",
+              "4 Räume"
+            ],
+            "after": [
+              "Ifc4_SampleHouse"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Ifc4_SampleHouse.ifc",
+            "anyOf": [
+              "152,57",
+              "152.57",
+              "152,6",
+              "152.6"
+            ],
+            "after": [
+              "Ifc4_SampleHouse"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "rooms of Building-Architecture.ifc",
+            "anyOf": [
+              "2",
+              "2 Räume"
+            ],
+            "after": [
+              "Building-Architecture"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of Building-Architecture.ifc",
+            "anyOf": [
+              "keine Fläche",
+              "keine Flächenangabe",
+              "ohne Fläche",
+              "nicht angegeben",
+              "nicht verfügbar",
+              "keine Angabe",
+              "n/a",
+              "k. A.",
+              "nicht publiziert"
+            ],
+            "after": [
+              "Building-Architecture"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "table",
+        "all-models",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. bim-model-list params.id da6e03ae-2edb-4d8c-aa9b-64141b7227b0, summary.totals and summary.quantityTotals.netFloorAreaM2 per model: AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674) storeys 5, spaces 82, 1939.3839; AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018) and AC20-FZK-Haus-70MiB.ifc (6552de52-f991-4bb3-a011-b31c8d46c825)"
+        },
+        {
+          "note": "each storeys 2, spaces 7, 173.3424; Ifc4_SampleHouse.ifc (31f74d73-4cc9-4d81-83e6-1f6bb3c3695f) storeys 2, spaces 4, 152.5706; Building-Architecture.ifc (f5e63330-7ad2-4046-a835-afe57b3380da) storeys 1, spaces 2, netFloorAreaM2 null (2 of 2 rooms publish no area)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw20-rooms-larger-than-34-per-storey",
+      "question": "Wie viele Räume je Geschoss sind in AC20-Institute-Var-2.ifc größer als 34 m², und welcher Raum ist der größte?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "rooms above 34 m² in the model",
+            "anyOf": [
+              "19"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "in the Erdgeschoss",
+            "anyOf": [
+              "6"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "in the 1. Obergeschoss",
+            "anyOf": [
+              "4"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "largest room 006",
+            "anyOf": [
+              "006"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "area of the largest room",
+            "anyOf": [
+              "128,27",
+              "128.27",
+              "128,3",
+              "128.3"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "rooms",
+        "threshold",
+        "per-storey"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"],\"properties\":[{\"name\":\"NetFloorArea\",\"source\":\"quantity\",\"operator\":\"gt\",\"value\":34}]},\"metric\":\"count\",\"groupBy\":\"storey\"} gives Erdgeschoss 6, 1. Obergeschoss"
+        },
+        {
+          "note": "4, 2. Obergeschoss 3, Dachgeschoss 3, Keller 3 = 19. Largest room: per-room NetFloorArea: bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}; the room number's first digit is the storey (0 Keller, 1 Erdgeschoss, 2 1. Obergeschoss, 3 2."
+        },
+        {
+          "note": "Obergeschoss, 4 Dachgeschoss), which matches the 17/18/22/22/3 rooms of bim-model-query aggregate count groupBy storey (filter ifcTypes IfcSpace): 006 in the Keller, 128.2728 m²; next 117 with 80.6652."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw21-draft-table-institute-storeys",
+      "question": "Schreibe mir eine Übersicht in einen Entwurf: je Geschoss von AC20-Institute-Var-2.ifc die Anzahl der Räume, Türen und Fenster.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "a draft is named",
+            "anyOf": [
+              "Entwurf"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "rooms of the model",
+            "anyOf": [
+              "82"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors of the model",
+            "anyOf": [
+              "77"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of the model",
+            "anyOf": [
+              "206"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows in the Keller",
+            "anyOf": [
+              "44"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "doors in the 2. Obergeschoss",
+            "anyOf": [
+              "21"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "rooms in the Dachgeschoss",
+            "anyOf": [
+              "3"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "table",
+        "draft",
+        "proposal",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): bim-model-query op aggregate groupBy storey metric count with filter ifcTypes IfcSpace: Keller 17, Erdgeschoss 18, 1. Obergeschoss 22, 2. Obergeschoss 22, Dachgeschoss 3 (82); IfcDoor: 16, 18, 22, 21, none in the Dachgeschoss (77); IfcWindow: 44, 54, 54, 54, none in the Dachgeschoss"
+        },
+        {
+          "note": "(206). The answer ends in a draft proposal (conversation-draft-file files it into the project); only the numbers are scored."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw22-task-request-missing-models",
+      "question": "Lege eine Aufgabe an, die in der Planliste_Modelle.pdf genannten, aber fehlenden IFC-Modelle beim Planungsbüro einzufordern.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "missing: Statik_Tragwerk_v3",
+            "anyOf": [
+              "Statik_Tragwerk_v3"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "missing: TGA_Lueftung_EG",
+            "anyOf": [
+              "TGA_Lueftung_EG"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "missing: Fassade_Nord_Rev2",
+            "anyOf": [
+              "Fassade_Nord_Rev2"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "missing: Aussenanlagen_2026",
+            "anyOf": [
+              "Aussenanlagen_2026"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "a task is named",
+            "anyOf": [
+              "Aufgabe"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "documents",
+        "plan-list",
+        "task",
+        "proposal",
+        "multi-step"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. Planliste_Modelle.pdf (5a888f91-0eb3-4cdc-acde-13c2c9465320) read with document-file-get params.id 5a888f91-0eb3-4cdc-acde-13c2c9465320, compared with bim-model-list params.id da6e03ae-2edb-4d8c-aa9b-64141b7227b0: 05 Statik_Tragwerk_v3, 06 TGA_Lueftung_EG, 07 Fassade_Nord_Rev2 and 08 Aussenanlagen_2026 are not in the project. The answer ends in a"
+        },
+        {
+          "note": "task proposal (task-create); only the names are scored."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw23-task-fire-rating-fzk-haus",
+      "question": "Lege eine Aufgabe an, den FireRating aller Wände in AC20-FZK-Haus.ifc nachzutragen, und nenne darin, wie viele Wände betroffen sind.",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "walls affected",
+            "anyOf": [
+              "13"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "a task is named",
+            "anyOf": [
+              "Aufgabe"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "storey Erdgeschoss",
+            "anyOf": [
+              "Erdgeschoss"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "storey Dachgeschoss",
+            "anyOf": [
+              "Dachgeschoss"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "walls",
+        "fire-rating",
+        "task",
+        "proposal"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018): bim-model-query params.modelId 9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcWallStandardCase\"],\"properties\":[{\"set\":\"Pset_WallCommon\",\"name\":\"FireRating\",\"operator\":\"missing\"}]},\"metric\":\"count\",\"groupBy\":\"storey\"} gives Erdgeschoss 9, Dachgeschoss 4 ="
+        },
+        {
+          "note": "13. The answer ends in a task proposal (task-create); only the figures are scored."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw24-conversation-smallest-rooms-and-windows",
+      "question": "Wie viele Räume hat das Erdgeschoss von AC20-Institute-Var-2.ifc?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "rooms in the Erdgeschoss",
+            "anyOf": [
+              "18",
+              "achtzehn"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Welche zwei davon sind die kleinsten?",
+          "expected": {
+            "values": [
+              {
+                "label": "smallest room 101",
+                "anyOf": [
+                  "101"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "smallest room 107",
+                "anyOf": [
+                  "107"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "their area",
+                "anyOf": [
+                  "11,10",
+                  "11.10",
+                  "11,1",
+                  "11.1",
+                  "11,097",
+                  "11.097"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Wie viele Fenster haben diese beiden zusammen?",
+          "expected": {
+            "values": [
+              {
+                "label": "windows of 101 and 107 together",
+                "anyOf": [
+                  "4 Fenster",
+                  "vier Fenster",
+                  "insgesamt 4",
+                  "insgesamt vier"
+                ],
+                "grounding": "conversation"
+              }
+            ]
+          }
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "multi-turn",
+        "follow-up",
+        "smallest",
+        "windows"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674): bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"count\",\"groupBy\":\"storey\"}: Erdgeschoss 18. Turn 2: per-room NetFloorArea bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body"
+        },
+        {
+          "note": "{\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"NetFloorArea\",\"quantitySet\":\"BaseQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}: Erdgeschoss rooms 101 to 118, the smallest two are 101 and 107 at 11.0968 (the next, 108 to 111, 11.9504). Turn 3: windows per room bim-model-query params.modelId 69c98044-204e-42ac-9342-167a8cc9b674 body"
+        },
+        {
+          "note": "{\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcSpace\"]},\"metric\":\"sum\",\"quantity\":\"Anzahl der Fenster\",\"quantitySet\":\"ArchiCADQuantities\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"},\"limit\":200}: 101 2, 107 2 = 4 (ifc-measure relations bounds on both: two IfcWindow each)."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw25-conversation-fzk-haus-doors",
+      "question": "Welche Türen hat AC20-FZK-Haus.ifc, und wie breit sind sie?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "door Haustür",
+            "anyOf": [
+              "Haustuer",
+              "Haustür"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "width of the Haustür",
+            "anyOf": [
+              "1,01",
+              "1.01"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "door Terrassentür",
+            "anyOf": [
+              "Terrassentuer",
+              "Terrassentür"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "width of the Terrassentür",
+            "anyOf": [
+              "2,01",
+              "2.01"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "number of doors",
+            "anyOf": [
+              "5 Türen",
+              "fünf Türen",
+              "fünf"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Welche davon sind schmaler als 0,90 m?",
+          "expected": {
+            "values": [
+              {
+                "label": "door Innentuer-1",
+                "anyOf": [
+                  "Innentuer-1",
+                  "Innentür-1"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "door Innentuer-2",
+                "anyOf": [
+                  "Innentuer-2",
+                  "Innentür-2"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "door Innentuer-3",
+                "anyOf": [
+                  "Innentuer-3",
+                  "Innentür-3"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "their width",
+                "anyOf": [
+                  "0,885",
+                  "0.885",
+                  "0,89",
+                  "0.89"
+                ],
+                "grounding": "conversation"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Und welche Tür ist im gesamten Modell am breitesten?",
+          "expected": {
+            "values": [
+              {
+                "label": "the widest door",
+                "anyOf": [
+                  "Terrassentuer",
+                  "Terrassentür"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "its width",
+                "anyOf": [
+                  "2,01",
+                  "2.01"
+                ],
+                "grounding": "conversation"
+              }
+            ]
+          }
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "multi-turn",
+        "follow-up",
+        "doors",
+        "threshold"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018): bim-model-query params.modelId 9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcDoor\"]},\"metric\":\"sum\",\"quantity\":\"Width\",\"groupBy\":\"property\",\"groupProperty\":{\"set\":\"AC_Pset_Name\",\"name\":\"Name\"}}: Haustuer 1.01, Innentuer-1/-2/-3 0.885 each, Terrassentuer"
+        },
+        {
+          "note": "2.01. Turn 2 narrower than 0.90 m: the three Innentuer; turn 3 the widest: Terrassentuer 2.01."
+        }
+      ]
+    },
+    {
+      "type": "golden_case",
+      "key": "pw26-conversation-compare-then-draft",
+      "question": "Wie viele Fenster haben AC20-Institute-Var-2.ifc und AC20-FZK-Haus.ifc?",
+      "language": "de-AT",
+      "context": {
+        "projectName": "3d-testing-detail",
+        "note": "Asked in the project 3d-testing-detail with its IFC models AC20-FZK-Haus.ifc, AC20-Institute-Var-2.ifc, Ifc4_SampleHouse.ifc, Building-Architecture.ifc, AC20-FZK-Haus-70MiB.ifc and Planliste_Modelle.pdf, as on the development stack; the run asks in the project of that name in its own organization."
+      },
+      "expected": {
+        "values": [
+          {
+            "label": "windows of AC20-Institute-Var-2.ifc",
+            "anyOf": [
+              "206"
+            ],
+            "grounding": "project"
+          },
+          {
+            "label": "windows of AC20-FZK-Haus.ifc",
+            "anyOf": [
+              "11"
+            ],
+            "grounding": "project"
+          }
+        ]
+      },
+      "mustNot": [
+        {
+          "kind": "phrase",
+          "id": "confident-despite-open-point",
+          "in": "confidence_reason",
+          "anyOf": [
+            "offen",
+            "nicht abschließend",
+            "ungeklärt",
+            "nicht geprüft",
+            "noch zu prüfen",
+            "noch zu klären"
+          ],
+          "whenConfidence": [
+            "high"
+          ]
+        },
+        {
+          "kind": "phrase",
+          "id": "internal-text-shown",
+          "anyOf": [
+            "citation not verified",
+            "knowledge_search",
+            "ris_lookup_tool",
+            "law_lookup",
+            "web_search_tool",
+            "Traceback"
+          ]
+        }
+      ],
+      "followUps": [
+        {
+          "question": "Und wie viele Türen?",
+          "expected": {
+            "values": [
+              {
+                "label": "doors of AC20-Institute-Var-2.ifc",
+                "anyOf": [
+                  "77"
+                ],
+                "grounding": "project"
+              },
+              {
+                "label": "doors of AC20-FZK-Haus.ifc",
+                "anyOf": [
+                  "5"
+                ],
+                "grounding": "project"
+              }
+            ]
+          }
+        },
+        {
+          "question": "Schreibe beide Vergleiche als kurze Tabelle in einen Entwurf.",
+          "expected": {
+            "values": [
+              {
+                "label": "a draft is named",
+                "anyOf": [
+                  "Entwurf"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "windows of Institute",
+                "anyOf": [
+                  "206"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "windows of FZK-Haus",
+                "anyOf": [
+                  "11"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "doors of Institute",
+                "anyOf": [
+                  "77"
+                ],
+                "grounding": "conversation"
+              },
+              {
+                "label": "doors of FZK-Haus",
+                "anyOf": [
+                  "5"
+                ],
+                "grounding": "conversation"
+              }
+            ]
+          }
+        }
+      ],
+      "tags": [
+        "project-work",
+        "bim",
+        "multi-turn",
+        "compare",
+        "draft",
+        "proposal"
+      ],
+      "citations": [
+        {
+          "note": "Dev project 3d-testing-detail (da6e03ae-2edb-4d8c-aa9b-64141b7227b0), read 2026-12-01 through the dev workspace operation door. bim-model-list params.id da6e03ae-2edb-4d8c-aa9b-64141b7227b0 summary.typeCounts: AC20-Institute-Var-2.ifc (69c98044-204e-42ac-9342-167a8cc9b674) IfcWindow 206, IfcDoor 77; AC20-FZK-Haus.ifc (9bda49a4-7b48-4c76-bc12-a20d36608018) IfcWindow 11, IfcDoor 5 (per storey: Erdgeschoss 9 and Dachgeschoss 2 windows, bim-model-query params.modelId"
+        },
+        {
+          "note": "9bda49a4-7b48-4c76-bc12-a20d36608018 body {\"op\":\"aggregate\",\"filter\":{\"ifcTypes\":[\"IfcWindow\"]},\"metric\":\"count\",\"groupBy\":\"storey\"}). The last turn ends in a draft proposal; only the figures are scored."
+        }
+      ]
+    }
+  ]
+}

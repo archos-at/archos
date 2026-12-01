@@ -804,7 +804,14 @@ cases: platform records of type `golden_case` (ADR-0165, amendment "golden
 cases are records"), each a question with the site and facts it needs, the
 values, edition and citation a right answer gives, and what it must not do.
 `--cases` is a file in the records format, the pack an operator proposes from
-(`configs/knowledge-packs/at-golden-cases.json`). The suite runs with no stack
+(`configs/knowledge-packs/at-golden-cases.json`; the project-work cases, asked in the
+dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, each note naming
+the operation that produced its values). An expected value may carry `after`, the labels
+it belongs to (a storey, a room, a model): it then counts only within 60 characters after one
+of them, with no other label of the turn nearer, so swapped storeys fail (both scorers). A golden run also records, per case and per turn,
+`rounds` and `inputTokens` from the usage ledger rows of the answer message, and `seconds`
+(to done); `secondsToFirstWord` is null with its reason in `unmeasured`, because the ask door
+detaches after the turn starts and reads no streamed text. The suite runs with no stack
 and reads no store, so released cases reach it as such a file; an export of a
 release from the door is not built yet. Each case is a row; its checks are its own
 (`value:<label>`, `edition:<key>`, `citation:<designation>`,
