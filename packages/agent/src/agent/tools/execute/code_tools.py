@@ -10,18 +10,22 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from agent.common import nested_calls
+from agent.common.client_tools import KNOWN_CLIENT_TOOLS
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
 
 logger = logging.getLogger(__name__)
 
-NOT_CALLABLE = frozenset({"execute"})
+NOT_SCRIPT_CALLABLE = frozenset({"execute", "ask_user", "workspace__report_missing", *KNOWN_CLIENT_TOOLS})
 
 AFTER_THE_RUN = frozenset({"present_draft"})
 
 DEFERRED_ANSWER = "Done once this run has ended and its files are kept; the run's report says how it went."
 
 MAX_ERROR_CHARS = 1_000
+
+MAX_LISTED = 40
 
 _DATA_LINE = re.compile(r"Full result \([^)]*\) at (/large_tool_results/\S+\.json)")
 
@@ -35,9 +39,8 @@ class RunProposal:
     summary: str
 
 
-def callable_tools(tools: list[Any], exclude: list[str] | None = None) -> dict[str, Any]:
-    refused = NOT_CALLABLE | set(exclude or ())
-    return {tool.name: tool for tool in tools if getattr(tool, "name", "") and tool.name not in refused}
+def callable_tools(tools: list[Any]) -> dict[str, Any]:
+    return {tool.name: tool for tool in tools if getattr(tool, "name", "") and tool.name not in NOT_SCRIPT_CALLABLE}
 
 
 def _text(output: Any) -> str:
@@ -63,6 +66,8 @@ class CodeTools:
     failures: int = 0
     proposals: list[RunProposal] = field(default_factory=list)
     deferred: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
+    errors: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def names(self) -> list[str]:
@@ -73,6 +78,7 @@ class CodeTools:
         answer = await self._call(name, args)
         if not answer["ok"]:
             self.failures += 1
+            self.errors.append((name, answer["error"]))
         return answer
 
     async def _call(self, name: str, args: Any) -> dict[str, Any]:
@@ -81,20 +87,28 @@ class CodeTools:
             return _failed(f"no tool {name} in this run")
         if not isinstance(args, dict):
             return _failed("the arguments must be an object of the tool's fields")
+        refusal = nested_calls.refusal_of(name, args)
+        if refusal is not None:
+            return _failed(refusal)
         if name in AFTER_THE_RUN:
             self.deferred.append((name, dict(args)))
             return {"ok": True, "value": {"text": DEFERRED_ANSWER, "data": None}}
         return await self._invoke(name, tool, args)
 
     async def _invoke(self, name: str, tool: Any, args: dict[str, Any]) -> dict[str, Any]:
+        call = {"type": "tool_call", "id": f"run-{len(self.calls)}", "name": name, "args": args}
         try:
-            output = await tool.ainvoke(args)
+            output = await tool.ainvoke(call)
         except ValidationError as exc:
             return _failed(f"invalid arguments: {exc}")
         except Exception as exc:
             logger.warning("execute: the tool %s failed when called from a run", name, exc_info=True)
             return _failed(f"the tool failed: {exc}")
-        text = _text(output)
+        if getattr(output, "status", None) == "error":
+            return _failed(_text(output))
+        grounded = await nested_calls.ground(name, _text(output), getattr(output, "artifact", None))
+        text = grounded.text
+        self.sources.extend(key for key in grounded.sources if key and key not in self.sources)
         self._note_proposals(name, text)
         return {"ok": True, "value": {"text": text, "data": await self._data(text)}}
 
@@ -126,6 +140,29 @@ class CodeTools:
         called = ", ".join(f"{name} ×{count}" if count > 1 else name for name, count in sorted(counts.items()))
         failed = f", {self.failures} refused" if self.failures else ""
         return f"tools called: {len(self.calls)} ({called}{failed})"
+
+    def failed(self) -> list[str]:
+        if not self.errors:
+            return []
+        shown = self.errors[:MAX_LISTED]
+        more = len(self.errors) - len(shown)
+        return [
+            "calls that failed (the script saw each as a thrown error):",
+            *(f"- {name}: {error}" for name, error in shown),
+            *([f"- … and {more} more"] if more else []),
+        ]
+
+    def cited(self) -> list[str]:
+        if not self.sources:
+            return []
+        shown = self.sources[:MAX_LISTED]
+        more = len(self.sources) - len(shown)
+        return [
+            f"sources this run registered: {len(self.sources)}. Cite each as you would after a direct call, "
+            "with its key exactly as written here; a passage the value does not show, read before you rely on it.",
+            *(f"- {key}" for key in shown),
+            *([f"- … and {more} more"] if more else []),
+        ]
 
     def proposed(self) -> list[str]:
         if not self.proposals:

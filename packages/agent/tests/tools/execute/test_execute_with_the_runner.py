@@ -486,3 +486,97 @@ async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
         "perAnswer": [1, 1, 2],
         "noRef": True,
     }
+
+
+TWO_STATES = """
+import tools from "agent-tools";
+
+export default async function () {
+  const states = ["Wien", "Steiermark"];
+  const answers = await Promise.all(
+    states.map((jurisdiction) => tools.law_lookup({ question: "Fluchtweglänge", jurisdiction })),
+  );
+  let failed = null;
+  try {
+    await tools.law_lookup({ question: "Fluchtweglänge", jurisdiction: "Atlantis" });
+  } catch (error) {
+    failed = String(error.message);
+  }
+  console.log(`looked up ${states.length} states`);
+  const metres = answers.map((answer) => Number(answer.text.match(/höchstens (\\d+) m/)[1]));
+  return { states, metres, stricter: states[metres.indexOf(Math.min(...metres))], failed };
+}
+"""
+
+STATE_LAWS = {
+    "Wien": ("Bauordnung für Wien, § 106", "§ 106. Die Fluchtweglänge darf höchstens 40 m betragen."),
+    "Steiermark": ("Steiermärkisches Baugesetz, § 30", "§ 30. Die Fluchtweglänge darf höchstens 35 m betragen."),
+}
+
+
+async def test_a_script_compares_two_states_and_both_passages_are_registered_to_cite(
+    runner_url: str, conversation: CardRegistry
+) -> None:
+    from langchain_core.tools import tool
+
+    from agent.citations.registry import SourceRegistry
+    from agent.citations.session import reset_session_registry
+    from agent.citations.session import set_session_registry
+    from agent.common import nested_calls
+    from agent.common.data_source_registry import populate_from_config
+    from agent.common.data_source_registry import reset_registry
+    from agent.common.grounding_block import GroundingBlock
+    from agent.common.grounding_block import GroundingHit
+    from agent.common.grounding_block import render_grounding_block
+    from agent.core.deep.middleware.grounding import GroundingMiddleware
+    from agent.core.deep.middleware.grounding import _Nested
+
+    @tool(description="Look up a provision of building law.")
+    def law_lookup(question: str, jurisdiction: str = "") -> str:
+        if jurisdiction not in STATE_LAWS:
+            raise ValueError(f"no building law for {jurisdiction}")
+        key, body = STATE_LAWS[jurisdiction]
+        work, locus = key.split(", ")
+        hit = GroundingHit(
+            citation_key=key,
+            file_name=f"{work}.pdf",
+            page=1,
+            shelf="base",
+            collection="ris/LrKons",
+            doc_class=None,
+            display_title=work,
+            folder_path=None,
+            clause=locus,
+            score=1.0,
+            content_type="text",
+            provenance=None,
+            stored_image_index=None,
+            status_note=None,
+            body=body,
+        )
+        return render_grounding_block(
+            GroundingBlock(preamble="Found 1 result.", degraded_banner="", hits=(hit,), lanes=(), tool="law_lookup")
+        )
+
+    reset_registry()
+    populate_from_config([{"id": "law", "name": "Recht", "description": "Law.", "tools": ["law_lookup"]}])
+    registry = SourceRegistry()
+    token = set_session_registry(registry)
+    try:
+        with nested_calls.grounding(_Nested(GroundingMiddleware(), None, "call-1").ground):
+            report = await execute(runner_url, TWO_STATES, tools={"law_lookup": law_lookup})
+    finally:
+        reset_session_registry(token)
+        reset_registry()
+
+    assert report.startswith("status: ok"), report
+    value = json.loads(report.split("value: ", 1)[1].splitlines()[0])
+    assert value["metres"] == [40, 35] and value["stricter"] == "Steiermark"
+    assert "no building law for Atlantis" in value["failed"]
+    assert "stdout:\nlooked up 2 states" in report
+    assert "- law_lookup: the tool failed: no building law for Atlantis" in report
+    assert "sources this run registered: 2." in report
+    assert sorted(source.citation_key for source in registry.all_sources()) == [
+        "Bauordnung für Wien, § 106",
+        "Steiermärkisches Baugesetz, § 30",
+    ]

@@ -31,7 +31,7 @@ from agent.common.openrouter import pin_chat_model
 from agent.core.ask_user import deep_ask_user_tool
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.tools import chat_filesystem
-from agent.tools.execute.turn_scope import describe_once
+from agent.tools.execute.turn_scope import bind_to_code
 
 from .backend import chat_backend
 from .context import ChatTurnContext
@@ -133,7 +133,7 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     provider = LLMProvider()
     provider.set_default(llm, group=AgentGroup.RESEARCH)
     loaded = _chat_bound(await _load_tools(research_config, builder), research_config, builder)
-    tools = describe_once([*loaded, deep_ask_user_tool])
+    tools = bind_to_code([*loaded, deep_ask_user_tool])
     models: dict[str, BaseChatModel] = {}
     if research_config.card_repair_llm:
         repair = await get_langchain_llm(builder, research_config.card_repair_llm)

@@ -261,6 +261,7 @@ def _report(
     lines = [f"status: {result.status} ({result.duration_ms} ms)"]
     if tools is not None and tools.calls:
         lines.append(tools.summary())
+        lines.extend(tools.failed())
         lines.extend(tools.proposed())
     if sent.inputs:
         lines.append("documents read: " + ", ".join(f"'{name}' at {path}" for name, path in sent.inputs))
@@ -274,6 +275,8 @@ def _report(
         lines.append("stdout:\n" + _clip(result.stdout))
     if result.stderr:
         lines.append("stderr:\n" + _clip(result.stderr))
+    if tools is not None:
+        lines.extend(tools.cited())
     written = ", ".join(f"{file.path} ({_size(file.size)})" for file in kept)
     lines.append("files written: " + (written or "none"))
     lines.extend(f"not kept: {reason}" for reason in refused.values())
@@ -346,7 +349,9 @@ def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
             f"The run broke off: {exc}. Its tool calls before that did take place; run it again only for what is "
             "missing, and do not repeat a write listed here.",
             tools.summary(),
+            *tools.failed(),
             *tools.proposed(),
+            *tools.cited(),
         ]
     )
 
@@ -395,13 +400,13 @@ async def _execute(
         try:
             result = await _run(runner_url, code, sent, timeout_s, callable_here)
         except RunnerUnavailable as exc:
-            facts.called(callable_here.calls, callable_here.failures, len(callable_here.proposals))
+            facts.called(callable_here)
             logger.warning("execute: %s", exc)
             facts.stop("unavailable", exc.code)
             progress.finish("unavailable", kept=[], elapsed_ms=0)
             return _unavailable(exc, callable_here)
         facts.ran(result.status, result.duration_ms, result.stderr)
-        facts.called(callable_here.calls, callable_here.failures, len(callable_here.proposals))
+        facts.called(callable_here)
         if await is_erased(conversation_id):
             facts.stop("refused", "erased")
             return NO_CONVERSATION
