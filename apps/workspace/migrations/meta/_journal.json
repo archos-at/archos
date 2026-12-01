@@ -1940,6 +1940,13 @@
       "when": 1795603500000,
       "tag": "0276_model_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1795603600000,
+      "tag": "0277_skill_folders",
+      "breakpoints": true
     }
   ]
 }

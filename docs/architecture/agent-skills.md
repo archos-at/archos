@@ -119,7 +119,18 @@ are a parse error for a builtin
 
 ### Origins
 
-- **Builtin** (`origin="platform"`): SKILL.md files shipped under
+ADR-0206 makes every skill a folder in the database. This document states what
+is true once the BFF half has landed: platform skills are folders in
+`platform_skill_files`, `delivery` admits `always`, and a published row
+replaces a builtin file of its name. The builtin files below still ship until
+the seed migration moves them into rows and deletes them; the agent half
+(fetching files, `/skills/<name>/…`, the execute mount) comes with it.
+
+- **Platform row** (`origin="platform"`, `id` set): a `platform_skills` row and
+  its folder of files, written in **Platform → Skills** or through the agent
+  door. `SKILL.md` is the source of truth; the row's `name`, `description`,
+  `metadata` and `body` are derived from it on every write.
+- **Builtin** (`origin="platform"`, `id: null`): SKILL.md files shipped under
   `packages/agent/src/agent/skills/builtin/<collection>/<name>/SKILL.md`, discovered
   deterministically by `discover_builtin_skills()`. The BFF sees the same
   files through the generated `@/lib/skills/platform-skills` module
@@ -138,9 +149,10 @@ are a parse error for a builtin
 
 | source | who writes it | who sees it |
 |---|---|---|
-| `packages/agent/src/agent/skills/builtin/**` (files) | this repository | **nobody.** Pipeline machinery: never listed, never switchable, always resolved. |
+| `packages/agent/src/agent/skills/builtin/**` (files) | this repository | **nobody.** Pipeline machinery: never listed, never switchable, always resolved. Replaced by a published row of its name (ADR-0206). |
+| `platform_skills` rows, `delivery: 'always'` | the platform owner, in **Platform → Skills** (never through the agent door) | every agent of every office: listed in the agent's catalog and read on demand, never switchable, never on the Skills tab. It wins over an office, person or project row of its name. |
 | `platform_skills` rows, `delivery: 'offer'` | the platform owner, in **Platform → Skills** | every organization, as an OFFER it may switch on. |
-| `skills` (rows) | an organization | that organization. |
+| `skills` (rows) | a person, an office or a project | that holder. |
 
 The middle row is the fleet-wide channel: write a skill once in the platform
 dashboard, publish it, and it reaches every organization — as something it may
@@ -221,12 +233,18 @@ standard **stops running** for everyone. It is listed on each organization's
 Skills tab and starts OFF until that organization switches it on. Anything in it
 that must keep applying to every turn belongs in the platform prompt.
 
-**One property of the retired tier survives as a general rule.** A dashboard row
-never replaces a shipped FILE of the same name. The write boundary refuses that
-create, and the other direction is a deploy — a new `SKILL.md` matching a row
-published months ago — which no write boundary can see coming, so
-`livePlatformSkills()` skips any published row whose name `findPlatformSkill`
-knows. The file is product code, the row is dashboard copy, and product wins.
+**A published row replaces a shipped FILE of the same name (ADR-0206).** It used
+to be the other way round: the file was product code and won. Now the database
+is the source a skill is managed in, so `livePlatformSkills()` drops every
+builtin file whose name a published row holds, in the listing, the resolve
+payload, `resolveSkillSnapshot` and the machinery check alike. A draft replaces
+nothing. The write boundary checks a new name only against other rows and their
+legacy names.
+
+**`always` is not the `standard` tier.** A `delivery: 'always'` skill is served to
+every agent of every office and cannot be switched off, but like any skill it is
+a line in the catalog the model reads on demand; nothing forces it into the
+prompt. ADR-0060's reasoning stands.
 
 **And what every skill inherits: `grid-agents` still applies.** That gate
 answers "which agent CAN run this", which is a different question from "who
@@ -248,6 +266,12 @@ rather than taking chat down. The 60s resolver cache also means a newly
 published offer reaches a given org's runs within a cache TTL, not instantly.
 
 ### Machinery vs. offers (`grid-catalog`)
+
+ADR-0206 replaces this split: machinery becomes `delivery: 'always'` rows and the
+builtin files go once the seed migration has moved them. Until then both hold,
+and an `always` row counts as machinery everywhere below (`resolveSelectableSkills`
+leaves it out of the picker, search and read-by-name; `setCuratedSkillEnabled`
+404s it).
 
 A builtin FILE has one of two audiences, declared by `grid-catalog` in its
 frontmatter metadata:
@@ -295,9 +319,12 @@ The split is enforced on both tiers, and both must agree:
 
 - BFF — `isCuratedPlatformSkill` (`lib/skills/types.ts`) and
   `livePlatformSkills()` (`lib/skills/service.ts`), which reads the published
-  offer rows, unions them with any `grid-catalog: curated` file, and skips a row
-  whose name a builtin already has. `curatedOffers()` is the thin wrapper over
-  the result. `listSkills` lists org rows plus offers — never machinery;
+  rows once and answers three lists: offers (`grid-catalog: curated` files and
+  `offer` rows), machinery (the other files) and `always` rows, dropping every
+  file whose name a published row holds. `curatedOffers()` is the thin wrapper
+  over the offers. `listSkills` lists org rows plus offers — never machinery or
+  an `always` row, and marks an office, person or project row named like an
+  `always` skill `shadowedBy: 'platform'`;
   `resolveSkillsForAgent` and `resolveSkillSnapshot` gate offers on the
   activation; `setCuratedSkillEnabled` 404s anything that is not an offer, so
   the machinery cannot be switched off by hand-crafting a request.
@@ -316,6 +343,14 @@ Anything unrecognised in `grid-catalog` reads as machinery on both sides: a typo
 must not expose an internal instruction to every tenant as something switchable.
 
 ## Resolution
+
+The BFF answers the set in `resolveAll` (`bff/skills/service.ts`), in this
+order, later entries winning by name: the offers the organization took and the
+builtin machinery; the office's, the person's and the project's rows, narrowest
+last; then the published `always` rows, each removing every row of its name and
+its legacy names first. Each platform row carries its `id`, `delivery`,
+`revision` and the manifest of its files; an organization row its `id`; a
+builtin file `id: null`, `delivery: null`, `revision: ''`, `files: []`.
 
 `SkillResolver(agent)` in `packages/agent/src/agent/skills/resolver.py` produces the
 effective skill set for one run:
@@ -715,16 +750,49 @@ way.
 - `id` uuid PK, `name` text with a UNIQUE index (`idx_platform_skills_name`):
   the name is the key an organization's activation decision refers to, so two
   curated skills sharing one would make that decision ambiguous
-- `description` / `body` / `metadata` — the same SKILL.md contract as an org row
+- `description` / `body` / `metadata` — derived from the skill's `SKILL.md` on
+  every write (ADR-0206), so readers of the columns keep working
+- `revision` text NOT NULL default `''` (0277) — SHA-256 hex over the folder's
+  `path:sha256` lines, sorted by the path's UTF-8 bytes and joined with a
+  newline. A write may name the revision it read (`409` on a mismatch); the
+  agent caches a skill's files under it
 - `published` boolean NOT NULL default **false** — a draft is invisible
   fleet-wide, which is what makes the dashboard usable as a writing surface
-- `delivery` text NOT NULL default **`'offer'`** (migration 0050), constrained by
-  `platform_skills_delivery_check` to `offer` and nothing else since 0088. The
-  column is kept with one legal value rather than dropped: it still says
-  something true — a curated skill is OFFERED — and a column with one legal
-  value and no CHECK is a column that accepts the next typo. Orthogonal to
-  `published`, and the two closed defaults mean different things: unpublished is
-  *invisible*, `offer` *requires consent*
+- `delivery` text NOT NULL default **`'offer'`** (migration 0050);
+  `platform_skills_delivery_check` admits `offer` and, since 0277, `always`
+  (0088 had narrowed it to `offer`). Orthogonal to `published`: unpublished is
+  *invisible*, `offer` *requires consent*, `always` reaches every office
+
+`platform_skill_files` — every file of a platform skill (0277)
+- PK `(skill_id, path)`, `skill_id` FK to `platform_skills` ON DELETE CASCADE,
+  `content` bytea, `size`, `sha256` (hex), `is_text` (valid UTF-8 without NUL)
+- 0277 gave each existing row a `SKILL.md` spelled from its columns and set its
+  `revision`; `scripts/rls-test-db.sh` holds the bytes and the revision
+- Secured with `secure_platform_table`
+
+`platform_skill_audit` — one row per write to a platform skill (0277)
+- `skill_id` (no FK: a deleted skill keeps its history), `skill_name`, `action`
+  (`create`, `update`, `files`, `import`, `publish`, `unpublish`, `delete`),
+  `revision`, `delivery`, `published`, `actor`, `actor_email`, `created_at`.
+  Written in the same transaction as the change. No organization owns a platform
+  skill, so the WorkOS audit log, which is per organization, cannot hold it
+- Secured with `secure_platform_table`
+
+The folder validator, `bff/skills/folder.ts`, checks every write and import:
+the Agent Skills frontmatter (`name` lowercase-hyphen, at most 64, equal to the
+folder; `description` 1 to 1024; optional `license`, `compatibility` at most
+500, `metadata` a string map, `allowed-tools`; any other key refused); only
+`SKILL.md`, `LICENSE*`, `NOTICE*`, `scripts/`, `references/` and `assets/` at the
+top; `references/` one level deep, each linked from `SKILL.md` by its path in
+the folder or by the path the agent serves it at, under `/skills/<name>/`; NFC paths with no `.` or
+`..` segment, absolute path, backslash, NUL, empty segment or case-only
+duplicate; 256 KiB a file, 2 MiB and 64 files a skill; the `SKILL.md` body at
+most 32,000 characters. A platform skill's text files and paths pass the country
+check built from `ci/country_tokens.json` (`country-tokens.generated.ts`, matched
+as `scripts/check_country_in_code.py` matches); an office, person or project
+skill skips it but may hold text only, with no `scripts/` and no `.js`, `.mjs`,
+`.cjs`, `.ts`, `.mts`, `.cts`, `.tsx` or `.jsx`. Every problem comes back at once
+as a `422` with `details.problems: [{ path, message, tokens? }]`.
 - No `organization_id`: one row reaches every tenant at once. Secured with
   `secure_platform_table` — every tenant reads it, only the platform role
   writes it, so the fleet catalogue is an enforced boundary rather than a
@@ -811,16 +879,32 @@ owners only (ADR-0016), no per-org feature flag; this is the layer *under*
 every tenant's skill list:
 
 - `GET  /api/platform/skills` — the whole catalogue, drafts included, each row
-  carrying its `delivery`.
+  carrying its `delivery` and `revision`.
+- `GET  /api/platform/skills/{skillId}` — one skill with every file, `text` for
+  a text file and `base64` otherwise.
 - `POST /api/platform/skills` — add one. Created as a DRAFT and as an OFFER
-  unless `published` / `delivery` say otherwise. A name that belongs to a builtin
-  is refused: a curated skill shadowing the machinery would silently replace how
-  deep research writes its report for every org that switched it on.
-- `PATCH`/`DELETE /api/platform/skills/{skillId}` — edit (including publishing
-  and withdrawing) or withdraw from the fleet. A withdrawal leaves activation
-  rows alone, so re-creating the skill under the same name restores the fleet as
-  it was. `delivery` takes one value, so there is no promotion to make: a
-  published row is an offer, and each organization decides.
+  unless `published` / `delivery` say otherwise; its `SKILL.md` is written from
+  the fields. A builtin's name is allowed and the row replaces the file once
+  published; another row's name or legacy name is a `409`.
+- `PATCH /api/platform/skills/{skillId}` — edit, publish, withdraw, or change
+  the delivery. An edit of name, description, body or metadata rewrites
+  `SKILL.md` and keeps the other files. A published skill cannot be renamed;
+  renaming a draft deletes the activation rows of its old name.
+- `PUT  /api/platform/skills/{skillId}/files` — replace the whole folder in
+  one transaction, with the `revision` it was read at.
+- `POST /api/platform/skills/import` and `GET /api/platform/skills/{skillId}/export`
+  — a standard skill folder as a zip, in and out. Import makes an unpublished
+  offer, or with `replace: true` replaces the files of the row of that name.
+- `DELETE /api/platform/skills/{skillId}` — withdraw from the fleet. A
+  withdrawal leaves activation rows alone, so re-creating the skill under the
+  same name restores the fleet as it was.
+
+Every write lands a `platform_skill_audit` row with the actor and their email.
+The agent door (`bff/agent-api/catalog/platform-skills.ts`, operations
+`platform-skill-get`, `-files-put`, `-import`, `-export` beside the older four)
+may not set `delivery: 'always'` nor change `scripts/` of a published skill:
+the route passes `viaAgent` when an acting session made the call and the
+service answers `403`. A person does both in the console.
 - `GET  /api/skills/invocable` — the `/name` picker's list (name +
   description only, chat-executable, enabled). Any org member.
 
@@ -856,7 +940,15 @@ compose network):
 
 - `GET /api/internal/skills/resolve?organization_id=…&agent=…` — the backend
   resolver's source for org skills. Note the **snake_case** query contract and
-  that `agent` is optional but must be non-empty when present.
+  that `agent` is optional but must be non-empty when present. Each skill is
+  `{ id, name, description, body, metadata, origin, scope, delivery, revision,
+  files: [{ path, size, sha256, is_text }] }`. `organization_id` is optional:
+  without it the route answers the builtin machinery and the published `always`
+  rows, under the platform bypass.
+- `GET /api/internal/skills/files?skill_id=…&revision=…` — the files of a
+  published platform skill at that revision, `{ skill_id, revision, files:
+  [{ path, base64 }] }`; another revision is a `409`, a draft or unknown id a
+  `404`. Drafts are never served.
 
 ### The fire path
 
