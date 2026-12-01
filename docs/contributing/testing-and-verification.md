@@ -682,11 +682,13 @@ measured on dev, after it is deployed there: the AT golden run before and after.
    for, where the golden cases hold none.
 
 A change to how the agent carries a conversation (memory, its graph, the move
-to deepagents) is read on the conversations among the cases (`followUps`):
+to deepagents) is read on the conversations among the cases (tag `multi-turn`):
 each is asked turn by turn in one conversation, and `turns` on its result says
-which turn broke, with that turn's trace. A case asked in a project
-(`context.projectName`) needs that project in the platform organization;
-without it the case settles unanswered, before asking.
+which turn broke, with that turn's trace. Run just them with
+`"caseKeys": ["at-m1-follow-up-next-storey", …]`. Three of them are asked in a
+project named `3d-testing-detail`, which the platform organization must hold
+with the files their notes name; without it they settle unanswered, before
+asking.
 
 The run asks through the real answer path with the platform organization's own
 model key, on the released records, and scores each answer in Langfuse

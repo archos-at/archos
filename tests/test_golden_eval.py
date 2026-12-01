@@ -89,17 +89,13 @@ def test_a_follow_up_is_held_to_its_own_expectations_and_the_cases_must_nots() -
 def test_the_suite_leaves_conversations_to_the_golden_run() -> None:
     asked, left = golden_eval.split(golden_eval.load_questions(PACK))
     assert len(asked) == 28
-    assert left == []
-    conversation = {**asked[0], "id": "talk", "golden": {**asked[0]["golden"], "followUps": [{"question": "And?"}]}}
-    assert golden_eval.split([*asked, conversation]) == (
-        asked,
-        ["talk (a conversation of 2 turns: the suite asks one question per run; the golden run on the platform door asks it)"],
-    )
+    assert len(left) == 6
+    assert any(line.startswith("at-m4-eight-turns-keeps-the-building (a conversation of 8 turns") for line in left)
 
 
 def test_every_case_is_a_suite_question_with_its_site() -> None:
     questions = golden_eval.load_questions(PACK)
-    assert len(questions) == 28
+    assert len(questions) == 34
     assert {question["set"] for question in questions} == {"golden"}
     first = next(question for question in questions if question["id"] == "at-b01-escape-route-vienna")
     assert first["territory"] == "AT-9"

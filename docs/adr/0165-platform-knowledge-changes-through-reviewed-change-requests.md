@@ -554,8 +554,17 @@ after.
   conversation scoring all the same, held by the parity fixture's
   `conversations`.
 
+**Austria's first six conversations** are the `at-m` cases in
+`configs/knowledge-packs/at-golden-cases.json`: three on the law already in
+the single cases (a site corrected from Wien to Graz, a topic switch and
+return, eight turns that end on the first turn's facts), three in the
+development project `3d-testing-detail` (the next storey's doors, a sum reused
+three turns later, a request drafted for the models its plan list names and
+the project lacks), each with the figures read from that project's models and
+files.
+
 **Confirmation.** `golden/score.spec.ts` (turn and conversation scoring, the
-kit on follow-ups), `golden/run.spec.ts` (when a turn
+kit on follow-ups, the six cases' editions), `golden/run.spec.ts` (when a turn
 is due, the order, each turn's cost), `golden/golden-run.integration.spec.ts`
 (a conversation asked turn by turn in one conversation, a refused turn, a
 project the organization lacks), `langfuse/golden-run-score.spec.ts`,

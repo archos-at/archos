@@ -232,11 +232,20 @@ describe('the kit on a case with follow-ups', () => {
 })
 
 describe('Austria’s golden cases', () => {
-  it('are the 20 scorecard questions and the 8 acceptance scenarios, each under its own key', () => {
-    expect(goldenRecords.map((record) => record.type)).toEqual(Array(28).fill('golden_case'))
-    expect(new Set(goldenRecords.map((record) => record.key)).size).toBe(28)
+  it('are the 20 scorecard questions, the 8 acceptance scenarios and 6 conversations, each under its own key', () => {
+    expect(goldenRecords.map((record) => record.type)).toEqual(Array(34).fill('golden_case'))
+    expect(new Set(goldenRecords.map((record) => record.key)).size).toBe(34)
     expect(goldenRecords.filter((record) => record.tags.includes('scorecard'))).toHaveLength(20)
     expect(goldenRecords.filter((record) => record.tags.includes('dev-acceptance'))).toHaveLength(8)
+  })
+
+  it('hold six conversations, each a different multi-turn skill, one of them eight turns long', () => {
+    const conversations = goldenRecords.filter((record) => record.tags.includes('multi-turn'))
+    expect(conversations.map((record) => record.key)).toHaveLength(6)
+    expect(conversations.every((record) => record.followUps.length >= 2)).toBe(true)
+    expect(conversations.map((record) => record.tags[1]).sort()).toEqual(['correction', 'draft', 'figure-reuse', 'follow-up', 'long', 'topic-switch'])
+    expect(Math.max(...conversations.map((record) => 1 + record.followUps.length))).toBe(8)
+    expect(conversations.filter((record) => record.context.projectName === '3d-testing-detail')).toHaveLength(3)
   })
 
   it('pass the kit beside the Austria pack, but for the captures an operator adds (KC-6)', () => {
@@ -262,6 +271,22 @@ describe('Austria’s golden cases', () => {
     }
   })
 
+  it.each([
+    ['at-m2-correction-site-to-graz', 0, 'AT-9', TODAY],
+    ['at-m2-correction-site-to-graz', 1, 'AT-6', TODAY],
+    ['at-m3-topic-switch-and-return', 1, 'AT-9', TODAY],
+    ['at-m4-eight-turns-keeps-the-building', 1, 'AT-9', TODAY],
+    ['at-m4-eight-turns-keeps-the-building', 3, 'AT-9', TODAY],
+    ['at-m4-eight-turns-keeps-the-building', 6, 'AT-9', '2023-06-01'],
+  ] as const)('%s turn %i expects the edition the pack makes binding at %s on %s', (key, index, leaf, day) => {
+    const record = goldenRecords.find((candidate) => candidate.key === key)!
+    const edition = turnsOf(record)[index]?.expected.edition
+    expect(edition?.grounding).toBe('records')
+    const binding = resolveChain(graphFromProposals(lawRecords), leaf, day)
+      .uses.filter((use) => use.role === 'binding')
+      .map((use) => use.editionId)
+    expect(binding).toContain(`edition:${edition?.editionKey}`)
+  })
 })
 
 interface Verdict {
@@ -303,6 +328,14 @@ describe('the recorded before-baseline', () => {
   it('scores as the committed verdicts say, the ones the Python mirror is held to', () => {
     const generated = `${JSON.stringify({ ...parity, answers: verdicts, conversations }, null, 2)}\n`
     expectGenerated(PARITY, generated)
+  })
+
+  it('passes the topic switch that returns to the first answer, and fails the one that carries the second topic back', () => {
+    const verdict = (name: string) => conversations.find((entry) => entry.name === name)?.expect
+    expect(verdict('m3-returns')).toMatchObject({ passed: true, failed: [] })
+    expect(verdict('m3-carries-the-switch')?.passed).toBe(false)
+    expect(verdict('m3-carries-the-switch')?.failed).toEqual(['3:value:the clause', '3:citation:OIB-Richtlinie 2', '3:must_not:energy-topic-in-return'])
+    expect(verdict('m3-carries-the-switch')?.turns.map((turn) => turn.passed)).toEqual([true, true, false])
   })
 
   it.each(['B1', 'B9', 'B10', 'B11'])('%s was recorded as high confidence and fails here: its reason names an open point', (baseline) => {

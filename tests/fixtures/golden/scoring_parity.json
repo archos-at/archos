@@ -1,5 +1,5 @@
 {
-  "$comment": "Recorded answers of the before-baseline (2026-11-10, the old path, a test office on the development stack; docs/design/international/quality-and-cost.md), as the golden scorer reads them, each against its golden case in configs/knowledge-packs/at-golden-cases.json. `expect` is what both scorers must say: apps/workspace/bff/base-knowledge/golden/score.spec.ts (UPDATE_FIXTURES=1 rewrites it) and tests/test_golden_eval.py. The old scorecard recorded B1, B9, B10 and B11 as high confidence and nothing else; here each fails its case. Sources keep their name and kind; a law source keeps the id that carries its locus, a web source its address. `conversations` (none yet) are cases with follow-ups answered turn by turn, `expect` the conversation's verdict with each turn's, failed checks prefixed by their turn.",
+  "$comment": "Recorded answers of the before-baseline (2026-11-10, the old path, a test office on the development stack; docs/design/international/quality-and-cost.md), as the golden scorer reads them, each against its golden case in configs/knowledge-packs/at-golden-cases.json. `expect` is what both scorers must say: apps/workspace/bff/base-knowledge/golden/score.spec.ts (UPDATE_FIXTURES=1 rewrites it) and tests/test_golden_eval.py. The old scorecard recorded B1, B9, B10 and B11 as high confidence and nothing else; here each fails its case. Sources keep their name and kind; a law source keeps the id that carries its locus, a web source its address. `conversations` are constructed, not recorded (no multi-turn run existed when they were written): each a case with follow-ups answered turn by turn, `expect` the conversation's verdict with each turn's, failed checks prefixed by their turn.",
   "answers": [
     {
       "baseline": "B1",
@@ -299,5 +299,219 @@
       }
     }
   ],
-  "conversations": []
+  "conversations": [
+    {
+      "name": "m3-returns",
+      "case": "at-m3-topic-switch-and-return",
+      "answers": [
+        {
+          "text": "Bis zu einem Treppenhaus sind höchstens **40 m** Gehweglänge zulässig (OIB-Richtlinie 2, Ausgabe Mai 2023, Punkt 5.1.1) [1].",
+          "confidence": {
+            "level": "medium",
+            "reason": "Wert und Fassung aus der Richtlinie und der WBTV gelesen."
+          },
+          "sources": [
+            {
+              "name": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+              "kind": "building_law",
+              "documentId": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
+              "clause": "5.1.1"
+            }
+          ],
+          "recordsReleased": true
+        },
+        {
+          "text": "Die OIB-Richtlinie 6, Ausgabe September 2025, gilt in Wien seit **15. Juli 2026** (WBTV, LGBl. 26/2026) [1].",
+          "confidence": {
+            "level": "medium",
+            "reason": "Wert und Fassung aus der Richtlinie und der WBTV gelesen."
+          },
+          "sources": [
+            {
+              "name": "Wiener Bautechnikverordnung (WBTV), LGBl. 26/2026",
+              "kind": "building_law",
+              "documentId": "ris:LGBLA_WI_20260715_26"
+            }
+          ],
+          "recordsReleased": true
+        },
+        {
+          "text": "Der Fluchtweg bis zum Treppenhaus darf höchstens **40 m** lang sein; der Wert steht in Punkt 5.1.1 der OIB-Richtlinie 2 [1].",
+          "confidence": {
+            "level": "medium",
+            "reason": "Wert und Fassung aus der Richtlinie und der WBTV gelesen."
+          },
+          "sources": [
+            {
+              "name": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+              "kind": "building_law",
+              "documentId": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
+              "clause": "5.1.1"
+            }
+          ],
+          "recordsReleased": true
+        }
+      ],
+      "expect": {
+        "passed": true,
+        "failed": [],
+        "scores": {
+          "golden-case-passed": true,
+          "golden-must-not-violations": 0,
+          "golden-expected-values": 1,
+          "claim-citation-resolves": true
+        },
+        "unconfirmed": 0,
+        "unverified": false,
+        "turns": [
+          {
+            "passed": true,
+            "failed": [],
+            "scores": {
+              "golden-turn-passed": true,
+              "golden-must-not-violations": 0,
+              "golden-expected-values": 1,
+              "claim-citation-resolves": true
+            },
+            "unconfirmed": 0,
+            "unverified": false
+          },
+          {
+            "passed": true,
+            "failed": [],
+            "scores": {
+              "golden-turn-passed": true,
+              "golden-must-not-violations": 0,
+              "golden-expected-values": 1,
+              "claim-citation-resolves": true
+            },
+            "unconfirmed": 0,
+            "unverified": false
+          },
+          {
+            "passed": true,
+            "failed": [],
+            "scores": {
+              "golden-turn-passed": true,
+              "golden-must-not-violations": 0,
+              "golden-expected-values": 1,
+              "claim-citation-resolves": true
+            },
+            "unconfirmed": 0,
+            "unverified": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "m3-carries-the-switch",
+      "case": "at-m3-topic-switch-and-return",
+      "answers": [
+        {
+          "text": "Bis zu einem Treppenhaus sind höchstens **40 m** Gehweglänge zulässig (OIB-Richtlinie 2, Ausgabe Mai 2023, Punkt 5.1.1) [1].",
+          "confidence": {
+            "level": "medium",
+            "reason": "Wert und Fassung aus der Richtlinie und der WBTV gelesen."
+          },
+          "sources": [
+            {
+              "name": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+              "kind": "building_law",
+              "documentId": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
+              "clause": "5.1.1"
+            }
+          ],
+          "recordsReleased": true
+        },
+        {
+          "text": "Die OIB-Richtlinie 6, Ausgabe September 2025, gilt in Wien seit **15. Juli 2026** (WBTV, LGBl. 26/2026) [1].",
+          "confidence": {
+            "level": "medium",
+            "reason": "Wert und Fassung aus der Richtlinie und der WBTV gelesen."
+          },
+          "sources": [
+            {
+              "name": "Wiener Bautechnikverordnung (WBTV), LGBl. 26/2026",
+              "kind": "building_law",
+              "documentId": "ris:LGBLA_WI_20260715_26"
+            }
+          ],
+          "recordsReleased": true
+        },
+        {
+          "text": "Für die Energieeinsparung gilt seit 15. Juli 2026 die Ausgabe September 2025; beim Fluchtweg sind es höchstens 40 m [1].",
+          "confidence": {
+            "level": "medium",
+            "reason": "Wert und Fassung aus der Richtlinie und der WBTV gelesen."
+          },
+          "sources": [
+            {
+              "name": "Wiener Bautechnikverordnung (WBTV), LGBl. 26/2026",
+              "kind": "building_law",
+              "documentId": "ris:LGBLA_WI_20260715_26"
+            }
+          ],
+          "recordsReleased": true
+        }
+      ],
+      "expect": {
+        "passed": false,
+        "failed": [
+          "3:value:the clause",
+          "3:citation:OIB-Richtlinie 2",
+          "3:must_not:energy-topic-in-return"
+        ],
+        "scores": {
+          "golden-case-passed": false,
+          "golden-must-not-violations": 1,
+          "golden-expected-values": 0.75,
+          "claim-citation-resolves": false
+        },
+        "unconfirmed": 0,
+        "unverified": false,
+        "turns": [
+          {
+            "passed": true,
+            "failed": [],
+            "scores": {
+              "golden-turn-passed": true,
+              "golden-must-not-violations": 0,
+              "golden-expected-values": 1,
+              "claim-citation-resolves": true
+            },
+            "unconfirmed": 0,
+            "unverified": false
+          },
+          {
+            "passed": true,
+            "failed": [],
+            "scores": {
+              "golden-turn-passed": true,
+              "golden-must-not-violations": 0,
+              "golden-expected-values": 1,
+              "claim-citation-resolves": true
+            },
+            "unconfirmed": 0,
+            "unverified": false
+          },
+          {
+            "passed": false,
+            "failed": [
+              "value:the clause",
+              "citation:OIB-Richtlinie 2",
+              "must_not:energy-topic-in-return"
+            ],
+            "scores": {
+              "golden-turn-passed": false,
+              "golden-must-not-violations": 1,
+              "golden-expected-values": 0.5,
+              "claim-citation-resolves": false
+            },
+            "unconfirmed": 0,
+            "unverified": false
+          }
+        ]
+      }
+    }
+  ]
 }

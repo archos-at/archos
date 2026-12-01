@@ -103,7 +103,7 @@ name is published, each citing the capture its expectation was read from. Mark
 what you could not check `grounding: unconfirmed`; the reviewer confirms or
 rewrites it, and until then it never decides a case. Austria's are
 `configs/knowledge-packs/at-golden-cases.json` (28 cases, 25 of 66 expectations
-unconfirmed).
+unconfirmed, and six conversations).
 
 A case can be a conversation: `followUps` holds the later turns, each its own
 question with its own expectations and must-nots, while the case's must-nots
