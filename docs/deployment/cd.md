@@ -187,6 +187,14 @@ sets it and checks `git diff origin/prod -- deploy/pulumi/Pulumi.prod.yaml`.
   develop's first-parent line whose `sha-<commit>` tag GHCR has (a manifest
   `HEAD` per commit, up to 200 back). That is the newest commit CI passed.
 
+Except on a rollback, a service whose resolved tag names the same manifest
+digest as its deployed ref keeps the deployed ref (`image-digest.sh`), so its pod
+spec does not change and it does not roll: every green run tags every image, and
+before this each deploy rolled all of them (`cms` 319 s, `browser-renderer`
+279 s, `web` 241 s of an 8 min `pulumi up`). It logs `<service>: <new> is the
+image already deployed (<digest>); keeping <deployed>`. A failed digest lookup
+moves to the new tag.
+
 Then the **downgrade guard**: each resolved commit must be the deployed commit
 or a descendant of it, where "deployed" is the stack output `deployedImages`
 that every `pulumi up` records. A resolved image older than the running one

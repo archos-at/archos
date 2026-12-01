@@ -74,6 +74,15 @@ beforeAll(() => {
     ].join("\n"),
   );
   stub(
+    "image-digest",
+    [
+      '[ -z "${STUB_DIGEST_DOWN:-}" ] || exit 2',
+      'digest="$(printf \'%s\\n\' "${STUB_DIGESTS:-}" | awk -v k="$2:$3" \'$1 == k { print $2 }\')"',
+      '[ -n "$digest" ] || exit 1',
+      'echo "$digest"',
+    ].join("\n"),
+  );
+  stub(
     "curl",
     [
       'url=""; for a in "$@"; do case "$a" in https://*) url="$a" ;; esac; done',
@@ -106,6 +115,7 @@ function run(script: string, env: Record<string, string>, args: string[] = []): 
       GITHUB_ACTOR: "ci",
       GH_TOKEN: "token",
       FIND_PUBLISHED_TAG: join(BIN, "find-published-tag"),
+      IMAGE_DIGEST: join(BIN, "image-digest"),
       RUN_ID: "",
       EXPLICIT_TAG: "",
       ...env,
@@ -176,6 +186,45 @@ describe("resolve-image-refs.sh", () => {
       CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
       BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
     });
+  });
+
+  it("keeps the deployed ref of a service whose new tag names the same image, so it does not roll", () => {
+    const same = `sha256:${"a".repeat(64)}`;
+    const out = resolve({
+      RUN_ID: "123",
+      STUB_OUTPUTS: deployed({
+        backend: ref("backend", "c3"),
+        frontend: ref("frontend", "c3"),
+        web: ref("web", "c3"),
+        cms: ref("cms", "c3"),
+      }),
+      STUB_DIGESTS: [
+        `${repository("web")}:sha-${C.c3} ${same}`,
+        `${repository("web")}:sha-${C.c5} ${same}`,
+        `cms:sha-${C.c3} ${same}`,
+        `cms:sha-${C.c5} ${same}`,
+        `${repository("backend")}:sha-${C.c3} ${same}`,
+        `${repository("backend")}:sha-${C.c5} sha256:${"b".repeat(64)}`,
+      ].join("\n"),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out)).toMatchObject({
+      BACKEND_IMAGE_REF: ref("backend", "c5"),
+      FRONTEND_IMAGE_REF: ref("frontend", "c5"),
+      WEB_IMAGE_REF: ref("web", "c3"),
+      CMS_IMAGE_REF: ref("cms", "c3"),
+    });
+    expect(out.stderr).toContain(`web: ${ref("web", "c5")} is the image already deployed (${same}); keeping ${ref("web", "c3")}`);
+  });
+
+  it("moves to the new tag when the digest lookup fails, never guessing the bytes are equal", () => {
+    const out = resolve({
+      RUN_ID: "123",
+      STUB_DIGEST_DOWN: "1",
+      STUB_OUTPUTS: deployed({ backend: ref("backend", "c3"), frontend: ref("frontend", "c3"), web: ref("web", "c3") }),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).WEB_IMAGE_REF).toBe(ref("web", "c5"));
   });
 
   it("refuses to move a service to a commit older than the one deployed", () => {

@@ -110,7 +110,7 @@ it is private.
    (`actions/attest-build-provenance`, verified before `publish`) are the
    stronger form. **Plan**: attestations on a private repository need
    Enterprise Cloud; the environment-token form does not.
-4. **Deploy by digest**: `publish` asserts `sha-X` and `inputs-H` share a
+4. **Deploy by digest** (begun: an unchanged digest keeps its deployed ref and does not roll, `resolve-image-refs.sh`): `publish` asserts `sha-X` and `inputs-H` share a
    digest, the resolver pins `ref@sha256:…`, prod promotion pins digests. Fix
    `commit_of()` in `resolve-image-refs.sh` to strip `@…` first.
 5. **Failure report in `CI OK`**: JUnit from every test step, one summary with

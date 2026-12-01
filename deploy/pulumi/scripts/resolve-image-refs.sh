@@ -42,6 +42,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 find_published_tag="${FIND_PUBLISHED_TAG:-$here/find-published-tag.sh}"
+image_digest="${IMAGE_DIGEST:-$here/image-digest.sh}"
 depth="${RESOLVE_DEPTH:-200}"
 owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER:?}" | tr '[:upper:]' '[:lower:]')"
 registry="ghcr.io/${owner}"
@@ -198,11 +199,34 @@ guard() {
   return 1
 }
 
+# The deployed ref when it names the same image bytes as `new`. A new tag on the
+# same digest would change the pod spec and roll the service for nothing: every
+# green run tags every image sha-<commit>, so each deploy rolled all of them
+# (cms 319 s, browser-renderer 279 s, web 241 s in run 46676460858).
+same_image_or_new() {
+  local service="$1" deployed="$2" new="$3" repository old_digest new_digest
+  if [ -z "$deployed" ] || [ -z "$new" ] || [ -n "$rollback" ] || [ "$deployed" = "$new" ] \
+    || [ "${deployed%:*}" != "${new%:*}" ]; then
+    printf '%s' "$new"
+    return 0
+  fi
+  repository="$(repository_of "$service")"
+  old_digest="$("$image_digest" "$owner" "$repository" "${deployed##*:}" 2>/dev/null)" || old_digest=""
+  new_digest="$("$image_digest" "$owner" "$repository" "${new##*:}" 2>/dev/null)" || new_digest=""
+  if [ -n "$old_digest" ] && [ "$old_digest" = "$new_digest" ]; then
+    log "${service}: ${new} is the image already deployed (${new_digest}); keeping ${deployed}"
+    printf '%s' "$deployed"
+    return 0
+  fi
+  printf '%s' "$new"
+}
+
 failed=0
 out=""
 for service in backend frontend web cms code-runner browser-renderer; do
   deployed="$(deployed_ref "$service")"
   new="$(resolve_ref "$service" "$deployed")" || { failed=1; continue; }
+  new="$(same_image_or_new "$service" "$deployed" "$new")"
   log "${service}: ${deployed:-unknown} -> ${new:-none}"
   [ -z "$new" ] || guard "$service" "$deployed" "$new" || failed=1
   out+="$(printf '%s' "$service" | tr '[:lower:]-' '[:upper:]_')_IMAGE_REF=${new}"$'\n'
