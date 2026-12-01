@@ -28,8 +28,8 @@ from agent.observability.trace_context import OBSERVATION_TYPE_ATTRIBUTE
 from agent.observability.trace_context import TRACE_NAME_ATTRIBUTE
 from agent.observability.trace_context import process_trace_attributes
 from agent.observability.usage_details import GEN_AI_REQUEST_MODEL
-from agent.observability.usage_details import OBSERVATION_MODEL_NAME
 from agent.observability.usage_details import OBSERVATION_GENERATION_ID
+from agent.observability.usage_details import OBSERVATION_MODEL_NAME
 from agent.observability.usage_details import usage_observation_attributes
 
 logger = logging.getLogger(__name__)
