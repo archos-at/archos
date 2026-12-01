@@ -145,6 +145,13 @@ const promptOf = (view: TurnView): ChatMessage | undefined => {
   }
 }
 
+const openQuestionOf = (view: TurnView): ChatMessage | undefined => {
+  const prompt = promptOf(view)
+  if (!prompt || !view.messageId) return undefined
+  const { promptParentId: _attachable, ...open } = prompt
+  return { ...open, id: view.messageId }
+}
+
 const stagesOf = (
   view: TurnView,
   previous: TurnView | undefined,
@@ -197,7 +204,11 @@ export const projectTurn = (
       else edit().push(provisional)
     } else if (answerAt >= 0) edit().splice(answerAt, 1)
   } else if (answeredElsewhere && answerAt >= 0) edit().splice(answerAt, 1)
-  if (!answeredElsewhere && view.messageId && (answerAt >= 0 || hasSomethingToDraw(view))) {
+  const openQuestion = view.outcome === 'awaiting_input' ? openQuestionOf(view) : undefined
+  if (openQuestion) {
+    if (answerAt < 0) edit().push(openQuestion)
+    else if (next[answerAt]!.messageType !== 'prompt') edit()[answerAt] = openQuestion
+  } else if (!answeredElsewhere && view.messageId && (answerAt >= 0 || hasSomethingToDraw(view))) {
     const existing = answerAt >= 0 ? next[answerAt] : undefined
     let answer = answerOf(existing, view, previous, context)
     const index = answerAt >= 0 ? answerAt : next.length
@@ -208,7 +219,7 @@ export const projectTurn = (
     if (view.result && view.result !== previous?.result) projection.settled = answer
   }
 
-  if (view.interaction && view.interaction !== previous?.interaction) {
+  if (!openQuestion && view.interaction && view.interaction !== previous?.interaction) {
     const asked = next.some((message) => message.messageType === 'prompt' && message.promptId === view.interaction?.interaction_id)
     const prompt = asked ? undefined : promptOf(view)
     if (prompt) {

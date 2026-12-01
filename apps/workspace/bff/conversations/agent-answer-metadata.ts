@@ -7,6 +7,7 @@ import { sanitizeProvenance, type MessageProvenance } from './message-provenance
 import { toProjectStatus, type ProjectStatus } from '@/lib/projects/project-status'
 import { sanitizeAnswerMeta } from './message-answer-meta'
 import { sanitizeFindings } from './message-findings'
+import { sanitizePromptDetail } from './message-prompt'
 
 const BACKEND_ANSWER_KEYS = [
   'sources',
@@ -34,6 +35,7 @@ const BACKEND_ANSWER_KEYS = [
   'skills_hidden',
   'reasoning_effort',
   'stopped',
+  'pending_interaction',
 ] as const
 
 const MAX_SOURCES = 200
@@ -279,9 +281,24 @@ export function normalizeAgentAnswerMetadata(
     const findings = sanitizeFindings(metadata.findings)
     if (findings) out.findings = findings
   }
+  if (out.prompt === undefined) {
+    const prompt = promptFromPendingInteraction(metadata.pending_interaction)
+    if (prompt) out.prompt = prompt
+  }
   if (metadata.licensed_text === true) out[LICENSED_TEXT_KEY] = true
 
   return out
+}
+
+function promptFromPendingInteraction(input: unknown): ReturnType<typeof sanitizePromptDetail> {
+  if (!isRecord(input)) return null
+  const prompt = sanitizePromptDetail({
+    promptId: input.interaction_id,
+    promptInputType: input.input,
+    promptOptions: input.options,
+    promptPlaceholder: input.placeholder,
+  })
+  return prompt?.promptId ? prompt : null
 }
 
 export const LICENSED_TEXT_KEY = 'licensedText'

@@ -261,6 +261,23 @@ describe('cards and snapshots', () => {
   })
 })
 
+describe('a turn that ends on an open question (awaiting_input)', () => {
+  const question = {
+    interaction_id: 'int-1',
+    input: 'choice',
+    text: 'Welches Modell?',
+    options: [{ id: '1', label: 'Castle.ifc' }],
+    expires_at: 0,
+  }
+
+  it('is finished and keeps the question open on the view', () => {
+    const view = fold([finished(1, { text: question.text, pending_interaction: question }, 'awaiting_input')])
+    expect(view.phase).toBe('finished')
+    expect(view.outcome).toBe('awaiting_input')
+    expect(view.interaction).toMatchObject({ interaction_id: 'int-1', input: 'choice' })
+  })
+})
+
 describe('a skill row replaced by a later phase', () => {
   it('keeps the authored title the activation carried', () => {
     const step = { id: 'skill:oib-brandschutznachweis', kind: 'skill', skill: 'oib-brandschutznachweis' }
