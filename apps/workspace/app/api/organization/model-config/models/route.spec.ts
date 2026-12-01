@@ -64,7 +64,7 @@ const catalog = (zdr: ZdrIndex | null): Awaited<ReturnType<typeof getCatalogForO
 })
 
 const search = (): Promise<Response> =>
-  GET(new Request('http://localhost/api/organization/model-config/models?group=follow_ups&q='))
+  GET(new Request('http://localhost/api/organization/model-config/models?group=small&q='))
 
 describe('GET /api/organization/model-config/models', () => {
   beforeEach(() => {

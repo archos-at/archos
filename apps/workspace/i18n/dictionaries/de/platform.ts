@@ -1395,6 +1395,7 @@ export const platform: typeof en.platform = {
     noZdrResults: 'Kein Modell mit Zero-Data-Retention-Endpunkt passt zu Ihrer Suche.',
     effortPinnedBadge: 'Plattform-Stufe',
     effortInherit: 'Workflow-Konfig.',
+    effortPerJob: 'Pro Aufgabe in der Workflow-Konfig.',
     effortClear: 'Denkstufe zurück zur Workflow-Konfiguration',
     effortSelectLabel: 'Denkstufe für {group}',
     effortSaveError: 'Die Denkstufen konnten nicht gespeichert werden.',

@@ -98,7 +98,7 @@ class TestJWTValidatorValidate:
         assert out["sub"] == "user-1"
         assert out["type"] == "jwt"
         assert out["token"] == token
-        assert out["skip_clarifier"] is False
+        assert "skip_clarifier" not in out
         assert out["iss"] == issuer
 
     @pytest.mark.asyncio
@@ -150,7 +150,6 @@ class TestJWTValidatorValidate:
         assert error is None
         assert out["type"] == "jwt"
         assert out["token"] == token
-        assert out["skip_clarifier"] is False
 
 
 class TestJWTValidatorGetSigningKey:
@@ -248,8 +247,8 @@ def external_host() -> bytes:
 
 class TestGetCurrentUser:
     def test_returns_value_from_contextvar_when_set(self) -> None:
-        with middleware_module.user_context({"type": "jwt", "skip_clarifier": False}):
-            assert get_current_user() == {"type": "jwt", "skip_clarifier": False}
+        with middleware_module.user_context({"type": "jwt"}):
+            assert get_current_user() == {"type": "jwt"}
 
 
 class TestAuthMiddlewareExternalPaths:
@@ -361,7 +360,7 @@ class TestAuthMiddlewareAuthFlow:
         await mw(scope, AsyncMock(), send)
 
         assert messages[0]["status"] == 200
-        assert state["user"]["skip_clarifier"] is True
+        assert state["user"]["headless"] is True
 
     @pytest.mark.asyncio
     async def test_first_validator_wins(self, capture_asgi, external_host):
@@ -786,7 +785,7 @@ class TestAuthMiddlewareInternal:
 
         mock_v = MagicMock()
         mock_v.can_handle.return_value = True
-        mock_v.validate = AsyncMock(return_value={"type": "anonymous", "skip_clarifier": True})
+        mock_v.validate = AsyncMock(return_value={"type": "anonymous"})
 
         async def send(msg):
             pass

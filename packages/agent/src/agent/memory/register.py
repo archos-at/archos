@@ -465,7 +465,7 @@ def _turn_judge_llm(base: Any) -> Any:
     from agent.common.model_overrides import AgentGroup
     from agent.stages.runner import resolve_group_llm
 
-    return resolve_group_llm(base, AgentGroup.MEMORY_REFLECTION, label="remember judge")
+    return resolve_group_llm(base, AgentGroup.SMALL, label="remember judge")
 
 
 @register_function(config_type=ProjectMemoryRememberConfig)

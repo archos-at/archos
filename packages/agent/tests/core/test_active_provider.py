@@ -15,7 +15,7 @@ class _ChatModel(BaseModel):
 
 def _boot_provider() -> LLMProvider:
     provider = LLMProvider()
-    provider.set_default(_ChatModel(), group=AgentGroup.RESEARCH)
+    provider.set_default(_ChatModel(), group=AgentGroup.AGENT)
     return provider
 
 
@@ -35,7 +35,7 @@ class TestATurnCarriesBothDials:
         assert await turn_llm_provider(boot) is boot
 
     async def test_effort_alone_derives_the_turn_provider(self, readers):
-        readers["efforts"] = {"shallow_research": "low"}
+        readers["efforts"] = {"agent": "low"}
         boot = _boot_provider()
         active = await turn_llm_provider(boot)
         assert active is not boot
@@ -43,8 +43,8 @@ class TestATurnCarriesBothDials:
         assert boot.get(LLMRole.RESEARCHER).reasoning_effort == "medium"
 
     async def test_model_and_effort_compose(self, readers):
-        readers["overrides"] = {"shallow_research": "vendor/fast"}
-        readers["efforts"] = {"shallow_research": "none"}
+        readers["overrides"] = {"agent": "vendor/fast"}
+        readers["efforts"] = {"agent": "none"}
         llm = (await turn_llm_provider(_boot_provider())).get(LLMRole.RESEARCHER)
         assert (llm.model_name, llm.reasoning_effort) == ("vendor/fast", "none")
 
@@ -53,6 +53,6 @@ class TestATurnCarriesBothDials:
             raise RuntimeError("bff down")
 
         monkeypatch.setattr(request_llm_context, "get_reasoning_efforts", boom)
-        readers["overrides"] = {"shallow_research": "vendor/fast"}
+        readers["overrides"] = {"agent": "vendor/fast"}
         llm = (await turn_llm_provider(_boot_provider())).get(LLMRole.RESEARCHER)
         assert (llm.model_name, llm.reasoning_effort) == ("vendor/fast", "medium")

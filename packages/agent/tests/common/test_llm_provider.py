@@ -16,7 +16,6 @@ class TestLLMRole:
         assert LLMRole.SUMMARIZER == "summarizer"
         assert LLMRole.ORCHESTRATOR == "orchestrator"
         assert LLMRole.REFLECTION == "reflection"
-        assert LLMRole.CLARIFIER == "clarifier"
         assert LLMRole.META_CHATTER == "meta_chatter"
         assert LLMRole.REPORT_WRITER == "report_writer"
 

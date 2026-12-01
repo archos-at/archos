@@ -96,12 +96,12 @@ class TestModelGroup:
     @pytest.mark.asyncio
     async def test_the_intake_agent_runs_on_the_chat_model_group(self) -> None:
         group = await _default_group(SimpleNamespace(type="project_intake_agent", llm="chat_llm"))
-        assert group == AgentGroup.RESEARCH
+        assert group == AgentGroup.AGENT
 
     @pytest.mark.asyncio
     async def test_the_chat_agent_keeps_its_group(self) -> None:
         group = await _default_group(SimpleNamespace(type="research_agent", llm="chat_llm"))
-        assert group == AgentGroup.RESEARCH
+        assert group == AgentGroup.AGENT
 
 
 class TestRunnerWiring:

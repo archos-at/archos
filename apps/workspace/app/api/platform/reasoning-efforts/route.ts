@@ -3,7 +3,7 @@ import { platformApiRoute } from '@/lib/api/platform-handler'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { AGENT_GROUPS, isAgentGroupId } from '@/lib/model-config/agent-groups'
+import { AGENT_GROUPS, EFFORT_GROUP_IDS } from '@/lib/model-config/agent-groups'
 import { getWorkflowGroupReasoningEfforts } from '@/lib/model-config/backend-defaults'
 import { reasoningEffortsPutSchema } from '@/lib/platform/platform-wire'
 import {
@@ -20,7 +20,7 @@ export const GET = platformApiRoute(
     ])
 
     const efforts = Object.fromEntries(
-      rows.filter((row) => isAgentGroupId(row.agentGroup)).map((row) => [
+      rows.filter((row) => EFFORT_GROUP_IDS.includes(row.agentGroup)).map((row) => [
         row.agentGroup,
         {
           effort: row.effort,

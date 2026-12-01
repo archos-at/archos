@@ -12,7 +12,6 @@ from langchain_core.messages import HumanMessage
 from pydantic import Field
 
 from agent.citations.office_lines import set_turn_office_labels
-from agent.common import AgentGroup
 from agent.common import get_langchain_llm
 from agent.common import turn_file_kinds
 from agent.common.bff_http import SignedEnvelope
@@ -54,6 +53,8 @@ from agent.stages.confidence_check import ConfidenceStagePayload
 from agent.stages.confidence_check import DeferredCheck
 from agent.stages.confidence_check import confidence_slot
 from agent.stages.confidence_check import judge_answer
+from agent.stages.follow_ups import FOLLOW_UPS_STAGE_ID
+from agent.stages.memory_reflection import MEMORY_REFLECTION_STAGE_ID
 from agent.tools.canvas.policy import withhold_restricted_for_thread
 from agent.tools.canvas.presence import begin_canvas_presence
 from agent.tools.canvas.presence import leave_canvas
@@ -466,8 +467,8 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
 @register_function(config_type=ChatDeepResearcherConfig, framework_wrappers=[LLMFrameworkEnum.LANGCHAIN])
 async def chat_deepresearcher_agent(config: ChatDeepResearcherConfig, builder: Builder):
     stage_llms = {
-        AgentGroup.MEMORY_REFLECTION: await _stage_llm(builder, config.memory_reflection_llm, "memory_reflection_llm"),
-        AgentGroup.FOLLOW_UPS: await _stage_llm(builder, config.follow_ups_llm, "follow_ups_llm"),
+        MEMORY_REFLECTION_STAGE_ID: await _stage_llm(builder, config.memory_reflection_llm, "memory_reflection_llm"),
+        FOLLOW_UPS_STAGE_ID: await _stage_llm(builder, config.follow_ups_llm, "follow_ups_llm"),
     }
     agent = await _build_agent(config, builder)
     register_context_appender(agent.append_context_message)

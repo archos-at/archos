@@ -1381,6 +1381,7 @@ export const platform = {
     noZdrResults: 'No model with a zero-data-retention endpoint matches.',
     effortPinnedBadge: 'Platform level',
     effortInherit: 'Workflow config',
+    effortPerJob: 'Set per job in the workflow config',
     effortClear: 'Thinking level back to the workflow configuration',
     effortSelectLabel: 'Thinking level for {group}',
     effortSaveError: 'The thinking levels could not be saved.',

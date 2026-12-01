@@ -47,30 +47,30 @@ describe('getEffectiveModelOverrides', () => {
   }
 
   it('serves the platform default to an org that configured nothing', async () => {
-    getPlatformModelDefaults.mockResolvedValue({ shallow_research: 'vendor/fast', follow_ups: 'vendor/deep' })
+    getPlatformModelDefaults.mockResolvedValue({ agent: 'vendor/fast', small: 'vendor/deep' })
     orgConfiguredNothing()
 
     expect(await getEffectiveModelOverrides('org_1')).toEqual({
-      shallow_research: 'vendor/fast',
-      follow_ups: 'vendor/deep',
+      agent: 'vendor/fast',
+      small: 'vendor/deep',
     })
   })
 
   it("keeps the org's own choice and inherits the default for every other group", async () => {
-    getPlatformModelDefaults.mockResolvedValue({ shallow_research: 'vendor/fast', follow_ups: 'vendor/deep' })
-    orgChose({ follow_ups: { model: 'org/chosen' } })
+    getPlatformModelDefaults.mockResolvedValue({ agent: 'vendor/fast', small: 'vendor/deep' })
+    orgChose({ small: { model: 'org/chosen' } })
 
     expect(await getEffectiveModelOverrides('org_1')).toEqual({
-      shallow_research: 'vendor/fast',
-      follow_ups: 'org/chosen',
+      agent: 'vendor/fast',
+      small: 'org/chosen',
     })
   })
 
   it('falls back to the org layer alone when the platform defaults cannot be read', async () => {
     getPlatformModelDefaults.mockRejectedValue(new Error('db down'))
-    orgChose({ follow_ups: { model: 'org/chosen' } })
+    orgChose({ small: { model: 'org/chosen' } })
 
-    expect(await getEffectiveModelOverrides('org_1')).toEqual({ follow_ups: 'org/chosen' })
+    expect(await getEffectiveModelOverrides('org_1')).toEqual({ small: 'org/chosen' })
   })
 
   it('returns null when neither layer says anything — the YAML models apply', async () => {
