@@ -285,3 +285,11 @@ class TestObservedSpan:
         monkeypatch.setattr(direct_trace, "_current_tracer", lambda: None)
         with direct_trace.observed_span("ingest-file") as span:
             span.finish({"status": "success"})
+
+
+def test_a_reply_with_an_id_but_no_usage_still_names_its_generation() -> None:
+    reply = {"id": "gen-1764561600-xyz", "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
+
+    attributes = direct_trace.generation_result_attributes(reply)
+
+    assert attributes["langfuse.observation.metadata.provider_generation_id"] == "gen-1764561600-xyz"
