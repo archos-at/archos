@@ -269,3 +269,18 @@ before this is called done.
 | How to write a sketch (format, layout, the six recurring shapes) | not taken into the prompt | read only on a turn that draws one | the `excalidraw-sketch` skill (ADR-0135) |
 
 The static prompt is 4,998 of its 5,000 tokens after the change.
+
+## Citations and the site on the deep graph (2026-12-01)
+
+The golden run after the deep graph (ADR-0201) cited law less reliably. Two of its causes were code
+(a key typed with a non-breaking space, a source named in brackets: `citations/report_layout.py`,
+`citations/labelled_sources.py`); these four lines are the part no code can decide for the model.
+
+| Line | Decision | Value test | Where it lives now |
+|---|---|---|---|
+| "`- [N] Bauordnung für Wien, § 63` … A name in brackets is no citation, and verification removes it" | added | a `law_lookup` key is neither `Title - URL` nor `filename.pdf, p.X`, so the model invented `[Steiermärkisches Baugesetz, § 13]` and `[Wiener Bautechnikverordnung …]` (b12, b20); code now numbers or removes such a label, but only a numbered key keeps its source | `<answer_form>` |
+| "A provision the legal database or the knowledge base returned is cited from that record; a web page about law adds no requirement" | added | the web note reaches the model only under a gate note, which a covered site has none of; b19 and b20 cited a web page for law the lookup had returned | `<legal_method>` |
+| "every value with its unit, units and classes spelled as the source spells them (W/m²K …)" | changed | b15 gave `W/(m²·K)` for a Richtlinie that prints `W/m²K`: the reader copies the value with its unit into an Einreichung | `<voice>` |
+| "The site is never assumed: while /memory/project.md says it is not stated, a value that depends on where the building stands is not given" | added | the rule above it (answer under a stated assumption) outranked the `site_unknown` note, and a3 stated „höchstens 40 m“ before asking where the project is, on the legacy loop and on the deep graph | `<rules>` |
+
+The static prompt is 2,537 of its 5,000 tokens after the change.
