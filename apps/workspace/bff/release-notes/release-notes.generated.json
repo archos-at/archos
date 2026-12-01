@@ -32,6 +32,14 @@
       "summary": null,
       "notes": [
         {
+          "section": "features",
+          "area": "answers",
+          "text": {
+            "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
+            "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
+          }
+        },
+        {
           "section": "improvements",
           "area": "bim",
           "text": {

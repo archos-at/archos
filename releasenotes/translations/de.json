@@ -5660,6 +5660,10 @@
     "de": "Wenn ARCHOS für einen Anhang keinen Ordner vorschlagen kann und die meisten früheren Anhänge dieses Absenders in einem Ordner abgelegt wurden, wird dieser Ordner eingetragen und mit „Wie bei den letzten E-Mails von …“ gekennzeichnet. Ohne Ihr Zutun wird dort nichts abgelegt: Antworten, die ohne Klick abgelegt werden, landen weiterhin nur im von ARCHOS vorgeschlagenen Ordner."
   },
   {
+    "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
+    "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
+  },
+  {
     "en": "When ARCHOS starts an answer over while writing it, the new answer is now shown as it is written. Before, only its heading appeared and the text stayed hidden until the answer was finished.",
     "de": "Wenn ARCHOS eine Antwort während des Schreibens neu startet, wird die neue Antwort jetzt bereits während des Schreibens angezeigt. Bisher war nur die Überschrift sichtbar; der Text blieb verborgen, bis die Antwort fertig war."
   },
