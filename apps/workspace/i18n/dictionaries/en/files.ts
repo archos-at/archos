@@ -998,7 +998,7 @@ export const files = {
       totalSizeExceededFirst: '{total} is over the {limit} limit',
       maxFilesExceeded: 'That would be {total} files; only {available} more fit ({limit} maximum)',
       maxFilesExceededFirst: '{total} files is over the limit of {limit}',
-      several: '{count} files have issues',
+      more: 'and {count} more',
     },
     someUploadsFailed:
       '{failed} of {total} documents could not be uploaded. First reason: {reason}',

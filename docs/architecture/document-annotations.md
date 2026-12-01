@@ -188,8 +188,8 @@ role name:
 
 | Who | May |
 |---|---|
-| whoever may open the document (`project:view` and read in its folder; on the Bürobibliothek every member) | read the marks and their threads, export the Protokoll, be @mentioned and be told |
-| whoever may write it (`project:documents:write` or `project:edit`, and write in its folder; on the Bürobibliothek `org:office_shelf:manage`) | set a mark, answer in a thread, take over, dismiss, resolve or reopen, assign, set or clear a date, delegate to the agent, carry an open mark to the current Fassung (to a replacing document only with the right to write that one too); **be made Zuständige** (`isAssignable`), because the Zuständige answers and closes the mark |
+| whoever may open the document (`project:view` and read in its folder; on the Bürobibliothek every member; on a file uploaded into a chat, whoever may see that chat) | read the marks and their threads, export the Protokoll, be @mentioned and be told |
+| whoever may write it (`project:documents:write` or `project:edit`, and write in its folder; on the Bürobibliothek `org:office_shelf:manage`; on a file uploaded into a chat, a collaborator of that chat, whose viewers read its marks) | set a mark, answer in a thread, take over, dismiss, resolve or reopen, assign, set or clear a date, delegate to the agent, carry an open mark to the current Fassung (to a replacing document only with the right to write that one too); **be made Zuständige** (`isAssignable`), because the Zuständige answers and closes the mark |
 | the author (`createdBy`, a person's own mark) | reword it („Bearbeiten“ in the card's menu; the server lets any writer change a `body`, the card offers it to the author) and delete it (`mayDeleteMark`), while nothing but its author and the agent stands on it (below) |
 | the author of a reply (a person's own, `created_by`), who may still write the document | reword it and delete it, while the mark is live and the agent has not taken the reply up (below); never a colleague's reply, never the agent's (a note the agent posted for them goes by the chat card's undo) |
 
