@@ -1,5 +1,5 @@
 ---
-# area: agent
+# area: agents
 operators:
   - >
     Every model call in the traces now shows how many input tokens came
