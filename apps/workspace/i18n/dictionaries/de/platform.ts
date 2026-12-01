@@ -1309,7 +1309,7 @@ export const platform: typeof en.platform = {
     skills: {
       title: 'Skills',
       subtitle:
-        'Skills, die {productName} einmal schreibt und jeder Organisation anbietet. Jede entscheidet selbst, ob sie einen einschaltet; Entwürfe sieht niemand. Was für jede Antwort gelten soll, gehört in den Plattform-Prompt.',
+        'Skills, die {productName} einmal schreibt. Ein Angebot schaltet jede Organisation selbst ein; „Immer“ liest der Agent jedes Büros, wenn er ihn braucht. Entwürfe sieht niemand. Was für jede Antwort gelten soll, gehört in den Plattform-Prompt.',
     },
     models: {
       title: 'Modelle',

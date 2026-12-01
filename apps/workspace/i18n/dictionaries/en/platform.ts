@@ -1295,7 +1295,7 @@ export const platform = {
     skills: {
       title: 'Skills',
       subtitle:
-        'Skills {productName} writes once and offers to every organization. Each one decides whether to switch a skill on; drafts stay invisible. Anything that should apply to every answer belongs in the platform prompt.',
+        'Skills {productName} writes once. Each organization switches an offer on for itself; every office\'s agent reads an "Always" skill when it needs it. Drafts stay invisible. Anything that should apply to every answer belongs in the platform prompt.',
     },
     models: {
       title: 'Models',

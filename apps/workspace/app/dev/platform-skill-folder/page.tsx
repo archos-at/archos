@@ -14,7 +14,7 @@ license: Apache-2.0
 
 1. Read the compartments from the plan or the model.
 2. Look up the limits in [the limits table](references/limits.md).
-3. Run \`scripts/measure.mjs\` on the outlines to get each area and the longest escape route.
+3. Run \`scripts/measure.js\` on the outlines to get each area and the longest escape route.
 4. List every compartment that exceeds a limit, with the clause it rests on.
 `
 
@@ -40,7 +40,7 @@ const SKILL = {
       text: '| Use | Largest compartment | Longest escape route |\n|---|---|---|\n| Office | 1600 m² | 40 m |\n',
     },
     {
-      path: 'scripts/measure.mjs',
+      path: 'scripts/measure.js',
       size: 90,
       sha256: 'c',
       isText: true,
