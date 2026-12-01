@@ -121,7 +121,7 @@ async def keep_tool_data(data: ToolData) -> str:
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id or current_step_scope() != "chat":
         return ""
-    from agent.core.deep.runtime import on_deep_turn
+    from agent.core.deep.backend import on_deep_turn
 
     try:
         if on_deep_turn():

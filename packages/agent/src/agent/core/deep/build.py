@@ -9,12 +9,12 @@ from typing import Any
 from deepagents import create_deep_agent
 from deepagents._models import get_model_identifier
 from deepagents._models import get_model_provider
+from deepagents.backends import CompositeBackend
 from deepagents.profiles.harness.harness_profiles import GeneralPurposeSubagentProfile
 from deepagents.profiles.harness.harness_profiles import HarnessProfile
 from deepagents.profiles.harness.harness_profiles import _harness_profile_for_model
 from deepagents.profiles.harness.harness_profiles import register_harness_profile
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import SystemMessage
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
@@ -35,26 +35,19 @@ from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.tools import chat_filesystem
 from agent.tools.execute.turn_scope import describe_once
 
-from .backend import ChatBackend
+from .backend import chat_backend
 from .context import ChatTurnContext
 from .handoff import deep_research_tool
+from .middleware.prompt import sentinel_system_message
 from .stack import BuildContext
 from .stack import our_middleware
-from .stack import slot_middleware
 from .summarization import ChatSummarization
 
-STATIC_PROMPT_SENTINEL = "⟦static-prompt⟧"
 GRAPH_NAME = "shallow_research"
 EVICT_TOOL_TOKENS = 12_000
-MEMORY_SOURCES = ["/memory/office.md", "/memory/project.md", "/memory/me.md"]
-SKILL_SOURCES = ["/skills/office/"]
 
 
 class HarnessProfileChangesTheAgent(RuntimeError): ...
-
-
-def sentinel_system_message() -> SystemMessage:
-    return SystemMessage(content=[{"type": "text", "text": STATIC_PROMPT_SENTINEL}])
 
 
 def profile_key(model: BaseChatModel) -> str:
@@ -86,19 +79,12 @@ def plain_profile(model: BaseChatModel) -> HarnessProfile:
     return profile
 
 
-def slot_sources(slots: Sequence[Any], name: str, default: list[str]) -> list[str] | None:
-    taken = next((m for m in slots if m.name == name), None)
-    if taken is None:
-        return None
-    return list(getattr(taken, "sources", None) or default)
-
-
 @dataclass(frozen=True)
 class DeepChat:
     graph: CompiledStateGraph
     provider: LLMProvider
     tools: tuple[BaseTool, ...]
-    backend: ChatBackend
+    backend: CompositeBackend
     research_config: Any
     models: Mapping[str, BaseChatModel] = field(default_factory=dict)
 
@@ -113,14 +99,13 @@ def compose_deep_chat(
     research_config: Any = None,
     builder: Any = None,
     models: Mapping[str, BaseChatModel] | None = None,
-) -> tuple[CompiledStateGraph, tuple[BaseTool, ...], ChatBackend]:
+) -> tuple[CompiledStateGraph, tuple[BaseTool, ...], CompositeBackend]:
     plain_profile(model)
     bound = tuple(sorted_by_name(list(tools)))
-    backend = ChatBackend(store=store, estate=estate)
+    backend = chat_backend(store, estate)
     build = BuildContext(
         config=research_config, builder=builder, tools=bound, backend=backend, models=dict(models or {})
     )
-    slots = slot_middleware(build)
     graph = create_deep_agent(
         model=model,
         tools=list(bound),
@@ -129,10 +114,9 @@ def compose_deep_chat(
             chat_filesystem(backend, estate, evict_tokens=EVICT_TOOL_TOKENS),
             ChatSummarization(model, backend),
             *our_middleware(build),
-            *slots,
         ],
-        skills=slot_sources(slots, "SkillsMiddleware", SKILL_SOURCES),
-        memory=slot_sources(slots, "MemoryMiddleware", MEMORY_SOURCES),
+        skills=None,
+        memory=None,
         backend=backend,
         context_schema=ChatTurnContext,
         checkpointer=checkpointer,

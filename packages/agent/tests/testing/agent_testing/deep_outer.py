@@ -10,6 +10,7 @@ from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.outputs import ChatGeneration
 from langchain_core.outputs import ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
@@ -114,7 +115,7 @@ async def run_turn(
     while True:
         token = bind_reply(reply)
         try:
-            start = await turn_input(agent, cfg, text)
+            start = await turn_input(agent, cfg, [HumanMessage(content=text)])
         finally:
             reset_reply(token)
         context = turn_context(thread_id, **turn)

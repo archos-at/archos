@@ -16,7 +16,7 @@ from agent.citations.session import set_session_registry
 from agent.common import LLMProvider
 from agent.common.licensed_text import expand_messages
 from agent.common.licensed_text import licensed_expansion_off
-from agent.core.deep.backend import ChatBackend
+from agent.core.deep.backend import chat_backend
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.middleware.turn import TURN_LLM_PROVIDER
 from agent.core.deep.summarization import CACHE_TTL_SECONDS
@@ -38,7 +38,7 @@ def _answer(text: str, *, prompt_tokens: int, called_at: float | None = None) ->
 
 
 def _middleware() -> ChatSummarization:
-    return ChatSummarization(ScriptedChatModel(), ChatBackend(store=InMemoryStore()))
+    return ChatSummarization(ScriptedChatModel(), chat_backend(InMemoryStore()))
 
 
 def _conversation(prompt_tokens: int, called_at: float | None = None) -> list:
@@ -87,7 +87,7 @@ async def test_the_summary_carries_a_ledger_of_the_cited_sources_written_by_code
     registry.all_sources = lambda: [cited, unread]
     token = set_session_registry(registry)
     model = ScriptedChatModel(script=[AIMessage(content="Bisher: Fluchtweg 40 m.")])
-    summarization = ChatSummarization(model, ChatBackend(store=InMemoryStore()))
+    summarization = ChatSummarization(model, chat_backend(InMemoryStore()))
     try:
         summary = await summarization._acreate_summary(
             [HumanMessage(content="Frage"), AIMessage(content="40 m [1].\n\n[1] oib-rl_2.pdf#p12")]

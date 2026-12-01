@@ -14,18 +14,20 @@ from langchain_core.messages import AIMessage
 
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
+from agent.common.prompt_store import PromptStore
 from agent.core.deep import harness as harness_mod
+from agent.core.deep.middleware import prompt as deep_prompt
 
 
 @pytest.fixture(autouse=True)
 def _offline_turn(monkeypatch):
-    async def static_prompt(_messages=()):
-        return "static prompt"
-
     async def no_drafts():
         return None
 
-    monkeypatch.setattr(harness_mod, "stamp_static_prompt_for_turn", static_prompt)
+    async def static_prompt(_messages=()):
+        return "static prompt"
+
+    monkeypatch.setattr(deep_prompt, "prompt_store", lambda: PromptStore(enabled=False))
     monkeypatch.setattr("agent.core.agent.stamp_static_prompt_for_turn", static_prompt)
     monkeypatch.setattr(harness_mod, "turn_drafts", no_drafts)
 

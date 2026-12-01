@@ -8,7 +8,6 @@ from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_chat
 from agent_testing.deep_chat import deep_harness
 from agent_testing.deep_chat import web_search_tool
-from deepagents.middleware.skills import SkillsMiddleware
 from deepagents.profiles.harness.harness_profiles import _HARNESS_PROFILES
 from deepagents.profiles.harness.harness_profiles import HarnessProfile
 from deepagents.profiles.harness.harness_profiles import register_harness_profile
@@ -16,9 +15,11 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import tool
 
-from agent.core.deep.build import STATIC_PROMPT_SENTINEL
+from agent.common.prompt_caching import cached_system_message
 from agent.core.deep.build import HarnessProfileChangesTheAgent
 from agent.core.deep.build import profile_key
+from agent.core.deep.middleware.prompt import bundled_static_block
+from agent.core.deep.middleware.prompt import render_static_block
 
 
 @tool(description="Look up a project.")
@@ -73,7 +74,8 @@ async def test_the_system_prompt_is_ours_byte_for_byte_on_every_turn(model_name)
 
     systems = [request[0] for request in model.requests]
     assert all(isinstance(system, SystemMessage) for system in systems)
-    assert systems[0].content == systems[1].content == [{"type": "text", "text": STATIC_PROMPT_SENTINEL}]
+    ours = render_static_block(bundled_static_block().text)
+    assert systems[0].content == systems[1].content == cached_system_message(ours).content
 
 
 def test_a_harness_profile_that_changes_the_agent_refuses_the_build():
@@ -98,28 +100,6 @@ def _recorded_stack(monkeypatch) -> list[str]:
     return seen
 
 
-class _OfficeSkills(SkillsMiddleware):
-    @property
-    def name(self) -> str:
-        return "SkillsMiddleware"
-
-
-def test_the_skills_middleware_takes_the_skills_slot_inner_to_ours(monkeypatch):
-    seen = _recorded_stack(monkeypatch)
-    from agent.core.deep.middleware import skills as skills_slot
-
-    monkeypatch.setattr(
-        skills_slot, "middleware", lambda build: [_OfficeSkills(backend=build.backend, sources=["/skills/office/"])]
-    )
-
-    deep_chat(ScriptedChatModel())
-
-    assert seen.count("SkillsMiddleware") == 1
-    assert seen.index("SummarizationMiddleware") < seen.index("SkillsMiddleware")
-    assert seen.index("SkillsMiddleware") > seen.index("PatchToolCallsMiddleware")
-    assert seen[-1] == "UnsupportedContentMiddleware"
-
-
 def test_the_stack_has_our_filesystem_and_summarization_in_their_slots_and_no_subagent(monkeypatch):
     seen = _recorded_stack(monkeypatch)
 
@@ -133,3 +113,4 @@ def test_the_stack_has_our_filesystem_and_summarization_in_their_slots_and_no_su
     ]
     assert "SubAgentMiddleware" not in seen
     assert "MemoryMiddleware" not in seen
+    assert "SkillsMiddleware" not in seen

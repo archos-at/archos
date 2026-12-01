@@ -8,8 +8,6 @@ import httpx
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from agent.core.deep.runtime import DeepTurn
-from agent.core.deep.runtime import bound_deep_turn
 from agent.tools.bim import register as query_register
 from agent.tools.documents import draft_store
 from agent.tools.documents.draft_store import DraftBackend
@@ -53,9 +51,9 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
 
 
 @pytest.fixture
-def deep_turn():
-    with bound_deep_turn(DeepTurn(conversation_id=CONVERSATION)) as turn:
-        yield turn
+def deep_turn(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("agent.core.deep.backend.on_deep_turn", lambda: True)
+    monkeypatch.setattr(workspace_register, "on_deep_turn", lambda: True)
 
 
 def _runner(monkeypatch: pytest.MonkeyPatch, seen: list[dict]) -> None:

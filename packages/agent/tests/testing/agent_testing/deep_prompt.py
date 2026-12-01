@@ -4,22 +4,18 @@ from collections.abc import Callable
 from collections.abc import Sequence
 from typing import Any
 
-from langchain.agents import create_agent
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
-from langchain_core.outputs import ChatGeneration
-from langchain_core.outputs import ChatResult
 from langchain_core.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.common.message_utils import content_to_text
 from agent.core.deep.context import ChatTurnContext
-from agent.core.deep.middleware.prompt import StaticPromptMiddleware
-from agent.core.deep.middleware.prompt import prepare_turn
-from agent.core.deep.middleware.prompt import sentinel_system_message
+from agent.core.deep.harness import DeepChatHarness
 from agent.core.models.conversation import ConversationState
+
+from .deep_chat import ScriptedChatModel
+from .deep_chat import deep_chat
 
 TOOL_NAMES = ("knowledge_search", "workspace__search", "read_file")
 
@@ -27,18 +23,6 @@ TOOL_NAMES = ("knowledge_search", "workspace__search", "read_file")
 @tool(description="Search the knowledge base.")
 def knowledge_search(query: str) -> str:
     return f"--- Result 1 ---\nSource: OIB-RL 2\nCitation: K-{query}\n\n" + ("Passage " * 400)
-
-
-class ScriptedModel(GenericFakeChatModel):
-    sent: list[list[BaseMessage]] = []
-    script: list[AIMessage] = []
-
-    def bind_tools(self, tools: Any, **kwargs: Any) -> ScriptedModel:
-        return self
-
-    def _generate(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any):
-        self.sent.append(list(messages))
-        return ChatResult(generations=[ChatGeneration(message=self.script.pop(0))])
 
 
 def answer_round(turn: int) -> list[AIMessage]:
@@ -58,31 +42,35 @@ def turn_context(conversation: str = "conv-1", **turn: Any) -> ChatTurnContext:
 
 class Stack:
     def __init__(self) -> None:
-        self.model = ScriptedModel(messages=iter(()), sent=[], script=[])
-        self.graph = create_agent(
-            self.model,
-            tools=[knowledge_search],
-            system_prompt=sentinel_system_message(),
-            middleware=[StaticPromptMiddleware()],
-            context_schema=ChatTurnContext,
-            checkpointer=InMemorySaver(),
-        )
+        self.model = ScriptedChatModel()
+        self.harness = DeepChatHarness(deep_chat(self.model, [knowledge_search]))
+        self.graph = self.harness.graph
+        self.contexts: list[ChatTurnContext] = []
 
     async def stored(self, thread: str) -> list[BaseMessage]:
-        snapshot = await self.graph.aget_state({"configurable": {"thread_id": thread}})
-        return list((snapshot.values or {}).get("messages", []))
+        return await self.harness.history(thread)
 
     async def turn(
         self, context: ChatTurnContext, question: str, script: Sequence[AIMessage] | None = None
     ) -> list[list[BaseMessage]]:
-        before = len(self.model.sent)
-        self.model.script.extend(script if script is not None else answer_round(len(self.model.sent)))
-        stored = await self.stored(context.thread_id)
-        messages = await prepare_turn(context, stored, HumanMessage(content=question), TOOL_NAMES)
-        await self.graph.ainvoke(
-            {"messages": messages}, config={"configurable": {"thread_id": context.thread_id}}, context=context
-        )
-        return self.model.sent[before:]
+        before = len(self.model.requests)
+        self.model.script.extend(script if script is not None else answer_round(before))
+        state = context.turn.model_copy(update={"messages": [HumanMessage(content=question)]})
+        built = self.harness._context
+
+        async def seeded(*args: Any) -> ChatTurnContext:
+            real = await built(*args)
+            real.extras.update(context.extras)
+            self.contexts.append(real)
+            return real
+
+        self.harness._context = seeded
+        try:
+            async for _ in self.harness.stream(state, context.conversation_id):
+                pass
+        finally:
+            self.harness._context = built
+        return self.model.requests[before:]
 
 
 def wire(message: BaseMessage) -> str:

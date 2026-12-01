@@ -4,7 +4,6 @@ import contextlib
 import dataclasses
 import logging
 from collections.abc import AsyncIterator
-from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from typing import Any
@@ -48,7 +47,6 @@ from agent.core.conversation import ANSWER_LIFTS
 from agent.core.live_answer import LiveAnswer
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
-from agent.core.prompt import stamp_static_prompt_for_turn
 from agent.core.source_capture import _bind_registry
 from agent.core.turn_tools import scope_refusals
 from agent.observability.langfuse_trace_attributes import begin_turn_prompt_link
@@ -61,21 +59,24 @@ from agent.tools.bim.measurement_sources import end_measurement_capture
 from agent.tools.documents.tools import turn_drafts
 from agent.turn.answer_stream import MessagesAnswerRelay
 
+from .backend import DRAFTS_KEY
 from .build import DeepChat
 from .context import ChatTurnContext
 from .import_legacy import import_legacy_thread
+from .memory import SKILLS_KEY
+from .memory import turn_skills
 from .middleware.grounding import begin_full_results
 from .middleware.grounding import end_full_results
 from .middleware.guards import DISABLED_SOURCES
 from .middleware.guards import OUT_OF_SCOPE
 from .middleware.guards import turn_disabled_sources
+from .middleware.prompt import STATIC_KEY
+from .middleware.prompt import prepare_turn
 from .middleware.steering import ASKER_NAME
 from .middleware.turn import TURN_LLM_PROVIDER
 from .middleware.turn import turn_llm_provider
 from .resume import awaiting_input
 from .resume import turn_input
-from .runtime import DeepTurn
-from .runtime import bound_deep_turn
 
 logger = logging.getLogger(__name__)
 
@@ -94,8 +95,6 @@ HANDOFF_KEYS = (
 )
 STREAM_MODES = ["custom", "messages"]
 RECURSION_LIMIT = 9_999
-
-MemoryFiles = Callable[[ChatTurnContext], Mapping[str, str]]
 
 
 def deep_thread_id(thread_id: str) -> str:
@@ -184,10 +183,10 @@ def assembled_state(
 
 
 class DeepChatHarness:
-    def __init__(self, chat: DeepChat, *, memory_files: MemoryFiles | None = None) -> None:
+    def __init__(self, chat: DeepChat) -> None:
         self.chat = chat
         self.graph = chat.graph
-        self.memory_files = memory_files
+        self.tool_names = tuple(sorted(chat.graph.nodes["tools"].bound.tools_by_name))
 
     async def history(self, thread_id: str) -> list[BaseMessage]:
         snapshot = await self.graph.aget_state(thread_config(thread_id))
@@ -201,13 +200,15 @@ class DeepChatHarness:
             TURN_LLM_PROVIDER: await turn_llm_provider(self.chat.provider),
             DISABLED_SOURCES: turn_disabled_sources(state),
             OUT_OF_SCOPE: scope_refusals(list(self.chat.tools)),
+            DRAFTS_KEY: await turn_drafts(),
+            SKILLS_KEY: await self._skills(),
         }
         asker = (state.user_info or {}).get("name")
         if asker:
             extras[ASKER_NAME] = asker
         return ChatTurnContext(conversation_id=conversation_id, thread_id=thread, turn=state, extras=extras)
 
-    async def _turn(self, state: ConversationState, context: ChatTurnContext) -> DeepTurn:
+    async def _skills(self) -> Any:
         from agent.core.register import _resolve_skill_runtime
 
         config = self.chat.research_config
@@ -215,13 +216,7 @@ class DeepChatHarness:
         if skills is not None:
             emit_skills_offered(skills)
             record_trace_metadata(skills_offered=len(skills.skills))
-        return DeepTurn(
-            conversation_id=context.conversation_id or None,
-            drafts=await turn_drafts(),
-            skills=skills,
-            memory_files=dict(self.memory_files(context)) if self.memory_files is not None else {},
-            static_prompt=await stamp_static_prompt_for_turn(state.messages),
-        )
+        return skills
 
     async def stream(
         self, state: ConversationState, thread_id: str | None = None
@@ -229,11 +224,14 @@ class DeepChatHarness:
         conversation_id = project_context.get_conversation_id_from_context() or thread_id or ""
         legacy_thread = thread_id or conversation_id
         thread = deep_thread_id(legacy_thread)
-        context = await self._context(state, conversation_id, thread)
-        turn = await self._turn(state, context)
-        with profiled_span("shallow_research"), bound_deep_turn(turn), _turn_captures(turn, conversation_id):
+        with profiled_span("shallow_research"), _turn_captures(), contextlib.ExitStack() as prefix:
+            context = await self._context(state, conversation_id, thread)
             history = await self._history_or_imported(thread, legacy_thread)
-            async for item in self._answered(state, context, turn, history):
+            question = turn_question(state.messages) or HumanMessage(content="")
+            asked = HumanMessage(content=content_to_text(question.content))
+            opening = await prepare_turn(context, history, asked, self.tool_names)
+            prefix.enter_context(_stable_prefix(context.extras[STATIC_KEY], conversation_id))
+            async for item in self._answered(state, context, history, opening):
                 yield item
 
     async def _history_or_imported(self, thread: str, legacy_thread: str) -> list[BaseMessage]:
@@ -244,13 +242,17 @@ class DeepChatHarness:
         return await self.history(thread)
 
     async def _answered(
-        self, state: ConversationState, context: ChatTurnContext, turn: DeepTurn, history: list[BaseMessage]
+        self,
+        state: ConversationState,
+        context: ChatTurnContext,
+        history: list[BaseMessage],
+        opening: list[BaseMessage],
     ) -> AsyncIterator[EventBody | ConversationState]:
         grounding = await open_grounding_capture(state.licensed_text_allowed, [*history, *state.messages])
         try:
-            async for body in self._run(state, context):
+            async for body in self._run(context, opening):
                 yield body
-            final = await self._final(state, context, turn)
+            final = await self._final(state, context)
         except BudgetExceededError:
             raise
         except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
@@ -261,23 +263,23 @@ class DeepChatHarness:
             end_grounding_capture(grounding)
         yield final
 
-    async def _final(self, state: ConversationState, context: ChatTurnContext, turn: DeepTurn) -> ConversationState:
+    async def _final(self, state: ConversationState, context: ChatTurnContext) -> ConversationState:
         config: RunnableConfig = {"configurable": {"thread_id": context.thread_id}}
         values = (await self.graph.aget_state(config)).values
         provider: LLMProvider = context.extras[TURN_LLM_PROVIDER]
-        final = assembled_state(state, values, provider=provider, skills=turn.skills, lane_hits=get_lane_captures())
+        skills = turn_skills(context)
+        final = assembled_state(state, values, provider=provider, skills=skills, lane_hits=get_lane_captures())
         final.pending_interaction = await awaiting_input(self.graph, config)
         final.confidence_pending = self._hand_over_check(state, values, final)
         return final
 
-    async def _run(self, state: ConversationState, context: ChatTurnContext) -> AsyncIterator[EventBody]:
+    async def _run(self, context: ChatTurnContext, opening: list[BaseMessage]) -> AsyncIterator[EventBody]:
         config: RunnableConfig = {
             "configurable": {"thread_id": context.thread_id},
             "callbacks": [ToolStepCallback()],
             "recursion_limit": RECURSION_LIMIT,
         }
-        question = turn_question(state.messages)
-        start = await turn_input(self.graph, config, content_to_text(question.content) if question else "")
+        start = await turn_input(self.graph, config, opening)
         if start.extras:
             context = dataclasses.replace(context, extras={**context.extras, **start.extras})
         relay = MessagesAnswerRelay.for_turn(_live)
@@ -310,9 +312,17 @@ class DeepChatHarness:
 
 
 @contextlib.contextmanager
-def _turn_captures(turn: DeepTurn, conversation_id: str) -> Iterator[None]:
+def _stable_prefix(static_prompt: str, conversation_id: str) -> Iterator[None]:
+    token = begin_stable_prefix(static_prompt, session=conversation_id or None)
+    try:
+        yield
+    finally:
+        end_stable_prefix(token)
+
+
+@contextlib.contextmanager
+def _turn_captures() -> Iterator[None]:
     prompt_link = begin_turn_prompt_link()
-    stable_prefix = begin_stable_prefix(turn.static_prompt, session=conversation_id or None)
     _registry, registry_token = _bind_registry()
     turn_capture = begin_turn_capture()
     measurement_capture = begin_measurement_capture()
@@ -325,7 +335,6 @@ def _turn_captures(turn: DeepTurn, conversation_id: str) -> Iterator[None]:
         end_lane_capture(lane_capture)
         end_measurement_capture(measurement_capture)
         end_turn_capture(turn_capture)
-        end_stable_prefix(stable_prefix)
         end_turn_prompt_link(prompt_link)
         if registry_token is not None:
             reset_session_registry(registry_token)

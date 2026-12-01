@@ -19,11 +19,11 @@ from agent.common.licensed_text import LicenceTerms
 from agent.common.licensed_text import current_capture
 from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import deep_ask_user_tool
+from agent.core.deep.backend import turn_context
 from agent.core.deep.middleware import grounding as grounding_mod
 from agent.core.deep.resume import Reply
 from agent.core.deep.resume import bind_reply
 from agent.core.deep.resume import reset_reply
-from agent.core.deep.runtime import current_deep_turn
 
 PASSAGE = "Tabelle 7 – Mindesthöhen: | Zeile 07 | Absturzhöhe bis 23,7 m | Mindesthöhe 111 cm | Öffnung 12 cm |"
 TERMS = LicenceTerms(licence_class="licensed", quote_max_chars=120, ai_processing=True)
@@ -70,7 +70,7 @@ def norm_search(query: str) -> str:
 def _bound() -> dict:
     capture = current_capture()
     return {
-        "deep_turn": current_deep_turn() is not None,
+        "deep_turn": turn_context() is not None,
         "registry": get_session_registry() is not None,
         "stable_prefix": prompt_caching._STABLE_PREFIX.get() is not None,
         "full_results": grounding_mod._full_results.get() is not None,

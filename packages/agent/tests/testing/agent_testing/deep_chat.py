@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import itertools
+from collections.abc import Awaitable
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
@@ -11,10 +13,12 @@ from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.outputs import ChatGeneration
 from langchain_core.outputs import ChatResult
+from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import BaseTool
 from langchain_core.tools import tool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.runtime import Runtime
 from langgraph.store.memory import InMemoryStore
 from pydantic import Field
 
@@ -24,6 +28,7 @@ from agent.core.agent import ChatAgent
 from agent.core.conversation import ConversationGraph
 from agent.core.deep.build import DeepChat
 from agent.core.deep.build import compose_deep_chat
+from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.harness import DeepChatHarness
 from agent.core.models import ConversationState
 from agent.turn.admission import TurnOutcome
@@ -134,3 +139,21 @@ def legacy_harness(model: ScriptedChatModel, deep_research: FakeDeepResearch, *,
         checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
     )
     return Harness("legacy", graph, model)
+
+
+def turn_context(conversation_id: str | None = "conv-parity", **extras: Any) -> ChatTurnContext:
+    conversation = conversation_id or ""
+    return ChatTurnContext(
+        conversation_id=conversation,
+        thread_id=f"{conversation}:deep",
+        turn=ConversationState(messages=[]),
+        extras=dict(extras),
+    )
+
+
+async def in_turn(context: ChatTurnContext, call: Callable[[], Awaitable[Any]]) -> Any:
+    async def run(_: Any) -> Any:
+        return await call()
+
+    config = {"configurable": {"__pregel_runtime": Runtime(context=context)}}
+    return await RunnableLambda(run).ainvoke(None, config=config)

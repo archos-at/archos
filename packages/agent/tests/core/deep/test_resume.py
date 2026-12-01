@@ -74,7 +74,7 @@ def _graph(filed: list[str]) -> Any:
 async def _run_turn(graph: Any, text: str, reply: Reply | None = None) -> dict[str, Any]:
     token = bind_reply(reply)
     try:
-        start = await turn_input(graph, CONFIG, text)
+        start = await turn_input(graph, CONFIG, [HumanMessage(content=text)])
     finally:
         reset_reply(token)
     return await graph.ainvoke(start.graph_input, CONFIG, context=_Context(extras=start.extras))
@@ -146,6 +146,6 @@ async def test_with_nothing_open_the_message_is_a_new_question() -> None:
 async def _resolve(graph: Any, text: str, reply: Reply | None) -> Any:
     token = bind_reply(reply)
     try:
-        return await turn_input(graph, CONFIG, text)
+        return await turn_input(graph, CONFIG, [HumanMessage(content=text)])
     finally:
         reset_reply(token)

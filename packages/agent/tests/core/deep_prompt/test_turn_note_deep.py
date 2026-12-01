@@ -5,6 +5,7 @@ from agent_testing.deep_prompt import turn_context
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import SystemMessage
+from pydantic import BaseModel
 
 from agent.common.message_utils import content_to_text
 from agent.core.deep.middleware.prompt import TURN_NOTE_TAG
@@ -77,4 +78,6 @@ async def test_the_trace_names_the_question_language(stack):
 async def test_nothing_of_the_turn_context_lands_outside_messages(stack):
     await stack.turn(turn_context(project_context="name: Geheim"), "Frage", [AIMessage(content="Antwort")])
     snapshot = await stack.graph.aget_state({"configurable": {"thread_id": "conv-1:deep"}})
-    assert set(snapshot.values) == {"messages"}
+    beside = {key: value for key, value in snapshot.values.items() if key not in ("messages", "answer_result")}
+    assert "Geheim" not in repr(beside)
+    assert not any(isinstance(value, BaseModel) for value in beside.values())

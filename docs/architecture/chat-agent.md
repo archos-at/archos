@@ -138,13 +138,12 @@ they differ, this section holds.
   questions and answer text from the legacy checkpoint, no tool calls or results).
 - **Per-turn inputs travel in the run context, never in graph state.** `ChatTurnContext`
   (`core/deep/context.py`) carries the turn's `ConversationState` and `extras` (the turn's
-  `LLMProvider`, the disabled sources, the out-of-scope refusals, the asker's name). What a
-  backend route or a tool reads, without a runtime, is the `DeepTurn` the harness binds in a
-  ContextVar (`core/deep/runtime.py`): the conversation's drafts, the turn's skills, the
-  memory files and the stamped static prompt. Graph state holds messages and plain values
-  only (`test_deep_checkpoint_roundtrip.py`).
-- **One backend instance, routed per turn** (`core/deep/backend.ChatBackend`): `/drafts/`,
-  `/skills/` and `/memory/` (read-only) resolve through the bound `DeepTurn`;
+  `LLMProvider`, the disabled sources, the out-of-scope refusals, the asker's name, the
+  conversation's drafts, the turn's skills and the stamped static prompt). A backend route
+  reads it through `langgraph.runtime.get_runtime()`; there is no second per-turn binding.
+  Graph state holds messages and plain values only (`test_deep_checkpoint_roundtrip.py`).
+- **One backend instance, routed per turn** (`core/deep/backend.chat_backend`): `/drafts/`,
+  `/skills/` and `/memory/` (read-only) resolve through the run context;
   `/large_tool_results/` and `/conversation_history/` live in the conversation's scratch
   namespace of the draft store (`tools/documents/scratch.py`), erased with its tool data
   (`delete_conversation_tool_data`). A deep turn keeps every `workspace__call` and
@@ -159,7 +158,7 @@ they differ, this section holds.
   registry for the turn, the turn, measurement and lane captures, the full-results capture
   of grounding, the licensed grounding capture (recalled from the checkpoint's messages, not
   only the question, so an earlier turn's licensed references expand again), the stable
-  prompt prefix with the conversation as cache session, and the `DeepTurn`. The cost
+  prompt prefix with the conversation as cache session. The cost
   tracker and the steer inbox are bound by the caller (`answer_turn`, agent-host). A resumed
   turn binds the same set (`test_deep_harness_resume.py`). The full results live in a turn
   ContextVar only, so a turn resumed in another process settles from the (possibly evicted)
@@ -178,7 +177,7 @@ they differ, this section holds.
 
 | When you | You must | What fails you |
 |---|---|---|
-| Add a per-turn value the deep graph reads | Put it in `ChatTurnContext.extras` (middleware) or `DeepTurn` (backend routes, tools), bound by `core/deep/harness.py`, never in graph state | A checkpoint grows a pydantic type and restores it as a dict, or one conversation's value reaches another (`test_deep_checkpoint_roundtrip.py`, `test_turn_routes.py`) |
+| Add a per-turn value the deep graph reads | Put it in `ChatTurnContext.extras`, built by `core/deep/harness.py`, never in graph state | A checkpoint grows a pydantic type and restores it as a dict, or one conversation's value reaches another (`test_deep_checkpoint_roundtrip.py`, `test_turn_routes.py`) |
 | Add middleware to the deep graph | Add it in its slice's `core/deep/middleware/<name>.py` and keep `core/deep/stack.py`'s order; a deepagents default is replaced by taking its `.name` | A middleware lands after the skills slot or twice (`test_deep_build_once.py`) |
 | Rename a config key, a graph node, or `PROFILE_AGENT_NAME` | Leave the wire names in [the names that stay](#the-names-that-stay) as they are | Nothing local. Stored turns re-render wrong, or a checkpoint stops resuming. A comment at each site names the reader |
 | Add a field the reader sees | Put it on the chat agent's state and lift it through `conversation.ANSWER_LIFTS` / `turn.response` | Silence. `research_truncated` was set, declared by the frontend, and reached nobody for months |

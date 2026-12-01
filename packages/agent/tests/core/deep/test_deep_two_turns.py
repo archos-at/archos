@@ -6,6 +6,8 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 
+from agent.core.deep.middleware.prompt import TURN_NOTE_TAG
+
 FIRST = "Wie lang darf der Fluchtweg in GK 4 sein?"
 SECOND = "Und in GK 5?"
 
@@ -32,10 +34,12 @@ async def test_turn_one_stays_in_turn_two_unchanged_and_the_prefix_is_byte_ident
     turn_one = model.requests[1] + [AIMessage(content="Höchstens 40 m.")]
     opening_of_turn_two = model.requests[2]
     assert [_shape(m) for m in opening_of_turn_two[: len(turn_one)]] == [_shape(m) for m in turn_one]
-    assert isinstance(opening_of_turn_two[len(turn_one)], HumanMessage)
-    assert opening_of_turn_two[len(turn_one)].content == SECOND
+    note, question = opening_of_turn_two[len(turn_one) :][-2:]
+    assert note.additional_kwargs.get(TURN_NOTE_TAG)
+    assert (type(question), question.content) == (HumanMessage, SECOND)
     assert any(isinstance(m, ToolMessage) and m.tool_call_id == "c1" for m in opening_of_turn_two)
 
     assert len({str(request[0].content) for request in model.requests}) == 1
     assert all(payload == model.tool_payloads[0] for payload in model.tool_payloads)
-    assert [m.content for m in second.state.messages if isinstance(m, HumanMessage)] == [FIRST, SECOND]
+    asked = [m.content for m in second.state.messages if isinstance(m, HumanMessage) and not m.additional_kwargs]
+    assert asked == [FIRST, SECOND]

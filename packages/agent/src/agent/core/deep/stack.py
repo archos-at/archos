@@ -37,10 +37,3 @@ def our_middleware(build: BuildContext) -> list[Any]:
         *grounding.middleware(build),
         *settle.middleware(build),
     ]
-
-
-def slot_middleware(build: BuildContext) -> list[Any]:
-    from .middleware import memory
-    from .middleware import skills
-
-    return [*skills.middleware(build), *memory.middleware(build)]

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from collections.abc import Sequence
 from contextvars import ContextVar
 from contextvars import Token
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import BaseMessage
 from langgraph.types import Command
 from langgraph.types import Interrupt
 
@@ -49,16 +50,18 @@ async def open_interrupts(graph: Any, config: Mapping[str, Any]) -> tuple[Interr
     return tuple(snapshot.interrupts or ())
 
 
-async def turn_input(graph: Any, config: Mapping[str, Any], text: str) -> TurnStart:
+async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[BaseMessage]) -> TurnStart:
     pending = await open_interrupts(graph, config)
     reply = _REPLY.get()
     answered = next((interrupt for interrupt in pending if reply and interrupt.id == reply.interaction_id), None)
     if answered is not None and reply is not None:
         return TurnStart(Command(resume={answered.id: resume_value(answered, reply.text)}))
-    message = HumanMessage(content=text)
     if not pending:
-        return TurnStart({"messages": [message]})
-    follow_up = HumanMessage(content=text, id=f"after-unanswered:{pending[0].id}")
+        return TurnStart({"messages": list(messages)})
+    follow_up = [
+        message.model_copy(update={"id": f"after-unanswered:{pending[0].id}:{index}"})
+        for index, message in enumerate(messages)
+    ]
     return TurnStart(Command(resume={interrupt.id: NOT_ANSWERED for interrupt in pending}), {FOLLOW_UP: follow_up})
 
 
