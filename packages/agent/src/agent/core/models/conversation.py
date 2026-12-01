@@ -30,6 +30,15 @@ class ConversationState(BaseModel):
     licensed_text_allowed: bool = False
     confined: bool = False
     project_context: str | None = None
+    project_memory: str | None = None
+    office_memory: str | None = None
+    recalled_memory: str | None = None
+    proposal_decisions: str | None = None
+    review_decisions: str | None = None
+    folder_descriptions: str | None = None
+    office_folder_descriptions: str | None = None
+    office_standards: str | None = None
+    context_unavailable: list[str] | None = None
     platform_lessons: str | None = None
     org_instructions: str | None = None
     reference_projects: str | None = None

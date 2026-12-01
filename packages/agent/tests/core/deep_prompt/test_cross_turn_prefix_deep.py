@@ -12,8 +12,8 @@ from agent.common.prompt_caching import cached_context_message
 from agent.common.prompt_caching import check_breakpoint_budget
 from agent.common.prompt_caching import count_block_breakpoints
 from agent.common.prompt_caching import prompt_cache_extra_body
-from agent.core.deep.memory import HEAD_TAG
-from agent.core.deep.memory import PERSONAL_MEMORY_KEY
+from agent.core.deep.head import HEAD_TAG
+from agent.core.deep.head import PERSONAL_MEMORY_KEY
 from agent.core.deep.middleware.prompt import OFFICE_TAG
 from agent.core.deep.middleware.prompt import bundled_static_block
 from agent.core.deep.middleware.prompt import render_static_block

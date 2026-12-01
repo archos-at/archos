@@ -17,6 +17,7 @@ from langchain_core.messages import SystemMessage
 
 from agent.common import load_prompt
 from agent.common import render_prompt_template
+from agent.common.law_gate import law_base_update
 from agent.common.prompt_caching import cached_system_message
 from agent.common.prompt_store import ResolvedPrompt
 from agent.common.prompt_store import git_blob_version
@@ -25,8 +26,7 @@ from agent.common.question_language import answer_language_line
 from agent.common.question_language import question_language
 from agent.common.question_language import trace_metadata as question_language_metadata
 from agent.core.deep.context import ChatTurnContext
-from agent.core.deep.memory import head_messages
-from agent.core.deep.memory import split_project_context
+from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
 from agent.core.prompt import AGENT_DIR
 from agent.core.prompt import PROMPTS_DIR
@@ -78,7 +78,8 @@ NOTE_VALUES = frozenset(
         "answer_excerpt_block",
         "workspace_block",
         "in_flight_documents",
-        "project_memory",
+        "recalled_memory",
+        "law_base_update",
     }
 )
 
@@ -204,34 +205,19 @@ def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
     return f"{head}\nA bare reference in the message („dieses Dokument“, „das PDF“, „it“) means this file."
 
 
-_MEMORY_DOCTRINE = (
-    (
-        "PROJECT_MEMORY v1",
-        "`PROJECT_MEMORY v1` is what you concluded earlier, ranked for this question: no law and "
-        "no confirmed fact; the conversation outranks it, and a correction is recorded with `remember`.",
-    ),
-    (
-        "PROPOSAL_DECISIONS v1",
-        "`PROPOSAL_DECISIONS v1`: `accepted` is settled, `declined` is raised again only with new evidence.",
-    ),
-    (
-        "REVIEW_DECISIONS v1",
-        "`REVIEW_DECISIONS v1`: revise the filed draft to what the person wrote and file it again.",
-    ),
-    (
-        "documents_missing:",
-        "`documents_missing:` means no file is assigned to the role, not that none exists: look "
-        "with `glob` before calling it missing.",
-    ),
-)
-
-
-def _project_memory(turn: Any) -> str | None:
-    _, memory = split_project_context(turn.project_context)
-    if not memory:
+def recalled_notes(turn: Any) -> str | None:
+    if not turn.recalled_memory:
         return None
-    doctrine = [line for header, line in _MEMORY_DOCTRINE if header in memory]
-    return "\n".join(["## Project memory", f"<project_memory>\n{memory}\n</project_memory>", *doctrine])
+    return "\n".join(
+        [
+            "## Notes recalled for this question",
+            "<recalled_notes>",
+            turn.recalled_memory.strip(),
+            "</recalled_notes>",
+            "More of the memory, ranked for this question, beyond the notes in /context/project/memory.md and "
+            "/context/office/memory.md: what was concluded earlier, no law and no confirmed fact.",
+        ]
+    )
 
 
 def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str:
@@ -250,7 +236,8 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
         answer_excerpt_block(turn),
         in_flight_paragraph(turn.in_flight_documents),
         workspace,
-        _project_memory(turn),
+        law_base_update(),
+        recalled_notes(turn),
     )
     body = "\n\n".join(section for section in sections if section)
     return f"{NOTE_OPEN}\n{body}\n{NOTE_CLOSE}"

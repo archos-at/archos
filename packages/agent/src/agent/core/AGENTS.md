@@ -13,8 +13,8 @@ How a turn runs, and each rule in full: [`chat-agent.md`](../../../../../docs/ar
 - Scope a scan of `state.messages` for this turn with `answer_pipeline.this_turn`.
 - Answer a withheld tool call with a `ToolMessage`; never delete it from `tool_calls`.
 - Set a `ContextVar` a tool reads in `awrap_tool_call`, around the handler. `test_deep_turn_context.py`.
-- A per-turn value the model reads goes in the turn note (`deep/middleware/prompt.NOTE_VALUES`) or a `/memory/` file
-  (`deep/memory.py`); the office's instructions are the second system block (`SYSTEM_VALUES`). `test_context_layout_deep.py`.
+- A value the model reads goes in the turn note (`prompt.NOTE_VALUES`), a `/context/` part under its owner (`head.HEAD_PARTS`,
+  ADR-0203) or, office instructions only, the system message (`SYSTEM_VALUES`). `test_context_layout_deep.py`, `test_context_head_deep.py`.
 - A line in `chat_static_deep.md` passes the value test and the 5,000-token budget. `test_static_prompt_deep.py`.
 - Turn N+1's request starts with turn N's, byte for byte: the head, the note and the question are
   stored messages, and a changed head value travels as a `<context_update>`. `test_cross_turn_prefix_deep.py`.

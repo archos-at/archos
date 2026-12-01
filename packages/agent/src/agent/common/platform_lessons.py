@@ -29,14 +29,18 @@ class LessonsResolution:
     digest: str | None
     arm: LessonsArm
     lesson_ids: tuple[str, ...] = ()
+    failed: bool = False
 
 
 class _CacheEntry:
-    __slots__ = ("digest", "expires_at", "lesson_ids")
+    __slots__ = ("digest", "expires_at", "failed", "lesson_ids")
 
-    def __init__(self, digest: str | None, ttl: float, lesson_ids: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self, digest: str | None, ttl: float, lesson_ids: tuple[str, ...] = (), *, failed: bool = False
+    ) -> None:
         self.digest = digest
         self.lesson_ids = lesson_ids
+        self.failed = failed
         self.expires_at = time.monotonic() + ttl
 
 
@@ -118,18 +122,19 @@ def resolve_platform_lessons(conversation_id: str | None = None) -> LessonsResol
     now = time.monotonic()
     with _cache_lock:
         if _cache is not None and _cache.expires_at > now:
-            return LessonsResolution(digest=_cache.digest, arm=arm, lesson_ids=_cache.lesson_ids)
+            return LessonsResolution(digest=_cache.digest, arm=arm, lesson_ids=_cache.lesson_ids, failed=_cache.failed)
 
+    failed = False
     try:
         digest, lesson_ids = _fetch_digest()
         ttl = _POSITIVE_TTL_SECONDS if digest else _NEGATIVE_TTL_SECONDS
     except Exception as exc:  # noqa: BLE001 - fail open by design
         logger.warning("Platform-lessons resolution failed: %s", type(exc).__name__)
-        digest, lesson_ids, ttl = None, (), _NEGATIVE_TTL_SECONDS
+        digest, lesson_ids, ttl, failed = None, (), _NEGATIVE_TTL_SECONDS, True
 
     with _cache_lock:
-        _cache = _CacheEntry(digest, ttl, lesson_ids)
-    return LessonsResolution(digest=digest, arm=arm, lesson_ids=lesson_ids)
+        _cache = _CacheEntry(digest, ttl, lesson_ids, failed=failed)
+    return LessonsResolution(digest=digest, arm=arm, lesson_ids=lesson_ids, failed=failed)
 
 
 def get_platform_lessons_digest(conversation_id: str | None = None) -> str | None:

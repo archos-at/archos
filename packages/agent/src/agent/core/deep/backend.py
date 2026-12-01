@@ -25,9 +25,9 @@ from agent.tools.documents.scratch import scratch_backend
 
 from .context import ChatTurnContext
 from .context import current_turn_context
-from .memory import MEMORY_ROOT
-from .memory import memory_files
-from .memory import turn_skills
+from .head import CONTEXT_ROOT
+from .head import context_files
+from .head import turn_skills
 
 DRAFTS_KEY = "drafts"
 
@@ -71,20 +71,25 @@ class TurnRouted(BackendProtocol):
         return getattr(self._resolve(current_turn_context()), name)
 
 
-class MemoryFiles(_Refused):
+class ContextFiles(_Refused):
     def __init__(self, files: dict[str, str]) -> None:
-        super().__init__(f"{MEMORY_ROOT} {READ_ONLY}")
-        self._files = {"/" + path.removeprefix(MEMORY_ROOT).lstrip("/"): text for path, text in files.items() if text}
+        super().__init__(f"{CONTEXT_ROOT} {READ_ONLY}")
+        self._files = {"/" + path.removeprefix(CONTEXT_ROOT).lstrip("/"): text for path, text in files.items() if text}
 
     def ls(self, path: str) -> LsResult:
+        under = "/" + path.strip("/") + "/" if path.strip("/") else "/"
         return LsResult(
-            entries=[{"path": name, "is_dir": False, "size": len(text)} for name, text in self._files.items()]
+            entries=[
+                {"path": name, "is_dir": False, "size": len(text)}
+                for name, text in self._files.items()
+                if name.startswith(under)
+            ]
         )
 
     def read(self, file_path: str, offset: int = 0, limit: int = 2000) -> ReadResult:
         text = self._files.get(file_path)
         if text is None:
-            return ReadResult(error=f"File '{MEMORY_ROOT.rstrip('/')}{file_path}' not found")
+            return ReadResult(error=f"File '{CONTEXT_ROOT.rstrip('/')}{file_path}' not found")
         return slice_read_response(create_file_data(text), offset, limit)
 
 
@@ -98,8 +103,8 @@ def _skills(context: ChatTurnContext | None) -> BackendProtocol:
     return _Refused(NO_SKILLS) if skills is None else skills.backend
 
 
-def _memory(context: ChatTurnContext | None) -> BackendProtocol:
-    return MemoryFiles(memory_files(context) if context is not None else {})
+def _context(context: ChatTurnContext | None) -> BackendProtocol:
+    return ContextFiles(context_files(context) if context is not None else {})
 
 
 def _scratch(store: BaseStore, root: str) -> Callable[[ChatTurnContext | None], BackendProtocol]:
@@ -115,7 +120,7 @@ def chat_backend(store: BaseStore, estate: BackendProtocol | None = None) -> Com
     routes: dict[str, BackendProtocol] = {
         DRAFT_ROOT: TurnRouted(_drafts),
         SKILLS_ROOT: TurnRouted(_skills),
-        MEMORY_ROOT: TurnRouted(_memory),
+        CONTEXT_ROOT: TurnRouted(_context),
         **{root: TurnRouted(_scratch(store, root)) for root in SCRATCH_ROOTS},
     }
     return CompositeBackend(default=estate or _NoEstate(), routes=routes, artifacts_root="/")

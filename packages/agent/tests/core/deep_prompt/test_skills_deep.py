@@ -4,8 +4,8 @@ from agent_testing.deep_prompt import turn_context
 from langchain_core.messages import HumanMessage
 
 from agent.common.message_utils import content_to_text
-from agent.core.deep.memory import HEAD_TAG
-from agent.core.deep.memory import SKILLS_KEY
+from agent.core.deep.head import HEAD_TAG
+from agent.core.deep.head import SKILLS_KEY
 from agent.core.deep.middleware.prompt import bundled_static_block
 from agent.core.deep.middleware.prompt import render_static_block
 from agent.skills.models import Skill
