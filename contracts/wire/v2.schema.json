@@ -2966,7 +2966,6 @@
               "skill": "#/$defs/SkillStep",
               "sources": "#/$defs/SourcesStep",
               "status": "#/$defs/StatusStep",
-              "todos": "#/$defs/TodoStep",
               "tool": "#/$defs/ToolStep"
             },
             "propertyName": "kind"
@@ -2995,9 +2994,6 @@
             },
             {
               "$ref": "#/$defs/ActionStep"
-            },
-            {
-              "$ref": "#/$defs/TodoStep"
             }
           ],
           "title": "Step"
@@ -3075,7 +3071,6 @@
               "skill": "#/$defs/SkillStep",
               "sources": "#/$defs/SourcesStep",
               "status": "#/$defs/StatusStep",
-              "todos": "#/$defs/TodoStep",
               "tool": "#/$defs/ToolStep"
             },
             "propertyName": "kind"
@@ -3104,9 +3099,6 @@
             },
             {
               "$ref": "#/$defs/ActionStep"
-            },
-            {
-              "$ref": "#/$defs/TodoStep"
             }
           ],
           "title": "Step"
@@ -3576,74 +3568,6 @@
       "title": "TextMessageStart",
       "type": "object"
     },
-    "TodoItem": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "maxLength": 300,
-          "minLength": 1,
-          "title": "Content",
-          "type": "string"
-        },
-        "status": {
-          "default": "pending",
-          "enum": [
-            "pending",
-            "in_progress",
-            "completed"
-          ],
-          "title": "Status",
-          "type": "string"
-        }
-      },
-      "required": [
-        "content"
-      ],
-      "title": "TodoItem",
-      "type": "object"
-    },
-    "TodoStep": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "maxLength": 200,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "kind": {
-          "const": "todos",
-          "default": "todos",
-          "title": "Kind",
-          "type": "string"
-        },
-        "scope": {
-          "default": "chat",
-          "enum": [
-            "chat",
-            "deep"
-          ],
-          "title": "Scope",
-          "type": "string"
-        },
-        "todos": {
-          "description": "The agent's plan as it stands: each write replaces the whole list.",
-          "items": {
-            "$ref": "#/$defs/TodoItem"
-          },
-          "maxItems": 30,
-          "title": "Todos",
-          "type": "array"
-        }
-      },
-      "required": [
-        "id",
-        "todos",
-        "kind"
-      ],
-      "title": "TodoStep",
-      "type": "object"
-    },
     "ToolStep": {
       "additionalProperties": false,
       "properties": {
@@ -3670,7 +3594,8 @@
                 "chat",
                 "law",
                 "estate",
-                "results"
+                "results",
+                "history"
               ],
               "type": "string"
             },
@@ -3679,7 +3604,7 @@
             }
           ],
           "default": null,
-          "description": "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call over every mount the person may see, or `results` for a tool result the agent set aside to read in parts. Absent on every other tool, and on a file tool of a turn stored before the field existed, which only ever reached the drafts.",
+          "description": "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call over every mount the person may see, `results` for a tool result the agent set aside to read in parts, or `history` for the earlier conversation the agent summarized away. Absent on every other tool, and on a file tool of a turn stored before the field existed, which only ever reached the drafts.",
           "title": "Mount",
           "x-unknown-as-null": true
         },

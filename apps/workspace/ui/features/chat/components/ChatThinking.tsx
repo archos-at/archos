@@ -36,7 +36,6 @@ import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/us
 import { useThrottledText } from '../hooks/use-throttled-text'
 import { ReasoningFlow } from './reasoning/ReasoningFlow'
 import { SubagentGroups } from './reasoning/SubagentGroups'
-import { PlanSteps, currentPlan } from './reasoning/PlanSteps'
 import { FileWorkList } from './reasoning/FileWorkList'
 import { derivationOverview, documentLocation } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
@@ -207,7 +206,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const works = useMemo(() => fileWork(steps, isThinking), [steps, isThinking])
   const filesMade = works.filter((work) => work.file && work.outcome === 'made').length
   const filesOnly = works.length > 0 && overview.steps === 0 && sourceCards.length === 0
-  const planned = currentPlan(steps).length > 0
 
   const hasSignal =
     steps.length > 0 ||
@@ -301,7 +299,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     isSettledAnswer(status) &&
     !researched &&
     works.length === 0 &&
-    !planned &&
     !escalationReason?.trim() &&
     !showTechnicalSteps
   ) {
@@ -326,7 +323,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       </SettleFrame>
     )
   }
-  if (status === 'done' && !worst && overview.single && works.length === 0 && !planned && !showTechnicalSteps) {
+  if (status === 'done' && !worst && overview.single && works.length === 0 && !showTechnicalSteps) {
     const call = overview.single
     const parts = workParts(t, call.action)
     const card = sourceCards[0]
@@ -550,8 +547,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   )}
 
                   <FileWorkList works={works} className="border-base border-t px-4 pb-3 pt-3" />
-
-                  <PlanSteps steps={steps} live={isThinking} className="border-base border-t px-4 pb-3 pt-3" />
 
                   {/* The subagents the turn ran (AG-UI 1.0 SUBAGENT_*), nested; nothing without one. */}
                   <SubagentGroups steps={steps} className="border-base border-t px-4 pb-3 pt-3" />

@@ -13,18 +13,13 @@ from langchain_core.callbacks import AsyncCallbackHandler
 
 from agent.common import turn_status
 from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
-from agent.common.tool_calls import TODOS_TOOL
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_status import clip
 from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import current_subagent
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionVerb
-from agent.common.wire_v2 import MAX_TODO_CHARS
-from agent.common.wire_v2 import MAX_TODOS
 from agent.common.wire_v2 import ActionStep
-from agent.common.wire_v2 import TodoItem
-from agent.common.wire_v2 import TodoStep
 from agent.common.wire_v2 import ToolStep
 
 logger = logging.getLogger(__name__)
@@ -135,8 +130,6 @@ class ToolStepCallback(AsyncCallbackHandler):
         turn_status.emit_step(
             ToolStep(id=f"tool:{run_id}", tool=tool, mount=mount), started=True, subagent_run_id=subagent
         )
-        if tool == TODOS_TOOL:
-            emit_todos(kwargs.get("inputs"), subagent)
 
     async def on_tool_end(self, output: Any, *, run_id: UUID, **kwargs: Any) -> None:
         self._finish(run_id, "ok")
@@ -151,29 +144,6 @@ class ToolStepCallback(AsyncCallbackHandler):
             turn_status.emit_step(
                 ToolStep(id=f"tool:{run_id}", tool=tool, status=status, mount=mount), subagent_run_id=subagent
             )
-
-
-TODO_STATUSES = frozenset({"pending", "in_progress", "completed"})
-
-
-def todo_items(inputs: Any) -> list[TodoItem]:
-    raw = inputs.get("todos") if isinstance(inputs, dict) else None
-    items: list[TodoItem] = []
-    for entry in raw if isinstance(raw, list) else ():
-        content = clip(str(entry.get("content") or ""), MAX_TODO_CHARS) if isinstance(entry, dict) else ""
-        if not content:
-            continue
-        status = entry.get("status")
-        items.append(TodoItem(content=content, status=status if status in TODO_STATUSES else "pending"))
-    return items[:MAX_TODOS]
-
-
-def emit_todos(inputs: Any, subagent: str | None) -> None:
-    items = todo_items(inputs)
-    if not items:
-        return
-    step_id = f"todos:{subagent}" if subagent else "todos"
-    turn_status.emit_step(TodoStep(id=step_id, todos=items), subagent_run_id=subagent)
 
 
 def _tool_subagent(tool_call_id: Any) -> str | None:

@@ -605,11 +605,12 @@ def _every_live_payload(steps) -> list:
         retrieval_status.emit_retrieval([{"name": f"canvas__{tool}", "args": args}], round_index=12 + index)
     retrieval_status.emit_retrieval([{"name": "workspace__call", "args": {"name": "tasks-list"}}], round_index=18)
     retrieval_status.emit_retrieval([{"name": "look", "args": {"page": 1}}], round_index=19)
-    retrieval_status.emit_retrieval([{"name": "write_todos", "args": {"todos": []}}], round_index=20)
-    deep = {"subagent_type": "deep-research", "description": "OIB 2 in Wien"}
-    retrieval_status.emit_retrieval([{"name": "task", "args": deep}], round_index=21)
+    deep = {"brief": "OIB 2 in Wien", "plan": ["Wiener Abweichungen"]}
+    retrieval_status.emit_retrieval([{"name": "deep_research", "args": deep}], round_index=20)
     offloaded = {"file_path": "/large_tool_results/call_1", "offset": 0}
-    retrieval_status.emit_retrieval([{"name": "read_file", "args": offloaded}], round_index=22)
+    retrieval_status.emit_retrieval([{"name": "read_file", "args": offloaded}], round_index=21)
+    earlier = {"file_path": "/conversation_history/thread.md", "offset": 0}
+    retrieval_status.emit_retrieval([{"name": "read_file", "args": earlier}], round_index=22)
     retrieval_status.emit_retrieval_requery(query_count=2)
     retrieval_status.emit_citation_check(source_count=3)
     retrieval_status.emit_answer_repair(quotes=1)

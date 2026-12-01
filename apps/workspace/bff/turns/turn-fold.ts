@@ -176,8 +176,6 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...(step.elapsed_ms === null ? {} : { elapsedMs: step.elapsed_ms }),
         },
       }
-    case 'todos':
-      return { todos: step.todos.map(({ content, status }) => ({ content, status })) }
     default:
       return {}
   }

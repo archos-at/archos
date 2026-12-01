@@ -109,34 +109,18 @@ class ToolStep(_StepBase):
     kind: Literal["tool"] = "tool"
     tool: str = Field(min_length=1)
     status: Literal["running", "ok", "error"] = "running"
-    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate", "results"] | None = Field(
-        default=None,
-        description=(
-            "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call "
-            "over every mount the person may see, or `results` for a tool result the agent set aside to read "
-            "in parts. Absent on every other tool, and on a file tool of a turn stored before the field "
-            "existed, which only ever reached the drafts."
-        ),
-        json_schema_extra=_UNKNOWN_AS_NULL,
-    )
-
-
-TodoStatus = Literal["pending", "in_progress", "completed"]
-
-MAX_TODOS = 30
-
-MAX_TODO_CHARS = 300
-
-
-class TodoItem(_Model):
-    content: str = Field(min_length=1, max_length=MAX_TODO_CHARS)
-    status: TodoStatus = "pending"
-
-
-class TodoStep(_StepBase):
-    kind: Literal["todos"] = "todos"
-    todos: list[TodoItem] = Field(
-        max_length=MAX_TODOS, description="The agent's plan as it stands: each write replaces the whole list."
+    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate", "results", "history"] | None = (
+        Field(
+            default=None,
+            description=(
+                "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call "
+                "over every mount the person may see, `results` for a tool result the agent set aside to read "
+                "in parts, or `history` for the earlier conversation the agent summarized away. Absent on every "
+                "other tool, and on a file tool of a turn stored before the field existed, which only ever "
+                "reached the drafts."
+            ),
+            json_schema_extra=_UNKNOWN_AS_NULL,
+        )
     )
 
 
@@ -215,15 +199,7 @@ class ActionStep(_StepBase):
 
 
 Step = Annotated[
-    StatusStep
-    | RetrievalStep
-    | SourcesStep
-    | ToolStep
-    | SkillStep
-    | ClarificationStep
-    | LookStep
-    | ActionStep
-    | TodoStep,
+    StatusStep | RetrievalStep | SourcesStep | ToolStep | SkillStep | ClarificationStep | LookStep | ActionStep,
     Field(discriminator="kind"),
 ]
 

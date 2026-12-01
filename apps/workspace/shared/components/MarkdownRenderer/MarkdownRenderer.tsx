@@ -9,7 +9,6 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { normalizeDirectiveFences } from '@/lib/text/answer-directives'
 import { remarkAnswerDirectives } from './directives'
-import { stripFrontMatter } from './front-matter'
 import { MarkdownBlockView, headingIdsByBlock, type FootnoteOptions } from './markdown-block-view'
 import { remarkBlockContinues, splitMarkdownBlocks } from './markdown-blocks'
 import { rehypePluginsFor } from './rehype-plugins'
@@ -39,10 +38,7 @@ export const MarkdownRenderer: FC<MarkdownRendererProps> = memo(
       return { last, notLast: [remarkBlockContinues, ...last] }
     }, [remarkPlugins])
     const renderedContent = useMemo(
-      () => {
-        const body = stripFrontMatter(content, isStreaming)
-        return normalizeDirectiveFences(isStreaming ? stabilizeStreamingMarkdown(body) : body)
-      },
+      () => normalizeDirectiveFences(isStreaming ? stabilizeStreamingMarkdown(content) : content),
       [isStreaming, content]
     )
     const blocks = useMemo(

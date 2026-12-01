@@ -19,11 +19,11 @@ from agent.common.status_keys import KEY_ACTION_DRAFT_LIST
 from agent.common.status_keys import KEY_ACTION_DRAFT_READ
 from agent.common.status_keys import KEY_ACTION_DRAFT_WRITE
 from agent.common.status_keys import KEY_ACTION_FILE_PROPOSAL
+from agent.common.status_keys import KEY_ACTION_HISTORY_READ
 from agent.common.status_keys import KEY_ACTION_LOOK
 from agent.common.status_keys import KEY_ACTION_REMEMBER
 from agent.common.status_keys import KEY_ACTION_RESULTS_READ
 from agent.common.status_keys import KEY_ACTION_TASK_CREATED
-from agent.common.status_keys import KEY_ACTION_TODOS
 from agent.common.status_keys import KEY_ACTION_WORKSPACE_CALL
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
 from agent.common.status_keys import KEY_RETRIEVAL_PAGE
@@ -41,13 +41,7 @@ READ_PASSAGE_TOOL = "read_passage"
 READ_FILE_TOOL = "read_file"
 
 
-TODOS_TOOL = "write_todos"
-
-
-SUBAGENT_TOOL = "task"
-
-
-DEEP_RESEARCH_SUBAGENT = "deep-research"
+DEEP_RESEARCH_TOOL = "deep_research"
 
 
 _LEGAL_DATABASE_CORPUS = "ris"
@@ -85,8 +79,11 @@ _ACTION_KEYS = {
     "delete": KEY_ACTION_ANNOTATIONS_DELETE,
     "reply": KEY_ACTION_ANNOTATIONS_REPLY,
     "look": KEY_ACTION_LOOK,
-    TODOS_TOOL: KEY_ACTION_TODOS,
+    DEEP_RESEARCH_TOOL: KEY_ACTION_DEEP_RESEARCH,
 }
+
+
+_AGENT_FILE_READ_KEYS = {"results": KEY_ACTION_RESULTS_READ, "history": KEY_ACTION_HISTORY_READ}
 
 
 def _flag(args: Any, name: str) -> bool:
@@ -98,14 +95,12 @@ def action_status_key(base: str, args: Any, name: str = "") -> str | None:
         return KEY_ACTION_WORKSPACE_CALL
     if base == "mark" and _flag(args, "open"):
         return KEY_ACTION_ANNOTATIONS_SET
-    if base == SUBAGENT_TOOL:
-        subagent = args.get("subagent_type") if isinstance(args, dict) else None
-        return KEY_ACTION_DEEP_RESEARCH if subagent == DEEP_RESEARCH_SUBAGENT else None
     if base in FILESYSTEM_READ_TOOLS:
         from agent.common.estate_paths import call_mount
 
-        if call_mount(base, args) == "results":
-            return KEY_ACTION_RESULTS_READ
+        key = _AGENT_FILE_READ_KEYS.get(str(call_mount(base, args)))
+        if key is not None:
+            return key
     return _ACTION_KEYS.get(base)
 
 
@@ -164,9 +159,8 @@ FILESYSTEM_READ_TOOLS = frozenset({"ls", "glob", "grep", READ_FILE_TOOL})
 def call_corpus(base: str, args: Any) -> str | None:
     if base not in FILESYSTEM_READ_TOOLS:
         return _search_corpus(base)
-    from agent.common.estate_paths import call_mount
-
     from agent.common.estate_paths import AGENT_FILE_MOUNTS
+    from agent.common.estate_paths import call_mount
 
     mount = call_mount(base, args)
     if mount is None or mount in AGENT_FILE_MOUNTS:

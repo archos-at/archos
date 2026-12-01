@@ -129,27 +129,6 @@ describe('sanitizeProvenance', () => {
     expect(kept.map((s) => s.id)).toEqual(steps.map((s) => s.id).filter((id) => ids.has(id)))
   })
 
-  it('keeps a plan as written points with a known status, and nothing else', () => {
-    const [plan] = sanitizeThinkingSteps([
-      step({
-        id: 'todos',
-        kind: 'todos',
-        tool: undefined,
-        todos: [
-          { content: 'OIB-RL 2 lesen', status: 'completed' },
-          { content: 'Wien prüfen', status: 'later' },
-          { content: '', status: 'pending' },
-          'not a point',
-        ],
-      }),
-    ])!
-    expect(plan.todos).toEqual([
-      { content: 'OIB-RL 2 lesen', status: 'completed' },
-      { content: 'Wien prüfen', status: 'pending' },
-    ])
-    expect(sanitizeThinkingSteps([step({ todos: [{ content: 'x', status: 'pending' }] })])![0].todos).toBeUndefined()
-  })
-
   it('drops a call row only when nothing technical is left, oldest first', () => {
     const steps = Array.from({ length: MAX_THINKING_STEPS + 5 }, (_, n) =>
       step({ id: `call:${n}`, kind: 'action', action: { verb: 'read', status: 'ok' } })

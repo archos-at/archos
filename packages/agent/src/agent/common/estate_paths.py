@@ -23,9 +23,14 @@ MOUNT_ROOTS: dict[Mount, str] = {
 
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
-RESULTS_ROOT = "/large_tool_results/"
+AgentFileMount = Literal["results", "history"]
 
-AGENT_FILE_MOUNTS = frozenset({"drafts", "skills", "results"})
+AGENT_FILE_ROOTS: dict[AgentFileMount, str] = {
+    "results": "/large_tool_results/",
+    "history": "/conversation_history/",
+}
+
+AGENT_FILE_MOUNTS = frozenset({"drafts", "skills", *AGENT_FILE_ROOTS})
 
 SHELF_MOUNTS: dict[str, Mount] = {
     "project": "project",
@@ -96,9 +101,12 @@ def is_skill_path(path: str | None) -> bool:
     return candidate == root.rstrip("/") or candidate.startswith(root)
 
 
-def is_results_path(path: str | None) -> bool:
+def agent_file_mount(path: str | None) -> AgentFileMount | None:
     candidate = (path or "").strip()
-    return candidate == RESULTS_ROOT.rstrip("/") or candidate.startswith(RESULTS_ROOT)
+    for mount, root in AGENT_FILE_ROOTS.items():
+        if candidate == root.rstrip("/") or candidate.startswith(root):
+            return mount
+    return None
 
 
 def mount_of_path(path: str | None) -> Mount | None:
@@ -127,7 +135,7 @@ def call_path(tool: str, args: Any) -> str | None:
     return text or None
 
 
-def call_mount(tool: str, args: Any) -> Mount | Literal["estate", "results"] | None:
+def call_mount(tool: str, args: Any) -> Mount | AgentFileMount | Literal["estate"] | None:
     if tool in WRITE_TOOLS:
         return "drafts"
     if tool not in PATH_ARGUMENTS:
@@ -135,8 +143,9 @@ def call_mount(tool: str, args: Any) -> Mount | Literal["estate", "results"] | N
     path = call_path(tool, args)
     if path is None or path.strip() in ("/", ""):
         return "estate"
-    if is_results_path(path):
-        return "results"
+    own = agent_file_mount(path)
+    if own is not None:
+        return own
     mount = mount_of_path(path)
     return mount if mount is not None else "estate"
 

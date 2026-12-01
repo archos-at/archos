@@ -28,8 +28,6 @@ export const technicalStepLabel = (step: StoredThinkingStep, t: Translator): str
         : step.kind
     case 'look':
       return typeof step.detail?.document === 'string' ? `look: ${step.detail.document}` : step.kind
-    case 'todos':
-      return t('thinking.plan.heading')
   }
 }
 
