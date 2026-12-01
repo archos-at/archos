@@ -34,6 +34,7 @@ Tokens are characters / 4, the measure `test_static_prompt_deep.py` holds to
 |---|---:|---:|---:|
 | Before (`1602c497d`) | 2,378 | 2,342 | 2,879 |
 | After | 3,253 | 2,956 | 3,493 |
+| After the latency fix (stop rules, parallel lookups, shorter answers) | 3,393 | 3,077 | |
 
 The prompt is 614 o200k tokens longer than the one it replaces, inside the
 budget of about 3,500 the owner set on 2026-12-01. A second draft
@@ -92,7 +93,7 @@ there is a golden case that depends on the line.
 | Building law is one of many things you do | The tools and corpus lean toward law, and the October prompt read as a legal assistant |
 | Finish the work or answer from evidence you looked at, so the person can act | The product's success criterion, which the September audit found missing |
 | Your field, and the one-sentence decline | Product scope, decided by the owners |
-| The platform writes /memory/ and `<turn_context>`; what each file and the message hold | The turn note arrives with the `user` role. Only this line says the person did not write it, and what each file is |
+| The platform writes /context/ and `<turn_context>`; what each file and the message hold | The turn note arrives with the `user` role. Only this line says the person did not write it, and what each file is |
 
 ### `<good_result>`
 
@@ -102,7 +103,8 @@ there is a golden case that depends on the line.
 | Neither the planner of record nor the building authority | The legal roles of our market, and which side of them the product is on |
 | The result first, then evidence, then open points | Our order, because the person copies the first value |
 | Each fact names its evidence, with the five kinds | The product's five kinds of evidence, each shown differently in the app |
-| What you could not check, and who can settle it | The four parties that settle an open point in a planning office |
+| What you could not check, in one sentence, and who can settle it | The four parties that settle an open point in a planning office. One sentence, because the open points grew the answers of the first golden run |
+| A question about one value gets at most three sentences before the sources | The first golden run's answers grew from 84–268 to 143–483 output tokens, and each token is answer time |
 | The order of precedence, five steps | Our ruling on conflicts. A model has no way to rank our rules |
 | `<office_instructions>` and skills shape form and supply no normative value | Where the office's text stands and how far it reaches |
 
@@ -110,9 +112,10 @@ there is a golden case that depends on the line.
 
 | Line | Why the model cannot know it |
 |---|---|
-| Read, search, measure, compute and draft without asking; cover every part | Our tools read and propose, so nothing here needs a confirmation. The model otherwise ends on an offer (`pw04`, `pw07`, `pw23`) |
-| The office's material first, then the corpus and the web | Our ranking of sources. The tools do not rank themselves |
-| Stop when the evidence answers; a search that finds nothing is a result | Nothing bounds a search but the turn's token budget, which the model cannot see |
+| Read, search, measure, compute and draft without asking | Our tools read and propose, so nothing here needs a confirmation. The model otherwise ends on an offer (`pw04`, `pw07`, `pw23`) |
+| The office's material first, then the corpus; the web only for what neither holds, never for law at a place outside coverage | Our ranking of sources. The tools do not rank themselves, and the first golden run searched the web twice for a place the record marks as not covered |
+| Independent lookups in the same round | Parallel tool calls are on (`middleware/turn.py`), but the first golden run made one lookup per round, and a round is seconds |
+| Stop when a retrieved passage or the platform's record answers; an amending act only when asked; a search that finds nothing is a result | Nothing bounds a search but the turn's token budget, which the model cannot see. In the first golden run `at-b20` spent about 50 s on the in-force date and promulgation of an amending act the record already settled |
 | Answer under the likelier assumption and name it; when to ask | Our threshold for interrupting the person |
 | Compute with `execute` from the data a tool returned | The sandbox exists and receives tool results by reference (`pw01`, `pw15`, `pw19`, `at-m5`) |
 | Answer about this building from its model or drawings; keep provenance; not published is not zero | Our measurement tools label each value, and an export that omits a property reads as empty (`pw06`, `pw07`, `pw18`) |
@@ -143,7 +146,7 @@ there is a golden case that depends on the line.
 |---|---|
 | The order of sources; cite the held copy, not a web copy | The corpus holds the texts, and every AT case fails on a web copy of a held text |
 | Only the platform's records say what binds; where they are; `project-base-get` with `asOf` | Which edition binds is a record of ours, not the newest edition (`at-a2`, `at-a8`, `at-b08`) |
-| Without a record, no rule is binding and no building class | Our gate for places the workspace does not cover (`at-a3`, `at-a4`) |
+| Without a record, no rule is binding and no building class; outside coverage, answer without searching | Our gate for places the workspace does not cover (`at-a3`, `at-a4`) |
 | A building class with the listed skill | The office's method is a skill, and a recalled class is the recorded failure (`at-a6`, `at-b06`) |
 | A plot's own documents settle plot questions | The general rule is the tempting answer when the plan is not in the files |
 | Name the level whose definition you used | Terms differ between a guideline and a state law in this market |

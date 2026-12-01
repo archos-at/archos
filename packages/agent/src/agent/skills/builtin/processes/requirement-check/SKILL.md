@@ -12,13 +12,14 @@ metadata:
 
 This is a method, not a rulebook. Every rule, threshold, class and clause comes
 from the sources at run time, never from this file or from memory: the
-building-law block in `/memory/project.md` says which law and edition bind at
+building-law block in `/context/project/law.md` says which law and edition bind at
 this site, the project's facts say what the building is, `/law/` holds the
 text, the office's documents hold what the office adds.
 
 ## 1. Where, and under which edition
 
-Read the binding chain before any figure. The site decides the law, the law
+Take the binding chain from that record before any figure: it names the
+binding edition, so look it up again only when the person asks. The site decides the law, the law
 decides which technical rule binds and in which edition. Name the edition as
 soon as it moves the value, and cite the one named binding, not the newest.
 
