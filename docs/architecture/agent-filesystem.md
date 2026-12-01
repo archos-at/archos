@@ -522,6 +522,12 @@ so `ls` renders each as the same "No file".
   UI maps `read_file` and `ls` to the draft chip (`executed-steps.ts`). The step gains a
   typed, optional `mount: "drafts" | "project" | "office" | "chat" | "law"`; missing
   means `drafts`, which every stored turn is.
+  `results` names a tool result the agent set aside under `/large_tool_results/` and reads
+  back in parts, `history` the earlier conversation summarization moved to
+  `/conversation_history/`. Both are the agent's own files, like a draft: no retrieval
+  round, no data source and no repeat guard (`estate_paths.AGENT_FILE_ROOTS`). The field
+  reads an unknown value as none (`x-unknown-as-null`), so the next mount needs no client
+  release first.
 - **Repeat-fetch guard.** Estate `read_file` (path, pages, clause) and `grep` are signed;
   `/drafts/` never is, since a draft read after `edit_file` is not a repeat.
 - **Per-mount source toggles.** `ls` and `read_file` serve both drafts and the estate, so

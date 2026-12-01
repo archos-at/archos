@@ -3594,7 +3594,9 @@
                 "office",
                 "chat",
                 "law",
-                "estate"
+                "estate",
+                "results",
+                "history"
               ],
               "type": "string"
             },
@@ -3603,8 +3605,9 @@
             }
           ],
           "default": null,
-          "description": "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, or `estate` for a call over every mount the person may see. Absent on every other tool, and on a file tool of a turn stored before the field existed, which only ever reached the drafts.",
-          "title": "Mount"
+          "description": "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call over every mount the person may see, `results` for a tool result the agent set aside to read in parts, or `history` for the earlier conversation the agent summarized away. Absent on every other tool, and on a file tool of a turn stored before the field existed, which only ever reached the drafts.",
+          "title": "Mount",
+          "x-unknown-as-null": true
         },
         "scope": {
           "default": "chat",

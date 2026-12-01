@@ -439,3 +439,19 @@ describe('a note the asker typed while the turn ran (steer)', () => {
     expect(isSteerRead(fold(steered.slice(0, received)), 'steer_01JA1')).toBe(false)
   })
 })
+
+describe('a read of the agent’s own files', () => {
+  const started = body(1, { type: 'RUN_STARTED', message_id: 'a' })
+  const read = (seq: number, mount: string) =>
+    body(seq, {
+      type: 'STEP_FINISHED',
+      step: { id: `tool:${seq}`, kind: 'tool', tool: 'read_file', status: 'ok', mount },
+    })
+
+  it('stores which of them it reached, and reads a mount this bundle does not know as none', () => {
+    const view = fold([started, read(2, 'results'), read(3, 'history'), read(4, 'somewhere-new')])
+    expect(view.steps['tool:2'].detail).toEqual({ mount: 'results' })
+    expect(view.steps['tool:3'].detail).toEqual({ mount: 'history' })
+    expect(view.steps['tool:4'].detail).toBeUndefined()
+  })
+})

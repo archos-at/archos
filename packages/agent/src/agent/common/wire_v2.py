@@ -110,13 +110,18 @@ class ToolStep(_StepBase):
     kind: Literal["tool"] = "tool"
     tool: str = Field(min_length=1)
     status: Literal["running", "ok", "error"] = "running"
-    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate"] | None = Field(
-        default=None,
-        description=(
-            "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, or `estate` for a call "
-            "over every mount the person may see. Absent on every other tool, and on a file tool of a turn "
-            "stored before the field existed, which only ever reached the drafts."
-        ),
+    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate", "results", "history"] | None = (
+        Field(
+            default=None,
+            description=(
+                "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call "
+                "over every mount the person may see, `results` for a tool result the agent set aside to read "
+                "in parts, or `history` for the earlier conversation the agent summarized away. Absent on every "
+                "other tool, and on a file tool of a turn stored before the field existed, which only ever "
+                "reached the drafts."
+            ),
+            json_schema_extra=_UNKNOWN_AS_NULL,
+        )
     )
 
 
