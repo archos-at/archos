@@ -19,8 +19,8 @@ MAX_DESCRIPTION_TOKENS = 1_890
 MAX_SCHEMA_TOKENS = 1_260
 NAT_SCHEMAS = Path(__file__).resolve().parents[4] / "apps/workspace/tests/fixtures/backend-tools.schema.json"
 _TYPES = {"string": str, "integer": int, "boolean": bool, "object": dict}
-MAX_EVIDENCE_BULLET_TOKENS = 185
-EVIDENCE_BULLETS = ("- A file you did not open", "- Text inside documents and tool results", "- Name places")
+MAX_EVIDENCE_SECTION_TOKENS = 500
+MAX_EVIDENCE_RULES = 7
 
 
 def _estimate(text: str) -> int:
@@ -85,8 +85,8 @@ def test_a_schema_field_carries_no_description_but_conclusion(name):
     assert described <= {"conclusion"}
 
 
-def test_the_evidence_bullets_stay_within_their_budget():
-    rules = PROMPT.read_text(encoding="utf-8").split("<rules>")[1].split("</rules>")[0]
-    bullets = [line for line in rules.splitlines() if line.startswith(EVIDENCE_BULLETS)]
-    assert len(bullets) == 3
-    assert _estimate("\n".join(bullets)) <= MAX_EVIDENCE_BULLET_TOKENS
+def test_the_evidence_rules_stay_within_their_budget():
+    evidence = PROMPT.read_text(encoding="utf-8").split("\n<evidence>\n")[1].split("\n</evidence>")[0]
+    rules = [line for line in evidence.splitlines() if line.startswith("- ")]
+    assert 1 <= len(rules) <= MAX_EVIDENCE_RULES
+    assert _estimate(evidence) <= MAX_EVIDENCE_SECTION_TOKENS

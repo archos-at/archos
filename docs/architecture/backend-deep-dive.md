@@ -1921,7 +1921,7 @@ past the system prompt into the history.
    Langfuse**, under the prompt name `piloti-system-static` and the label
    `production`, and pulled by the agent at render time
    (`packages/agent/src/agent/common/prompt_store.py`). What each line of it is for, and
-   what was cut and why: [`docs/audit/prompt-value-audit-2026-10.md`](../audit/prompt-value-audit-2026-10.md).
+   what was cut and why: [`docs/audit/prompt-value-audit-2026-12.md`](../audit/prompt-value-audit-2026-12.md).
 2. **The office's standing instructions** — the tenant's own preferences,
    arriving per request on the `x-grid-org-instructions` header
    (`project_context.py`, bounded at 1500 characters) and rendered in the turn

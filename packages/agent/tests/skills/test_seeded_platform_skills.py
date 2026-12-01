@@ -146,9 +146,9 @@ def _guard_hashes(tag: str) -> list[str]:
 def test_the_prompt_carries_the_voice_craft_the_retired_seed_taught():
     section = _prompt_section("voice")
     body = _unwrapped(_effective_row("piloti-voice")["body"])
-    assert "comes first" in _prompt_section("good_answer")
+    assert "comes first" in _prompt_section("good_result")
     assert "the correction is the answer" in section
-    good = _prompt_section("good_answer")
+    good = _prompt_section("good_result")
     assert "Entwurfsverfasser" in good
     assert "Behörde" in good
     assert "Bescheid" in good
