@@ -4,11 +4,23 @@ import json
 import logging
 import threading
 from collections import OrderedDict
+from collections.abc import Sequence
 from typing import Any
+from typing import Literal
+from typing import TypedDict
+
+from langchain_core.messages import AIMessage
+from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import StructuredTool
+from langgraph.prebuilt.tool_node import ToolRuntime
+from langgraph.types import Command
+from langgraph.types import interrupt
 
 from agent.auth.request_identity import headless_turn_requested
 from agent.common import build_human_prompt
 from agent.common import extract_user_response
+from agent.core.answer_pipeline import this_turn
 from nat.plugin_api import Builder
 from nat.plugin_api import Context
 from nat.plugin_api import FunctionBaseConfig
@@ -251,3 +263,82 @@ async def _ask(question: str, options: list[str] | str | None = None) -> str:
 @register_function(config_type=AskUserConfig)
 async def ask_user(tool_config: AskUserConfig, builder: Builder):
     yield FunctionInfo.from_fn(_ask, description=_TOOL_DESCRIPTION)
+
+
+ASK_USER = "ask_user"
+
+NOT_ANSWERED = (
+    "The person did not answer the question; they wrote the new message that follows instead. Decide from "
+    "that message whether the question still matters, and answer with a stated assumption if it does."
+)
+
+
+class AskRequest(TypedDict):
+    kind: Literal["ask_user"]
+    question: str
+    options: list[str]
+
+
+class AskReply(TypedDict, total=False):
+    answer: str
+    unanswered: str
+    superseded: str
+
+
+def _put_to_the_person(message: Any, call_id: str | None) -> bool:
+    return (
+        isinstance(message, ToolMessage)
+        and message.name == ASK_USER
+        and message.tool_call_id != call_id
+        and not str(message.content).startswith("Error:")
+    )
+
+
+def _asked_before(turn: Sequence[Any], call_id: str | None) -> bool:
+    if any(_put_to_the_person(message, call_id) for message in turn):
+        return True
+    current = next((message for message in reversed(turn) if isinstance(message, AIMessage)), None)
+    if current is not None:
+        first = next((call for call in current.tool_calls if call.get("name") == ASK_USER), None)
+        if first is not None and first.get("id") != call_id:
+            return True
+    return False
+
+
+def ask_refusal(question: Any, options: Any, messages: Sequence[Any], call_id: str | None) -> str | None:
+    rejection = _reject_arguments(str(question or "").strip(), _normalize_options(options))
+    if rejection is not None:
+        return rejection
+    if _headless():
+        return _HEADLESS
+    if _asked_before(this_turn(messages), call_id):
+        return f"{_REFUSALS['already_asked']} {_FALL_BACK_TO_ASSUMPTION}"
+    return None
+
+
+def unanswered_reply(reason: str) -> str:
+    return f"{reason} {_FALL_BACK_TO_ASSUMPTION}"
+
+
+def _answered(runtime: ToolRuntime, reply: AskReply, option_count: int) -> str | Command:
+    if "answer" in reply:
+        return _reply_for(str(reply["answer"]).strip(), option_count)
+    if "superseded" in reply:
+        note = ToolMessage(content=NOT_ANSWERED, tool_call_id=runtime.tool_call_id, name=ASK_USER)
+        return Command(update={"messages": [note, HumanMessage(content=str(reply["superseded"]))]})
+    return unanswered_reply(str(reply.get("unanswered") or "The question could not be delivered."))
+
+
+async def _deep_ask_user(question: str, options: list[str] | str, runtime: ToolRuntime) -> str | Command:
+    messages = list(runtime.state.get("messages", [])) if isinstance(runtime.state, dict) else []
+    refusal = ask_refusal(question, options, messages, runtime.tool_call_id)
+    if refusal is not None:
+        return refusal
+    labels = _normalize_options(options)
+    reply: AskReply = interrupt(AskRequest(kind=ASK_USER, question=str(question).strip(), options=labels))
+    return _answered(runtime, reply, len(labels))
+
+
+deep_ask_user_tool = StructuredTool.from_function(
+    coroutine=_deep_ask_user, name=ASK_USER, description=_TOOL_DESCRIPTION
+)

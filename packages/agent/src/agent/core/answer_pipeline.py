@@ -10,7 +10,6 @@ from functools import partial
 from typing import Any
 
 from langchain_core.messages import AIMessage
-from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
 
 from agent.citations.entries import SourceEntry
@@ -33,6 +32,7 @@ from agent.common.envelope_gates import drop_unfiled_proposals
 from agent.common.envelope_gates import gate_answer_meta
 from agent.common.envelope_parsing import extract_answer_envelope
 from agent.common.envelope_parsing import resolve_callout_marker
+from agent.common.message_utils import is_question
 from agent.common.quote_stamps import stamp_quote_lines
 from agent.common.retrieval_status import emit_answer_repair
 from agent.common.retrieval_status import emit_citation_check
@@ -149,7 +149,7 @@ def _extract(raw: str) -> _Extracted:
 
 def this_turn(messages: Sequence[Any]) -> list[Any]:
     for index in range(len(messages) - 1, -1, -1):
-        if isinstance(messages[index], HumanMessage):
+        if is_question(messages[index]):
             return list(messages[index + 1 :])
     return list(messages)
 

@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 from typing import Literal
+from typing import Protocol
 
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
+from agent.common.message_utils import STEER_KEY
 from agent.common.tool_calls import tool_basename
 from agent.common.wire_v2 import FocusRegion
 
@@ -60,6 +62,7 @@ class SteerInbox:
         self._pending: list[SteerNote] = []
         self._seen: set[str] = set()
         self.applied: list[SteerNote] = []
+        self._held_rounds: set[str] = set()
 
     def offer(self, note: SteerNote) -> Offered:
         if note.steer_id in self._seen:
@@ -81,6 +84,12 @@ class SteerInbox:
     @property
     def received(self) -> int:
         return len(self._seen)
+
+    def first_hold_in(self, round_key: str) -> bool:
+        if round_key in self._held_rounds:
+            return False
+        self._held_rounds.add(round_key)
+        return True
 
 
 _INBOX: contextvars.ContextVar[SteerInbox | None] = contextvars.ContextVar("steer_inbox", default=None)
@@ -143,3 +152,34 @@ def with_steering(request: Sequence[BaseMessage], applied: Sequence[AppliedSteer
     for position in sorted(notes_at):
         spliced.extend(notes_at[position])
     return spliced
+
+
+def steer_text(note: SteerNote, *, asker: str | None = None) -> str:
+    lines = [note.text.strip()]
+    if note.focus_region is not None:
+        lines.append(_region_line(note.focus_region))
+    if note.author and asker and note.author != asker:
+        lines.append(f"— {note.author}")
+    return "\n".join(lines)
+
+
+class SteerTransport(Protocol):
+    name: str
+
+    def deliver(self, notes: Sequence[SteerNote], *, round_index: int, asker: str | None) -> list[BaseMessage]: ...
+
+
+class ThreadAppendTransport:
+    name = "thread_append"
+
+    def deliver(self, notes: Sequence[SteerNote], *, round_index: int, asker: str | None) -> list[BaseMessage]:
+        return [
+            HumanMessage(
+                content=steer_text(note, asker=asker),
+                id=f"steer-{note.steer_id}",
+                additional_kwargs={
+                    STEER_KEY: {"steer_id": note.steer_id, "round": round_index, "author": note.author},
+                },
+            )
+            for note in notes
+        ]

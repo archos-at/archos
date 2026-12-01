@@ -5,8 +5,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from langchain_core.messages import HumanMessage
-
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.quote_matching import MIN_QUOTE_LEN
@@ -19,6 +17,7 @@ from agent.common.claim_judge import JudgeFn
 from agent.common.claim_judge import Passage
 from agent.common.claim_judge import Unavailable
 from agent.common.claim_judge import finding_kind
+from agent.common.message_utils import turn_question
 from agent.common.workspace_records import records_from_messages
 from agent.observability.langfuse_scores import answer_check_scores
 from agent.observability.langfuse_scores import answer_check_unavailable_scores
@@ -82,7 +81,7 @@ def quoted_spans(answer_text: str) -> list[str]:
 
 
 def _question(messages: Sequence[Any]) -> str:
-    human = next((msg for msg in reversed(messages) if isinstance(msg, HumanMessage)), None)
+    human = turn_question(messages)
     return content_to_text(human.content) if human is not None else ""
 
 
