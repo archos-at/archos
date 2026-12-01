@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_TOOL_CALLS_PER_TURN = 120
 
+GATED_BY_NAME = frozenset({"execute", "delete"})
+
 DISABLED_SOURCES = "disabled_sources"
 
 OUT_OF_SCOPE = "out_of_scope"
@@ -127,7 +129,7 @@ class BoundToolsMiddleware(AgentMiddleware):
 
     def _with_bound(self, request: ModelRequest) -> ModelRequest:
         present = {getattr(tool, "name", None): tool for tool in request.tools}
-        if all(tool.name in present for tool in self._bound):
+        if not present or all(tool.name in present for tool in self._bound if tool.name in GATED_BY_NAME):
             return request
         ours = {tool.name for tool in self._bound}
         theirs = [tool for name, tool in present.items() if name not in ours]

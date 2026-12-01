@@ -99,6 +99,10 @@ def _split_collapsed_source_line(line: str) -> str:
 _TYPESET_SPACE_RE = re.compile(r"[   -   　]")
 
 
+def plain_spaces(text: str) -> str:
+    return _TYPESET_SPACE_RE.sub(" ", text)
+
+
 def normalize_source_section_layout(ref_section: str) -> str:
     ref_section = _normalize_ordered_reference_lines(_TYPESET_SPACE_RE.sub(" ", ref_section))
     lines = ref_section.split("\n")

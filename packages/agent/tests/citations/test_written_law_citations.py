@@ -120,3 +120,21 @@ class TestAWrittenSourceLabelIsRepairedOrRefused:
 
         text = "`a[Bauordnung]` und [Bauordnung]\n\n**Quellen:**\n- [Bauordnung] Bauordnung für Wien, § 63"
         assert number_labelled_sources(text).startswith("`a[Bauordnung]` und [1]\n")
+
+
+def test_label_numbering_respects_ordered_items_repeats_nbsp_and_code():
+    from agent.citations.labelled_sources import number_labelled_sources
+
+    text = (
+        "Siehe [Bauordnung für Wien, §\u00a063] und [Bauordnung für Wien, § 63].\n\n"
+        "**Quellen:**\n"
+        "1. Erste Quelle - https://example.org/a\n"
+        "- [Bauordnung für Wien, § 63]\n"
+        "- [Bauordnung für Wien, § 63]\n"
+        "```\n- [Beispiel] im Code\n```"
+    )
+    out = number_labelled_sources(text)
+
+    assert "Siehe [2] und [2]." in out
+    assert "- [2] Bauordnung für Wien, § 63\n- [3] Bauordnung für Wien, § 63" in out
+    assert "- [Beispiel] im Code" in out
