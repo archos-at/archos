@@ -52,8 +52,9 @@ Several requirements, each with its own verdict → as a check table with a stat
 The regime forks the answer → as a case distinction (a table of the cases),
 with this project's case named once it is known.
 The passage whose wording the answer hangs on → as a quote line `> „…“ [N]`.
-A deadline or a caveat that changes the next action → the `callout` field of
-the answer (`answer_json` envelope), at most one.
+A deadline or a caveat that changes the next action → one sentence of its own
+right after the first paragraph, at most one; a quote line is for the source's
+wording, not for this.
 
 ## Done
 

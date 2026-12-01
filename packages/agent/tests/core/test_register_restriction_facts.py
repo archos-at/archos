@@ -16,7 +16,7 @@ from agent.turn.registries import TurnRegistries
 RESTRICTED = "proj_1_r0123456789ab"
 
 
-def test_finished_carries_the_registry_and_the_uncapped_listing_into_the_stage_facts():
+async def test_finished_carries_the_registry_and_the_uncapped_listing_into_the_stage_facts():
     state = ConversationState(
         messages=[HumanMessage(content="Was ist vereinbart?"), AIMessage(content="Pauschal.")],
         collection_scope=["proj_1", RESTRICTED],
@@ -31,7 +31,7 @@ def test_finished_carries_the_registry_and_the_uncapped_listing_into_the_stage_f
         patch.object(conversation_register, "schedule_post_answer_stages") as schedule,
         patch.object(conversation_register, "get_turn_documents", return_value=listed),
     ):
-        conversation_register._finished(
+        await conversation_register._finished(
             TurnOutcome(state=state, refusal=None), registries, context, inputs, message_id="m1", stage_llms={}
         )
 

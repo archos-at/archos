@@ -71,7 +71,6 @@ def arms_of(arm: str) -> list[str]:
 
 _TOOLS_KEY = "functions.shallow_research_agent.tools"
 _MODES_KEY = "functions.knowledge_search.match_modes"
-_PREFETCH_KEY = "functions.shallow_research_agent.prefetch"
 _FILESYSTEM_KEY = "functions.shallow_research_agent.filesystem"
 
 
@@ -85,7 +84,7 @@ def arm_overrides(arm: str, tools: list[str]) -> list[list[str]]:
             [_FILESYSTEM_KEY, "null"],
         ]
         return [*pairs, [_MODES_KEY, "meaning"]] if "knowledge_search" in tools else pairs
-    return [[_TOOLS_KEY, ",".join(name for name in tools if name != "knowledge_search")], [_PREFETCH_KEY, "false"]]
+    return [[_TOOLS_KEY, ",".join(name for name in tools if name != "knowledge_search")]]
 
 
 def configured_tools(config: Path | None = None) -> list[str]:

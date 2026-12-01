@@ -360,7 +360,7 @@ cmd_zdr() {
 cmd_model() {
   local model=${1:-} groups group body=''
   [ -n "$model" ] || die "usage: $0 model <openrouter model id>"
-  groups="clarifier shallow_research deep_research deep_research_router memory_reflection follow_ups"
+  groups="shallow_research memory_reflection follow_ups"
   for group in $groups; do body="$body${body:+,}\"$group\":{\"model\":\"$model\"}"; done
   api_put /api/organization/model-config "{\"overrides\":{$body},\"comment\":\"local stack\"}"
 }

@@ -169,7 +169,9 @@ async def test_a_rate_limited_operation_tells_the_model_to_call_again_next_round
 async def test_a_read_returns_the_servers_text_unchanged(server, registry) -> None:
     server.append(structured_answer({"projects": []}, '{"projects": []}'))
 
-    assert await workspace.run_call("project-list", {}) == '{"projects": []}'
+    text = await workspace.run_call("project-list", {})
+
+    assert text.split("\n\nFull result (", 1)[0] == '{"projects": []}'
 
 
 async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is_told(server) -> None:
@@ -242,7 +244,7 @@ async def test_a_comparison_puts_both_pages_and_the_boxes_in_the_chat(server, re
         {"region": [0.6, 0.1, 0.2, 0.1], "label": "Laufbreite 1,10 m statt 1,00 m"},
         {"region": [0.9, 0.9, 0.1, 0.1], "label": "Plankopf"},
     ]
-    assert text.endswith("[[card:1]].")
+    assert text.split("\n\nFull result (", 1)[0].endswith("[[card:1]].")
     assert answer_card_adapter.validate_python(card).model_dump(exclude_none=True) == card
 
 
@@ -283,7 +285,7 @@ async def test_the_same_pair_on_the_same_page_is_one_card_and_the_model_gets_its
     text = await workspace.run_call("document-revision-compare", COMPARE_INPUT)
 
     assert len(registry.snapshot()) == 1
-    assert text.endswith("[[card:1]].")
+    assert text.split("\n\nFull result (", 1)[0].endswith("[[card:1]].")
 
 
 async def test_the_page_defaults_to_one_as_the_route_does(server, registry) -> None:

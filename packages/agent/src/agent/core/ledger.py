@@ -17,7 +17,6 @@ from agent.common.binding_claims import law_cited_from_web
 from agent.common.binding_claims import score_answer
 from agent.common.binding_claims import turn_binding_claims
 from agent.common.law_gate import law_unsettled
-from agent.common.retrieval_ledger import build_retrieval_ledger
 from agent.observability.citation_scores import emit_citation_line_scores
 from agent.tools.bim.measurement_sources import MeasurementSource
 from agent.tools.bim.measurement_sources import measurement_sources_to_wire
@@ -25,6 +24,7 @@ from agent.tools.bim.measurement_sources import measurement_sources_to_wire
 from .answer_pipeline import CitedSource
 from .answer_pipeline import FinalAnswer
 from .markers import CappedReason
+from .markers import held_to
 from .models import ResearchAgentState
 
 logger = logging.getLogger(__name__)
@@ -116,33 +116,21 @@ def _claims_without_records(final: FinalAnswer) -> list[BindingClaim]:
     return claims
 
 
-def assemble_result(
-    graph_result: dict[str, Any],
+def answer_fields(
     final: FinalAnswer,
     *,
     turn_sources: Sequence[SourceEntry],
     turn_measurements: Sequence[MeasurementSource],
-    lane_hits: Sequence[dict[str, Any]] = (),
-) -> ResearchAgentState:
-    measurement_grounded = bool(graph_result.get("answer_measurement_grounded", False))
+    measurement_grounded: bool,
+) -> dict[str, Any]:
     claims = _claims_without_records(final)
     wire = wire_sources(final.cited)
-    ledger = build_retrieval_ledger(graph_result.get("retrieval_rounds"), lane_hits)
-    result: dict[str, Any] = {
-        **graph_result,
-        "messages": final.messages,
+    fields: dict[str, Any] = {
         "answer_citation_grounded": final.citation_grounded,
         "answer_measurement_grounded": measurement_grounded,
-        "confidence_check": final.confidence_check,
-        "answer_open_points": list(final.open_points),
         "answer_lookup_found_nothing": final.lookup_found_nothing,
         "answer_quotes_verified": final.quotes_verified,
         "answer_law_unsettled": law_unsettled(source.entry for source in final.cited) or bool(claims),
-        "escalation_requested": final.escalation_requested,
-        "answer_is_handoff": final.answer_is_handoff,
-        "answer_confidence_marker": final.confidence_marker,
-        "answer_confidence_marker_reason": final.confidence_marker_reason,
-        "answer_escalation_reason": final.escalation_reason,
         "source_lookup_attempted": final.source_lookup_attempted,
         "answer_meta": final.answer_meta,
         "skills_applied": list(final.skills_applied) or None,
@@ -151,15 +139,21 @@ def assemble_result(
     }
     summary = citations_removed_summary(final.removed_citations)
     if summary is not None:
-        result["citations_removed"] = summary
-    if ledger is not None:
-        result["retrieval_ledger"] = ledger
+        fields["citations_removed"] = summary
     if final.quote_stamps:
-        result["quote_stamps"] = list(final.quote_stamps)
-    state = ResearchAgentState.model_validate(result)
+        fields["quote_stamps"] = list(final.quote_stamps)
+    return fields
+
+
+def record_answer(
+    final: FinalAnswer,
+    state: ResearchAgentState,
+    *,
+    turn_sources: Sequence[SourceEntry],
+) -> None:
+    wire = wire_sources(final.cited)
     emit_citation_line_scores(wire, writer="chat")
-    if final.answered and (final.source_lookup_attempted or measurement_grounded):
+    if final.answered and (final.source_lookup_attempted or state.answer_measurement_grounded):
         record_turn_ledger(
-            final, turn_sources=turn_sources, wire=wire, capped_reason=state.answer_confidence_capped_reason
+            final, turn_sources=turn_sources, wire=wire, capped_reason=held_to("high", state.confidence_gates)[1]
         )
-    return state

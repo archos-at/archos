@@ -13,7 +13,7 @@ no runtime flag beyond the platform switch below.
 **Related:** the per-turn chat path (`core/conversation_register.py`,
 `note_settled_replaced`), the chat socket (`apps/agent-host/src/agent_host/chat_socket.py`),
 the turn fold (`apps/workspace/bff/turns/turn-fold.ts`) and the chat
-store. Live prose: `common/answer_prose_stream.py` and
+store. Live prose: `common/answer_markdown_stream.py` and
 `core/live_answer.py` (`LiveAnswer`) and `core/answer_pipeline.py`
 (`settle_streamed_citations`).
 The events themselves: [`websocket-protocol.md`](../api/websocket-protocol.md).

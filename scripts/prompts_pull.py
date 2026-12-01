@@ -11,8 +11,8 @@ from typing import Any
 from typing import Protocol
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-FALLBACK_FILE = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static.md"
-PROMPT_NAME = "piloti-system-static"
+FALLBACK_FILE = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
+PROMPT_NAME = "chat-system-static-deep"
 
 EXIT_OK = 0
 EXIT_ABSENT = 1

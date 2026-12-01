@@ -1351,6 +1351,9 @@ export const chat: typeof en.chat = {
           annotationsReply: 'Antwort auf eine Anmerkung wird geschrieben …',
           look: 'Betrachtet das Dokument …',
           workspaceCall: 'Arbeitet im Arbeitsbereich …',
+          deepResearch: 'Übergibt die Frage an die Tiefenrecherche …',
+          resultsRead: 'Liest ein früheres Ergebnis in Teilen …',
+          historyRead: 'Liest im früheren Chatverlauf nach …',
         },
         synthesis: 'Antwort wird formuliert …',
         citations: 'Belege werden gegen die Quellen geprüft …',
@@ -1447,6 +1450,9 @@ export const chat: typeof en.chat = {
       note: 'Notiz',
       card: 'Karte',
       compliance: 'Normprüfung',
+      deepResearch: 'Tiefenrecherche',
+      results: 'Früheres Ergebnis',
+      history: 'Früherer Chatverlauf',
     },
     nodeName: {
       clarification: 'Rückfrage',
@@ -1911,6 +1917,9 @@ export const chat: typeof en.chat = {
         'Welche Fassung hier verbindlich ist, steht für diesen Standort noch nicht geprüft fest; die Einschätzung ist deshalb höchstens mittel.',
       openPoint:
         'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene niedrigere Einschätzung. Die Prüfung hebt die Stufe nicht darüber.',
+      pending: 'Belegprüfung läuft …',
+      pendingTooltip:
+        'Die Antwort ist fertig. {productName} prüft noch, ob ihre Quellen sie tragen; die Einschätzung erscheint hier, sobald die Prüfung steht.',
       unavailable: 'Belegprüfung nicht verfügbar',
       unavailableTooltip:
         'Die Belegprüfung konnte für diese Antwort nicht laufen. {productName} zeigt deshalb keine Einschätzung; die Antwort selbst ist unverändert.',

@@ -73,7 +73,7 @@ The first slices serve DACH concretely: feld72 in Vienna, German offices from th
 | Layer | Coupling [V] |
 |---|---|
 | Detection | one `CountryProfile`; `resolve_country` maps `other` to `at` and `de`, `ch` to an AT fallback (`norm_registry.py:544-591`); no country in `RequestContext` |
-| Prompt | `chat_static.md` (fallback of Langfuse `piloti-system-static`) hard-codes the Austrian chain and OIB few-shots | <!-- brand-history -->
+| Prompt | `chat_static_deep.md` (fallback of Langfuse `piloti-system-static`) hard-codes the Austrian chain and OIB few-shots | <!-- brand-history -->
 | Rules | OIB verdicts without a country gate (`applicability.py:462-479`, `oib/applicable-standards.ts`); GK in `derivations.ts`; `bim/rules.ts` |
 | Corpus | editions only in filenames, stripped from the family key (`clause_chunking.py:578`); `office_id` written, never filtered (`vector_store/scope.py`) |
 | Setup | typed address stored as confirmed; `country=at` for `outside_austria` (`intake-seed.ts:66-76`); phase label "Einreichplanung" (`project-basis.ts:93-107`) |

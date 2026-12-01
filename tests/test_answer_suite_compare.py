@@ -211,7 +211,7 @@ class TestTheArmsRun:
         assert len({stamp for _, stamp, _ in seen}) == 3, "each arm has its own conversation ids"
         overrides = {arm: dict(pairs) for arm, _, pairs in seen}
         assert overrides["semantic"]["functions.knowledge_search.match_modes"] == "meaning"
-        assert overrides["grep"]["functions.shallow_research_agent.prefetch"] == "false"
+        assert "functions.shallow_research_agent.tools" in overrides["grep"]
         assert overrides["hybrid"] == {}
         for arm in ("semantic", "grep", "hybrid"):
             stored = json.loads((tmp_path / "after" / arm / "results.json").read_text())

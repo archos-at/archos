@@ -7,15 +7,9 @@ import re
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
 from typing import get_args
-from unittest.mock import MagicMock
-from unittest.mock import patch
 
 import pytest
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
-from langchain_core.tools import tool
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -26,9 +20,7 @@ _IMPORTED_NAMES = {
         "BackendProtocol",
         "DeleteResult",
         "EditResult",
-        "ExecuteResponse",
         "FileInfo",
-        "FileDownloadResponse",
         "FileUploadResponse",
         "GlobResult",
         "GrepResult",
@@ -36,21 +28,24 @@ _IMPORTED_NAMES = {
         "ReadResult",
         "WriteResult",
     ],
-    "deepagents.backends.sandbox": ["BaseSandbox"],
     "deepagents.backends.store": ["StoreBackend"],
     "deepagents.backends.utils": ["create_file_data", "slice_read_response", "validate_path"],
     "deepagents.middleware.filesystem": [
         "FilesystemMiddleware",
         "FilesystemPermission",
         "FsToolName",
-        "ReadFileSchema",
-        "_apply_permissions_to_ls_results",
         "_check_fs_permission",
     ],
     "deepagents.middleware.patch_tool_calls": ["PatchToolCallsMiddleware"],
-    "deepagents.middleware.skills": ["SkillsMiddleware", "_list_skills"],
-    "deepagents.middleware.summarization": ["create_summarization_middleware"],
-    "deepagents.middleware.subagents": ["TaskToolSchema", "_build_task_tool"],
+    "deepagents._models": ["get_model_identifier", "get_model_provider"],
+    "deepagents.middleware.skills": ["SkillsMiddleware"],
+    "deepagents.middleware.summarization": ["SummarizationMiddleware"],
+    "deepagents.profiles.harness.harness_profiles": [
+        "GeneralPurposeSubagentProfile",
+        "HarnessProfile",
+        "_harness_profile_for_model",
+        "register_harness_profile",
+    ],
 }
 
 
@@ -60,7 +55,7 @@ def test_every_name_we_import_still_exists(module_name: str, names: list[str]) -
     missing = [name for name in names if not hasattr(module, name)]
     assert not missing, (
         f"deepagents no longer exports {missing} from {module_name}. Grep the repo for each name "
-        "(packages/agent/src/agent/agents/deep_researcher, "
+        "(packages/agent/src/agent/core/deep, "
         "packages/agent/src/agent/tools/documents, tests) and port it to "
         "the release's replacement before bumping."
     )
@@ -81,17 +76,14 @@ def test_the_installed_release_is_the_pinned_one() -> None:
 def test_the_filesystem_tool_names_are_the_ones_our_allowlists_use() -> None:
     from deepagents.middleware.filesystem import FsToolName
 
-    from agent.agents.deep_researcher.factory import FILESYSTEM_TOOL_NAMES
     from agent.tools.documents.tools import DRAFT_TOOL_NAMES
 
     known = set(get_args(FsToolName))
     assert known == {"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute"}, (
         f"FsToolName is now {sorted(known)}. A new tool is offered to every agent that does not pass "
-        "`tools=`; decide whether DRAFT_TOOL_NAMES (tools/documents/tools.py) and FILESYSTEM_TOOL_NAMES "
-        "(deep_researcher/factory.py) should list it."
+        "`tools=`; decide whether DRAFT_TOOL_NAMES (tools/documents/tools.py) should list it."
     )
     assert set(DRAFT_TOOL_NAMES) <= known
-    assert set(FILESYSTEM_TOOL_NAMES) <= known
 
 
 def test_filesystem_middleware_takes_the_arguments_we_pass() -> None:
@@ -101,7 +93,7 @@ def test_filesystem_middleware_takes_the_arguments_we_pass() -> None:
     expected = {"backend", "custom_tool_descriptions", "permissions", "tools"}
     assert expected <= parameters, (
         f"FilesystemMiddleware no longer takes {sorted(expected - parameters)}; "
-        "tools/documents/tools.py and deep_researcher/factory.py pass all four."
+        "tools/documents/tools.py passes all four."
     )
 
 
@@ -239,87 +231,3 @@ async def test_read_file_output_has_the_header_our_draft_description_names() -> 
     first, *body = message.content.splitlines()
     assert first.startswith("@@ lines"), f"read_file output changed: {message.content!r}; update _TOOL_DESCRIPTIONS"
     assert body == ["# A", "zwei"], f"read_file body is no longer verbatim: {body!r}; update _TOOL_DESCRIPTIONS"
-
-
-def test_the_task_tool_takes_description_and_subagent_type_only() -> None:
-    from deepagents.middleware.subagents import TaskToolSchema
-    from pydantic import ValidationError
-
-    assert set(TaskToolSchema.model_fields) == {"description", "subagent_type"}
-    with pytest.raises(ValidationError, match="prompt"):
-        TaskToolSchema.model_validate({"description": "x", "subagent_type": "planner-agent", "prompt": "y"})
-
-
-def _fake_model() -> GenericFakeChatModel:
-    return GenericFakeChatModel(messages=iter([AIMessage(content="done")]))
-
-
-def _deep_research_tool_names() -> dict[str, set[str]]:
-    from agent.agents.deep_researcher import factory
-    from agent.agents.deep_researcher.custom_middleware import SourceRegistryMiddleware
-    from agent.agents.deep_researcher.deepagents_runtime import DeepAgentsRuntime
-    from agent.agents.deep_researcher.models import DeepResearchAgentState
-    from agent.common import LLMProvider
-
-    @tool(description="Search the web.")
-    def web_search_tool(query: str) -> str:
-        return query
-
-    calls: list[tuple[str, dict[str, Any]]] = []
-
-    def capturing(default_name: str) -> Any:
-        def capture(*_args: Any, **kwargs: Any) -> MagicMock:
-            calls.append((kwargs.get("name") or default_name, kwargs))
-            graph = MagicMock()
-            graph.with_config.return_value = graph
-            return graph
-
-        return capture
-
-    provider = LLMProvider()
-    provider.set_default(_fake_model())
-    registry = SourceRegistryMiddleware(source_tool_names={web_search_tool.name})
-    tool_set = factory.build_deep_research_tool_set(
-        [web_search_tool],
-        source_registry_middleware=registry,
-        max_concurrent_source_tool_calls=2,
-        max_source_tool_batch_size=3,
-    )
-    with (
-        patch("deepagents.graph.create_agent", side_effect=capturing("orchestrator")),
-        patch("deepagents.middleware.subagents.create_agent", side_effect=capturing("subagent")),
-        patch.object(factory, "create_agent", side_effect=capturing("researcher-agent")),
-    ):
-        factory.build_deep_research_graph(
-            llm_provider=provider,
-            state=DeepResearchAgentState(messages=[]),
-            prompts={name: "" for name in ("planner", "researcher", "orchestrator", "writer", "source_router")},
-            tools=[web_search_tool],
-            runtime=DeepAgentsRuntime(),
-            tool_set=tool_set,
-            middleware_set=factory.build_deep_research_middleware_set(
-                tool_set=tool_set, source_registry_middleware=registry, max_research_concurrency=2
-            ),
-            source_registry_middleware=registry,
-            callbacks=[],
-            domain_catalog_path=None,
-            max_research_concurrency=2,
-        )
-    agents: dict[str, set[str]] = {}
-    for name, kwargs in calls:
-        names = {t.name for t in kwargs.get("tools") or []}
-        for middleware in kwargs.get("middleware") or []:
-            names.update(t.name for t in getattr(middleware, "tools", None) or [])
-        agents[name] = names
-    return agents
-
-
-def test_write_todos_is_where_the_prompts_offer_it_and_delete_is_nowhere() -> None:
-    agents = _deep_research_tool_names()
-    assert {"orchestrator", "planner-agent", "writer-agent", "researcher-agent"} <= set(agents), sorted(agents)
-    assert "task" in agents["orchestrator"]
-    for name in ("orchestrator", "planner-agent"):
-        assert "write_todos" in agents[name], f"{name} tools: {sorted(agents[name])}"
-    assert "write_todos" not in agents["researcher-agent"], "the researcher never had todos"
-    offenders = {name: sorted(tools) for name, tools in agents.items() if "delete" in tools}
-    assert not offenders, f"`delete` is offered to {offenders}; build their FilesystemMiddleware with the allowlist"

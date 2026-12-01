@@ -41,7 +41,7 @@ class TurnFacts:
     research_truncated: bool = False
     run_id: str | None = None
     emitted_card_types: frozenset[str] = frozenset()
-    answer_confidence: str | None = None
+    confidence: Any = field(default=None, repr=False)
 
     enabled_stages: frozenset[str] | None = None
 
@@ -104,8 +104,8 @@ class StageOutcome:
 @dataclass(frozen=True)
 class StageSpec:
     id: str
-    agent_group: AgentGroup
-    flag_slug: str
+    agent_group: AgentGroup | None
+    flag_slug: str | None
     timeout_s: float
     gate: Callable[[TurnFacts], GateDecision]
     handler: Callable[[StageContext], Awaitable[dict[str, Any] | StageEmpty | None]]

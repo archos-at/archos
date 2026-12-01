@@ -81,11 +81,11 @@ Windows: advice on prompts, tool descriptions and context must be dated **on or 
 | Block | Tokens (o200k) | Where |
 |---|---|---|
 | **System prompt, rendered** | **10,685** (chars/4 gives 10,540) | `core/prompts/chat_static.md` (4,905) plus `{{ answer_envelope_schema }}` (5,780) | <!-- brand-history -->
-| ↳ CARDS contract | **4,812** (45 % of the system prompt) | `cards/envelope.py:114` `render_envelope_cards_contract` |
-| ↳ ↳ shapes of `calculation` + `formula`, with worked examples | 2,506 | `cards/envelope.py:71` `ENVELOPE_SHAPE_TYPES` |
-| ↳ KINDS, FIELDS, CITATIONS, the three examples | 1,818 (examples alone 673) | `chat_static.md:80-117` |
+| ↳ CARDS contract | **4,812** (45 % of the system prompt) | `cards/model_cards.py:114` `render_envelope_cards_contract` |
+| ↳ ↳ shapes of `calculation` + `formula`, with worked examples | 2,506 | `cards/model_cards.py:71` `ENVELOPE_SHAPE_TYPES` |
+| ↳ KINDS, FIELDS, CITATIONS, the three examples | 1,818 (examples alone 673) | `chat_static_deep.md:80-117` |
 | ↳ envelope field list | 1,112 | `common/envelope_schema.py` |
-| ↳ formatting 922 · rules 689 · building_law 422 · voice 416 · role 228 · good_answer 160 · done 106 | | `chat_static.md` |
+| ↳ formatting 922 · rules 689 · building_law 422 · voice 416 · role 228 · good_answer 160 · done 106 | | `chat_static_deep.md` |
 | **Tool schemas, chat agent, inside a project** | **20,267** as bound for chat (20,798 on raw contracts) | 28 runtime tools 18,555 as bound (19,086 raw) + 6 file verbs 1,712 |
 | ↳ `ifc_measure` | **5,974** (description 2,449) | `tools/bim/measure_description.py`, `measure_input.py` |
 | ↳ `ifc_query` | 2,170 | |
@@ -209,7 +209,7 @@ That ADR is numbered 0154 only on the unmerged branch `origin/feat/chat-conversa
   - Modelled after change 1, terra goes **€0.057 → ≈ €0.044 per answer**.
 - **Quality:** a neutral-to-positive gain is expected: the stable head removes per-turn re-ordering. The branch's own reviews found that *storing* each turn's note costs more than it saves; take only the "stable head" variant.
 - **Risk:** the window moving in steps lets a single request carry up to 15k more history tokens.
-- **How to verify:** `test_cross_turn_prefix.py` exists on that branch only; the carry metric; the answer suite on a multi-turn set (`--set workspace` runs several turns).
+- **How to verify:** `test_cross_turn_prefix_deep.py` exists on that branch only; the carry metric; the answer suite on a multi-turn set (`--set workspace` runs several turns).
 
 ### 4. Stop paying the 1.25× cache-write charge on one-shot calls
 
@@ -230,11 +230,11 @@ That ADR is numbered 0154 only on the unmerged branch `origin/feat/chat-conversa
 - **Saving:** 8,144 tokens (ifc) + 1,092 (dxf) per call in projects without a model. That is ~33k tokens per turn, which become 0.05× reads after change 1, plus fewer competing tools.
 - **Quality:** expected positive (less selection noise); the BIM questions are unchanged in projects that have a model.
 - **Risk:** a model upload still in flight; the inventory cap of 50 rows may hide one. Use a BFF flag.
-- **How to verify:** a tool-scope unit test (`test_build_once.py` pattern); the answer suite plus `--set visual`.
+- **How to verify:** a tool-scope unit test (`test_deep_build_once.py` pattern); the answer suite plus `--set visual`.
 
 ### 6. Take the `calculation` and `formula` card shapes out of the static prompt
 
-- **Where:** set `cards/envelope.py:71` to `ENVELOPE_SHAPE_TYPES = ()`. The decision layer already attaches the shapes of likely cards per turn (`core/decisions.py` header; the `card_shapes_block` in `system.j2`). <!-- brand-history -->
+- **Where:** set `cards/model_cards.py:71` to `ENVELOPE_SHAPE_TYPES = ()`. The decision layer already attaches the shapes of likely cards per turn (`core/decisions.py` header; the `card_shapes_block` in `system.j2`). <!-- brand-history -->
 - **Guidance:**
   - A22 (09-02): system-prompt instructions only for content relevant to about ⅓ of traffic, the rest on demand.
   - A1: few-shot examples where they mirror the case.
@@ -260,7 +260,7 @@ That ADR is numbered 0154 only on the unmerged branch `origin/feat/chat-conversa
   - "You MUST match the language… e.g. If the query is in Chinese…";
   - `planner.j2` (5 MUST/NEVER), `orchestrator.j2` (2), `research_clarification.j2` (4).
 
-  `chat_static.md` and `system.j2` were already audited (`docs/audit/prompt-value-audit-2026-10.md`); these were not. <!-- brand-history -->
+  `chat_static_deep.md` and `system.j2` were already audited (`docs/audit/prompt-value-audit-2026-10.md`); these were not. <!-- brand-history -->
 - **Guidance:**
   - A12 (≥ 11-09): a mandatory step procedure, "be maximally thorough" and contradictions cost money and accuracy on current models.
   - A21 (09-08): mandatory procedures and emphasis boosters are anti-patterns; the prompt audit measured −9 % cost and +2 pp accuracy.
@@ -321,7 +321,7 @@ That ADR is numbered 0154 only on the unmerged branch `origin/feat/chat-conversa
 - medium effort as the research default (A2, A12);
 - the workspace door as client-side tool search (`workspace__search/describe/call`, A5).
 
-**Discrepancy between docs and code:** `docs/architecture/llm-providers.md` cites "the agent's `test_cross_turn_prefix.py`". That file exists only on the unmerged branch `origin/feat/chat-conversation-context-layout`, not on this branch. I did not modify the repo; it needs a fix in the change that lands or drops the proposed context-layout ADR. *Resolved 2026-11-10 by slice Q1, which ported the test with the stable head (ADR-0177).*
+**Discrepancy between docs and code:** `docs/architecture/llm-providers.md` cites "the agent's `test_cross_turn_prefix_deep.py`". That file exists only on the unmerged branch `origin/feat/chat-conversation-context-layout`, not on this branch. I did not modify the repo; it needs a fix in the change that lands or drops the proposed context-layout ADR. *Resolved 2026-11-10 by slice Q1, which ported the test with the stable head (ADR-0177).*
 
 ---
 

@@ -20,7 +20,7 @@ def _tools(config: dict, agent: str) -> list[str]:
     return list(config["functions"][agent]["tools"])
 
 
-@pytest.mark.parametrize("agent", ["shallow_research_agent", "deep_research_agent"])
+@pytest.mark.parametrize("agent", ["shallow_research_agent"])
 def test_every_tool_an_agent_lists_is_declared(config: dict, functions: dict, agent: str):
     groups = config.get("function_groups") or {}
     missing = [name for name in _tools(config, agent) if name not in functions and name not in groups]
@@ -32,7 +32,7 @@ def test_the_chat_works_the_review_canvas_as_one_function_group(config: dict):
     assert "canvas" in _tools(config, "shallow_research_agent")
 
 
-@pytest.mark.parametrize("agent", ["shallow_research_agent", "deep_research_agent"])
+@pytest.mark.parametrize("agent", ["shallow_research_agent"])
 def test_the_agent_can_see_a_plan_and_not_only_its_caption(config: dict, agent: str):
     assert "look" in _tools(config, agent)
 
@@ -47,14 +47,9 @@ def test_the_intake_agent_does_not_look(functions: dict):
     assert "look" not in functions["project_intake_agent"]["tools"]
 
 
-def test_both_agents_reach_the_same_knowledge_and_ris_tools(config: dict):
+def test_the_chat_agent_reaches_knowledge_and_the_law(config: dict):
     shallow = set(_tools(config, "shallow_research_agent"))
-    deep = set(_tools(config, "deep_research_agent"))
-    shared = {"knowledge_search", "look"}
-    assert shared <= shallow
-    assert shared <= deep
-    assert "law_lookup" in shallow
-    assert {"ris_search_tool", "ris_fetch_tool", "ris_catalog_lookup_tool"} <= deep
+    assert {"knowledge_search", "look", "law_lookup"} <= shallow
 
 
 def test_the_chat_surface_reaches_the_law_through_one_tool(config: dict, functions: dict):
@@ -73,21 +68,19 @@ def test_every_law_tool_resolves_to_a_data_source(config: dict):
     )
 
 
-def test_the_deep_researcher_can_show_a_file_and_not_only_cite_it(config: dict):
-    assert "surface_documents" in _tools(config, "deep_research_agent")
+def test_the_chat_agent_can_show_a_file_and_not_only_cite_it(config: dict):
+    assert "surface_documents" in _tools(config, "shallow_research_agent")
 
 
-def test_the_locator_is_declared_and_bound_on_both_answering_agents(config: dict, functions: dict):
+def test_the_locator_is_declared_and_reached_through_the_filesystem(config: dict, functions: dict):
     entry = functions.get("read_passage")
     assert entry is not None, "read_passage must be declared under `functions:`"
     assert entry["_type"] == "read_passage"
-    assert "read_passage" in _tools(config, "deep_research_agent")
     assert "read_passage" not in _tools(config, "shallow_research_agent")
     assert config["functions"]["shallow_research_agent"]["filesystem"] == "knowledge_search"
 
 
-def test_the_deep_writer_learns_a_card_shape_without_a_round_trip(config: dict):
-    assert "describe_card" not in _tools(config, "deep_research_agent")
+def test_the_agent_learns_a_card_shape_without_a_round_trip(config: dict):
     assert "describe_card" not in _tools(config, "shallow_research_agent")
 
 

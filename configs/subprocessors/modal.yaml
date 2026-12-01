@@ -19,10 +19,6 @@ env: [MODAL_TOKEN_ID]
 activation_env: [MODAL_TOKEN_ID, MODAL_TOKEN_SECRET]
 activation_files: ['~/.modal.toml']
 activation_config: ['_type:\s*deep_research_sandbox']
-sdks:
-  - 'py:langchain-modal'
-evidence:
-  - packages/agent/src/agent/agents/deep_researcher/deepagents_runtime.py
 copy:
   name:
     de: Modal Labs

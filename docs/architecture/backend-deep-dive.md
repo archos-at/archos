@@ -66,8 +66,8 @@ Browser WebSocket
 ```
 
 Key files:
-- Graph build: `packages/agent/src/agent/core/conversation.py` (`_build_graph`,
-  nodes). The escalation edge and the conversation-scoped state belong to the agent; the workflow only wires them up.
+- Graph build: `packages/agent/src/agent/core/deep/build.py` (`compose_deep_chat`, one
+  `create_deep_agent` graph); the turn runs through `core/deep/harness.py` (ADR-0201).
 - Workflow registration + response creation: `packages/agent/src/agent/core/conversation_register.py`.
 - Wire types: `packages/agent/src/agent/common/wire_v2.py`, the contract both tiers are
   generated from and tested against (`contracts/wire/v2/`).
@@ -1223,7 +1223,7 @@ thing the budget can buy. The live line names what is being read rather than a
 corpus: `status.retrieval.punkt` / `status.retrieval.page`
 ("Liest OIB-Richtlinie 2, Pkt. 3.5.2").
 
-A fetch it already made this turn is not made twice. `core/agent.py` derives a
+A fetch it already made this turn was not made twice: the retired chat loop derived a
 signature per call (`fetch_signature` in `common/tool_calls.py`: the tool plus
 its locus or its query and narrowing) and carries the turn's `executed_fetches`
 on the state; a `knowledge_search` or `read_passage` call whose signature already
@@ -1509,7 +1509,7 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    base corpus (`knowledge_layer.search.scoped_collections_for_site`), the
    OIB family prefetch, and every edition's binding role, and the turn reads
    the gate's note (`knowledge_context.gate_note`). The method that holds in
-   every country is constant: `<legal_method>` in `chat_static.md`, and
+   every country is constant: `<legal_method>` in `chat_static_deep.md`, and
    `law_gate.LEGAL_METHOD` for deep research's `{{ norm_doctrine }}`, which
    appends the gate's note or the chain. Deep research's **Jurisdiction**
    block (`law_gate.JURISDICTION_GROUNDING`) says to follow them.
@@ -1799,8 +1799,8 @@ answer are unaffected, and the fallback says so.
 
 ## 7. Deep research (a commissioned run)
 
-- The `deep_research` graph node no longer submits anything itself. It asks the
-  BFF to commission a RUN (`turn/commission.py` → `POST /api/internal/tasks`,
+- Retired by ADR-0201; this records what a stored run was. The `deep_research` graph node asked the
+  BFF to commission a RUN (`POST /api/internal/tasks`,
   `op: "research"`), which writes the `task_runs` row, mints the run's message
   in this thread and submits the job with that run's id (ADR-0062). The turn
   returns an EMPTY answer plus `run_id` / `run_message_id`, threaded through
@@ -1876,66 +1876,16 @@ and the worker writes the question and answer into that thread at completion
 This replaces the ADR-0023 Workflows scheduler, which was removed. See
 `docs/architecture/agent-skills.md`.
 
-**Deep-research agent graph internals**: the orchestrator/planner/researcher/
-writer middleware stack, structured-output contracts, and graph invariants
-(concurrency, recursion limit, skill filesystem permissions) live in
-`packages/agent/src/agent/agents/deep_researcher/README.md`. Its "Known limitations"
-section covers the remaining open defects found by a source audit against the
-installed `deepagents`/`langchain`/`langgraph` versions, several of which are
-now fixed — summarized in §9 below.
-
-### The deep researcher's seams
-
-The deep researcher (`packages/agent/src/agent/agents/deep_researcher/`) runs as
-an async job on a research worker, not on a chat turn, and it is the one agent
-built on **deepagents** rather than a LangGraph `StateGraph` of ours: an
-orchestrator LLM delegates to planner, researcher and writer subagents over a
-shared filesystem. `README.md` beside it has the diagram; `custom_middleware.py`
-is what that framework costs.
-
-- **Every call stays off the event loop.** A research worker heartbeats from the
-  same loop, and the ghost reaper (`apps/agent-host/src/agent_host/routes/job_reaper.py`)
-  fails a job with no sign of life for 300 s. A synchronous HTTP call inline
-  (the skill resolver was one) fails healthy jobs with a timeout that names
-  nothing, so it is wrapped in `asyncio.to_thread`, as `agent.py` does for
-  `_resolve_skills_blocking`. The runner heartbeats only once
-  `run_with_cancellation` (`apps/agent-host/src/agent_host/jobs/job_cancellation.py`) is
-  entered, so slow pre-run work belongs inside it. The symptom is in
-  [`gotchas.md`](../contributing/gotchas.md) ("no heartbeat received from worker").
-- **Nothing request-scoped is read from context.** There is no request in a
-  worker: the organization, the skills and the force list come off the state
-  (ADR-0018). Per-run state is built per run, because the agent instance is
-  shared across runs and tenants.
-- **The graph is streamed so a cutoff has something to salvage.** `cutoff.py`
-  keeps the newest full state seen; `finalize.py` is the pure pipeline over it.
-  A complete run and a salvaged one both go through `_finalize` in `agent.py`,
-  which calls `finalize_report`, so verification, sanitisation and the
-  confidence label cannot diverge between them. Post-processing of the report
-  therefore goes in `finalize.py` as a function of the state; anywhere else, the
-  salvage path skips it and a cut-off report ships unverified.
-- **A step that fetches evidence announces its round.** It opens
-  `retrieval_round_scope` around the dispatch and calls
-  `record_round_announcement` beside it, both from the same derived calls
-  (`tools/research.py`, `_query_call`). The round ledger lives on
-  `DeepResearchRunArtifacts`, per run. Without it the hits land under the round
-  before them, and the Herleitung draws a batch that fetched nothing.
-- **`deep_researcher` is a stored identifier.** It is stored in
-  `workflows.agent_type` (`apps/workspace/migrations/0017_workflows.sql`) and in
-  skills' `grid-agents` metadata, and listed in `AGENT_REGISTRY`
-  (`apps/agent-host/src/agent_host/registry.py`), `KNOWN_AGENTS`
-  (`skills/resolver.py`), `SKILL_AGENTS` and `KNOWN_SKILL_AGENTS`. The package
-  name follows it, not the other way round; renaming it drops every scoped skill
-  off deep research. `packages/agent/tests/skills/test_seeded_platform_skills.py`
-  guards a name nothing delivers to.
+**The deep researcher is retired** (ADR-0201): its package, its NAT registration and its
+job type are gone. `deep_researcher` stays a stored identifier: `workflows.agent_type`,
+skills' `grid-agents` metadata and `RETIRED_AGENTS` (`skills/resolver.py`), so a skill scoped
+to it alone is never served to chat.
 
 ## 8. Backend agent architecture & DRY debt
 
 Registered agents (via the runtime's `@register_function` + `FunctionBaseConfig`):
 `chat_deepresearcher_agent` (entrypoint), `shallow_research_agent`,
-`deep_research_agent` (+ eval/placeholder wrappers). The clarifier is no longer
-among them: it is a step of the conversation graph
-(`core/clarify.py`) configured by the `clarifier:` block on
-`chat_deepresearcher_agent`.
+`project_intake_agent`. The clarifier and deep research are no longer among them (ADR-0201).
 
 No shared base-agent class exists; the remaining agent classes each repeat: tool
 resolution/exclusion, `LLMProvider` construction, verbose/trace callback setup,
@@ -1964,7 +1914,7 @@ transcript). So the system prompt and every earlier turn are a prefix the next
 round and the next turn share byte for byte, and the provider's cache reaches
 past the system prompt into the history.
 
-1. **The platform prompt** — the system prompt, `chat_static.md` (≤ 5,000
+1. **The platform prompt** — the system prompt, `chat_static_deep.md` (≤ 5,000
    tokens plus the envelope schema rendered from the models). Identical for
    every tenant and every turn, which is what makes it both cacheable by the
    provider and manageable outside a release. **Authored and versioned in
@@ -2002,7 +1952,7 @@ which lives in the tool description that owns it (ADR-0060 (d)), a rail code
 enforces, or gone; the 2026-10 audit lists each line.
 
 **Git is the source of truth** (ADR-0060 (a)).
-`packages/agent/src/agent/core/prompts/chat_static.md` is the prompt review
+`packages/agent/src/agent/core/prompts/chat_static_deep.md` is the prompt review
 reads, and it is pushed to Langfuse, where labels carry experiments. It is also
 what a process renders when prompt management is off (the default), when the
 Langfuse keys are absent, when Langfuse is unreachable, or when it holds no
@@ -2245,9 +2195,9 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   `docs/architecture/llm-providers.md` and `docs/audit/scaling-review-2026-07.md` §6.1).
   Model-call retries were narrowed in the same change: `ModelRetryMiddleware`
   now retries only rate limits, timeouts, transport errors, and 5xx (was any
-  exception). See `packages/agent/src/agent/agents/deep_researcher/README.md`
+  exception). See the retired deep researcher's README (ADR-0201)
   "Known limitations" for details.
-- **Researcher-worker step cap — fixed 2026-07-27 (`tools/research.py`)** —
+- **Researcher-worker step cap — fixed 2026-07-27 (the retired deep researcher's research tool)** —
   each single-query researcher runnable now receives an explicit
   `recursion_limit=100` in its invoke config (was: relying on LangGraph's
   default of 25, which triggered `GraphRecursionError` early and fed the
@@ -2258,7 +2208,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   (`factory.py:569`)** — `_ORCHESTRATOR_RECURSION_LIMIT` changed from 2000
   to 150 so the step-count ceiling can actually fire as a hard stop before
   the 40-minute wall-clock killer surfaces as a generic internal error.
-- **Code-level query resubmission cap (`tools/research.py`) — fixed
+- **Code-level query resubmission cap (the retired deep researcher's research tool) — fixed
   2026-07-27** — the batch tool now tracks submitted query digests per run
   instance. After `MAX_QUERY_SUBMISSIONS=3` submissions of the same digest
   (was: prompt prose only that the model could ignore), the query is returned
@@ -2270,7 +2220,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   special-cases `TimeoutError` (matching "wall-clock" in the message to
   produce a German UI string), so users now see "Die Recherche hat ihr
   Zeitlimit erreicht" instead of a generic internal error.
-- **Research-note size cap (`tools/research.py`) — fixed 2026-07-27** —
+- **Research-note size cap (the retired deep researcher's research tool) — fixed 2026-07-27** —
   `_research_note_files` now truncates serialised payloads exceeding
   `RESEARCH_NOTE_MAX_CHARS=40_000` with a suffix marker, preventing a single
   oversized note from blowing the writer's context late in a run.
@@ -2297,7 +2247,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   degrades to 100 instead of failing) while `preferred_tools` still raises on
   empty (no tool name to invent). `ResearchNotes`/`ResearchPlan.model_json_schema()`
   no longer emit `minimum`/`maximum`/`minLength`/`maxLength`/`pattern`
-  anywhere in the nested tree. `tools/research.py`'s fenced-JSON fallback
+  anywhere in the nested tree. the retired deep researcher's research tool's fenced-JSON fallback
   parser remains as a second line of defense for non-conformant completions
   in general. See the same README section.
 - **Deep-research planner ceremony overhead** — deepagents' `StateBackend`
@@ -2336,7 +2286,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   (`DeepResearcherAgent._prepare_run()`, ADR-0018), but that one instance was
   then shared as a single `callbacks` entry across every concurrent
   researcher *worker* inside the run (up to `max_research_concurrency`,
-  default 6). `_run_research_query` (`tools/research.py`) now builds a
+  default 6). `_run_research_query` (the retired deep researcher's research tool) now builds a
   per-worker callbacks list via `cb.for_new_run()` (falling back to the same
   instance for callbacks without it) before each `researcher_runnable.ainvoke()`
   call — the outer/batch-level callbacks list itself is untouched. This

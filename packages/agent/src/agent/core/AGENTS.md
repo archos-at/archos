@@ -1,26 +1,26 @@
 # The agent: `core`
 
-The agent that answers every turn, and the per-turn conversation graph around it.
+The chat agent: one deepagents graph, one thread per conversation (`core/deep/`).
 
 How a turn runs, and each rule in full: [`chat-agent.md`](../../../../../docs/architecture/chat-agent.md).
 
-- Build at boot: anything that reads a file, compiles a graph or builds an index goes in
-  `register.py`, and a turn varies only through `TurnConfig`. `test_build_once.py`.
-- A switched-off data source stays bound and is refused at the `ToolNode`, so the tool
-  payload stays one prompt-cache shard per org.
+- Build at boot: the graph, its tools and its middleware are composed once in `deep/build.py`;
+  a turn varies only through `ChatTurnContext.extras`, never through graph state. `test_deep_build_once.py`.
+- Bind every tool, sorted by name, every turn; refuse a switched-off or out-of-scope call with a
+  `ToolMessage` in `ToolGuardMiddleware.aafter_model`. `test_deep_disabled_sources.py`.
 - Leave the wire names (`research_agent`, `shallow_research`, `chat_researcher`, `researcher`, …)
   alone: they are stored per turn. [The list](../../../../../docs/architecture/chat-agent.md#the-names-that-stay).
 - Scope a scan of `state.messages` for this turn with `answer_pipeline.this_turn`.
 - Answer a withheld tool call with a `ToolMessage`; never delete it from `tool_calls`.
-- Set a `ContextVar` a tool reads in `_tools_node`, around the `ToolNode` call, never in the agent node.
-- Send a synchronous call from a graph node through `asyncio.to_thread`. `test_prompt_render_off_the_loop.py`.
-- A per-turn value the model reads goes in the turn context and in one of
-  `context_layout.TURN_VALUES` / `CONVERSATION_VALUES`, never in `prompts/chat_static.md`.
-  `test_turn_context_message.py`, `test_context_layout.py`.
-- A line in `chat_static.md` passes the value test and the 5,000-token budget. `test_static_prompt_split.py`.
-- After the prose settles, change only a corrected quotation (ADR-0067). `TestChatRepairPass`.
-- A field the reader sees is lifted through `conversation.ANSWER_LIFTS`.
+- Set a `ContextVar` a tool reads in `awrap_tool_call`, around the handler. `test_deep_turn_context.py`.
+- A per-turn value the model reads goes in the turn note (`deep/middleware/prompt.NOTE_VALUES`) or a
+  `/memory/` file (`deep/memory.py`), never in `prompts/chat_static_deep.md`. `test_context_layout_deep.py`.
+- A line in `chat_static_deep.md` passes the value test and the 5,000-token budget. `test_static_prompt_deep.py`.
+- Turn N+1's request starts with turn N's, byte for byte: the head, the note and the question are
+  stored messages, and a changed head value travels as a `<context_update>`. `test_cross_turn_prefix_deep.py`.
+- After the prose settles, change only a corrected quotation (ADR-0067). `test_settle_repair_pass.py`.
+- A field the reader sees is lifted through `deep/harness.ANSWER_LIFTS`.
 
-Before you change what a round of tool calls costs or runs, the answer check, the clarify
-step or `chat_static.md`'s envelope and formatting rules, read their rows in
+Before you change what a turn of tool calls costs or runs, the answer check or
+`chat_static_deep.md`'s answer form, read their rows in
 [`chat-agent.md`](../../../../../docs/architecture/chat-agent.md#obligations).

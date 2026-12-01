@@ -19,7 +19,9 @@ def _request(**agent) -> JobRequest:
 def test_a_job_queued_with_a_class_path_runs_the_same_agent(class_path, agent_type):
     agent_cls = AGENT_REGISTRY[_request(agent_class_path=class_path).registered_agent_type].load()
 
-    assert f"{agent_cls.__module__}.{agent_cls.__qualname__}" == class_path.replace("agents.piloti", "core")
+    moved = {"agent.core.agent.ChatAgent": "agent.core.deep.job.DeepChatJob"}
+    expected = class_path.replace("agents.piloti", "core")
+    assert f"{agent_cls.__module__}.{agent_cls.__qualname__}" == moved.get(expected, expected)
     assert agent_type in AGENT_REGISTRY
 
 

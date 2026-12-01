@@ -217,7 +217,7 @@ def render_card_details(card_types: Iterable[str]) -> str:
     wanted = [t for t in dict.fromkeys(card_types) if t in by_type and t not in withheld]
     compose = ""
     if "surface" in wanted:
-        from agent.cards.envelope import compose_rule  # envelope imports this module
+        from agent.cards.model_cards import compose_rule  # model_cards imports this module
 
         wanted.remove("surface")
         compose = compose_rule()

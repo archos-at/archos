@@ -117,7 +117,7 @@ class TestSubmitDuplicateJobId:
             with patch("nat.front_ends.fastapi.async_jobs.job_store.JobStore", return_value=job_store):
                 with pytest.raises(DuplicateJobIdError):
                     await submit_agent_job(
-                        agent_type="deep_researcher",
+                        agent_type="researcher",
                         input_text="query",
                         owner="attacker@example.com",
                         principal=self.attacker,
@@ -148,7 +148,7 @@ class TestSubmitDuplicateJobId:
             with patch("nat.front_ends.fastapi.async_jobs.job_store.JobStore", return_value=job_store):
                 with pytest.raises(DuplicateJobIdError):
                     await submit_agent_job(
-                        agent_type="deep_researcher",
+                        agent_type="researcher",
                         input_text="query",
                         owner="user@example.com",
                         principal=self.owner,
@@ -164,7 +164,7 @@ class TestSubmitDuplicateJobId:
             with patch("nat.front_ends.fastapi.async_jobs.job_store.JobStore", return_value=job_store):
                 with patch("agent_host.jobs.submit.job_exists") as job_exists_spy:
                     result = await submit_agent_job(
-                        agent_type="deep_researcher",
+                        agent_type="researcher",
                         input_text="query",
                         owner="user@example.com",
                         principal=self.owner,
@@ -180,7 +180,7 @@ class TestSubmitDuplicateJobId:
         with patch.dict("os.environ", _submit_env(db_url)):
             with patch("nat.front_ends.fastapi.async_jobs.job_store.JobStore", return_value=job_store):
                 result = await submit_agent_job(
-                    agent_type="deep_researcher",
+                    agent_type="researcher",
                     input_text="query",
                     owner="user@example.com",
                     principal=self.owner,
@@ -206,7 +206,7 @@ class TestRollbackHardening:
                     with patch("agent_host.jobs.submit.rollback_job_submission") as rollback:
                         with pytest.raises(RuntimeError, match="db write failed"):
                             await submit_agent_job(
-                                agent_type="deep_researcher",
+                                agent_type="researcher",
                                 input_text="query",
                                 owner="user@example.com",
                                 principal=self.principal,
@@ -225,7 +225,7 @@ class TestRollbackHardening:
                         with patch("agent_host.jobs.submit.rollback_job_submission") as rollback:
                             with pytest.raises(RuntimeError, match="db write failed"):
                                 await submit_agent_job(
-                                    agent_type="deep_researcher",
+                                    agent_type="researcher",
                                     input_text="query",
                                     owner="user@example.com",
                                     principal=self.principal,
@@ -268,7 +268,7 @@ async def test_submit_route_maps_duplicate_job_id_to_409(submit_conflict_app):
     with TestClient(app) as client:
         response = client.post(
             "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "job_id": "job-1"},
+            json={"agent_type": "researcher", "input": "query", "job_id": "job-1"},
         )
 
     assert response.status_code == 409

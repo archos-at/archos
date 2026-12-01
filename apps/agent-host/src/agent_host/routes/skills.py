@@ -19,10 +19,9 @@ from .internal_auth import _require_internal_token
 
 logger = logging.getLogger(__name__)
 
-_OUTPUT_AGENT_TYPES: dict[str, str] = {
-    "chat": "researcher",
-    "deep-research": "deep_researcher",
-}
+_OUTPUT_AGENT_TYPES: dict[str, str] = {"chat": "researcher"}
+
+DEEP_RESEARCH_RETIRED = "deep research is retired: a job with output 'deep-research' is no longer run"
 
 
 SUBMIT_INPUT_MAX_CHARS = 48_000
@@ -286,6 +285,8 @@ async def submit_skill(body: SkillSubmitPayload, request: Request) -> SkillSubmi
     from ..jobs.run_envelope import capture_request_envelope
 
     output = body.resolved_output
+    if output not in _OUTPUT_AGENT_TYPES and not body.agent_type:
+        raise HTTPException(410, DEEP_RESEARCH_RETIRED)
     agent_type = body.agent_type or _OUTPUT_AGENT_TYPES[output]
 
     try:

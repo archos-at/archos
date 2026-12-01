@@ -13,9 +13,7 @@ ROOT = Path(__file__).resolve().parents[5]
 CONFIG = ROOT / "configs" / "config_oib_openrouter.yml"
 SNAPSHOT = ROOT / "packages" / "agent" / "tests" / "fixtures" / "model_facing_text.json"
 
-AGENT_TYPES = frozenset(
-    {"data_source_registry", "research_agent", "deep_research_agent", "deep_research_skills", "project_intake_agent"}
-)
+AGENT_TYPES = frozenset({"data_source_registry", "research_agent", "project_intake_agent"})
 WEB_SEARCH_TYPE = "tavily_web_search"
 SCHEMA_ARGUMENT = {
     "strict_json_response_format": 0,
@@ -76,11 +74,6 @@ def _response_format(key: str, payload: dict[str, Any]) -> dict[str, dict[str, A
 
 
 async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
-    from agent.agents.deep_researcher import register as deep_register
-    from agent.agents.deep_researcher.custom_middleware import SourceRegistryMiddleware
-    from agent.agents.deep_researcher.factory import build_deep_research_tool_set
-    from agent.agents.deep_researcher.tools.research import build_research_batch_tool
-    from agent.agents.deep_researcher.tools.source_routing import build_lookup_source_catalog_tool
     from agent.agents.intake.lookups import make_intake_lookup_tools
     from agent.agents.intake.reading import make_read_document_tool
     from agent.agents.intake.tools import make_intake_tools
@@ -88,8 +81,7 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
     from agent.common.backend_tools import BACKEND_READ_TOOLS
     from agent.common.backend_tools import describe_backend_tool
     from agent.core import register as agent_register
-    from agent.core.clarify import ClarifierSettings
-    from agent.core.clarify import resolve_tools
+    from agent.core.ask_user import deep_ask_user_tool
     from nat.builder.workflow_builder import WorkflowBuilder
     from nat.data_models.config import Config
     from nat.runtime.loader import PluginTypes
@@ -116,26 +108,7 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
 
         chat_config = builder.get_function_config("shallow_research_agent")
         chat = agent_register._chat_bound(await agent_register._load_tools(chat_config, builder), chat_config, builder)
-        out.update(_tool_entries("chat", chat))
-
-        deep_config = builder.get_function_config("deep_research_agent")
-        sources = await deep_register._explicit_tools(builder, deep_config)
-        tool_set = build_deep_research_tool_set(
-            sources,
-            source_registry_middleware=SourceRegistryMiddleware({tool.name for tool in sources}),
-            max_concurrent_source_tool_calls=deep_config.max_concurrent_source_tool_calls,
-            max_source_tool_batch_size=deep_config.max_source_tool_batch_size,
-        )
-        batch = build_research_batch_tool(
-            researcher_runnable=None,
-            callbacks=[],
-            max_research_concurrency=deep_config.max_research_concurrency,
-            researcher_tool_names={tool.name for tool in tool_set.researcher_tools},
-        )
-        router = build_lookup_source_catalog_tool(sources, domain_catalog_path=deep_config.domain_catalog_path)
-        out.update(_tool_entries("deep_research.researcher", tool_set.researcher_tools))
-        out.update(_tool_entries("deep_research.orchestrator", [*tool_set.helper_tools, batch]))
-        out.update(_tool_entries("deep_research.source_router", [router]))
+        out.update(_tool_entries("chat", [*chat, deep_ask_user_tool]))
 
         intake_config = builder.get_function_config("project_intake_agent")
         own = [*make_intake_tools(SimpleNamespace()), make_read_document_tool()]
@@ -143,9 +116,6 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
         names = {tool.name for tool in own}
         out.update(_tool_entries("intake", [*own, *(tool for tool in shared if tool.name not in names)]))
         out.update(_tool_entries("intake.lookups", make_intake_lookup_tools()))
-
-        clarifier = ClarifierSettings.model_validate(raw["workflow"]["clarifier"])
-        out.update(_tool_entries("clarifier", await resolve_tools(clarifier, builder)))
 
         bound = {key.split(":", 2)[2] for key in out}
         tools = [name for name, config in functions.items() if config.get("_type") not in AGENT_TYPES]
@@ -205,14 +175,8 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     from ris_adapter.lookup.picker import RisPassagePlan
     from ris_adapter.register import RisSearchPlan
 
-    from agent.agents.deep_researcher.anatomy import ReportAnatomyDraft
-    from agent.agents.deep_researcher.models.subagent_contracts import ResearchNotes
-    from agent.agents.deep_researcher.models.subagent_contracts import ResearchPlan
     from agent.common.claim_judge import CheckReply
-    from agent.common.envelope_schema import render_envelope_response_format
     from agent.common.llm_factory import strict_json_response_format
-    from agent.core.models.clarify import ClarificationResponse
-    from agent.core.models.clarify import PlanResponse
     from agent.knowledge.dossier import DossierReply
     from agent.knowledge.folder_cards.build import CardReply
     from agent.knowledge.law_lookup.picker import PassagePlan
@@ -227,11 +191,6 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     from agent.stages.follow_ups import FollowUpsDraft
 
     bound = (
-        ReportAnatomyDraft,
-        ResearchNotes,
-        ResearchPlan,
-        ClarificationResponse,
-        PlanResponse,
         CheckReply,
         DossierReply,
         CardReply,
@@ -252,7 +211,6 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
             schema = plan_model(law_source(source_id))
             payload = type_to_response_format_param(schema)
             out.update(_response_format(f"{schema.__qualname__}[{source_id}]", payload))
-    out.update(_response_format("answer_envelope", render_envelope_response_format()))
 
 
 def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:
@@ -264,16 +222,12 @@ def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:
     from agent.cards.catalog import render_card_catalog
     from agent.cards.catalog import render_card_details
     from agent.cards.catalog import render_card_index
-    from agent.cards.envelope import render_envelope_cards_contract
     from agent.cards.models import AnswerCard
     from agent.cards.prompt import build_card_generation_prompt
-    from agent.common.envelope_schema import render_envelope_schema
 
     def rows(entries: list[tuple[str, str]]) -> str:
         return "\n".join(f"{card_type}: {line}" for card_type, line in entries)
 
-    out["prompt:answer_envelope_schema"] = _entry(render_envelope_schema())
-    out["prompt:envelope_cards_contract"] = _entry(render_envelope_cards_contract())
     out["prompt:card_generation"] = _entry(build_card_generation_prompt())
     out["prompt:card_index"] = _entry(render_card_index())
     out["prompt:card_index[exclude_chat_only]"] = _entry(render_card_index(exclude=CHAT_ONLY_CARD_TYPES))

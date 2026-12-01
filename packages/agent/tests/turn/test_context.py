@@ -65,7 +65,6 @@ def stubs(monkeypatch):
         "lessons": "LESSONS",
         "digest": "LIVE",
         "stages": frozenset({"follow_ups"}),
-        "deep_research_allowed": True,
         "tasks_allowed": True,
     }
 
@@ -86,7 +85,6 @@ def stubs(monkeypatch):
         calls["flags_project"] = project_id
         return TurnFlags(
             enabled_stages=calls["stages"],
-            deep_research_allowed=calls["deep_research_allowed"],
             tasks_allowed=calls["tasks_allowed"],
         )
 
@@ -153,15 +151,12 @@ class TestLoadTurnContext:
         assert context.project_context == "FROZEN"
 
     async def test_no_stage_has_a_model_but_the_capability_half_is_still_resolved(self, stubs):
-        stubs["deep_research_allowed"] = False
-
         context = await load_turn_context(
             _request(organization_id="org"), conversation_id="c1", query_text="q", resolve_stages=False
         )
 
         assert stubs["stages_args"] == ("org", False)
         assert context.stage_facts.enabled_stages == frozenset()
-        assert context.deep_research_allowed is False
 
     async def test_no_organization_resolves_nothing_and_keeps_the_permissive_defaults(self, stubs):
         context = await load_turn_context(
@@ -170,18 +165,8 @@ class TestLoadTurnContext:
 
         assert "stages_args" not in stubs
         assert context.stage_facts.enabled_stages == frozenset()
-        assert context.deep_research_allowed is True
 
-    async def test_a_withdrawn_flag_reaches_the_turn(self, stubs):
-        stubs["deep_research_allowed"] = False
-
-        context = await load_turn_context(
-            _request(organization_id="org"), conversation_id="c1", query_text="q", resolve_stages=True
-        )
-
-        assert context.deep_research_allowed is False
-
-    async def test_the_two_capabilities_are_withdrawn_independently(self, stubs):
+    async def test_a_withdrawn_task_capability_reaches_the_turn(self, stubs):
         stubs["tasks_allowed"] = False
 
         context = await load_turn_context(
@@ -189,9 +174,8 @@ class TestLoadTurnContext:
         )
 
         assert context.tasks_allowed is False
-        assert context.deep_research_allowed is True
 
-    async def test_a_failed_context_load_leaves_deep_research_allowed(self, stubs):
+    async def test_a_failed_context_load_leaves_no_project_context(self, stubs):
         stubs["digest"] = TypeError("a bug, not a transport failure")
 
         context = await load_turn_context(
@@ -202,7 +186,6 @@ class TestLoadTurnContext:
         )
 
         assert context.project_context is None
-        assert context.deep_research_allowed is True
 
     async def test_the_three_round_trips_overlap(self, monkeypatch):
 
@@ -594,20 +577,17 @@ class TestAConfinedTurnOffersNothingTheWholeProjectReads:
             context = await self._settled(self._signed())
         assert context.confined is True
         assert context.restricted_scope == ("proj_p1_r0123456789ab",)
-        assert (context.deep_research_allowed, context.tasks_allowed) == (False, False)
 
     async def test_a_conversation_that_drew_on_one_stays_confined_with_nothing_drawable(self, stubs):
         with bound_use(drawable=(), confined=True):
             context = await self._settled(self._signed())
         assert context.restricted_scope == ()
         assert context.confined is True
-        assert (context.deep_research_allowed, context.tasks_allowed) == (False, False)
 
     async def test_nothing_drawable_and_nothing_recorded_is_an_open_turn(self, stubs):
         with bound_use(drawable=(), confined=False):
             context = await self._settled(self._signed())
         assert context.confined is False
-        assert (context.deep_research_allowed, context.tasks_allowed) == (True, True)
 
     async def test_restricted_memory_served_this_turn_confines_it(self, stubs):
         with bound_use(drawable=()) as use:
@@ -618,7 +598,6 @@ class TestAConfinedTurnOffersNothingTheWholeProjectReads:
     async def test_an_open_scope_keeps_what_the_tenant_allows(self, stubs):
         context = await self._settled(self._signed(["proj_p1"]))
         assert context.confined is False
-        assert (context.deep_research_allowed, context.tasks_allowed) == (True, True)
 
     async def test_the_fail_open_context_stays_confined(self, stubs):
         stubs["digest"] = TypeError("a bug, not a transport failure")
@@ -626,4 +605,3 @@ class TestAConfinedTurnOffersNothingTheWholeProjectReads:
             context = await self._settled(self._signed())
         assert context.project_context is None
         assert context.confined is True
-        assert (context.deep_research_allowed, context.tasks_allowed) == (False, False)

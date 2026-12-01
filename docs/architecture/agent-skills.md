@@ -378,7 +378,7 @@ should not copy it without checking.
 
 There is no `presentation/` collection any more. Its one skill, `diagrams`,
 was retired because every rule it held was already in the static prompt
-(`chat_static.md` `<formatting>`), and loading it cost a full round. What a
+(`chat_static_deep.md` `<formatting>`), and loading it cost a full round. What a
 diagram is drawn as, and why, is in
 [`docs/design/answer-visuals.md`](../design/answer-visuals.md).
 
@@ -440,7 +440,7 @@ A later source wins a name clash, which is the middleware's own layering.
   `middleware` takes the skills slot by name). The agent's loop is its own
   LangGraph graph, not `create_agent`, so it cannot host `AgentMiddleware`, and
   its system prompt must stay byte-identical across turns
-  (`test_turn_context_message.py`); `SkillRuntime.catalog_block` therefore runs
+  (`test_turn_note_deep.py`); `SkillRuntime.catalog_block` therefore runs
   the middleware's own `before_agent` (load from the backend) and
   `modify_request` (render) and puts the section in the turn context
   (`system.j2` `skills_block`). Same text, same loader, both agents. Nothing a
@@ -1245,8 +1245,7 @@ history surfaces, and the run-history link and job-glyph rendering that
   up.
 - `packages/agent/tests/tools/documents/test_draft_tools.py` — the one `read_file`
   reading drafts and skills, and a skill path never writable;
-  `packages/agent/tests/agents/deep_researcher/test_factory.py` — the office's skills
-  go to the writer alone; `packages/agent/tests/test_deepagents_contract.py` — the
+  `packages/agent/tests/test_deepagents_contract.py` — the
   Deep Agents internals the backend and the catalog render rest on.
 - `packages/agent/tests/turn/test_payload.py` and
   `packages/agent/tests/turn/test_payload_parsing.py` — the envelope parsing,

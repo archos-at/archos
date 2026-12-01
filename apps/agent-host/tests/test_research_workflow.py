@@ -49,7 +49,7 @@ def _job_store() -> MagicMock:
 async def _submit(job_id: str = "job-1", *, priority: str | None = None, organization_id: str = "org-a") -> str:
     with patch("nat.front_ends.fastapi.async_jobs.job_store.JobStore", return_value=_job_store()):
         return await submit.submit_agent_job(
-            agent_type="deep_researcher",
+            agent_type="researcher",
             input_text=SECRET_QUESTION,
             owner="user@example.com",
             principal=OWNER,
@@ -118,8 +118,8 @@ def _stored(**overrides: Any) -> str:
         "config_file_path": "configs/config.yml",
         "job_id": "job-1",
         "input_text": SECRET_QUESTION,
-        "agent_type": "deep_researcher",
-        "agent_config_name": "deep_research_agent",
+        "agent_type": "researcher",
+        "agent_config_name": "shallow_research_agent",
         **overrides,
     }
     return payload_crypto.serialize_encrypted(payload)

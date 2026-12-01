@@ -17,7 +17,7 @@ def _sample_payload():
         config_path="/app/configs/c.yml",
         job_id="job-1",
         input_text="research this",
-        agent_type="deep_researcher",
+        agent_type="researcher",
         parent_trace_context=("span", "fn", "fname", "run", 123, "conv", {"tag": "v"}),
         available_documents=[{"file_name": "d.pdf", "summary": "s"}],
         data_sources=["web"],
@@ -44,7 +44,7 @@ def test_payload_keys_match_run_agent_job_signature():
 def test_the_payload_names_the_agent_by_its_registry_key():
     payload = _sample_payload()
 
-    assert payload["agent_type"] == "deep_researcher"
+    assert payload["agent_type"] == "researcher"
     assert "agent_class_path" not in payload
 
 

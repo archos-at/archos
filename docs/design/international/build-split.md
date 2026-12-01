@@ -206,7 +206,7 @@ Waves 1 to 4 built every new path beside the old one, behind a switch whose off 
 
 | Session | Takes out | Contract |
 |---|---|---|
-| R1 agent | `citations/binding.py` and its host regex (callers move to `citations/roles.py`), `knowledge-layer/chat_binding.py`, the static `<building_law>` block (`chat_static.md`, `prompt.py`, `norm_registry.py`) and `test_static_prompt_split.py`'s byte pin, `common/applicability.py`, the Austria defaults in `agent/common` and `agent/citations`, every fallback taken when the turn has no knowledge context | With no context the agent fails closed: no verdict, no edition named binding, the gate's note. The corpus backfill (`LEGACY_CORPUS_COUNTRY`, `backfill_legacy_marks`) stays until it has run in production |
+| R1 agent | `citations/binding.py` and its host regex (callers move to `citations/roles.py`), `knowledge-layer/chat_binding.py`, the static `<building_law>` block (`chat_static_deep.md`, `prompt.py`, `norm_registry.py`) and `test_static_prompt_deep.py`'s byte pin, `common/applicability.py`, the Austria defaults in `agent/common` and `agent/citations`, every fallback taken when the turn has no knowledge context | With no context the agent fails closed: no verdict, no edition named binding, the gate's note. The corpus backfill (`LEGACY_CORPUS_COUNTRY`, `backfill_legacy_marks`) stays until it has run in production |
 | R2 workspace | The switches `knowledge-context`, `building-law-chain`, `time-editions` and the branches they choose between; `bff/oib/applicable-standards.ts` and its UI, `base-knowledge/platform/applicability.ts` where the rulesets replace it, the Austria lists in intake and project setup | The BFF sends the knowledge context on every turn; who reads which country is the entitlement rows (`knowledge_country_entitled`), never a WorkOS switch. Writes ADR-0175 (the cut-over), amends the flag-off sentences of ADR-0158 to 0174 |
 
 Kept as switches, because they gate data or a contract that does not exist yet rather than an old path: `site-resolution` (the BEV import), `source-monitors`, the residency switches (the EU contract). `office-base-knowledge`, `licensed-seam`, `source-routing` and `platform-base-knowledge` are rollout switches for capabilities with no old twin; R2 lists each with a keep-or-remove reason in ADR-0175.
@@ -242,7 +242,7 @@ Merged on develop: #1593 (one visibility predicate), #1592 (PDFs parsed only in 
 
 | PR | Owner | State at stop | What it needs |
 |---|---|---|---|
-| #1599 prefix caching and token budget | Q1 | reviewed, fixes in | the answer suite (blocked on OpenRouter credit), renumber; watch items in its body; `chat_static.md:6` is incomplete and needs `prompts:push -- --apply` |
+| #1599 prefix caching and token budget | Q1 | reviewed, fixes in | the answer suite (blocked on OpenRouter credit), renumber; watch items in its body; `chat_static_deep.md:6` is incomplete and needs `prompts:push -- --apply` |
 | #1589 applicability per building | R2 | deferred, handover in its body | merge develop (it is behind #1584), gates, captures, `at-scopes.json` proposed on dev |
 
 **Branches without a PR.** `m1/competence-directives` (finding 14, competence decides directives): resolver side done, handover in `docs/design/international/handover-competence-directives.md` on that branch. The office half is decided (option A: an unlinked addressee answers `authority_unknown`, no prefix fallback).

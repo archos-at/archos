@@ -140,6 +140,7 @@ export interface MessageProvenance {
   quoteStamps?: QuoteStamp[]
   confidenceCheck?: ConfidenceCheck
   answerConfidenceVersion?: 1 | 2
+  confidencePending?: true
   lookupFoundNothing?: true
 }
 
@@ -530,6 +531,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
   if (input.answerConfidenceVersion === 1 || input.answerConfidenceVersion === 2) {
     out.answerConfidenceVersion = input.answerConfidenceVersion
   }
+  if (input.confidencePending === true) out.confidencePending = true
   if (input.lookupFoundNothing === true) out.lookupFoundNothing = true
 
   return Object.keys(out).length > 0 ? out : null

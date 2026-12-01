@@ -13,7 +13,7 @@ from pydantic import create_model
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.tools import filesystem_tools
 
-PROMPT = Path(__file__).resolve().parents[4] / "packages/agent/src/agent/core/prompts/chat_static.md"
+PROMPT = Path(__file__).resolve().parents[4] / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
 
 MAX_DESCRIPTION_TOKENS = 1_890
 MAX_SCHEMA_TOKENS = 1_260

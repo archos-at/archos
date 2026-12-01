@@ -37,16 +37,9 @@ class TestConversationState:
         for gone in ("user_intent", "depth_decision", "routing_reason"):
             assert gone not in ConversationState.model_fields
 
-    def test_state_carries_the_escalation_ask_as_two_plain_fields(self):
-        state = ConversationState(
-            messages=[HumanMessage(content="Test")],
-            escalate_to_deep=True,
-            escalation_ask_reason="zu breit für eine Antwort",
-        )
-
-        assert state.escalate_to_deep is True
-        assert state.escalation_ask_reason == "zu breit für eine Antwort"
-        assert "shallow_result" not in ConversationState.model_fields
+    def test_state_carries_no_escalation_ask(self):
+        for gone in ("escalate_to_deep", "escalation_ask_reason", "clarifier_result", "shallow_result"):
+            assert gone not in ConversationState.model_fields
 
     def test_state_carries_no_field_nothing_reads(self):
         for gone in ("final_report", "cards"):
@@ -58,7 +51,6 @@ class TestConversationState:
         assert state.user_info is None
         assert state.routing_decision is None
         assert state.escalation_reason is None
-        assert state.escalate_to_deep is None
         assert state.data_sources is None
 
     def test_state_with_data_sources(self):
@@ -104,10 +96,8 @@ class TestConversationState:
             ],
             user_info={"role": "developer"},
             routing_decision="shallow",
-            escalate_to_deep=False,
             data_sources=["web_search", "confluence"],
         )
 
         assert state.routing_decision == "shallow"
-        assert state.escalate_to_deep is False
         assert state.data_sources == ["web_search", "confluence"]

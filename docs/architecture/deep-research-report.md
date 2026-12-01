@@ -9,8 +9,8 @@ report is delivered around a list of them rather than as one wall of Markdown.
 
 | On the message | Produced by | Rendered as |
 |---|---|---|
-| `content` | the writer (`prompts/writer.j2`), verified and sanitised in `finalize.py` | the prose, with `[N]` markers and the sources row |
-| `answer_meta` | one structured call over the finished report (`deep_researcher/anatomy.py`), gated by `common/envelope_gates.gate_answer_meta` | the same masthead a chat answer has: verdict when there is one copyable value, summary, topic, context; takeaways and callout after the prose |
+| `content` | the writer (`prompts/writer.j2`), verified and sanitised by the run's finalizer | the prose, with `[N]` markers and the sources row |
+| `answer_meta` | one structured call over the finished report (the report anatomy), gated by `common/envelope_gates.gate_answer_meta` | the same masthead a chat answer has: verdict when there is one copyable value, summary, topic, context; takeaways and callout after the prose |
 | `findings` | the same call, under `common/findings.py` | the Befundmatrix between the masthead and the prose (`FindingsMatrix.tsx`), and a table in the Word export |
 | `stages.followUps` | the follow-ups stage's own handler, run in the job runner under the org flag | the follow-up chips under the report |
 | `retrieval_ledger`, `skills_hidden` | recorded on the deep state; lifted by `run_result.extract_answer_transparency` | the Herleitung and the skills disclosure |
@@ -52,8 +52,8 @@ list the reader can strike and extend, the genre (`inspection_report`,
 (`quick_check`, `expert_report`) as choices. An untouched plan approves with the
 bare keyword; an edited one sends the keyword and the edits as JSON
 (`clarify.parse_plan_reply`, `apply_plan_edits`). The decision model
-pre-selects genre and depth before the planner runs (`plan_decisions.py`), and
-the planner is told.
+pre-selected genre and depth before the planner ran (retired with the clarify step,
+ADR-0201).
 
 The approved plan is binding: it reaches the orchestrator, the planner and the
 writer (`factory.py` `prompt_values`); the sections become the required
@@ -88,7 +88,7 @@ title and shelf), and a dialog over the card (`DocumentsDialog.tsx`, mode
 The names travel as `basis` / `excluded` in the approval JSON
 (`clarify.apply_plan_edits`), are resolved against the inventory
 (`common/plan_documents.py` — `documents_from_plan`) and reach the worker as
-`documents` on the submission (`turn/commission.py`, the BFF's `TaskPlan`,
+`documents` on the submission (the commission, the BFF's `TaskPlan`,
 `submitAgentRun`, `POST /v1/internal/skills/submit`) beside the approved plan
 as `clarifier_result`. `MAX_PLAN_DOCUMENTS` (20) bounds each list on every
 side.
@@ -97,7 +97,7 @@ While the run goes, „Dokument hinzufügen" on the block opens the same dialog
 in mode `add`: the addition travels as a job event
 (`POST /v1/jobs/async/job/{id}/documents` → `job.document_added`), the
 worker's monitor hands it to the research tool before its next batch
-(`deep_researcher/control.py` — `take_added_documents`, an
+(the run's control — `take_added_documents`, an
 `ADDED_DOCUMENTS_NOTICE` on the batch result) and to the ledger fold, so the
 receipt shows the new row at once. An addition that lands after the last
 batch, or after „Jetzt schreiben", reaches no batch; the finalizer counts it

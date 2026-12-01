@@ -3,17 +3,35 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.common import profiler as profiler_mod
 from agent.common.platform_lessons import LessonsResolution
 from agent.core import conversation_register as register_mod
 from agent.core.conversation_register import ChatDeepResearcherConfig
 from agent.core.conversation_register import chat_deepresearcher_agent
+from agent.core.deep.harness import ANSWER_LIFTS
+from agent.core.models import ConversationState
+from agent.core.models import ResearchAgentState
 from agent.knowledge import ingest_status_store
 from agent.project_context import RequestContext
 from agent.turn import context as context_mod
 from agent.turn import inventory as inventory_mod
+
+
+class _ScriptedAgent:
+    def __init__(self, answer):
+        self._answer = answer
+
+    async def stream(self, state: ConversationState, thread_id: str | None = None):
+        shared = {name: getattr(state, name) for name in ResearchAgentState.model_fields if hasattr(state, name)}
+        result = await self._answer(ResearchAgentState(**shared))
+        lifted = {field: getattr(result, source) for source, field in ANSWER_LIFTS}
+        final = state.model_copy(update={name: value for name, value in lifted.items() if value is not None})
+        final.messages = list(result.messages)
+        yield final
+
+    async def append_context_message(self, thread_id: str, text: str) -> None:
+        return None
 
 
 class _Fn:
@@ -46,17 +64,17 @@ async def _never(_state):  # pragma: no cover - the turn never escalates here
 
 @pytest.fixture
 def workflow_harness(monkeypatch):
-    seen: dict = {"scheduled": [], "from_context": 0, "spans": []}
+    seen: dict = {"scheduled": [], "from_context": 0, "spans": [], "config": {}}
 
     monkeypatch.setattr(profiler_mod, "_post_profiler_spans", lambda payload: seen["spans"].extend(payload["spans"]))
 
     async def no_documents(_collection):
         return []
 
-    async def memory_checkpointer(_db):
-        return InMemorySaver()
+    async def scripted_agent(_config, builder):
+        return _ScriptedAgent((await builder.get_function("shallow_research_agent")).ainvoke)
 
-    monkeypatch.setattr(register_mod, "get_checkpointer", memory_checkpointer)
+    monkeypatch.setattr(register_mod, "_build_agent", scripted_agent)
     monkeypatch.setattr(inventory_mod, "get_available_documents_async", no_documents)
     monkeypatch.setattr(ingest_status_store, "in_flight_files", lambda _names: {})
     monkeypatch.setattr(context_mod, "resolve_platform_lessons", lambda _cid: LessonsResolution(digest=None, arm="off"))
@@ -73,7 +91,7 @@ def workflow_harness(monkeypatch):
     monkeypatch.setattr(RequestContext, "from_context", classmethod(counting))
 
     async def workflow(shallow):
-        config = ChatDeepResearcherConfig()
+        config = ChatDeepResearcherConfig(**seen["config"])
         gen = chat_deepresearcher_agent.__wrapped__(config, _Builder(shallow))
         return gen, await gen.__anext__()
 
