@@ -194,6 +194,15 @@ export async function findConversationTenancy(
   return row ?? null
 }
 
+export async function findConversationStartedAt(conversationId: string, organizationId: string): Promise<Date | null> {
+  const [row] = await getDb()
+    .select({ createdAt: conversations.createdAt })
+    .from(conversations)
+    .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
+    .limit(1)
+  return row ? new Date(row.createdAt) : null
+}
+
 export async function updateConversationVisibilityInOrg(
   conversationId: string,
   organizationId: string,

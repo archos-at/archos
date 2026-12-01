@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Literal
 
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.backends.protocol import EditResult
@@ -75,6 +76,8 @@ if TYPE_CHECKING:
     from .listing import Listing
 
 logger = logging.getLogger(__name__)
+
+DESCRIBED_SHELVES: dict[Mount, Literal["project", "office_shelf"]] = {"project": "project", "office": "office_shelf"}
 
 
 class EstateBackend(BackendProtocol):
@@ -357,6 +360,22 @@ class EstateBackend(BackendProtocol):
             logger.info("estate: no folder abstracts", exc_info=True)
             return {}
 
+    async def _described(self, mount: Mount | None) -> dict[str, str]:
+        from agent.common.bff_http import SignedEnvelope
+        from agent.knowledge.estate_tree_client import read_estate_tree
+        from agent.project_context import get_request_envelope_from_context
+
+        shelf = DESCRIBED_SHELVES.get(mount) if mount is not None else None
+        header, signature = get_request_envelope_from_context()
+        if shelf is None or not header or not signature:
+            return {}
+        try:
+            tree = await read_estate_tree(shelf, SignedEnvelope(header=header, signature=signature), limit=1)
+        except Exception:  # noqa: BLE001 - a description is a line beside the counts, never worth the listing
+            logger.info("estate: no folder descriptions", exc_info=True)
+            return {}
+        return {folder.path: folder.description for folder in tree.folders if folder.description}
+
     async def _folder_card(self, parsed: EstatePath) -> Listing | None:
         from .listing import has_real_readme
         from .listing import render_readme
@@ -388,10 +407,14 @@ class EstateBackend(BackendProtocol):
                 listing = render_root(files, drafts=drafts)
             else:
                 in_flight = await _in_flight([file for file in files if file.mount == parsed.mount])
+                abstracts, described = await asyncio.gather(
+                    self._abstracts(files, parsed.mount), self._described(parsed.mount)
+                )
                 listing = render_folder(
                     files,
                     parsed,
-                    abstracts=await self._abstracts(files, parsed.mount),
+                    abstracts=abstracts,
+                    described=described,
                     in_flight=in_flight,
                     depth=max(1, min(int(depth or 1), 4)),
                 )

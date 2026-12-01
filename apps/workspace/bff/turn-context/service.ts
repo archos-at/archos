@@ -6,17 +6,17 @@ import { NotFoundError } from '@/lib/api/errors'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
-import { findConversationTenancy } from '@/lib/conversations/repository'
+import { findConversationStartedAt, findConversationTenancy } from '@/lib/conversations/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { resolveOrgInstructions } from '@/lib/org-instructions/service'
-import { buildProjectMemoryDigest } from '@/lib/projects/memory-service'
+import { buildMemoryDigests } from '@/lib/projects/memory-service'
 import { buildPersonalMemoryDigest } from '@/lib/personal-memory/service'
 import { isTemporaryConversation } from '@/lib/conversations/temporary'
 import type { DigestTiming } from '@/lib/projects/memory-recall'
-import { buildProposalDecisionsBlock, composeMemoryContext } from '@/lib/projects/proposal-decisions'
+import { buildProposalDecisionsBlock } from '@/lib/projects/proposal-decisions'
 import { buildReviewDecisionsBlock } from '@/lib/documents/review-decisions'
-import { buildFolderDescriptionsBlock } from '@/lib/filing/folder-descriptions-block'
+import { buildFolderDescriptionBlocks } from '@/lib/filing/folder-descriptions-block'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { promptFacts, type PromptFacts } from '@/lib/conversation-context'
 import type { ConversationDecision } from '@/lib/conversation-context/wire'
@@ -36,7 +36,9 @@ import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
 import { TurnContextTiming } from './timing'
-import type { TurnContextRequest, TurnContextResponse } from './wire'
+import type { TurnContextPart, TurnContextRequest, TurnContextResponse } from './wire'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
+import { calendarDayIn } from '@/lib/format'
 import {
   MAX_WORKSPACE_PROPOSALS,
   type WorkspaceFacts,
@@ -51,6 +53,18 @@ async function advisory<T>(what: string, load: () => Promise<T>): Promise<T | nu
   } catch (error) {
     console.warn(`[Turn Context API] Failed to ${what}:`, error)
     return null
+  }
+}
+
+function advisoryPart(missed: Set<TurnContextPart>) {
+  return async <T>(part: TurnContextPart, what: string, load: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await load()
+    } catch (error) {
+      console.warn(`[Turn Context API] Failed to ${what}:`, error)
+      missed.add(part)
+      return null
+    }
   }
 }
 
@@ -95,9 +109,13 @@ async function loadWorkspaceBlock(
   return renderWorkspaceBlock(facts)
 }
 
-async function loadPersonalMemory(context: VerifiedRequestContext, decided: PromptFacts): Promise<string | null> {
+async function loadPersonalMemory(
+  context: VerifiedRequestContext,
+  decided: PromptFacts,
+  part: ReturnType<typeof advisoryPart>,
+): Promise<string | null> {
   if (!decided.personalMemory) return null
-  return advisory('load the personal memory', () =>
+  return part('personalMemory', 'load the personal memory', () =>
     buildPersonalMemoryDigest({ organizationId: context.organizationId, userId: context.userId }),
   )
 }
@@ -108,9 +126,22 @@ async function recordTurnAnswer(context: VerifiedRequestContext, decision: Conve
   await markAnswerRestrictedUse(getDb(), context.organizationId, decision.conversationId!, decision.answerMessageId!)
 }
 
-async function loadOfficeStandards(organizationId: string, projectId: string | null, knowledge: Promise<TurnKnowledge>) {
+async function loadOfficeStandards(
+  organizationId: string,
+  projectId: string | null,
+  knowledge: Promise<TurnKnowledge>,
+  today: string | null,
+) {
   if (!(await officeStandardsEnabled(organizationId))) return null
-  return baseKnowledgeForTurn(organizationId, projectId, knowledge)
+  return baseKnowledgeForTurn(organizationId, projectId, knowledge, today)
+}
+
+async function conversationDay(organizationId: string, conversationId: string | null | undefined): Promise<string | null> {
+  if (!conversationId) return null
+  const startedAt = await advisory('read when the conversation began', () =>
+    findConversationStartedAt(conversationId, organizationId),
+  )
+  return startedAt ? calendarDayIn(await officeTimeZone(organizationId), startedAt) : null
 }
 
 async function checkAccess(session: AuthorizedSession, context: VerifiedRequestContext): Promise<ProjectAccess | null> {
@@ -148,29 +179,34 @@ export async function loadTurnContext(
   ])
   const projectId = decided.closed ? null : context.projectId
   const projectAccess = decided.closed ? null : access
+  const today = await conversationDay(organizationId, conversationId)
+  const missed = new Set<TurnContextPart>()
+  const part = advisoryPart(missed)
   const knowledge = goldenTurn.then(
-    (golden) => golden?.knowledgeContext ?? knowledgeContextForTurn(organizationId, projectId ?? null, timed, conversationId ?? null),
+    (golden) =>
+      golden?.knowledgeContext ??
+      knowledgeContextForTurn(organizationId, projectId ?? null, timed, conversationId ?? null, 'turn', today),
   )
 
-  const [projectContext, orgInstructions, digest, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, referenceProjects, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
+  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, referenceProjects, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
     projectId ? timed('profile', () => loadProjectPromptView(projectId, organizationId)) : Promise.resolve(null),
     timed('instructions', () => resolveOrgInstructions(organizationId)),
-    timed('memory', () => buildProjectMemoryDigest(projectId ?? undefined, organizationId, { query, timing: digestTiming })),
-    timed('personal-memory', () => loadPersonalMemory(context, decided)),
+    timed('memory', () => buildMemoryDigests(projectId ?? undefined, organizationId, { query, timing: digestTiming })),
+    timed('personal-memory', () => loadPersonalMemory(context, decided, part)),
     timed('temporary', () => isTemporaryConversation(conversationId, organizationId)),
     projectId
-      ? timed('decisions', () => advisory('load proposal decisions', () => buildProposalDecisionsBlock(projectId, organizationId)))
+      ? timed('decisions', () => part('proposalDecisions', 'load proposal decisions', () => buildProposalDecisionsBlock(projectId, organizationId)))
       : Promise.resolve(null),
     conversationId && !decided.closed
-      ? timed('reviews', () => advisory('load review decisions', () => buildReviewDecisionsBlock(conversationId, organizationId)))
+      ? timed('reviews', () => part('reviewDecisions', 'load review decisions', () => buildReviewDecisionsBlock(conversationId, organizationId)))
       : Promise.resolve(null),
     conversationId ? timed('cross-project', () => drewOnOtherProjects(conversationId, organizationId)) : Promise.resolve(false),
     decided.closed
       ? Promise.resolve(null)
       : timed('references', () => advisory('load reference projects', () => loadReferenceBrief(organizationId, projectId ?? null))),
-    timed('folders', () => advisory('load folder descriptions', () => buildFolderDescriptionsBlock(organizationId, projectId ?? null))),
+    timed('folders', () => part('folderDescriptions', 'load folder descriptions', () => buildFolderDescriptionBlocks(organizationId, projectId ?? null))),
     timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided))),
-    timed('base-knowledge', () => advisory('load the base knowledge', () => loadOfficeStandards(organizationId, projectId ?? null, knowledge))),
+    timed('base-knowledge', () => part('baseKnowledge', 'load the base knowledge', () => loadOfficeStandards(organizationId, projectId ?? null, knowledge, today))),
     knowledge,
     projectId
       ? timed('models', () => advisory('read the project models', () => projectModelKinds(organizationId, projectId, conversationId ?? null)))
@@ -179,7 +215,14 @@ export async function loadTurnContext(
   if (digestTiming.dense) timing.describe('memory', digestTiming.dense)
   return {
     projectContext: (await goldenTurn)?.projectContext ?? projectContext,
-    projectMemory: composeMemoryContext(digest, decisions, reviewDecisions, folders),
+    projectMemory: memory.ranked,
+    standingProjectMemory: memory.standingProject,
+    officeMemory: memory.standingOffice,
+    recalledMemory: memory.recalled,
+    proposalDecisions: decisions,
+    reviewDecisions,
+    folderDescriptions: folders?.project ?? null,
+    officeFolderDescriptions: folders?.office ?? null,
     orgInstructions,
     personalMemory,
     temporary,
@@ -190,5 +233,6 @@ export async function loadTurnContext(
     baseKnowledgeLabels: (baseKnowledge?.labels ?? []).map((label) => ({ ...label })),
     knowledgeContext,
     projectModels: turnProjectModels(projectModels, session),
+    unavailable: [...missed].sort(),
   }
 }

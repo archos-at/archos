@@ -16,7 +16,8 @@ from agent.common.platform_lessons import LessonsResolution
 from agent.common.platform_lessons import resolve_platform_lessons
 from agent.common.turn_decision import current_turn_decision
 from agent.common.turn_decision import decision_missing
-from agent.knowledge.project_memory import fetch_memory_digest
+from agent.knowledge.project_memory import LiveMemory
+from agent.knowledge.project_memory import fetch_live_memory
 from agent.knowledge.restricted_use import current_cross_project_turn
 from agent.knowledge.restricted_use import current_restricted_use
 from agent.knowledge.restricted_use import drew_on_other_projects
@@ -27,7 +28,6 @@ from agent.observability.langfuse_scores import emit_scores
 from agent.observability.langfuse_trace_attributes import record_lessons
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.project_context import RequestContext
-from agent.project_context import compose_project_context
 from agent.project_context import get_user_message_id_from_context
 from agent.stages import TurnFacts
 from agent.stages.flags import TurnFlags
@@ -36,7 +36,8 @@ from agent.turn.context_client import ContextBlocks
 from agent.turn.context_client import fetch_turn_context
 from agent.turn.context_client import office_convention_lines
 from agent.turn.context_client import personal_memory_lines
-from agent.turn.context_client import with_base_knowledge
+from agent.turn.context_parts import ContextParts
+from agent.turn.context_parts import split_composite
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,15 @@ class TurnContext:
     platform_lessons: str | None
     org_instructions: str | None
     stage_facts: TurnFacts
+    project_memory: str | None = None
+    office_memory: str | None = None
+    recalled_memory: str | None = None
+    proposal_decisions: str | None = None
+    review_decisions: str | None = None
+    folder_descriptions: str | None = None
+    office_folder_descriptions: str | None = None
+    office_standards: str | None = None
+    unavailable: tuple[str, ...] = ()
     reference_projects: str | None = None
     workspace: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
@@ -133,13 +143,13 @@ async def _live_memory_digest(
     request: RequestContext,
     query_text: str,
     *,
-    fallback: str | None = None,
-) -> str | None:
+    fallback: LiveMemory | None = None,
+) -> LiveMemory | None:
     if not (request.project_id or request.organization_id):
         return fallback
     try:
         return await asyncio.to_thread(
-            fetch_memory_digest,
+            fetch_live_memory,
             project_id=request.project_id,
             organization_id=request.organization_id,
             query=query_text,
@@ -158,14 +168,30 @@ async def _bff_context_blocks(request: RequestContext, query_text: str) -> Conte
         asyncio.to_thread(fetch_turn_context, request, query=query_text),
         _live_memory_digest(request, query_text, fallback=None),
     )
-    return replace(blocks, project_memory=live_digest if live_digest is not None else blocks.project_memory)
+    if live_digest is None:
+        return blocks
+    ranked = split_composite(live_digest.digest)
+    notes = ranked.notes or ranked.profile
+    recalled = live_digest.recalled if live_digest.recalled_sent else notes
+    return replace(blocks, project_memory=notes, recalled_memory=recalled)
 
 
 async def _context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
     if request.context_transport == "bff":
         return await _bff_context_blocks(request, query_text)
-    memory_digest = await _live_memory_digest(request, query_text, fallback=request.project_memory)
-    return ContextBlocks(request.project_context, memory_digest, request.org_instructions)
+    live = await _live_memory_digest(request, query_text, fallback=LiveMemory(request.project_memory))
+    memory = split_composite(live.digest if live is not None else None)
+    notes = memory.notes or memory.profile
+    return ContextBlocks(
+        request.project_context,
+        notes,
+        request.org_instructions,
+        recalled_memory=notes,
+        proposal_decisions=memory.proposal_decisions,
+        review_decisions=memory.review_decisions,
+        folder_descriptions=memory.folder_descriptions,
+        office_folder_descriptions=memory.office_folder_descriptions,
+    )
 
 
 def _flags_without_organization() -> TurnFlags:
@@ -205,13 +231,31 @@ async def _platform_lessons(conversation_id: str | None) -> LessonsResolution:
         return await asyncio.to_thread(resolve_platform_lessons, conversation_id)
     except Exception:  # noqa: BLE001 - an advisory digest must never cost the turn
         logger.warning("Platform-lessons digest fetch failed; continuing without", exc_info=True)
-        return LessonsResolution(digest=None, arm="off")
+        return LessonsResolution(digest=None, arm="off", failed=True)
 
 
 def _signed_envelope(request: RequestContext) -> SignedEnvelope | None:
     if not request.envelope_header or not request.envelope_signature:
         return None
     return SignedEnvelope(header=request.envelope_header, signature=request.envelope_signature)
+
+
+_UNAVAILABLE_VALUES: dict[str, tuple[str, ...]] = {
+    "personalMemory": ("personal_memory",),
+    "proposalDecisions": ("proposal_decisions",),
+    "reviewDecisions": ("review_decisions",),
+    "folderDescriptions": ("folder_descriptions", "office_folder_descriptions"),
+    "baseKnowledge": ("office_standards",),
+}
+
+
+def unavailable_values(blocks: ContextBlocks, lessons: LessonsResolution) -> tuple[str, ...]:
+    values = {value for name in blocks.unavailable for value in _UNAVAILABLE_VALUES.get(name, ())}
+    if lessons.failed:
+        values.add("platform_lessons")
+    if blocks.knowledge_context.gate == UNAVAILABLE.gate:
+        values.update({"building_law", "jurisdiction_note"})
+    return tuple(sorted(values))
 
 
 def _record_base_knowledge(blocks: ContextBlocks) -> None:
@@ -252,10 +296,24 @@ async def _load_turn_context(
     _record_context_facts(blocks)
     if blocks.drew_on_other_projects and (cross := current_cross_project_turn()) is not None:
         cross.drew_on_others = True
+    memory = ContextParts(
+        notes=blocks.project_memory,
+        proposal_decisions=blocks.proposal_decisions,
+        review_decisions=blocks.review_decisions,
+        folder_descriptions=blocks.folder_descriptions,
+        office_folder_descriptions=blocks.office_folder_descriptions,
+    )
     return TurnContext(
-        project_context=compose_project_context(
-            blocks.project_context, with_base_knowledge(blocks.project_memory, blocks.base_knowledge)
-        ),
+        project_context=blocks.project_context,
+        project_memory=blocks.standing_memory,
+        office_memory=blocks.office_memory,
+        recalled_memory=blocks.recalled_memory,
+        proposal_decisions=blocks.proposal_decisions,
+        review_decisions=blocks.review_decisions,
+        folder_descriptions=blocks.folder_descriptions,
+        office_folder_descriptions=blocks.office_folder_descriptions,
+        office_standards=blocks.base_knowledge,
+        unavailable=unavailable_values(blocks, lessons),
         platform_lessons=lessons.digest,
         org_instructions=blocks.org_instructions,
         reference_projects=blocks.reference_projects,
@@ -274,7 +332,7 @@ async def _load_turn_context(
             organization_id=request.organization_id,
             project_id=request.project_id,
             user_id=request.user_id,
-            memory_digest=blocks.project_memory,
+            memory_digest=memory.memory(),
             federal_state=request.federal_state,
             enabled_stages=turn_flags.enabled_stages,
             personal_memory=blocks.personal_memory,

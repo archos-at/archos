@@ -273,6 +273,7 @@ Consequences, where a reader looks for them.
 | [0201](0201-chat-runs-on-one-deepagents-graph-per-conversation.md) | Chat runs on one deepagents graph per conversation | Accepted |
 | [0202](0202-deep-research-is-retired-and-long-work-is-the-chat-agent-with-a-larger-budget.md) | Deep research is retired, and long work is the chat agent with a larger budget | Accepted |
 | [0203](0203-a-skill-is-a-way-of-working-held-by-a-person-an-office-or-a-project.md) | A skill is a way of working, held by a person, an office or a project | Accepted |
+| [0204](0204-what-the-chat-agent-is-told-is-placed-by-owner-and-by-how-often-it-changes.md) | What the chat agent is told is placed by its owner and by how often it changes | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

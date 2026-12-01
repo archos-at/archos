@@ -8,6 +8,8 @@ from collections.abc import Iterator
 from collections.abc import Mapping
 from typing import Any
 
+from deepagents.middleware.summarization import SUMMARIZATION_EVENT_KEY
+from deepagents.middleware.summarization import SummarizationMiddleware
 from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
@@ -60,9 +62,10 @@ from agent.turn.answer_stream import MessagesAnswerRelay
 from .backend import DRAFTS_KEY
 from .build import DeepChat
 from .context import ChatTurnContext
+from .head import SKILLS_KEY
+from .head import turn_skills
+from .head import withdraw_personal
 from .import_legacy import import_legacy_thread
-from .memory import SKILLS_KEY
-from .memory import turn_skills
 from .middleware.grounding import begin_full_results
 from .middleware.grounding import bind_registry
 from .middleware.grounding import end_full_results
@@ -196,6 +199,22 @@ class DeepChatHarness:
         snapshot = await self.graph.aget_state(thread_config(thread_id))
         return list((getattr(snapshot, "values", None) or {}).get("messages") or [])
 
+    async def _summarization_event(self, thread_id: str) -> dict[str, Any] | None:
+        snapshot = await self.graph.aget_state(thread_config(thread_id))
+        event = (getattr(snapshot, "values", None) or {}).get(SUMMARIZATION_EVENT_KEY)
+        return event if isinstance(event, dict) else None
+
+    async def seen(self, context: ChatTurnContext, thread_id: str, history: list[BaseMessage]) -> list[BaseMessage]:
+        event = await self._summarization_event(thread_id)
+        withdrawal = withdraw_personal(context, history, event)
+        if withdrawal is not None:
+            update: dict[str, Any] = {"messages": withdrawal.messages}
+            if withdrawal.event is not None:
+                update[SUMMARIZATION_EVENT_KEY] = withdrawal.event
+            await self.graph.aupdate_state(thread_config(thread_id), update)
+            history, event = await self.history(thread_id), withdrawal.event or event
+        return SummarizationMiddleware._apply_event_to_messages(history, event)
+
     async def _context(self, state: ConversationState, conversation_id: str, thread: str) -> ChatTurnContext:
         extras: dict[str, Any] = {
             TURN_LLM_PROVIDER: await turn_llm_provider(self.chat.provider),
@@ -228,9 +247,10 @@ class DeepChatHarness:
         with profiled_span("shallow_research"), _turn_captures(), contextlib.ExitStack() as prefix:
             context = await self._context(state, conversation_id, thread)
             history = await self._history_or_imported(thread, legacy_thread)
+            seen = await self.seen(context, thread, history)
             question = turn_question(state.messages) or HumanMessage(content="")
             asked = HumanMessage(content=content_to_text(question.content))
-            opening = await prepare_turn(context, history, asked, self.tool_names)
+            opening = await prepare_turn(context, seen, asked, self.tool_names)
             prefix.enter_context(_stable_prefix(context.extras[STATIC_KEY], conversation_id))
             async for item in self._answered(state, context, history, opening):
                 yield item

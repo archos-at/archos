@@ -20,6 +20,9 @@ from agent.common import content_to_text
 from agent.common.licensed_text import licensed_expansion_off
 
 from .context import current_turn_context
+from .head import consolidated_head
+from .head import summary_with_head
+from .head import without_head
 from .middleware.turn import turn_model
 
 TRIGGER_PROMPT_TOKENS = 70_000
@@ -84,6 +87,16 @@ def source_ledger(messages: Sequence[AnyMessage]) -> str:
     return "\n".join([f"{LEDGER_HEADING} (at most {MAX_LEDGER_LINES})", *kept])
 
 
+class Summary(str):
+    head: HumanMessage | None = None
+
+
+def summary_of(text: str, head: HumanMessage | None) -> Summary:
+    summary = Summary(text)
+    summary.head = head
+    return summary
+
+
 class ChatSummarization(SummarizationMiddleware):
     def __init__(self, boot: BaseChatModel, backend: BackendProtocol) -> None:
         super().__init__(
@@ -119,9 +132,20 @@ class ChatSummarization(SummarizationMiddleware):
         return snapped_to_turn(messages, super()._determine_cutoff_index(messages))
 
     async def _acreate_summary(self, messages_to_summarize: list[AnyMessage]) -> str:
-        summary = await super()._acreate_summary(messages_to_summarize)
-        ledger = source_ledger(messages_to_summarize)
-        return f"{summary}\n\n{ledger}" if ledger else summary
+        read = without_head(messages_to_summarize)
+        summary = await super()._acreate_summary(read)
+        ledger = source_ledger(read)
+        return summary_of(f"{summary}\n\n{ledger}" if ledger else summary, consolidated_head(messages_to_summarize))
+
+    async def _aoffload_to_backend(
+        self, backend: BackendProtocol, messages: list[AnyMessage], session_id: str
+    ) -> str | None:
+        return await super()._aoffload_to_backend(backend, without_head(messages), session_id)
+
+    def _build_new_messages_with_path(self, summary: str, file_path: str | None) -> list[AnyMessage]:
+        built = super()._build_new_messages_with_path(summary, file_path)
+        head = summary.head if isinstance(summary, Summary) else None
+        return [summary_with_head(head, built[0]) if isinstance(built[0], HumanMessage) else built[0], *built[1:]]
 
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[Any]]) -> Any:
         async def stamped(inner: ModelRequest) -> Any:

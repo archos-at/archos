@@ -9,9 +9,9 @@ from agent.core.deep.backend import NO_CONVERSATION
 from agent.core.deep.backend import NO_SKILLS
 from agent.core.deep.backend import chat_backend
 from agent.core.deep.context import ChatTurnContext
-from agent.core.deep.memory import ME_FILE
-from agent.core.deep.memory import PERSONAL_MEMORY_KEY
-from agent.core.deep.memory import SKILLS_KEY
+from agent.core.deep.head import PARTS
+from agent.core.deep.head import PERSONAL_MEMORY_KEY
+from agent.core.deep.head import SKILLS_KEY
 from agent.skills import SkillRuntime
 from agent.skills import parse_skill_md
 from agent.tools.documents.draft_store import DraftBackend
@@ -20,6 +20,9 @@ from agent.tools.documents.scratch import delete_conversation_scratch
 from agent.tools.documents.scratch import read_scratch
 
 SKILL = "---\nname: brandschutz\ndescription: Prüft den Brandschutz.\n---\n\n# Brandschutz\n\nSchritt eins.\n"
+
+
+ME_FILE = PARTS["me.memory"].path
 
 
 def _turn(store: InMemoryStore, conversation_id: str | None, *, skills=None, memory: str = "") -> ChatTurnContext:
@@ -64,13 +67,15 @@ async def test_skills_of_one_turn_are_not_offered_to_another():
 
 
 async def test_memory_is_read_from_the_turn_and_never_written(monkeypatch):
-    monkeypatch.setattr("agent.core.deep.memory.turn_personal_memory", lambda: None)
+    monkeypatch.setattr("agent.core.deep.head.turn_personal_memory", lambda: None)
     store = InMemoryStore()
     backend = chat_backend(store)
     a = _turn(store, "conv-a", memory="Ich arbeite in Wien.")
     assert "Wien" in str((await in_turn(a, lambda: backend.aread(ME_FILE))).file_data)
     assert (await in_turn(a, lambda: backend.awrite(ME_FILE, "überschrieben"))).error
     assert (await in_turn(_turn(store, "conv-b"), lambda: backend.aread(ME_FILE))).error
+    listed = await in_turn(a, lambda: backend.als("/context/me/"))
+    assert [entry["path"] for entry in listed.entries] == ["/context/me/memory.md"]
 
 
 async def test_a_turn_without_a_conversation_has_no_drafts_and_no_scratch():

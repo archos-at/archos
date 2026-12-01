@@ -12,6 +12,7 @@ from agent.common import LLMProvider
 from agent.common import LLMRole
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
+from agent.turn.context_parts import split_composite
 
 from .build import DeepChat
 from .build import compose_deep_chat
@@ -23,7 +24,16 @@ JOB_THREAD_PREFIX = "job"
 
 def _conversation(state: ResearchAgentState) -> ConversationState:
     shared = {name: getattr(state, name) for name in ConversationState.model_fields if name in type(state).model_fields}
-    return ConversationState(**{**shared, "messages": list(state.messages)})
+    parts = split_composite(state.project_context)
+    context = {
+        "project_context": parts.profile,
+        "project_memory": parts.notes,
+        "proposal_decisions": parts.proposal_decisions,
+        "review_decisions": parts.review_decisions,
+        "folder_descriptions": parts.folder_descriptions,
+        "office_folder_descriptions": parts.office_folder_descriptions,
+    }
+    return ConversationState(**{**shared, **context, "messages": list(state.messages)})
 
 
 def _research(final: ConversationState) -> ResearchAgentState:

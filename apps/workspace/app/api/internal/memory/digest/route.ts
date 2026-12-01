@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { internalApiRoute, parseQuery } from '@/lib/api/handler'
 import { withPlatformAccess, withSystemReader, withTenant } from '@/lib/db/tenant-context'
 import {
-  buildProjectMemoryDigest,
+  buildMemoryDigests,
   PROJECT_MEMORY_MAX_RESTRICTED_FOLDERS,
   resolveProjectOrganization,
 } from '@/lib/projects/memory-service'
@@ -62,7 +62,7 @@ export const GET = internalApiRoute(
           ? await readableFolderIdsFor(tenant, projectId, await clearanceOfMember(tenant, userId, projectId))
           : [...open]
       let restrictedFoldersServed: string[] = []
-      const digest = await buildProjectMemoryDigest(projectId, tenant, {
+      const memory = await buildMemoryDigests(projectId, tenant, {
         query,
         readableFolderIds: readable,
         admitRestricted: async (folderIds) => {
@@ -84,7 +84,11 @@ export const GET = internalApiRoute(
         ? await buildReviewDecisionsBlock(conversationId, tenant).catch(() => null)
         : null
       const folders = await buildFolderDescriptionsBlock(tenant, projectId ?? null).catch(() => null)
-      return { digest: composeMemoryContext(digest, decisions, reviewDecisions, folders), restrictedFoldersServed }
+      return {
+        digest: composeMemoryContext(memory.ranked, decisions, reviewDecisions, folders),
+        recalled: memory.recalled,
+        restrictedFoldersServed,
+      }
     })
   },
   { tenancy: { fromPayload: '?organizationId, else resolved from the project row' } }

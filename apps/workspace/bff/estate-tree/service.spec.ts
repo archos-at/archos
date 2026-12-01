@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/search/reach', () => ({ reachForAudience: vi.fn() }))
+vi.mock('@/lib/upload-screening/service', () => ({
+  maskChatText: vi.fn(async (_org: string, text: string) => ({ text: text.replace('Lohnzettel', '[…]'), findings: [] })),
+}))
 vi.mock('./repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./repository')>()),
   findFolderIdByPath: vi.fn(),
@@ -110,6 +113,20 @@ describe('readEstateTree: the project shelf', () => {
       options?.includeOwnProject ? reach({ screenedOnly: true }) : Promise.reject(new NotFoundError('Project not found')),
     )
     await expect(readEstateTree(context(), session, { shelf: 'project' })).resolves.toMatchObject({ shelf: 'project', collection: 'proj_1' })
+  })
+})
+
+describe('readEstateTree: the folders and what the office wrote about them', () => {
+  it('hands each folder its description, screened like any chat text', async () => {
+    vi.mocked(listTreeFolders).mockResolvedValue({
+      rows: [
+        { id: ID(1), parentId: null, name: 'Bescheide', path: 'Bescheide', description: 'Bescheide, keine Lohnzettel', cardStatus: null, cardGeneratedAt: null },
+        { id: ID(2), parentId: null, name: 'Fotos', path: 'Fotos', description: null, cardStatus: null, cardGeneratedAt: null },
+      ],
+      truncated: false,
+    })
+    const answer = await readEstateTree(context(), session, { shelf: 'project' })
+    expect(answer.folders.map((folder) => folder.description)).toEqual(['Bescheide, keine […]', null])
   })
 })
 

@@ -1921,13 +1921,14 @@ past the system prompt into the history.
    Langfuse**, under the prompt name `piloti-system-static` and the label
    `production`, and pulled by the agent at render time
    (`packages/agent/src/agent/common/prompt_store.py`). What each line of it is for, and
-   what was cut and why: [`docs/audit/prompt-value-audit-2026-10.md`](../audit/prompt-value-audit-2026-10.md).
+   what was cut and why: [`docs/audit/prompt-value-audit-2026-12.md`](../audit/prompt-value-audit-2026-12.md).
 2. **The office's standing instructions** — the tenant's own preferences,
    arriving per request on the `x-grid-org-instructions` header
-   (`project_context.py`, bounded at 1500 characters) and rendered in the turn
-   context, because they vary per tenant. The template frames them as
+   (`project_context.py`, bounded at 1500 characters) and sent as the second
+   block of the system message, after the platform prompt
+   (`core/deep/middleware/prompt.with_static_block`). The block frames them as
    preferences that neither supply a normative value nor outrank the static
-   rules, and the system prompt's `<rules>` says so too.
+   rules, and the system prompt's `<good_result>` says so too.
 3. **Skills** — chosen by the model, per turn, from the L1 catalog the register
    layer collates (ADR-0046, §8d). Nothing here is authored in a prompt file at
    all: a skill is a document the agent decides to read.

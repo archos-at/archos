@@ -5,6 +5,9 @@ prompt was cut from 13,780 to 4,975 tokens (characters / 4) on 2026-10-22. The
 rendered system prompt, with the envelope schema the models inject, went from
 18,266 to 9,224 tokens. Read this before adding a line back.
 
+The prompt was rewritten on 2026-12-01. Its current lines are recorded in
+[`prompt-value-audit-2026-12.md`](prompt-value-audit-2026-12.md).
+
 ## The test every line had to pass
 
 1. **Can the agent find it out itself, at the moment it matters** (a tool

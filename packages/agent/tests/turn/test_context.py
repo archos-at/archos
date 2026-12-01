@@ -4,13 +4,16 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 
 import pytest
 from agent_testing.turn_decision import signed_decision
 
+from agent.common.knowledge_context import KnowledgeContext
 from agent.common.platform_lessons import LessonsResolution
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
+from agent.knowledge.project_memory import LiveMemory
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
@@ -22,6 +25,7 @@ from agent.turn.context import load_turn_context
 from agent.turn.context import settle_restriction
 from agent.turn.context import thread_id_for_turn
 from agent.turn.context import turn_identity
+from agent.turn.context import unavailable_values
 from agent.turn.context import user_info_for
 from agent.turn.context_client import ContextBlocks
 from agent.turn.context_client import TurnContextError
@@ -78,7 +82,7 @@ def stubs(monkeypatch):
         value = calls["digest"]
         if isinstance(value, Exception):
             raise value
-        return value
+        return LiveMemory(value)
 
     async def turn_flags(*, organization_id, memory_reflection_enabled, project_id=None):
         calls["stages_args"] = (organization_id, memory_reflection_enabled)
@@ -89,7 +93,7 @@ def stubs(monkeypatch):
         )
 
     monkeypatch.setattr(context_mod, "resolve_platform_lessons", lessons)
-    monkeypatch.setattr(context_mod, "fetch_memory_digest", digest)
+    monkeypatch.setattr(context_mod, "fetch_live_memory", digest)
     monkeypatch.setattr(context_mod, "resolve_turn_flags", turn_flags)
     monkeypatch.setattr(context_mod, "get_user_message_id_from_context", lambda: "msg-1")
     return calls
@@ -101,7 +105,7 @@ class TestLoadTurnContext:
 
         context = await load_turn_context(request, conversation_id="c1", query_text="Wie hoch?", resolve_stages=True)
 
-        assert context.project_context == "PROFILE\n\nLIVE"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "LIVE")
         assert context.platform_lessons == "LESSONS"
         assert stubs["digest_args"] == ("p1", "org", "Wie hoch?")
         assert stubs["flags_project"] == "p1"
@@ -121,7 +125,7 @@ class TestLoadTurnContext:
 
         context = await load_turn_context(request, conversation_id="c1", query_text="q", resolve_stages=True)
 
-        assert context.project_context == "FROZEN"
+        assert (context.project_context, context.recalled_memory) == (None, "FROZEN")
         assert context.stage_facts.organization_id == "org"
         assert context.stage_facts.memory_digest == "FROZEN"
         assert context.stage_facts.federal_state == "vienna"
@@ -148,7 +152,7 @@ class TestLoadTurnContext:
             _request(project_memory="FROZEN"), conversation_id="c1", query_text="q", resolve_stages=False
         )
         assert "digest_args" not in stubs
-        assert context.project_context == "FROZEN"
+        assert (context.project_context, context.recalled_memory) == (None, "FROZEN")
 
     async def test_no_stage_has_a_model_but_the_capability_half_is_still_resolved(self, stubs):
         context = await load_turn_context(
@@ -201,7 +205,7 @@ class TestLoadTurnContext:
             return TurnFlags(enabled_stages=frozenset())
 
         monkeypatch.setattr(context_mod, "resolve_platform_lessons", slow_lessons)
-        monkeypatch.setattr(context_mod, "fetch_memory_digest", slow_digest)
+        monkeypatch.setattr(context_mod, "fetch_live_memory", slow_digest)
         monkeypatch.setattr(context_mod, "resolve_turn_flags", slow_flags)
 
         async def load() -> None:
@@ -243,7 +247,10 @@ class TestTurnIdentity:
 
 class TestBffTurnContext:
     async def test_context_is_read_fresh_each_turn_without_legacy_memory_fetch(self, stubs, monkeypatch):
-        blocks = [ContextBlocks("PROFILE", "MEMORY", "POLICY"), ContextBlocks("NEW PROFILE", None, "NEW POLICY")]
+        blocks = [
+            ContextBlocks("PROFILE", "MEMORY", "POLICY", recalled_memory="MEMORY"),
+            ContextBlocks("NEW PROFILE", None, "NEW POLICY"),
+        ]
         calls = []
 
         def fetch(request, *, query):
@@ -267,7 +274,7 @@ class TestBffTurnContext:
         stubs["lessons"] = "NEW LESSONS"
         second = await load_turn_context(request, conversation_id="conv_text", query_text="next", resolve_stages=True)
 
-        assert first.project_context == "PROFILE\n\nMEMORY"
+        assert (first.project_context, first.recalled_memory) == ("PROFILE", "MEMORY")
         assert first.org_instructions == "POLICY"
         assert first.platform_lessons == "LESSONS"
         assert first.tasks_allowed is True
@@ -377,7 +384,7 @@ class TestBffTurnContext:
             return LessonsResolution(digest="LESSONS", arm="off")
 
         def fetch(*_a, **_kw):
-            return ContextBlocks("PROFILE", "MEMORY", "POLICY")
+            return ContextBlocks("PROFILE", "MEMORY", "POLICY", recalled_memory="MEMORY")
 
         async def flags(*_a, **_kw):
             await started.wait()
@@ -393,7 +400,22 @@ class TestBffTurnContext:
             ),
             timeout=1,
         )
-        assert context.project_context == "PROFILE\n\nMEMORY"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "MEMORY")
+
+
+def test_a_part_that_failed_to_load_is_named_so_the_head_sends_nothing_for_it():
+    blocks = ContextBlocks(None, None, None, unavailable=frozenset({"folderDescriptions", "personalMemory"}))
+    failed = LessonsResolution(digest=None, arm="off", failed=True)
+    assert unavailable_values(blocks, failed) == (
+        "building_law",
+        "folder_descriptions",
+        "jurisdiction_note",
+        "office_folder_descriptions",
+        "personal_memory",
+        "platform_lessons",
+    )
+    read = replace(blocks, unavailable=frozenset(), knowledge_context=KnowledgeContext(gate="core"))
+    assert unavailable_values(read, LessonsResolution(digest=None, arm="holdout")) == ()
 
 
 class TestLessonsReachTheTrace:
@@ -524,7 +546,9 @@ class TestRestrictedMemoryOnTheCompactHandshake:
 
     async def test_a_signed_restricted_scope_takes_the_live_digest_and_keeps_the_other_blocks(self, stubs, monkeypatch):
         monkeypatch.setattr(
-            context_mod, "fetch_turn_context", lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY")
+            context_mod,
+            "fetch_turn_context",
+            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
         )
         with decided():
             context = await load_turn_context(
@@ -532,23 +556,27 @@ class TestRestrictedMemoryOnTheCompactHandshake:
             )
         assert stubs["digest_restricted"] == ["proj_p1_r0123456789ab"]
         assert stubs["digest_user"] == "user_asker"
-        assert context.project_context == "PROFILE\n\nLIVE"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "LIVE")
         assert context.org_instructions == "POLICY"
         assert context.stage_facts.memory_digest == "LIVE"
 
     async def test_a_failed_live_digest_leaves_the_open_digest(self, stubs, monkeypatch):
         monkeypatch.setattr(
-            context_mod, "fetch_turn_context", lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY")
+            context_mod,
+            "fetch_turn_context",
+            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
         )
         stubs["digest"] = RuntimeError("down")
         context = await load_turn_context(
             self._bff_request(), conversation_id="c1", query_text="q", resolve_stages=False
         )
-        assert context.project_context == "PROFILE\n\nOPEN"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "OPEN")
 
     async def test_an_open_scope_asks_no_live_digest(self, stubs, monkeypatch):
         monkeypatch.setattr(
-            context_mod, "fetch_turn_context", lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY")
+            context_mod,
+            "fetch_turn_context",
+            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
         )
         context = await load_turn_context(
             self._bff_request(collection_scope=["proj_p1"]),
@@ -557,7 +585,7 @@ class TestRestrictedMemoryOnTheCompactHandshake:
             resolve_stages=False,
         )
         assert "digest_args" not in stubs
-        assert context.project_context == "PROFILE\n\nOPEN"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "OPEN")
 
 
 class TestAConfinedTurnOffersNothingTheWholeProjectReads:

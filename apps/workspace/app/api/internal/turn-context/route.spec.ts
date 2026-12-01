@@ -6,10 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
-vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: vi.fn() }))
+vi.mock('@/lib/conversations/repository', () => ({
+  findConversationTenancy: vi.fn(),
+  findConversationStartedAt: vi.fn(async () => null),
+}))
 vi.mock('@/lib/project-profile/prompt-view', () => ({ loadProjectPromptView: vi.fn() }))
 vi.mock('@/lib/org-instructions/service', () => ({ resolveOrgInstructions: vi.fn() }))
-vi.mock('@/lib/projects/memory-service', () => ({ buildProjectMemoryDigest: vi.fn() }))
+vi.mock('@/lib/projects/memory-service', () => ({ buildMemoryDigests: vi.fn() }))
 vi.mock('@/lib/personal-memory/service', () => ({ buildPersonalMemoryDigest: vi.fn() }))
 vi.mock('@/lib/conversations/temporary', () => ({ isTemporaryConversation: vi.fn() }))
 vi.mock('@/lib/projects/proposal-decisions', async (original) => ({
@@ -17,6 +20,9 @@ vi.mock('@/lib/projects/proposal-decisions', async (original) => ({
   buildProposalDecisionsBlock: vi.fn(),
 }))
 vi.mock('@/lib/documents/review-decisions', () => ({ buildReviewDecisionsBlock: vi.fn() }))
+vi.mock('@/lib/filing/folder-descriptions-block', () => ({
+  buildFolderDescriptionBlocks: vi.fn(async () => ({ project: null, office: null })),
+}))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   drewOnOtherProjects: vi.fn(async () => false),
 }))
@@ -58,11 +64,11 @@ import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireResourceAccess } from '@/lib/sharing/access'
-import { findConversationTenancy } from '@/lib/conversations/repository'
+import { findConversationStartedAt, findConversationTenancy } from '@/lib/conversations/repository'
 import { withTenant, withPlatformAccess } from '@/lib/db/tenant-context'
 import { loadProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { resolveOrgInstructions } from '@/lib/org-instructions/service'
-import { buildProjectMemoryDigest } from '@/lib/projects/memory-service'
+import { buildMemoryDigests } from '@/lib/projects/memory-service'
 import { buildPersonalMemoryDigest } from '@/lib/personal-memory/service'
 import { isTemporaryConversation } from '@/lib/conversations/temporary'
 import { buildProposalDecisionsBlock } from '@/lib/projects/proposal-decisions'
@@ -85,6 +91,13 @@ import {
   type RequestContextInput,
 } from '@/lib/request-context'
 import { turnContextResponseSchema } from '@/lib/turn-context/wire'
+
+const DIGESTS = {
+  ranked: 'Digest',
+  standingProject: 'Standing digest',
+  standingOffice: 'Office digest',
+  recalled: 'Recalled digest',
+}
 import { POST } from './route'
 
 const SECRET = 'turn-context-test-token' // pragma: allowlist secret
@@ -123,7 +136,7 @@ beforeEach(() => {
   })
   vi.mocked(loadProjectPromptView).mockResolvedValue(LARGE_PROFILE)
   vi.mocked(resolveOrgInstructions).mockResolvedValue('Standing instructions')
-  vi.mocked(buildProjectMemoryDigest).mockResolvedValue('Digest')
+  vi.mocked(buildMemoryDigests).mockResolvedValue(DIGESTS)
   vi.mocked(buildPersonalMemoryDigest).mockResolvedValue(null)
   vi.mocked(isTemporaryConversation).mockResolvedValue(false)
   vi.mocked(buildProposalDecisionsBlock).mockResolvedValue('Proposal decisions')
@@ -174,7 +187,7 @@ describe('POST /api/internal/turn-context', () => {
     vi.mocked(baseKnowledgeForTurn).mockResolvedValue({ block: 'OFFICE_BASE_KNOWLEDGE v1', labels: [] } as never)
     expect((await (await call()).json()).data.baseKnowledge).toBe('OFFICE_BASE_KNOWLEDGE v1')
     expect(officeStandardsEnabled).toHaveBeenCalledWith('org_1')
-    expect(baseKnowledgeForTurn).toHaveBeenCalledWith('org_1', 'proj_1', expect.any(Promise))
+    expect(baseKnowledgeForTurn).toHaveBeenCalledWith('org_1', 'proj_1', expect.any(Promise), null)
     await expect(vi.mocked(baseKnowledgeForTurn).mock.calls[0]?.[2]).resolves.toEqual(UNAVAILABLE)
 
     vi.mocked(baseKnowledgeForTurn).mockClear()
@@ -185,10 +198,18 @@ describe('POST /api/internal/turn-context', () => {
     expect(baseKnowledgeForTurn).not.toHaveBeenCalled()
   })
 
+  it('reads the law and the office standards on the day the conversation began, so a day passing changes nothing (ADR-0203)', async () => {
+    vi.mocked(officeStandardsEnabled).mockResolvedValue(true)
+    vi.mocked(findConversationStartedAt).mockResolvedValueOnce(new Date('2026-11-03T23:30:00Z'))
+    await call()
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', 'proj_1', expect.any(Function), 's_text-conversation', 'turn', '2026-11-04')
+    expect(baseKnowledgeForTurn).toHaveBeenCalledWith('org_1', 'proj_1', expect.any(Promise), '2026-11-04')
+  })
+
   it('always carries the knowledge context, unreadable as knowledge_unavailable, never absent (ADR-0175)', async () => {
     const { data } = await (await call()).json()
     expect(data.knowledgeContext).toEqual(UNAVAILABLE)
-    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', 'proj_1', expect.any(Function), 's_text-conversation')
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', 'proj_1', expect.any(Function), 's_text-conversation', 'turn', null)
     const { knowledgeContext: _dropped, ...without } = data
     expect(turnContextResponseSchema.safeParse(without).success).toBe(false)
   })
@@ -209,7 +230,14 @@ describe('POST /api/internal/turn-context', () => {
     const { data } = await response.json()
     expect(turnContextResponseSchema.parse(data)).toEqual({
       projectContext: LARGE_PROFILE,
-      projectMemory: 'Digest\n\nProposal decisions\n\nReview decisions',
+      projectMemory: 'Digest',
+      standingProjectMemory: 'Standing digest',
+      officeMemory: 'Office digest',
+      recalledMemory: 'Recalled digest',
+      proposalDecisions: 'Proposal decisions',
+      reviewDecisions: 'Review decisions',
+      folderDescriptions: null,
+      officeFolderDescriptions: null,
       orgInstructions: 'Standing instructions',
       personalMemory: null,
       temporary: false,
@@ -221,6 +249,7 @@ describe('POST /api/internal/turn-context', () => {
       knowledgeContext: UNAVAILABLE,
       // The project holds a PDF, and the session does not hold `drawing-measure`: it is not stated (ADR-0190).
       projectModels: { ifc: true, dxf: false, pdf: false },
+      unavailable: [],
     })
     expect(Buffer.byteLength(data.projectContext)).toBeGreaterThan(6200)
     expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({
@@ -231,7 +260,8 @@ describe('POST /api/internal/turn-context', () => {
     expect(requireResourceAccess).toHaveBeenCalledWith(SESSION, 'conversation', 's_text-conversation', 'viewer')
     expect(withPlatformAccess).toHaveBeenCalledWith(expect.stringContaining('existence probe'), expect.any(Function))
     expect(loadProjectPromptView).toHaveBeenCalledWith('proj_1', 'org_1')
-    expect(buildProjectMemoryDigest).toHaveBeenCalledWith('proj_1', 'org_1', expect.objectContaining({ query: 'fire safety' }))
+    expect(buildMemoryDigests).toHaveBeenCalledTimes(1)
+    expect(buildMemoryDigests).toHaveBeenCalledWith('proj_1', 'org_1', expect.objectContaining({ query: 'fire safety' }))
     expect(buildReviewDecisionsBlock).toHaveBeenCalledWith('s_text-conversation', 'org_1')
     expect(resolveOrgInstructions).toHaveBeenCalledWith('org_1')
   })
@@ -370,10 +400,10 @@ describe('POST /api/internal/turn-context', () => {
     expect(data.workspace).toContain('no workspace read runs here')
     expect(data.projectContext).toBeNull()
     expect(loadProjectPromptView).not.toHaveBeenCalled()
-    expect(buildProjectMemoryDigest).toHaveBeenCalledWith(undefined, 'org_1', expect.anything())
+    expect(buildMemoryDigests).toHaveBeenCalledWith(undefined, 'org_1', expect.anything())
     expect(buildReviewDecisionsBlock).not.toHaveBeenCalled()
     expect(loadReferenceBrief).not.toHaveBeenCalled()
-    expect(data.projectMemory ?? '').not.toContain('Review decisions')
+    expect(data.reviewDecisions).toBeNull()
     expect(data.referenceProjects).toBeNull()
   })
 
@@ -410,7 +440,7 @@ describe('POST /api/internal/turn-context', () => {
     expect(isTemporaryConversation).toHaveBeenCalledWith('s_text-conversation', 'org_1')
     expect(data.projectMemory).toContain('Digest')
     expect(data.personalMemory).toContain('Leads the fire-safety reviews.')
-    expect(buildProjectMemoryDigest).toHaveBeenCalled()
+    expect(buildMemoryDigests).toHaveBeenCalled()
   })
 
   it('is not temporary by default, and the schema refuses a turn context that does not say', async () => {
@@ -428,9 +458,9 @@ describe('POST /api/internal/turn-context', () => {
   })
 
   it('says in Server-Timing where the build spent its time, the memory read naming its dense channel', async () => {
-    vi.mocked(buildProjectMemoryDigest).mockImplementationOnce(async (_project, _org, options) => {
+    vi.mocked(buildMemoryDigests).mockImplementationOnce(async (_project, _org, options) => {
       if (options?.timing) options.timing.dense = 'skipped'
-      return 'Digest'
+      return DIGESTS
     })
     const response = await call({ query: 'fire safety' })
     const header = response.headers.get('Server-Timing') ?? ''
@@ -546,7 +576,7 @@ describe('POST /api/internal/turn-context', () => {
     expect(loadProjectPromptView).not.toHaveBeenCalled()
     expect(requireProjectAccess).not.toHaveBeenCalled()
     expect(buildProposalDecisionsBlock).not.toHaveBeenCalled()
-    expect(buildProjectMemoryDigest).toHaveBeenCalledWith(undefined, 'org_1', expect.objectContaining({ query: undefined }))
+    expect(buildMemoryDigests).toHaveBeenCalledWith(undefined, 'org_1', expect.objectContaining({ query: undefined }))
   })
 
   it('rejects malformed query types and trimmed queries exceeding 2000 characters', async () => {
@@ -568,7 +598,11 @@ describe('POST /api/internal/turn-context', () => {
     vi.mocked(buildReviewDecisionsBlock).mockRejectedValue(new Error('scan failed'))
     const response = await call()
     expect(response.status).toBe(200)
-    expect((await response.json()).data.projectMemory).toBe('Digest')
+    const { data } = await response.json()
+    expect(data.projectMemory).toBe('Digest')
+    expect(data.standingProjectMemory).toBe('Standing digest')
+    expect([data.proposalDecisions, data.reviewDecisions]).toEqual([null, null])
+    expect(data.unavailable).toEqual(['proposalDecisions', 'reviewDecisions'])
     expect(warn.mock.calls.map(([message]) => message)).toEqual(expect.arrayContaining([
       '[Turn Context API] Failed to load proposal decisions:',
       '[Turn Context API] Failed to load review decisions:',

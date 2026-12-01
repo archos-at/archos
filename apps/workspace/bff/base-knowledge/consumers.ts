@@ -25,7 +25,7 @@ const CROSS_OWNER = { file: STORE_SPEC, name: 'refuses a copy on another officeâ
 const RESIDUE = { file: STORE_SPEC, name: 'leaves nothing behind once the document is deleted' }
 const UNLISTED = { file: STORE_SPEC, name: 'takes an entry off the norms and back with its heads, values and checks, and lets a new proposal replace it' }
 const PROPOSAL = { file: SERVICE_SPEC, name: 'takes what the caller read over what the reading guessed, and says whose values they are' }
-const NAMED = { file: TURN_SPEC, name: 'names the standard, its edition, its file and its last check' }
+const NAMED = { file: TURN_SPEC, name: 'names the standard, its edition and its file, and no check date that would change the turn context' }
 const DIRECTIVE = { file: TURN_SPEC, name: 'applies an MA 37 directive in Vienna, not in Graz, and says when the authority is unknown' }
 
 

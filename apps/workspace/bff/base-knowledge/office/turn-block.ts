@@ -47,9 +47,8 @@ function role(entry: BaseKnowledgeEntry, project: ProjectTerritory): string {
 
 function checkWords(entry: BaseKnowledgeEntry): string | null {
   const { lastCheck } = entry.freshness
-  if (!lastCheck) return null
-  const found = lastCheck.result === 'current' ? 'current' : lastCheck.result.replace('_', ' ')
-  return `last checked ${lastCheck.checkedAt.slice(0, 10)} (${found})`
+  if (!lastCheck || lastCheck.result === 'current') return null
+  return `the office's last check found: ${lastCheck.result.replace('_', ' ')}`
 }
 
 function bindingWords(binding: NonNullable<BaseKnowledgeEntry['binding']>, on: string): string {
