@@ -1332,6 +1332,7 @@ export const chat: typeof en.chat = {
           draftEdit: 'Entwurf wird überarbeitet …',
           fileProposal: 'Vorschlag für Ihre Ablage wird vorbereitet …',
           draftFiled: 'Entwurf wird im Projekt abgelegt …',
+          draftPresented: 'Entwurf wird bereitgestellt …',
           codeRun: 'Bereitet die Arbeit vor …',
           fileMake: '{format} wird erstellt: {file} …',
           filesMake: '{count, plural, one {#\u00A0Datei wird} other {#\u00A0Dateien werden}} erstellt …',

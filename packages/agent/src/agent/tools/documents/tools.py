@@ -31,7 +31,8 @@ _WRITE_DESCRIPTIONS = {
     "write_file": (
         f"Writes a draft as Markdown at `{DRAFT_ROOT}<name>.md` (short, lowercase, hyphens). For a commissioned "
         "document (Aktenvermerk, Protokoll, Checkliste, Flächenaufstellung): write it here, complete and starting "
-        "with a `# ` heading, rather than in the answer, which then says in one sentence what was written. A draft "
+        "with a `# ` heading, rather than in the answer, which then says in one sentence what was written. The "
+        "person sees a draft only once present_draft shows it. A draft "
         f"is written once: an existing path is refused, and edit_file changes it. Only {DRAFT_ROOT} is writable."
     ),
     "edit_file": (

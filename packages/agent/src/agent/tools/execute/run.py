@@ -279,7 +279,10 @@ def _report(
     lines.extend(f"not kept: {reason}" for reason in refused.values())
     lines.extend(f"not kept: {reason}" for reason in dropped_inputs(sent.files, result))
     if kept:
-        lines.append("A written file stays in the working directory; file_draft puts it into the project when asked.")
+        lines.append(
+            "A written file stays in the working directory, unseen by the person: present_draft shows one they "
+            "asked for or will use; file_draft puts it into the project when asked."
+        )
     return "\n".join(lines)
 
 
@@ -409,8 +412,9 @@ async def _execute(
             facts.stop("refused", "erased")
             return NO_CONVERSATION
         facts.kept, facts.files_refused = kept, len(refused)
+        shown = await callable_here.after_the_run()
         progress.finish(
             result.status, kept=kept, elapsed_ms=result.duration_ms, value=result.value, refused=tuple(refused)
         )
-    later = [*(f"removed from the working directory: {path}" for path in removed), *stale]
+    later = [*shown, *(f"removed from the working directory: {path}" for path in removed), *stale]
     return "\n".join([_report(result, sent, kept, refused, callable_here), *later])

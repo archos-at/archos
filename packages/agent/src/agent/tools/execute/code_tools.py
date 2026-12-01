@@ -17,6 +17,10 @@ logger = logging.getLogger(__name__)
 
 NOT_CALLABLE = frozenset({"execute"})
 
+AFTER_THE_RUN = frozenset({"present_draft"})
+
+DEFERRED_ANSWER = "Done once this run has ended and its files are kept; the run's report says how it went."
+
 MAX_ERROR_CHARS = 1_000
 
 _DATA_LINE = re.compile(r"Full result \([^)]*\) at (/large_tool_results/\S+\.json)")
@@ -58,6 +62,7 @@ class CodeTools:
     calls: list[str] = field(default_factory=list)
     failures: int = 0
     proposals: list[RunProposal] = field(default_factory=list)
+    deferred: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
     @property
     def names(self) -> list[str]:
@@ -76,6 +81,12 @@ class CodeTools:
             return _failed(f"no tool {name} in this run")
         if not isinstance(args, dict):
             return _failed("the arguments must be an object of the tool's fields")
+        if name in AFTER_THE_RUN:
+            self.deferred.append((name, dict(args)))
+            return {"ok": True, "value": {"text": DEFERRED_ANSWER, "data": None}}
+        return await self._invoke(name, tool, args)
+
+    async def _invoke(self, name: str, tool: Any, args: dict[str, Any]) -> dict[str, Any]:
         try:
             output = await tool.ainvoke(args)
         except ValidationError as exc:
@@ -100,6 +111,15 @@ class CodeTools:
             return None
         body = await read_scratch(await get_draft_store(), self.conversation_id, match.group(1))
         return json.loads(body) if body is not None else None
+
+    async def after_the_run(self) -> list[str]:
+        lines: list[str] = []
+        for name, args in self.deferred:
+            answer = await self._invoke(name, self.tools[name], args)
+            text = answer["value"]["text"] if answer["ok"] else f"Error: {answer['error']}"
+            lines.append(f"{name}: {text}")
+        self.deferred.clear()
+        return lines
 
     def summary(self) -> str:
         counts = Counter(self.calls)

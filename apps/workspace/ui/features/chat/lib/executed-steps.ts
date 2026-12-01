@@ -40,6 +40,7 @@ const TOOL_LABEL_KEYS: Record<string, string> = {
   edit_file: 'draft',
   ls: 'draft',
   file_draft: 'filing',
+  present_draft: 'draft',
   submit_draft: 'filing',
   create_task: 'task',
   look: 'drawing',

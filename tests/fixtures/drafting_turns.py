@@ -43,7 +43,7 @@ _SEEDED_DRAFT = (
 COMMISSION = DraftingCase(
     id="commission",
     prompt="Schreib mir einen Aktenvermerk zur Besprechung mit der MA 37 über den Fluchtweg",
-    required_tools=("write_file",),
+    required_tools=("write_file", "present_draft"),
     forbidden_tools=("file_draft", SUBMITTING),
     card=UNFILED,
 )

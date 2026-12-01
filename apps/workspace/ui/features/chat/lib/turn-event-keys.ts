@@ -21,6 +21,7 @@ export const TURN_EVENT_KEYS: Record<string, string> = {
   'status.action.draftEdit': 'thinking.turnStatus.',
   'status.action.fileProposal': 'thinking.turnStatus.',
   'status.action.draftFiled': 'thinking.turnStatus.',
+  'status.action.draftPresented': 'thinking.turnStatus.',
   'status.action.codeRun': 'thinking.turnStatus.',
   'status.action.fileMake': 'thinking.turnStatus.',
   'status.action.filesMake': 'thinking.turnStatus.',
