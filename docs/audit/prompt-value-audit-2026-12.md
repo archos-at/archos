@@ -7,6 +7,14 @@ succeeds [`prompt-value-audit-2026-10.md`](prompt-value-audit-2026-10.md),
 which stays as the record of the cut from 13,780 tokens. Read this one before
 adding a line.
 
+> **Under measurement, 2026-12-01.** To compare the two prompts on dev, develop
+> carries the prompt as it was before this rewrite (`deb1bd1d9^`), with only its
+> stale paths mapped to today's layout: `/memory/` to `/context/`, the
+> building-law block to `/context/project/law.md`, and `/memory/office.md` to the
+> `<office_instructions>` block. The tests of that prompt's contract are back
+> with it. [A/B measurement](#ab-measurement-2026-12-01) records the runs and the
+> prompt develop keeps.
+
 ## Why a rewrite
 
 The owner's verdict on the prompt of 2026-11 was "the prompt is terrible". Four
@@ -276,3 +284,9 @@ This change was not measured: the build container has no model access.
 | Translated column headers or status words fall outside the renderer's lists | a `:::check` and a `:::actions` answer in German, read on dev |
 | The push toward visuals adds cards, viewer calls or blocks to answers that need none | rounds, input tokens and cards per case on `at-b10`, `pw01`, `pw04` |
 | The longer prompt costs more per call | `medianCostUsd` and `medianSeconds` of both runs |
+
+## A/B measurement, 2026-12-01
+
+The old and the new prompt are measured on dev with the AT golden set and the
+project-work cases of `configs/knowledge-packs/at-project-work-golden-cases.json`.
+The results land here when the runs are done.
