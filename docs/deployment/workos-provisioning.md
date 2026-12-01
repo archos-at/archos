@@ -872,10 +872,14 @@ environment:
      carry-over has run, a folder whose list named roles is readable only by
      organization admins and, when everyone reads it, by every project member:
      narrower than before, never wider.
-   - `grid-app-folder-grants` carries the role grants over
-     (`migrate:folder-grants --apply`). It waits on the frontend rollout, the
-     migrations and the catalog Job. Compose runs both scripts in
-     `workos-authz`, once the frontend is healthy.
+   - The role grants were carried over (`migrate:folder-grants --apply`) by the
+     Job `grid-app-folder-grants`, which waited on the frontend rollout, the
+     migrations and the catalog Job. Both Kubernetes stacks ran it on every
+     deploy from 2026-10 until 2026-12, when it was removed: every run after the
+     first was a no-op (`docs/audit/deploy-resources-2026-12.md`). Compose still
+     runs both scripts in `workos-authz`, once the frontend is healthy. A new
+     Kubernetes environment that starts with old role lists runs the script by
+     hand, below.
 
 For every folder with its own list, every active member of the organization who
 holds a role the list names gets the folder role for the best level those roles
@@ -913,8 +917,8 @@ way round too: someone who loses the role later keeps the folder role until
 someone takes them off the list.
 
 `project_folder_grants` stays until the carry-over has run in every
-environment; the migration that drops it also deletes the
-`grid-app-folder-grants` Job and the second half of `workos-authz`.
+environment; the migration that drops it also deletes the second half of
+`workos-authz`.
 
 ## How the app consumes this
 

@@ -133,7 +133,7 @@ describe("Postgres routing", () => {
         return spec.template.spec.containers.flatMap((c) => (c.env ?? []).map((e) => e.name));
       });
 
-    for (const tier of ["aiq-agent", "aiq-api", "agent-worker", "ingest-worker"]) {
+    for (const tier of ["chat", "api", "agent-worker", "ingest-worker"]) {
       const names = env(tier);
       expect(names, `${tier} has env`).toContain("LISTEN_DB_URL");
       expect(names, `${tier} takes its locks on the direct DSN`).toContain("LOCK_DB_URL");

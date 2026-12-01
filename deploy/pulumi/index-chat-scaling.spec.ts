@@ -39,15 +39,12 @@ describe("the chat tier's scale-out after the switch", () => {
     );
   }, 120_000);
 
-  it("scales chat, and not the legacy tier that drains", () => {
-    const scaled = named("kubernetes:keda.sh/v1alpha1:ScaledObject");
-    expect(scaled).toContain("chat");
-    expect(scaled).not.toContain("aiq-agent");
+  it("scales chat", () => {
+    expect(named("kubernetes:keda.sh/v1alpha1:ScaledObject")).toContain("chat");
   });
 
   it("lets KEDA reach the tier it scales", () => {
     const policies = named("kubernetes:networking.k8s.io/v1:NetworkPolicy").filter((n) => n.startsWith("allow-keda-to-"));
     expect(policies).toContain("allow-keda-to-chat");
-    expect(policies).not.toContain("allow-keda-to-aiq-agent");
   });
 });
