@@ -223,8 +223,14 @@ class TestTheDraftCard:
     def test_a_document_without_a_heading_is_named_by_its_file(self) -> None:
         assert draft_title(DRAFT, "Nur Text\n") == "aktenvermerk.md"
 
-    def test_a_writing_verb_puts_a_card_up(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Aktenvermerk\n\nGebäudeklasse 4\n")
+    def test_a_written_draft_puts_up_no_card(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        backend.write(DRAFT, "# Arbeitsstand\n")
+        backend.edit(DRAFT, "Arbeitsstand", "Arbeitsstand 2")
+        assert cards.snapshot() == []
+
+    async def test_presenting_a_draft_puts_its_card_up(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n\nGebäudeklasse 4\n")
+        await backend.apresent(DRAFT)
         assert cards.snapshot() == [
             {
                 "type": "document_draft",
@@ -235,10 +241,35 @@ class TestTheDraftCard:
             }
         ]
 
-    def test_an_edit_turns_the_same_card_to_the_next_version(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
-        backend.edit(DRAFT, "Punkt 3", "Punkt 3 gekürzt")
-        assert [card["version"] for card in cards.snapshot()] == [2]
+    async def test_an_edit_after_presenting_turns_the_same_card_to_the_next_version(
+        self, backend: DraftBackend, cards: CardRegistry
+    ) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
+        await backend.apresent(DRAFT)
+        await backend.aedit(DRAFT, "Punkt 3", "Punkt 3 gekürzt")
+        backend.edit(DRAFT, "gekürzt", "noch kürzer")
+        assert [card["version"] for card in cards.snapshot()] == [3]
+
+    async def test_a_presented_title_stays_on_later_versions(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
+        await backend.apresent(DRAFT, "Vermerk MA 37")
+        await backend.aedit(DRAFT, "Punkt 3", "Punkt 4")
+        assert [card["title"] for card in cards.snapshot()] == ["Vermerk MA 37"]
+
+    async def test_an_edit_in_a_later_turn_updates_a_card_presented_earlier(self, backend: DraftBackend) -> None:
+        earlier, later = CardRegistry(), CardRegistry()
+        token = set_card_registry(earlier)
+        try:
+            await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
+            await backend.apresent(DRAFT)
+        finally:
+            reset_card_registry(token)
+        token = set_card_registry(later)
+        try:
+            await backend.aedit(DRAFT, "Punkt 3", "Punkt 4")
+        finally:
+            reset_card_registry(token)
+        assert [card["version"] for card in later.snapshot()] == [2]
 
     def test_two_paths_keep_two_cards_in_their_order(self, cards: CardRegistry) -> None:
         emit_draft_card(path="/drafts/a.xlsx", content="", version=1, size=10)
@@ -249,8 +280,9 @@ class TestTheDraftCard:
             ("/drafts/b.docx", 1),
         ]
 
-    def test_a_refused_verb_puts_up_nothing(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Aktenvermerk\n")
+    async def test_a_refused_verb_puts_up_nothing(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n")
+        await backend.apresent(DRAFT)
         backend.write(DRAFT, "# Noch einmal\n")
         backend.edit(DRAFT, "gibt es nicht", "x")
         assert len(cards.snapshot()) == 1

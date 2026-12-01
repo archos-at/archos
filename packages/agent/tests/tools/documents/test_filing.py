@@ -272,8 +272,9 @@ class TestTheCard:
         assert card["version_id"] == "ver-1"
         assert card["version_state"] == "draft"
 
-    async def test_an_unfiled_write_emits_a_card_with_no_document(self, _one_store, registry) -> None:
+    async def test_a_presented_unfiled_draft_shows_a_card_with_no_document(self, _one_store, registry) -> None:
         await _write(_one_store)
+        await filing_tools.run_present_draft(DRAFT)
         card = _draft_cards(registry)[-1]
         assert "document_id" not in card
         assert "version_state" not in card

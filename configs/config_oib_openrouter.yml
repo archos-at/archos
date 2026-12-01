@@ -262,12 +262,16 @@ functions:
   file_draft:
     _type: file_draft
 
+  present_draft:
+    _type: present_draft
+
   execute:
     _type: execute
     runner_url: ${CODE_RUNNER_URL:-}
     tools:
       - ifc_query
       - ifc_measure
+      - present_draft
       - workspace
     exclude_tools:
       - workspace__report_missing
@@ -308,6 +312,7 @@ functions:
       - surface_documents
       - propose_file_change
       - file_draft
+      - present_draft
       - execute
       - create_task
       - project_lookup

@@ -166,8 +166,7 @@ class TestARun:
         assert base64.b64decode(item.value["content"]) == workbook
         assert '"sum": 58.4' in answer
         assert f"{DRAFT_ROOT}flaechen.xlsx" in answer
-        cards = [card for card in registry.snapshot() if card["type"] == "document_draft"]
-        assert cards[0]["bytes"] == len(workbook)
+        assert [card for card in registry.snapshot() if card["type"] == "document_draft"] == []
 
     async def test_a_small_text_file_stays_readable_text(self, store, monkeypatch) -> None:
         _runner(monkeypatch, _ok({"/workspace/summe.csv": "Raum;Fläche\nEG;32,4\n".encode()}), [])
@@ -381,6 +380,7 @@ class TestDeletingAndDeriving:
     ) -> None:
         backend = DraftBackend(store=store, conversation_id=CONVERSATION)
         assert await backend.awrite_run_file(f"{DRAFT_ROOT}alt.xlsx", b"PK-alt") is None
+        await backend.apresent(f"{DRAFT_ROOT}alt.xlsx")
         _runner(
             monkeypatch,
             _ok({"/workspace/neu.xlsx": b"PK-alt"}, deleted=["/workspace/alt.xlsx"]),
@@ -443,6 +443,7 @@ class TestDeletingAndDeriving:
             "name": "Raumbuch.xlsx",
             "content_hash": "sha256:" + hashlib.sha256(b"PK-original").hexdigest(),
         }
+        await DraftBackend(store=store, conversation_id=CONVERSATION).apresent(f"{DRAFT_ROOT}Raumbuch.xlsx")
         card = next(card for card in registry.snapshot() if card["type"] == "document_draft")
         assert (card["derived_from_document_id"], card["derived_from_name"]) == ("doc-raumbuch", "Raumbuch.xlsx")
 
@@ -471,6 +472,57 @@ class TestDeletingAndDeriving:
 
         item = store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}Bericht.pdf")
         assert DERIVED_FROM_KEY not in item.value
+
+
+class TestPresentingFromInsideARun:
+    @pytest.fixture
+    def present(self, store, monkeypatch) -> dict[str, Any]:
+        from langchain_core.tools import StructuredTool
+
+        from agent.tools.documents import register as documents
+
+        async def _backend(conversation_id: str, dsn: str | None = None) -> DraftBackend:
+            return DraftBackend(store=store, conversation_id=conversation_id)
+
+        monkeypatch.setattr(documents, "get_draft_backend", _backend)
+        monkeypatch.setattr(run, "in_turn_scope", lambda tools: tools)
+        tool = StructuredTool.from_function(
+            coroutine=documents.run_present_draft, name="present_draft", description="present"
+        )
+        return {"present_draft": tool}
+
+    def _script(self, monkeypatch, files: dict[str, bytes], calls: list[dict[str, Any]], answers: list) -> None:
+        async def run_code(*args: Any, on_tool_call: Any = None, **kwargs: Any) -> runner_client.RunResult:
+            for call in calls:
+                answers.append(await on_tool_call("present_draft", call))
+            return runner_client.RunResult(status="ok", files=files)
+
+        monkeypatch.setattr(run, "run_code", run_code)
+
+    async def test_the_file_the_run_writes_and_presents_gets_its_card(
+        self, store, monkeypatch, registry, present
+    ) -> None:
+        answers: list = []
+        files = {"/workspace/Tueren.csv": "Tür;Breite\nT1;0,90\n".encode(), "/workspace/tueren-teil1.json": b"{}"}
+        self._script(monkeypatch, files, [{"path": "/workspace/Tueren.csv"}], answers)
+
+        report = await run.execute(RUNNER, 'writeFile("/workspace/Tueren.csv", csv)', tools=present)
+
+        assert answers[0]["ok"] is True
+        cards = [card for card in registry.snapshot() if card["type"] == "document_draft"]
+        assert [card["path"] for card in cards] == [f"{DRAFT_ROOT}Tueren.csv"]
+        assert cards[0]["bytes"] == len(files["/workspace/Tueren.csv"])
+        assert f"present_draft: Shown to the person: `{DRAFT_ROOT}Tueren.csv`" in report
+
+    async def test_a_path_the_run_never_wrote_is_reported_and_shows_nothing(
+        self, store, monkeypatch, registry, present
+    ) -> None:
+        self._script(monkeypatch, {}, [{"path": "/workspace/fehlt.csv"}], [])
+
+        report = await run.execute(RUNNER, "export default () => 1", tools=present)
+
+        assert f"present_draft: Error: There is no file at `{DRAFT_ROOT}fehlt.csv`" in report
+        assert [card for card in registry.snapshot() if card["type"] == "document_draft"] == []
 
 
 class TestAFiledDraftAPersonChanged:

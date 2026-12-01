@@ -37,7 +37,6 @@ import { useDocumentReference } from '@/features/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
 import { useLayoutStore } from '../../store'
 import { selectKnowledgeLayerOpen } from '../../source-catalog'
-import { computePresetSourceIds } from '../../lib/source-presets'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
@@ -177,16 +176,7 @@ export function useInputAreaController({
   }, [sendMessage, setChatSendFn])
 
   const knowledgeLayerAvailable = useLayoutStore(selectKnowledgeLayerOpen)
-  const applySourcePreset = useLayoutStore((s) => s.applySourcePreset)
   const projectId = useChatStore((s) => s.projectId)
-
-  useEffect(() => {
-    if (!composerSubject) return
-    if (composerSubject.shelf && composerSubject.shelf !== 'project') return
-    const sources = useLayoutStore.getState().availableDataSources ?? []
-    applySourcePreset('project', computePresetSourceIds('project', sources))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composerSubject?.resourceId, composerSubject?.shelf, applySourcePreset])
 
   const isStreaming = useChatStore((s) => s.isStreaming)
 

@@ -1330,6 +1330,7 @@ export const chat = {
           draftEdit: 'Revising the draft …',
           fileProposal: 'Preparing a suggestion for your files …',
           draftFiled: 'Filing the draft in the project …',
+          draftPresented: 'Showing the draft …',
           codeRun: 'Getting ready …',
           fileMake: 'Making the {format}: {file} …',
           filesMake: 'Making {count, plural, one {#\u00A0file} other {#\u00A0files}} …',

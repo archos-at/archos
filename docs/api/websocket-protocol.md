@@ -416,24 +416,29 @@ expanded collection list:
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `focus_file_name` | `string` | Stored filename of the file this send is about (the composer "Asking about …" subject), never its display name: retrieval matches it exactly against the filename every chunk carries, and a rename changes only the display name. With `focus_document_id` beside it, retrieval keeps to that document's chunks (one without an id by this filename), so a same-named document in another folder is not the subject. A turn the BFF starts itself takes it from `documentFocus` (`bff/turns/document-focus.ts`). Retrieval prefers it, AND it is named in the prompts. |
-| `focus_shelf` | `"session"` \| `"project"` \| `"office_shelf"` | Shelf that file sits on. Wins over `source_preset`. |
-| `source_preset` | `"law"` \| `"project"` \| `"office"` | Composer shortcut chip. Used only when no subject shelf is set. |
+| `focus_file_name` | `string` | Stored filename of the file this send is about (the composer "Asking about …" subject), never its display name: retrieval matches it exactly against the filename every chunk carries, and a rename changes only the display name. With `focus_document_id` beside it, the open file is that document's chunks (and one without an id by this filename), so a same-named document in another folder is not promoted. A turn the BFF starts itself takes it from `documentFocus` (`bff/turns/document-focus.ts`). A hint, never a restriction: retrieval ranks it first and names it in the prompts, and every other document stays reachable. |
+| `focus_shelf` | `"session"` \| `"project"` \| `"office_shelf"` | Shelf that file sits on. Labels the open file in the prompt and never removes a shelf from the search. Without `focus_document_id`, and for any chunk that carries no document id even when `focus_document_id` is set, it also decides which chunks count as the open file: only a chunk by that filename on this shelf is promoted, so a same-named file on another shelf is searched but not ranked first (`knowledge_layer/search/focus.py` `Focus.holds`). |
+| `source_preset` | `"law"` \| `"project"` \| `"office"` | A shortcut the person chose in the Datengrundlage picker, the only field that narrows the shelves. Opening a file sets none, and while the picker is withheld the chat sends none. |
 
 ```json
 {"v": 2, "type": "user_message", "conversation_id": "s_1", "message_id": "msg_1759000000000_3",
  "text": "Fass den Inhalt zusammen", "focus_file_name": "Protokoll.pdf", "focus_shelf": "session"}
 ```
 
-The backend maps that intent via `shelves_for_turn`
+The backend maps `source_preset` via `shelves_for_turn`
 (`packages/agent/src/agent/common/focus_file.py`) and subtracts other shelves at the
 knowledge-layer retrieve site. `include_shelves` does not exist: the contract
-**refuses** a message that carries it, because the mapping owns the expansion so a client cannot ask for
-Archiv while claiming a project file. A subject shelf never subtracts the
-building-code corpus (`base`): it narrows which *documents* a turn reads, not
-whether the law is applied. Absence of both shelf and preset
-leaves the signed scope intact (ADR-0024). See
+**refuses** a message that carries it, because the mapping owns the expansion. No
+preset leaves the signed scope intact (ADR-0024), with or without an open file. See
 `docs/architecture/backend-deep-dive.md` § Collection scoping.
+
+The open file is the likely subject, not the only one: a person asking „vergleiche
+das mit dem Brandschutzkonzept" over an open Baubeschreibung needs both. Retrieval
+therefore searches the open file on its own beside every ordinary search (so a
+generic query cannot miss it) and puts its best passages, up to the per-document
+cap, at the head of the result; every other document, the office shelf and the
+law fill the remaining slots in rank order under the same cap
+(`fusion.open_file_first`).
 
 Absence of every field is the unscoped project turn: the signed header stands
 as-is.
@@ -449,7 +454,7 @@ tool that can read the file is bound on every turn regardless (ADR-0052).
 only the subject's resource id, so a thread reopened after a reload re-reads the
 filename and shelf from the document (`GET /api/documents/[id]/status` returns
 `filename` and `scope`). Until that lookup returns, the turn carries the file
-name without a shelf and retrieval keeps the signed scope.
+name without a shelf; the open file is ranked first all the same.
 
 ### The subject's open version (`focus_document_id` / `focus_version_id` / `focus_version_state`)
 

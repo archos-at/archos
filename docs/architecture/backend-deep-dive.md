@@ -687,24 +687,24 @@ unplaced project's answer said a released OIB text could not be read.
 
 The signed header is the **authorization ceiling**, not the turn's search set.
 The client states **intent** on the user message — `focus_file_name`,
-`focus_shelf` (the composer subject's shelf), `source_preset` (the shortcut
-chip) — never an expanded collection list. `shelves_for_turn`
-(`packages/agent/src/agent/common/focus_file.py`) is the one mapping from that intent
-to the shelves retrieval may keep; the knowledge layer **subtracts** other
-shelves from the ceiling at the retrieve site and, when the focused file has
-hits, does not pad the merge with Archiv/project leftovers (#429, #436).
-A subject shelf wins over a preset. Absence of both leaves the signed scope
-intact (ADR-0024: Archiv stays in every unscoped project turn).
+`focus_shelf` (the composer subject's shelf), `source_preset` (the shortcut the
+person chose) — never an expanded collection list. Only `source_preset` narrows:
+`shelves_for_turn` (`packages/agent/src/agent/common/focus_file.py`) maps it to the
+shelves retrieval may keep, and the knowledge layer **subtracts** the others from
+the ceiling at the retrieve site. No preset leaves the signed scope intact
+(ADR-0024: Archiv stays in every unscoped project turn). `law` subtracts every
+other shelf, because there the reader asked for the law alone; `project` and
+`office` keep `base`.
 
-**A subject file never subtracts `base`.** A subject narrows which *documents*
-a turn reads, which is what #429 and #436 asked for; neither was about the
-building-code corpus. Dropping it left a turn about one document without the
-building-code corpus that must sit beside it — bind a document, ask whether it
-meets the escape-route requirement, and retrieval held that document and no OIB. The asymmetry that exposed
-it: the `project` PRESET kept `base` and the `project` SHELF did not, although a
-reader reaches for either to say the same thing. `law` is the one branch that
-still subtracts everything else, because there the reader asked for the law
-alone.
+**An open file is a hint, never a restriction.** Until 2026-12 the subject's shelf
+was a shelf ceiling and the merge kept only the open file's chunks whenever it had
+any (#429, #436), so a person with a Baubeschreibung open could not ask how it
+compares with the Brandschutzkonzept, the office's Musterbaubeschreibung or the
+OIB. Now the open file is searched on its own beside every ordinary search (a
+channel of its own in the fusion, so a generic query cannot miss it), and
+`fusion.open_file_first` puts its best passages, up to the per-document cap, at
+the head of the result; every other document fills the remaining slots in rank
+order under the same cap. `focus_shelf` only labels the file in the prompt.
 
 **The subject is also a prompt fact, not only a retrieval hint.** Scoping
 retrieval to the right file answers "where do I look"; it does not answer "what

@@ -244,6 +244,7 @@ def _filing_stubs(backend):
 
     from agent.tools.documents.cards import emit_draft_card
     from agent.tools.documents.register import _FILE_DRAFT_DESCRIPTION
+    from agent.tools.documents.register import _PRESENT_DRAFT_DESCRIPTION
 
     async def file_draft(path: str, title: str = "", submit: bool = False, reviewer: str = "") -> str:
         usage = await backend.ausage(path)
@@ -260,8 +261,15 @@ def _filing_stubs(backend):
         )
         return "Im Projekt abgelegt. Es bleibt ein Entwurf: niemand hat ihn freigegeben."
 
+    async def present_draft(path: str, title: str = "") -> str:
+        shown = await backend.apresent(path, title)
+        return f"Shown to the person: `{path}`." if shown is not None else f"Error: There is no file at `{path}`."
+
     return [
         StructuredTool.from_function(coroutine=file_draft, name="file_draft", description=_FILE_DRAFT_DESCRIPTION),
+        StructuredTool.from_function(
+            coroutine=present_draft, name="present_draft", description=_PRESENT_DRAFT_DESCRIPTION
+        ),
     ]
 
 
@@ -276,6 +284,7 @@ def drafting_turn():
         backend = DraftBackend(store=InMemoryStore(), conversation_id="turn-shapes-live")
         for path, content in case.seed.items():
             await backend.awrite(path, content)
+            await backend.apresent(path)
         agent = _build_agent([*draft_tools(backend), *_filing_stubs(backend)])
         return agent, CardRegistry()
 

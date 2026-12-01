@@ -592,6 +592,10 @@ def _every_live_payload(steps) -> list:
         round_index=10,
     )
     retrieval_status.emit_retrieval(
+        [{"name": "present_draft", "args": {"path": "/drafts/a.md"}}],
+        round_index=10,
+    )
+    retrieval_status.emit_retrieval(
         [{"name": "execute", "args": {"code": "export default () => 1"}}],
         round_index=99,
     )

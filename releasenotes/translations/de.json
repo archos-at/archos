@@ -480,6 +480,10 @@
     "de": "Eine Datei, die Sie als nächste Revision einer anderen eingereicht haben und die bei der Inhaltsprüfung zurückgehalten wurde, wird nach der Freigabe durch einen Prüfer nun mit der älteren Revision verknüpft, statt eigenständig zu erscheinen. Ist die ältere Revision zu diesem Zeitpunkt archiviert oder entfernt, erscheint die freigegebene Datei eigenständig; wurde sie umbenannt, wird sie für die Verknüpfung weiterhin gefunden."
   },
   {
+    "en": "A file you have open in the chat is now a hint, not a limit: {productName} reads it first, and your question still reaches the project's other documents, the office library, the building law and the web. Before, an open file kept the answer to that one document, so \"compare this with the fire safety concept\" could not work.",
+    "de": "Eine im Chat geöffnete Datei ist jetzt ein Hinweis, keine Einschränkung: {productName} liest sie zuerst, und Ihre Frage bezieht weiterhin die übrigen Projektdokumente, die Bürobibliothek, das Baurecht und das Web ein. Bisher beschränkte eine geöffnete Datei die Antwort auf dieses eine Dokument, sodass „Vergleichen Sie das mit dem Brandschutzkonzept“ nicht funktionierte."
+  },
+  {
     "en": "A file you upload no longer shows you as having approved it. Nobody reviewed it, and the history now says so.",
     "de": "Bei einer von Ihnen hochgeladenen Datei wird nicht mehr angezeigt, dass Sie sie genehmigt haben. Niemand hat sie geprüft, und der Verlauf zeigt das jetzt."
   },
@@ -2586,6 +2590,10 @@
   {
     "en": "Files uploaded in the project wizard now get the same inbox notice and upload summary as any other upload, and appear in the project's upload history.",
     "de": "Im Projekt-Assistenten hochgeladene Dateien erhalten jetzt dieselbe Meldung im Postfach und dieselbe Upload-Zusammenfassung wie jeder andere Upload und erscheinen im Upload-Verlauf des Projekts."
+  },
+  {
+    "en": "Files {productName} only works with, such as data it sets aside while working through a model, no longer show up as drafts in the chat. You see the documents and files that are meant for you; once one is shown, its card keeps up with every later change.",
+    "de": "Dateien, mit denen {productName} nur arbeitet, etwa Daten, die beim Bearbeiten eines Modells zwischengespeichert werden, erscheinen nicht mehr als Entwürfe im Chat. Sie sehen die für Sie bestimmten Dokumente und Dateien; sobald eine angezeigt wird, wird ihre Karte bei jeder späteren Änderung aktualisiert."
   },
   {
     "en": "Files, project mail, open points and the bin now read as sheets lying on a desk: documents are white with a soft edge, buttons are raised, headings are bolder and mail that needs you stands out. Where every row offers the same action, it shows as a small icon until you point at the row.",

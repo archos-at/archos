@@ -13,7 +13,9 @@ An architect writes „Mach mir die Flächenaufstellung als Excel“. While the
 agent works, the turn's status names the file it is making („Excel-Tabelle
 wird erstellt: Flächenaufstellung.xlsx …“, [In der Herleitung](#in-der-herleitung)).
 The answer arrives with a card that looks and acts
-like a file, not like a chat message:
+like a file, not like a chat message. Only a file the agent presents
+(`present_draft`) or files gets one: the data it keeps for itself while working
+stays out of the chat.
 
 - **A sheet with its first page.** The workbook's first sheet as LibreOffice
   prints it, a Word file's first page, a PDF's first page, an image as itself.
