@@ -222,6 +222,15 @@ export function apiEnv(w: AppWiring): EnvVar[] {
   ];
 }
 
+export function workerEnv(w: AppWiring): EnvVar[] {
+  return [
+    ...backendEnv(w, "grid-agent-worker", "research"),
+    ...codeRunnerEnv(w.codeRunnerUrl),
+    { name: "PROCESS_ROLE", value: "worker" },
+    { name: "RESEARCH_WORKERS", value: String(w.cfg.agentWorker.concurrency) },
+  ];
+}
+
 const INGEST_WITHHELD_ENV = new Set(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
 
 export function ingestWorkerEnv(w: AppWiring, livenessFile: string): EnvVar[] {

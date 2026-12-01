@@ -25,11 +25,12 @@ export const CNPG_INSTANCE_LABEL = "cnpg.io/cluster";
 
 export const CNPG_POOLER_LABEL = "cnpg.io/poolerName";
 
-export const LANGFUSE_BACKEND_CALLERS = [...CHAT_TIERS, ...API_TIERS] as const;
+export const LANGFUSE_BACKEND_CALLERS = [...CHAT_TIERS, ...API_TIERS, "agent-worker"] as const;
 
 export const QDRANT_CALLERS = [
   ...CHAT_TIERS,
   ...API_TIERS,
+  "agent-worker",
   "ingest-worker",
   "ingest-worker-heavy",
   QDRANT.snapshotJob,

@@ -96,7 +96,7 @@ describe("public-source-fetcher", () => {
     const spec = await resolve(policy.inputs.spec);
     expect(spec.policyTypes).toEqual(["Ingress", "Egress"]);
     const callers = spec.ingress[0].from.map((f: any) => f.podSelector.matchLabels["app.kubernetes.io/name"]);
-    expect(callers).toEqual(expect.arrayContaining(["chat", "api"]));
+    expect(callers).toEqual(expect.arrayContaining(["agent-worker"]));
     expect(callers).not.toContain("frontend");
     expect(callers).not.toContain("ingest-worker");
 

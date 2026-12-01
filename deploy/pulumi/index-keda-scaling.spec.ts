@@ -7,7 +7,7 @@ const SCALED = "kubernetes:keda.sh/v1alpha1:ScaledObject";
 const AUTH = "kubernetes:keda.sh/v1alpha1:TriggerAuthentication";
 const JOB = "kubernetes:batch/v1:Job";
 const RELEASE = "kubernetes:helm.sh/v3:Release";
-const QUEUE_TIERS = ["ingest-worker", "bff-jobs"];
+const QUEUE_TIERS = ["ingest-worker", "agent-worker", "bff-jobs"];
 
 let graph: DependencyGraph;
 

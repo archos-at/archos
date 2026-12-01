@@ -9,6 +9,7 @@ _TIMEOUT_SECONDS = 120
 
 SITES: dict[str, tuple[str, ...]] = {
     "ingest_status_store": ("ingest_jobs",),
+    "research_runs": ("research_orchestrator_runs",),
     "norm_store": ("norm_registry",),
     "document_metadata_store": ("document_metadata",),
     "corpus_store": ("oib_corpus_files",),
@@ -26,6 +27,13 @@ def _ingest_status_store(url: str) -> bool:
 
     ingest_status_store._ensure_table(url)
     return url in ingest_status_store._initialized
+
+
+def _research_runs(url: str) -> bool:
+    from agent_host.jobs import orchestrator_runs
+
+    orchestrator_runs.ensure_table(url)
+    return url in orchestrator_runs._ensured
 
 
 def _norm_store(url: str) -> bool:
@@ -112,6 +120,7 @@ def _langgraph_store(url: str) -> bool:
 
 _ENSURE = {
     "ingest_status_store": _ingest_status_store,
+    "research_runs": _research_runs,
     "norm_store": _norm_store,
     "document_metadata_store": _document_metadata_store,
     "corpus_store": _corpus_store,

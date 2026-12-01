@@ -36,6 +36,7 @@ import { installCodeRunner, installCodeRunnerScaling } from "./src/app/code-runn
 import { installPublicSourceFetcher } from "./src/app/public-source-fetcher";
 import { installClamAV } from "./src/app/clamav";
 import { installWorkers, syncBaseCorpusAfterRollout } from "./src/app/workers";
+import { installAgentWorker } from "./src/app/agent-worker";
 import { installIngestWorker, installIngestWorkerHeavy } from "./src/app/ingest-worker";
 import { installHatchetQueueAuth } from "./src/app/hatchet-queue-auth";
 import { installBffJobs } from "./src/app/bff-jobs";
@@ -267,6 +268,16 @@ const hatchetQueueAuth = installHatchetQueueAuth(wiring, backgroundWorkPg.scaler
 ]);
 const queueScalerDeps = [...(keda ? [keda] : []), hatchetQueueAuth, hatchetGrants, hatchet.tokenSync];
 
+const agentWorker = installAgentWorker(wiring, cfg, secrets, [
+  postgres.initJob,
+  postgres.pooler,
+  dragonfly.service,
+  seaweed.bucketInitJob,
+  qdrant.service,
+  ...queueScalerDeps,
+  ...afterBackfills,
+]);
+
 const ingestWorker = installIngestWorker(wiring, cfg, secrets, [
   postgres.initJob,
   postgres.pooler,
@@ -318,6 +329,7 @@ installBackfills(wiring, cfg, secrets, "after-switch", [
   frontend.deployment,
   web.deployment,
   publicSourceFetcher.deployment,
+  agentWorker.deployment,
   ingestWorker.deployment,
   ...(ingestWorkerHeavy ? [ingestWorkerHeavy.deployment] : []),
   bffJobs.deployment,
@@ -446,3 +458,4 @@ export const deployedImages = {
 };
 export const ingestWorkerDeployment = ingestWorker.deployment.metadata.name;
 export const bffJobsDeployment = bffJobs.deployment.metadata.name;
+export const agentWorkerDeployment = agentWorker.deployment.metadata.name;

@@ -45,7 +45,7 @@ def _mock_bff(monkeypatch, payload: object = None, error: Exception | None = Non
 
 class TestSanitize:
     def test_round_trip_known_groups(self):
-        raw = {"shallow_research": "none", "deep_research": "medium", "clarifier": "xhigh"}
+        raw = {"shallow_research": "none", "memory_reflection": "medium", "clarifier": "xhigh"}
         assert sanitize_reasoning_efforts(raw) == raw
 
     def test_non_object_fails_open(self):
@@ -57,12 +57,12 @@ class TestSanitize:
         assert sanitize_reasoning_efforts({"shallow_research": "low", "nonsense": "low"}) == {"shallow_research": "low"}
 
     def test_unknown_levels_dropped(self):
-        raw = {"shallow_research": "max", "deep_research": "ludicrous", "clarifier": "high"}
+        raw = {"shallow_research": "max", "memory_reflection": "ludicrous", "clarifier": "high"}
         assert sanitize_reasoning_efforts(raw) == {"clarifier": "high"}
 
     def test_non_strings_dropped(self):
-        assert sanitize_reasoning_efforts({"shallow_research": 3, "clarifier": None, "deep_research": "low"}) == {
-            "deep_research": "low"
+        assert sanitize_reasoning_efforts({"shallow_research": 3, "clarifier": None, "memory_reflection": "low"}) == {
+            "memory_reflection": "low"
         }
 
 
@@ -74,10 +74,10 @@ class TestResolution:
 
     def test_resolves_and_caches(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"efforts": {"shallow_research": "high", "deep_research": "low"}})
+        calls = _mock_bff(monkeypatch, {"efforts": {"shallow_research": "high", "memory_reflection": "low"}})
 
         assert get_reasoning_effort("shallow_research") == "high"
-        assert get_reasoning_effort("deep_research") == "low"
+        assert get_reasoning_effort("memory_reflection") == "low"
         assert calls["n"] == 1
 
     def test_unpinned_group_is_none_not_a_level(self, monkeypatch):
@@ -85,14 +85,14 @@ class TestResolution:
         _mock_bff(monkeypatch, {"efforts": {"shallow_research": "none"}})
 
         assert get_reasoning_effort("shallow_research") == "none"
-        assert get_reasoning_effort("deep_research") is None
+        assert get_reasoning_effort("memory_reflection") is None
 
     def test_the_whole_map_is_one_round_trip_and_a_copy(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"efforts": {"shallow_research": "high", "deep_research": "low"}})
+        calls = _mock_bff(monkeypatch, {"efforts": {"shallow_research": "high", "memory_reflection": "low"}})
 
         efforts = get_reasoning_efforts()
-        assert efforts == {"shallow_research": "high", "deep_research": "low"}
+        assert efforts == {"shallow_research": "high", "memory_reflection": "low"}
         efforts["shallow_research"] = "none"
         assert get_reasoning_effort("shallow_research") == "high"
         assert calls["n"] == 1
@@ -145,8 +145,8 @@ class TestApplyModelOverride:
         llm = _FakeLlm(model_name="vendor/old", reasoning_effort="medium")
         result = apply_model_override(
             llm,
-            AgentGroup.DEEP_RESEARCH,
-            overrides={"deep_research": "vendor/new"},
+            AgentGroup.MEMORY_REFLECTION,
+            overrides={"memory_reflection": "vendor/new"},
             zdr_only=False,
             reasoning_effort="low",
         )

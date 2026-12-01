@@ -57,6 +57,7 @@ export const LOG_SHIPPER = {
   infoSamplePercent: 10,
   unsampledPodPrefixes: [BACKFILL_POD],
   otlpInstrumentedContainers: [
+    "agent-worker",
     "aiq-agent",
     "aiq-api",
     "api",

@@ -71,13 +71,13 @@ class TestParseModelOverrides:
             {
                 "clarifier": "vendor/model with spaces",
                 "shallow_research": 42,
-                "deep_research": "vendor/ok-model:free",
+                "memory_reflection": "vendor/ok-model:free",
             }
         )
-        assert parse_model_overrides(raw) == {"deep_research": "vendor/ok-model:free"}
+        assert parse_model_overrides(raw) == {"memory_reflection": "vendor/ok-model:free"}
 
     def test_provider_native_ids_accepted_for_byok(self):
-        raw = _encode({"shallow_research": "gpt-4o", "clarifier": "ft:gpt-4o:acme::abc", "deep_research": "a/b/c"})
+        raw = _encode({"shallow_research": "gpt-4o", "clarifier": "ft:gpt-4o:acme::abc", "memory_reflection": "a/b/c"})
         assert parse_model_overrides(raw) == {"shallow_research": "gpt-4o", "clarifier": "ft:gpt-4o:acme::abc"}
 
     def test_sanitize_rejects_non_dict(self):
@@ -194,11 +194,11 @@ class TestApplyZdrRouting:
 class TestProviderWithModelOverrides:
     def _provider(self) -> LLMProvider:
         provider = LLMProvider()
-        provider.set_default(FakeChatModel(model_name="default/model"), group=AgentGroup.DEEP_RESEARCH)
+        provider.set_default(FakeChatModel(model_name="default/model"), group=AgentGroup.MEMORY_REFLECTION)
         provider.configure(
             LLMRole.ROUTER, FakeChatModel(model_name="router/model"), group=AgentGroup.DEEP_RESEARCH_ROUTER
         )
-        provider.configure(LLMRole.PLANNER, FakeChatModel(model_name="planner/model"), group=AgentGroup.DEEP_RESEARCH)
+        provider.configure(LLMRole.PLANNER, FakeChatModel(model_name="planner/model"), group=AgentGroup.MEMORY_REFLECTION)
         return provider
 
     def test_identity_when_no_relevant_override(self):
@@ -209,7 +209,7 @@ class TestProviderWithModelOverrides:
     def test_overrides_apply_per_group(self):
         provider = self._provider()
         derived = provider.with_model_overrides(
-            {"deep_research": "vendor/deep", "deep_research_router": "vendor/router"}
+            {"memory_reflection": "vendor/deep", "deep_research_router": "vendor/router"}
         )
         assert derived is not provider
         assert derived.get(LLMRole.ROUTER).model_name == "vendor/router"
@@ -219,9 +219,9 @@ class TestProviderWithModelOverrides:
     def test_applied_overrides_are_logged(self, caplog):
         provider = self._provider()
         with caplog.at_level("INFO", logger="agent.common.llm_provider"):
-            provider.with_model_overrides({"deep_research": "vendor/deep", "unknown_group": "x/y"})
+            provider.with_model_overrides({"memory_reflection": "vendor/deep", "unknown_group": "x/y"})
         assert "Applying model overrides" in caplog.text
-        assert "deep_research" in caplog.text and "vendor/deep" in caplog.text
+        assert "memory_reflection" in caplog.text and "vendor/deep" in caplog.text
         assert "unknown_group" not in caplog.text
 
     def test_partial_override_leaves_other_groups_untouched(self):
@@ -232,14 +232,14 @@ class TestProviderWithModelOverrides:
 
     def test_original_provider_never_mutated(self):
         provider = self._provider()
-        provider.with_model_overrides({"deep_research": "vendor/deep"})
+        provider.with_model_overrides({"memory_reflection": "vendor/deep"})
         assert provider.get(LLMRole.PLANNER).model_name == "planner/model"
         assert provider.get(LLMRole.ORCHESTRATOR).model_name == "default/model"
 
     def test_untagged_provider_is_never_derived(self):
         provider = LLMProvider()
         provider.set_default(FakeChatModel())
-        assert provider.with_model_overrides({"deep_research": "vendor/deep"}) is provider
+        assert provider.with_model_overrides({"memory_reflection": "vendor/deep"}) is provider
 
 
 class TestOrgScopedFallbackResolution:
@@ -266,10 +266,10 @@ class TestOrgScopedFallbackResolution:
         monkeypatch.setattr("agent.project_context._read_header", lambda name: None)
         monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_ABC123")
         monkeypatch.setattr(
-            M, "_fetch_org_config", lambda org: ({"deep_research": "x-ai/grok-4.5"}, False, DEFAULT_POLICY)
+            M, "_fetch_org_config", lambda org: ({"memory_reflection": "x-ai/grok-4.5"}, False, DEFAULT_POLICY)
         )
 
-        assert M.get_model_overrides_from_context() == {"deep_research": "x-ai/grok-4.5"}
+        assert M.get_model_overrides_from_context() == {"memory_reflection": "x-ai/grok-4.5"}
 
     def test_no_org_in_context_returns_empty_without_fetch(self, monkeypatch):
         import agent.common.model_overrides as M
@@ -314,7 +314,7 @@ class TestOrgScopedFallbackResolution:
             monkeypatch,
             {
                 "overrides": {
-                    "deep_research": "x-ai/grok-4.5",
+                    "memory_reflection": "x-ai/grok-4.5",
                     "bogus_group": "x/y",
                     "shallow_research": "bad id!!",
                 },
@@ -322,7 +322,7 @@ class TestOrgScopedFallbackResolution:
             },
             token="t",
         )
-        assert M._fetch_org_config("org_A")[:2] == ({"deep_research": "x-ai/grok-4.5"}, True)
+        assert M._fetch_org_config("org_A")[:2] == ({"memory_reflection": "x-ai/grok-4.5"}, True)
         assert bff.calls[-1].path == "/api/internal/model-overrides"
         assert bff.calls[-1].query == {"organizationId": "org_A"}
 
@@ -377,7 +377,7 @@ class TestSharedTier:
 
         def fake_fetch(org):
             fetches.append(org)
-            return {"deep_research": "x-ai/grok-4.5"}, True, DEFAULT_POLICY
+            return {"memory_reflection": "x-ai/grok-4.5"}, True, DEFAULT_POLICY
 
         monkeypatch.setattr(M, "_fetch_org_config", fake_fetch)
         first = M._resolve_org_config("org_1")
@@ -385,7 +385,7 @@ class TestSharedTier:
         second = M._resolve_org_config("org_1")
 
         assert fetches == ["org_1"]
-        assert second.overrides == first.overrides == {"deep_research": "x-ai/grok-4.5"}
+        assert second.overrides == first.overrides == {"memory_reflection": "x-ai/grok-4.5"}
         assert second.zdr_only is True
 
     def test_the_bff_deleting_the_key_forces_a_refetch(self, monkeypatch):
@@ -394,17 +394,17 @@ class TestSharedTier:
 
         answers = iter(
             [
-                ({"deep_research": "old/model"}, False, DEFAULT_POLICY),
-                ({"deep_research": "new/model"}, False, DEFAULT_POLICY),
+                ({"memory_reflection": "old/model"}, False, DEFAULT_POLICY),
+                ({"memory_reflection": "new/model"}, False, DEFAULT_POLICY),
             ]
         )
         monkeypatch.setattr(M, "_fetch_org_config", lambda org: next(answers))
-        assert M._resolve_org_config("org_1").overrides == {"deep_research": "old/model"}
+        assert M._resolve_org_config("org_1").overrides == {"memory_reflection": "old/model"}
 
         cache.delete(shared_model_config_key("org_1"))
         M.reset_overrides_cache()  # the in-process memo expiring
 
-        assert M._resolve_org_config("org_1").overrides == {"deep_research": "new/model"}
+        assert M._resolve_org_config("org_1").overrides == {"memory_reflection": "new/model"}
 
     def test_a_failed_fetch_is_never_written_to_the_shared_tier(self, monkeypatch):
         from agent.common import cache
@@ -487,7 +487,7 @@ class TestSharedTier:
             calls.append(org)
             entered.set()
             proceed.wait(timeout=5)
-            return {"deep_research": "x-ai/grok-4.5"}, False, DEFAULT_POLICY
+            return {"memory_reflection": "x-ai/grok-4.5"}, False, DEFAULT_POLICY
 
         monkeypatch.setattr(M, "_fetch_org_config", slow)
         results = []
@@ -503,7 +503,7 @@ class TestSharedTier:
             thread.join(timeout=10)
 
         assert calls == ["org_1"], f"one fetch for eight concurrent turns, got {len(calls)}"
-        assert all(r == {"deep_research": "x-ai/grok-4.5"} for r in results)
+        assert all(r == {"memory_reflection": "x-ai/grok-4.5"} for r in results)
 
     def test_error_negative_cache_expires_in_about_one_second(self, monkeypatch):
         import time as stdlib_time
@@ -535,9 +535,9 @@ class TestSharedTier:
 
         cache.set_json(shared_model_config_key("org_1"), {"overrides": "nope"}, 60)
         monkeypatch.setattr(
-            M, "_fetch_org_config", lambda org: ({"deep_research": "x-ai/grok-4.5"}, False, DEFAULT_POLICY)
+            M, "_fetch_org_config", lambda org: ({"memory_reflection": "x-ai/grok-4.5"}, False, DEFAULT_POLICY)
         )
-        assert M._resolve_org_config("org_1").overrides == {"deep_research": "x-ai/grok-4.5"}
+        assert M._resolve_org_config("org_1").overrides == {"memory_reflection": "x-ai/grok-4.5"}
 
 
 class ThinkingChatModel(FakeChatModel):
@@ -547,7 +547,7 @@ class ThinkingChatModel(FakeChatModel):
 class TestProviderWithReasoningEfforts:
     def _provider(self) -> LLMProvider:
         provider = LLMProvider()
-        provider.set_default(ThinkingChatModel(model_name="default/model"), group=AgentGroup.DEEP_RESEARCH)
+        provider.set_default(ThinkingChatModel(model_name="default/model"), group=AgentGroup.MEMORY_REFLECTION)
         provider.configure(
             LLMRole.ROUTER, ThinkingChatModel(model_name="router/model"), group=AgentGroup.DEEP_RESEARCH_ROUTER
         )
@@ -561,7 +561,7 @@ class TestProviderWithReasoningEfforts:
 
     def test_pinned_effort_reaches_every_llm_of_the_group(self):
         provider = self._provider()
-        derived = provider.with_reasoning_efforts({"deep_research": "low", "deep_research_router": "none"})
+        derived = provider.with_reasoning_efforts({"memory_reflection": "low", "deep_research_router": "none"})
         assert derived is not provider
         assert derived.get(LLMRole.PLANNER).reasoning_effort == "low"
         assert derived.get(LLMRole.ROUTER).reasoning_effort == "none"
@@ -569,13 +569,13 @@ class TestProviderWithReasoningEfforts:
 
     def test_original_provider_never_mutated(self):
         provider = self._provider()
-        provider.with_reasoning_efforts({"deep_research": "xhigh"})
+        provider.with_reasoning_efforts({"memory_reflection": "xhigh"})
         assert provider.get(LLMRole.PLANNER).reasoning_effort == "medium"
 
     def test_composes_with_the_model_override(self):
         provider = self._provider()
-        derived = provider.with_model_overrides({"deep_research": "vendor/deep"}).with_reasoning_efforts(
-            {"deep_research": "high"}
+        derived = provider.with_model_overrides({"memory_reflection": "vendor/deep"}).with_reasoning_efforts(
+            {"memory_reflection": "high"}
         )
         planner = derived.get(LLMRole.PLANNER)
         assert (planner.model_name, planner.reasoning_effort) == ("vendor/deep", "high")
@@ -583,14 +583,14 @@ class TestProviderWithReasoningEfforts:
     def test_applied_efforts_are_logged(self, caplog):
         provider = self._provider()
         with caplog.at_level("INFO", logger="agent.common.llm_provider"):
-            provider.with_reasoning_efforts({"deep_research": "low", "unknown_group": "high"})
+            provider.with_reasoning_efforts({"memory_reflection": "low", "unknown_group": "high"})
         assert "Reasoning effort active" in caplog.text
-        assert "deep_research" in caplog.text and "unknown_group" not in caplog.text
+        assert "memory_reflection" in caplog.text and "unknown_group" not in caplog.text
 
     def test_untagged_provider_is_never_derived(self):
         provider = LLMProvider()
         provider.set_default(ThinkingChatModel())
-        assert provider.with_reasoning_efforts({"deep_research": "low"}) is provider
+        assert provider.with_reasoning_efforts({"memory_reflection": "low"}) is provider
 
 
 class TestSignedEnvelopeBeatsTheRawHeaders:
@@ -637,10 +637,10 @@ class TestSignedEnvelopeBeatsTheRawHeaders:
             **{M.MODEL_OVERRIDES_HEADER: {"shallow_research": "vendor/caller-choice"}},
         )
         monkeypatch.setattr(
-            M, "_fetch_org_config", lambda org: ({"deep_research": "vendor/org"}, False, DEFAULT_POLICY)
+            M, "_fetch_org_config", lambda org: ({"memory_reflection": "vendor/org"}, False, DEFAULT_POLICY)
         )
 
-        assert M.get_model_overrides_from_context() == {"deep_research": "vendor/org"}
+        assert M.get_model_overrides_from_context() == {"memory_reflection": "vendor/org"}
 
     def test_a_forged_envelope_is_absent_and_the_header_path_applies(self, monkeypatch):
         import agent.common.model_overrides as M

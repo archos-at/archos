@@ -87,6 +87,7 @@ describe.each(COMPOSE_FILES)("%s", (file) => {
   it("runs one service per role of the image, each under its own PROCESS_ROLE", () => {
     expect(roleOf(file, "chat")).toBe("chat");
     expect(roleOf(file, "api")).toBe("api");
+    expect(roleOf(file, "agent-worker")).toBe("worker");
     expect(roleOf(file, "ingest-worker")).toBe("ingest-worker");
   });
 
@@ -117,7 +118,7 @@ describe.each(COMPOSE_FILES)("%s", (file) => {
 
   it("holds the shared Qdrant ahead of every backend role and points each at it", () => {
     const services = compose(file).services;
-    for (const name of ["chat", "api", "ingest-worker"]) {
+    for (const name of ["chat", "api", "agent-worker", "ingest-worker"]) {
       expect(Object.keys(services[name].depends_on ?? {}), name).toContain("qdrant");
       const vars = effectiveEnv(file, name);
       expect(vars.QDRANT_URL, name).toContain("http://qdrant:6333");

@@ -307,6 +307,7 @@ describe("Qdrant, three peers on the data group", () => {
     const tiers: Array<["StatefulSet" | "Deployment", string]> = [
       ["StatefulSet", "aiq-agent"],
       ["Deployment", "aiq-api"],
+      ["Deployment", "agent-worker"],
       ["Deployment", "ingest-worker"],
     ];
     for (const [kind, name] of tiers) {
@@ -327,6 +328,7 @@ describe("Qdrant, three peers on the data group", () => {
   it("rolls the backend tiers out after Qdrant is up", () => {
     expect(graph.waitsOn(DEPLOYMENT, "aiq-api", SERVICE, "qdrant")).toBe(true);
     expect(graph.waitsOn(DEPLOYMENT, "ingest-worker", SERVICE, "qdrant")).toBe(true);
+    expect(graph.waitsOn(DEPLOYMENT, "agent-worker", SERVICE, "qdrant")).toBe(true);
   });
 
   it("withholds Qdrant from the namespace allow and names its callers", () => {
@@ -339,6 +341,7 @@ describe("Qdrant, three peers on the data group", () => {
       expect.arrayContaining([
         "aiq-agent",
         "aiq-api",
+        "agent-worker",
         "ingest-worker",
         "qdrant-snapshot",
         "qdrant-ops",

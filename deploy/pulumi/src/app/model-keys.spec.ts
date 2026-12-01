@@ -49,6 +49,7 @@ async function load(config: Record<string, string>) {
   const tiers: Record<string, EnvVar[]> = {
     chat: app.chatEnv(wiring as never),
     api: app.apiEnv(wiring as never),
+    "agent-worker": app.workerEnv(wiring as never),
     "ingest-worker": app.ingestWorkerEnv(wiring as never, "/tmp/alive"),
     frontend: app.frontendEnv(wiring as never),
     "bff-jobs": bffJobsEnv(wiring as never),
@@ -69,6 +70,7 @@ function keyRefs(env: EnvVar[]): Record<string, string> {
 const EXPECTED_WORKLOAD: Record<string, keyof typeof OPENROUTER_SECRET_KEY> = {
   chat: "chat",
   api: "chat",
+  "agent-worker": "research",
   "ingest-worker": "ingest",
   frontend: "chat",
   "bff-jobs": "chat",

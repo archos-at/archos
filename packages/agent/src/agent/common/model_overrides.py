@@ -47,7 +47,6 @@ _MODEL_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}(/[A-Za-z0-9_.:-]{1,128})?$")
 class AgentGroup(StrEnum):
     CLARIFIER = "clarifier"
     RESEARCH = "shallow_research"
-    DEEP_RESEARCH = "deep_research"
     DEEP_RESEARCH_ROUTER = "deep_research_router"
     MEMORY_REFLECTION = "memory_reflection"
     FOLLOW_UPS = "follow_ups"

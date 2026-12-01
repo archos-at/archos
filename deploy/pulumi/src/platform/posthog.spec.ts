@@ -249,7 +249,7 @@ describe("the Python tiers' PostHog pair", () => {
     expect(posthogEnv(appCfg("", "", "0193f5a6-rel"))).toEqual([]);
   });
 
-  it("reaches chat and api, the platform's project by default, and nothing once opted out", async () => {
+  it("reaches chat, api and agent-worker, the platform's project by default, and nothing once opted out", async () => {
     const withPosthog = async (values: Record<string, string>, name: string, type: string) => {
       await deploy(values);
       const spec = (await resolve(find(type, name).inputs.spec)) as any;
@@ -262,6 +262,7 @@ describe("the Python tiers' PostHog pair", () => {
       ["aiq-api", "kubernetes:apps/v1:Deployment"],
       ["chat", "kubernetes:apps/v1:StatefulSet"],
       ["api", "kubernetes:apps/v1:Deployment"],
+      ["agent-worker", "kubernetes:apps/v1:Deployment"],
     ];
     for (const [name, type] of tiers) {
       expect(await withPosthog(POSTHOG, name, type), name).toEqual([

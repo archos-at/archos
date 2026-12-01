@@ -30,6 +30,13 @@ export const AGENT_GROUPS: AgentGroupDefinition[] = [
     requirements: { requiredParameters: ['tools'], minContextLength: 65536 },
   },
   {
+    id: 'deep_research_router',
+    label: 'Law look-up planner',
+    description: 'Plans the queries of the law look-up and the RIS search. Small, high-frequency structured outputs.',
+    configLlmRefs: ['ris_planner_llm'],
+    requirements: { requiredParameters: [], minContextLength: 16384 },
+  },
+  {
     id: 'memory_reflection',
     label: 'Memory reflection',
     description:

@@ -42,9 +42,12 @@ The rule is **stop writing, keep reads, drop no data**:
 - Nothing starts a deep research run any more: the commissioning route, the
   internal `research` op, the `task-run-commission` operation of the agent
   surface, the Clarify button on a finding and the update of a finished report
-  are gone, and so are the `file_research_report` job, the `deep_research` and
-  `deep_research_router` model groups, the `agent-worker` tier and the
-  `DEEP_CHECKPOINT_DB` wiring.
+  are gone, and so are the `file_research_report` job, the `deep_research` model
+  group and the `DEEP_CHECKPOINT_DB` wiring.
+- The `agent-worker` tier stays: it runs every Hatchet job, project intake and
+  scheduled tasks among them, not only research runs. The
+  `deep_research_router` group stays too: it sets the model of the law look-up
+  and RIS planners.
 - The `deep-research` feature flag stays until this change is deployed: it still
   gates the list of past research runs and their envelope. Its removal, in code
   and in WorkOS, is a change of its own after the deploy.

@@ -145,6 +145,7 @@ describe("the program constructs in the split topology", () => {
     const tiers = {
       chat: envOf("kubernetes:apps/v1:StatefulSet", "aiq-agent"),
       api: envOf("kubernetes:apps/v1:Deployment", "aiq-api"),
+      "agent-worker": envOf("kubernetes:apps/v1:Deployment", "agent-worker"),
       "ingest-worker": envOf("kubernetes:apps/v1:Deployment", "ingest-worker"),
     };
     for (const [tier, env] of Object.entries(tiers)) {
@@ -266,6 +267,7 @@ describe("the program constructs in the split topology", () => {
     for (const [type, name] of [
       ["kubernetes:apps/v1:StatefulSet", "aiq-agent"],
       ["kubernetes:apps/v1:Deployment", "aiq-api"],
+      ["kubernetes:apps/v1:Deployment", "agent-worker"],
       ["kubernetes:apps/v1:Deployment", "ingest-worker"],
     ]) {
       const env = RESOURCES.find((r) => r.type === type && r.name === name)?.inputs.spec?.template?.spec.containers[0].env;
