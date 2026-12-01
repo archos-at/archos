@@ -303,6 +303,23 @@ describe('useFileUpload — chat attachments', () => {
     vi.unstubAllGlobals()
   })
 
+  test('adding a file again replaces its failed entry, so the chat shows one chip and the agent gets the new one', async () => {
+    mockDocumentsStoreState.trackedFiles = [
+      { id: 'old', fileName: 'plan.pdf', collectionName: CHAT, fileSize: 1000, status: 'failed' },
+    ]
+    const { result } = renderHook(() => useFileUpload({ collectionName: CHAT }))
+
+    await act(async () => {
+      void result.current.uploadFiles([makeFile()])
+      await Promise.resolve()
+    })
+
+    expect(mockDocumentsStoreState.dismissTrackedFiles).toHaveBeenCalledWith(['old'])
+    expect(mockDocumentsStoreState.addTrackedFile).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: 'plan.pdf', status: 'uploading' })
+    )
+  })
+
   test('a cancel is not a failure', async () => {
     const onError = vi.fn()
     const { result } = renderHook(() => useFileUpload({ collectionName: CHAT, onError }))

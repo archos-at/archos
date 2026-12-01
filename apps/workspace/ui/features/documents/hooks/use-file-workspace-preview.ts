@@ -10,19 +10,26 @@ import { useDocParamSync, usePreviewChannel, type PreviewHandlers } from './use-
 import type { FileWorkspaceListing } from './use-file-workspace-listing'
 
 export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; state: FileWorkspaceListing }) {
-  const { files, setFiles, reloadSummary, pagedView, linked, listing } = state
+  const { files, setFiles, reloadSummary, pagedView, linked, listing, search } = state
+  const hits = search.semantic.hits
+  const openable = useMemo(() => {
+    const listed = new Set(files.map((file) => file.id))
+    const elsewhere = hits.filter((hit) => !listed.has(hit.id))
+    return elsewhere.length === 0 ? files : [...files, ...elsewhere]
+  }, [files, hits])
   const patchFile = useCallback(
     (fileId: string, patch: Partial<FileItem>) =>
       setFiles((prev) => (prev.some((f) => f.id === fileId) ? prev.map((f) => (f.id === fileId ? { ...f, ...patch } : f)) : prev)),
     [setFiles]
   )
 
-  const filesRef = useRef(files)
+  const openableRef = useRef(openable)
   const openRef = useRef<(file: FileItem) => void>(() => undefined)
+  const closeOpenRef = useRef<(fileId: string) => void>(() => undefined)
   const handlers = useMemo<PreviewHandlers>(
     () => ({
       onOpenDocument: (id) => {
-        const file = filesRef.current.find((candidate) => candidate.id === id)
+        const file = openableRef.current.find((candidate) => candidate.id === id)
         if (file) openRef.current(file)
       },
       onRevisionChanged: (id, revision) => patchFile(id, { revision }),
@@ -33,6 +40,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
       onMarksChanged: (id, marks) => patchFile(id, { marks }),
       onDeleted: (id) => {
         setFiles((prev) => prev.filter((f) => f.id !== id))
+        closeOpenRef.current(id)
         void reloadSummary()
       },
       onRenamed: (id, displayName) => patchFile(id, { displayName }),
@@ -43,19 +51,22 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
   const channel = usePreviewChannel(shelf, files, handlers)
   const compareElement = useCompareParam(files, linked.settled || (!pagedView && listing.complete))
   useEffect(() => {
-    filesRef.current = files
+    openableRef.current = openable
     openRef.current = channel.open
+    closeOpenRef.current = (fileId) => {
+      if (channel.openId === fileId) channel.close()
+    }
   })
   const stage = useModelStage(shelf.showModels, files)
 
   const handleSelectFile = useCallback(
     (id: string | null) => {
       if (id === null) return channel.close()
-      const file = files.find((candidate) => candidate.id === id)
+      const file = openable.find((candidate) => candidate.id === id)
       if (!file) return
       channel.open(file)
     },
-    [files, channel]
+    [openable, channel]
   )
   const selectFileRef = useRef(handleSelectFile)
   useEffect(() => {
@@ -64,7 +75,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
   const selectFile = useCallback((id: string | null) => selectFileRef.current(id), [])
   useDocParamSync({
     openId: channel.openId,
-    files,
+    files: openable,
     onUrlOpen: handleSelectFile,
     onUrlClose: channel.close,
   })

@@ -28,16 +28,16 @@ export function usePreviewChannel(
   handlers: PreviewHandlers
 ) {
   const storeFileId = useFilePreviewStore((state) => state.file?.id ?? null)
-  const [dialogId, setDialogId] = useState<string | null>(null)
+  const [dialogHeld, setDialogHeld] = useState<FileItem | null>(null)
   const viaStore = shelf.preview.kind === 'store'
-  const dialogFile = viaStore ? null : (files.find((f) => f.id === dialogId) ?? null)
+  const dialogFile = viaStore || !dialogHeld ? null : (files.find((f) => f.id === dialogHeld.id) ?? dialogHeld)
   const openId = viaStore ? storeFileId : (dialogFile?.id ?? null)
   const projectName = shelf.preview.kind === 'store' ? shelf.preview.projectName : undefined
 
   const open = useCallback(
     (file: FileItem) => {
       if (!viaStore) {
-        setDialogId(file.id)
+        setDialogHeld(file)
         return
       }
       useFilePreviewStore.getState().open(file, 'modal', {
@@ -56,7 +56,7 @@ export function usePreviewChannel(
 
   const close = useCallback(() => {
     if (viaStore) useFilePreviewStore.getState().close()
-    else setDialogId(null)
+    else setDialogHeld(null)
   }, [viaStore])
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FC } from 'react'
+import { useState, type FC, type MouseEvent } from 'react'
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -23,6 +23,7 @@ import {
   DraftMenu,
   DraftSaveDialog,
   ProjectChangeNotice,
+  openFiled,
   openFiledInPlace,
 } from './draft-filing-parts'
 import { ConfidentialReleaseNotice } from './confidential-release-notice'
@@ -42,6 +43,8 @@ interface DocumentDraftCardProps {
   cardKey: string
   decisionsMustPersist?: boolean
 }
+
+const CARD_CONTROLS = 'a, button, input, textarea, [role="menu"], [role="menuitem"], [role="dialog"], [role="alertdialog"]'
 
 export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const { title, path, bytes, version } = props
@@ -78,6 +81,17 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
     void loadPreview()
   }
 
+  const openFromCard = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return
+    if (event.target.closest(CARD_CONTROLS)) return
+    if (window.getSelection()?.toString()) return
+    if (shownFiled && href && shownDocumentId && projectId) {
+      openFiled({ documentId: shownDocumentId, projectId, href, isMobile })
+    } else if (!filing.filedKnown && conversationId) {
+      openPreview()
+    }
+  }
+
   if (life.removed) {
     return (
       <Card data-testid="document-draft-card" data-removed="true" className={cn(CARD_SHELL, 'gap-1 p-5')}>
@@ -97,7 +111,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   }
 
   return (
-    <Card data-testid="document-draft-card" className={cn(CARD_SHELL, 'relative gap-2 p-5')}>
+    <Card data-testid="document-draft-card" onClick={openFromCard} className={cn(CARD_SHELL, 'relative cursor-pointer gap-2 p-5')}>
       <DraftMenu life={life} name={title} filed={shownFiled} onRemoved={() => {}} className="absolute right-2 top-2" />
       <SectionLabel>{t('cards.documentDraft.eyebrow')}</SectionLabel>
 

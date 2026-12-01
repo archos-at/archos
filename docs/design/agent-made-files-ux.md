@@ -42,7 +42,11 @@ like a file, not like a chat message:
   person who files the file signs it off, as with their own upload, so it
   lands `published` and needs no Freigabe. The card says „Im Projekt“ and
   „Liegt in „Protokolle““ (the folder chosen; „Alle Dateien“ for the root),
-  keeps „Von {productName} erstellt“, and offers „Im Projekt öffnen“. It shows
+  keeps „Von {productName} erstellt“, and offers „Im Projekt öffnen“: the
+  first press opens the file beside the conversation, a press while it is
+  already there goes to it in the project's Ablage, so no press is ever
+  without effect. A press anywhere else on the card opens it too (a draft not
+  yet filed opens its preview). It shows
   no review state and no „Zur Freigabe einreichen“. The conversation's copy
   steps back: no second download of bytes that are not the filed, AI-marked
   ones.

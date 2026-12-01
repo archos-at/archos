@@ -44,6 +44,7 @@ import type {
   UseFileUploadReturn,
 } from './file-upload-types'
 import type { UploadShelf } from '../lib/upload-tracked-file'
+import { isPresentInSession, staleEntriesFor } from '../lib/tracked-presence'
 
 export type { UploadFilesOptions } from './file-upload-types'
 
@@ -105,14 +106,16 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     [trackedFiles, collectionName]
   )
 
+  const presentFiles = useMemo(() => sessionFiles.filter(isPresentInSession), [sessionFiles])
+
   const validationContext: ValidationContext = useMemo(
     () => ({
-      existingTotalSize: sessionFiles.reduce((sum, f) => sum + f.fileSize, 0),
-      existingFileCount: sessionFiles.length,
-      existingFileNames: new Set(sessionFiles.map((f) => f.fileName)),
+      existingTotalSize: presentFiles.reduce((sum, f) => sum + f.fileSize, 0),
+      existingFileCount: presentFiles.length,
+      existingFileNames: new Set(presentFiles.map((f) => f.fileName)),
       durableCorpus: Boolean(projectId || officeShelf || personalShelf),
     }),
-    [sessionFiles, projectId, officeShelf, personalShelf]
+    [presentFiles, projectId, officeShelf, personalShelf]
   )
 
   useEffect(() => {
@@ -193,6 +196,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         return 0
       }
       setUploading(true)
+      const stale = staleEntriesFor(validFiles, sessionFiles)
+      if (stale.length > 0) dismissTrackedFiles(stale)
 
       if (screenedMessage) {
         setError(screenedMessage)
@@ -387,6 +392,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       asNorm,
       conversationProjectId,
       validationContext,
+      sessionFiles,
       fileUploadConfig,
       locale,
       ensureCollectionExists,

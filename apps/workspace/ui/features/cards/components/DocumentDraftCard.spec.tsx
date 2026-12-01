@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { DocumentDraftCard } from './DocumentDraftCard'
 import { filingBody, filingCalls, fileThroughDialog, stubFetch } from './draft-filing.fixtures'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import type { FileItem } from '@/features/documents/file-types'
 
 const setCardDecision = vi.fn()
 
@@ -65,6 +67,13 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
   it('says who wrote it, in the Files feature’s own words', () => {
     render(<DocumentDraftCard {...DRAFT} />)
     expect(screen.getByText(`Created by ${PRODUCT_NAME}`)).toBeInTheDocument()
+  })
+
+  it('opens the draft from anywhere on the card, where people expect it', async () => {
+    const user = userEvent.setup()
+    render(<DocumentDraftCard {...DRAFT} />)
+    await user.click(screen.getByText(DRAFT.path))
+    expect(await screen.findByTestId('document-draft-preview')).toBeInTheDocument()
   })
 
   it('does not claim the draft is in the project', () => {
@@ -499,6 +508,23 @@ describe('DocumentDraftCard — filed, and so signed off by the person who filed
     expect(open).toHaveAttribute('href', expect.stringContaining('doc-1'))
     await user.click(open)
     expect(openFiledDocument).toHaveBeenCalledWith({ documentId: 'doc-1', projectId: 'proj-1' })
+  })
+
+  it('opens the filed document from anywhere on the card, not only from its link', async () => {
+    const user = userEvent.setup()
+    render(<DocumentDraftCard {...FILED} />)
+    await user.click(screen.getByText(`Created by ${PRODUCT_NAME}`))
+    expect(openFiledDocument).toHaveBeenCalledWith({ documentId: 'doc-1', projectId: 'proj-1' })
+  })
+
+  it('takes a second press to the project once the document is already beside the conversation', () => {
+    useFilePreviewStore.setState({ file: { id: 'doc-1' } as FileItem, mode: 'peek', hidden: false })
+    render(<DocumentDraftCard {...FILED} />)
+    const open = screen.getByRole('link', { name: 'Open in the project' })
+    const navigates = open.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    expect(navigates).toBe(true)
+    expect(openFiledDocument).not.toHaveBeenCalled()
+    useFilePreviewStore.setState({ file: null, hidden: false, mode: 'modal' })
   })
 
   it('still says who made it', () => {
