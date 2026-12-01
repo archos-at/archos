@@ -623,7 +623,7 @@ the socket of the turn it follows:
   "seq": 21,                           // the turn's own sequence, after RUN_FINISHED
   "ts": 1759000022882,
   "value": {
-    "stage": "follow_ups" | "memory_reflection",
+    "stage": "follow_ups" | "memory_reflection" | "confidence",
     "status": "ready" | "empty" | "failed",
     "payload": { /* stage-specific; absent unless status == "ready" */ }
   }
@@ -922,6 +922,20 @@ the finished text, i.e. exactly this stage's situation) are moved, not rewritten
 Moving them out of the always-on card catalogue is where the 136 tokens/turn go.
 
 ---
+
+### 5.3 `confidence` — the answer check, after the answer
+
+The answer check of ADR-0139 (amendment of 2026-12-01), `stages/confidence_check.py`.
+It differs from the two above in three declared ways: `flag_slug` is `None` (it is
+not an optional feature: an answer that drew on the turn is always graded, and
+`test_stage_flag_parity.py` holds it the only stage without a flag);
+`agent_group` is `None` (the judge was resolved per turn on the follow-ups group
+while the answer settled, and travels in `TurnFacts.confidence` with the `Evidence`
+snapshot, so the runner resolves no stage model); and it writes a durable frame
+(`stages.confidence`) like `memory_reflection`, because a level must survive a
+closed tab. The gate skips a turn with no snapshot (`not_graded`) or one that
+handed off (`no_answer`). A `failed` frame, or a stored answer still pending after
+two minutes, reads as no check in the UI, never as a level.
 
 ## 6. The UI
 

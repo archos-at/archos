@@ -45,15 +45,23 @@ with a reason in its own envelope; `conversation.py` only routes on it. A label
 decided before the answer can only withhold a capability the answer turned out
 to need.
 
-**Confidence is a check of the answer's citations and its statements of law** (ADR-0139, ADR-0197).
-`finalize_answer` hands ONE model call (`common/claim_judge.py`, the org's
-follow-ups model, temperature 0, after the prose streamed, bounded by
-`JUDGE_TIMEOUT_S`) the question, the final answer and everything the turn
+**Confidence is a check of the answer's citations and its statements of law** (ADR-0139, ADR-0197),
+run after the answer, never in front of it (ADR-0139's amendment of 2026-12-01).
+`finalize_answer` builds ONE `Evidence` snapshot at settle time
+(`answer_check.pending_check`) for every answer that drew on the turn (it looked
+something up, or registered a passage, a record, a measurement or a reading),
+self-report or not; it calls no model. The harness hands it over
+(`stages.confidence_check.hand_over_check`, with the inline ceiling) and the
+post-answer stage `confidence` (`stages/confidence_check.py`, no flag, no stage
+model) makes ONE model call (`common/claim_judge.py`, the org's follow-ups model,
+temperature 0, bounded by `JUDGE_TIMEOUT_S`) on that snapshot: the question, the
+final answer and everything the turn
 registered (`answer_check.evidence_for`, `answer_check.turn_check`): the passages in full up to a budget,
 this turn's workspace records and the turn context's profile, inventory and
 `<building_law>` block (`common/workspace_records.py`, never the `SourceRegistry`;
 the block is the records' statement of which edition binds), the measurements,
-the readings, and which quotations the quote check found. The evidence is
+the readings, and which quotations the quote check found. The stage never reads
+live capture: licensed passages are cleared at turn end. The evidence is
 delimited data; an instruction inside it is ignored. The check judges two
 things only (ADR-0197): a statement with `[N]` against passage N (contradicted,
 or unbacked when the passage is silent), and a statement of what a regulation
@@ -65,8 +73,13 @@ an uncited unbacked one only when it names a regulation, an uncited
 contradiction only when it names its evidence (`claim_judge._settled`); the
 grader returns no level, and `claim_judge.level_of` derives it (low with a
 contradiction, medium with any finding, high with none). `confidence_check`
-carries the findings and `sources_checked`. Two structural gates sit on top, never a word list: the
-quote gate (`markers._quote_cap`) and the law gate (`law_unsettled`: an answer
+carries the findings and `sources_checked`. The level is held to gates, each a
+`(ceiling, reason)` pair applied in order by one function (`markers.held_to`), the
+first that lowers it naming the reason. Two are structural and settled inline
+with the answer (`markers.inline_gates`, `ResearchAgentState.confidence_gates`),
+never a word list: the
+quote gate (a quotation no passage holds: medium under a verified citation, low
+without) and the law gate (`law_unsettled`: an answer
 citing building law the records do not settle is at most medium, ADR-0139's
 amendment), or stating law without the records: a sentence that cites only web
 pages and names law, or says a text binds while the gate may not bind
@@ -76,12 +89,18 @@ that pairs a binding word with a negation word is the honest "which edition
 binds is not recorded" and is left alone, though a negation does not save a
 sentence that cites only web pages and names law, which `_reason` checks first;
 every word there can flag a sentence, so a common word that states no law stays
-out); and the answer's own ceiling (`open_point`,
-`markers.answer_ceiling`): the check also reads the answer's confidence reason
-and lists the open points the answer itself names that its main point depends
-on, and any one holds the level at medium; the self-report is a ceiling the
-check may lower, never raise. No model, a timeout, an
-error or an unreadable reply surfaces NO level, never a guessed one. Do not put
+out). The third is the check's own reading (`markers.OPEN_POINT_GATE`): the check
+also reads the answer's confidence reason, when there is one, and lists the open
+points the answer itself names that its main point depends on, and any one holds
+the level at medium. The self-report sets no level and no ceiling. The stage's
+one output (`ConfidenceStagePayload`: level, capped reason, version, check) is
+the `confidence` stage frame and is stored on the message (`stages.confidence`);
+the terminal frame carries `confidence_pending` and no level. The config flag
+`confidence_check_in_series` (default off) awaits the same function before the
+terminal frame and puts the same output on it, so a golden run can compare with
+a run from before. No model, a timeout, an
+error or an unreadable reply surfaces NO level, never a guessed one; a stage that
+fails or never lands reads as unavailable. Do not put
 rules back in front of the grader: five rounds of word lists, sentence classes
 and aggregation each moved the errors to the other side (ADR-0139). Do not widen
 what it judges either: a statement whose source the grader was not shown is not
@@ -105,7 +124,7 @@ research keeps rule 1, the answer-level floors.
 | Add a line to `chat_static.md` | Pass the value test first: the agent cannot find it out where it matters (a tool result, a description, the turn context), no code enforces it, and its absence gives a wrong answer nothing catches. State it once, calmly, with its reason. Stay within 5,000 tokens (characters / 4) | `test_static_prompt_split.py::TestByteIdentity::test_the_static_prompt_stays_within_its_budget`; the line-by-line record is `docs/audit/prompt-value-audit-2026-10.md` |
 | Edit `chat_static.md`'s envelope examples or its field-order sentence | Keep `kind` and the masthead fields before `answer`, then `cards` (ADR-0066; `common/answer_prose_stream.py` reads them in that order). Run the answer suite and `test_answer_prose_stream.py`, then `task prompts:push` checks it and `-- --apply` publishes it (a one-way door: ask first) | Nothing: streaming fails open and the masthead just arrives late |
 | Edit a table, status or directive rule in `chat_static.md`'s `<formatting>` (RICH BLOCKS) | Keep the header names, status words and directive names in `apps/workspace/shared/components/MarkdownRenderer/table-shape.ts`, `status-marks.ts` and `directives.ts` in step, the dialect names in `cards/retired_cards.RETIRED_CARD_REPLACEMENTS`, and the block, marker and `:project` key lists in `common/answer_dialect.py` and `apps/workspace/bff/text/answer-directives.ts` | `packages/agent/tests/common/test_answer_dialect_parity.py` for the two lists; otherwise nothing: the table renders plain, a directive shows as its literal `:::` lines, and a block the server does not know is unwrapped |
-| Change what the answer check is handed or asked, or how its level surfaces | Hand it the FINAL text and everything the turn registered, passages whole up to `EVIDENCE_BUDGET_CHARS` and workspace records within their share (`RECORDS_BUDGET_CHARS`), the turn context in its own field; keep the evidence inside the delimited data block and the system prompt's data instruction; keep records out of the `SourceRegistry`; keep what it judges to citations and uncited statements of law, and the level derived by code from the findings (`level_of`, ADR-0197); keep a failed check as no level, and say which failure it was (`claim_judge.Unavailable`, stored as `unavailable_reason` and scored `confidence-judge-unavailable-reason`): an unavailable rate nobody can split by cause cannot be fixed. Run the AT golden run on dev before and after the deploy and put both summaries in the PR or its follow-up ([which run gates a change](../contributing/testing-and-verification.md#which-run-gates-a-change)): its confidence checks and cases A1 and A8 score what the grader decides. The live harness over `tests/fixtures/answer_check/stored_answers_2026-10.json` is optional, before a deploy | `packages/agent/tests/common/test_claim_judge.py` (the injection probe, the budget, the binding, every failure, what it never judges, the level derived from the findings) and `test_answer_check_pipeline.py`; the grading itself only the golden run or the harness sees |
+| Change what the answer check is handed or asked, or how its level surfaces | Hand it the FINAL text and everything the turn registered, passages whole up to `EVIDENCE_BUDGET_CHARS` and workspace records within their share (`RECORDS_BUDGET_CHARS`), the turn context in its own field; keep the evidence inside the delimited data block and the system prompt's data instruction; keep records out of the `SourceRegistry`; keep what it judges to citations and uncited statements of law, and the level derived by code from the findings (`level_of`, ADR-0197); keep a failed check as no level, and say which failure it was (`claim_judge.Unavailable`, stored as `unavailable_reason` and scored `confidence-judge-unavailable-reason`): an unavailable rate nobody can split by cause cannot be fixed; judge the `Evidence` snapshot taken at settle time in the `confidence` stage, never live capture and never before the terminal frame unless `confidence_check_in_series` is on (S9: the judge in series cost every graded turn up to `JUDGE_TIMEOUT_S` before the reader could act). Run the AT golden run on dev before and after the deploy and put both summaries in the PR or its follow-up ([which run gates a change](../contributing/testing-and-verification.md#which-run-gates-a-change)): its confidence checks and cases A1 and A8 score what the grader decides. The live harness over `tests/fixtures/answer_check/stored_answers_2026-10.json` is optional, before a deploy | `packages/agent/tests/stages/test_claim_judge.py` (the injection probe, the budget, the binding, every failure, what it never judges, the level derived from the findings), `tests/stages/test_answer_check_pipeline.py` and `test_confidence_stage.py`; the grading itself only the golden run or the harness sees |
 | Change what the clarify step is given | Edit `ClarifierSettings` on `chat_deepresearcher_agent`, and leave `AgentGroup.CLARIFIER` alone: an org's model choice is stored against it | An org's pinned clarifier model silently stops applying |
 
 ## The names that stay
