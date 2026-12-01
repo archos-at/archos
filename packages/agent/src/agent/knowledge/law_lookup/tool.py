@@ -7,6 +7,13 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_calls import LEGAL_DATABASE
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.knowledge.law_lookup.address import parse_address
 from agent.knowledge.law_lookup.as_of import as_of_error
 from agent.knowledge.law_lookup.as_of import reads_today
@@ -47,6 +54,23 @@ from nat.plugin_api import register_function
 logger = logging.getLogger(__name__)
 
 _MAX_BOUND = 16
+
+
+declare(
+    ToolDeclaration(
+        name="law_lookup",
+        nat_type="law_lookup",
+        chat=True,
+        evidence=Source(source=LEGAL_DATABASE),
+        corpus=LEGAL_DATABASE,
+        status=None,
+        step=LEGAL_DATABASE,
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(RestrictedKind.EXTERNAL, "a public law source, read through its source record"),
+    )
+)
 
 
 class LawLookupToolConfig(FunctionBaseConfig, name="law_lookup"):

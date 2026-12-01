@@ -4,11 +4,10 @@ import json
 
 import pytest
 import tiktoken
-import yaml
-from agent_testing.tool_payloads import ROOT
 from agent_testing.tool_payloads import built_tools
 
 from agent.common.prompt_store import PromptStore
+from agent.common.tool_declaration import chat_tool_refs
 from agent.core.deep.middleware import prompt as prompt_module
 
 SYSTEM_CEILING = 8_300
@@ -29,9 +28,8 @@ def _tool_tokens(name: str, description: str, schema: dict) -> int:
 @pytest.fixture(scope="module")
 def chat_tools() -> dict[str, int]:
     built = built_tools()
-    config = yaml.safe_load((ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
     names: list[str] = []
-    for name in config["functions"]["shallow_research_agent"]["tools"]:
+    for name in chat_tool_refs():
         names += [name] if name in built else sorted(key for key in built if key.startswith(f"{name}__"))
     return {name: _tool_tokens(name, *built[name]) for name in names}
 

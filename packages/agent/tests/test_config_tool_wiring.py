@@ -3,6 +3,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from agent.common.data_source_registry import with_declared_tools
+from agent.common.tool_declaration import chat_tool_refs
+
 CONFIG = Path(__file__).resolve().parents[3] / "configs" / "config_oib_openrouter.yml"
 
 
@@ -17,7 +20,11 @@ def functions(config: dict) -> dict:
 
 
 def _tools(config: dict, agent: str) -> list[str]:
-    return list(config["functions"][agent]["tools"])
+    return list(config["functions"][agent].get("tools") or chat_tool_refs())
+
+
+def _sources(config: dict) -> dict[str, dict]:
+    return {source["id"]: source for source in with_declared_tools(config["functions"]["data_sources"]["sources"])}
 
 
 @pytest.mark.parametrize("agent", ["shallow_research_agent"])
@@ -62,7 +69,7 @@ def test_the_chat_surface_reaches_the_law_through_one_tool(config: dict, functio
 
 
 def test_every_law_tool_resolves_to_a_data_source(config: dict):
-    sources = {source["id"]: source for source in config["functions"]["data_sources"]["sources"]}
+    sources = _sources(config)
     assert {"law_lookup", "ris_search_tool", "ris_fetch_tool", "ris_catalog_lookup_tool"} <= set(
         sources["ris"]["tools"]
     )
@@ -89,5 +96,5 @@ def test_the_locator_shares_the_searchs_collection_scope(functions: dict):
 
 
 def test_the_locator_resolves_to_a_data_source(config: dict):
-    sources = {entry["id"]: entry for entry in config["functions"]["data_sources"]["sources"]}
+    sources = _sources(config)
     assert "read_passage" in sources["knowledge_layer"]["tools"]

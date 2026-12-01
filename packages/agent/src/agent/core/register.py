@@ -8,6 +8,7 @@ from pydantic import field_validator
 from agent.common import get_all_tool_refs
 from agent.common import validate_tool_availability
 from agent.common.agent_tools import load_agent_tools
+from agent.common.tool_declaration import chat_tool_refs
 from agent.project_context import RequestContext
 from agent.skills import SkillResolver
 from agent.skills import SkillRuntime
@@ -33,8 +34,11 @@ NOT_A_TURN = (
 class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
     llm: LLMRef = Field(..., description="LLM to use")
     tools: list[FunctionRef | FunctionGroupRef] = Field(
-        default_factory=list,
-        description="Explicit tool list. Empty = inherit all from data_source_registry.",
+        default_factory=chat_tool_refs,
+        description=(
+            "The tools and tool groups the chat binds. Unset: every tool declared for the chat "
+            "(`ToolDeclaration.chat`, read from `common/tool_declarations.json`)."
+        ),
     )
     exclude_tools: list[str] = Field(
         default_factory=list,

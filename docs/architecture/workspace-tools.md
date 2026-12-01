@@ -188,9 +188,9 @@ Adding a file operation touches: its branch in `propose_file_change` and its
 line in `_DESCRIPTION` (`files/register.py`); `FileOperationKind`
 (`cards/file_operation_card.py`); `FILE_OPERATIONS`
 (`apps/workspace/bff/proposals/types.ts`); its applier
-(`apps/workspace/bff/proposals/executors.ts`). A new write-side tool also needs
-its action key in `common/status_keys.py`, its mapping in `common/tool_calls.py`
-and its `TOOL_CONTEXT_REQUIREMENTS` row (`project_context.py`). Adding a
+(`apps/workspace/bff/proposals/executors.ts`). A new write-side tool says on its
+`ToolDeclaration` that it writes project state, its action key and the turn
+context it needs ([how to add a tool](agent-tool-surface.md#how-to-add-a-tool)). Adding a
 proposal kind starts on the BFF (`PROPOSED_CHANGE_KINDS`, its payload in
 `internalProposalRequestSchema`, its applier), then `ProposalKind` in
 `proposals_client.py`, one creator calling `add_card`, and `proposal_id` on the

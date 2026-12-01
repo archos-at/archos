@@ -5,6 +5,8 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic import Field
 
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import declared_tools
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionInfo
@@ -74,6 +76,23 @@ def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
     set_group_source_map(group_map)
 
 
+def with_declared_tools(entries: list[dict]) -> list[dict]:
+    declared: dict[str, list[str]] = {}
+    for declaration in declared_tools():
+        if declaration.built_by_nat and isinstance(declaration.evidence, Source):
+            declared.setdefault(declaration.evidence.source, []).append(declaration.name)
+    unknown = sorted(set(declared) - {entry["id"] for entry in entries})
+    if unknown:
+        raise ValueError(f"Tools are declared as evidence of sources the config does not define: {unknown}")
+    listed = sorted(
+        {tool for entry in entries for tool in entry.get("tools", [])}
+        & {tool for tools in declared.values() for tool in tools}
+    )
+    if listed:
+        raise ValueError(f"{listed} declare their source beside their code: drop them from `data_sources` tools")
+    return [{**entry, "tools": [*entry.get("tools", []), *declared.get(entry["id"], [])]} for entry in entries]
+
+
 @register_function(config_type=DataSourceRegistryConfig)
 async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any):
     function_groups = set(getattr(builder, "_function_groups", {}))
@@ -89,7 +108,7 @@ async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any
         }
         for entry in config.sources
     ]
-    _populate(entries, group_names=function_groups)
+    _populate(with_declared_tools(entries), group_names=function_groups)
 
     logger.info(
         "Loaded %d data source(s): %d tool(s), %d group(s)",
