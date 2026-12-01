@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-11-18T14:35:58.147809+00:00'
+generated_at: '2026-12-01T15:05:45.655162+00:00'
 apm_version: 0.28.0
 dependencies:
 - repo_url: _local/querying-product-analytics
@@ -12,8 +12,8 @@ dependencies:
   - .claude/skills/querying-product-analytics
   - .claude/skills/querying-product-analytics/SKILL.md
   deployed_file_hashes:
-    .agents/skills/querying-product-analytics/SKILL.md: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
-    .claude/skills/querying-product-analytics/SKILL.md: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
+    .agents/skills/querying-product-analytics/SKILL.md: sha256:a5f0b4a181701242dbe28ade5a946d146f1bca043881439e9d03361fc751663d
+    .claude/skills/querying-product-analytics/SKILL.md: sha256:a5f0b4a181701242dbe28ade5a946d146f1bca043881439e9d03361fc751663d
   source: local
   local_path: ./skills/querying-product-analytics
 - repo_url: _local/updating-tickets
@@ -3426,7 +3426,7 @@ deployments:
   owners:
   - ./skills/querying-product-analytics
   active_owner: ./skills/querying-product-analytics
-  content_hash: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
+  content_hash: sha256:a5f0b4a181701242dbe28ade5a946d146f1bca043881439e9d03361fc751663d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/skill
@@ -5766,7 +5766,7 @@ deployments:
   owners:
   - ./skills/querying-product-analytics
   active_owner: ./skills/querying-product-analytics
-  content_hash: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
+  content_hash: sha256:a5f0b4a181701242dbe28ade5a946d146f1bca043881439e9d03361fc751663d
 - kind: project-relative
   target: claude
   value: .claude/skills/skill
