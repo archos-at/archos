@@ -96,8 +96,11 @@ def _split_collapsed_source_line(line: str) -> str:
     return "\n".join(segments)
 
 
+_TYPESET_SPACE_RE = re.compile(r"[   -   　]")
+
+
 def normalize_source_section_layout(ref_section: str) -> str:
-    ref_section = _normalize_ordered_reference_lines(ref_section)
+    ref_section = _normalize_ordered_reference_lines(_TYPESET_SPACE_RE.sub(" ", ref_section))
     lines = ref_section.split("\n")
     if lines and REFERENCE_HEADING_LINE_RE.match(lines[0]):
         lines[0] = "## Quellen" if GERMAN_REFERENCE_HEADING_LABEL_RE.search(lines[0]) else "## Sources"
