@@ -1933,6 +1933,13 @@
       "when": 1795603400000,
       "tag": "0275_product_feedback_images",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1795603500000,
+      "tag": "0276_model_slots",
+      "breakpoints": true
     }
   ]
 }

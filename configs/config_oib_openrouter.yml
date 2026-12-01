@@ -35,7 +35,7 @@ general:
       expose_headers:
         - "*"
 
-# model_name is the boot floor only: Platform → Models picks the live model, except for summary_llm and rerank_llm.
+# model_name is the boot floor only: Platform → Models picks the live model per slot (agent-groups.ts).
 llms:
   research_llm:
     _type: openai

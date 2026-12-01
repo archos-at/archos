@@ -3,7 +3,7 @@ import { asc, inArray } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { getCached, invalidateCached } from '@/lib/cache'
 import { platformReasoningEfforts, type PlatformReasoningEffort } from '@/lib/db/schema/platform-reasoning-efforts'
-import { AGENT_GROUP_IDS } from '@/lib/model-config/agent-groups'
+import { EFFORT_GROUP_IDS } from '@/lib/model-config/agent-groups'
 import { isReasoningEffort, type ReasoningEffort } from './catalog'
 
 const EFFORTS_CACHE_TTL_MS = 60 * 1000
@@ -29,7 +29,7 @@ export async function getPlatformReasoningEfforts(): Promise<PlatformReasoningEf
       .from(platformReasoningEfforts)
     const flat: PlatformReasoningEfforts = {}
     for (const row of rows) {
-      if (AGENT_GROUP_IDS.includes(row.agentGroup) && isReasoningEffort(row.effort)) {
+      if (EFFORT_GROUP_IDS.includes(row.agentGroup) && isReasoningEffort(row.effort)) {
         flat[row.agentGroup] = row.effort
       }
     }

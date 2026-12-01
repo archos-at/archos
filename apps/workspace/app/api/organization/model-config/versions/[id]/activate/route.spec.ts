@@ -76,7 +76,7 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     written.length = 0
-    storedRow = { id: VERSION_ID, overrides: { shallow_research: { model: 'vendor/capable' } } }
+    storedRow = { id: VERSION_ID, overrides: { agent: { model: 'vendor/capable' } } }
     vi.mocked(isZdrOnlyForOrg).mockResolvedValue(true)
     vi.mocked(isZdrApplicableForOrg).mockResolvedValue(true)
     vi.mocked(fetchZdrEndpoints).mockResolvedValue(zdrIndex({ modelId: 'vendor/capable' }))
@@ -87,14 +87,14 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
     const res = await activate(VERSION_ID)
     expect(res.status).toBe(422)
     const body = (await res.json()) as { details: Record<string, { code: string }[]> }
-    expect(body.details.shallow_research.map((r) => r.code)).toEqual(['not_zdr'])
+    expect(body.details.agent.map((r) => r.code)).toEqual(['not_zdr'])
     expect(written).toEqual([])
   })
 
   it('refuses a model whose ZDR endpoints cannot serve the group (zdr_endpoint_lacks_capability)', async () => {
     vi.mocked(fetchZdrEndpoints).mockResolvedValue(zdrIndex({ modelId: 'vendor/capable', supportedParameters: [] }))
     const body = (await (await activate(VERSION_ID)).json()) as { details: Record<string, { code: string }[]> }
-    expect(body.details.shallow_research.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
+    expect(body.details.agent.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
   })
 
   it('activates the very row it validated', async () => {
@@ -103,7 +103,7 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
   })
 
   it('checks ZDR only: a model outside the catalog or short on context is not a rollback refusal', async () => {
-    storedRow = { id: VERSION_ID, overrides: { shallow_research: { model: 'vendor/retired-from-catalog' } } }
+    storedRow = { id: VERSION_ID, overrides: { agent: { model: 'vendor/retired-from-catalog' } } }
     vi.mocked(fetchZdrEndpoints).mockResolvedValue(zdrIndex({ modelId: 'vendor/retired-from-catalog' }))
     expect((await activate(VERSION_ID)).status).toBe(200)
   })
@@ -111,7 +111,7 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
   it('ignores a retired group in an old version: the runtime drops it too', async () => {
     storedRow = {
       id: VERSION_ID,
-      overrides: { shallow_research: { model: 'vendor/capable' }, intent: { model: 'vendor/whatever' } },
+      overrides: { agent: { model: 'vendor/capable' }, intent: { model: 'vendor/whatever' } },
     }
     expect((await activate(VERSION_ID)).status).toBe(200)
   })

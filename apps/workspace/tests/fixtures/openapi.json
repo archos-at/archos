@@ -29187,12 +29187,9 @@
                     "propertyNames": {
                       "type": "string",
                       "enum": [
-                        "clarifier",
-                        "shallow_research",
-                        "deep_research_router",
-                        "memory_reflection",
-                        "follow_ups",
-                        "ingest_vlm"
+                        "agent",
+                        "small",
+                        "vision"
                       ]
                     },
                     "additionalProperties": {
@@ -39233,12 +39230,9 @@
                     "propertyNames": {
                       "type": "string",
                       "enum": [
-                        "clarifier",
-                        "shallow_research",
-                        "deep_research_router",
-                        "memory_reflection",
-                        "follow_ups",
-                        "ingest_vlm"
+                        "agent",
+                        "small",
+                        "vision"
                       ]
                     },
                     "additionalProperties": {
@@ -40997,12 +40991,8 @@
                     "propertyNames": {
                       "type": "string",
                       "enum": [
-                        "clarifier",
-                        "shallow_research",
-                        "deep_research_router",
-                        "memory_reflection",
-                        "follow_ups",
-                        "ingest_vlm"
+                        "agent",
+                        "vision"
                       ]
                     },
                     "additionalProperties": {

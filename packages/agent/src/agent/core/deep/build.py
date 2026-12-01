@@ -131,7 +131,7 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     research_config = builder.get_function_config("shallow_research_agent")
     llm = await get_langchain_llm(builder, research_config.llm)
     provider = LLMProvider()
-    provider.set_default(llm, group=AgentGroup.RESEARCH)
+    provider.set_default(llm, group=AgentGroup.AGENT)
     loaded = _chat_bound(await _load_tools(research_config, builder), research_config, builder)
     tools = bind_to_code([*loaded, deep_ask_user_tool])
     models: dict[str, BaseChatModel] = {}

@@ -82,17 +82,17 @@ class TestTheReader:
 
 class TestTurnEffort:
     def test_no_stated_level_leaves_the_platform_efforts(self):
-        efforts = {"shallow_research": "medium", "clarifier": "low"}
+        efforts = {"agent": "medium", "vision": "low"}
 
         assert request_llm_context.with_turn_effort(efforts, None) is efforts
 
     def test_the_stated_level_wins_for_the_answering_group_only(self):
-        efforts = {"shallow_research": "medium", "clarifier": "low"}
+        efforts = {"agent": "medium", "vision": "low"}
 
         merged = request_llm_context.with_turn_effort(efforts, "high")
 
-        assert merged == {"shallow_research": "high", "clarifier": "low"}
-        assert efforts["shallow_research"] == "medium"
+        assert merged == {"agent": "high", "vision": "low"}
+        assert efforts["agent"] == "medium"
 
     async def test_read_applies_the_turn_level_over_a_failed_lookup(self):
         from agent.common.reasoning_settings import set_turn_reasoning_effort
@@ -104,4 +104,4 @@ class TestTurnEffort:
         finally:
             set_turn_reasoning_effort(None)
 
-        assert efforts == {"shallow_research": "low"}
+        assert efforts == {"agent": "low"}

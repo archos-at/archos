@@ -65,8 +65,7 @@ and unread.
 ## Runtime per-org model overrides (ADR-0014)
 
 The YAML remains the *default* layer. On top of it, org admins can re-point
-each **agent group** (clarifier, research, deep research,
-deep-research router, memory reflection) at a different OpenRouter model at
+each **model slot** (agent, small, vision) at a different OpenRouter model at
 runtime — per tenant, versioned, validated against the OpenRouter catalog,
 no restart. The BFF forwards the active configuration as the
 `x-grid-model-overrides` header on the WS upgrade; the backend applies it

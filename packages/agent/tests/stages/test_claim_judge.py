@@ -485,7 +485,7 @@ class TestTheProductionClient:
         state = ResearchAgentState(messages=[], project_context="PROJECT_CONTEXT v1\nconfirmed:\n- address: X")
 
         check = turn_check(state, base)
-        assert check.judge is not None and resolved == [(base, AgentGroup.FOLLOW_UPS)]
+        assert check.judge is not None and resolved == [(base, AgentGroup.SMALL)]
         assert any("PROJECT_CONTEXT v1" in part for part in check.context)
         assert turn_check(state, None).judge is None
 

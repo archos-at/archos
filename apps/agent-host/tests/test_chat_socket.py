@@ -1101,7 +1101,7 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
         one_frame_stage.register_stage(
             StageSpec(
                 id="follow_ups",
-                agent_group=AgentGroup.MEMORY_REFLECTION,
+                agent_group=AgentGroup.SMALL,
                 flag_slug="probe-stage",
                 timeout_s=0.05,
                 gate=lambda facts: GateDecision.proceed(),
@@ -1115,7 +1115,7 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
     stage_tasks: list[asyncio.Task] = []
 
     async def turn_with_stages(request, ask):
-        stage_tasks.extend(runner.schedule_post_answer_stages(facts, llms={AgentGroup.MEMORY_REFLECTION: object()}))
+        stage_tasks.extend(runner.schedule_post_answer_stages(facts, llms={"follow_ups": object()}))
         async for body in answering(request, ask):
             yield body
 
@@ -2701,7 +2701,6 @@ async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_hea
     caller, code = await authenticate_websocket_connection(sock)
 
     assert code is None
-    assert caller["skip_clarifier"] is True
     assert caller["headless"] is True
 
 

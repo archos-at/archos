@@ -3,6 +3,7 @@ export interface AgentGroupRequirements {
   minContextLength: number
   reasoningOff?: boolean
   requiresImageInput?: boolean
+  perJobEffort?: boolean
 }
 
 export interface AgentGroupDefinition {
@@ -15,54 +16,34 @@ export interface AgentGroupDefinition {
 
 export const AGENT_GROUPS: AgentGroupDefinition[] = [
   {
-    id: 'clarifier',
-    label: 'Clarifier',
+    id: 'agent',
+    label: 'Agent',
     description:
-      'Asks clarification questions and drafts research plans before deep research. Calls tools (e.g. web search) for context.',
-    configLlmRefs: ['clarifier_llm'],
-    requirements: { requiredParameters: ['tools'], minContextLength: 32768 },
-  },
-  {
-    id: 'shallow_research',
-    label: 'Research',
-    description: 'The default research agent: iterative tool-calling over knowledge and web sources.',
+      'The colleague itself: answers in chat with iterative tool calls over knowledge and web sources, and reads a project at intake.',
     configLlmRefs: ['research_llm'],
     requirements: { requiredParameters: ['tools'], minContextLength: 65536 },
   },
   {
-    id: 'deep_research_router',
-    label: 'Law look-up planner',
-    description: 'Plans the queries of the law look-up and the legal-database search. Small, high-frequency structured outputs.',
-    configLlmRefs: ['law_planner_llm'],
-    requirements: { requiredParameters: [], minContextLength: 16384 },
+    id: 'small',
+    label: 'Small',
+    description:
+      'The helpers around each answer: law look-up planning, search reranking, the answer check, follow-up questions, quote repair, memory reflection and document summaries. Short structured outputs; each job keeps its own reasoning effort.',
+    configLlmRefs: ['law_planner_llm', 'rerank_llm', 'card_llm', 'follow_ups_llm', 'summary_llm'],
+    requirements: { requiredParameters: [], minContextLength: 32768, reasoningOff: true, perJobEffort: true },
   },
   {
-    id: 'memory_reflection',
-    label: 'Memory reflection',
+    id: 'vision',
+    label: 'Vision',
     description:
-      'Post-answer background pass that distills durable project memory from a finished turn. Cost-sensitive; runs after every substantive answer when enabled.',
-    configLlmRefs: ['card_llm'],
-    requirements: { requiredParameters: [], minContextLength: 32768 },
-  },
-  {
-    id: 'follow_ups',
-    label: 'Follow-up questions',
-    description:
-      'Post-answer background pass that reads the finished answer and proposes the two to four questions it just made askable. Short structured output; runs on substantive answers when enabled.',
-    configLlmRefs: ['follow_ups_llm'],
-    requirements: { requiredParameters: [], minContextLength: 32768, reasoningOff: true },
-  },
-  {
-    id: 'ingest_vlm',
-    label: 'Document vision (ingestion)',
-    description:
-      'Captions images and describes vector/scanned drawings (plans, sections, elevations, perspectives) during document ingestion. Must be a vision model that accepts image input.',
+      'Reads images and drawings (plans, sections, elevations, perspectives): captions at ingestion, OCR, the look tool and revision compare. Must accept image input.',
     configLlmRefs: ['vlm'],
     requirements: { requiredParameters: [], minContextLength: 0, requiresImageInput: true },
   },
 ]
 
 export const AGENT_GROUP_IDS = AGENT_GROUPS.map((group) => group.id)
+
+export const EFFORT_GROUP_IDS = AGENT_GROUPS.filter((group) => !group.requirements.perJobEffort).map((group) => group.id)
 
 export function isAgentGroupId(id: string): boolean {
   return AGENT_GROUP_IDS.includes(id)
