@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware import ModelRequest
+from langchain.agents.middleware import ModelResponse
 from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain.agents.middleware import ToolErrorMiddleware
 from langchain_core.messages import ToolMessage
@@ -118,9 +120,32 @@ def _tool_error(exc: Exception, request: ToolCallRequest) -> str:
     return render_tool_error(exc)
 
 
+class BoundToolsMiddleware(AgentMiddleware):
+    def __init__(self, bound: tuple[Any, ...]) -> None:
+        super().__init__()
+        self._bound = bound
+
+    def _with_bound(self, request: ModelRequest) -> ModelRequest:
+        present = {getattr(tool, "name", None): tool for tool in request.tools}
+        if all(tool.name in present for tool in self._bound):
+            return request
+        ours = {tool.name for tool in self._bound}
+        theirs = [tool for name, tool in present.items() if name not in ours]
+        return request.override(tools=[*theirs, *(present.get(tool.name, tool) for tool in self._bound)])
+
+    def wrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+        return handler(self._with_bound(request))
+
+    async def awrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
+    ) -> ModelResponse:
+        return await handler(self._with_bound(request))
+
+
 def middleware(build: BuildContext) -> list[Any]:
     limit = getattr(build.config, "max_tool_calls_per_turn", DEFAULT_MAX_TOOL_CALLS_PER_TURN)
     return [
+        BoundToolsMiddleware(build.tools),
         ToolGuardMiddleware(),
         ToolCallLimitMiddleware(run_limit=limit, exit_behavior="continue"),
         ToolErrorMiddleware(on_error=_tool_error),
