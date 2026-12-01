@@ -206,60 +206,58 @@ vulnerabilities:
       reaches it. The reasoning above holds for both copies. The exit is still
       the bump: a Langfuse release whose web image bundles effect >= 3.22.1.
 
-  # ── Langfuse Node.js runtime, 2026-12-01 ─────────────────────────────────
-  #
-  # Both Langfuse images (4.91.0, `sha256:89e3523e…` web, `sha256:3927458c…`
-  # worker) run the UBI9 nodejs:24 module at 1:24.22.1, fixed in 24.22.3.
-  # Langfuse pinned 24.22.1 on purpose (langfuse#21216): Red Hat's stream names
-  # 24.22.3 RPMs that were never published to its CDN, so no Langfuse release
-  # can clear these yet. Found by the prod promotion of develop 372b2c9a
-  # (#2159). Not reachable by a customer: see the shared Langfuse context above
-  # (Envoy Gateway OIDC for platform staff; the in-cluster API admits only the
-  # pods its NetworkPolicy names). Boxed SEVEN days on the owner's decision
-  # (2026-12-01): bump both Langfuse pins to a release built on Node.js
-  # >= 24.22.3 and delete these entries; do not extend them.
   - id: CVE-2026-116592
     expired_at: 2026-12-08
     statement: |
-      undici (bundled in Node.js): cache poisoning via an intermediate redirect, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
+      undici (bundled in Node.js): cache poisoning via an intermediate redirect. Both Langfuse images (4.91.0, `sha256:89e3523e…` web,
+      `sha256:3927458c…` worker) run the UBI9 nodejs:24 module at 1:24.22.1,
+      fixed in 24.22.3. Langfuse pinned 24.22.1 on purpose (langfuse#21216):
+      Red Hat's stream names 24.22.3 RPMs that were never published to its CDN,
+      so no Langfuse release can clear this or the seven Node.js entries below
+      yet. Found by the prod promotion of develop 372b2c9a (#2159).
+
+      Not reachable by a customer: the Langfuse UI sits behind the Envoy
+      Gateway's OIDC flow for platform staff, and its in-cluster API admits
+      only the pods its NetworkPolicy names (shared Langfuse context above).
+
+      Boxed seven days on the owner's decision (2026-12-01): bump both Langfuse
+      pins to a release built on Node.js >= 24.22.3 and delete these eight
+      entries; do not extend them.
   - id: CVE-2026-123863
     expired_at: 2026-12-08
     statement: |
       Node.js: denial of service via improper HTTP/2 handling, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
+      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123864
     expired_at: 2026-12-08
     statement: |
       Node.js: information disclosure via the HTTPS parser, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
+      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123865
     expired_at: 2026-12-08
     statement: |
       Node.js: denial of service via the HTTP/2 session, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
+      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123866
     expired_at: 2026-12-08
     statement: |
       Node.js: information disclosure via a use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
+      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123872
     expired_at: 2026-12-08
     statement: |
       Node.js: client certificate authentication bypass, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
+      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-123874
     expired_at: 2026-12-08
     statement: |
       Node.js: denial of service via an HTTP/2 use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
+      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-126051
     expired_at: 2026-12-08
     statement: |
       Node.js: denial of service via a premature socket close, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as the block header above.
-
-  # ── ClamAV OpenSSL, 2026-12-01 ───────────────────────────────────────────
+      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-124709
     expired_at: 2026-12-08
     statement: |
@@ -268,7 +266,7 @@ vulnerabilities:
       Docker Hub's newest 1.5.5 rebuild (2026-11-30) still carries 3.5.9-r1 and
       there is no 1.5.6; the Debian variant trades it for another HIGH. Not
       reachable: clamd speaks no QUIC, and only the in-cluster scanner client
-      reaches it. Boxed SEVEN days on the owner's decision (2026-12-01): move
+      reaches it. Boxed seven days on the owner's decision (2026-12-01): move
       the pin to the first rebuild with 3.5.9-r2 and delete this entry.
 
   # ── Base-image packages, the 2026-11-14 advisory wave ────────────────────
