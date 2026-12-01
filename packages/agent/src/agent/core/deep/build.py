@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
 from deepagents import create_deep_agent
@@ -99,6 +100,7 @@ class DeepChat:
     tools: tuple[BaseTool, ...]
     backend: ChatBackend
     research_config: Any
+    models: Mapping[str, BaseChatModel] = field(default_factory=dict)
 
 
 def compose_deep_chat(
@@ -156,6 +158,8 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     if research_config.card_repair_llm:
         repair = await get_langchain_llm(builder, research_config.card_repair_llm)
         models["card_repair"] = pin_chat_model(repair, PLATFORM_FIXED)
+    if research_config.claim_judge_llm:
+        models["claim_judge"] = await get_langchain_llm(builder, research_config.claim_judge_llm)
     graph, bound, backend = compose_deep_chat(
         model=provider.get(LLMRole.RESEARCHER),
         models=models,
@@ -166,4 +170,6 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
         research_config=research_config,
         builder=builder,
     )
-    return DeepChat(graph=graph, provider=provider, tools=bound, backend=backend, research_config=research_config)
+    return DeepChat(
+        graph=graph, provider=provider, tools=bound, backend=backend, research_config=research_config, models=models
+    )

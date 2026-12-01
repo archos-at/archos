@@ -26,6 +26,8 @@ from agent.common.action_rows import ToolStepCallback
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
 from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE
+from agent.common.claim_judge import Evidence
+from agent.common.claim_judge import Passage
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.licensed_recall import open_grounding_capture
 from agent.common.message_utils import content_to_text
@@ -40,8 +42,12 @@ from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
 from agent.common.wire_v2 import EventBody
+from agent.core.answer_check import PendingCheck
+from agent.core.answer_check import turn_check
+from agent.core.conversation import ANSWER_LIFTS
 from agent.core.live_answer import LiveAnswer
 from agent.core.models import ConversationState
+from agent.core.models import ResearchAgentState
 from agent.core.prompt import stamp_static_prompt_for_turn
 from agent.core.source_capture import _bind_registry
 from agent.core.turn_tools import scope_refusals
@@ -49,6 +55,7 @@ from agent.observability.langfuse_trace_attributes import begin_turn_prompt_link
 from agent.observability.langfuse_trace_attributes import end_turn_prompt_link
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.skills.events import emit_skills_offered
+from agent.stages.confidence_check import hand_over_check
 from agent.tools.bim.measurement_sources import begin_measurement_capture
 from agent.tools.bim.measurement_sources import end_measurement_capture
 from agent.tools.documents.tools import turn_drafts
@@ -111,6 +118,27 @@ def _live(handed: frozenset[int]) -> LiveAnswer | None:
     return LiveAnswer(registry, handed=handed) if registry is not None else None
 
 
+def answer_research_state(values: Mapping[str, Any]) -> ResearchAgentState | None:
+    result = values.get(ANSWER_RESULT_KEY)
+    if not isinstance(result, Mapping):
+        return None
+    fields = {name: value for name, value in result.items() if name in ResearchAgentState.model_fields}
+    fields.pop("messages", None)
+    return ResearchAgentState(messages=[], **fields)
+
+
+def deep_pending_check(values: Mapping[str, Any], judge: Any) -> PendingCheck | None:
+    result = values.get(ANSWER_RESULT_KEY)
+    raw = result.get("evidence") if isinstance(result, Mapping) else None
+    if not isinstance(raw, Mapping):
+        return None
+    evidence = Evidence(**{**raw, "passages": tuple(Passage(**passage) for passage in raw.get("passages") or ())})
+    drew = evidence.passages or evidence.records or evidence.measurements or evidence.readings
+    if not (result.get("source_lookup_attempted") or drew):
+        return None
+    return PendingCheck(evidence, judge)
+
+
 def assembled_state(
     state: ConversationState,
     values: Mapping[str, Any],
@@ -120,19 +148,20 @@ def assembled_state(
     lane_hits: Any = (),
 ) -> ConversationState:
     messages: list[BaseMessage] = list(values.get("messages") or [])
-    lifted = {
-        name: value
-        for name, value in (values.get(ANSWER_RESULT_KEY) or {}).items()
-        if name in ConversationState.model_fields and name != "messages"
-    }
+    research = answer_research_state(values)
+    lifted = {field: getattr(research, source) for source, field in ANSWER_LIFTS} if research is not None else {}
     handoff = {name: values[name] for name in HANDOFF_KEYS if values.get(name) is not None}
+    if skills is not None and research is not None and research.skills_applied:
+        skills.record_applied(research.skills_applied)
     update: dict[str, Any] = {
         "routing_decision": "shallow",
-        "retrieval_ledger": build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None,
-        **lifted,
+        **{field: value for field, value in lifted.items() if value is not None},
         **handoff,
         "reasoning_effort": effort_of(provider.get(LLMRole.RESEARCHER)),
     }
+    update["retrieval_ledger"] = (
+        update.get("retrieval_ledger") or build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None
+    )
     if skills is not None:
         update["skills_activated"] = list(skills.activated)
         update["skills_hidden"] = list(skills.hidden_activated) or None
@@ -204,6 +233,7 @@ class DeepChatHarness:
                     state, values, provider=provider, skills=turn.skills, lane_hits=get_lane_captures()
                 )
                 final.pending_interaction = await awaiting_input(self.graph, config)
+                final.confidence_pending = self._hand_over_check(state, values, final)
             except BudgetExceededError:
                 raise
             except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
@@ -239,6 +269,15 @@ class DeepChatHarness:
         if relay is not None:
             for body in await relay.close():
                 yield body
+
+    def _hand_over_check(self, state: ConversationState, values: Mapping[str, Any], final: ConversationState) -> bool:
+        if final.run_id or final.pending_interaction is not None or final.routing_decision in ("deep", "error"):
+            return False
+        pending = deep_pending_check(values, turn_check(state, self.chat.models.get("claim_judge")).judge)
+        research = answer_research_state(values)
+        if pending is None or research is None:
+            return False
+        return hand_over_check(pending, research.confidence_gates)
 
     async def append_context_message(self, thread_id: str, text: str) -> None:
         if not thread_id or not text:
