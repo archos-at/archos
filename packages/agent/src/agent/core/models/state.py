@@ -11,17 +11,8 @@ from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import TurnTrigger
 from agent.knowledge import AvailableDocument
 
-from ..markers import CONFIDENCE_RULE_VERSION
-from ..markers import CappedReason
-from ..markers import ConfidenceLevel
-from ..markers import answer_ceiling
-from ..markers import checked_confidence_capped_reason
-from ..markers import surface_checked_confidence
-
-
-def _checked_level(check: dict[str, Any] | None) -> ConfidenceLevel | None:
-    return check.get("level") if check and check.get("status") == "judged" else None
-
+from ..markers import Gate
+from ..markers import inline_gates
 
 ObservedRouting = Literal["meta", "shallow"]
 
@@ -60,9 +51,8 @@ class ResearchAgentState(BaseModel):
     answer_citation_grounded: bool = False
     answer_quotes_verified: bool = True
     answer_law_unsettled: bool = False
-    answer_open_points: list[str] = []
     answer_measurement_grounded: bool = False
-    confidence_check: dict[str, Any] | None = None
+    confidence_pending: bool = False
     answer_lookup_found_nothing: bool = False
     escalation_requested: bool | None = None
     answer_confidence_marker: Literal["low", "medium", "high"] | None = None
@@ -93,25 +83,9 @@ class ResearchAgentState(BaseModel):
         return "shallow"
 
     @property
-    def answer_confidence_version(self) -> int | None:
-        return CONFIDENCE_RULE_VERSION if self.answer_confidence is not None else None
-
-    @property
-    def answer_confidence(self) -> ConfidenceLevel | None:
-        return surface_checked_confidence(
-            _checked_level(self.confidence_check),
+    def confidence_gates(self) -> tuple[Gate, ...]:
+        return inline_gates(
             quotes_verified=self.answer_quotes_verified,
             citation_grounded=self.answer_citation_grounded,
             law_unsettled=self.answer_law_unsettled,
-            ceiling=answer_ceiling(self.answer_open_points, self.answer_confidence_marker),
-        )
-
-    @property
-    def answer_confidence_capped_reason(self) -> CappedReason | None:
-        return checked_confidence_capped_reason(
-            _checked_level(self.confidence_check),
-            quotes_verified=self.answer_quotes_verified,
-            citation_grounded=self.answer_citation_grounded,
-            law_unsettled=self.answer_law_unsettled,
-            ceiling=answer_ceiling(self.answer_open_points, self.answer_confidence_marker),
         )

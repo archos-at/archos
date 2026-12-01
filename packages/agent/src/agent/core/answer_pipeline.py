@@ -48,8 +48,9 @@ from agent.observability.langfuse_scores import work_unfiled_scores
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 
 from .answer_check import Answered
+from .answer_check import PendingCheck
 from .answer_check import TurnCheck
-from .answer_check import check_answer
+from .answer_check import pending_check
 from .answer_check import prose_without_references
 from .answer_shape import drop_restated_mindmaps
 from .card_suppression import _suppress_cards
@@ -97,8 +98,7 @@ class FinalAnswer:
     removed_citations: tuple[dict[str, Any], ...] = ()
     quote_stamps: tuple[dict[str, Any], ...] = ()
     dialect_repairs: tuple[dict[str, str], ...] = ()
-    confidence_check: dict[str, Any] | None = None
-    open_points: tuple[str, ...] = ()
+    pending_check: PendingCheck | None = None
     lookup_found_nothing: bool = False
 
 
@@ -409,7 +409,7 @@ async def finalize_answer(
     _emit_answer_scores(looks, looks_made, content, cited, readings := relied_readings(looks, cited), grounding)
     seen, quotes = [*_trailer_captures(turn_sources), *sources], grounding.unverified_quotes
     answered = Answered(messages, content, cited, seen, stamps, quotes, turn, measured_values, readings)
-    checked, open_points = await check_answer(answered, check, extracted.confidence, extracted.confidence_reason)
+    pending = pending_check(answered, check, extracted.confidence_reason, looked_up=_source_lookup_attempted(turn))
     return _final_answer(
         messages,
         index,
@@ -421,8 +421,7 @@ async def finalize_answer(
         cited=cited,
         stamps=stamps,
         dialect=dialect,
-        checked=checked,
-        open_points=open_points,
+        pending=pending,
         found_nothing=found_nothing,
     )
 
@@ -464,8 +463,7 @@ def _final_answer(
     cited: tuple[CitedSource, ...],
     stamps: Sequence[dict[str, Any]],
     dialect: DialectResult,
-    checked: dict[str, Any] | None,
-    open_points: tuple[str, ...],
+    pending: PendingCheck | None,
     found_nothing: bool,
 ) -> FinalAnswer:
     final_messages = list(messages)
@@ -489,8 +487,7 @@ def _final_answer(
         removed_citations=grounding.removed_citations,
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
-        confidence_check=checked,
-        open_points=open_points,
+        pending_check=pending,
         lookup_found_nothing=found_nothing,
     )
 

@@ -45,30 +45,16 @@ class ConversationState(BaseModel):
     workspace_block: str | None = None
     run_id: str | None = None
     run_message_id: str | None = None
-    answer_confidence: Literal["low", "medium", "high"] | None = None
     verified_sources: list[dict[str, Any]] | None = None
     read_sources: list[dict[str, Any]] | None = None
     already_read_digest: list[str] | None = None
     retrieval_ledger: list[dict[str, Any]] | None = None
     quote_stamps: list[dict[str, Any]] | None = None
-    confidence_check: dict[str, Any] | None = None
-    answer_confidence_version: int | None = None
+    confidence_pending: bool = False
     lookup_found_nothing: bool = False
     reasoning_effort: str | None = None
     routing_decision: RoutingDecision | None = None
     escalation_reason: str | None = None
-    answer_confidence_capped_reason: (
-        Literal[
-            "ungrounded",
-            "quote_unverified",
-            "law_unsettled",
-            "open_point",
-            "normative_claim_uncited",
-            "measurement_only",
-            "citation_fallback",
-        ]
-        | None
-    ) = None
     answer_confidence_reason: str | None = None
     citations_removed: dict[str, Any] | None = None
     answer_meta: dict[str, Any] | None = None

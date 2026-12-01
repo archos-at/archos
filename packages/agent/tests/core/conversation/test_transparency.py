@@ -19,6 +19,7 @@ from agent.core.markers import surface_answer_confidence
 from agent.core.models import ClarifyResult
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
+from agent.stages.confidence_check import ConfidenceStagePayload
 from agent.turn.commission import CommissionedRun
 from agent.turn.commission import CommissionRefused
 
@@ -143,7 +144,8 @@ class TestAnswerLifts:
             "job_admission_rejected",
             "retry_after_seconds",
         }
-        carried = set(TurnResult.model_fields) - {"message_id", "text", "cards", "sources", "run"}
+        graded_late = set(ConfidenceStagePayload.model_fields)
+        carried = set(TurnResult.model_fields) - {"message_id", "text", "cards", "sources", "run"} - graded_late
         assert carried | {"verified_sources", "run_id", "run_message_id"} <= written
 
 

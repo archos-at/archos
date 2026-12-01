@@ -98,7 +98,7 @@ class TestDeclaration:
     def test_no_two_stages_share_an_agent_group(self):
         from agent.stages import iter_stages
 
-        groups = [spec.agent_group for spec in iter_stages()]
+        groups = [spec.agent_group for spec in iter_stages() if spec.agent_group is not None]
         assert len(set(groups)) == len(groups)
 
     def test_it_is_bounded_tighter_than_reflection(self):

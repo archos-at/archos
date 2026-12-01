@@ -25,6 +25,7 @@ from agent.tools.bim.measurement_sources import measurement_sources_to_wire
 from .answer_pipeline import CitedSource
 from .answer_pipeline import FinalAnswer
 from .markers import CappedReason
+from .markers import held_to
 from .models import ResearchAgentState
 
 logger = logging.getLogger(__name__)
@@ -133,8 +134,6 @@ def assemble_result(
         "messages": final.messages,
         "answer_citation_grounded": final.citation_grounded,
         "answer_measurement_grounded": measurement_grounded,
-        "confidence_check": final.confidence_check,
-        "answer_open_points": list(final.open_points),
         "answer_lookup_found_nothing": final.lookup_found_nothing,
         "answer_quotes_verified": final.quotes_verified,
         "answer_law_unsettled": law_unsettled(source.entry for source in final.cited) or bool(claims),
@@ -160,6 +159,6 @@ def assemble_result(
     emit_citation_line_scores(wire, writer="chat")
     if final.answered and (final.source_lookup_attempted or measurement_grounded):
         record_turn_ledger(
-            final, turn_sources=turn_sources, wire=wire, capped_reason=state.answer_confidence_capped_reason
+            final, turn_sources=turn_sources, wire=wire, capped_reason=held_to("high", state.confidence_gates)[1]
         )
     return state

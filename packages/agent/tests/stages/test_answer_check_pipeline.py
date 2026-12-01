@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -14,11 +15,13 @@ from agent.citations.registry import SourceRegistry
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Finding
 from agent.common.claim_judge import Unavailable
-from agent.core import answer_check
 from agent.core import answer_pipeline
 from agent.core.answer_check import TurnCheck
 from agent.core.answer_pipeline import finalize_answer
 from agent.core.ledger import assemble_result
+from agent.stages import confidence_check
+from agent.stages.confidence_check import DeferredCheck
+from agent.stages.confidence_check import judge_answer
 
 APPROVALS = (
     '{"items": [{"assignee": "Anna Berger", "status": "pending", "document": "Einreichplan EG"},'
@@ -55,11 +58,17 @@ async def _finalize(
     return final, assemble_result({"messages": messages}, final, turn_sources=[], turn_measurements=[])
 
 
+async def _graded(messages: list, registry: SourceRegistry | None = None, judge=None, **kwargs) -> dict:
+    final, state = await _finalize(messages, registry, judge=judge, **kwargs)
+    assert final.pending_check is not None and state.confidence_pending is False
+    return await judge_answer(DeferredCheck(replace(final.pending_check, gates=state.confidence_gates)))
+
+
 async def _evidence(messages: list, registry: SourceRegistry | None = None, **kwargs) -> Evidence:
     calls: list[Evidence] = []
-    await _finalize(messages, registry, judge=stub_judge(calls=calls), **kwargs)
-    [evidence] = calls
-    return evidence
+    final, _ = await _finalize(messages, registry, judge=stub_judge(calls=calls), **kwargs)
+    assert calls == [], "the judge never runs while the answer settles"
+    return final.pending_check.evidence
 
 
 def _oib_passage(text: str = "11.2.1 Die lichte Raumhöhe von Aufenthaltsräumen muss mindestens 2,50 m betragen."):
@@ -68,21 +77,30 @@ def _oib_passage(text: str = "11.2.1 Die lichte Raumhöhe von Aufenthaltsräumen
     )
 
 
-async def test_the_level_is_the_checks_and_the_findings_ride_on_the_state():
+async def test_the_level_is_the_checks_and_the_findings_ride_in_the_one_output():
     finding = Finding("Der Gang ist 1,50 m breit", "contradicted", "Der Schnitt nennt 1,10 m.", "[1] Schnitt A-A")
     prose = "Anna Berger hat 3 Freigaben."
     messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose=prose))]
 
-    final, state = await _finalize(messages, judge=stub_judge("low", [finding]))
+    graded = await _graded(messages, judge=stub_judge("low", [finding]))
 
-    assert state.answer_confidence == "low" and state.answer_confidence_version == 2
-    assert final.confidence_check == {
+    assert graded["answer_confidence"] == "low" and graded["answer_confidence_version"] == 2
+    assert graded["confidence_check"] == {
         "status": "judged",
         "level": "low",
         "findings": [finding.to_wire()],
         "sources_checked": 0,
     }
-    assert state.confidence_check == final.confidence_check
+
+
+async def test_settling_the_answer_guesses_no_level_and_never_waits_for_the_judge():
+    calls: list[Evidence] = []
+    messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose="3."))]
+
+    final, state = await _finalize(messages, judge=stub_judge("high", calls=calls))
+
+    assert calls == [] and final.pending_check is not None
+    assert not hasattr(state, "answer_confidence") and not hasattr(state, "confidence_check")
 
 
 async def test_the_check_reads_the_question_the_answer_and_this_turns_records():
@@ -106,9 +124,9 @@ async def test_last_turns_workspace_read_is_not_this_turns_evidence():
         AIMessage(ANSWER_ENVELOPE.format(prose=prose)),
     ]
 
-    evidence = await _evidence(messages)
+    final, _ = await _finalize(messages)
 
-    assert evidence.records == [] and evidence.question == "Und jetzt?"
+    assert final.pending_check is None, "last turn's read neither grounds this answer nor makes it gradable"
 
 
 async def test_a_passage_goes_in_whole_however_far_in_its_rule_stands():
@@ -151,23 +169,23 @@ async def test_a_quote_no_passage_holds_caps_a_high_check_at_medium():
     )
     messages = [HumanMessage("Raumhöhe?"), AIMessage(ANSWER_ENVELOPE.format(prose=prose))]
 
-    final, state = await _finalize(messages, registry, judge=stub_judge("high"))
+    final, _ = await _finalize(messages, registry)
+    graded = await _graded(messages, registry, judge=stub_judge("high"))
 
-    assert final.quotes_verified is False and final.confidence_check["level"] == "high"
-    assert state.answer_confidence == "medium" and state.answer_confidence_capped_reason == "quote_unverified"
+    assert final.quotes_verified is False and graded["confidence_check"]["level"] == "high"
+    assert graded["answer_confidence"] == "medium" and graded["answer_confidence_capped_reason"] == "quote_unverified"
 
 
 async def test_an_unavailable_check_surfaces_no_level_and_is_scored(monkeypatch):
     written: list = []
     monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, **_: written.extend(scores))
-    monkeypatch.setattr(answer_check, "emit_scores", lambda scores, **_: written.extend(scores))
+    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: written.extend(scores))
     messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose="3."))]
 
-    final, state = await _finalize(messages, judge=failing_judge())
+    graded = await _graded(messages, judge=failing_judge())
 
     reason = {"cause": "timeout", "error_type": "TimeoutError", "elapsed_ms": 12_000}
-    assert final.confidence_check == {"status": "unavailable", "unavailable_reason": reason}
-    assert state.answer_confidence is None and state.answer_confidence_version is None
+    assert graded == {"confidence_check": {"status": "unavailable", "unavailable_reason": reason}}
     by_name = {score.name: score for score in written}
     assert by_name["confidence-judge-unavailable"].value == 1.0
     assert by_name["confidence-judge-unavailable-reason"].value == "timeout"
@@ -175,11 +193,13 @@ async def test_an_unavailable_check_surfaces_no_level_and_is_scored(monkeypatch)
 
 
 async def test_no_judge_at_all_is_the_same_unavailable_turn():
-    messages = [HumanMessage("Was liegt bei Anna?"), AIMessage(ANSWER_ENVELOPE.format(prose="Drei."))]
+    messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose="3."))]
 
     final = await finalize_answer(messages, registry=SourceRegistry(), tools=[], repair=None, turn_sources=[])
+    graded = await judge_answer(DeferredCheck(final.pending_check))
 
-    assert final.confidence_check == {"status": "unavailable", "unavailable_reason": {"cause": "no_judge"}}
+    assert graded["confidence_check"]["unavailable_reason"] == {"cause": "no_judge"}
+    assert "answer_confidence" not in graded
 
 
 async def test_the_unavailable_reason_reaches_the_stored_turn_through_the_wire_model():
@@ -188,9 +208,9 @@ async def test_the_unavailable_reason_reaches_the_stored_turn_through_the_wire_m
     reason = Unavailable("unparseable", finish_reason="length", truncated=True, elapsed_ms=9_100, answer_chars=40)
     messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose="3."))]
 
-    final, _ = await _finalize(messages, judge=failing_judge(reason=reason))
+    graded = await _graded(messages, judge=failing_judge(reason=reason))
 
-    check = ConfidenceCheck.model_validate(final.confidence_check)
+    check = ConfidenceCheck.model_validate(graded["confidence_check"])
     assert check.unavailable_reason is not None and check.unavailable_reason.truncated is True
     assert check.unavailable_reason.cause == "unparseable" and check.level is None
 
@@ -198,11 +218,11 @@ async def test_the_unavailable_reason_reaches_the_stored_turn_through_the_wire_m
 async def test_a_judged_level_and_the_dropped_labels_are_scored(monkeypatch):
     written: list = []
     monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, **_: written.extend(scores))
-    monkeypatch.setattr(answer_check, "emit_scores", lambda scores, **_: written.extend(scores))
+    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: written.extend(scores))
     prose = "Anna Berger hat 3 Freigaben. Laut OIB gilt das immer [4]."
     messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose=prose))]
 
-    await _finalize(messages, judge=stub_judge("medium"))
+    await _graded(messages, judge=stub_judge("medium"))
 
     by_name = {score.name: score.value for score in written}
     assert by_name["confidence-judged-level"] == "medium"
@@ -211,13 +231,22 @@ async def test_a_judged_level_and_the_dropped_labels_are_scored(monkeypatch):
     assert by_name["citations-dropped-labelled"] == 1.0
 
 
-async def test_an_answer_that_grades_nothing_is_not_checked():
-    calls: list = []
+async def test_an_answer_that_drew_on_nothing_is_not_checked():
     messages = [HumanMessage("Hallo"), AIMessage("Guten Tag.")]
 
-    final, state = await _finalize(messages, judge=stub_judge(calls=calls))
+    final, state = await _finalize(messages)
 
-    assert calls == [] and final.confidence_check is None and state.answer_confidence is None
+    assert final.pending_check is None and state.confidence_pending is False
+
+
+async def test_an_answer_that_drew_on_the_turn_is_checked_without_any_self_report():
+    prose = "Anna Berger hat 3 Freigaben."
+    envelope = '```answer_json\n{"kind": "direct", "answer": "' + prose + '"}\n```'
+    messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(envelope)]
+
+    graded = await _graded(messages, judge=stub_judge("high"))
+
+    assert graded["answer_confidence"] == "high"
 
 
 async def test_a_measurement_and_a_reading_reach_the_check_and_a_place_is_no_passage():
@@ -303,7 +332,7 @@ FILED_ID = "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c"
 async def test_a_reported_proposal_no_write_filed_is_dropped_and_scored(monkeypatch):
     written: list = []
     monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, **_: written.extend(scores))
-    monkeypatch.setattr(answer_check, "emit_scores", lambda scores, **_: written.extend(scores))
+    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: written.extend(scores))
     envelope = (
         '```answer_json\n{"kind": "work", "confidence": {"level": "high"}, '
         '"answer": "Den Ordner Brandschutz habe ich vorgeschlagen.", "work": {"proposed": ['
@@ -386,7 +415,7 @@ async def test_the_look_scores_count_looks_and_say_whether_a_region_look_came_fi
 
     written: list = []
     monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, **_: written.extend(scores))
-    monkeypatch.setattr(answer_check, "emit_scores", lambda scores, **_: written.extend(scores))
+    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: written.extend(scores))
     registry = SourceRegistry()
     registry.add(_look_place_entry())
     token = set_card_registry(CardRegistry())
@@ -412,7 +441,7 @@ async def test_an_overview_only_turn_that_states_a_drawing_value_scores_zero(mon
 
     written: list = []
     monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, **_: written.extend(scores))
-    monkeypatch.setattr(answer_check, "emit_scores", lambda scores, **_: written.extend(scores))
+    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: written.extend(scores))
     registry = SourceRegistry()
     registry.add(_look_place_entry(region=None))
     token = set_card_registry(CardRegistry())
@@ -432,7 +461,7 @@ async def test_an_overview_only_turn_that_states_a_drawing_value_scores_zero(mon
 async def test_a_turn_with_no_drawing_value_writes_no_looked_before_measurement(monkeypatch):
     written: list = []
     monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, **_: written.extend(scores))
-    monkeypatch.setattr(answer_check, "emit_scores", lambda scores, **_: written.extend(scores))
+    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: written.extend(scores))
     messages = [HumanMessage("Hallo"), AIMessage(ANSWER_ENVELOPE.format(prose="Guten Tag."))]
 
     await _finalize(messages)
@@ -515,47 +544,47 @@ REASONED_ENVELOPE = (
 UNCHECKED = "Gebäudeklasse aus dem Profil; Bindung der OIB-RL 2 nicht an der Quelle geprüft"
 
 
-async def _reasoned(level: str, reason: str, judge) -> tuple:
+def _reasoned_turn(level: str, reason: str) -> list:
     prose = "Für das Projekt ist im Profil **GK 5** bestätigt."
     envelope = REASONED_ENVELOPE.format(level=level, reason=reason, prose=prose)
-    return await _finalize([HumanMessage("Welche Gebäudeklasse ist das?"), AIMessage(envelope)], judge=judge)
+    return [HumanMessage("Welche Gebäudeklasse ist das?"), *_workspace_read(), AIMessage(envelope)]
+
+
+async def _reasoned(level: str, reason: str, judge) -> dict:
+    return await _graded(_reasoned_turn(level, reason), judge=judge)
 
 
 async def test_the_check_reads_the_answers_own_confidence_reason():
-    calls: list[Evidence] = []
+    evidence = await _evidence(_reasoned_turn("high", UNCHECKED))
 
-    await _reasoned("high", UNCHECKED, stub_judge(calls=calls))
-
-    [evidence] = calls
     assert evidence.confidence_reason == UNCHECKED
 
 
 async def test_an_open_point_the_check_reads_holds_a_backed_answer_to_medium():
-    final, state = await _reasoned("high", UNCHECKED, stub_judge("high", open_points=[UNCHECKED]))
+    graded = await _reasoned("high", UNCHECKED, stub_judge("high", open_points=[UNCHECKED]))
 
-    assert final.open_points == (UNCHECKED,) and state.answer_open_points == [UNCHECKED]
-    assert state.confidence_check["level"] == "high"
-    assert state.answer_confidence == "medium" and state.answer_confidence_capped_reason == "open_point"
-    assert state.answer_confidence_marker_reason == UNCHECKED
+    assert graded["confidence_check"]["level"] == "high"
+    assert graded["answer_confidence"] == "medium" and graded["answer_confidence_capped_reason"] == "open_point"
 
 
-async def test_a_self_report_is_a_ceiling_the_check_never_raises():
-    _, state = await _reasoned("medium", UNCHECKED, stub_judge("high"))
-    assert state.answer_confidence == "medium" and state.answer_confidence_capped_reason == "open_point"
+async def test_a_gap_the_answer_names_holds_the_level_through_the_checks_open_points_not_the_self_report():
+    gap = "Kein Beleg für die Gebäudeklasse gefunden"
+    graded = await _reasoned("low", gap, stub_judge("high", open_points=[gap]))
+    assert graded["answer_confidence"] == "medium" and graded["answer_confidence_capped_reason"] == "open_point"
 
-    _, state = await _reasoned("low", "Kein Beleg für die Gebäudeklasse gefunden", stub_judge("high"))
-    assert state.answer_confidence == "low" and state.answer_confidence_capped_reason == "open_point"
+    graded = await _reasoned("low", "direkt aus der Projektbeschreibung belegt", stub_judge("high"))
+    assert graded["answer_confidence"] == "high" and "answer_confidence_capped_reason" not in graded
 
 
 async def test_an_answer_that_names_no_open_point_keeps_the_checks_high():
-    _, state = await _reasoned("high", "direkt aus der Projektbeschreibung belegt", stub_judge("high"))
+    graded = await _reasoned("high", "direkt aus der Projektbeschreibung belegt", stub_judge("high"))
 
-    assert state.answer_confidence == "high" and state.answer_confidence_capped_reason is None
+    assert graded["answer_confidence"] == "high" and "answer_confidence_capped_reason" not in graded
 
 
 async def test_the_open_points_are_scored_with_the_judged_level(monkeypatch):
     emitted: list = []
-    monkeypatch.setattr(answer_check, "emit_scores", lambda scores, **_: emitted.extend(scores))
+    monkeypatch.setattr(confidence_check, "emit_scores", lambda scores, **_: emitted.extend(scores))
 
     await _reasoned("high", UNCHECKED, stub_judge("high", open_points=[UNCHECKED]))
 

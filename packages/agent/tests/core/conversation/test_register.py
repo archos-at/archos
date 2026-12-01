@@ -1,16 +1,24 @@
 from __future__ import annotations
 
+import asyncio
+import time
+
 import pytest
 from langchain_core.messages import AIMessage
 
+from agent.common.claim_judge import Check
+from agent.common.claim_judge import Evidence
+from agent.common.claim_judge import Passage
 from agent.common.turn_admission import TurnAdmissionError
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import UserMessage
 from agent.core import conversation_register as register_mod
+from agent.core.answer_check import PendingCheck
 from agent.core.conversation_register import ChatDeepResearcherConfig
 from agent.core.models import ResearchAgentState
+from agent.stages.confidence_check import hand_over_check
 from agent.turn import admission as admission_mod
 from agent.turn import inventory as inventory_mod
 from agent.turn import registries as registries_mod
@@ -27,9 +35,26 @@ async def _shallow(state):
         source_lookup_attempted=True,
         answer_citation_grounded=True,
         answer_confidence_marker="high",
-        confidence_check={"status": "judged", "level": "high", "findings": []},
         skills_activated=["oib-brandschutz"],
     )
+
+
+EVIDENCE = Evidence(question="Wie hoch?", answer=ANSWER, passages=[Passage("[1] oib-rl_4.pdf", "100 cm", cited=True)])
+JUDGE_S = 0.4
+
+
+def _graded_shallow(level: str = "high", *, judge_s: float = 0.0, law_unsettled: bool = False):
+    async def judge(evidence):
+        await asyncio.sleep(judge_s)
+        return Check(level, (), ())
+
+    async def shallow(state):
+        result = await _shallow(state)
+        result.answer_law_unsettled = law_unsettled
+        result.confidence_pending = hand_over_check(PendingCheck(EVIDENCE, judge), result.confidence_gates)
+        return result
+
+    return shallow
 
 
 def _ask(text: str, **fields) -> UserMessage:
@@ -59,7 +84,7 @@ class TestRun:
         assert terminal.outcome == "answered"
         assert terminal.result.text == ANSWER
         assert terminal.result.routing_decision == "shallow"
-        assert terminal.result.answer_confidence == "high"
+        assert terminal.result.answer_confidence is None and terminal.result.confidence_pending is False
         assert terminal.result.skills_activated == ["oib-brandschutz"]
 
     async def test_nat_run_prints_the_run_finished_text(self, harness):
@@ -90,7 +115,37 @@ class TestRun:
         assert facts.query == "Wie hoch muss die Brüstung sein?"
         assert facts.answer == ANSWER
         assert facts.routing_decision == "shallow"
-        assert facts.answer_confidence == "high"
+        assert facts.confidence is None
+
+    async def test_a_graded_turn_ends_with_no_level_and_hands_its_check_to_the_stage(self, harness):
+        bodies = await harness["turn"](_ask("Wie hoch?"), _graded_shallow(judge_s=JUDGE_S))
+
+        result = bodies[-1].result
+        assert result.confidence_pending is True
+        assert result.answer_confidence is None and result.confidence_check is None
+        (facts,) = harness["scheduled"]
+        assert facts.confidence is not None and facts.confidence.pending.evidence is EVIDENCE
+
+    async def test_in_series_the_terminal_waits_for_the_judge_and_carries_the_held_level(self, harness):
+        harness["config"]["confidence_check_in_series"] = True
+
+        bodies = await harness["turn"](_ask("Wie hoch?"), _graded_shallow("high", law_unsettled=True))
+
+        result = bodies[-1].result
+        assert result.confidence_pending is False
+        assert result.answer_confidence == "medium" and result.answer_confidence_capped_reason == "law_unsettled"
+        assert result.confidence_check.level == "high" and result.answer_confidence_version == 2
+        (facts,) = harness["scheduled"]
+        assert facts.confidence is None
+
+    @pytest.mark.parametrize(("in_series", "waits"), [(True, True), (False, False)])
+    async def test_the_terminal_frame_waits_for_the_judge_only_in_series(self, harness, in_series, waits):
+        harness["config"]["confidence_check_in_series"] = in_series
+        started = time.perf_counter()
+
+        await harness["turn"](_ask("Wie hoch?"), _graded_shallow(judge_s=JUDGE_S))
+
+        assert (time.perf_counter() - started >= JUDGE_S) is waits
 
     async def test_the_request_envelope_is_parsed_once_per_turn(self, harness):
         await harness["turn"](_ask("Was gilt?"))

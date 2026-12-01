@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import TypedDict
 
+from agent_testing.claim_judge_stub import stub_judge
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.language_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
@@ -14,6 +15,8 @@ from langgraph.graph import START
 from langgraph.graph import StateGraph
 
 from agent.common import turn_status
+from agent.common.claim_judge import Evidence
+from agent.common.claim_judge import Passage
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import RunStartedBody
@@ -23,8 +26,10 @@ from agent.common.wire_v2 import UserMessage
 from agent.common.wire_v2 import stamp
 from agent.common.wire_v2 import to_frame
 from agent.core import conversation_register as register_mod
+from agent.core.answer_check import PendingCheck
 from agent.core.answer_pipeline import SettledStream
 from agent.core.models import ResearchAgentState
+from agent.stages.confidence_check import hand_over_check
 from agent.turn import answer_stream
 from agent.turn.answer_stream import streaming_call
 from nat.plugin_api import Context
@@ -102,7 +107,7 @@ async def _chat_behind_its_function(state):
     with Context.get().push_active_function("shallow_research_agent", input_data=None):
         config = {"recursion_limit": 50, "configurable": {"binding": object()}, "callbacks": [_OwnCallbacks()]}
         await _INNER.ainvoke({}, config=config)
-    return ResearchAgentState(
+    result = ResearchAgentState(
         messages=list(state.messages) + [AIMessage(content=PROSE)],
         escalation_requested=False,
         source_lookup_attempted=True,
@@ -110,8 +115,10 @@ async def _chat_behind_its_function(state):
         answer_confidence_marker="high",
         verified_sources=[SOURCE],
         answer_meta={"kind": "ruling", "topic": "Fluchtweglänge", "verdict": "40 m"},
-        confidence_check={"status": "judged", "level": "high", "findings": []},
     )
+    evidence = Evidence(question="Wie lang?", answer=PROSE, passages=[Passage("[1] oib-rl_2", "40 m", cited=True)])
+    result.confidence_pending = hand_over_check(PendingCheck(evidence, stub_judge("high")), result.confidence_gates)
+    return result
 
 
 def _frames(bodies, message_id) -> list[dict]:

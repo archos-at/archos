@@ -109,7 +109,7 @@ class TestAProfilePatchCardIsRefusedInAConfinedTurn:
 
 
 class TestTheReflectionStageSeesWhatEarlierTurnsWereShown:
-    def test_finished_passes_the_shown_notes_on(self, monkeypatch):
+    async def test_finished_passes_the_shown_notes_on(self, monkeypatch):
         import types
 
         from agent.cards.registry import CardRegistry
@@ -133,7 +133,7 @@ class TestTheReflectionStageSeesWhatEarlierTurnsWereShown:
         monkeypatch.setattr(cr, "finished", lambda result: result)
         shown = ShownNotes(notes=(RestrictedNote("Honorar 48.000", ("proj_1_r0123456789ab",)),))
 
-        cr._finished(
+        await cr._finished(
             TurnOutcome(state=object(), refusal=None),
             TurnRegistries(cards=CardRegistry(), shown_notes=shown),
             types.SimpleNamespace(stage_facts="request facts"),

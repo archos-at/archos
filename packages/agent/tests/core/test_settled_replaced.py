@@ -76,7 +76,11 @@ def workflow(monkeypatch):
     monkeypatch.setattr(cr, "turn_registries", registries)
     monkeypatch.setattr(cr, "flush_after_answer", flush)
     monkeypatch.setattr(cr, "answer_message_id", lambda *_a: "m1")
-    monkeypatch.setattr(cr, "_finished", lambda outcome, *_a, **_kw: outcome.state)
+
+    async def finished(outcome, *_a, **_kw):
+        return outcome.state
+
+    monkeypatch.setattr(cr, "_finished", finished)
 
     def run(bodies, terminal, *, streaming=True):
         async def answer_turn(*_args, **_kwargs):
@@ -87,7 +91,7 @@ def workflow(monkeypatch):
 
         monkeypatch.setattr(cr, "answer_turn", answer_turn)
         monkeypatch.setattr(cr, "answer_streaming_enabled", lambda: streaming)
-        config = types.SimpleNamespace(enable_clarifier=False)
+        config = types.SimpleNamespace(enable_clarifier=False, confidence_check_in_series=False)
         return cr._turn_runner(object(), config, {})("q")
 
     seen["run"] = run

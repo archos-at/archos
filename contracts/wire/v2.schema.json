@@ -2551,7 +2551,8 @@
         "stage": {
           "enum": [
             "follow_ups",
-            "memory_reflection"
+            "memory_reflection",
+            "confidence"
           ],
           "title": "Stage",
           "type": "string"
@@ -3876,6 +3877,11 @@
             }
           ],
           "default": null
+        },
+        "confidence_pending": {
+          "default": false,
+          "title": "Confidence Pending",
+          "type": "boolean"
         },
         "escalation_reason": {
           "anyOf": [
