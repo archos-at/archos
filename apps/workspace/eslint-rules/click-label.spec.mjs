@@ -14,6 +14,7 @@ ruleTester.run('click-label', rule, {
     `const a = <div className="x" />`,
     `const a = <a href="/app/search">Suche</a>`,
     { code: `const a = <button onClick={go} />`, filename: '/x/ui/thing.spec.tsx' },
+    { code: `const a = <button onClick={go} />`, filename: '/x/tests/test-utils/sheet.tsx' },
   ],
   invalid: [
     { code: `const a = <button onClick={go} />`, errors: [{ messageId: 'unlabelled' }] },

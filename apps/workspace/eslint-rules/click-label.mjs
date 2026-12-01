@@ -43,7 +43,7 @@ export default {
   },
 
   create(context) {
-    if (/\.(spec|test)\.[jt]sx?$/.test(context.filename)) return {}
+    if (/\.(spec|test)\.[jt]sx?$|[\\/]tests[\\/]/.test(context.filename)) return {}
     const found = []
     return {
       JSXOpeningElement(element) {

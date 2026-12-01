@@ -12,7 +12,7 @@ const OXLINT = path.join(WORKSPACE, 'node_modules', 'oxlint', 'bin', 'oxlint')
 function counts() {
   let output
   try {
-    output = execFileSync(OXLINT, ['--format', 'json', 'app', 'ui'], {
+    output = execFileSync(OXLINT, ['--format', 'json', 'app', 'ui', 'shared'], {
       cwd: WORKSPACE,
       env: { ...process.env, CLICK_LABEL_BASELINE: 'none' },
       encoding: 'utf8',
