@@ -13,7 +13,13 @@ FAILURE_IS_NOT_A_FACT = (
 )
 
 
+class ReportedFailure(Exception):
+    pass
+
+
 def render_tool_error(exc: Exception) -> str:
+    if isinstance(exc, ReportedFailure):
+        return str(exc)
     validation = _validation_error(exc)
     if validation is None:
         return f"Error: {render_error_detail(exc)}. {FAILURE_IS_NOT_A_FACT}"

@@ -32,7 +32,9 @@ def tools_sentence(tools: list[Any]) -> str:
         "(the passages' text with their citation keys, not only your summary of them). Every passage a call "
         "finds is registered as a source exactly as after a direct call, and the report lists their keys to "
         "cite. A write is only proposed, so a step needing an earlier write's effect is a direct call next turn. "
-        "At most 50 calls per run. The tools, as TypeScript:\n" + declarations(tools)
+        "At most 50 calls per run. A run calls only the tools declared here, never the file tools (read_file, ls, "
+        "grep, glob): read a file before the run, or hand it in with `documents` or `data`. "
+        "The tools, as TypeScript:\n" + declarations(tools)
     )
 
 

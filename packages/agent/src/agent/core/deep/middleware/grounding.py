@@ -30,7 +30,6 @@ from agent.common.grounding_block import strip_trace_lanes
 from agent.common.nested_calls import Grounded
 from agent.core.deep.stack import BuildContext
 from agent.core.grounding import tool_result_is_measurement
-from agent.knowledge.restricted_use import WITHHELD_NOTICE
 from agent.knowledge.restricted_use import admit_tool_results
 
 logger = logging.getLogger(__name__)
@@ -86,12 +85,13 @@ class GroundingMiddleware(AgentMiddleware):
         if names is None:
             names = frozenset({request.tool.name}) if request.tool is not None else frozenset()
         nested = _Nested(self, self._source_tool_names, str(request.tool_call.get("id") or ""))
-        with nested_calls.grounding(nested.ground):
-            result = await handler(request)
+        try:
+            with nested_calls.grounding(nested.ground):
+                result = await handler(request)
+        finally:
+            nested.keep(str(request.tool_call.get("id") or ""))
         if isinstance(result, ToolMessage):
-            grounded = (await self._grounded([result], names))[0]
-            nested.keep(grounded)
-            return grounded
+            return (await self._grounded([result], names))[0]
         if isinstance(result, Command) and isinstance(result.update, dict):
             messages = result.update.get("messages")
             if isinstance(messages, list) and messages:
@@ -130,15 +130,10 @@ class _Nested:
         self.results.append(message.model_copy(update={"content": grounded.text}))
         return grounded
 
-    def keep(self, parent: ToolMessage) -> None:
+    def keep(self, parent_id: str) -> None:
         held = _held.get()
-        if held is None or not self.results or parent.status == "error" or _withheld(parent):
-            return
-        held.nested[parent.tool_call_id] = list(self.results)
-
-
-def _withheld(message: ToolMessage) -> bool:
-    return message.content == WITHHELD_NOTICE
+        if held is not None and self.results:
+            held.nested[parent_id] = list(self.results)
 
 
 def _cite_as(source: SourceEntry) -> str:

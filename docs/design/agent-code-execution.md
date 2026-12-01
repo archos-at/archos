@@ -161,8 +161,11 @@ its trace lanes are stripped, and the script receives that text, so a licensed p
 script only as its `⟦licensed:…⟧` reference (ADR-0164). The nested results are held for the turn and
 spliced after the execute result in `with_full_results`, so settle's lookup checks, the writer's
 numbering and the answer check see them as direct calls. The report lists the keys the run
-registered (`sources this run registered: N`) for the model to cite, and each failed call (`calls
-that failed`), which the script saw as a thrown error. The execute result itself stays never evidence:
+registered (`sources this run registered: N`, 0 included once a call ran) for the model to cite, and each failed call (`calls
+that failed`), which the script saw as a thrown error. A run that ends in `error` or `timeout` raises its report as `ReportedFailure` (`run.execute_or_raise`):
+`ToolErrorMiddleware` hands the model the report unchanged with `status="error"`, the span is an error in
+Langfuse, and its calls' passages still count. A run calls only the declared tools, never the file
+tools (`read_file`, `ls`, `grep`, `glob`), and its description says so. The execute result itself stays never evidence:
 the program's own values are its work (`test_chat_tools_are_classified.py`).
 
 A run that may call tools gets the longest time, 180 s, because a cold IFC model can take two
