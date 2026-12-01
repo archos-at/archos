@@ -309,6 +309,13 @@ same text can both be live.
   is left in two places: the handshake of a deployment where nobody signs in,
   and the job worker, which fetches the digest over HTTP and writes it into
   its own request state.
+- **Where the digest reaches the model (ADR-0203).** The chat agent gets it in two
+  halves from one call (`buildMemoryDigests`): the standing notes, ranked without the
+  question and without recall reinforcement, sit in the conversation head as
+  `/context/project/memory.md` and `/context/office/memory.md` and change only when a
+  note does; the notes the question ranks beyond them, picked by id, come in that
+  turn's `<turn_context>`. A restricted note is never standing. A note written in a
+  turn reaches the model at the start of the next turn as a `<context_update>`.
 - **Per-query recall (RAG)**: designed as a dedicated vector namespace
   (`mem_<project>`) reached through the turn's signed scope. Not built.
   Recall runs inside the digest query over the row's own vector (§3.6).

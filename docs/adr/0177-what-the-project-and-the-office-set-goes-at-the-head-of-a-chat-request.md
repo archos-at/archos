@@ -178,6 +178,10 @@ turns, which reverses two parts of this decision for that harness only; the lega
   their own breakpoint (`core/deep/middleware/prompt.with_static_block`). The block is fixed per
   conversation from a stamp on the first turn's note, and a change is one appended
   `<context_update>`. `/memory/office.md` keeps the platform's lessons.
+* **The head is cut by owner (ADR-0203, 2026-12-01).** `/memory/` became `/context/` with one
+  directory per owner, the categorized memory left the turn note for the head, the head's breakpoint
+  follows the parts the project's conversations share, and a compaction keeps one consolidated head.
+  The bullets above describe the layout before it.
 * **Breakpoints:** the static system block, the office block and the head, plus the tail the caching branch adds;
   `prepare_request` refuses more than four (`prompt_caching.check_breakpoint_budget`).
 
