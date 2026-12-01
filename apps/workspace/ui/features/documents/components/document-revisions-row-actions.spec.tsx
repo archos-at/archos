@@ -18,6 +18,8 @@ import {
 } from './document-revisions.fixtures'
 
 const compareOpened = vi.hoisted(() => vi.fn())
+const capture = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: capture }))
 
 vi.mock('./revision-compare', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./revision-compare')>()
@@ -126,6 +128,7 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
     await userEvent.click(compare)
 
     await waitFor(() => expect(diff).toHaveBeenCalledWith('doc_1', 'ver_1', 'ver_2'))
+    expect(capture).toHaveBeenCalledWith('revision_compared', { mode: 'text', file_type: expect.any(String) })
     const comparison = await within(rows[0]).findByTestId('document-version-comparison')
     expect(comparison).toHaveTextContent('Fassung 2 → Fassung 3')
     expect(comparison).toHaveTextContent('1 Zeile hinzugefügt')

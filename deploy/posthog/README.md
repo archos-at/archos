@@ -140,7 +140,7 @@ no `error`.
 
 ## Weekly report: `weekly-report/`
 
-Dashboard „Wochenbericht (prod)" (`/dashboard/1100370`), seven SQL insights
+Dashboard „Wochenbericht (prod)" (`/dashboard/1100370`), eight SQL insights
 tagged `weekly-report`. Subscription 65637 posts them to `#archos-metrics`
 every Monday: the summary and the first table in the message, the rest in its
 thread. Every number is the saved SQL of this directory; only the summary's
@@ -156,6 +156,7 @@ sentences are written by a model, from those tables
 | [`cost-by-day.sql`](weekly-report/cost-by-day.sql) | `5CuIFWDG` | LLM cost per day and office, four weeks (stacked bars) |
 | [`tickets.sql`](weekly-report/tickets.sql) | `kowfW0f0` | Feedback tickets opened last week and their state today |
 | [`errors.sql`](weekly-report/errors.sql) | `B5kRwMbF` | The ten error-tracking issues with the most events, new ones marked |
+| [`features.sql`](weekly-report/features.sql) | `OCzZQnM5` | Every feature a customer person used last week against the week before, `neu` and `nicht mehr` marked (from `feature_events`) |
 
 What every query shares, as the `WITH` block at its top:
 
@@ -203,8 +204,71 @@ in the view makes PostHog read every row.
 
 | File | View |
 |---|---|
-| [`prod_events.sql`](views/prod_events.sql) | `prod_events`: every production event, staging left out, with `deployment`, `app_host` and `organization_id` |
-| [`customer_events.sql`](views/customer_events.sql) | `customer_events`: `prod_events` without the platform's own offices |
+| [`prod_events.sql`](views/prod_events.sql) | `prod_events`: every production event, staging left out, with `deployment`, `app_host`, `organization_id` and `surface` (`app`, or `website` for `archos.tech` and the website's server event) |
+| [`customer_events.sql`](views/customer_events.sql) | `customer_events`: the product's events (`surface = app`) without the platform's own offices. Until 2026-12-01 it held the website too, so a people count over `$pageview` or `$autocapture` read before then is inflated by website visitors |
+| [`website_events.sql`](views/website_events.sql) | `website_events`: the marketing website's events (`surface = website`) |
+| [`feature_events.sql`](views/feature_events.sql) | `feature_events`: one row per use, labelled click or visit of a feature by a customer office, with `actor` and `place`. Generated |
+| [`feature_catalog.sql`](views/feature_catalog.sql) | `feature_catalog`: one row per feature, measured or not. Generated |
+| [`agent_tool_events.sql`](views/agent_tool_events.sql) | `agent_tool_events`: one row per tool the in-product agent called, with its feature. Generated |
+
+The three generated views come from [`configs/product-features.yaml`](../../configs/product-features.yaml)
+through `scripts/generate_feature_views.py` (`task generate`). Change the YAML, regenerate,
+then paste each changed view with `view-update`. `tests/test_feature_map.py` fails a product
+event, catalogue row, app route or click label the YAML does not place.
+
+## Feature usage: `feature-usage/`
+
+Dashboard „Funktionsnutzung (prod)" (`/dashboard/1169555`), SQL insights tagged
+`feature-usage`, all over the last 30 days of customer offices:
+
+| File | Insight | Shows |
+|---|---|---|
+| [`features.sql`](feature-usage/features.sql) | `C7HznzLO` | One row per feature, used or not, measured or not: people, offices, page visitors, uses, last use, the missing event |
+| [`feature-by-office.sql`](feature-usage/feature-by-office.sql) | `jpzHddVk` | Who uses what: office × feature |
+| [`areas-by-week.sql`](feature-usage/areas-by-week.sql) | `J11Vcg0e` | People per area and week, 12 weeks |
+| [`thin-features.sql`](feature-usage/thin-features.sql) | `xKN4fOot` | Features one or two offices used, each person's latest session to replay |
+| [`visited-not-used.sql`](feature-usage/visited-not-used.sql) | `G1rsF8v1` | People who opened a feature's page and did nothing there |
+| [`agent-tools.sql`](feature-usage/agent-tools.sql) | `VhjCGooO` | The in-product agent's tool calls by feature |
+| [`doors.sql`](feature-usage/doors.sql) | `hHy5J3Oc` | Who acted: a person, the agent, an office's own agent, the system |
+| [`unmapped.sql`](feature-usage/unmapped.sql) | `x8vsBLt3` | Events, pages and agent tools the feature map does not place: each row is a line to add. Generated |
+
+A count of people is `uniq(person)`: the person is the WorkOS user id, and an
+office-level event (a mail received, a norm recognised) has none, so it counts
+for the office only. Read counts, not shares: the base is a few dozen people.
+
+## Website analytics: `website/analytics/`
+
+Dashboard „Website (archos.tech)" (`/dashboard/1169572`), SQL insights tagged
+`website`, over `website_events`:
+
+| File | Insight | Shows |
+|---|---|---|
+| [`visitors-by-week.sql`](website/analytics/visitors-by-week.sql) | `XWs6r9ug` | Visitors, sessions and pageviews per week |
+| [`pages.sql`](website/analytics/pages.sql) | `41Fb4QP0` | Pages by visitors, with scroll depth on leaving |
+| [`sources.sql`](website/analytics/sources.sql) | `lfC8PAmF` | Referring domain or UTM source, with forms sent |
+| [`enquiry-steps.sql`](website/analytics/enquiry-steps.sql) | `0IBAKUag` | Demo and contact page visitors, forms sent, enquiries mailed: counts, not rates |
+| [`clicks.sql`](website/analytics/clicks.sql) | `8puFDWis` | Links followed, videos played |
+
+The conversion goals (demo form, contact form, a click to sign in) are in
+[`project/settings.json`](project/settings.json). `website_enquiry` is no goal: it
+has no person or session; it stays the true count on the dashboard.
+
+## Project settings: `project/`
+
+[`project/settings.json`](project/settings.json) is the reviewed copy of the
+project settings nothing else in the repo holds: the „internal and test" filter,
+path cleaning, cookieless mode, the replay triggers, conversion goals. Every
+production session of 10 s or more is recorded (from 2026-12-01; it was a 25 %
+sample), so a feature only one or two offices use has a recording to watch. Change the file, apply it
+with the PostHog MCP's `project-settings-update` (or Settings → Project), then
+read it back with `project-get` and set `read_back` to the date. The filter
+leaves out staging and local hosts, the internal cohort and the platform's own
+offices; it does not leave out the website (from 2026-12-01), so Web Analytics
+with the filter on shows `archos.tech`. An insight over `$pageview` that counts
+product users therefore names the app host itself (`$host` is `app.archos.tech`,
+or `app.piloti.at` for visits before 2026-11-15), as the tiles of „Product —
+Activation & usage" (dashboard 1013298) do. The office ids are also in
+`views/customer_events.sql` and `weekly-report/`: change all three together.
 
 ## Skills
 

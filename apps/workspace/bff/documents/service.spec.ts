@@ -3318,7 +3318,9 @@ describe('an office document is viewed through its PDF rendition', () => {
     expect(download).toMatchObject({ filename: 'Baubeschreibung.pdf', contentType: 'application/pdf', fileSize: null })
     expect(signedInputs()[0]).toMatchObject({ Key: RENDITION_KEY, ResponseContentType: 'application/pdf' })
     expect(String(signedInputs()[0].ResponseContentDisposition)).toContain('attachment')
-    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-office' }), 'download')
+    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-office' }), 'download', {
+      asPdf: true,
+    })
   })
 
   it('answers format=pdf for a stored PDF with the file itself, and refuses a file with no PDF form', async () => {
@@ -3486,7 +3488,9 @@ describe('the download log records what leaves', () => {
     await getDocumentDownload(session, 'doc-pdf')
 
     expect(recordDocumentAccess).toHaveBeenCalledTimes(1)
-    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-pdf' }), 'download')
+    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-pdf' }), 'download', {
+      asPdf: false,
+    })
   })
 
   it('records a preview', async () => {

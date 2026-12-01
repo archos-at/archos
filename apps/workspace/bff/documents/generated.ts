@@ -11,6 +11,7 @@ import { aiProvenanceMarking, markingIsInBytes, type AiProvenance, type AiProven
 import { AGENT_FILE_TYPES } from './agent-file-types'
 import { fileSlug } from '@/lib/text/latinize'
 import { FEATURE_FLAGS, isAgentAuthoredDocumentsEnabled } from '@/lib/authz/feature-flags'
+import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
 import { recordAuditEventOrThrow } from '@/lib/audit/service'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -287,6 +288,13 @@ export async function fileGeneratedDocument(
     await unfile(documentId, projectId, session.organizationId, storageBucket, storageKey)
     throw error
   }
+
+  announceDocumentUploaded(session.organizationId, session.userId, {
+    source: 'agent',
+    filename,
+    documentId,
+    shelf: 'project',
+  })
 
   return { documentId, filename, folderId: folder?.id ?? null, alreadyFiled: false }
 }

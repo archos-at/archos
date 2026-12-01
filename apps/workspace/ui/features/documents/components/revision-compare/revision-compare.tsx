@@ -26,6 +26,7 @@ import { ChangeList } from './change-list'
 import { StageBar, SwatchLabel } from './compare-atoms'
 import { Stage, StageNotice, type Side } from './compare-stage'
 import { MarkButton, ModeSwitch, PageNav, ZoomControl, type MarkState } from './compare-toolbar'
+import { captureRevisionCompared } from './lib/compare-analytics'
 import { compareKeyAction, keyBelongsToTarget } from './lib/keys'
 import { openPageSource } from './lib/page-source'
 import {
@@ -157,6 +158,13 @@ export function RevisionCompare({
     observer.observe(node)
     return () => observer.disconnect()
   }, [blocked])
+
+  const compared = useRef(false)
+  useEffect(() => {
+    if (blocked || compared.current) return
+    compared.current = true
+    captureRevisionCompared(mode, newer.filename)
+  }, [blocked, mode, newer.filename])
 
   const sideBySide = mode === 'side' && !stacked
   const paneWidth = sideBySide ? (area.width - PANE_GAP) / 2 : area.width

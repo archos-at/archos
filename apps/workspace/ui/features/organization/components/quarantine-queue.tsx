@@ -346,16 +346,17 @@ const QuarantineRow: FC<{
               href={href}
               title={t('quarantine.openTitle', { name: item.filename })}
               data-testid={`quarantine-open-${item.id}`}
+              data-attr="office-quarantine-open"
             >
               <Eye className="size-4" aria-hidden />
               {t('quarantine.open')}
             </Link>
           </Button>
         )}
-        <Button variant="secondary" size="sm" onClick={onRelease} data-testid={`quarantine-release-${item.id}`}>
+        <Button variant="secondary" size="sm" onClick={onRelease} data-testid={`quarantine-release-${item.id}`} data-attr="office-quarantine-release">
           {t('quarantine.release')}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onDelete} data-testid={`quarantine-delete-${item.id}`}>
+        <Button variant="ghost" size="sm" onClick={onDelete} data-testid={`quarantine-delete-${item.id}`} data-attr="office-quarantine-delete">
           <Trash2 className="size-4" aria-hidden />
           {t('quarantine.delete')}
         </Button>

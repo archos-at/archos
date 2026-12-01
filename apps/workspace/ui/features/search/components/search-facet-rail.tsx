@@ -94,6 +94,7 @@ function FacetGroup({
             type="button"
             variant="link"
             size="sm"
+            data-attr="search-facet-expand"
             onClick={() => {
               setExpanded((open) => !open)
               setFind('')

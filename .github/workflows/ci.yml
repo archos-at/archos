@@ -99,7 +99,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           . ci/git_auth.sh
-          if [ "$GITHUB_EVENT_NAME" != push ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             python3 ci/image_inputs.py plan --base "$BASE"
           else
             python3 ci/image_inputs.py plan --registry "$GITHUB_REPOSITORY_OWNER"
@@ -792,11 +792,15 @@ jobs:
       - name: Every suite ran, none skipped
         run: bash ci/hatchet_engine.sh require-ran "$RUNNER_TEMP/agent-engine.xml"
   hatchet:
-    name: Hatchet engine tests
+    name: Hatchet engine tests (${{ matrix.suites }})
     needs: changes
     if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.hatchet == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: ["folder-cards research", "ingest bff"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -809,28 +813,28 @@ jobs:
         id: engine
         run: bash ci/hatchet_engine.sh start
       - name: Ingest workflow on the engine (Python)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'ingest') }}
         timeout-minutes: 8
         run: >-
           .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=150
           packages/agent/tests/knowledge/test_ingest_workflow_engine.py
           --junitxml="$RUNNER_TEMP/hatchet-ingest.xml"
       - name: Folder card tasks on the engine (Python)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'folder-cards') }}
         timeout-minutes: 8
         run: >-
           .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=300
           packages/agent/tests/knowledge/folder_cards/test_folder_card_workflow_engine.py
           --junitxml="$RUNNER_TEMP/hatchet-folder-cards.xml"
       - name: Research run on the engine (Python, worker subprocesses)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'research') }}
         timeout-minutes: 8
         run: >-
           .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=150
           apps/agent-host/tests/test_research_workflow_engine.py
           --junitxml="$RUNNER_TEMP/hatchet-research.xml"
       - name: BFF jobs on the engine (TypeScript, real Postgres)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'bff') }}
         working-directory: apps/workspace
         run: |
           for spec in bff/*/orchestrator.integration.spec.ts; do
@@ -878,7 +882,7 @@ jobs:
   image:
     name: Image build (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.depth == 'full' && github.event_name != 'push' && needs.changes.outputs.build != '[]'
+    if: needs.changes.outputs.depth == 'full' && github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -906,9 +910,9 @@ jobs:
   image-push:
     name: Image build + push (${{ matrix.name }})
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.build != '[]'
+    if: (github.event_name == 'push' || github.event_name == 'merge_group') && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -941,6 +945,10 @@ jobs:
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One commit's sha- tag is written once: runs of the same commit on two branches publish in turn.
+    concurrency:
+      group: publish-${{ github.sha }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -961,15 +969,29 @@ jobs:
           LATEST: ${{ github.ref == 'refs/heads/develop' }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os, subprocess, sys
           registry, sha = os.environ["REGISTRY"], os.environ["GITHUB_SHA"]
+          def digest(ref):
+              out = subprocess.run(["docker", "buildx", "imagetools", "inspect", ref, "--format", "{{json .Manifest.Digest}}"],
+                                   capture_output=True, text=True)
+              if out.returncode == 0:
+                  return json.loads(out.stdout)
+              if "not found" in out.stderr.lower():
+                  return None
+              sys.exit(f"::error::could not read {ref}: {out.stderr.strip()}")
           for image in json.loads(os.environ["IMAGES"]):
               repo = f"{registry}/{image['repository']}"
-              tags = ["-t", f"{repo}:sha-{sha}"]
+              source = digest(f"{repo}:inputs-{image['hash']}") or sys.exit(f"::error::{repo}:inputs-{image['hash']} is not in the registry")
+              tagged = digest(f"{repo}:sha-{sha}")
+              tags = [] if tagged else ["-t", f"{repo}:sha-{sha}"]
+              if tagged and tagged != source:
+                  print(f"::warning::{repo}:sha-{sha} already names {tagged}; a sha- tag never moves: prod pins it, and it must name the bytes this commit first published")
               if os.environ["LATEST"] == "true":
                   tags += ["-t", f"{repo}:latest"]
-              print(f"{repo}:inputs-{image['hash']} -> sha-{sha}", flush=True)
-              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, f"{repo}:inputs-{image['hash']}"], check=True)
+              if not tags:
+                  continue
+              print(f"{repo}@{source} (inputs-{image['hash']}) -> {' '.join(tags[1::2])}", flush=True)
+              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, f"{repo}@{source}"], check=True)
           PY
 
   ci-ok:

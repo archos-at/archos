@@ -371,8 +371,8 @@ function objectUnits(owner: string, literal: ts.ObjectLiteralExpression, around?
   const thisAround = around === undefined ? {} : { thisPrefix: around }
   return literal.properties.flatMap((property): Unit[] => {
     if (ts.isSpreadAssignment(property)) {
-      const line = property.getSourceFile().getLineAndCharacterOfPosition(property.getStart()).line + 1
-      return [{ name: `${owner}.(spread, line ${line})`, node: property, ...thisAround }]
+      const { line, character } = property.getSourceFile().getLineAndCharacterOfPosition(property.getStart())
+      return [{ name: `${owner}.(spread, line ${line + 1}, column ${character + 1})`, node: property, ...thisAround }]
     }
     if (ts.isShorthandPropertyAssignment(property)) return []
     const key = `${owner}.${accessorPrefix(property)}${propertyKey(property.name)}`

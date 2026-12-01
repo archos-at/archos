@@ -233,6 +233,7 @@ export function documentActionEntries({
       disabled: isDownloading,
       onSelect: onDownload,
       testId: 'document-action-download',
+      attr: 'document-download',
     })
   }
   if (offers('downloadPdf') && onDownloadPdf) {
@@ -244,6 +245,7 @@ export function documentActionEntries({
       disabled: isDownloading,
       onSelect: onDownloadPdf,
       testId: 'document-action-download-pdf',
+      attr: 'document-download-pdf',
     })
   }
   if (offers('rename')) {

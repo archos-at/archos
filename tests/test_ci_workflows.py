@@ -155,14 +155,15 @@ def test_a_pull_request_or_queue_diffs_its_whole_base_and_a_push_its_last_green_
     )
 
 
-def test_a_merge_queue_run_is_full_and_builds_what_a_pull_request_would():
+def test_a_merge_queue_run_is_full_and_pushes_the_images_its_push_adopts():
     outputs = plan(event="merge_group", depth="full")
 
     assert "checks_requested" in CI["on"]["merge_group"]["types"]
-    assert all(runs(job, event="merge_group", outputs=outputs) for job in FULL_ONLY)
+    assert all(runs(job, event="merge_group", outputs=outputs) for job in FULL_ONLY if job != "image")
     assert not runs("backend-affected", event="merge_group", outputs=outputs)
     assert not runs("infra-preview", event="merge_group", outputs=outputs)
-    assert not runs("image-push", event="merge_group", outputs=outputs)
+    assert runs("image-push", event="merge_group", outputs=outputs)
+    assert not runs("image", event="merge_group", outputs=outputs)
     assert not runs("publish", event="merge_group", outputs=outputs)
 
 
@@ -716,7 +717,15 @@ def test_source_maps_are_uploaded_after_ci_by_a_workflow_nothing_waits_on():
         },
     }
     assert evaluate(job["if"], github=green_push)
-    for change in ({"event": "pull_request"}, {"conclusion": "failure"}, {"head_repository": {"full_name": "fork/x"}}):
+    for change in ({"event": "merge_group"}, {"conclusion": "failure"}):
+        run = green_push["event"]["workflow_run"] | change
+        assert evaluate(job["if"], github=green_push | {"event": {"workflow_run": run}})
+    assert "gh-readonly-queue/**" in workflow["on"]["workflow_run"]["branches"]
+    for change in (
+        {"event": "pull_request"},
+        {"conclusion": "cancelled"},
+        {"head_repository": {"full_name": "fork/x"}},
+    ):
         run = green_push["event"]["workflow_run"] | change
         assert not evaluate(job["if"], github=green_push | {"event": {"workflow_run": run}})
     assert "POSTHOG_CLI_API_KEY" not in json.dumps(JOBS)  # no job of CI holds the key any more
@@ -994,3 +1003,11 @@ def test_the_trivy_scan_runs_the_binary_on_a_runner_without_docker(tmp_path):
     log = calls.read_text(encoding="utf-8").splitlines()
     assert log and all(line.startswith("trivy ") for line in log)
     assert f"--ignorefile {tmp_path}/.trivyignore.yaml" in log[-1]
+
+
+def test_one_commit_publishes_its_sha_tag_once_across_branches():
+    group = JOBS["publish"]["concurrency"]
+    assert group == {"group": "publish-${{ github.sha }}", "cancel-in-progress": False}
+    step = next(s for s in JOBS["publish"]["steps"] if s.get("name", "").startswith("Tag sha-"))
+    assert "tags = [] if tagged else" in step["run"]  # an existing sha- tag is never rewritten
+    assert 'f"{repo}@{source}"' in step["run"]  # tagged from the digest, not the movable inputs- name

@@ -630,7 +630,7 @@
         "memory": "512Mi"
       }
     },
-    "80a7e448306ed941": {
+    "f4a25c0c1b4be14d": {
       "limits": {
         "cpu": "1",
         "memory": "1Gi"

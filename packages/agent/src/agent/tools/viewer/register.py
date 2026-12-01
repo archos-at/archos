@@ -9,6 +9,13 @@ from pydantic import ValidationError
 
 from agent.common.client_tools import claim_once
 from agent.common.client_tools import client_tool_declared
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.common.turn_status import emit
 from agent.common.wire_v2 import MAX_VIEWER_PASSAGE_CHARS
 from agent.common.wire_v2 import ViewerActionBody
@@ -181,6 +188,28 @@ async def run_show_in_viewer(
 
 def _observe(action: str, *, outcome: str, page: bool = False) -> None:
     emit_step_span(TOOL, {"action": action if action in ACTIONS else "unknown", "page": page}, {"outcome": outcome})
+
+
+declare(
+    ToolDeclaration(
+        name="show_in_viewer",
+        nat_type="show_in_viewer",
+        chat=True,
+        evidence=NotASource(
+            "proposes to open a place in the asker's viewer (ADR-0144); its confirmation is not evidence"
+        ),
+        corpus=None,
+        status=None,
+        step=None,
+        writes_project_state=False,
+        needs=frozenset({Needs.PERSON}),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "packages/agent/tests/tools/viewer/test_register.py::TestADocumentThePersonMayNotSee",
+        ),
+    )
+)
 
 
 class ShowInViewerConfig(FunctionBaseConfig, name="show_in_viewer"): ...

@@ -137,7 +137,7 @@ RUN bun install --frozen-lockfile --production --ignore-scripts \
 
 # =============================================================================
 # Turbopack's build cache to start from: empty here, and CI replaces the stage
-# with the cache of the last push (`--build-context next-cache-seed=<dir>`,
+# with the cache of the last push (`--build-context next-cache-seed=docker-image://…`,
 # `build-image`'s `next-cache` input).
 # =============================================================================
 FROM scratch AS next-cache-seed
@@ -200,7 +200,8 @@ RUN --mount=type=cache,id=workspace-next-cache,target=/app/.next/cache,sharing=l
     && find .next/static .next/server -name '*.js' -type f -exec sed -i '/^\/\/# sourceMappingURL=/d' {} + \
     && if find .next/static .next/server -name '*.map' | grep -q .; then echo "error: a source map would ship" >&2; exit 1; fi \
     && if [ ! -d /sourcemaps/static ] || grep -rL 'chunkId=' --include='*.js' /sourcemaps | grep -q .; then \
-      echo "error: a source-mapped chunk carries no PostHog chunk id; its stack frames could not be matched" >&2; exit 1; fi
+      echo "error: a source-mapped chunk carries no PostHog chunk id; its stack frames could not be matched" >&2; exit 1; fi \
+    && tar -C /sourcemaps -cf /sourcemaps.tar . && rm -rf /sourcemaps
 
 # The deploy-time WorkOS Jobs (deploy/pulumi/src/app/workos-authz-jobs.ts) run
 # TypeScript scripts, and the runner keeps neither bun nor tsx. Bundle each to
@@ -218,17 +219,19 @@ RUN for script in provision-workos-authz; do \
 RUN bun scripts/build-jobs-bundle.ts
 
 # =============================================================================
-# Source maps: the maps and chunks the builder kept aside, for CI to export
-# (`--target sourcemaps --output type=local`) and upload after the run. Never
+# Source maps: the maps and chunks the builder kept aside, as one tar, for CI
+# to export (`--target sourcemaps --output type=local`) and upload after the
+# run. One file, because exporting the ~7,000 loose files hung the local
+# exporter for 38 minutes (CI run 46665737292). Never
 # part of the runtime image; it sits before the runner so the runner stays the
 # default target.
 # =============================================================================
 FROM scratch AS sourcemaps
-COPY --from=builder /sourcemaps /
+COPY --from=builder /sourcemaps.tar /
 
 # =============================================================================
 # Turbopack's build cache after this build, for CI to export
-# (`--target next-cache --output type=local`) and keep for the next one. The
+# (`--target next-cache`, pushed as an image) and keep for the next one. The
 # copy depends on the build's BUILD_ID, so it never comes from a layer cache.
 # =============================================================================
 FROM base AS next-cache-copy

@@ -278,6 +278,7 @@ export function ProjectMemoryPanel({
             variant="secondary"
             size="sm"
             onClick={() => setAdding(true)}
+            data-attr="memory-project-add"
             className={adding ? 'pointer-events-none invisible' : undefined}
             tabIndex={adding ? -1 : undefined}
             aria-hidden={adding || undefined}
@@ -368,6 +369,7 @@ export function ProjectMemoryPanel({
               <Button
                 size="sm"
                 onClick={submitAdd}
+                data-attr="memory-project-add-save"
                 disabled={addBusy || addContent.trim().length === 0}
               >
                 {t('memory.add')}

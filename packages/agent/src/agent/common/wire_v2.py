@@ -77,7 +77,7 @@ class _StepBase(_Model):
 class StatusStep(_StepBase):
     kind: Literal["status"] = "status"
     slot: str = Field(min_length=1, description="e.g. 'synthesis', 'budget', 'decision:rerank'.")
-    key: str | None = Field(default=None, description="i18n id (ALL_STATUS_KEYS); absent on technical records.")
+    key: str | None = Field(default=None, description="i18n id (all_status_keys()); absent on technical records.")
     values: dict[str, str] = Field(default_factory=dict, description="Interpolation values ONLY.")
     channel: Channel = "live"
     detail: dict[str, Scalar | list[str]] = Field(

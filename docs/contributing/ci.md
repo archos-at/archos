@@ -116,10 +116,10 @@ light run always runs in full.
 | Website, Infra, Standalone packages | their tier | `task website:verify`; `task infra:types` + `infra:test`; `task pkg:test:*`, and in the same `packages` job `task browser:test` and `task runner:test` (the browser renderer's and the code runner's own suites) |
 | Infra preview (`infra-preview`) | infra tier, pull requests from this repository only (not Dependabot) | `deploy/pulumi/scripts/preview-pull-request.sh`: `pulumi preview` with the policy pack against the staging stack, pinned to the images and PostHog release staging runs, then `deploy/pulumi/scripts/validate-crs.mjs` and `deploy/pulumi/scripts/summarize-plan.mjs`. The job summary lists what the change would create, update, replace and delete. It fails when the preview fails, when a custom resource is invalid, or when it would replace or delete a Namespace, PersistentVolumeClaim, CNPG Cluster, or a StatefulSet with volume claim templates (or whose old state the plan does not show), unless the pull request is labelled `infra:destroys-state` |
 | Code runner end to end (`runner-e2e`) | `runner_e2e` tier: the code runner, the agent's `tools/execute/` and `tools/documents/`, the office skills, their test | the root venv and the runner's Node toolchain in one job; `task runner:e2e` starts the real runner and drives the agent's `execute` and `file_draft` tools against it (about 20 s after install). The task builds first, so a missing toolchain fails rather than skips |
-| Hatchet engine tests (`hatchet`) | pushes and `ci:full` PRs, `hatchet` tier: the ingest, folder card and research Hatchet code, the BFF's jobs and scheduler, the SDK pins | starts `hatchet-lite` at production's tag and its Postgres, makes an API token in the container (`ci/hatchet_engine.sh`), and runs every suite that otherwise skips without an engine: `test_ingest_workflow_engine.py`, `test_folder_card_workflow_engine.py`, `test_research_workflow_engine.py` and each `bff/*/orchestrator.integration.spec.ts` over the RLS script's database. Fails when one of them ran no test or skipped one |
+| Hatchet engine tests (`hatchet`) | pushes and `ci:full` PRs, `hatchet` tier: the ingest, folder card and research Hatchet code, the BFF's jobs and scheduler, the SDK pins | starts `hatchet-lite` at production's tag and its Postgres, makes an API token in the container (`ci/hatchet_engine.sh`), and runs every suite that otherwise skips without an engine, two matrix jobs of two suites each, one engine per job, balanced so each (~4.7 min with ~90 s of setup) stays under the frontend image build that bounds the run; four jobs paid that setup four times for no earlier finish: `test_ingest_workflow_engine.py`, `test_folder_card_workflow_engine.py`, `test_research_workflow_engine.py` and each `bff/*/orchestrator.integration.spec.ts` over the RLS script's database. Fails when one of them ran no test or skipped one |
 | Image vulns (`trivy`) | a pin added or moved | trivy on those pins |
-| Image build (`image`) | `ci:full` PRs that change an image's inputs (a push builds in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
-| Image build + push (`image-push`) | pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache |
+| Image build (`image`) | `ci:full` PRs that change an image's inputs (the merge queue and a push build in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
+| Image build + push (`image-push`) | merge queue runs and pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache. The queue run builds it, so the push that lands the PR finds the tag and only `publish` tags it |
 | Tag images (`publish`) | pushes, after every check passed | `sha-<commit>` on every image `ci/image_inputs.py` lists (backend, frontend, web, cms, code-runner, browser-renderer), and `latest` on `develop` |
 | `CI OK` (`ci-ok`) | always | fails unless every needed job passed or was skipped; on a green `ci:full` PR, records the tested tree for reuse |
 
@@ -252,7 +252,7 @@ deploy exactly as before.
 
 | Piece | Where | What it does |
 |---|---|---|
-| Source maps and release | The frontend Docker build (inject, offline) and `.github/workflows/sourcemaps.yml` (upload, after CI) | The build emits maps and injects a chunk id into each shipped chunk; `image-push` exports the maps as an artifact; the Source maps workflow uploads them for release `workspace-ui` at the commit that built the image, the `GIT_SHA` the container reports |
+| Source maps and release | The frontend Docker build (inject, offline) and `.github/workflows/sourcemaps.yml` (upload, after CI) | The build emits maps and injects a chunk id into each shipped chunk; `image-push` exports the maps as an artifact on a queue run or a push; the Source maps workflow uploads them, whether that run went green or red (an image it pushed can still be adopted), for release `workspace-ui` at the commit that built the image, the `GIT_SHA` the container reports |
 | Backend release | `deploy.yml` (staging), before the plan (`PostHog/resolve-release`) | Finds or creates release `grid-agent` at the backend image's commit and hands its id to the Python tiers as `POSTHOG_RELEASE_ID` (below) |
 | Deploy marker | `deploy.yml`, after each `Pulumi up` (`deploy/pulumi/scripts/posthog-annotate.sh`) | A project annotation `deploy dev <sha>` or `deploy prod <sha>` at the time the apply finished. `continue-on-error`: a PostHog outage never turns a deploy red |
 
@@ -271,7 +271,9 @@ Why it is built this way:
   inside `next build`, it took ~232 s of every frontend build (4360 chunks,
   run 41688820888), on the path every deploy waited for. Now the build keeps
   maps and injected chunks in a `sourcemaps` stage, `image-push` exports it
-  (`build-image`'s `export-sourcemaps`, seconds from the warm builder), and the
+  as one tar (`build-image`'s `export-sourcemaps`, seconds from the warm
+  builder; as ~7,000 loose files the local exporter hung for 38 min in run
+  46665737292), and the
   Source maps workflow uploads it when CI completes, beside the deploy. It is a
   workflow of its own and not a job in `ci.yml` because the deploy follows the
   CI run as a whole.
@@ -364,11 +366,16 @@ A pull request run tests the PR against the develop it branched from, not
 against the PR merged just before it. The merge queue closes that gap. `ci.yml`
 answers its `merge_group` event with a full run (`ci/ci_depth.py`) on the
 queue's merge of develop and the PRs ahead. That run records its tree as green,
-and the push that lands it reuses the result (`ci/reuse_green_run.py`). To use
-it, an owner ticks **Require merge queue** in the `protect-develop` ruleset
-(Settings → Rules → Rulesets), with `CI OK` as the required check. The
-release-notes push uses `RELEASE_PAT`, an admin's token, and admins bypass the
-queue.
+and the push that lands it reuses the result (`ci/reuse_green_run.py`) and the
+images the queue run pushed (`image-push`), so a landed PR costs the push only
+`Plan` and `publish`. An image the queue built reports the queue commit as its
+`GIT_SHA`, as an adopted image reports the older commit that built it. The
+queue is on: **Require merge queue** in the `protect-develop` ruleset
+(Settings → Rules → Rulesets) merges by squash, groups 1 to 5 PRs and fails a
+check that reports nothing within 20 minutes; `CI OK` is the required check
+(`require-ci-ok`). Merge with **Merge when ready**; an admin's direct merge
+skips the queue. The release-notes push uses `RELEASE_PAT`, an admin's token,
+and admins bypass the queue.
 
 ## Runner slots are the budget
 
@@ -600,7 +607,7 @@ Checked against GitHub's feature set on 2026-10-09.
 | Actions pinned by commit SHA | Used | A tag can be moved after review (tj-actions/changed-files, March 2025). Dependabot bumps the SHA and its version comment, workflows and composite actions both. A test and Semgrep's `github-actions-mutable-action-tag` rule refuse a tag |
 | Job-scoped `GITHUB_TOKEN` permissions | Used | Read-only by default; only `image-push` and `publish` can write packages |
 | Caching | Used where measured | pre-commit envs, the venv, the workspace's `node_modules`, npm, Astro assets, trivy layers. `node_modules` was left out while `bun install` took 8 s on hosted runners; on the cluster's it takes 204 s |
-| Merge queue | **Ready, off until an owner enables it** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset |
+| Merge queue | **On since 2026-12-01** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset (squash, group of 1 to 5, 20 min check timeout) |
 | Artifact attestations | **Not used: plan** | Signed provenance for the images. Private repositories need GitHub Enterprise Cloud |
 | OIDC to Pulumi Cloud | **Not used: your setting** | Would replace the stored `PULUMI_ACCESS_TOKEN` with a short-lived token per job. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) has the steps |
 | Environment branch policies | **Your setting** | `staging` deploys only from `develop`, `production` only from `prod`, and the token is an environment secret, not a repository one. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) |
@@ -638,8 +645,11 @@ that does not serve one of the jobs in the first table needs a reason.
   `needs` as well as `CI OK`'s; the same test checks that.
 - A push diffs against the last green commit (`steps.green.outputs.sha`), never
   `github.event.before`: the previous push hides a red tier.
-- Only `image-push` and `publish` write to GHCR, and only on a push. No pull
-  request job gets `packages: write`.
+- Only `image-push` and `publish` write to GHCR: `image-push` on a merge queue
+  run or a push, `publish` on a push. No pull request job gets `packages: write`.
+  The queue runs only approved code, the same code its push runs. A PR run that
+  edits its own `ci.yml` can still grant itself the scope; closing that is
+  slice 3 of [the north star](ci-north-star.md).
 - Image inputs come from the Dockerfiles' `COPY` lines
   ([`ci/image_inputs.py`](../../ci/image_inputs.py)). Do not hand-list paths.
 - A finding the change did not cause (a new CVE in an untouched pin) belongs in

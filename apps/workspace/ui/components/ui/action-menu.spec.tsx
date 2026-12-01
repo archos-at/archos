@@ -42,6 +42,23 @@ describe('ActionMenu', () => {
     )
   })
 
+  it('hands an item its click label, so a click on it is attributable', async () => {
+    const user = userEvent.setup()
+    render(
+      <ActionMenu
+        mode="dropdown"
+        entries={[
+          { type: 'item', id: 'open', label: 'Open', attr: 'document-open', testId: 'action-open' },
+          { type: 'item', id: 'link', label: 'Link', href: '/x', attr: 'document-link' },
+        ]}
+        trigger={<button type="button">More</button>}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'More' }))
+    expect(await screen.findByTestId('action-open')).toHaveAttribute('data-attr', 'document-open')
+    expect(screen.getByRole('menuitem', { name: 'Link' })).toHaveAttribute('data-attr', 'document-link')
+  })
+
   it('renders nothing when a dropdown has nothing to offer', () => {
     const { container } = render(
       <ActionMenu mode="dropdown" entries={[]} trigger={<button type="button">More</button>} />,

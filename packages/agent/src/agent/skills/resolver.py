@@ -91,7 +91,7 @@ def _build_org_skills(payload: Any) -> list[Skill]:
             "allowed_tools": row.get("allowed_tools"),
         }
         try:
-            skill = build_skill_from_payload(payload_flat, origin="org")
+            skill = build_skill_from_payload(payload_flat, origin="org", scope=row.get("scope"))
         except SkillValidationError as exc:
             logger.warning("Dropping invalid org skill row: %s", exc)
             continue

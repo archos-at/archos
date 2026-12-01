@@ -11,6 +11,14 @@ from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_declaration import Member
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.common.turn_status import record_lane_hit
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
@@ -68,6 +76,45 @@ def _descriptions() -> dict[str, str]:
 
 
 DESCRIPTIONS = _descriptions()
+
+
+declare(
+    ToolDeclaration(
+        name="workspace",
+        nat_type="workspace_tools",
+        chat=True,
+        evidence=NotASource(
+            "the agent's own MCP server: finds and runs workspace operations as the asker, a write comes "
+            "back as a proposal; its results are records of the office's own state, not passages a reader "
+            "cites. They ground sentences through their own channel (common/workspace_records, ADR-0125), "
+            "never the registry"
+        ),
+        corpus=None,
+        status=None,
+        step=None,
+        writes_project_state=False,
+        needs=frozenset({Needs.PERSON}),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "returns workspace records and proposals, not passages; the BFF catalog owns the restricted-folder gate",
+        ),
+        members=(
+            Member(name="search", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
+            Member(name="describe", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
+            Member(
+                name="call",
+                status="status.action.workspaceCall",
+                step="workspace",
+                writes_project_state=False,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="report_missing", status=None, step=None, writes_project_state=False, scripts=Scripts.NOT_CALLABLE
+            ),
+        ),
+    )
+)
 
 
 class WorkspaceConfig(FunctionGroupBaseConfig, name="workspace_tools"): ...

@@ -12,14 +12,13 @@ from pydantic import ValidationError
 
 from agent.common import nested_calls
 from agent.common.client_tools import KNOWN_CLIENT_TOOLS
+from agent.common.tool_declaration import after_the_run
+from agent.common.tool_declaration import not_script_callable
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
 
 logger = logging.getLogger(__name__)
 
-NOT_SCRIPT_CALLABLE = frozenset({"execute", "ask_user", "workspace__report_missing", *KNOWN_CLIENT_TOOLS})
-
-AFTER_THE_RUN = frozenset({"present_draft"})
 
 DEFERRED_ANSWER = "Done once this run has ended and its files are kept; the run's report says how it went."
 
@@ -40,7 +39,8 @@ class RunProposal:
 
 
 def callable_tools(tools: list[Any]) -> dict[str, Any]:
-    return {tool.name: tool for tool in tools if getattr(tool, "name", "") and tool.name not in NOT_SCRIPT_CALLABLE}
+    refused = not_script_callable() | KNOWN_CLIENT_TOOLS
+    return {tool.name: tool for tool in tools if getattr(tool, "name", "") and tool.name not in refused}
 
 
 def _text(output: Any) -> str:
@@ -90,7 +90,7 @@ class CodeTools:
         refusal = nested_calls.refusal_of(name, args)
         if refusal is not None:
             return _failed(refusal)
-        if name in AFTER_THE_RUN:
+        if name in after_the_run():
             self.deferred.append((name, dict(args)))
             return {"ok": True, "value": {"text": DEFERRED_ANSWER, "data": None}}
         return await self._invoke(name, tool, args)
@@ -154,7 +154,7 @@ class CodeTools:
 
     def cited(self) -> list[str]:
         if not self.sources:
-            return []
+            return ["sources this run registered: 0. Nothing it read can be cited."] if self.calls else []
         shown = self.sources[:MAX_LISTED]
         more = len(self.sources) - len(shown)
         return [

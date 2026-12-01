@@ -7,6 +7,7 @@ succeeds [`prompt-value-audit-2026-10.md`](prompt-value-audit-2026-10.md),
 which stays as the record of the cut from 13,780 tokens. Read this one before
 adding a line.
 
+
 ## Why a rewrite
 
 The owner's verdict on the prompt of 2026-11 was "the prompt is terrible". Four
@@ -104,7 +105,7 @@ there is a golden case that depends on the line.
 | The result first, then evidence, then open points | Our order, because the person copies the first value |
 | Each fact names its evidence, with the five kinds | The product's five kinds of evidence, each shown differently in the app |
 | What you could not check, in one sentence, and who can settle it | The four parties that settle an open point in a planning office. One sentence, because the open points grew the answers of the first golden run |
-| A question about one value gets at most three sentences before the sources | The first golden run's answers grew from 84–268 to 143–483 output tokens, and each token is answer time |
+| As short as the question allows; a question about one value gets at most three sentences before the sources | The first golden run's answers grew from 84–268 to 143–483 output tokens, and each token is answer time |
 | The order of precedence, five steps | Our ruling on conflicts. A model has no way to rank our rules |
 | `<office_instructions>` and skills shape form and supply no normative value | Where the office's text stands and how far it reaches |
 
@@ -116,12 +117,14 @@ there is a golden case that depends on the line.
 | The office's material first, then the corpus; the web only for what neither holds, never for law at a place outside coverage | Our ranking of sources. The tools do not rank themselves, and the first golden run searched the web twice for a place the record marks as not covered |
 | Independent lookups in the same round | Parallel tool calls are on (`middleware/turn.py`), but the first golden run made one lookup per round, and a round is seconds |
 | Stop when a retrieved passage or the platform's record answers; an amending act only when asked; a search that finds nothing is a result | Nothing bounds a search but the turn's token budget, which the model cannot see. In the first golden run `at-b20` spent about 50 s on the in-force date and promulgation of an amending act the record already settled |
+| A search hit is a retrieved passage: cite it as returned, open its file only for text the hit cut off | In the A/B runs of 2026-12-01 `at-b10` took 7 to 9 rounds: the model searched, then globbed, listed and grepped `/law/` and read the table it had already been handed |
 | Answer under the likelier assumption and name it; when to ask | Our threshold for interrupting the person |
 | Compute with `execute` from the data a tool returned | The sandbox exists and receives tool results by reference (`pw01`, `pw15`, `pw19`, `at-m5`) |
 | Answer about this building from its model or drawings; keep provenance; not published is not zero | Our measurement tools label each value, and an export that omits a property reads as empty (`pw06`, `pw07`, `pw18`) |
 | A change is a proposal until accepted; done only on a tool's confirmation | Every write in the product is a proposal. The wording of the reply is the prompt's |
 | A lasting fact goes into a `project_profile_patch` card | The card index says what the card is, not when to write one |
 | A commissioned document is a complete draft; the reply says what it holds | Drafts are files in the product, not chat text (`pw21`, `at-m6`) |
+| A draft's result also stands in the reply | In the A/B runs of 2026-12-01 `pw21` and `pw26` put every count in the draft and none in the reply, so the person opens a file to check one number |
 | A task carries the goal and the established facts | A task runs later without this conversation (`pw22`, `pw23`) |
 
 ### `<evidence>`
@@ -144,6 +147,7 @@ there is a golden case that depends on the line.
 
 | Line | Why the model cannot know it |
 |---|---|
+| For which edition binds, cite the act that makes it binding beside the guideline | `at-b08`, `at-b13`, `at-b14`, `at-b20` failed their citation check in most runs since the stop rule: the answer named the edition from the record and cited the guideline, never the Land ordinance that declares it binding |
 | The order of sources; cite the held copy, not a web copy | The corpus holds the texts, and every AT case fails on a web copy of a held text |
 | Only the platform's records say what binds; where they are; `project-base-get` with `asOf` | Which edition binds is a record of ours, not the newest edition (`at-a2`, `at-a8`, `at-b08`) |
 | Without a record, no rule is binding and no building class; outside coverage, answer without searching | Our gate for places the workspace does not cover (`at-a3`, `at-a4`) |
@@ -174,6 +178,7 @@ and status words with `common/answer_dialect.py` and `status-marks.ts`.
 
 | Line | Why the model cannot know it |
 |---|---|
+| Each element its own row, by its name, never as identifiers | A blind judge of six project-work answer pairs (2026-12-01) marked down answers that packed several walls into one cell or ended on six raw GlobalIds (`pw07`, `pw13`) |
 | Markdown with KaTeX and Mermaid | What our renderer supports |
 | Show a location, a comparison, a quantity or a sequence; five lines on which visual | What the app can show: the viewer, marks on a drawing, schematic and model cards, blocks, diagrams |
 | A short answer stays a sentence; structure is not length | The counterweight to the line above |
@@ -276,3 +281,9 @@ This change was not measured: the build container has no model access.
 | Translated column headers or status words fall outside the renderer's lists | a `:::check` and a `:::actions` answer in German, read on dev |
 | The push toward visuals adds cards, viewer calls or blocks to answers that need none | rounds, input tokens and cards per case on `at-b10`, `pw01`, `pw04` |
 | The longer prompt costs more per call | `medianCostUsd` and `medianSeconds` of both runs |
+
+## A/B measurement, 2026-12-01
+
+The old and the new prompt are measured on dev with the AT golden set and the
+project-work cases of `configs/knowledge-packs/at-project-work-golden-cases.json`.
+The results land here when the runs are done.

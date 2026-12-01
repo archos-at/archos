@@ -226,7 +226,7 @@ function ScheduleDetailBody({
 
         {canManage && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => void runNow()} disabled={running || !job.enabled} aria-busy={running}>
+            <Button size="sm" onClick={() => void runNow()} disabled={running || !job.enabled} aria-busy={running} data-attr="job-run-now">
               {running ? <Spinner size="sm" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
               {tj('actions.runNow')}
             </Button>
