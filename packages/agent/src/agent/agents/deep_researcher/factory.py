@@ -212,7 +212,7 @@ def _is_transient_model_error(exc: Exception) -> bool:
     return False
 
 
-def _model_retry_middleware() -> ModelRetryMiddleware:
+def model_retry_middleware() -> ModelRetryMiddleware:
     return ModelRetryMiddleware(
         max_retries=2, backoff_factor=2.0, initial_delay=1.0, retry_on=_is_transient_model_error
     )
@@ -260,7 +260,7 @@ def build_common_middleware(
             max_chars=tool_result_max_chars,
             total_char_budget=tool_result_total_char_budget,
         ),
-        _model_retry_middleware(),
+        model_retry_middleware(),
     ]
 
 
@@ -274,7 +274,7 @@ def build_source_router_middleware(*, extra_valid_tool_names: Sequence[str] = ()
             initial_delay=1.0,
             retry_on=is_retryable_tool_error,
         ),
-        _model_retry_middleware(),
+        model_retry_middleware(),
     ]
 
 
