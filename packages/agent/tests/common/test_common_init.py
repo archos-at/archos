@@ -295,7 +295,7 @@ class TestGetCheckpointer:
                 escalate_to_deep=True,
                 escalation_ask_reason="insufficient",
                 available_documents=[AvailableDocument(file_name="doc.txt", summary="s", tags=["oib"])],
-                answer_confidence="high",
+                confidence_pending=True,
             )
 
             checkpoint = empty_checkpoint()
@@ -305,7 +305,7 @@ class TestGetCheckpointer:
                 "escalate_to_deep": state.escalate_to_deep,
                 "escalation_ask_reason": state.escalation_ask_reason,
                 "available_documents": state.available_documents,
-                "answer_confidence": state.answer_confidence,
+                "confidence_pending": state.confidence_pending,
             }
             config = {"configurable": {"thread_id": "t1", "checkpoint_ns": ""}}
             saved_config = await checkpointer.aput(config, checkpoint, {}, {})
@@ -317,7 +317,7 @@ class TestGetCheckpointer:
             assert restored["escalation_ask_reason"] == "insufficient"
             assert restored["available_documents"] == state.available_documents
             assert isinstance(restored["available_documents"][0], AvailableDocument)
-            assert restored["answer_confidence"] == "high"
+            assert restored["confidence_pending"] is True
             assert [m.content for m in restored["messages"]] == ["hi", "hello"]
         finally:
             await conn.close()

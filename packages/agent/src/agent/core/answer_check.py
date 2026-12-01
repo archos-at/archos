@@ -15,13 +15,9 @@ from agent.common import content_to_text
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import JudgeFn
 from agent.common.claim_judge import Passage
-from agent.common.claim_judge import Unavailable
-from agent.common.claim_judge import finding_kind
 from agent.common.message_utils import turn_question
 from agent.common.workspace_records import records_from_messages
-from agent.observability.langfuse_scores import answer_check_scores
-from agent.observability.langfuse_scores import answer_check_unavailable_scores
-from agent.observability.langfuse_scores import emit_scores
+from agent.core.markers import Gate
 
 _REFERENCES_SECTION_RE = re.compile(
     r"\n\s*(?:\*\*(?:References|Sources|Quellen):?\*\*|#{2,3}\s+(?:References|Sources|Quellen))\s*(?:\n|$)",
@@ -124,32 +120,22 @@ def evidence_for(answered: Answered, context: Sequence[str] = (), reason: str | 
     )
 
 
-async def check_answer(
-    answered: Answered, check: TurnCheck | None, self_report: str | None, reason: str | None
-) -> tuple[dict[str, Any] | None, tuple[str, ...]]:
-    from agent.observability.langfuse_trace_attributes import record_trace_metadata
+@dataclass(frozen=True)
+class PendingCheck:
+    evidence: Evidence
+    judge: JudgeFn | None
+    gates: tuple[Gate, ...] = ()
 
-    if self_report is None:
-        return None, ()
+
+def _drew_on_anything(evidence: Evidence) -> bool:
+    return bool(evidence.passages or evidence.records or evidence.measurements or evidence.readings)
+
+
+def pending_check(
+    answered: Answered, check: TurnCheck | None, reason: str | None, *, looked_up: bool
+) -> PendingCheck | None:
     check = check or TurnCheck()
-    no_judge = Unavailable("no_judge")
     evidence = evidence_for(answered, check.context, reason)
-    result = await check.judge(evidence) if check.judge is not None else no_judge
-    if isinstance(result, Unavailable):
-        unavailable = result.to_wire()
-        scores = [*answer_check_scores(None), *answer_check_unavailable_scores(unavailable)]
-        record_trace_metadata(answer_check_unavailable=result.cause, answer_check_truncated=result.truncated or None)
-        wire: dict[str, Any] = {"status": "unavailable", "unavailable_reason": unavailable}
-        open_points: tuple[str, ...] = ()
-    else:
-        kinds = [(finding_kind(f), f.statement) for f in result.findings]
-        scores = answer_check_scores(result.level, result.open_points, kinds)
-        wire = {
-            "status": "judged",
-            "level": result.level,
-            "findings": [f.to_wire() for f in result.findings],
-            "sources_checked": result.sources_checked,
-        }
-        open_points = result.open_points
-    emit_scores(scores, writer="piloti")
-    return wire, open_points
+    if not (looked_up or _drew_on_anything(evidence)):
+        return None
+    return PendingCheck(evidence, check.judge)

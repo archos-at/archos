@@ -12,17 +12,23 @@ import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
 import { sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
 import { emptyRunLedger, sanitizeRunTitle } from '@/lib/runs/run-ledger'
 import {
+  sanitizeConfidenceStage,
   sanitizeFollowUpsStage,
   sanitizeMemoryReflectionStage,
   type MessageStages,
 } from '@/lib/conversations/message-stages'
+import { landedConfidence, unavailableConfidence } from './confidence-stage'
 
 const STAGES: { [K in StageId]: { key: keyof MessageStages; sanitize: (payload: unknown) => MessageStages[keyof MessageStages] | null } } = {
   follow_ups: { key: 'followUps', sanitize: sanitizeFollowUpsStage },
   memory_reflection: { key: 'memoryReflection', sanitize: sanitizeMemoryReflectionStage },
+  confidence: { key: 'confidence', sanitize: sanitizeConfidenceStage },
 }
 
-export const STAGE_COUNT = Object.keys(STAGES).length
+const STAGE_COUNT = Object.keys(STAGES).length
+
+export const stagesExpected = (view: TurnView): number =>
+  view.result?.confidence_pending ? STAGE_COUNT : STAGE_COUNT - 1
 
 const GROWS_THE_THREAD: ReadonlySet<StageId> = new Set(['follow_ups'])
 
@@ -66,6 +72,7 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
     quoteStamps: sanitizeQuoteStamps(result.quote_stamps) ?? undefined,
     confidenceCheck: sanitizeConfidenceCheck(result.confidence_check),
     answerConfidenceVersion: result.answer_confidence_version ?? undefined,
+    confidencePending: result.confidence_pending ? true : undefined,
     lookupFoundNothing: result.lookup_found_nothing ? true : undefined,
   }
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
@@ -173,6 +180,18 @@ const stagesOf = (
   return { stored, drawn }
 }
 
+const withLandedConfidence = (
+  answer: ChatMessage,
+  view: TurnView,
+  previous: TurnView | undefined,
+  drawn: MessageStages
+): ChatMessage => {
+  if (drawn.confidence) return { ...answer, ...landedConfidence(drawn.confidence) }
+  const stage = view.stages.confidence
+  const failed = stage && stage !== previous?.stages.confidence && stage.status !== 'ready'
+  return failed && answer.confidencePending ? { ...answer, ...unavailableConfidence() } : answer
+}
+
 export const projectTurn = (
   messages: ChatMessage[],
   view: TurnView,
@@ -215,6 +234,7 @@ export const projectTurn = (
     const { stored, drawn } = stagesOf(view, previous, index >= next.length - 1, context)
     projection.stageWrites = stored
     if (Object.keys(drawn).length > 0) answer = { ...answer, stages: { ...answer.stages, ...drawn } }
+    answer = withLandedConfidence(answer, view, previous, drawn)
     if (answer !== existing) edit()[index] = answer
     if (view.result && view.result !== previous?.result) projection.settled = answer
   }

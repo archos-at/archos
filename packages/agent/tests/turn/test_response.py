@@ -46,9 +46,8 @@ class TestBuildResult:
         read = [{"document_id": "doc:base_corpus:oib-rl_2.pdf", "file_name": "oib-rl_2.pdf"}]
         result = _result(
             routing_decision="shallow",
-            answer_confidence="low",
             answer_confidence_reason="weil",
-            answer_confidence_capped_reason="ungrounded",
+            confidence_pending=True,
             verified_sources=[{"content": "[OIB] a.pdf", "number": 1, "file_name": "a.pdf"}],
             read_sources=read,
             escalation_reason="zu breit",
@@ -66,9 +65,8 @@ class TestBuildResult:
             == "high"
         )
         assert result.routing_decision == "shallow"
-        assert result.answer_confidence == "low"
+        assert result.answer_confidence is None and result.confidence_pending is True
         assert result.answer_confidence_reason == "weil"
-        assert result.answer_confidence_capped_reason == "ungrounded"
         assert result.sources[0].file_name == "a.pdf"
         assert result.read_sources == read
         assert result.escalation_reason == "zu breit"
@@ -169,10 +167,13 @@ class TestPostAnswerTurnFacts:
         facts = self._facts(_state(), cards=[{"type": "follow_ups"}, {"type": "checklist"}, {}, "junk"])
         assert facts.emitted_card_types == frozenset({"follow_ups", "checklist"})
 
-    def test_the_commissioned_run_and_confidence_cross(self):
-        facts = self._facts(_state(run_id="run_1", answer_confidence="high"))
+    def test_the_commissioned_run_crosses(self):
+        facts = self._facts(_state(run_id="run_1"))
         assert facts.run_id == "run_1"
-        assert facts.answer_confidence == "high"
+
+    def test_a_handed_off_turn_is_never_pending_a_level(self):
+        result = build_result(_state(run_id="run_1", run_message_id="rm1", confidence_pending=True), [], "m1")
+        assert result.confidence_pending is False
 
     def test_memory_writes_cross(self):
         assert self._facts(_state(), remembered_this_turn=("Firma: Grid",)).remembered_this_turn == ("Firma: Grid",)

@@ -46,7 +46,7 @@ async def _never(_state):  # pragma: no cover - the turn never escalates here
 
 @pytest.fixture
 def workflow_harness(monkeypatch):
-    seen: dict = {"scheduled": [], "from_context": 0, "spans": []}
+    seen: dict = {"scheduled": [], "from_context": 0, "spans": [], "config": {}}
 
     monkeypatch.setattr(profiler_mod, "_post_profiler_spans", lambda payload: seen["spans"].extend(payload["spans"]))
 
@@ -73,7 +73,7 @@ def workflow_harness(monkeypatch):
     monkeypatch.setattr(RequestContext, "from_context", classmethod(counting))
 
     async def workflow(shallow):
-        config = ChatDeepResearcherConfig()
+        config = ChatDeepResearcherConfig(**seen["config"])
         gen = chat_deepresearcher_agent.__wrapped__(config, _Builder(shallow))
         return gen, await gen.__anext__()
 

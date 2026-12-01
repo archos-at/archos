@@ -98,9 +98,7 @@ TURN_SCOPED_FIELDS: frozenset[str] = frozenset(ConversationState.model_fields) -
 
 ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
     ("observed_routing", "routing_decision"),
-    ("answer_confidence", "answer_confidence"),
     ("answer_confidence_marker_reason", "answer_confidence_reason"),
-    ("answer_confidence_capped_reason", "answer_confidence_capped_reason"),
     ("verified_sources", "verified_sources"),
     ("read_sources", "read_sources"),
     ("already_read_digest", "already_read_digest"),
@@ -110,8 +108,7 @@ ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
     ("answer_meta", "answer_meta"),
     ("retrieval_ledger", "retrieval_ledger"),
     ("quote_stamps", "quote_stamps"),
-    ("confidence_check", "confidence_check"),
-    ("answer_confidence_version", "answer_confidence_version"),
+    ("confidence_pending", "confidence_pending"),
     ("answer_lookup_found_nothing", "lookup_found_nothing"),
     ("reasoning_effort", "reasoning_effort"),
 )

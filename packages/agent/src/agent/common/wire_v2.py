@@ -25,6 +25,7 @@ WIRE_VERSION: Literal[2] = 2
 
 CLOSE_CLIENT_OUTDATED = 4426
 _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
+CappedReason = Literal["ungrounded", "quote_unverified", "law_unsettled", "open_point"]
 
 Scalar = str | int | float | bool
 
@@ -266,9 +267,7 @@ class TurnResult(_Model):
     answer_meta: dict[str, Any] | None = None
     answer_confidence: Literal["low", "medium", "high"] | None = None
     answer_confidence_reason: str | None = Field(default=None, max_length=300)
-    answer_confidence_capped_reason: Literal["ungrounded", "quote_unverified", "law_unsettled", "open_point"] | None = (
-        Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
-    )
+    answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
     routing_decision: Literal["meta", "shallow", "deep", "error"] | None = None
     escalation_reason: str | None = None
     citations_removed: CitationsRemoved | None = None
@@ -283,6 +282,7 @@ class TurnResult(_Model):
     answer_confidence_version: Literal[1, 2] | None = None
     lookup_found_nothing: bool = False
     run: RunHandoff | None = None
+    confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
     pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
 
@@ -405,7 +405,7 @@ class HeartbeatValue(_Model):
 
 
 class StageValue(_Model):
-    stage: Literal["follow_ups", "memory_reflection"]
+    stage: Literal["follow_ups", "memory_reflection", "confidence"]
     status: Literal["ready", "empty", "failed"]
     payload: dict[str, Any] | None = Field(default=None, description="Only on `ready`.")
 

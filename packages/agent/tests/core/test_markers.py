@@ -1,4 +1,3 @@
-import sys
 from urllib.parse import urlparse
 
 from agent.core.markers import ESCALATION_MARKER
@@ -229,41 +228,40 @@ class TestSurfaceAnswerConfidence:
         assert surface_answer_confidence("low", False) == "low"
 
 
-_markers = sys.modules[surface_answer_confidence.__module__]
-checked_confidence_capped_reason = _markers.checked_confidence_capped_reason
-surface_checked_confidence = _markers.surface_checked_confidence
+from agent.core.markers import OPEN_POINT_GATE  # noqa: E402
+from agent.core.markers import held_to  # noqa: E402
+from agent.core.markers import inline_gates  # noqa: E402
+
+
+def _gates(*, quotes_verified=True, citation_grounded=False, law_unsettled=False):
+    return inline_gates(
+        quotes_verified=quotes_verified, citation_grounded=citation_grounded, law_unsettled=law_unsettled
+    )
 
 
 def test_the_law_gate_holds_a_checked_high_to_medium_and_names_itself():
-    assert surface_checked_confidence("high", law_unsettled=True) == "medium"
-    assert checked_confidence_capped_reason("high", law_unsettled=True) == "law_unsettled"
-    assert surface_checked_confidence("low", law_unsettled=True) == "low"
-    assert checked_confidence_capped_reason("low", law_unsettled=True) is None
-    assert checked_confidence_capped_reason("high", quotes_verified=False, law_unsettled=True) == "quote_unverified"
+    assert held_to("high", _gates(law_unsettled=True)) == ("medium", "law_unsettled")
+    assert held_to("low", _gates(law_unsettled=True)) == ("low", None)
+    assert held_to("high", _gates(quotes_verified=False, law_unsettled=True)) == ("low", "quote_unverified")
 
 
-answer_ceiling = _markers.answer_ceiling
+def test_a_quote_no_passage_holds_caps_at_medium_under_a_verified_citation_and_low_without():
+    assert held_to("high", _gates(quotes_verified=False, citation_grounded=True)) == ("medium", "quote_unverified")
+    assert held_to("high", _gates(quotes_verified=False)) == ("low", "quote_unverified")
 
 
-def test_the_answers_own_ceiling_holds_a_checked_high_and_names_itself():
-    assert surface_checked_confidence("high", ceiling="medium") == "medium"
-    assert checked_confidence_capped_reason("high", ceiling="medium") == "open_point"
-    assert surface_checked_confidence("high", ceiling="low") == "low"
-    assert checked_confidence_capped_reason("high", ceiling="low") == "open_point"
-    assert surface_checked_confidence("low", ceiling="medium") == "low"
-    assert checked_confidence_capped_reason("low", ceiling="medium") is None
+def test_an_open_point_holds_a_checked_high_at_medium_and_names_itself():
+    assert held_to("high", (OPEN_POINT_GATE,)) == ("medium", "open_point")
+    assert held_to("low", (OPEN_POINT_GATE,)) == ("low", None)
 
 
 def test_the_gates_speak_first():
-    assert checked_confidence_capped_reason("high", law_unsettled=True, ceiling="medium") == "law_unsettled"
-    assert checked_confidence_capped_reason("high", quotes_verified=False, ceiling="medium") == "quote_unverified"
-    assert surface_checked_confidence("high", law_unsettled=True, ceiling="low") == "low"
+    assert held_to("high", (*_gates(law_unsettled=True), OPEN_POINT_GATE)) == ("medium", "law_unsettled")
+    assert held_to("high", (*_gates(quotes_verified=False, citation_grounded=True), OPEN_POINT_GATE)) == (
+        "medium",
+        "quote_unverified",
+    )
 
 
-def test_an_open_point_caps_at_medium_and_a_self_report_at_its_own_level():
-    assert answer_ceiling(["Bindung nicht geprüft"], "high") == "medium"
-    assert answer_ceiling(["Bindung nicht geprüft"], "low") == "low"
-    assert answer_ceiling([], "medium") == "medium"
-    assert answer_ceiling([], "low") == "low"
-    assert answer_ceiling([], "high") == "high"
-    assert answer_ceiling([], None) == "high"
+def test_no_gate_keeps_the_checked_level():
+    assert held_to("high", _gates()) == ("high", None)

@@ -91,7 +91,7 @@ def _resolve_llm(spec: StageSpec, llms: Mapping[AgentGroup, Any] | None) -> Any:
 
 
 def _pre_run_outcome(spec: StageSpec, facts: TurnFacts) -> StageOutcome | None:
-    if not facts.stage_enabled(spec.id):
+    if spec.flag_slug is not None and not facts.stage_enabled(spec.id):
         return StageOutcome(stage_id=spec.id, status="disabled", reason="flag_off")
     decision = spec.gate(facts)
     if not decision.run:
@@ -130,7 +130,7 @@ def _schedule_one(
 ) -> asyncio.Task | None:
     outcome = _pre_run_outcome(spec, facts)
     llm: Any = None
-    if outcome is None:
+    if outcome is None and spec.agent_group is not None:
         llm = _resolve_llm(spec, llms)
         if llm is None:
             outcome = StageOutcome(stage_id=spec.id, status="disabled", reason="no_llm")

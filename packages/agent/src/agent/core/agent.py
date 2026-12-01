@@ -56,6 +56,7 @@ from agent.knowledge.restricted_use import admit_tool_results
 from agent.knowledge.restricted_use import report_collections_read
 from agent.observability.langfuse_trace_attributes import begin_turn_prompt_link
 from agent.observability.langfuse_trace_attributes import end_turn_prompt_link
+from agent.stages.confidence_check import hand_over_check
 from agent.tools.bim.measurement_sources import begin_measurement_capture
 from agent.tools.bim.measurement_sources import end_measurement_capture
 from agent.tools.bim.measurement_sources import get_measurement_captures
@@ -520,4 +521,6 @@ class ChatAgent:
             lane_hits=lane_hits,
         )
         result.already_read_digest = merged_digest
+        if final.pending_check is not None:
+            result.confidence_pending = hand_over_check(final.pending_check, result.confidence_gates)
         return result

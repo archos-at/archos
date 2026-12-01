@@ -1902,6 +1902,9 @@ export const chat = {
         'Which edition binds at this site is not yet settled by reviewed records, so the level is at most medium.',
       openPoint:
         'Capped by the answer itself: an open point it names, or its own lower assessment. The check does not raise the level above it.',
+      pending: 'Checking evidence …',
+      pendingTooltip:
+        'The answer is complete. {productName} is still checking whether its sources back it; the level appears here once the check is done.',
       unavailable: 'Evidence check unavailable',
       unavailableTooltip:
         'The evidence check could not run for this answer, so {productName} shows no level; the answer itself is unchanged.',

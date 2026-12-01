@@ -4,6 +4,7 @@ import logging
 from collections.abc import AsyncGenerator
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from dataclasses import replace
 from typing import Annotated
 from typing import Any
 from typing import Literal
@@ -63,6 +64,10 @@ from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.observability.turn_outcome import record_turn_facts
 from agent.project_context import RequestContext
 from agent.stages import schedule_post_answer_stages
+from agent.stages.confidence_check import ConfidenceStagePayload
+from agent.stages.confidence_check import DeferredCheck
+from agent.stages.confidence_check import confidence_slot
+from agent.stages.confidence_check import judge_answer
 from agent.tools.canvas.policy import withhold_restricted_for_thread
 from agent.tools.canvas.presence import begin_canvas_presence
 from agent.tools.canvas.presence import leave_canvas
@@ -173,6 +178,15 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
             "disables reflection entirely (no extra LLM call)."
         ),
     )
+    confidence_check_in_series: bool = Field(
+        default=False,
+        description=(
+            "Hold the answer check (ADR-0139) in series: the terminal frame waits for the judge and "
+            "carries the level, as before S9. Off (the default), the terminal frame says the level is "
+            "pending and the post-answer `confidence` stage delivers it. Golden runs that compare "
+            "against a run from before S9 set it on, so both sides wait for the same thing."
+        ),
+    )
     follow_ups_llm: LLMRef | None = Field(
         default=None,
         description=(
@@ -278,7 +292,7 @@ def _turn_state(
     )
 
 
-def _finished(
+async def _finished(
     outcome: TurnOutcome[ConversationState],
     registries: TurnRegistries,
     context: TurnContext,
@@ -286,6 +300,8 @@ def _finished(
     *,
     message_id: str,
     stage_llms: dict,
+    deferred: DeferredCheck | None = None,
+    in_series: bool = False,
 ) -> RunFinishedBody:
     if inputs.focus_region is not None:
         record_turn_facts(focus_region_viewed=registries.regions_viewed > 0)
@@ -307,8 +323,15 @@ def _finished(
         earlier_restricted_notes=registries.shown_notes,
         listed_documents=get_turn_documents(),
     )
-    schedule_post_answer_stages(facts, llms=stage_llms)
-    return finished(build_result(outcome.state, cards, message_id))
+    result = build_result(outcome.state, cards, message_id)
+    if deferred is not None and not result.confidence_pending:
+        deferred = None
+    if deferred is not None and in_series:
+        graded = ConfidenceStagePayload.model_validate(await judge_answer(deferred))
+        result = result.model_copy(update={**dict(graded), "confidence_pending": False})
+        deferred = None
+    schedule_post_answer_stages(replace(facts, confidence=deferred) if deferred else facts, llms=stage_llms)
+    return finished(result)
 
 
 async def _load_setup(
@@ -350,6 +373,7 @@ class _TurnRuntime:
     metadata: dict[str, Any]
     ledgers: TurnLedgers
     stage_llms: dict
+    confidence_in_series: bool = False
 
 
 @dataclass(frozen=True)
@@ -425,7 +449,7 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
             ledgers=runtime.ledgers,
         )
         live = bound_live_prose(message_id) if stream else contextlib.nullcontext()
-        with live:
+        with live, confidence_slot() as handed_over:
             async with contextlib.aclosing(answering) as items:
                 async for item in items:
                     if isinstance(item, TurnOutcome):
@@ -433,8 +457,15 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
                     else:
                         yield item
     assert outcome is not None
-    yield _finished(
-        outcome, registries, turn.context, turn.inputs, message_id=message_id, stage_llms=runtime.stage_llms
+    yield await _finished(
+        outcome,
+        registries,
+        turn.context,
+        turn.inputs,
+        message_id=message_id,
+        stage_llms=runtime.stage_llms,
+        deferred=handed_over[0] if handed_over else None,
+        in_series=runtime.confidence_in_series,
     )
 
 
@@ -503,7 +534,9 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
                     conversation_id=conversation_id,
                     enable_clarifier=config.enable_clarifier,
                     resolve_stages=any_stage_llm,
-                    runtime=_TurnRuntime(thread_id, identity, turn_metadata, ledgers, stage_llms),
+                    runtime=_TurnRuntime(
+                        thread_id, identity, turn_metadata, ledgers, stage_llms, config.confidence_check_in_series
+                    ),
                 )
                 async with contextlib.aclosing(setup) as items:
                     async for item in items:

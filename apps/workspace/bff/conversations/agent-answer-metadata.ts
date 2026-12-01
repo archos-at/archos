@@ -28,6 +28,7 @@ const BACKEND_ANSWER_KEYS = [
   'claim_stamps',
   'confidence_check',
   'answer_confidence_version',
+  'confidence_pending',
   'lookup_found_nothing',
   'routing_decision',
   'escalation_reason',
@@ -239,6 +240,7 @@ export function provenanceFromBackendMetadata(
   candidate.quoteStamps = metadata.quote_stamps
   candidate.confidenceCheck = metadata.confidence_check
   candidate.answerConfidenceVersion = metadata.answer_confidence_version
+  if (metadata.confidence_pending === true) candidate.confidencePending = true
   if (metadata.lookup_found_nothing === true) candidate.lookupFoundNothing = true
 
   return sanitizeProvenance(candidate)

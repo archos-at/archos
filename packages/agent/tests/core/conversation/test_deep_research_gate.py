@@ -33,7 +33,7 @@ class TestFinalizeAnswerWithoutDeepResearch:
         assert update["escalate_to_deep"] is False
         assert update["messages"][0].content.startswith("Nach OIB 2 gilt X [1].")
         assert DEEP_RESEARCH_UNAVAILABLE_NOTE in update["messages"][0].content
-        assert "answer_confidence" in update
+        assert "confidence_pending" in update
 
     def test_a_hand_off_sentence_is_replaced_rather_than_contradicted(self):
         update = _finalize_answer(
