@@ -1,0 +1,10 @@
+---
+# area: answers
+improvements:
+  - >
+    {productName} answers faster. It stops looking once a retrieved passage or
+    the project's record answers the question, makes independent lookups at the
+    same time, and keeps an answer about one value short.
+  - >
+    A question about a place outside the covered region is answered at once,
+    saying that the place is not covered, without a web search.
