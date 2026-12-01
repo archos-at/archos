@@ -34,7 +34,7 @@ SELECT
     -- its browser events carry its host, its server event `website_enquiry` the
     -- service. Everything else is the product.
     multiIf(
-        app_host IN ('archos.tech', 'www.archos.tech', 'piloti.at', 'www.piloti.at'), 'website',
+        app_host IN ('archos.tech', 'www.archos.tech'), 'website',
         e.properties.service = 'website', 'website',
         'app'
     ) AS surface
