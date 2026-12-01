@@ -28,17 +28,9 @@ export interface ApiConfig {
   hpaCpuTargetPercent: number;
 }
 
-export interface AgentWorkerConfig {
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  concurrency: number;
-  drainSeconds: number;
-}
-
 export function loadChatTier(
   cfg: pulumi.Config,
-): { backend: BackendConfig; api: ApiConfig; conversationBus: boolean; agentWorker: AgentWorkerConfig } {
+): { backend: BackendConfig; api: ApiConfig; conversationBus: boolean } {
   const conversationBus = bool(cfg, "conversationBus", true);
   const backendReplicas = Math.max(1, num(cfg, "backendReplicas", 2));
   const backendMaxReplicas = Math.max(1, num(cfg, "backendMaxReplicas", 3));
@@ -96,17 +88,5 @@ export function loadChatTier(
       hpaCpuTargetPercent: num(cfg, "apiHpaCpuTargetPercent", 40),
     },
     conversationBus,
-    agentWorker: {
-      resources: {
-        requestsCpu: cfg.get("agentWorkerRequestsCpu") ?? "375m",
-        requestsMemory: cfg.get("agentWorkerRequestsMemory") ?? "2Gi",
-        limitsCpu: cfg.get("agentWorkerLimitsCpu") ?? "4",
-        limitsMemory: cfg.get("agentWorkerLimitsMemory") ?? "8Gi",
-      },
-      minReplicas: Math.max(0, num(cfg, "agentWorkerMinReplicas", 1)),
-      maxReplicas: Math.max(1, num(cfg, "agentWorkerMaxReplicas", 8)),
-      concurrency: Math.max(1, num(cfg, "agentWorkerConcurrency", 1)),
-      drainSeconds: Math.max(30, num(cfg, "agentWorkerDrainSeconds", 600)),
-    },
   };
 }

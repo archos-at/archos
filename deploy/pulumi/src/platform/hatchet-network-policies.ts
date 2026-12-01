@@ -11,7 +11,6 @@ import { RABBITMQ, RABBITMQ_OPERATOR_NAMESPACE } from "./rabbitmq";
 export const HATCHET_CALLERS = [
   ...CHAT_TIERS,
   ...API_TIERS,
-  "agent-worker",
   "ingest-worker",
   "ingest-worker-heavy",
   "frontend",

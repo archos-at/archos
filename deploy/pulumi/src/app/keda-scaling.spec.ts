@@ -48,7 +48,7 @@ const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const RELEASE = "kubernetes:helm.sh/v3:Release";
 const CLUSTER = "kubernetes:postgresql.cnpg.io/v1:Cluster";
 
-const QUEUE_TIERS = ["ingest-worker", "agent-worker", "bff-jobs"];
+const QUEUE_TIERS = ["ingest-worker", "bff-jobs"];
 const ALL_TIERS = [...QUEUE_TIERS, "chat"];
 
 const STACK = {
@@ -126,7 +126,6 @@ describe("the program's ScaledObjects", () => {
     const { installBackgroundWorkPostgres } = await import("../data/background-work-pg");
     const { installHatchetNetworkPolicies } = await import("../platform/hatchet-network-policies");
     const { installIngestWorker } = await import("./ingest-worker");
-    const { installAgentWorker } = await import("./agent-worker");
     const { installBffJobs } = await import("./bff-jobs");
     const { installBackend } = await import("./backend");
     const { installBackendScaling } = await import("./backend-scaling");
@@ -157,12 +156,11 @@ describe("the program's ScaledObjects", () => {
     installHatchetQueueAuth(wiring as never, bgPg.scalerDsn, [grants]);
     installHatchetNetworkPolicies(cfg, provider, "grid", []);
     const ingest = installIngestWorker(wiring as never, cfg, secrets, [grants]);
-    const agent = installAgentWorker(wiring as never, cfg, secrets, [grants]);
     const bff = installBffJobs(wiring as never, cfg, secrets, [grants]);
     const backend = installBackend(wiring as never, cfg, secrets, []);
     const chat = installBackendScaling(wiring as never, cfg, backend.statefulSet, []);
     installNetworkPolicies(cfg, provider, "grid");
-    const registered = [ingest, agent, bff].flatMap((t) => [t.deployment, t.scaledObject]);
+    const registered = [ingest, bff].flatMap((t) => [t.deployment, t.scaledObject]);
     for (const r of [...registered, chat.scaledObject, chat.auth, backend.service, grants]) {
       await new Promise((done) => r.id.apply(done));
     }
@@ -224,7 +222,6 @@ describe("the program's ScaledObjects", () => {
     it("count the Hatchet workflow each worker registers, and ask for one replica per `concurrency` runs", async () => {
       const workflows: Record<string, [string, number]> = {
         "ingest-worker": [(await import("./ingest-worker")).WORKFLOW, cfg.ingestWorker.concurrency],
-        "agent-worker": [(await import("./agent-worker")).WORKFLOW, cfg.agentWorker.concurrency],
         "bff-jobs": [(await import("./bff-jobs")).WORKFLOW, cfg.bffJobs.concurrency],
       };
       for (const [tier, [workflow, concurrency]] of Object.entries(workflows)) {
@@ -368,7 +365,6 @@ describe("the program's ScaledObjects", () => {
       expect(DRAIN_GIVE_BACK_SECONDS).toBe(30);
       const drains: Record<string, number> = {
         "ingest-worker": cfg.ingestWorker.drainSeconds,
-        "agent-worker": cfg.agentWorker.drainSeconds,
         "bff-jobs": cfg.bffJobs.drainSeconds,
       };
       for (const [tier, drain] of Object.entries(drains)) {

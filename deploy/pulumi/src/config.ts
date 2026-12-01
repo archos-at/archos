@@ -1,7 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import { objectName } from "./names";
 import {
-  type AgentWorkerConfig,
   type ApiConfig,
   type BackendConfig,
   loadChatTier,
@@ -116,7 +115,6 @@ export interface DeployConfig {
   websiteMail: WebsiteMailConfig;
 
   conversationBus: boolean;
-  agentWorker: AgentWorkerConfig;
 
   ingestWorker: IngestWorkerConfig;
 
