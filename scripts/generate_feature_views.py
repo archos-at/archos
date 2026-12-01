@@ -243,6 +243,8 @@ def render_unmapped(registry: dict) -> str:
     routes = {_template(r) for f in registry["features"] for r in f.get("visits") or []}
     routes |= {_template(entry["route"]) for entry in registry["not_a_use"]["routes"]}
     route = f"replaceRegexpAll(trimRight({PATH}, '/'), '/[0-9a-zA-Z_-]{{20,}}', '/[id]')"
+    tools = sorted(entry["tool"] for entry in registry["not_a_use"].get("tools") or [])
+    tools_clause = f" AND t.tool NOT IN ({', '.join(_quote(x) for x in tools)})" if tools else ""
     return (
         HEADER
         + '-- Tile 8, "Nicht zugeordnet": events, app pages and agent tools of the last 30 days the feature map\n'
@@ -264,7 +266,7 @@ def render_unmapped(registry: dict) -> str:
         + "UNION ALL\n"
         + "SELECT 'Werkzeug', t.tool, count(), uniq(t.langfuse_user_id)\n"
         + "FROM agent_tool_events AS t\n"
-        + "WHERE t.timestamp > now() - INTERVAL 30 DAY AND t.feature IS NULL\n"
+        + f"WHERE t.timestamp > now() - INTERVAL 30 DAY AND t.feature IS NULL{tools_clause}\n"
         + "GROUP BY t.tool\n"
         + ")\n"
         + "ORDER BY `Anzahl` DESC\n"

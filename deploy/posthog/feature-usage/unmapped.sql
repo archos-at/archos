@@ -18,7 +18,7 @@ GROUP BY p.route
 UNION ALL
 SELECT 'Werkzeug', t.tool, count(), uniq(t.langfuse_user_id)
 FROM agent_tool_events AS t
-WHERE t.timestamp > now() - INTERVAL 30 DAY AND t.feature IS NULL
+WHERE t.timestamp > now() - INTERVAL 30 DAY AND t.feature IS NULL AND t.tool NOT IN ('execute', 'workspace__call', 'workspace__describe')
 GROUP BY t.tool
 )
 ORDER BY `Anzahl` DESC

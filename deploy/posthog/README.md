@@ -230,7 +230,7 @@ Dashboard „Funktionsnutzung (prod)" (`/dashboard/1169555`), SQL insights tagge
 | [`visited-not-used.sql`](feature-usage/visited-not-used.sql) | `G1rsF8v1` | People who opened a feature's page and did nothing there |
 | [`agent-tools.sql`](feature-usage/agent-tools.sql) | `VhjCGooO` | The in-product agent's tool calls by feature |
 | [`doors.sql`](feature-usage/doors.sql) | `hHy5J3Oc` | Who acted: a person, the agent, an office's own agent, the system |
-| [`unmapped.sql`](feature-usage/unmapped.sql) | see below | Events, pages and agent tools the feature map does not place: each row is a line to add. Generated |
+| [`unmapped.sql`](feature-usage/unmapped.sql) | `x8vsBLt3` | Events, pages and agent tools the feature map does not place: each row is a line to add. Generated |
 
 A count of people is `uniq(person)`: the person is the WorkOS user id, and an
 office-level event (a mail received, a norm recognised) has none, so it counts
