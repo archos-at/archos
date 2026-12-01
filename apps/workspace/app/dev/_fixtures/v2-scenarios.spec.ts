@@ -56,6 +56,14 @@ describe.each(cases)('scenario %s, error %s', (name, error) => {
 })
 
 describe('each scenario is the shape its name says', () => {
+  it('deep: a plan done to the end, an offloaded result read back and deep research as a subagent', () => {
+    const view = fold('deep')
+    expect(view.steps.todos.todos?.map((todo) => todo.status)).toEqual(['completed', 'completed', 'completed'])
+    expect(view.steps['tool:call_results_1'].detail).toEqual({ mount: 'results' })
+    expect(view.steps['subagent:sa_deep_research_1']).toMatchObject({ detail: { name: 'deep-research', status: 'ok' } })
+    expect(view.text.length).toBeGreaterThan(0)
+  })
+
   it('cards-only: two cards and no prose', () => {
     const view = fold('cards-only')
     expect(view.text).toBe('')

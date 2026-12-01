@@ -128,6 +128,61 @@ export const stepBodies = (): { bodies: TimedBody[]; answerStart: number } => {
   return { bodies, answerStart: synthesis + 300 }
 }
 
+type TodoState = 'pending' | 'in_progress' | 'completed'
+
+const PLAN = ['OIB-RL 2 zum zweiten Fluchtweg lesen', 'Wiener Abweichungen prüfen', 'Beide Varianten gegenüberstellen']
+
+const planStep = (at: number, states: readonly TodoState[]): TimedBody => ({
+  at,
+  body: {
+    type: 'STEP_FINISHED',
+    step: { id: 'todos', kind: 'todos', todos: PLAN.map((content, i) => ({ content, status: states[i] })) },
+  },
+})
+
+const toolCall = (at: number, id: string, tool: string, ms: number, extra: Record<string, unknown> = {}): TimedBody[] => [
+  { at, body: { type: 'STEP_STARTED', step: { id, kind: 'tool', tool, ...extra } } },
+  { at: at + ms, body: { type: 'STEP_FINISHED', step: { id, kind: 'tool', tool, status: 'ok', ...extra } } },
+]
+
+const actionStatus = (at: number, action: string): TimedBody => ({
+  at,
+  body: { type: 'STEP_FINISHED', step: { id: `status:action:${action}`, kind: 'status', slot: `action:${action}`, key: `status.action.${action}` } },
+})
+
+const DEEP_RUN = 'sa_deep_research_1'
+
+/** A turn of the deep-agent harness: the plan, a search, an offloaded result read back, deep research inline. */
+export const deepStepBodies = (): { bodies: TimedBody[]; answerStart: number } => {
+  const query = 'OIB-RL 2 zweiter Fluchtweg Außentreppe GK 4'
+  const search = { id: 'tool:call_search', kind: 'tool', tool: 'knowledge_search' }
+  const bodies: TimedBody[] = [
+    actionStatus(100, 'todos'),
+    ...toolCall(150, 'tool:call_todos_1', 'write_todos', 60),
+    planStep(160, ['in_progress', 'pending', 'pending']),
+    { at: 600, body: { type: 'STEP_FINISHED', step: { id: 'status:retrieval:1', kind: 'retrieval', round: 1, key: 'status.retrieval.withQuery', values: { corpus: 'knowledge', query }, tools: ['knowledge_search'] } } },
+    { at: 900, body: { type: 'STEP_STARTED', step: search } },
+    { at: 2_200, body: { type: 'STEP_FINISHED', step: { id: 'sources:1:knowledge_search:1', kind: 'sources', round: 1, tool: 'knowledge_search', lanes: lanes(1) } } },
+    { at: 2_205, body: { type: 'STEP_FINISHED', step: { ...search, status: 'ok' } } },
+    actionStatus(2_600, 'resultsRead'),
+    ...toolCall(2_650, 'tool:call_results_1', 'read_file', 500, { mount: 'results' }),
+    ...toolCall(3_300, 'tool:call_todos_2', 'write_todos', 60),
+    planStep(3_310, ['completed', 'in_progress', 'pending']),
+    actionStatus(3_700, 'deepResearch'),
+    { at: 3_750, body: { type: 'STEP_STARTED', step: { id: 'tool:call_task_1', kind: 'tool', tool: 'task' } } },
+    { at: 3_800, body: { type: 'SUBAGENT_STARTED', subagent_run_id: DEEP_RUN, name: 'deep-research', description: 'Wiener Abweichungen zur OIB-RL 2 beim zweiten Fluchtweg', parent_tool_call_id: 'call_task_1' } },
+    ...toolCall(4_200, 'tool:call_ris_1', 'ris_search_tool', 1_400).map(({ at, body }) => ({ at, body: { ...body, subagent_run_id: DEEP_RUN } })),
+    { at: 7_400, body: { type: 'SUBAGENT_FINISHED', subagent_run_id: DEEP_RUN } },
+    { at: 7_420, body: { type: 'STEP_FINISHED', step: { id: 'tool:call_task_1', kind: 'tool', tool: 'task', status: 'ok' } } },
+    ...toolCall(7_600, 'tool:call_todos_3', 'write_todos', 60),
+    planStep(7_610, ['completed', 'completed', 'in_progress']),
+    ...toolCall(7_900, 'tool:call_todos_4', 'write_todos', 60),
+    planStep(7_910, ['completed', 'completed', 'completed']),
+    { at: 8_000, body: { type: 'STEP_FINISHED', step: { id: 'status:synthesis', kind: 'status', slot: 'synthesis', key: 'status.synthesis' } } },
+  ]
+  return { bodies, answerStart: 8_300 }
+}
+
 export const v2Turn = (
   turn: RecordedTurn,
   ids: { conversationId: string; turnId: string; messageId: string },
