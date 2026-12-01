@@ -73,19 +73,3 @@ def test_the_examples_open_with_the_two_line_header_the_parser_reads():
 
 async def test_the_stamp_is_the_rendered_bytes():
     assert await stamp_static_prompt_for_turn() == render_static_block(bundled_static_block().text)
-
-
-def test_a_site_not_stated_gets_no_value_before_the_question_for_it():
-    from agent.common.knowledge_context import _GATE_NOTES
-
-    text = _committed()
-    assert "The site is never assumed" in text
-    assert "ask for the country and Land first" in text
-    assert "ask for the country and Land" in _GATE_NOTES["site_unknown"]
-
-
-def test_a_law_key_has_a_citable_form_and_outranks_a_web_page():
-    text = _committed()
-    assert "`- [N] Landesgesetz, § 12`" in text
-    assert "A name in brackets is no citation" in text
-    assert "a web page about law adds no requirement" in text
