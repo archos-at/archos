@@ -99,6 +99,7 @@ batch              bff/base-knowledge/platform/approve-alone.integration.spec.ts
 batch              bff/base-knowledge/platform/single-operator.integration.spec.ts
 batch              bff/base-knowledge/platform/texts.integration.spec.ts
 batch              bff/base-knowledge/platform/organization-countries.integration.spec.ts
+batch              bff/skills/platform-folder.integration.spec.ts
 editions-in-time   bff/base-knowledge/time/time.integration.spec.ts
 onboarding-door    bff/agent-api/onboarding-door.integration.spec.ts
 synthetic-country  bff/agent-api/synthetic-country-door.integration.spec.ts

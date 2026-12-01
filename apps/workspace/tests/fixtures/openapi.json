@@ -41428,7 +41428,7 @@
       "post": {
         "operationId": "platform-skill-create",
         "summary": "Draft a platform skill",
-        "description": "Adds a skill (name, description, body) to the platform catalog as a draft, which no office sees. Publishing offers it to every organization, so it is the person’s own decision: call platform-skill-update with `published: true`, which asks them. `published: true` here is refused unless the person said yes in the app. Category ids come from platform-skill-category-list.",
+        "description": "Adds a skill (name, description, body) to the platform catalog as a draft, which no office sees; its SKILL.md is written from these fields. Publishing offers it to every organization, so it is the person’s own decision: call platform-skill-update with `published: true`, which asks them. `published: true` here is refused unless the person said yes in the app, and `delivery: always` is set only in the console. Category ids come from platform-skill-category-list.",
         "tags": [
           "platform"
         ],
@@ -41467,8 +41467,10 @@
                   "delivery": {
                     "type": "string",
                     "enum": [
-                      "offer"
-                    ]
+                      "offer",
+                      "always"
+                    ],
+                    "description": "`offer`: each office switches it on. `always`: every agent of every office has it; set only in the console."
                   },
                   "categoryId": {
                     "type": "string",
@@ -41520,7 +41522,7 @@
       "get": {
         "operationId": "platform-skill-list",
         "summary": "List the platform skills",
-        "description": "Every skill the platform offers to organizations, published or draft, with ids. Skill ids feed platform-skill-update and platform-skill-delete.",
+        "description": "Every skill the platform offers to organizations, published or draft, with ids, `delivery` and `revision`. Skill ids feed platform-skill-get, platform-skill-update and platform-skill-delete.",
         "tags": [
           "platform"
         ],
@@ -41611,10 +41613,62 @@
           "openWorldHint": false
         }
       },
+      "get": {
+        "operationId": "platform-skill-get",
+        "summary": "Read a platform skill with all its files",
+        "description": "One platform skill as a folder: its fields, its `revision` and every file (`SKILL.md`, `references/`, `scripts/`, `assets/`) with `text`, or `base64` for a binary file. Send the `revision` back with platform-skill-files-put.",
+        "tags": [
+          "platform"
+        ],
+        "parameters": [
+          {
+            "name": "skillId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The platform skill id, from platform-skill-list."
+            },
+            "description": "The platform skill id, from platform-skill-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a platform skill with all its files",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
       "patch": {
         "operationId": "platform-skill-update",
         "summary": "Edit or publish a platform skill",
-        "description": "Changes any field of a platform skill, including `published` and `categoryId` (null removes the category). Send only the fields to change. An edit reaches every office running the skill at once, so the person decides it: the door asks them. Skill ids come from platform-skill-list.",
+        "description": "Changes any field of a platform skill, including `published` and `categoryId` (null removes the category); a change to name, description, body or metadata rewrites its SKILL.md and keeps the other files. Send only the fields to change, and `revision` to refuse the write when the skill changed since you read it. A published skill keeps its name. An edit reaches every office running the skill at once, so the person decides it: the door asks them. `delivery: always` is set only in the console. Skill ids come from platform-skill-list.",
         "tags": [
           "platform"
         ],
@@ -41665,8 +41719,10 @@
                   "delivery": {
                     "type": "string",
                     "enum": [
-                      "offer"
-                    ]
+                      "offer",
+                      "always"
+                    ],
+                    "description": "`offer`: each office switches it on. `always`: every agent of every office has it; set only in the console."
                   },
                   "categoryId": {
                     "anyOf": [
@@ -41678,6 +41734,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "revision": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "The `revision` of the skill as you read it (platform-skill-get); a write against another revision is refused."
                   }
                 }
               }
@@ -41714,6 +41775,248 @@
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/platform/skills/{skillId}/export": {
+      "get": {
+        "operationId": "platform-skill-export",
+        "summary": "Export a platform skill as a zip",
+        "description": "The folder of one platform skill as a zip named after the skill, returned as an attached resource (base64 `blob`) up to 5 MiB; it imports again with platform-skill-import.",
+        "tags": [
+          "platform"
+        ],
+        "parameters": [
+          {
+            "name": "skillId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The platform skill id, from platform-skill-list."
+            },
+            "description": "The platform skill id, from platform-skill-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Export a platform skill as a zip",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/platform/skills/{skillId}/files": {
+      "put": {
+        "operationId": "platform-skill-files-put",
+        "summary": "Replace the files of a platform skill",
+        "description": "Writes the whole folder of a platform skill in one step: every file, SKILL.md included; a file left out is deleted. Name, description, metadata and body are read from the new SKILL.md. `revision` is the one platform-skill-get returned; another revision is refused with 409. Each problem of the folder (layout, limits, frontmatter, a reference SKILL.md does not link, a country named in the text) comes back as a 422 list. Changing `scripts/` of a published skill is done only in the console. The person decides it: the door asks them.",
+        "tags": [
+          "platform"
+        ],
+        "parameters": [
+          {
+            "name": "skillId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The platform skill id, from platform-skill-list."
+            },
+            "description": "The platform skill id, from platform-skill-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "The `revision` of the skill as you read it (platform-skill-get); a write against another revision is refused."
+                  },
+                  "files": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "description": "The path inside the skill folder: `SKILL.md`, `references/…`, `scripts/…`, `assets/…`, `LICENSE*`, `NOTICE*`."
+                        },
+                        "text": {
+                          "description": "The content of a text file.",
+                          "type": "string",
+                          "maxLength": 262144
+                        },
+                        "base64": {
+                          "description": "The content of a binary file, base64.",
+                          "type": "string",
+                          "maxLength": 349528,
+                          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "description": "Every file of the skill, SKILL.md included: the folder is replaced whole, so a file left out is deleted."
+                  }
+                },
+                "required": [
+                  "revision",
+                  "files"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Replace the files of a platform skill",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/platform/skills/import": {
+      "post": {
+        "operationId": "platform-skill-import",
+        "summary": "Import a platform skill from a zip",
+        "description": "Reads a zip of one skill folder in the Agent Skills layout and adds it as an unpublished draft offer. With `replace: true` it replaces the files of the platform skill of that name instead, keeping whether it is published and its delivery; the person decides that. Folder problems come back as a 422 list.",
+        "tags": [
+          "platform"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "zipBase64": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5592408,
+                    "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+                    "description": "A zip of one skill folder (or of SKILL.md and its folders at the root), base64."
+                  },
+                  "replace": {
+                    "description": "Replace the files of the platform skill of the same name, keeping whether it is published and its delivery.",
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "The `revision` of the skill as you read it (platform-skill-get); a write against another revision is refused."
+                  }
+                },
+                "required": [
+                  "zipBase64"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Import a platform skill from a zip",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }
