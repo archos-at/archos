@@ -19,7 +19,7 @@ export const platformSkillOperations = [
     domain: 'platform',
     summary: 'List the platform skills',
     description:
-      'Every skill the platform offers to organizations, published or draft, with ids, `delivery` and `revision`. Skill ids feed ' +
+      'Every skill the platform offers to organizations, published or draft, with ids, `delivery`, `revision` and `fileCount`. Skill ids feed ' +
       'platform-skill-get, platform-skill-update and platform-skill-delete.',
     method: 'GET',
     path: '/api/platform/skills',

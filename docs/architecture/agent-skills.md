@@ -806,7 +806,7 @@ owners only (ADR-0016), no per-org feature flag; this is the layer *under*
 every tenant's skill list:
 
 - `GET  /api/platform/skills` — the whole catalogue, drafts included, each row
-  carrying its `delivery` and `revision`.
+  carrying its `delivery`, `revision` and `fileCount`.
 - `GET  /api/platform/skills/{skillId}` — one skill with every file, `text` for
   a text file and `base64` otherwise.
 - `POST /api/platform/skills` — add one. Created as a DRAFT and as an OFFER
@@ -1299,6 +1299,45 @@ opening `skill-editor-dialog.tsx` with the section's holder.
   editing one — four steps, one required decision each, with the next real fire
   times on the timing step. `app/app/projects/[id]/jobs` still redirects here.
   Managed with `project:skills:manage`.
+
+**The platform's own skills are written in Platform → Skills** (ADR-0206),
+`app/app/(shell)/platform/skills/`, and each is a folder there, not a form:
+
+- The catalogue (`platform-skill-catalog.tsx`) lists every skill with its
+  Published switch, an „Immer“ badge on an `always` skill and its file count;
+  the name opens the skill's page. „Neuer kuratierter Skill“
+  (`platform-skill-create-dialog.tsx`) asks only for the name and description,
+  creates a draft with a starter `SKILL.md` and opens its page. „Zip
+  importieren“ posts the zip to `/import`; a name that exists answers `409`,
+  and the console asks before it sends `replace: true`.
+- The skill's page, `/app/platform/skills/[skillId]`
+  (`platform-skill-page.tsx`), puts the folder as a tree
+  (`skill-folder-tree.tsx`, built by `buildTree` in `skill-folder.ts`) beside
+  the open file. `SKILL.md` is first and open by default; a text file is a
+  monospace field, a binary one a panel with its size, replace and download.
+  The tree adds a file (a path, optionally an upload), renames and deletes
+  one; `SKILL.md` is neither renamed nor deleted.
+- Delivery, category and Published sit above the folder and are written at
+  once with `PATCH`. `always` is confirmed first, and the line under the
+  choice says what it means: it reaches every agent of every office and no
+  office can switch it off. Taking a `PATCH` answer changes nothing of the
+  folder's `revision` the page holds, so a save still detects a colleague's.
+- Every change to the files stays in the browser until „Speichern“, which
+  `PUT`s the whole folder with the `revision` it was read at
+  (`savePayload`). A `409` that carries `details.revision` is a colleague's
+  save: the page says so and offers „Neu laden“, which drops the local
+  changes. A `422` lists the validator's problems: each beside its file in the
+  tree and above its editor, a folder-wide one above the folder. Leaving with
+  unsaved changes asks first (`use-leave-guard.tsx`, in-app links and the
+  browser's own unload).
+- „Zip importieren“ on the page unzips in the browser (`draftFromZip`) into
+  the editor as unsaved changes, so the zip is read and saved like any edit,
+  with the page's revision; the import route is not used here because it
+  replaces whichever skill the zip names. „Zip exportieren“ downloads the
+  saved folder from `/export`.
+
+Previews: `/dev/platform-skills` (the catalogue) and
+`/dev/platform-skill-folder` (a skill's page, its save answering a `422`).
 
 Both pages use the same server shell (session → flag `notFound()` →
 `requireProjectAccess` → project lookup → capabilities). Org skill authoring
