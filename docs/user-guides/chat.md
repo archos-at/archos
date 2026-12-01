@@ -481,7 +481,9 @@ of the same answer.
 Dokument“ means that file and its passages come first, but ARCHOS still reads
 the project's other documents, the Bürobibliothek, the building law and the web:
 „Vergleiche das mit dem Brandschutzkonzept“ works over an open Baubeschreibung.
-Only a choice you make in the Datengrundlage picker narrows the sources.
+Opening a file changes none of the chat's [data sources](#data-sources). To keep
+an answer to one document, say so in the question („nur in der
+Baubeschreibung“); to stop asking about it, close the *Asking about …* bar.
 
 **Sizing the peek.** The seam between the conversation and the file is a drag
 handle: pull it to give the document as much of the row as you want, between

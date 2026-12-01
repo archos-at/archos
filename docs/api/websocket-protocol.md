@@ -416,9 +416,9 @@ expanded collection list:
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `focus_file_name` | `string` | Stored filename of the file this send is about (the composer "Asking about …" subject), never its display name: retrieval matches it exactly against the filename every chunk carries, and a rename changes only the display name. With `focus_document_id` beside it, retrieval keeps to that document's chunks (one without an id by this filename), so a same-named document in another folder is not the subject. A turn the BFF starts itself takes it from `documentFocus` (`bff/turns/document-focus.ts`). A hint, never a restriction: retrieval ranks it first and names it in the prompts, and every other document stays reachable. |
-| `focus_shelf` | `"session"` \| `"project"` \| `"office_shelf"` | Shelf that file sits on. Labels the open file in the prompt; narrows nothing. |
-| `source_preset` | `"law"` \| `"project"` \| `"office"` | The shortcut the person chose in the Datengrundlage picker. The only field that narrows the shelves. Opening a file sets no preset. |
+| `focus_file_name` | `string` | Stored filename of the file this send is about (the composer "Asking about …" subject), never its display name: retrieval matches it exactly against the filename every chunk carries, and a rename changes only the display name. With `focus_document_id` beside it, the open file is that document's chunks (and one without an id by this filename), so a same-named document in another folder is not promoted. A turn the BFF starts itself takes it from `documentFocus` (`bff/turns/document-focus.ts`). A hint, never a restriction: retrieval ranks it first and names it in the prompts, and every other document stays reachable. |
+| `focus_shelf` | `"session"` \| `"project"` \| `"office_shelf"` | Shelf that file sits on. Labels the open file in the prompt and never removes a shelf from the search. Without `focus_document_id` it also decides which chunks count as the open file: only a chunk by that filename on this shelf is promoted, so a same-named file on another shelf is searched but not ranked first (`knowledge_layer/search/focus.py` `Focus.holds`). |
+| `source_preset` | `"law"` \| `"project"` \| `"office"` | A shortcut the person chose in the Datengrundlage picker, the only field that narrows the shelves. Opening a file sets none, and while the picker is withheld the chat sends none. |
 
 ```json
 {"v": 2, "type": "user_message", "conversation_id": "s_1", "message_id": "msg_1759000000000_3",

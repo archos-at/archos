@@ -344,13 +344,13 @@ class RankedSearch:
     def _answer_budget(self, merged, pool) -> tuple[Any, str]:
         pre_cap_count = len(merged.chunks)
         groups_trailer = ""
+        ordered = fusion.open_file_first(merged.chunks, self.max_per_document, reserve=pool)
         if self.args.grouping:
-            every_group = group_by_document(merged.chunks, pool)
+            every_group = group_by_document(ordered, pool)
             groups = every_group[: self.top_k]
             capped = [group.best for group in groups]
             groups_trailer = render_document_groups(groups, sum(group.passages for group in every_group))
         else:
-            ordered = fusion.open_file_first(merged.chunks, self.max_per_document, reserve=pool)
             capped = fusion.apply_diversity_cap(ordered, self.top_k, self.max_per_document)
         self.dropped_by_cap = max(0, pre_cap_count - len(capped))
         return merged.model_copy(update={"chunks": capped}), groups_trailer

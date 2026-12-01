@@ -89,7 +89,7 @@ def search(monkeypatch):
         ]
     )
 
-    async def run(pools: dict[str, list[Chunk]], top_k: int = 4) -> list[str]:
+    async def run(pools: dict[str, list[Chunk]], top_k: int = 4, **kwargs) -> list[str]:
         monkeypatch.setattr(register_module, "_get_retriever", lambda config: _Store(pools))
         config = KnowledgeRetrievalConfig(
             collection_name=BASE,
@@ -100,7 +100,7 @@ def search(monkeypatch):
             max_chunks_per_document=2,
         )
         async with knowledge_retrieval(config, MagicMock()) as info:
-            out = await info.single_fn(info.input_schema(query="Fluchtwege"))
+            out = await info.single_fn(info.input_schema(query="Fluchtwege", **kwargs))
         return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
 
     set_turn_intent(file_name=OPEN, shelf="project")
@@ -127,3 +127,22 @@ async def test_an_open_project_file_still_lets_an_office_shelf_document_through(
 
     assert cited[0] == f"{OPEN}, p.2"
     assert "Musterbaubeschreibung.pdf, p.4" in cited
+
+
+class _RerankerPrefersTheOthers:
+    async def rerank(self, query, chunks, top_n=None):
+        return sorted(chunks, key=lambda chunk: chunk.file_name == OPEN)
+
+
+@pytest.fixture
+def reranker_prefers_the_others(monkeypatch):
+    monkeypatch.setattr(register_module, "_cross_encoder", lambda config: _RerankerPrefersTheOthers())
+
+
+@pytest.mark.parametrize("group_by", [None, "document"])
+async def test_the_open_file_leads_even_when_the_reranker_puts_it_last(search, reranker_prefers_the_others, group_by):
+    others = [_chunk("Brandschutzkonzept.pdf", page, PROJECT, "project") for page in range(1, 9)]
+    cited = await search({PROJECT: [*others, _chunk(OPEN, 7, PROJECT, "project")]}, group_by=group_by)
+
+    assert cited[0] == f"{OPEN}, p.7"
+    assert "Brandschutzkonzept.pdf, p.1" in cited
