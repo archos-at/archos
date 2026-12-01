@@ -134,6 +134,7 @@ describe('the image build wiring', () => {
   it('fails the build when a map or its chunk cannot be copied aside', () => {
     expect(buildStep).toMatch(/done \| xargs -d '\\n' cp --parents -t \/sourcemaps\)/)
     expect(buildStep).toContain('echo "$map"; if [ -f "${map%.map}" ]; then echo "${map%.map}"; fi;')
+    expect(buildStep).toMatch(/cp --parents -t \/sourcemaps\)\s*&&/)
   })
 
   it('copies maps and their chunks aside before it deletes them from the served trees', () => {

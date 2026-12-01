@@ -233,11 +233,15 @@ COPY --from=builder /sourcemaps.tar /
 # Turbopack's build cache after this build, for CI to export
 # (`--target next-cache`, pushed as an image) and keep for the next one. The
 # copy depends on the build's BUILD_ID, so it never comes from a layer cache.
+# When the builder stage itself came from the layer cache (a re-run), the
+# mount is empty and the seed goes back out unchanged instead of nothing.
 # =============================================================================
 FROM base AS next-cache-copy
 COPY --from=builder /app/.next/BUILD_ID /next-cache-build-id
 RUN --mount=type=cache,id=workspace-next-cache,target=/next-cache,sharing=locked \
-    cp -a /next-cache /next-cache-out
+    --mount=type=bind,from=next-cache-seed,target=/next-cache-seed \
+    if [ -n "$(ls -A /next-cache)" ]; then cp -a /next-cache /next-cache-out; \
+    else cp -a /next-cache-seed /next-cache-out; fi
 
 FROM scratch AS next-cache
 COPY --from=next-cache-copy /next-cache-out /
