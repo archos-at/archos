@@ -14,7 +14,7 @@
  * - a run asks each case once, and the conversation it asked in carries the
  *   case's site and facts in place of a project; no other conversation, and no
  *   other organization's turn, does;
- * - an answer is scored against its case, with its seconds and its cost from
+ * - an answer is scored against its case, with its seconds, its rounds and input tokens, and its cost from
  *   the usage ledger, and a case that could not be answered is settled without
  *   a verdict;
  * - a change request's cases run only from preview, a country the platform
@@ -183,6 +183,13 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
       db.execute(sql`INSERT INTO llm_usage_events (organization_id, conversation_id, cost_usd) VALUES
         (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, 0.031), (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, 0.011)`),
     )
+    const stairMessage = (asks.byId.get(stair.askId!) as unknown as AskView).answer!.messageId
+    await context.withTenant({ organizationId: fixed.platformOrg }, () =>
+      db.execute(sql`INSERT INTO llm_usage_events (organization_id, conversation_id, message_id, agent_group, prompt_tokens) VALUES
+        (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, ${stairMessage}, NULL, 1200),
+        (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, ${stairMessage}, NULL, 800),
+        (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, ${stairMessage}, 'rerank', 50)`),
+    )
 
     const done = await run.advanceGoldenRun(operator, started.runId, 0)
     expect(done.summary).toMatchObject({ cases: 2, settled: 2, passed: 1, failed: 1, unanswered: 0 })
@@ -194,6 +201,9 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     expect(settled(STAIR).result?.scores).toMatchObject({ 'golden-case-passed': true, 'golden-expected-values': 1, 'claim-citation-resolves': true, 'golden-seconds': 36.3, 'golden-cost-usd': 0.042 })
     expect(settled(CLASS).passed).toBe(false)
     expect(settled(CLASS).result?.costUsd).toBeNull()
+    expect(settled(STAIR).result).toMatchObject({ rounds: 2, inputTokens: 2050, secondsToFirstWord: null })
+    expect(settled(STAIR).result?.unmeasured).toEqual({ secondsToFirstWord: expect.stringContaining('first streamed text') })
+    expect(settled(CLASS).result).toMatchObject({ rounds: null, inputTokens: null })
     expect(settled(CLASS).result?.checks.filter((check) => !check.passed).map((check) => `${check.kind}:${check.id}`)).toEqual(['citation:Fire Code', 'must_not:confident-with-gap'])
 
     expect((await run.getGoldenRun(viewer, started.runId)).summary.passed).toBe(1)

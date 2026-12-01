@@ -169,6 +169,10 @@ export const GOLDEN_SCORE_NAMES = [
   'claim-citation-resolves',
 ] as const
 
+export const GOLDEN_MEASURES = ['rounds', 'inputTokens', 'secondsToFirstWord'] as const
+
+export type GoldenUnmeasured = Partial<Record<(typeof GOLDEN_MEASURES)[number], string>>
+
 export interface GoldenTurnResult {
   turn: number
   askId: string
@@ -181,6 +185,10 @@ export interface GoldenTurnResult {
   seconds: number | null
   costUsd: number | null
   traceId: string | null
+  rounds?: number | null
+  inputTokens?: number | null
+  secondsToFirstWord?: number | null
+  unmeasured?: GoldenUnmeasured
 }
 
 export interface GoldenCaseResult {
@@ -192,6 +200,10 @@ export interface GoldenCaseResult {
   seconds: number | null
   costUsd: number | null
   traceId: string | null
+  rounds?: number | null
+  inputTokens?: number | null
+  secondsToFirstWord?: number | null
+  unmeasured?: GoldenUnmeasured
   turns?: GoldenTurnResult[]
 }
 
