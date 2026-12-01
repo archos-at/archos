@@ -89,3 +89,24 @@ def test_the_committed_views_are_what_the_registry_generates() -> None:
 
 def test_the_union_reader_sees_members_after_a_comment() -> None:
     assert "office_norm_cited" in gen._ts_union(gen.SERVER_CLIENT, "ServerEvent")
+
+
+def test_the_generator_reads_the_sources_this_test_holds_it_to() -> None:
+    sources = {
+        "apps/workspace/bff/navigation/app-routes.ts",
+        "apps/workspace/bff/analytics/posthog.ts",
+        "apps/workspace/bff/analytics/posthog-server.ts",
+        "packages/agent/src/agent/observability/posthog_client.py",
+        "docs/observability/posthog-events.md",
+        "docs/product/capabilities.md",
+        "packages/brand/identity.json",
+        "configs/product-features.yaml",
+    }
+    read = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in (
+            gen.APP_ROUTES, gen.BROWSER_CLIENT, gen.SERVER_CLIENT, gen.PYTHON_CLIENT,
+            gen.CATALOGUE, gen.CAPABILITIES, gen.IDENTITY, gen.REGISTRY,
+        )
+    }  # fmt: skip
+    assert read == sources
