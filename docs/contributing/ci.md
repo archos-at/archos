@@ -118,8 +118,8 @@ light run always runs in full.
 | Code runner end to end (`runner-e2e`) | `runner_e2e` tier: the code runner, the agent's `tools/execute/` and `tools/documents/`, the office skills, their test | the root venv and the runner's Node toolchain in one job; `task runner:e2e` starts the real runner and drives the agent's `execute` and `file_draft` tools against it (about 20 s after install). The task builds first, so a missing toolchain fails rather than skips |
 | Hatchet engine tests (`hatchet`) | pushes and `ci:full` PRs, `hatchet` tier: the ingest, folder card and research Hatchet code, the BFF's jobs and scheduler, the SDK pins | starts `hatchet-lite` at production's tag and its Postgres, makes an API token in the container (`ci/hatchet_engine.sh`), and runs every suite that otherwise skips without an engine, one matrix job and engine per suite so the slowest (the BFF's, ~2 min) bounds it rather than the sum (~7 min): `test_ingest_workflow_engine.py`, `test_folder_card_workflow_engine.py`, `test_research_workflow_engine.py` and each `bff/*/orchestrator.integration.spec.ts` over the RLS script's database. Fails when one of them ran no test or skipped one |
 | Image vulns (`trivy`) | a pin added or moved | trivy on those pins |
-| Image build (`image`) | `ci:full` PRs that change an image's inputs (a push builds in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
-| Image build + push (`image-push`) | pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache |
+| Image build (`image`) | `ci:full` PRs that change an image's inputs (the merge queue and a push build in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
+| Image build + push (`image-push`) | merge queue runs and pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache. The queue run builds it, so the push that lands the PR finds the tag and only `publish` tags it |
 | Tag images (`publish`) | pushes, after every check passed | `sha-<commit>` on every image `ci/image_inputs.py` lists (backend, frontend, web, cms, code-runner, browser-renderer), and `latest` on `develop` |
 | `CI OK` (`ci-ok`) | always | fails unless every needed job passed or was skipped; on a green `ci:full` PR, records the tested tree for reuse |
 
@@ -238,7 +238,7 @@ deploy exactly as before.
 
 | Piece | Where | What it does |
 |---|---|---|
-| Source maps and release | The frontend Docker build (inject, offline) and `.github/workflows/sourcemaps.yml` (upload, after CI) | The build emits maps and injects a chunk id into each shipped chunk; `image-push` exports the maps as an artifact; the Source maps workflow uploads them for release `workspace-ui` at the commit that built the image, the `GIT_SHA` the container reports |
+| Source maps and release | The frontend Docker build (inject, offline) and `.github/workflows/sourcemaps.yml` (upload, after CI) | The build emits maps and injects a chunk id into each shipped chunk; `image-push` exports the maps as an artifact on a queue run or a push; the Source maps workflow uploads them, whether that run went green or red (an image it pushed can still be adopted), for release `workspace-ui` at the commit that built the image, the `GIT_SHA` the container reports |
 | Backend release | `deploy.yml` (staging), before the plan (`PostHog/resolve-release`) | Finds or creates release `grid-agent` at the backend image's commit and hands its id to the Python tiers as `POSTHOG_RELEASE_ID` (below) |
 | Deploy marker | `deploy.yml`, after each `Pulumi up` (`deploy/pulumi/scripts/posthog-annotate.sh`) | A project annotation `deploy dev <sha>` or `deploy prod <sha>` at the time the apply finished. `continue-on-error`: a PostHog outage never turns a deploy red |
 
@@ -352,7 +352,10 @@ A pull request run tests the PR against the develop it branched from, not
 against the PR merged just before it. The merge queue closes that gap. `ci.yml`
 answers its `merge_group` event with a full run (`ci/ci_depth.py`) on the
 queue's merge of develop and the PRs ahead. That run records its tree as green,
-and the push that lands it reuses the result (`ci/reuse_green_run.py`). The
+and the push that lands it reuses the result (`ci/reuse_green_run.py`) and the
+images the queue run pushed (`image-push`), so a landed PR costs the push only
+`Plan` and `publish`. An image the queue built reports the queue commit as its
+`GIT_SHA`, as an adopted image reports the older commit that built it. The
 queue is on: **Require merge queue** in the `protect-develop` ruleset
 (Settings → Rules → Rulesets) merges by squash, groups 1 to 5 PRs and fails a
 check that reports nothing within 20 minutes; `CI OK` is the required check
@@ -628,8 +631,11 @@ that does not serve one of the jobs in the first table needs a reason.
   `needs` as well as `CI OK`'s; the same test checks that.
 - A push diffs against the last green commit (`steps.green.outputs.sha`), never
   `github.event.before`: the previous push hides a red tier.
-- Only `image-push` and `publish` write to GHCR, and only on a push. No pull
-  request job gets `packages: write`.
+- Only `image-push` and `publish` write to GHCR: `image-push` on a merge queue
+  run or a push, `publish` on a push. No pull request job gets `packages: write`.
+  The queue runs only approved code, the same code its push runs. A PR run that
+  edits its own `ci.yml` can still grant itself the scope; closing that is
+  slice 3 of [the north star](ci-north-star.md).
 - Image inputs come from the Dockerfiles' `COPY` lines
   ([`ci/image_inputs.py`](../../ci/image_inputs.py)). Do not hand-list paths.
 - A finding the change did not cause (a new CVE in an untouched pin) belongs in

@@ -99,7 +99,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           . ci/git_auth.sh
-          if [ "$GITHUB_EVENT_NAME" != push ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             python3 ci/image_inputs.py plan --base "$BASE"
           else
             python3 ci/image_inputs.py plan --registry "$GITHUB_REPOSITORY_OWNER"
@@ -882,7 +882,7 @@ jobs:
   image:
     name: Image build (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.depth == 'full' && github.event_name != 'push' && needs.changes.outputs.build != '[]'
+    if: needs.changes.outputs.depth == 'full' && github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -909,7 +909,7 @@ jobs:
   image-push:
     name: Image build + push (${{ matrix.name }})
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.build != '[]'
+    if: (github.event_name == 'push' || github.event_name == 'merge_group') && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
