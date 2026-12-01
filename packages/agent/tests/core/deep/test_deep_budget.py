@@ -119,6 +119,24 @@ class TestTheTokenBudgetIsTheStop:
         assert run.messages[-1].content == "Die Antwort [1]."
         assert run.asked() == [], "the ignored call never reached the transcript"
 
+    async def test_the_tool_free_retry_stays_tool_free_with_every_bound_tool_restored_around_it(self, tracker):
+        from agent.core.deep.middleware.guards import BoundToolsMiddleware
+
+        @tool(description="Run a script in the code runner.")
+        def execute(code: str) -> str:
+            RAN.append(f"execute:{code}")
+            return "ran"
+
+        tools = [*_TOOLS, execute]
+        _spend(tracker, 1500)
+        model = ScriptedChatModel(script=[batch(call("execute", "e", code="1")), _ANSWER])
+
+        run = await DeepRounds(model, tools, max_input_tokens=1000, inner=[BoundToolsMiddleware(tuple(tools))]).turn()
+
+        assert [c.get("bound_tools") for c in model.calls] == [["knowledge_search", "read_passage", "execute"], None]
+        assert RAN == []
+        assert run.messages[-1].content == "Die Antwort [1]."
+
     @pytest.mark.parametrize("limit", [0, 100_000])
     async def test_the_stop_fires_only_at_a_set_limit(self, tracker, limit):
         _spend(tracker, 1500)
