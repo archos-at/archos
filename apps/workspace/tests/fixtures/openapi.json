@@ -33612,7 +33612,7 @@
       "post": {
         "operationId": "platform-knowledge-golden-run",
         "summary": "Run a country’s golden cases through the real answer path and score them",
-        "description": "Starts a run of the country’s golden cases (golden_case records): the released ones, or with `changeRequestId` those of a change request published to preview. Each case is asked as you, in the platform organization, as agent-ask-create asks, at the site and with the facts the case states, on the law released for that country; the platform organization must be entitled to it. Each answer is scored against its case: expected values present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and never decides the case. Asks four cases at once and returns the run; then call platform-knowledge-golden-run-advance until `finishedAt` is set. Uses the platform organization’s model budget. Scores are on each answer’s Langfuse trace, under the dataset run `datasetRun`.",
+        "description": "Starts a run of the country’s golden cases (golden_case records): the released ones, or with `changeRequestId` those of a change request published to preview. Each case is asked as you, in the platform organization, as agent-ask-create asks, at the site and with the facts the case states, on the law released for that country; the platform organization must be entitled to it. Each answer is scored against its case: expected values present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and never decides the case. A case with `followUps` is one conversation: each later question is asked in the same conversation once the answer before it settled, each turn is scored against its own expectations and the case’s must-nots, and the case passes when every turn does. A case with `context.projectName` is asked in the project of that name in the platform organization, and settles unanswered without one. Asks four cases at once and returns the run; then call platform-knowledge-golden-run-advance until `finishedAt` is set. Uses the platform organization’s model budget. Scores are on each answer’s Langfuse trace, under the dataset run `datasetRun`.",
         "tags": [
           "platform"
         ],
@@ -33690,7 +33690,7 @@
       "post": {
         "operationId": "platform-knowledge-golden-run-advance",
         "summary": "Step a golden run: score the cases that were answered and ask the next",
-        "description": "Waits up to `waitSeconds` for the running cases, scores those whose answer arrived, asks the next pending cases (four at once) and returns the run as platform-knowledge-golden-run-get does. Repeat until `finishedAt` is set. Only the person who started the run steps it. A case that could not be answered is settled with `failure` and no verdict.",
+        "description": "Waits up to `waitSeconds` for the running cases, scores those whose answer arrived, asks the next turn of a conversation whose turn settled and then the next pending cases (four asks at once), and returns the run as platform-knowledge-golden-run-get does. Repeat until `finishedAt` is set. Only the person who started the run steps it. A case that could not be answered is settled with `failure` and no verdict; in a conversation the failure names the turn, and the turns before it stay in `turns`.",
         "tags": [
           "platform"
         ],
@@ -33764,7 +33764,7 @@
       "get": {
         "operationId": "platform-knowledge-golden-run-get",
         "summary": "Read a golden run: every case with its verdict, checks and scores",
-        "description": "The run’s `summary` (cases pending, asked, settled, passed, failed, unanswered, and expectations no reviewer confirmed), `medianSeconds`, `medianCostUsd`, the stable `releaseSeq` it was answered on, and per case its `state`, `passed`, and `result`: each check (value, edition, citation, must_not) with `passed`, whether it `decides` and why it failed, the scores by name, the confidence the answer stated, its seconds, cost and trace id. The answer itself is in the asker’s own conversation, by `askId` (agent-ask-get).",
+        "description": "The run’s `summary` (cases pending, asked, settled, passed, failed, unanswered, and expectations no reviewer confirmed), `medianSeconds`, `medianCostUsd`, the stable `releaseSeq` it was answered on, and per case its `state`, `passed`, and `result`: each check (value, edition, citation, must_not) with `passed`, whether it `decides` and why it failed, the scores by name, the confidence the answer stated, its seconds, cost and trace id. A conversation also has `turnCount` and `turns`: each settled turn with its own checks, verdict, ask, trace id, seconds and cost; its checks carry their `turn`, and its seconds and cost are the turns’ sums. The answer itself is in the asker’s own conversation, by `askId` (agent-ask-get).",
         "tags": [
           "platform"
         ],
@@ -37108,6 +37108,7 @@
                                 "territoryId": null,
                                 "facts": {},
                                 "referenceDate": null,
+                                "projectName": null,
                                 "note": null
                               },
                               "type": "object",
@@ -37162,6 +37163,20 @@
                                     }
                                   ]
                                 },
+                                "projectName": {
+                                  "default": null,
+                                  "description": "Asked in the project of this name in the run’s organization, which gives the site and facts.",
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "note": {
                                   "default": null,
                                   "description": "What else the scenario needs that a run cannot state, e.g. an office document.",
@@ -37210,9 +37225,11 @@
                                         "enum": [
                                           "records",
                                           "text",
+                                          "project",
+                                          "conversation",
                                           "unconfirmed"
                                         ],
-                                        "description": "records, text, or unconfirmed: a reviewer still confirms it against the source."
+                                        "description": "records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it."
                                       }
                                     },
                                     "required": [
@@ -37268,9 +37285,11 @@
                                           "enum": [
                                             "records",
                                             "text",
+                                            "project",
+                                            "conversation",
                                             "unconfirmed"
                                           ],
-                                          "description": "records, text, or unconfirmed: a reviewer still confirms it against the source."
+                                          "description": "records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it."
                                         }
                                       },
                                       "required": [
@@ -37327,9 +37346,11 @@
                                         "enum": [
                                           "records",
                                           "text",
+                                          "project",
+                                          "conversation",
                                           "unconfirmed"
                                         ],
-                                        "description": "records, text, or unconfirmed: a reviewer still confirms it against the source."
+                                        "description": "records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it."
                                       }
                                     },
                                     "required": [
@@ -37342,6 +37363,7 @@
                             },
                             "mustNot": {
                               "default": [],
+                              "description": "Held in every turn of the case.",
                               "maxItems": 12,
                               "type": "array",
                               "items": {
@@ -37454,6 +37476,314 @@
                                 "discriminator": {
                                   "propertyName": "kind"
                                 }
+                              }
+                            },
+                            "followUps": {
+                              "default": [],
+                              "description": "Later turns of the same conversation, each asked once the answer before it settled.",
+                              "maxItems": 11,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "question": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  },
+                                  "expected": {
+                                    "default": {
+                                      "values": [],
+                                      "edition": null,
+                                      "citations": []
+                                    },
+                                    "type": "object",
+                                    "properties": {
+                                      "values": {
+                                        "default": [],
+                                        "maxItems": 12,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 120,
+                                              "description": "What the value is, e.g. \"longest escape route to the stair\"."
+                                            },
+                                            "anyOf": {
+                                              "minItems": 1,
+                                              "maxItems": 12,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 160
+                                              },
+                                              "description": "The value as an answer may write it; one of them must appear in the answer."
+                                            },
+                                            "grounding": {
+                                              "type": "string",
+                                              "enum": [
+                                                "records",
+                                                "text",
+                                                "project",
+                                                "conversation",
+                                                "unconfirmed"
+                                              ],
+                                              "description": "records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it."
+                                            }
+                                          },
+                                          "required": [
+                                            "label",
+                                            "anyOf",
+                                            "grounding"
+                                          ]
+                                        }
+                                      },
+                                      "edition": {
+                                        "default": null,
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "editionKey": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+                                                "description": "The edition a right answer rests on, proposed here or already published."
+                                              },
+                                              "anyOf": {
+                                                "minItems": 1,
+                                                "maxItems": 12,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 160
+                                                },
+                                                "description": "How an answer names that edition, e.g. its label."
+                                              },
+                                              "role": {
+                                                "default": null,
+                                                "description": "What the edition is to the site, when the case states it.",
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "binding",
+                                                      "guidance",
+                                                      "interpretation",
+                                                      "authority_practice",
+                                                      "information"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "grounding": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "records",
+                                                  "text",
+                                                  "project",
+                                                  "conversation",
+                                                  "unconfirmed"
+                                                ],
+                                                "description": "records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it."
+                                              }
+                                            },
+                                            "required": [
+                                              "editionKey",
+                                              "anyOf",
+                                              "grounding"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "citations": {
+                                        "default": [],
+                                        "maxItems": 6,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "designation": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 160,
+                                              "description": "The instrument as its citation names it."
+                                            },
+                                            "alsoKnownAs": {
+                                              "default": [],
+                                              "description": "Other names a source may carry for it.",
+                                              "maxItems": 8,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 160
+                                              }
+                                            },
+                                            "locus": {
+                                              "default": null,
+                                              "description": "The clause, section or paragraph, as the citation writes it.",
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 160
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            },
+                                            "grounding": {
+                                              "type": "string",
+                                              "enum": [
+                                                "records",
+                                                "text",
+                                                "project",
+                                                "conversation",
+                                                "unconfirmed"
+                                              ],
+                                              "description": "records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it."
+                                            }
+                                          },
+                                          "required": [
+                                            "designation",
+                                            "grounding"
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "mustNot": {
+                                    "default": [],
+                                    "maxItems": 12,
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "const": "phrase"
+                                            },
+                                            "id": {
+                                              "type": "string",
+                                              "pattern": "^[a-z0-9][a-z0-9-]{0,59}$"
+                                            },
+                                            "in": {
+                                              "default": "answer",
+                                              "type": "string",
+                                              "enum": [
+                                                "answer",
+                                                "confidence_reason"
+                                              ]
+                                            },
+                                            "anyOf": {
+                                              "minItems": 1,
+                                              "maxItems": 12,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 160
+                                              },
+                                              "description": "Violated when one of these appears."
+                                            },
+                                            "whenConfidence": {
+                                              "default": [],
+                                              "description": "Only at these confidence levels; empty: at any.",
+                                              "maxItems": 3,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "low",
+                                                  "medium",
+                                                  "high"
+                                                ]
+                                              }
+                                            },
+                                            "whenRecords": {
+                                              "default": "any",
+                                              "description": "unreleased: only while the site’s records are not published.",
+                                              "type": "string",
+                                              "enum": [
+                                                "any",
+                                                "released",
+                                                "unreleased"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "anyOf"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "const": "source"
+                                            },
+                                            "id": {
+                                              "type": "string",
+                                              "pattern": "^[a-z0-9][a-z0-9-]{0,59}$"
+                                            },
+                                            "sourceKinds": {
+                                              "minItems": 1,
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "building_law",
+                                                  "office",
+                                                  "project",
+                                                  "web",
+                                                  "measurement"
+                                                ]
+                                              },
+                                              "description": "Violated when the answer cites a source of one of these kinds."
+                                            },
+                                            "naming": {
+                                              "default": [],
+                                              "description": "Only a source whose name or address holds one of these; empty: any such source.",
+                                              "maxItems": 12,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 160
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "sourceKinds"
+                                          ]
+                                        }
+                                      ],
+                                      "discriminator": {
+                                        "propertyName": "kind"
+                                      }
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "question"
+                                ]
                               }
                             },
                             "tags": {

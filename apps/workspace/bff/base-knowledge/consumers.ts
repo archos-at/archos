@@ -67,6 +67,10 @@ const GOLDEN_SCORED = {
   file: 'apps/workspace/bff/base-knowledge/golden/score.spec.ts',
   name: 'passes an answer that states the value, names the edition and cites the clause',
 }
+const GOLDEN_TURNS = {
+  file: 'apps/workspace/bff/base-knowledge/golden/score.spec.ts',
+  name: 'scores each turn against its own expectations and the case’s must-nots',
+}
 const PLATFORM_STORE = 'apps/workspace/bff/base-knowledge/platform/store.ts'
 const PLATFORM_RELEASE = 'apps/workspace/bff/base-knowledge/platform/release.ts'
 const PLATFORM_READ = 'apps/workspace/bff/base-knowledge/platform/office-read.ts'
@@ -348,6 +352,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_golden_case_revisions.context', consumer: GOLDEN_TURN, test: GOLDEN_RUN },
   { element: 'knowledge_golden_case_revisions.expected', consumer: GOLDEN_SCORE, test: GOLDEN_SCORED },
   { element: 'knowledge_golden_case_revisions.must_not', consumer: GOLDEN_SCORE, test: GOLDEN_SCORED },
+  { element: 'knowledge_golden_case_revisions.follow_ups', consumer: GOLDEN_SCORE, test: GOLDEN_TURNS },
   { element: 'knowledge_golden_case_revisions.tags', consumer: GOLDEN_REPOSITORY, test: GOLDEN_RUN },
   { element: 'knowledge_source_credentials.id', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_credentials.record_id', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },

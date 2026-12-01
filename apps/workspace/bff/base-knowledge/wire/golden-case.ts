@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { SOURCE_KINDS } from '@/shared/vocabularies.generated'
 import { EDITION_ROLES } from './vocab'
 
-export const GOLDEN_GROUNDINGS = ['records', 'text', 'unconfirmed'] as const
+export const GOLDEN_GROUNDINGS = ['records', 'text', 'project', 'conversation', 'unconfirmed'] as const
 export type GoldenGrounding = (typeof GOLDEN_GROUNDINGS)[number]
 
 export const ANSWER_CONFIDENCE_LEVELS = ['low', 'medium', 'high'] as const
@@ -15,7 +15,9 @@ export const GOLDEN_PHRASE_TARGETS = ['answer', 'confidence_reason'] as const
 const phrase = z.string().trim().min(1).max(160)
 const phrases = z.array(phrase).min(1).max(12)
 const ruleId = z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,59}$/, 'lower-case words and dashes, e.g. "web-copy-cited"')
-const grounding = z.enum(GOLDEN_GROUNDINGS).describe('records, text, or unconfirmed: a reviewer still confirms it against the source.')
+const grounding = z
+  .enum(GOLDEN_GROUNDINGS)
+  .describe('records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it.')
 
 const expectedValue = z.object({
   label: z.string().trim().min(1).max(120).describe('What the value is, e.g. "longest escape route to the stair".'),
@@ -40,9 +42,41 @@ const mustNot = z.discriminatedUnion('kind', [
   }),
 ])
 
+function expectedSchema(recordKey: z.ZodType<string>) {
+  return z.object({
+    values: z.array(expectedValue).max(12).default([]),
+    edition: z
+      .object({
+        editionKey: recordKey.describe('The edition a right answer rests on, proposed here or already published.'),
+        anyOf: phrases.describe('How an answer names that edition, e.g. its label.'),
+        role: z.enum(EDITION_ROLES).nullable().default(null).describe('What the edition is to the site, when the case states it.'),
+        grounding,
+      })
+      .nullable()
+      .default(null),
+    citations: z
+      .array(
+        z.object({
+          designation: phrase.describe('The instrument as its citation names it.'),
+          alsoKnownAs: z.array(phrase).max(8).default([]).describe('Other names a source may carry for it.'),
+          locus: phrase.nullable().default(null).describe('The clause, section or paragraph, as the citation writes it.'),
+          grounding,
+        }),
+      )
+      .max(6)
+      .default([]),
+  })
+}
+
+const question = z.string().trim().min(1).max(1000)
+const mustNots = z.array(mustNot).max(12).default([])
+
+export const MAX_GOLDEN_FOLLOW_UPS = 11
+
 export function goldenCaseFields(territoryId: z.ZodType<string>, recordKey: z.ZodType<string>) {
+  const expected = expectedSchema(recordKey)
   return {
-    question: z.string().trim().min(1).max(1000).describe('The question as a person asks it.'),
+    question: question.describe('The question as a person asks it.'),
     language: z.string().trim().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, 'a BCP 47 tag such as de-AT').describe('The language of the question and of every expected phrase.'),
     context: z
       .object({
@@ -52,33 +86,30 @@ export function goldenCaseFields(territoryId: z.ZodType<string>, recordKey: z.Zo
           .default({})
           .describe('The project facts the question needs, by fact key (fact_definitions).'),
         referenceDate: z.iso.date().nullable().default(null).describe('The day the answer is about, e.g. a filing day; null: today.'),
+        projectName: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .nullable()
+          .default(null)
+          .describe('Asked in the project of this name in the run’s organization, which gives the site and facts.'),
         note: z.string().trim().min(1).max(500).nullable().default(null).describe('What else the scenario needs that a run cannot state, e.g. an office document.'),
       })
-      .default({ territoryId: null, facts: {}, referenceDate: null, note: null }),
-    expected: z.object({
-      values: z.array(expectedValue).max(12).default([]),
-      edition: z
-        .object({
-          editionKey: recordKey.describe('The edition a right answer rests on, proposed here or already published.'),
-          anyOf: phrases.describe('How an answer names that edition, e.g. its label.'),
-          role: z.enum(EDITION_ROLES).nullable().default(null).describe('What the edition is to the site, when the case states it.'),
-          grounding,
-        })
-        .nullable()
-        .default(null),
-      citations: z
-        .array(
-          z.object({
-            designation: phrase.describe('The instrument as its citation names it.'),
-            alsoKnownAs: z.array(phrase).max(8).default([]).describe('Other names a source may carry for it.'),
-            locus: phrase.nullable().default(null).describe('The clause, section or paragraph, as the citation writes it.'),
-            grounding,
-          }),
-        )
-        .max(6)
-        .default([]),
-    }),
-    mustNot: z.array(mustNot).max(12).default([]),
+      .default({ territoryId: null, facts: {}, referenceDate: null, projectName: null, note: null }),
+    expected,
+    mustNot: mustNots.describe('Held in every turn of the case.'),
+    followUps: z
+      .array(
+        z.object({
+          question,
+          expected: expected.default({ values: [], edition: null, citations: [] }),
+          mustNot: mustNots,
+        }),
+      )
+      .max(MAX_GOLDEN_FOLLOW_UPS)
+      .default([])
+      .describe('Later turns of the same conversation, each asked once the answer before it settled.'),
     tags: z.array(z.string().trim().regex(/^[a-z0-9][a-z0-9:_-]{0,39}$/)).max(20).default([]),
   }
 }
@@ -87,6 +118,7 @@ type Fields = ReturnType<typeof goldenCaseFields>
 export type GoldenCaseContext = z.infer<Fields['context']>
 export type GoldenCaseExpected = z.infer<Fields['expected']>
 export type GoldenCaseMustNot = z.infer<typeof mustNot>
+export type GoldenFollowUp = z.infer<Fields['followUps']>[number]
 
 export interface GoldenCase {
   key: string
@@ -95,6 +127,7 @@ export interface GoldenCase {
   context: GoldenCaseContext
   expected: GoldenCaseExpected
   mustNot: GoldenCaseMustNot[]
+  followUps: GoldenFollowUp[]
   tags: string[]
 }
 
@@ -121,18 +154,34 @@ export interface GoldenCheck {
   passed: boolean
   decides: boolean
   detail: string
+  turn?: number
 }
 
 export type GoldenScores = Partial<Record<(typeof GOLDEN_SCORE_NAMES)[number], number | boolean>>
 
 export const GOLDEN_SCORE_NAMES = [
   'golden-case-passed',
+  'golden-turn-passed',
   'golden-expected-values',
   'golden-must-not-violations',
   'golden-seconds',
   'golden-cost-usd',
   'claim-citation-resolves',
 ] as const
+
+export interface GoldenTurnResult {
+  turn: number
+  askId: string
+  passed: boolean
+  checks: GoldenCheck[]
+  scores: GoldenScores
+  unconfirmed: number
+  unverified: boolean
+  confidence: AnswerConfidenceLevel | null
+  seconds: number | null
+  costUsd: number | null
+  traceId: string | null
+}
 
 export interface GoldenCaseResult {
   checks: GoldenCheck[]
@@ -143,6 +192,7 @@ export interface GoldenCaseResult {
   seconds: number | null
   costUsd: number | null
   traceId: string | null
+  turns?: GoldenTurnResult[]
 }
 
 export const goldenRunBodySchema = z.object({
@@ -166,6 +216,8 @@ export interface GoldenRunCaseView {
   key: string
   recordId: string
   question: string
+  turnCount: number
+  turns: GoldenTurnResult[]
   state: 'pending' | 'asked' | 'settled'
   passed: boolean | null
   failure: string | null

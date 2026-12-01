@@ -681,6 +681,15 @@ measured on dev, after it is deployed there: the AT golden run before and after.
    live asks on dev (`agent-ask-create`) for the questions the change was made
    for, where the golden cases hold none.
 
+A change to how the agent carries a conversation (memory, its graph, the move
+to deepagents) is read on the conversations among the cases (tag `multi-turn`):
+each is asked turn by turn in one conversation, and `turns` on its result says
+which turn broke, with that turn's trace. Run just them with
+`"caseKeys": ["at-m1-follow-up-next-storey", …]`. Three of them are asked in a
+project named `3d-testing-detail`, which the platform organization must hold
+with the files their notes name; without it they settle unanswered, before
+asking.
+
 The run asks through the real answer path with the platform organization's own
 model key, on the released records, and scores each answer in Langfuse
 (`golden-case-passed` and the rows beside it in
@@ -809,7 +818,10 @@ A run carries the law of the case's `territoryId` from the same fixture the
 other norm sets read; a case with no site, or a site that fixture does not
 hold, runs with none. A suite run has no citation objects, so the source rules
 read the answer's own source list, and it records no confidence, so a rule on
-the confidence reason is checked by the door's run only.
+the confidence reason is checked by the door's run only. A case with
+`followUps` is a conversation, which the suite cannot ask: it is listed as not
+applicable, and the door's run asks it. Its scorer is mirrored all the same
+(`score_conversation`), held by the fixture's `conversations`.
 
 **The precedent set** (`-- --set precedent`) asks whether the agent uses the
 office's other projects well (docs/roadmap/office-experience.md, step A). Each
