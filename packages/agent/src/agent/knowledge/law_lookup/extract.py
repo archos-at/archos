@@ -9,6 +9,7 @@ from agent.knowledge.law_lookup.fetch import FetchedDocument
 from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
 from agent.knowledge.law_lookup.sections import Section
 from agent.knowledge.law_lookup.sections import headings_index
+from agent.knowledge.law_lookup.sections import is_listing
 from agent.knowledge.law_lookup.sections import split_sections
 from agent.knowledge.law_lookup.sections import subsection_body
 from agent.knowledge.law_lookup.source import LawSource
@@ -31,6 +32,9 @@ async def select_passages(picker, question: str, address: Address, documents, tr
     budget = MAX_PASSAGES
     for fetched in documents[:MAX_DOCUMENTS]:
         sections = split_sections(fetched.document.text, law.grammar)
+        if is_listing(sections, law.grammar):
+            trace.listings[fetched.document.url] = _index_for(fetched, sections, law)
+            continue
         picks = await _pick(picker, question, address, sections, fetched, law)
         if not picks and sections:
             trace.headings.append(_index_for(fetched, sections, law))
