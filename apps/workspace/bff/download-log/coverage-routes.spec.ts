@@ -28,6 +28,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   'projects/[id]/bim/checks/export/route.ts': { exempt: 'a BCF file generated from rule checks; it holds no stored document.' },
   'platform/answer-feedback/export/route.ts': { exempt: 'platform feedback export for the platform owner; no tenant document.' },
   'platform/citation-health/export/route.ts': { exempt: 'platform citation statistics export; no tenant document.' },
+  'platform/skills/[skillId]/export/route.ts': { exempt: 'a platform skill folder as a zip for the platform owner; no tenant document.' },
   'conversations/[id]/messages/[messageId]/export/route.ts': {
     exempt: 'renders one chat answer as a document; it is not a stored file, and the answer is the conversation’s own content.',
   },
