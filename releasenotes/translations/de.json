@@ -3528,6 +3528,10 @@
     "de": "Offene Punkte werden nur dann farblich markiert, wenn sie Ihnen zugewiesen oder überfällig sind. Die Filter stehen in einer Zeile aus abgerundeten Chips; „Alle“ setzt sie zurück. Wer für einen Punkt zuständig ist und bis wann, steht rechts jeweils in einer eigenen Spalte."
   },
   {
+    "en": "Opening a chat no longer flashes the warning that no data sources are selected, the label „Project knowledge only“ on the sources button, or a greyed-out attach button while the sources are still loading.",
+    "de": "Beim Öffnen eines Chats werden während des Ladens der Quellen nicht mehr kurzzeitig die Warnung angezeigt, dass keine Datenquellen ausgewählt sind, die Beschriftung „Nur Projektwissen“ auf dem Quellen-Button oder ein ausgegrauter Anhängen-Button."
+  },
+  {
     "en": "Opening a chat no longer shows „ARCHOS wird verfügbar, sobald Ihre Organisation verifiziert ist“ and a sign-in button for a few seconds while your sign-in is still loading.",
     "de": "Beim Öffnen eines Chats werden nicht mehr für einige Sekunden „ARCHOS wird verfügbar, sobald Ihre Organisation verifiziert ist“ und ein Login-Button angezeigt, während Ihr Login noch geladen wird."
   },
