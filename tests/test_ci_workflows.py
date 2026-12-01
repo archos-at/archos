@@ -988,3 +988,11 @@ def test_the_trivy_scan_runs_the_binary_on_a_runner_without_docker(tmp_path):
     log = calls.read_text(encoding="utf-8").splitlines()
     assert log and all(line.startswith("trivy ") for line in log)
     assert f"--ignorefile {tmp_path}/.trivyignore.yaml" in log[-1]
+
+
+def test_one_commit_publishes_its_sha_tag_once_across_branches():
+    group = JOBS["publish"]["concurrency"]
+    assert group == {"group": "publish-${{ github.sha }}", "cancel-in-progress": False}
+    step = next(s for s in JOBS["publish"]["steps"] if s.get("name", "").startswith("Tag sha-"))
+    assert "tags = [] if tagged else" in step["run"]  # an existing sha- tag is never rewritten
+    assert 'f"{repo}@{source}"' in step["run"]  # tagged from the digest, not the movable inputs- name
