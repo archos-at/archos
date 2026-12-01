@@ -21,6 +21,7 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { internalRead } from '@/lib/documents/document-reader'
+import { emptySkillSnapshot } from '@/lib/jobs/types'
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/jobs-queue/handlers', async () => ({ JOB_HANDLERS: (await import('@/test-utils/scripted-job-handlers')).SCRIPTED_HANDLERS }))
@@ -40,6 +41,7 @@ describe.skipIf(!url)('background-work sweeps against live Postgres', () => {
   let context: typeof import('@/lib/db/tenant-context')
   let documents: typeof import('./repository')
   let queue: typeof import('@/lib/jobs-queue/repository')
+  let tasks: typeof import('@/lib/tasks/repository')
 
   const docs: Record<string, string> = {}
   const nameOf = (id: string) => Object.entries(docs).find(([, value]) => value === id)?.[0]
@@ -93,6 +95,7 @@ describe.skipIf(!url)('background-work sweeps against live Postgres', () => {
     context = await import('@/lib/db/tenant-context')
     documents = await import('./repository')
     queue = await import('@/lib/jobs-queue/repository')
+    tasks = await import('@/lib/tasks/repository')
     db = (await import('@/lib/db')).getDb()
 
     await context.withPlatformAccess('test seed: organizations', async () => {
@@ -317,8 +320,22 @@ describe.skipIf(!url)('background-work sweeps against live Postgres', () => {
   })
 
   it('refuses a filing status the vocabulary does not have', async () => {
+    const run = await context.withTenant({ organizationId: ORG }, () =>
+      tasks.insertRun({
+        organizationId: ORG,
+        projectId: PROJECT,
+        kind: 'deep-research',
+        title: 'a past report',
+        plan: { prompt: 'x', skill: emptySkillSnapshot(), dataSources: null, goal: 'x', subject: null },
+        requesterUserId: USER,
+        trigger: 'delegated',
+        status: 'succeeded',
+        skillSnapshot: emptySkillSnapshot(),
+        backendJobId: `job_filing_check_${STAMP}`,
+      }),
+    )
     const bad = context.withPlatformAccess('test: a status the CHECK refuses', () =>
-      db.execute(sql`UPDATE task_runs SET filing_status = 'someday' WHERE organization_id = ${ORG}`),
+      db.execute(sql`UPDATE task_runs SET filing_status = 'someday' WHERE id = ${run.id}`),
     )
 
     await expect(bad).rejects.toThrow()
