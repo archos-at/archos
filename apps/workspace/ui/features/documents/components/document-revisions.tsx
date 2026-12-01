@@ -57,6 +57,7 @@ import { DocumentReviewControls, type DocumentReviewControlsProps } from './docu
 import { TextComparisonView, type TextComparison } from './revision-text-comparison'
 import { DocumentVersionStateBadge } from './document-version-badge'
 import { useRevisionCompare, type SourceLoader } from './revision-compare'
+import { captureRevisionCompared } from './revision-compare/lib/compare-analytics'
 import type { CompareFile } from './revision-compare/types'
 import { SuggestionNotice } from './revision-notices'
 import { RevisionHeader } from './revision-header'
@@ -133,6 +134,7 @@ export function DocumentRevisions({
           (candidate.kind === 'newer' && candidate.ref.id === other),
       )
       if (!row) return
+      captureRevisionCompared('text', file.filename)
       const own = rowsRef.current.find((candidate) => candidate.kind === 'head' || (candidate.kind === 'version' && candidate.newest))
       const numberOf = (id: string) => (id === other ? row.number : (own?.number ?? 0))
       setTextComparison({ rowKey: row.key, status: 'loading' })
@@ -149,7 +151,7 @@ export function DocumentRevisions({
         if (currentId.current === fileId) setTextComparison({ rowKey: row.key, status: 'failed' })
       }
     },
-    [file.id],
+    [file.id, file.filename],
   )
   const openTextCompare = useCallback(
     (older: CompareFile, newer: CompareFile) => void compareDocumentsAsText(older, newer),
@@ -201,6 +203,7 @@ export function DocumentRevisions({
   const compareText = useCallback(
     async (rowKey: string, from: DocumentVersionView, to: DocumentVersionView, numbers: { from: number; to: number }) => {
       const fileId = file.id
+      captureRevisionCompared('text', file.filename)
       setTextComparison({ rowKey, status: 'loading' })
       try {
         const data = await client.diff(fileId, from.id, to.id)
@@ -216,7 +219,7 @@ export function DocumentRevisions({
         if (currentId.current === fileId) setTextComparison({ rowKey, status: 'failed' })
       }
     },
-    [client, file.id],
+    [client, file.id, file.filename],
   )
 
   if (!showsRevisionsSection({ facts, versionCount: file.versionCount, hasViewer: viewer !== undefined })) return null

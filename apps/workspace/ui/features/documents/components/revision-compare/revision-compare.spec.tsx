@@ -9,6 +9,9 @@ import { regionToPixels } from './lib/regions'
 import { NotComparableError, type CompareRegion, type PageSource, type SourceLoader } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
+const capture = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: capture }))
+
 const visual = vi.hoisted(() => ({
   current: null as unknown as UseRevisionVisualChanges,
   run: vi.fn(async () => {}),
@@ -106,8 +109,18 @@ beforeEach(() => {
   })) as unknown as typeof window.matchMedia
 })
 afterEach(() => restoreObservers())
+beforeEach(() => capture.mockReset())
 
 describe('RevisionCompare modes', () => {
+  it('reports one comparison, in the mode it opened in and the type of the Fassung, however often the mode changes', async () => {
+    await open(setup(1, 1))
+    fireEvent.click(screen.getByTestId('mode-overlay'))
+    fireEvent.click(screen.getByTestId('mode-swipe'))
+    expect(capture.mock.calls.filter(([event]) => event === 'revision_compared')).toEqual([
+      ['revision_compared', { mode: 'side', file_type: 'pdf' }],
+    ])
+  })
+
   it('opens side by side, one pane per Fassung, each named', async () => {
     await open(setup(2, 2))
     expect(screen.getByRole('region', { name: /Older revision: Grundriss_B\.pdf/ })).toBeInTheDocument()
