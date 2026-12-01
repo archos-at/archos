@@ -480,4 +480,5 @@ not_a_use:
     - {route: /app/platform/quality, reason: the operator console}
     - {route: /app/platform/retrieval, reason: the operator console}
     - {route: /app/platform/skills, reason: the operator console}
+    - {route: '/app/platform/skills/[skillId]', reason: the operator console}
     - {route: /app/platform/storage, reason: the operator console}
