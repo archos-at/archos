@@ -5,6 +5,7 @@ import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projec
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { effectiveResourcePermissions } from '@/lib/authz/resource-check'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { neutralizeCollaborationForProject } from '@/lib/collaboration/cleanup'
 import { listConversationIdsForProject } from '@/lib/conversations/repository'
@@ -369,6 +370,15 @@ export async function setProjectStatus(
         ? { name: project.name, from, outcome: change.outcome, endedOn: change.endedOn }
         : { name: project.name, from },
     request,
+  })
+  captureServer({
+    event: 'project_status_changed',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: {
+      status: change.status === 'closed' ? 'closed' : change.status === 'paused' ? 'paused' : from === 'closed' ? 'reopened' : 'resumed',
+      outcome: change.status === 'closed' ? change.outcome : undefined,
+    },
   })
   return project
 }

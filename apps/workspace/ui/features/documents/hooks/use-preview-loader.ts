@@ -1,8 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
 import type { FileItem } from '../file-types'
 
 export type PreviewFailureStage = 'request' | 'status' | 'viewer'
+
+export type PreviewOpenedKind = 'image' | 'text' | 'office' | 'dxf'
+
+export function previewOpenedKind(
+  file: Pick<FileItem, 'contentType' | 'filename'>,
+  { isTextual, isOfficeRendition }: { isTextual: boolean; isOfficeRendition: boolean }
+): { kind: PreviewOpenedKind; library: 'browser' | 'inline' | 'rendition' } | null {
+  if (isTextual) return { kind: 'text', library: 'inline' }
+  if (isOfficeRendition) {
+    return { kind: isDrawingRenditionSource(file) ? 'dxf' : 'office', library: 'rendition' }
+  }
+  if ((file.contentType ?? '').startsWith('image/')) return { kind: 'image', library: 'browser' }
+  return null
+}
 
 export function usePreviewLoader({
   file,
@@ -24,6 +39,17 @@ export function usePreviewLoader({
   const [previewText, setPreviewText] = useState<{ text: string; truncated: boolean } | null>(null)
   const [previewFailures, setPreviewFailures] = useState(0)
   const failures = useRef(0)
+  const opened = useRef<string | null>(null)
+
+  const countOpened = useCallback(() => {
+    if (opened.current === file.id) return
+    opened.current = file.id
+    const shown = previewOpenedKind(
+      { contentType: file.contentType, filename: file.filename },
+      { isTextual, isOfficeRendition }
+    )
+    if (shown) capturePosthog('document_opened', shown)
+  }, [file.id, file.contentType, file.filename, isTextual, isOfficeRendition])
 
   const countFailures = useCallback((count: number) => {
     failures.current = count
@@ -80,6 +106,7 @@ export function usePreviewLoader({
           if (typeof data?.text === 'string') {
             setPreviewText({ text: data.text, truncated: data.truncated === true })
             countFailures(0)
+            countOpened()
           } else if (gone) {
             setPreviewGone(true)
           } else {
@@ -129,6 +156,7 @@ export function usePreviewLoader({
           setPreviewUrl(data.url)
           setPreviewImageUrl(typeof data.imageUrl === 'string' ? data.imageUrl : null)
           countFailures(0)
+          countOpened()
         } else if (gone) {
           setPreviewGone(true)
         } else {
@@ -142,7 +170,7 @@ export function usePreviewLoader({
       .finally(() => {
         if (!signal.aborted) setIsLoading(false)
       })
-  }, [file.id, canPreview, isTextual, isOfficeRendition, fail, countFailures])
+  }, [file.id, canPreview, isTextual, isOfficeRendition, fail, countFailures, countOpened])
 
   const handlePdfFailed = useCallback(() => {
     setPreviewUrl(null)

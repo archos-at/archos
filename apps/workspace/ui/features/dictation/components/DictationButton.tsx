@@ -112,6 +112,7 @@ export function DictationControl({
               if (state.phase === 'unavailable') onExplain?.(reason)
             }}
             data-testid="dictation-unavailable"
+            data-attr="dictation-unavailable"
           >
             <Mic className="size-4" aria-hidden="true" />
           </Button>
@@ -134,6 +135,7 @@ export function DictationControl({
         aria-label={`${t('dictation.stop')} (${t('dictation.recording', { elapsed })})`}
         title={t('dictation.stop')}
         data-testid="dictation-recording"
+        data-attr="dictation-stop"
       >
         <Square className="size-3 fill-current" aria-hidden="true" />
         <AudioWave levels={state.levels} className="pointer-coarse:hidden" />
@@ -169,6 +171,7 @@ export function DictationControl({
             : t('dictation.startHint', { seconds: MAX_DICTATION_SECONDS })
       }
       data-testid="dictation-button"
+      data-attr="dictation-start"
     >
       {busy ? (
         <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -216,6 +219,7 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
       type="button"
       onClick={onToggle}
       data-testid="dictation-strip"
+      data-attr="dictation-stop"
       aria-label={`${tCapture('dictation.tapToInsert')} (${elapsed})`}
       className={cn(
         'bg-muted/70 focus-visible:ring-ring/50 pointer-coarse:flex relative mt-2 hidden min-h-12 w-full items-center gap-3 overflow-hidden rounded-lg px-3.5 text-left focus-visible:outline-none focus-visible:ring-2 active:scale-[0.99] motion-reduce:active:scale-100',

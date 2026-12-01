@@ -57,6 +57,7 @@ import { DocumentReviewControls, type DocumentReviewControlsProps } from './docu
 import { TextComparisonView, type TextComparison } from './revision-text-comparison'
 import { DocumentVersionStateBadge } from './document-version-badge'
 import { useRevisionCompare, type SourceLoader } from './revision-compare'
+import { captureRevisionCompared } from './revision-compare/lib/compare-analytics'
 import type { CompareFile } from './revision-compare/types'
 import { SuggestionNotice } from './revision-notices'
 import { RevisionHeader } from './revision-header'
@@ -133,6 +134,7 @@ export function DocumentRevisions({
           (candidate.kind === 'newer' && candidate.ref.id === other),
       )
       if (!row) return
+      captureRevisionCompared('text', file.filename)
       const own = rowsRef.current.find((candidate) => candidate.kind === 'head' || (candidate.kind === 'version' && candidate.newest))
       const numberOf = (id: string) => (id === other ? row.number : (own?.number ?? 0))
       setTextComparison({ rowKey: row.key, status: 'loading' })
@@ -149,7 +151,7 @@ export function DocumentRevisions({
         if (currentId.current === fileId) setTextComparison({ rowKey: row.key, status: 'failed' })
       }
     },
-    [file.id],
+    [file.id, file.filename],
   )
   const openTextCompare = useCallback(
     (older: CompareFile, newer: CompareFile) => void compareDocumentsAsText(older, newer),
@@ -201,6 +203,7 @@ export function DocumentRevisions({
   const compareText = useCallback(
     async (rowKey: string, from: DocumentVersionView, to: DocumentVersionView, numbers: { from: number; to: number }) => {
       const fileId = file.id
+      captureRevisionCompared('text', file.filename)
       setTextComparison({ rowKey, status: 'loading' })
       try {
         const data = await client.diff(fileId, from.id, to.id)
@@ -216,7 +219,7 @@ export function DocumentRevisions({
         if (currentId.current === fileId) setTextComparison({ rowKey, status: 'failed' })
       }
     },
-    [client, file.id],
+    [client, file.id, file.filename],
   )
 
   if (!showsRevisionsSection({ facts, versionCount: file.versionCount, hasViewer: viewer !== undefined })) return null
@@ -296,6 +299,7 @@ export function DocumentRevisions({
         href: versionFileUrl(file.id, version.id, { download: true }),
         download: true,
         testId: 'revision-version-download',
+        attr: 'document-version-download',
       })
     }
     if (row.predecessor && predecessorNumber !== null && openable && row.predecessor.bytesReadable !== false) {
@@ -307,6 +311,7 @@ export function DocumentRevisions({
         disabled: textComparison?.rowKey === row.key && textComparison.status === 'loading',
         onSelect: () => void compareText(row.key, predecessor, version, { from: predecessorNumber, to: row.number }),
         testId: 'document-version-compare',
+        attr: 'revision-text-compare',
       })
     }
     const change = rowChange(row, changeSummary)
@@ -378,6 +383,7 @@ export function DocumentRevisions({
     label: t('preview.revision.compare'),
     onSelect: () => openRevisionCompare(older, newer),
     testId: 'revision-compare',
+    attr: 'revision-compare-open',
   })
 
   const openAction = (documentId: string) =>
@@ -421,6 +427,7 @@ export function DocumentRevisions({
               <RowAction
                 onClick={() => openRevisionCompare({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename })}
                 data-testid="revision-compare-previous"
+                data-attr="revision-compare-open"
               >
                 {t('preview.revision.compare')}
               </RowAction>

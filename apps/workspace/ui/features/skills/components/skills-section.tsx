@@ -146,6 +146,7 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
           <button
             type="button"
             onClick={() => setSelected(rowKey(skill))}
+            data-attr="skill-open"
             className="max-w-full truncate rounded-sm text-left font-mono text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2"
             aria-label={t('toolbox.actions.openAria', { name: skill.name })}
           >
@@ -168,6 +169,7 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
             checked={skill.enabled}
             disabled={busy.includes(rowKey(skill))}
             onCheckedChange={(next) => void toggle(skill, next)}
+            data-attr="skill-toggle"
             aria-label={t('toolbox.actions.enabledAria', { name: skill.name })}
           />
         )}

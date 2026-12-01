@@ -81,6 +81,7 @@ export function InboundMailRow({ mail, href, open, focused, checked, onCheckedCh
             onCheckedChange={(value) => onCheckedChange(value === true)}
             aria-label={t('row.select', { subject })}
             data-testid="inbound-mail-row-checkbox"
+            data-attr="inbox-mail-select"
           />
         )}
       </div>
@@ -96,6 +97,7 @@ export function InboundMailRow({ mail, href, open, focused, checked, onCheckedCh
         }}
         aria-current={open ? 'page' : undefined}
         data-testid="inbound-mail-row-link"
+        data-attr="inbox-mail-open"
         className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-inline outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60"
       >
         <span className="flex min-w-0 items-baseline gap-2">

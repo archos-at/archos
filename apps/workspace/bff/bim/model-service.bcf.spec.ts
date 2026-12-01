@@ -81,6 +81,9 @@ vi.mock('./query', () => ({
   }),
 }))
 
+const captureServer = vi.fn()
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unknown[]) => captureServer(...args) }))
+
 import {
   confirmAccessibleCheck,
   exportAccessibleComplianceBcf,
@@ -155,6 +158,28 @@ describe('exportAccessibleComplianceBcf', () => {
       { op: 'compliance', buildingClass: 4, mainUse: 'residential' },
       { modelId: 'm-3', organizationId: 'org-1' }
     )
+  })
+
+  it('sends model_check_exported with the format and the topic count, no names', async () => {
+    vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-3', filename: 'Haus-A_V3.ifc' })])
+
+    await byName('Haus-A_V3.ifc')
+
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'model_check_exported',
+      distinctId: 'user-1',
+      organizationId: 'org-1',
+      properties: { format: 'bcf', topics: 1 },
+    })
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Haus-A')
+  })
+
+  it('sends nothing when the model cannot be resolved', async () => {
+    vi.mocked(listBimModels).mockResolvedValue([])
+
+    await expect(byName('Haus-B.ifc')).rejects.toThrow()
+
+    expect(captureServer).not.toHaveBeenCalled()
   })
 
   it('matches case-insensitively, because a file name is not a key', async () => {

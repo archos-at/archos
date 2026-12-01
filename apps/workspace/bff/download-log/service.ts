@@ -1,6 +1,8 @@
 import 'server-only'
 import type { ProjectStatus } from '@/lib/projects/project-status'
 import { BadRequestError, ForbiddenError, ServiceUnavailableError } from '@/lib/api/errors'
+import { fileTypeOf } from '@/lib/analytics/ingest-events'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEvent, recordAuditEventOrThrow } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import {
@@ -48,6 +50,7 @@ export type LoggedDocument = Pick<
 
 export interface RecordAccessOptions {
   versionId?: string | null
+  asPdf?: boolean
 }
 
 const NAME_LIMIT = 500
@@ -64,6 +67,27 @@ export async function recordDocumentAccess(
   doc: LoggedDocument,
   kind: DownloadLogKind,
   options: RecordAccessOptions = {}
+): Promise<void> {
+  await logDocumentAccess(session, doc, kind, options)
+  captureServer({
+    event: 'document_downloaded',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: {
+      document_id: doc.id,
+      kind,
+      access: isOpenKind(kind) ? 'open' : 'download',
+      as_pdf: options.asPdf ?? (kind === 'pdf' ? true : undefined),
+      file_type: fileTypeOf(doc.filename),
+    },
+  })
+}
+
+async function logDocumentAccess(
+  session: AuthorizedSession,
+  doc: LoggedDocument,
+  kind: DownloadLogKind,
+  options: RecordAccessOptions
 ): Promise<void> {
   let ownList = false
   let decided = false

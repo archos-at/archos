@@ -280,7 +280,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       </DropdownMenuItem>
                     )}
                     {canShare && (
-                      <DropdownMenuItem onSelect={() => setIsShareOpen(true)} className="sm:hidden" data-testid="share-button">
+                      <DropdownMenuItem onSelect={() => setIsShareOpen(true)} className="sm:hidden" data-testid="share-button" data-attr="share-open">
                         <Share2 className="size-4" aria-hidden="true" />
                         {tCollab('sharing.action')}
                       </DropdownMenuItem>

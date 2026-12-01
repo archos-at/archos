@@ -16,6 +16,8 @@ vi.mock('./repository', () => ({
   deletePersonalMemory: vi.fn(),
   deleteAllPersonalMemory: vi.fn(),
 }))
+const { captureServer } = vi.hoisted(() => ({ captureServer: vi.fn() }))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 vi.mock('@/lib/upload-screening/service', () => ({
   maskChatText: vi.fn(async (_org: string, text: string) => ({ text: text.replace(/AT\d{18}/g, '[IBAN]') })),
 }))
@@ -450,5 +452,82 @@ describe('buildPersonalMemoryDigest', () => {
         '- [preference] "Answers in short paragraphs."',
       ].join('\n')
     )
+  })
+})
+
+describe('personal_memory_changed', () => {
+  const change = (properties: Record<string, unknown>) => ({
+    event: 'personal_memory_changed',
+    distinctId: 'user_1',
+    organizationId: 'org_1',
+    properties,
+  })
+
+  it('is sent as added for a new note, with its provenance and never its words', async () => {
+    vi.mocked(insertPersonalMemory).mockImplementation(async (values) => note(values as Partial<PersonalMemoryItem>))
+
+    await createPersonalMemoryItem(OWNER, { kind: 'preference', content: 'Geheime Vorliebe.', provenanceType: 'user' })
+
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'added', provenance: 'user' }))
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Geheime')
+  })
+
+  it('is not sent for a note that already existed', async () => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note())
+    vi.mocked(touchPersonalMemory).mockResolvedValue(note())
+
+    await createPersonalMemoryItem(OWNER, { kind: 'preference', content: 'Answers in short paragraphs.', provenanceType: 'agent' })
+
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ content: 'Neu.' }, 'edited'],
+    [{ pinned: true }, 'pinned'],
+    [{ pinned: false }, 'unpinned'],
+    [{ pinned: true, topic: 'Büro' }, 'edited'],
+  ])('is sent for the edit %j as %s', async (patch, expected) => {
+    vi.mocked(updatePersonalMemory).mockResolvedValue(note())
+
+    await editPersonalMemoryItem(OWNER, note().id, patch)
+
+    expect(captureServer).toHaveBeenCalledWith(change({ change: expected }))
+  })
+
+  it('is not sent for an edit of a note that is gone', async () => {
+    vi.mocked(updatePersonalMemory).mockResolvedValue(null)
+
+    await editPersonalMemoryItem(OWNER, note().id, { pinned: true })
+
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+
+  it('is sent as removed for a removal, and not for one that removed nothing', async () => {
+    vi.mocked(deletePersonalMemory).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    await removePersonalMemoryItem(OWNER, note().id)
+    await removePersonalMemoryItem(OWNER, note().id)
+
+    expect(captureServer).toHaveBeenCalledTimes(1)
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'removed' }))
+  })
+
+  it('is sent as removed when the agent forgets a note', async () => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note())
+    vi.mocked(deletePersonalMemory).mockResolvedValue(true)
+
+    await forgetPersonalMemoryItem(OWNER, 'Answers in short paragraphs.')
+
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'removed' }))
+  })
+
+  it('is sent as cleared with how many went, and not for an empty memory', async () => {
+    vi.mocked(deleteAllPersonalMemory).mockResolvedValueOnce(4).mockResolvedValueOnce(0)
+
+    await clearPersonalMemory(OWNER)
+    await clearPersonalMemory(OWNER)
+
+    expect(captureServer).toHaveBeenCalledTimes(1)
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'cleared', count: 4 }))
   })
 })

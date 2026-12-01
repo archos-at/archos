@@ -301,6 +301,7 @@ export function SkillEditorDialog({
       {([canSubmit, isSubmitting]) => (
         <Button
           type="submit"
+          data-attr="skill-save"
           disabled={!canSubmit || isSubmitting || !review.gate.checked}
           aria-busy={isSubmitting}
           aria-describedby={review.gate.checked ? undefined : 'skill-review-required'}

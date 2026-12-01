@@ -17,7 +17,7 @@ import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewer
 import { recordAuditEvent } from '@/lib/audit/service'
 import { admitOrDiscard, admitReplacementOrDiscard } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
-import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
+import { announceDocumentUploaded, uploadShelfOf } from '@/lib/analytics/ingest-events'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { contentDigest } from './content-digest'
 import { documentReadFamily } from './document-status'
@@ -399,6 +399,7 @@ export async function uploadToShelf(
     documentId,
     uploadId: upload.uploadBatchId,
     replaced: placed.replaced,
+    shelf: uploadShelfOf(shelf.kind),
   })
 
   await uploadAuditEvent(session, shelf, request, {

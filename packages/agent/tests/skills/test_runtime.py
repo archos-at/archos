@@ -287,3 +287,59 @@ def test_an_ordinary_activated_skill_is_not_hidden() -> None:
     runtime = _runtime(S1)
     _read(runtime, "alpha")
     assert runtime.hidden_activated == ()
+
+
+class TestSkillActivatedAnalytics:
+    @pytest.fixture
+    def sent(self, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict]]:
+        from agent.observability import posthog_client
+
+        events: list[tuple[str, dict]] = []
+
+        def capture(event: str, *, distinct_id=None, properties=None, organization_id=None) -> bool:
+            assert distinct_id is None and organization_id is None, "identity comes from the signed envelope"
+            events.append((event, dict(properties or {})))
+            return True
+
+        monkeypatch.setattr(posthog_client, "capture", capture)
+        return events
+
+    def test_one_event_per_activation_however_often_it_is_read(self, sent) -> None:
+        runtime = _runtime(S1, S2)
+        _read(runtime, "alpha")
+        _read(runtime, "alpha")
+        _read(runtime, "beta")
+
+        assert [event for event, _ in sent] == ["skill_activated", "skill_activated"]
+
+    def test_a_built_in_skill_is_named(self, sent) -> None:
+        _read(_runtime(S1), "alpha")
+
+        assert sent == [("skill_activated", {"hidden": False, "builtin": True, "scope": "platform", "name": "alpha"})]
+
+    @pytest.mark.parametrize(
+        ("scope", "reported"), [("organization", "office"), ("project", "project"), ("user", "personal")]
+    )
+    def test_an_offices_or_persons_own_skill_is_never_named(self, sent, scope: str, reported: str) -> None:
+        own = TITLED.model_copy(update={"scope": scope})
+        _read(_runtime(own), own.name)
+
+        ((event, properties),) = sent
+        assert event == "skill_activated"
+        assert properties == {"hidden": False, "builtin": False, "scope": reported}
+        assert own.name not in str(properties)
+
+    def test_a_hidden_skill_says_so(self, sent) -> None:
+        _read(_runtime(HIDDEN), HIDDEN.name)
+
+        assert sent[0][1]["hidden"] is True
+
+    def test_a_failing_capture_does_not_break_the_read(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from agent.observability import posthog_client
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("down")
+
+        monkeypatch.setattr(posthog_client, "capture", boom)
+
+        assert "alpha body" in _read(_runtime(S1), "alpha")
