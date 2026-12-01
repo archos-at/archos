@@ -81,6 +81,22 @@
         },
         {
           "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "{productName} answers faster. It stops looking once a retrieved passage or the project's record answers the question, makes independent lookups at the same time, and keeps an answer about one value short.",
+            "de": "{productName} antwortet schneller. Es sucht nicht weiter, sobald eine gefundene Textstelle oder der Projektdatensatz die Frage beantwortet, führt unabhängige Abfragen parallel durch und hält Antworten zu einzelnen Werten kurz."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "A question about a place outside the covered region is answered at once, saying that the place is not covered, without a web search.",
+            "de": "Eine Frage zu einem Ort außerhalb der abgedeckten Region wird sofort beantwortet: Der Ort ist nicht abgedeckt – ohne Websuche."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "general",
           "text": {
             "en": "Feedback and replies to the team are now written in a rich text editor: format your text, add links and lists, and paste or drop screenshots right where they belong. Screenshots stay in your office's storage.",

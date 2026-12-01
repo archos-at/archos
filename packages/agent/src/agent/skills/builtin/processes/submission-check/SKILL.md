@@ -21,7 +21,7 @@ drawing.
 Most jurisdictions know several procedures (a full permit, a notification, a
 deviation, a completion notice), each with its own package. The site's law
 decides which applies. Read the jurisdiction from the project's facts and the
-building-law block in `/memory/project.md`, and name it. If it is missing, that
+building-law block in `/context/project/law.md`, and name it. If it is missing, that
 is the one question.
 
 **Done** once procedure and jurisdiction are named.
