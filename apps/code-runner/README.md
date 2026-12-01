@@ -216,6 +216,17 @@ It needs the root venv as well as this toolchain, so CI runs it in its own `runn
 grace. `pyproject.toml`'s `addopts` deselects the marker everywhere else; the test skips itself
 when node or the build is missing, which the task's build step rules out.
 
+The skills' scripts are not in this repository: every skill is a folder in the database
+(ADR-0206), so `test/skill-scripts.test.mjs` skips unless `SKILLS_DIR` names a folder of skill
+folders. A library change (`libraries.json`, `house-style`, the bundle) runs it against the skills
+live on dev: export each (`platform-skill-export` on the platform door, or Export in Platform →
+Skills), unzip them side by side, and run
+`SKILLS_DIR=<that folder> node --test test/skill-scripts.test.mjs` after `node build/build.mjs`.
+Each folder is mounted at `/workspace/skills/<name>/`; what a `scripts/sample-*` script writes is
+handed to the others under `/workspace/in/`; every other script runs, in as many passes as its
+inputs need, and each file it writes must open as its type. Without Docker the scripts that drive
+the browser are skipped and named. A script this breaks breaks for every office.
+
 The build (`build/build.mjs`) bundles each manifest library with esbuild into one ES module
 (browser/worker conditions, Node built-ins left to the isolate's `nodejs_compat` `node:*` modules),
 then bundles `src/worker.js` with those modules inlined as text into `dist/worker.js`, which
