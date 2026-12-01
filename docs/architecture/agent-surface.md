@@ -616,7 +616,7 @@ ceiling.
 |---|---|
 | `remember` | `project-memory-create`, `organization-memory-create` |
 | `knowledge_search` | `knowledge-search` |
-| `create_task` | `task-create`, `task-run-commission` |
+| `create_task` | `task-create` |
 | `canvas__mark`, `canvas__update`, `canvas__delete`, `canvas__reply` | `annotation-create`, `annotation-update`, `annotation-delete`, `annotation-reply-create` |
 | `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |

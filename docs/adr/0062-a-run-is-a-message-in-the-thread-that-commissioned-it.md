@@ -241,3 +241,5 @@ a message the reconciler filled carries no `skills_activated`.
   "Run event streams".
 - The task row this builds on: [ADR-0051](0051-tasks-are-the-durable-unit-of-delegated-work.md);
   the record a step's documents come from: [ADR-0061](0061-a-grounding-hit-is-a-record-and-the-text-is-its-rendering.md).
+
+_Amended 2026-12-01 ([ADR-0201](0201-deep-research-is-retired-and-long-work-is-the-chat-agent-with-a-larger-budget.md)): a deep-research run is no longer started; the block still renders the ledger of the ones that were, and task runs are the blocks that go on being written._

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0201
 ---
 
 # ADR-0021: DB-claimed workers for deep-research execution (retiring per-pod Dask)

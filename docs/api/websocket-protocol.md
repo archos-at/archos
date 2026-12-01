@@ -214,7 +214,7 @@ to telemetry only).
 
 `step` is a discriminated union on `kind`. Every step has `id` (stable within
 the turn; the producer's choice, e.g. `status:retrieval:2`, `tool:call_abc`)
-and `scope: chat | deep` (`deep` for in-process deep research). **No step
+and `scope: chat | deep` (`deep` only in the stored turns of the retired deep research). **No step
 carries a tool's input or output.**
 
 | `kind` | Fields |
@@ -547,7 +547,7 @@ question asked while the socket has given up opens a new one with a fresh ladder
 ## Run event streams
 
 
-A run — a deep-research run, a task run — streams its own events from
+A run — a task run, and formerly a deep-research run — streams its own events from
 `job_events` rather than over the socket: `GET /v1/jobs/async/{jobId}/events`
 (`agent_host.routes.job_handlers.JobRouteHandlers.stream_job_events`), replayable from `last_event_id`. That
 stream carries the `job.*` lifecycle events (`job.phase`, `job.heartbeat`,

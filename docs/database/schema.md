@@ -209,7 +209,7 @@ export const messages = pgTable('messages', {
 | `role` | `text` | NOT NULL | `user`, `assistant`, `system`, or agent name |
 | `author_user_id` | `text` | | WorkOS user id of the human author; NULL for assistant/system/tool rows and for messages written before authorship existed. `role` only recorded the KIND of author, which was free with one human per thread and a defect with two. Legacy NULL-author `user` rows are attributed to the conversation's `created_by` **at read time**, never backfilled, so the column never claims a precision the data lacks (spec MG-3). |
 | `content` | `text` | NOT NULL | Message body |
-| `run_id` | `text` | | The `task_runs` row this message is the account of (migration `0091`, ADR-0062). A run — a deep-research run, a scheduled task — is ONE assistant message in the conversation it was commissioned in, and that message carries the run ledger in `metadata.run_ledger`; this column is what finds it. NULL on every message a person or an ordinary turn wrote. `text` and no foreign key, for the reason `document_versions.origin_conversation_id` has none: the honest constraint would be composite with the tenant column, worth its cost on a row that decides access and not on one that decides rendering. Rendering and lookup only — never authorization, which comes from the conversation. |
+| `run_id` | `text` | | The `task_runs` row this message is the account of (migration `0091`, ADR-0062). A run — a scheduled task, and in old chats a deep-research run — is ONE assistant message in the conversation it was commissioned in, and that message carries the run ledger in `metadata.run_ledger`; this column is what finds it. NULL on every message a person or an ordinary turn wrote. `text` and no foreign key, for the reason `document_versions.origin_conversation_id` has none: the honest constraint would be composite with the tenant column, worth its cost on a row that decides access and not on one that decides rendering. Rendering and lookup only — never authorization, which comes from the conversation. |
 | `metadata` | `jsonb` | | Flexible: see the key list below |
 | `created_at` | `timestamptz` | NOT NULL, `defaultNow()` | The client's time when it sends one (`message-insert.ts`), so it can run behind; it orders the display |
 | `received_seq` | `bigint` | NOT NULL, default `nextval('messages_received_seq')` (migration 0266, ADR-0194) | The order in which the server received the message. No insert sets it, so the client cannot move it, and the rows of one batched insert keep their order. The cut for a reader who joined later is taken in this order (`listMessagePage` `until`, `readerCut`). Rows from before 0266 are numbered in `created_at` order |
@@ -415,7 +415,7 @@ threw the previous bytes away. That was versioning without the history. Now:
 | a person uploads a file | version 1, `published`, `origin = 'upload'`, `published_by = created_by` and **no approver** (migration `0137`) — the person who uploaded it IS the assertion, and no review round is invented. Rows written before 0137 carried the uploader in `approved_by`; the migration cleared it |
 | a person re-uploads the same name into the same folder (or chooses „Ersetzen“) | version N+1, `published`; version N becomes `superseded` and **keeps its object**, under the `v<n>/` storage prefix it was written to |
 | a person files a file the agent made (its card, or `file_draft` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
-| a background run files its result (a task's report, a deep-research report) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
+| a background run files its result (a task's report; a deep-research report in the past) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
 
 `documents.published_version_id` points at the live version and the item's
 `storage_key` / `storage_bucket` / `file_size` / `content_type` / `content_hash`
@@ -700,8 +700,9 @@ trigger (`once`, no due date), which is what lets chat say „jeden Montag".
   constraints copied from 0075). **`kind` has NO check, deliberately**: the
   vocabulary lives in one place, `TASK_KINDS` in `lib/tasks/task-vocabulary.ts`,
   rather than in a column and a tuple that can disagree. Six members:
-  `deep-research` and `chat` are a job's output (`JOB_OUTPUTS`) and describe how
-  a JOB delivers its result; `compliance_check`, `submission_check`, `document`
+  `chat` is a job's output (`JOB_OUTPUTS`) and describes how a JOB delivers its
+  result, and `deep-research` is the kind of the retired deep research, kept so
+  its rows read (ADR-0201); `compliance_check`, `submission_check`, `document`
   and `revision` are what a person DELEGATES (`DELEGATABLE_TASK_KINDS`,
   generated from the agent's `TaskKind` in `cards/models.py` by
   `scripts/generate_vocabularies.py`).
@@ -2005,8 +2006,8 @@ Under the claim queue, one row was one job a `bff-jobs` replica
 claimed and ran (project reindex, failed-ingestion rescan, the sort of a shelf's root
 `root_sort`, ADR-0121, the re-read of the documents collection placement moved
 `placement_reingest`; and, one step each,
-IFC extraction `bim_extract`, office conversion `office_rendition` and research
-report filing `file_research_report`). The claim is SQL in
+IFC extraction `bim_extract` and office conversion `office_rendition`; the
+retired research report filing `file_research_report` has no handler any more). The claim is SQL in
 `apps/workspace/workers/job-queue.js` until ADR-0150 removed it, in the order
 ADR-0076 proved for ingestion: the lane with the fewest live claims, then the
 lane served longest ago (`bff_job_lane_turns`), then inside a
@@ -2033,7 +2034,7 @@ no `placement_reingest` slice has taken yet also carries
 `metadata.placementReingest` (ADR-0087): the job takes marked rows, so its
 payload is the project alone. Migration 0103 lets `task_runs.filing_status` be
 `queued` (a `file_research_report` job holds the report) and adds the partial
-index `ix_task_runs_filing_queued` the filing sweep reads.
+index `ix_task_runs_filing_queued`, which the retired filing sweep read.
 
 Indexes: `(lane, priority, created_at)` over the rows that are not dead (the
 claim's second step), `(heartbeat_at)` over claimed rows (the stale test and
