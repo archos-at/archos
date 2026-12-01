@@ -38,6 +38,8 @@ class ScriptedChatModel(BaseChatModel):
     script: list[AIMessage] = Field(default_factory=list)
     requests: list[list[BaseMessage]] = Field(default_factory=list)
     tool_payloads: list[list[dict[str, Any]]] = Field(default_factory=list)
+    observe: Any = None
+    observed: list[Any] = Field(default_factory=list)
 
     @property
     def _llm_type(self) -> str:
@@ -48,6 +50,8 @@ class ScriptedChatModel(BaseChatModel):
 
     def _reply(self, messages: list[BaseMessage], kwargs: dict[str, Any]) -> ChatResult:
         self.requests.append(list(messages))
+        if self.observe is not None:
+            self.observed.append(self.observe())
         self.tool_payloads.append([convert_to_openai_tool(t) for t in kwargs.get("tools") or []])
         if not self.script:
             raise AssertionError(f"the script ran out after {len(self.requests) - 1} model calls")

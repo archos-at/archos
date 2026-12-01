@@ -142,6 +142,7 @@ class TestAnswerLifts:
             "run_message_id",
             "job_admission_rejected",
             "retry_after_seconds",
+            "pending_interaction",  # set by the deep harness when a turn ends on an open question
         }
         carried = set(TurnResult.model_fields) - {"message_id", "text", "cards", "sources", "run"}
         assert carried | {"verified_sources", "run_id", "run_message_id"} <= written
