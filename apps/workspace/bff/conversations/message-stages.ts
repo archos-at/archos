@@ -1,4 +1,6 @@
 import { PROJECT_MEMORY_KINDS } from '@/lib/db/schema/project-memory'
+import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
+import { CAPPED_REASONS, type AnswerConfidenceCappedReason } from './message-provenance'
 
 export interface StoredFollowUp {
   question: string
@@ -23,9 +25,17 @@ export interface StoredMemoryReflectionStage {
   items: StoredMemoryItem[]
 }
 
+export interface StoredConfidenceStage {
+  answerConfidence?: 'low' | 'medium' | 'high'
+  answerConfidenceCappedReason?: AnswerConfidenceCappedReason
+  answerConfidenceVersion?: 1 | 2
+  confidenceCheck: ConfidenceCheck
+}
+
 export interface MessageStages {
   followUps?: StoredFollowUpsStage
   memoryReflection?: StoredMemoryReflectionStage
+  confidence?: StoredConfidenceStage
 }
 
 export const MAX_FOLLOW_UPS = 4
@@ -86,6 +96,27 @@ export function sanitizeMemoryReflectionStage(input: unknown): StoredMemoryRefle
   return items.length > 0 ? { items } : null
 }
 
+const LEVELS: readonly string[] = ['low', 'medium', 'high']
+
+export function sanitizeConfidenceStage(input: unknown): StoredConfidenceStage | null {
+  if (!isRecord(input)) return null
+  const confidenceCheck = sanitizeConfidenceCheck(input.confidenceCheck ?? input.confidence_check)
+  if (!confidenceCheck) return null
+  const level = input.answerConfidence ?? input.answer_confidence
+  const capped = input.answerConfidenceCappedReason ?? input.answer_confidence_capped_reason
+  const version = input.answerConfidenceVersion ?? input.answer_confidence_version
+  const judged =
+    confidenceCheck.status === 'judged' && typeof level === 'string' && LEVELS.includes(level)
+  return {
+    confidenceCheck,
+    ...(judged && { answerConfidence: level as StoredConfidenceStage['answerConfidence'] }),
+    ...(judged && CAPPED_REASONS.includes(capped as AnswerConfidenceCappedReason)
+      ? { answerConfidenceCappedReason: capped as AnswerConfidenceCappedReason }
+      : {}),
+    ...(judged && (version === 1 || version === 2) ? { answerConfidenceVersion: version } : {}),
+  }
+}
+
 export function sanitizeStages(input: unknown): MessageStages | null {
   if (!isRecord(input)) return null
   const out: MessageStages = {}
@@ -95,6 +126,9 @@ export function sanitizeStages(input: unknown): MessageStages | null {
 
   const memoryReflection = sanitizeMemoryReflectionStage(input.memoryReflection)
   if (memoryReflection) out.memoryReflection = memoryReflection
+
+  const confidence = sanitizeConfidenceStage(input.confidence)
+  if (confidence) out.confidence = confidence
 
   return Object.keys(out).length > 0 ? out : null
 }

@@ -9,7 +9,7 @@ import { useChatStore } from '../store'
 import { clampFocusRegion, type CanvasFocusRegion } from './canvas-bridge'
 import { fetchRunMessage } from './commissioned-run'
 import { endFailedTurn, endInterruptedTurn, ending } from './turn-endings'
-import { STAGE_COUNT } from './turn-projection'
+import { stagesExpected } from './turn-projection'
 import { dropViewerActions, newViewerActions, proposeViewerAction, releaseViewerActions } from './viewer-actions'
 
 export const DELTA_FLUSH_MS = 100
@@ -98,7 +98,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
         view.outcome !== 'cancelled' &&
         finished !== undefined &&
         now - finished < STAGE_WIRE_TTL_MS &&
-        Object.keys(view.stages).length < STAGE_COUNT
+        Object.keys(view.stages).length < stagesExpected(view)
       return stagesPending ? [{ turnId: view.turnId, lastSeq: view.lastSeq, settled: true }] : []
     })
   }

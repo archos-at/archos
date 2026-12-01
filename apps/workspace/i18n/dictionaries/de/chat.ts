@@ -1911,6 +1911,9 @@ export const chat: typeof en.chat = {
         'Welche Fassung hier verbindlich ist, steht für diesen Standort noch nicht geprüft fest; die Einschätzung ist deshalb höchstens mittel.',
       openPoint:
         'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene niedrigere Einschätzung. Die Prüfung hebt die Stufe nicht darüber.',
+      pending: 'Belegprüfung läuft …',
+      pendingTooltip:
+        'Die Antwort ist fertig. {productName} prüft noch, ob ihre Quellen sie tragen; die Einschätzung erscheint hier, sobald die Prüfung steht.',
       unavailable: 'Belegprüfung nicht verfügbar',
       unavailableTooltip:
         'Die Belegprüfung konnte für diese Antwort nicht laufen. {productName} zeigt deshalb keine Einschätzung; die Antwort selbst ist unverändert.',

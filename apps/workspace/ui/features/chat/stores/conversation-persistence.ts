@@ -227,6 +227,7 @@ export const createConversationPersistenceSlice: StateCreator<
       if (assistantMessage.answerConfidenceVersion) {
         provenance.answerConfidenceVersion = assistantMessage.answerConfidenceVersion
       }
+      if (assistantMessage.confidencePending) provenance.confidencePending = true
       if (assistantMessage.lookupFoundNothing) provenance.lookupFoundNothing = true
 
       if (Object.keys(provenance).length > 0) targets.push([assistantMessage.id, provenance])

@@ -81,6 +81,7 @@ export function useAgentResponseController({
   answerConfidenceReason,
   confidenceCheck,
   answerConfidenceVersion,
+  confidencePending,
   lookupFoundNothing,
   citationsRemoved,
   readSources,
@@ -308,7 +309,8 @@ export function useAgentResponseController({
 
   const hasConfidence =
     ['low', 'medium', 'high'].includes(answerConfidence ?? '') ||
-    confidenceCheck?.status === 'unavailable'
+    confidenceCheck?.status === 'unavailable' ||
+    Boolean(confidencePending)
   const hasFeedback = !readOnly && Boolean(messageId)
   const hasAnswerActions =
     !readOnly && (live || (Boolean(content) && content.trim().length > 0 && content !== 'null'))
@@ -584,6 +586,7 @@ export function useAgentResponseController({
     answerConfidenceReason,
     confidenceCheck,
     answerConfidenceVersion,
+    confidencePending,
     lookupFoundNothing,
     citationsRemoved,
     readSources,
