@@ -32,7 +32,7 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 
-export type RichTextImageRefusal = 'upload' | 'tooMany' | 'type'
+export type RichTextImageRefusal = 'upload' | 'tooMany' | 'type' | 'tooLarge'
 
 export interface RichTextEditorProps {
   value: string
@@ -50,7 +50,9 @@ export interface RichTextEditorProps {
   uploadImage?: (file: File) => Promise<{ src: string; alt?: string }>
   acceptImages?: string
   maxImages?: number
+  maxImageBytes?: number
   onImageRefused?: (reason: RichTextImageRefusal) => void
+  onUploadingChange?: (uploading: boolean) => void
   onSubmitShortcut?: () => void
   trailing?: ReactNode
 }
@@ -77,6 +79,13 @@ function imageCount(editor: Editor): number {
     if (node.type.name === 'image') count += 1
   })
   return count
+}
+
+function accepts(accept: string, type: string): boolean {
+  return accept
+    .split(',')
+    .map((entry) => entry.trim())
+    .some((entry) => entry === type || (entry.endsWith('/*') && type.startsWith(entry.slice(0, -1))))
 }
 
 function imagesOf(files: FileList | null | undefined): File[] {
@@ -106,15 +115,19 @@ export function RichTextEditor({
   uploadImage,
   acceptImages = 'image/*',
   maxImages = Number.POSITIVE_INFINITY,
+  maxImageBytes = Number.POSITIVE_INFINITY,
   onImageRefused,
+  onUploadingChange,
   onSubmitShortcut,
   trailing,
 }: RichTextEditorProps): JSX.Element {
   const t = useTranslations(commonCopy)
   const [uploading, setUploading] = React.useState(0)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
-  const latest = React.useRef({ onChange, onSubmitShortcut, uploadImage, onImageRefused, maxImages })
-  latest.current = { onChange, onSubmitShortcut, uploadImage, onImageRefused, maxImages }
+  const latest = React.useRef({ onChange, onSubmitShortcut, uploadImage, onImageRefused, onUploadingChange, maxImages, placeholder })
+  latest.current = { onChange, onSubmitShortcut, uploadImage, onImageRefused, onUploadingChange, maxImages, placeholder }
+  const pending = React.useRef(0)
+  const generation = React.useRef(0)
   const insertImagesRef = React.useRef<(files: File[], at?: number) => void>(() => undefined)
 
   const editor = useEditor({
@@ -130,7 +143,7 @@ export function RichTextEditor({
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
       }),
       Image.configure({ inline: false, allowBase64: false }),
-      Placeholder.configure({ placeholder: placeholder ?? '' }),
+      Placeholder.configure({ placeholder: () => latest.current.placeholder ?? '' }),
       Markdown,
       Extension.create({
         name: 'submitShortcut',
@@ -154,6 +167,7 @@ export function RichTextEditor({
         ...(invalid ? { 'aria-invalid': 'true' } : {}),
         ...(testId ? { 'data-testid': testId } : {}),
       },
+      transformPastedHTML: (html) => html.replace(/<img\b[^>]*>/gi, ''),
       handlePaste: (_view, event) => {
         const files = imagesOf(event.clipboardData?.files)
         if (files.length === 0 || !latest.current.uploadImage) return false
@@ -173,25 +187,34 @@ export function RichTextEditor({
     onUpdate: ({ editor: current }) => latest.current.onChange(current.getMarkdown().trimEnd()),
   })
 
+  const settle = (delta: number): void => {
+    pending.current += delta
+    setUploading(pending.current)
+    latest.current.onUploadingChange?.(pending.current > 0)
+  }
+
   insertImagesRef.current = (files, at) => {
     const upload = latest.current.uploadImage
     if (!editor || !upload) return
-    const room = latest.current.maxImages - imageCount(editor) - uploading
-    if (room <= 0) {
-      latest.current.onImageRefused?.('tooMany')
-      return
-    }
-    if (files.length > room) latest.current.onImageRefused?.('tooMany')
-    for (const file of files.slice(0, room)) {
-      setUploading((count) => count + 1)
+    const accepted = files.filter((file) => accepts(acceptImages, file.type))
+    if (accepted.length < files.length) latest.current.onImageRefused?.('type')
+    const fitting = accepted.filter((file) => file.size <= maxImageBytes)
+    if (fitting.length < accepted.length) latest.current.onImageRefused?.('tooLarge')
+    const room = latest.current.maxImages - imageCount(editor) - pending.current
+    if (fitting.length > Math.max(0, room)) latest.current.onImageRefused?.('tooMany')
+    const started = generation.current
+    for (const file of fitting.slice(0, Math.max(0, room))) {
+      settle(1)
       void upload(file)
         .then(({ src, alt }) => {
-          const image = { type: 'image', attrs: { src, alt: alt ?? file.name.replace(/\.[^.]+$/, '') } }
+          if (generation.current !== started || editor.isDestroyed) return
+          const image = { type: 'image', attrs: { src, alt: alt ?? '' } }
+          const position = at !== undefined && at <= editor.state.doc.content.size ? at : undefined
           const chain = editor.chain().focus()
-          ;(at === undefined ? chain.insertContent(image) : chain.insertContentAt(at, image)).run()
+          ;(position === undefined ? chain.insertContent(image) : chain.insertContentAt(position, image)).run()
         })
         .catch(() => latest.current.onImageRefused?.('upload'))
-        .finally(() => setUploading((count) => count - 1))
+        .finally(() => settle(-1))
     }
   }
 
@@ -200,7 +223,10 @@ export function RichTextEditor({
   }, [editor, disabled])
 
   React.useEffect(() => {
-    if (editor && value === '' && !editor.isEmpty) editor.commands.clearContent()
+    if (editor && value === '' && !editor.isEmpty) {
+      generation.current += 1
+      editor.commands.clearContent()
+    }
   }, [editor, value])
 
   const active = useEditorState({
@@ -302,10 +328,8 @@ export function RichTextEditor({
               data-testid={testId ? `${testId}-image-input` : undefined}
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? [])
-                const images = imagesOf(event.target.files)
                 event.target.value = ''
-                if (images.length < files.length) latest.current.onImageRefused?.('type')
-                insertImagesRef.current(images)
+                insertImagesRef.current(files)
               }}
             />
           </>

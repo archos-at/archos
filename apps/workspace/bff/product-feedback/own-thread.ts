@@ -10,7 +10,7 @@ import {
   type SupportTicket,
 } from '@/lib/posthog-support/types'
 import { maskChatText } from '@/lib/upload-screening/service'
-import { feedbackImageIds, fromPosthogMarkdown, maskAroundImages, toPosthogMarkdown } from './feedback-images'
+import { fromPosthogMarkdown, maskedTicketText, readFeedbackMarkdown } from './feedback-images'
 import { ownReport, readableReport } from './report-access'
 import { showImagesInTicket } from './report-submission'
 import { markOwnProductFeedbackSeen } from './repository'
@@ -90,10 +90,10 @@ export async function replyToOwnProductFeedback(
   if (!config || !row.posthogTicketId || !row.posthogWidgetSessionId) {
     throw new ConflictError('This report cannot be answered here.')
   }
-  const images = feedbackImageIds(message)
-  let masked: string
+  readFeedbackMarkdown(message)
+  let masked: Awaited<ReturnType<typeof maskedTicketText>>
   try {
-    masked = await maskAroundImages(message, async (text) => (await maskChatText(session.organizationId, text)).text)
+    masked = await maskedTicketText(message, config, async (text) => (await maskChatText(session.organizationId, text)).text)
   } catch (error) {
     console.error(`[product-feedback] reply on report ${row.id} not sent: the policy could not mask it`, error)
     throw new UpstreamError('Your reply could not be sent.')
@@ -103,13 +103,13 @@ export async function replyToOwnProductFeedback(
       ticketId: row.posthogTicketId,
       widgetSessionId: row.posthogWidgetSessionId,
       distinctId: session.userId,
-      message: toPosthogMarkdown(masked, config),
+      message: masked.plainText,
     })
   } catch (error) {
     if (error instanceof PosthogSupportUnavailableError) throw new UpstreamError('Your reply could not be sent.')
     throw error
   }
   announceToSupport('product_feedback_reply_sent', session, row, row.posthogTicketId)
-  await showImagesInTicket(config, row.posthogTicketId, images)
+  await showImagesInTicket(config, row.posthogTicketId, masked.imageIds)
   return getOwnProductFeedbackThread(session, id)
 }

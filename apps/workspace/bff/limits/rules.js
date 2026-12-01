@@ -342,6 +342,21 @@ const FEEDBACK_REPLY_LIMIT = { name: 'feedback-reply', limit: 60, windowMs: 60 *
 const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 * 60 * 1000 }
 
 /**
+ * Reading a feedback image back through the BFF.
+ *
+ * Every read fetches the image from PostHog, whose rate limits the platform's
+ * Support work shares. A thread holds a few dozen images at most and the
+ * browser keeps each for a day, so this stops a loop, never a reader.
+ * @type {LimitRule}
+ */
+const FEEDBACK_IMAGE_READ_LIMIT = {
+  name: 'feedback-image-read',
+  limit: 600,
+  windowMs: 60 * 60 * 1000,
+  burst: { limit: 120, windowMs: 60 * 1000 },
+}
+
+/**
  * Dictating into the chat composer.
  *
  * Every call is a paid transcription the member is never billed for and no
@@ -469,6 +484,7 @@ module.exports = {
   FEEDBACK_REPORT_LIMIT,
   FEEDBACK_REPLY_LIMIT,
   FEEDBACK_IMAGE_LIMIT,
+  FEEDBACK_IMAGE_READ_LIMIT,
   POSTHOG_SUPPORT_POKE_LIMIT,
   POSTHOG_SUPPORT_POKE_TICKET_LIMIT,
   BIM_QUERY_LIMIT,

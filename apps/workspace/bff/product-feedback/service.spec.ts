@@ -239,7 +239,8 @@ describe('submitProductFeedback', () => {
       await submitProductFeedback(session, withImage)
 
       const opened = vi.mocked(openFeedbackTicket).mock.calls[0]?.[1]
-      expect(opened?.message).toContain(`![Fehler](https://eu.posthog.com/uploaded_media/${IMAGE})`)
+      expect(opened?.message).toContain(`![Bild 1](https://eu.posthog.com/uploaded_media/${IMAGE})`)
+      expect(opened?.message).not.toContain('Fehler](')
       expect(maskChatText).not.toHaveBeenCalledWith('org_tenant', expect.stringContaining('/api/feedback/images'))
       expect(addInternalNote).toHaveBeenCalledWith(
         config,
@@ -261,12 +262,18 @@ describe('submitProductFeedback', () => {
       expect(repository.insertProductFeedback).not.toHaveBeenCalled()
     })
 
-    it('keeps the ticket when the image note cannot be written', async () => {
+    it('keeps the ticket when the image note cannot be written, and says why', async () => {
       vi.mocked(addInternalNote).mockRejectedValue(new PosthogSupportUnavailableError('down', 503))
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
       await submitProductFeedback(session, withImage)
 
-      expect(repository.setProductFeedbackTicket).toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('images were not shown as a note'), expect.anything())
+      expect(error).not.toHaveBeenCalledWith(expect.stringContaining('no Support ticket opened'), expect.anything())
+      expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ event: 'product_feedback_ticket_opened' }))
+      warn.mockRestore()
+      error.mockRestore()
     })
   })
 

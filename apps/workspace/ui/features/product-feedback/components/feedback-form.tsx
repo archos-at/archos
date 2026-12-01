@@ -28,6 +28,7 @@ import {
 import {
   type SubmittedProductFeedbackView,
   PRODUCT_FEEDBACK_IMAGE_ACCEPT,
+  PRODUCT_FEEDBACK_IMAGE_BYTES_MAX,
   PRODUCT_FEEDBACK_IMAGES_MAX,
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
@@ -80,6 +81,7 @@ export function FeedbackForm({
   const [captured] = React.useState(() => captureFeedbackContext())
   const [focusEditor] = React.useState(() => !isCoarsePointer())
   const [imageNote, setImageNote] = React.useState<RichTextImageRefusal | null>(null)
+  const [imagesUploading, setImagesUploading] = React.useState(false)
 
   const setBusy = (next: boolean): void => {
     setSending(next)
@@ -96,7 +98,7 @@ export function FeedbackForm({
       setShowLengthHint(true)
       return
     }
-    if (tooLong) return
+    if (tooLong || imagesUploading) return
     setError(null)
     setBusy(true)
     const result = await submit({
@@ -189,7 +191,9 @@ export function FeedbackForm({
               uploadImage={uploadFeedbackImage}
               acceptImages={PRODUCT_FEEDBACK_IMAGE_ACCEPT}
               maxImages={PRODUCT_FEEDBACK_IMAGES_MAX}
+              maxImageBytes={PRODUCT_FEEDBACK_IMAGE_BYTES_MAX}
               onImageRefused={setImageNote}
+              onUploadingChange={setImagesUploading}
               onSubmitShortcut={() => void send()}
             />
             {imageNote && (
@@ -245,7 +249,12 @@ export function FeedbackForm({
         <Button type="button" variant="ghost" onClick={onCancel} disabled={sending}>
           {t('dialog.cancel')}
         </Button>
-        <Button type="submit" disabled={sending} data-testid="feedback-send">
+        <Button
+          type="submit"
+          disabled={sending || imagesUploading}
+          title={imagesUploading ? t('dialog.imagesUploading') : undefined}
+          data-testid="feedback-send"
+        >
           {sending && <Spinner className="size-4" />}
           {sending ? t('dialog.sending') : t('dialog.send')}
         </Button>

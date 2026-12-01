@@ -11,7 +11,6 @@ import type {
   UploadedFeedbackImageView,
   SupportTicketStatus,
 } from './types'
-import { PRODUCT_FEEDBACK_IMAGE_BYTES_MAX } from './types'
 
 export interface SubmitProductFeedbackRequest {
   kind: ProductFeedbackKind
@@ -27,7 +26,6 @@ export type SubmitProductFeedbackResult =
   | { ok: false; reason: 'rate-limited' | 'failed' }
 
 export async function uploadFeedbackImage(file: File): Promise<{ src: string; alt?: string }> {
-  if (file.size > PRODUCT_FEEDBACK_IMAGE_BYTES_MAX) throw new Error('feedback image too large')
   const form = new FormData()
   form.set('image', file)
   const response = await fetch('/api/feedback/images', { method: 'POST', credentials: 'same-origin', body: form })

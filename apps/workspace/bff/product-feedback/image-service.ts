@@ -28,7 +28,7 @@ export async function uploadFeedbackImage(file: unknown): Promise<UploadedFeedba
   }
   const config = configOrUnavailable()
   try {
-    const id = await uploadSupportImage(config, { bytes, contentType, filename: file.name || 'image' })
+    const id = await uploadSupportImage(config, { bytes, contentType, filename: `image.${contentType.split('/')[1]}` })
     return { id, src: feedbackImagePath(id) }
   } catch (error) {
     if (!(error instanceof PosthogSupportUnavailableError)) throw error

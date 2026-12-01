@@ -4,38 +4,71 @@ import { describe, expect, test, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 
 import {
-  feedbackImageIds,
   fromPosthogMarkdown,
   imageNote,
-  maskAroundImages,
+  maskedTicketText,
   plainExcerptText,
-  toPosthogMarkdown,
+  readFeedbackMarkdown,
 } from './feedback-images'
 
 const ID = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
 const config = { appHost: 'https://eu.posthog.com' }
-const own = `![Fehler](/api/feedback/images/${ID})`
+const own = (alt = 'Fehler') => `![${alt}](/api/feedback/images/${ID})`
+const maskTerms = async (text: string) => text.replace(/Haus_Sonne|Anna Müller/g, '[maskiert]')
 
-describe('images in a feedback message', () => {
-  test('names the images uploaded through the feedback route, and refuses any other source', () => {
-    expect(feedbackImageIds(`Siehe **hier**:\n\n${own}`)).toEqual([ID])
-    expect(() => feedbackImageIds('![x](https://tracker.test/p.gif)')).toThrow('uploaded through /api/feedback/images')
-    expect(() => feedbackImageIds(Array.from({ length: 11 }, () => own).join('\n'))).toThrow('At most 10')
+describe('reading a feedback message', () => {
+  test('names the images uploaded through the feedback route', () => {
+    expect(readFeedbackMarkdown(`Siehe **hier**:\n\n${own()}`).imageIds).toEqual([ID])
   })
 
-  test('masks the words and leaves the image links whole', async () => {
-    const mask = vi.fn(async (text: string) => text.replace(/AT\d+/g, '[IBAN]'))
-
-    const masked = await maskAroundImages(`IBAN AT611904300234573201\n${own}\nEnde`, mask)
-
-    expect(masked).toBe(`IBAN [IBAN]\n${own}\nEnde`)
-    expect(mask.mock.calls.map(([text]) => text).join('')).not.toContain('/api/feedback/images')
+  test.each([
+    ['an image from elsewhere', '![x](https://tracker.test/p.gif)'],
+    ['brackets in the alt', '![a [b]](https://tracker.test/p.gif)'],
+    ['an escaped bracket', '![a\\]](https://tracker.test/p.gif)'],
+    ['a reference', '![a][r]\n\n[r]: https://tracker.test/p.gif'],
+    ['a collapsed reference', '![r][]\n\n[r]: https://tracker.test/p.gif'],
+    ['a single-quoted title', "![a](https://tracker.test/p.gif 'x')"],
+    ['raw HTML', '<img src="https://tracker.test/p.gif">'],
+  ])('refuses %s', (_, markdown) => {
+    expect(() => readFeedbackMarkdown(markdown)).toThrow()
   })
 
-  test('points the team at PostHog and the member back at the BFF', () => {
-    const posthog = toPosthogMarkdown(own, config)
-    expect(posthog).toBe(`![Fehler](https://eu.posthog.com/uploaded_media/${ID})`)
-    expect(fromPosthogMarkdown(posthog, config)).toBe(own)
+  test('counts every own image, whatever its alt looks like', () => {
+    const eleven = Array.from({ length: 11 }, () => own('plan [v2]')).join('\n\n')
+    expect(() => readFeedbackMarkdown(eleven)).toThrow('At most 10')
+    expect(readFeedbackMarkdown(own('plan [v2]')).imageIds).toEqual([ID])
+  })
+})
+
+describe('the text the ticket gets', () => {
+  test('masks the words as typed, not their Markdown escapes or emphasis', async () => {
+    const { plainText } = await maskedTicketText('Projekt Haus\\_Sonne für **Anna** Müller', config, maskTerms)
+
+    expect(plainText).toBe('Projekt [maskiert] für [maskiert]')
+  })
+
+  test('keeps the images as PostHog links and never sends their alt text or file name', async () => {
+    const mask = vi.fn(maskTerms)
+
+    const { plainText, imageIds } = await maskedTicketText(`Vorher\n\n${own('Grundriss Anna Müller')}\n\nNachher`, config, mask)
+
+    expect(imageIds).toEqual([ID])
+    expect(plainText).toBe(`Vorher\n\n![Bild 1](https://eu.posthog.com/uploaded_media/${ID})\n\nNachher`)
+    expect(mask.mock.calls.flat().join('')).not.toContain('uploaded_media')
+  })
+
+  test('reads lists, links and code as plain text', async () => {
+    const { plainText } = await maskedTicketText('- eins\n- [Plan](https://x.test/p)\n\n`code`', config, maskTerms)
+
+    expect(plainText).toBe('- eins\n- Plan (https://x.test/p)\n\ncode')
+  })
+})
+
+describe('around the ticket', () => {
+  test('points the member back at the BFF for PostHog images', () => {
+    expect(fromPosthogMarkdown(`![Bild 1](https://eu.posthog.com/uploaded_media/${ID})`, config)).toBe(
+      `![Bild 1](/api/feedback/images/${ID})`
+    )
     expect(fromPosthogMarkdown('![x](https://elsewhere.test/uploaded_media/abc)', config)).toContain('elsewhere.test')
   })
 
@@ -46,7 +79,9 @@ describe('images in a feedback message', () => {
     ])
   })
 
-  test('reads as plain words where only an excerpt fits', () => {
-    expect(plainExcerptText(`## Upload\n- **bleibt** bei [99 %](https://x.test)\n${own}`)).toBe('Upload\nbleibt bei 99 %\n[Fehler]')
+  test('reads as plain words where only an excerpt fits, without escapes or blank-paragraph entities', () => {
+    expect(plainExcerptText(`## Upload\n\n- **bleibt** bei [99 %](https://x.test)\n\nHaus\\_Sonne\n\n&nbsp;\n\n${own()}`)).toBe(
+      'Upload\n\n- bleibt bei 99 % (https://x.test)\n\nHaus_Sonne\n\n🖼'
+    )
   })
 })

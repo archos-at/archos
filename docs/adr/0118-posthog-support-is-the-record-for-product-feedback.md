@@ -215,6 +215,17 @@ team reply, replay, read already, own message, PostHog unreadable) and
 `app/api/webhooks/posthog-support/route.spec.ts` (body, statuses, both rate
 limits); `scripts/rls-test-db.sh` checks `0184` and its compare-and-set.
 
+## Amendment, 2026-12-01: images go to PostHog unmasked
+
+A report and a reply are rich text with images. The images are uploaded to
+PostHog's media store and nowhere else, so "only masked text leaves for a third
+party" no longer holds for them: an image cannot be masked, and PostHog serves it
+to anyone holding its link. The text still leaves masked, read from the
+Markdown as the member typed it. Accepted for the speed it gives the team; the
+data-flow register (`configs/subprocessors/posthog.yaml`, flow `support`) and the
+subprocessor page say so. Details: `docs/architecture/product-feedback.md`,
+„Rich text and images".
+
 ## More Information
 
 * Amends ADR-0100: its Support row ("the product-feedback dialog also opens a

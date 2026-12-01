@@ -12,6 +12,7 @@ import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { uploadFeedbackImage, type ReplyToFeedbackResult } from '@/lib/product-feedback/client'
 import {
   PRODUCT_FEEDBACK_IMAGE_ACCEPT,
+  PRODUCT_FEEDBACK_IMAGE_BYTES_MAX,
   PRODUCT_FEEDBACK_IMAGES_MAX,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
 } from '@/lib/product-feedback/types'
@@ -27,11 +28,12 @@ export function FeedbackReplyBox({
   const [draft, setDraft] = React.useState('')
   const [sending, setSending] = React.useState(false)
   const [note, setNote] = React.useState<string | null>(null)
+  const [imagesUploading, setImagesUploading] = React.useState(false)
   const body = draft.trim()
   const tooLong = draft.length > PRODUCT_FEEDBACK_MESSAGE_MAX
 
   async function send(): Promise<void> {
-    if (sending || !body || tooLong) return
+    if (sending || !body || tooLong || imagesUploading) return
     setSending(true)
     setNote(null)
     const result = await onReply(body)
@@ -66,7 +68,9 @@ export function FeedbackReplyBox({
         uploadImage={uploadFeedbackImage}
         acceptImages={PRODUCT_FEEDBACK_IMAGE_ACCEPT}
         maxImages={PRODUCT_FEEDBACK_IMAGES_MAX}
+        maxImageBytes={PRODUCT_FEEDBACK_IMAGE_BYTES_MAX}
         onImageRefused={refused}
+        onUploadingChange={setImagesUploading}
         onSubmitShortcut={() => void send()}
         trailing={
           <Button
@@ -74,7 +78,8 @@ export function FeedbackReplyBox({
             size="sm"
             onClick={() => void send()}
             onPointerDown={(event) => event.preventDefault()}
-            disabled={sending || !body || tooLong}
+            disabled={sending || !body || tooLong || imagesUploading}
+            title={imagesUploading ? t('dialog.imagesUploading') : undefined}
             data-testid="feedback-reply-send"
           >
             {sending ? <Spinner className="size-4" /> : <SendHorizontal aria-hidden className="size-4" />}
