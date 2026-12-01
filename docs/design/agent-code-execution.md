@@ -55,6 +55,14 @@ Start here; each row names the code and the page that owns its detail.
    goes in beside them, read-only, as JSON ([Tool results as data](#tool-results-as-data)).
    A document past the tenth is named as not loaded; a document over 32 MiB, or one the remaining
    budget cannot take, is refused by name and size before anything runs.
+   Each platform skill the turn read any file of, or pinned, goes in whole, read-only, at
+   `/workspace/skills/<name>/<path>` (ADR-0206): a builtin from its folder, a `platform_skills` row
+   from `GET /api/internal/skills/files` through the `skillfiles:{id}:{revision}` cache. An office,
+   person or project skill never goes in. A folder the 50 MB budget cannot take, or whose files
+   could not be fetched, is named on a `skill not in the run:` line and the run goes ahead. A run
+   imports a skill's script by absolute path, `import x from "/workspace/skills/<name>/scripts/x.js"`,
+   and `readFile`s any other file; the sandbox imports only `.js` modules, never `.mjs`. A working
+   file under `/drafts/skills/` is not sent, so no draft can stand in for a skill's file.
 4. The runner gives the run a free slot, a fresh Durable Object and a fresh isolate, runs the module
    with a 60 s limit (180 s maximum), and returns the module's value, stdout, stderr and only the files
    it created or changed under `/workspace/`.
@@ -63,10 +71,12 @@ Start here; each row names the code and the page that owns its detail.
    A file written under the file name of a document the run read records it, with the hash of the
    bytes it read (`derived_from`), so the card can offer it as that document's next Fassung. When the
    conversation was erased while the run ran, nothing is kept.
-6. The tool keeps those files in the working directory, except files under `/workspace/in/` and any
+6. The tool keeps those files in the working directory, except files under `/workspace/in/` or
+   `/workspace/skills/` and any
    that would take the conversation's files past 25 MB, and answers with the status, value, output and
    the files kept. An input the script changed, or a file it wrote under `/workspace/in/`, is dropped,
-   and the report says so on a `not kept:` line. The agent may fix and run again, at most three times
+   and the report says so on a `not kept:` line. Whatever the run wrote, changed or deleted under
+   `/workspace/skills/` is dropped too, never a draft and never removed, with one `not kept:` line. The agent may fix and run again, at most three times
    per file.
 
 **What a document read leaves behind.** A named document is located through

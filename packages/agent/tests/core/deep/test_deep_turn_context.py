@@ -20,6 +20,8 @@ from agent.knowledge.restricted_use import _call_reads
 
 SEEN: list[str | None] = []
 
+SKILLS_SEEN: list[object] = []
+
 _RESULT = (
     "Found 1 relevant document(s):\n\n--- Result 1 ---\n"
     "Source: OIB-Richtlinie 2, Ausgabe Mai 2023\nCitation: oib-rl_2_ausgabe_mai_2023.pdf, p.3\n\n"
@@ -34,6 +36,14 @@ def look(page: int) -> str:
     return f"Seite {page}"
 
 
+@tool(description="Run code.")
+def execute(code: str) -> str:
+    from agent.skills import current_skills
+
+    SKILLS_SEEN.append(current_skills())
+    return "status: ok"
+
+
 @tool(description="Search the OIB knowledge corpus.")
 def knowledge_search(query: str) -> str:
     turn_status.record_lane_hit("oib-rl_2_ausgabe_mai_2023.pdf", title="OIB-Richtlinie 2, Ausgabe Mai 2023")
@@ -46,6 +56,7 @@ def knowledge_search(query: str) -> str:
 @pytest.fixture(autouse=True)
 def _clean_slate():
     SEEN.clear()
+    SKILLS_SEEN.clear()
     turn_status._retrieval_round.set(None)
     yield
     turn_status._retrieval_round.set(None)
@@ -90,3 +101,19 @@ class TestWhatACallReads:
         assert [hit["name"] for hit in hits] == ["oib-rl_2_ausgabe_mai_2023.pdf"]
         (message,) = [m for m in run.messages if getattr(m, "tool_call_id", None) == "c1"]
         assert message.response_metadata[COLLECTIONS_READ_KEY] == ["proj_p1_r0123456789ab"]
+
+
+class TestTheTurnsSkills:
+    async def test_a_tool_sees_the_turns_skill_runtime_and_nothing_after(self):
+        from agent.core.deep.head import SKILLS_KEY
+        from agent.skills import SkillRuntime
+        from agent.skills import current_skills
+        from agent.skills.models import Skill
+
+        runtime = SkillRuntime((Skill(name="calc", description="Rechnen.", body="b"),))
+        model = ScriptedChatModel(script=[batch(call("execute", "e1", code="1")), AIMessage(content="Fertig.")])
+
+        await DeepRounds(model, [execute]).turn("Rechne.", extras={SKILLS_KEY: runtime})
+
+        assert SKILLS_SEEN == [runtime]
+        assert current_skills() is None

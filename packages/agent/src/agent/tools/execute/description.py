@@ -15,6 +15,8 @@ EXECUTE_DESCRIPTION = (
     "/workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a "
     'reference (e.g. ["r3"]) or a /large_tool_results/ path; each result, exact and with its provenance, is '
     "put read-only under /workspace/in/: compute on that instead of typing figures into the code. "
+    "A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: "
+    '`import x from "/workspace/skills/<name>/scripts/x.js"`, or readFile any file of it. '
     f"Files written under /workspace/ are kept in {DRAFT_ROOT}. Errors come back on stderr: fix and run again, "
     "at most three times per file."
 )
