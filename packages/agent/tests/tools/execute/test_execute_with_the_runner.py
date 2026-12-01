@@ -36,11 +36,11 @@ pytestmark = pytest.mark.code_runner
 
 REPO = Path(__file__).resolve().parents[5]
 RUNNER_DIR = REPO / "apps" / "code-runner"
-OFFICE = REPO / "packages" / "agent" / "src" / "agent" / "skills" / "builtin" / "office"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
-MEMO = OFFICE / "office-word" / "examples" / "1-memo.mjs"
-AREA_SCHEDULE = OFFICE / "office-excel" / "examples" / "1-area-schedule.mjs"
-CHART = OFFICE / "office-pdf-charts" / "examples" / "4-chart.mjs"
+MEMO = FIXTURES / "memo.mjs"
+AREA_SCHEDULE = FIXTURES / "area-schedule.mjs"
+CHART = FIXTURES / "chart.mjs"
 
 DOCX = f"{DRAFT_ROOT}Aktenvermerk.docx"
 XLSX = f"{DRAFT_ROOT}Flaechenaufstellung.xlsx"
@@ -269,7 +269,7 @@ def _draft_cards(registry: CardRegistry) -> list[dict[str, Any]]:
     return [card for card in registry.snapshot() if card["type"] == "document_draft"]
 
 
-async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_the_project(
+async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_project(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     timings: dict[str, float] = {}

@@ -7,11 +7,12 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.skill_folders import office_skill_folders
 from langgraph.store.memory import InMemoryStore
 
+from agent.common import cache as shared_cache
 from agent.skills import SkillRuntime
 from agent.skills import bound_skills
-from agent.skills import discover_builtin_skills
 from agent.skills.models import Skill
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import DraftBackend
@@ -49,13 +50,11 @@ def _conversation(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Context, "get", staticmethod(lambda: _Context(CONVERSATION)))
 
 
-def _builtin(name: str) -> Skill:
-    return next(skill for skill in discover_builtin_skills() if skill.name == name)
-
-
 @pytest.fixture
 def skills() -> Iterator[SkillRuntime]:
-    runtime = SkillRuntime((_builtin("office-word"), _builtin("office-excel"), OFFICE_ROW))
+    shared_cache.reset_local_store()
+    word, excel, _ = office_skill_folders()
+    runtime = SkillRuntime((word, excel, OFFICE_ROW))
     with bound_skills(runtime):
         yield runtime
 
@@ -104,7 +103,7 @@ class TestASkillReadThisTurn:
 
         sent = _sent(seen[0])
         assert "/workspace/skills/office-word/SKILL.md" in sent
-        assert sent["/workspace/skills/office-word/examples/1-memo.mjs"].startswith(b"import")
+        assert sent["/workspace/skills/office-word/scripts/memo.js"].startswith(b"import")
         assert not any(path.startswith("/workspace/skills/office-excel/") for path in sent)
         assert "skills in the run: office-word at /workspace/skills/office-word/" in answer
 
@@ -143,7 +142,7 @@ class TestASkillReadThisTurn:
             "/workspace/skills/office-word/SKILL.md": b"overwritten",
             "/workspace/skills/office-word/new.js": b"x",
         }
-        _runner(monkeypatch, _ok(changed, deleted=["/workspace/skills/office-word/examples/1-memo.mjs"]), [])
+        _runner(monkeypatch, _ok(changed, deleted=["/workspace/skills/office-word/scripts/memo.js"]), [])
 
         answer = await run.execute(RUNNER, "export default () => 1")
 

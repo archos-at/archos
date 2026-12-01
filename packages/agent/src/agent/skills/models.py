@@ -65,7 +65,6 @@ class Skill(BaseModel):
     metadata: dict[str, str] = {}
     origin: Literal["platform", "org"] = "platform"
     scope: Literal["organization", "project", "user"] | None = None
-    collection: str | None = None
     license: str | None = None
     compatibility: str | None = None
     allowed_tools: str | None = None
@@ -295,7 +294,6 @@ def build_skill_from_payload(
     *,
     origin: Literal["platform", "org"] = "platform",
     scope: str | None = None,
-    collection: str | None = None,
 ) -> Skill:
     payload = dict(payload)
     name = _validate_name(payload.get("name"), expected_dir_name=None)
@@ -321,7 +319,6 @@ def build_skill_from_payload(
         metadata=metadata,
         origin=origin,
         scope=scope if scope in SKILL_SCOPES else None,
-        collection=collection,
         license=license_ if isinstance(license_, str) else None,
         compatibility=compatibility,
         allowed_tools=allowed_tools,
@@ -337,7 +334,6 @@ def parse_skill_md(
     expected_dir_name: str | None = None,
     *,
     origin: Literal["platform", "org"] = "platform",
-    collection: str | None = None,
 ) -> Skill:
     match = FRONTMATTER_RE.match(text)
     if match is None:
@@ -369,7 +365,6 @@ def parse_skill_md(
         body=body,
         metadata=metadata,
         origin=origin,
-        collection=collection,
         license=license_ if isinstance(license_, str) else None,
         compatibility=compatibility,
         allowed_tools=allowed_tools,

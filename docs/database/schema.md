@@ -1892,8 +1892,8 @@ is kept in the definition's `plan.skill`.
   (`org` | `platform-clone`) + `cloned_from`, `enabled`,
   `created_by`/`created_by_email`. A name is unique within its holder
   (`idx_skills_org_name`, `idx_skills_project_name`, `idx_skills_user_name`).
-  RLS reads a personal row for its owner or a system reader only. Platform-authored skills are **not** rows — they
-  ship as files under `packages/agent/src/agent/skills/builtin/<collection>/`.
+  RLS reads a personal row for its owner or a system reader only. Platform-authored skills are
+  `platform_skills` rows below; no skill ships as a file in the repository (ADR-0206).
 
 **Migration 0044** adds `conversations.job_id` (see the `conversations` section
 above) — the other direction of the link, answering "who is this thread" rather
@@ -1904,7 +1904,7 @@ in or out of the boundary.
 
 ---
 
-## platform_skills / platform_skill_files / platform_skill_audit / curated_skill_activations (migrations 0046, 0047, 0050, 0277)
+## platform_skills / platform_skill_files / platform_skill_audit / curated_skill_activations (migrations 0046, 0047, 0050, 0277, 0278)
 
 The other two tiers of the skills substrate (`docs/architecture/agent-skills.md`).
 `skills` above is what an ORGANIZATION writes; these are what the PLATFORM writes
@@ -1953,6 +1953,21 @@ and what each organization decided about it. Schema:
   `sha256`, `is_text`. 0277 wrote each existing row's `SKILL.md` from its
   columns. `secure_platform_table`.
 
+- **Migration 0278** seeds the skills every environment starts with, as
+  published `always` folders: `execute`, `office-design`, `office-word`,
+  `office-excel`, `office-powerpoint`, `office-pdf`, `ifc-spatial-reasoning`,
+  `excalidraw-sketch` (`created_by = 'migration'`, one `import` audit row
+  each). Its SQL was generated through `bff/skills/folder.ts`, so each row's
+  columns and `revision` are what a console write of the same folder stores;
+  applying it again rewrites the same rows. It ends in a `DO` block that raises
+  unless every expected name is published, `always`, at its revision, with its
+  `SKILL.md` and its file count. It also deletes the `curated_skill_activations`
+  rows naming the eleven builtins that were not carried over or their old
+  names, and detaches those skills from `task_definitions.plan.skill` (the
+  definition runs as its prompt; `office-pdf-charts` and `office-html-pdf` get
+  `office-pdf`). Its down deletes the seeded rows; the dropped decisions and
+  detached skills do not come back.
+
 - `platform_skill_audit` (0277): one row per write to a platform skill —
   `skill_id` (no FK, so a deleted skill keeps its history), `skill_name`,
   `action` (CHECK: `create`, `update`, `files`, `import`, `publish`,
@@ -1963,9 +1978,9 @@ and what each organization decided about it. Schema:
 - `curated_skill_activations` (0046): one organization's decision about one
   OFFER — PK `(organization_id, skill_name)`, `enabled` boolean NOT NULL default
   false, updater columns. No row = no decision = **off**, because an offer is an
-  offer and not an installation. `skill_name` is plain text and not an FK: its
-  referent may be a builtin file rather than a row, so a decision naming a skill
-  that no longer ships is inert and survives if the skill returns. A `standard`
+  offer and not an installation. `skill_name` is plain text and not an FK, so
+  a decision naming a skill that is withdrawn is inert and survives if the
+  skill returns. A `standard`
   skill consults none of this — a leftover row from when it was an offer is kept
   but not read, so promoting and then demoting returns the fleet to where it
   started rather than to a blank slate.

@@ -9,12 +9,10 @@ from deepagents.middleware.skills import SkillsMiddleware
 from agent.common import cache as shared_cache
 from agent.skills.backend import SkillsBackend
 from agent.skills.backend import skill_document
-from agent.skills.builtin import discover_builtin_skills
 from agent.skills.legacy_brand_names import LEGACY_PLATFORM_SKILL_NAMES
 from agent.skills.models import Skill
 from agent.skills.models import parse_skill_md
 from agent.skills.resolver import SkillResolver
-from agent.skills.resolver import _is_curated
 from agent.skills.runtime import SkillRuntime
 
 RICH = Skill(
@@ -44,14 +42,6 @@ class TestTheDocument:
         assert meta["metadata"] == RICH.metadata
         assert meta["allowed_tools"] == ["knowledge_search", "read_passage"]
         assert meta["license"] == "CC-BY-4.0"
-
-    def test_every_builtin_round_trips_through_the_middleware(self) -> None:
-        builtins = discover_builtin_skills()
-        runtime = SkillRuntime(builtins)
-        middleware = SkillsMiddleware(backend=runtime.mounted(), sources=["/skills/"])
-        loaded = middleware.before_agent({}, None, None)["skills_metadata"]  # type: ignore[index]
-        assert sorted(m["name"] for m in loaded) == sorted(s.name for s in builtins)
-        assert {m["name"]: m["description"] for m in loaded} == {s.name: s.description for s in builtins}
 
 
 class TestReadOnly:
@@ -133,11 +123,11 @@ class TestAHouseSkillAnswersToEitherName:
         assert result.error is None
         assert "Kein Vorbehalt." in result.file_data["content"]  # type: ignore[index]
 
-    def test_a_retired_builtin_name_reads_the_builtin(self) -> None:
-        backend = SkillsBackend((Skill(name="building-class", description="d.", body="Klasse."),))
-        result = backend.read("/gebaeudeklasse/SKILL.md")
+    def test_a_retired_platform_name_reads_the_skill_that_replaced_it(self) -> None:
+        backend = SkillsBackend((Skill(name="office-pdf", description="d.", body="PDF."),))
+        result = backend.read("/office-pdf-charts/SKILL.md")
         assert result.error is None
-        assert "Klasse." in result.file_data["content"]  # type: ignore[index]
+        assert "PDF." in result.file_data["content"]  # type: ignore[index]
 
     def test_the_catalog_lists_the_stored_name_only(self) -> None:
         backend = SkillsBackend((Skill(name=_OLD_VOICE, description="Haus.", body="Kein Vorbehalt."),))
@@ -183,32 +173,8 @@ class TestTenancy:
         assert {s.name for s in b.skills} >= {"b-only"}
         assert "a-only" not in {s.name for s in b.skills}
 
-    def test_a_shadowing_row_replaces_the_builtin_for_its_org_only(self, resolver: SkillResolver) -> None:
-        machinery = next(s for s in resolver.always_on if s.name == "requirement-check")
-        rows = {"org-a": [_row(machinery.name, description="Unsere Fassung.")], "org-b": []}
-        a = self._runtime_for(resolver, "org-a", rows)
-        b = self._runtime_for(resolver, "org-b", rows)
-        assert "Unsere Fassung." in (a.catalog_block() or "")
-        assert "Unsere Fassung." not in (b.catalog_block() or "")
-        assert machinery.description in (b.catalog_block() or "")
-
 
 class TestCuration:
-    def test_a_curated_offer_is_absent_until_the_organization_takes_it_up(self, monkeypatch) -> None:
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
-        resolver = SkillResolver(agent="researcher")
-        offer = next(s for s in resolver.builtin if _is_curated(s))
-        with mock.patch.object(resolver, "_fetch_org_skills", return_value=[]):
-            without = SkillRuntime(resolver.resolve("org-a"))
-        assert offer.name not in {s.name for s in without.skills}
-        assert without.mounted().read(f"/skills/{offer.name}/SKILL.md").error
-
-        shared_cache.reset_local_store()
-        taken = {"name": offer.name, "description": offer.description, "body": offer.body, "metadata": offer.metadata}
-        with mock.patch.object(resolver, "_fetch_org_skills", return_value=[taken]):
-            with_offer = SkillRuntime(resolver.resolve("org-a"))
-        assert offer.name in {s.name for s in with_offer.skills}
-
     def test_a_hidden_skill_is_listed_and_readable(self) -> None:
         runtime = SkillRuntime((RICH,))
         assert "fire-safety" in (runtime.catalog_block() or "")
@@ -312,15 +278,6 @@ class TestEverySkillIsAFolder:
         runtime = SkillRuntime((_platform_skill(),))
         error = runtime.mounted().read("/skills/house-rules/scripts/nope.js").error or ""
         assert "holds: SKILL.md, assets/logo.png, scripts/area.js." in error
-
-    def test_a_builtins_files_beside_its_skill_md_are_served_from_disk(self) -> None:
-        word = next(s for s in discover_builtin_skills() if s.name == "office-word")
-        runtime = SkillRuntime((word,))
-        listed = [e["path"] for e in runtime.mounted().ls("/skills/office-word/examples/").entries or []]
-        assert "/skills/office-word/examples/1-memo.mjs" in listed
-        read = runtime.mounted().read("/skills/office-word/examples/1-memo.mjs", limit=1000)
-        assert "export default" in read.file_data["content"]  # type: ignore[index]
-        assert runtime.activated == ("office-word",)
 
     def test_the_middleware_lists_every_skill_from_one_source(self) -> None:
         runtime = SkillRuntime((RICH, _platform_skill()))

@@ -33,7 +33,7 @@ Start here; each row names the code and the page that owns its detail.
 | Filing by the agent: `file_draft`, the output check, the AI marking | `apps/workspace/bff/documents/agent-file.ts`, `agent-file-check.ts`, `agent-file-marking.ts` | [Filing](#filing) below |
 | The file in the chat: card, preview, download, the person's filing with folder and name, links in the answer | `apps/workspace/ui/features/cards/components/FileDraftCard.tsx`, `apps/workspace/app/api/conversations/[id]/draft/`, `apps/workspace/bff/conversations/draft-filing.ts`, `apps/workspace/ui/features/documents/save-to-project.ts`, `apps/workspace/ui/features/chat/lib/draft-links.ts` | [agent-made-files-ux.md](agent-made-files-ux.md) |
 | The Herleitung: one row per file, in the office's words | `progress.py`, `apps/workspace/ui/features/chat/lib/file-work.ts`, `apps/workspace/ui/features/chat/components/reasoning/FileWorkList.tsx` | [In der Herleitung](agent-made-files-ux.md#in-der-herleitung) |
-| How to write a file: the builtin skill collection `office`, offered, never required | `packages/agent/src/agent/skills/builtin/office/` | [The office skills](#the-office-skills) below |
+| How to write a file: the office platform skills, offered, never required | `platform_skills` rows with their files, seeded by `apps/workspace/migrations/0278_seed_platform_skills.sql` | [The office skills](#the-office-skills) below |
 | Deployment: Deployments, NetworkPolicies, KEDA, the stack switches | `deploy/pulumi/src/app/code-runner.ts`, `deploy/pulumi/src/app/browser-renderer.ts`, CI's images `code-runner` and `browser-renderer` | [code-runner-runbook.md](../deployment/code-runner-runbook.md): turning it on, checks, known failures |
 | Observability: the `execute.run` step and four scores per run | `packages/agent/src/agent/tools/execute/trace.py` | [langfuse.md](../observability/langfuse.md) |
 | Tests | `task runner:test`, `task browser:test`, `task runner:e2e` (CI's `packages` and `runner-e2e` jobs) | [the runner's README](../../apps/code-runner/README.md#running-and-testing), [ci.md](../contributing/ci.md#the-jobs) |
@@ -56,7 +56,7 @@ Start here; each row names the code and the page that owns its detail.
    A document past the tenth is named as not loaded; a document over 32 MiB, or one the remaining
    budget cannot take, is refused by name and size before anything runs.
    Each platform skill the turn read any file of, or pinned, goes in whole, read-only, at
-   `/workspace/skills/<name>/<path>` (ADR-0206): a builtin from its folder, a `platform_skills` row
+   `/workspace/skills/<name>/<path>` (ADR-0206), fetched
    from `GET /api/internal/skills/files` through the `skillfiles:{id}:{revision}` cache. An office,
    person or project skill never goes in. A folder the 50 MB budget cannot take, or whose files
    could not be fetched, is named on a `skill not in the run:` line and the run goes ahead. A run
@@ -352,17 +352,20 @@ marking ([Filing, in the chat](agent-made-files-ux.md#what-this-change-ships)).
 
 ## The office skills
 
-The builtin collection `office` holds `execute` (the entry point: the run contract, libraries,
-the office's number and date formats, exact calculation, reading the file back, filing) and
-`office-word`, `office-excel`, `office-powerpoint`, `office-pdf` (typeset PDFs with diagrams, Typst),
-`office-pdf-charts` and `office-html-pdf` (HTML and CSS to PDF, Mermaid, screenshots, through the
-browser), one per file type with its
-pitfalls and worked examples, and `office-design`, the house style: the rules that make a file look
-like a good office made it, and the `house-style` module every example builds on. The office's own
-template or what the person asked for wins over it; nothing forces it. They are offered to the chat agent by default. Each `js` fence is also a
-file under the skill's `examples/` (`test_office_skills.py` holds the two equal), and
-`apps/code-runner/test/skill-examples.test.mjs` runs every example in the isolate. Anthropic's
-Apache-2.0 document skills were source material, rewritten for this runtime (`NOTICE`).
+The office skills are `always` platform skills, folders in the database (ADR-0206), seeded by
+`apps/workspace/migrations/0278_seed_platform_skills.sql` and edited in Platform → Skills:
+`execute` (the entry point: the run contract, libraries, the office's number and date formats,
+exact calculation, reading the file back, filing) and `office-word`, `office-excel`,
+`office-powerpoint`, `office-pdf` (typeset PDFs, forms, charts and diagrams, and HTML to PDF and
+screenshots through the browser; it replaced `office-pdf-charts` and `office-html-pdf`), one per
+file type with its pitfalls and runnable `scripts/*.js`, and `office-design`, the house style: the
+rules that make a file look like a good office made it, and the `house-style` module every script
+builds on. The office's own template or what the person asked for wins over it; nothing forces
+it. A run imports a skill's script from `/workspace/skills/<name>/scripts/`.
+`apps/code-runner/test/skill-scripts.test.mjs` runs every script of every skill folder under
+`SKILLS_DIR` in the isolate; a library change runs it against the skills exported from dev
+([the runner's rule](../../apps/code-runner/AGENTS.md)). Anthropic's Apache-2.0 document skills
+were source material, rewritten for this runtime (each skill's `NOTICE`).
 
 Deep research does not bind this `execute`; Deep Agents' own shell `execute` is hidden there while no
 sandbox is configured, which production never does.

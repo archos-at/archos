@@ -19,11 +19,6 @@ vi.mock('./repository', () => ({
   upsertCuratedSkillActivation: vi.fn(),
 }))
 
-vi.mock('./platform-skills', () => ({
-  listPlatformSkills: vi.fn(),
-  findPlatformSkill: vi.fn(),
-}))
-
 vi.mock('./platform-repository', () => ({
   listPublishedRows: vi.fn(),
   listPlatformSkillManifests: vi.fn(),
@@ -31,7 +26,6 @@ vi.mock('./platform-repository', () => ({
 
 import * as repository from './repository'
 import * as platformRepository from './platform-repository'
-import { findPlatformSkill, listPlatformSkills } from './platform-skills'
 import { resolveSkillsForAgent } from './service'
 import type { Skill } from '@/lib/db/schema/jobs'
 import type { PlatformSkillRow } from '@/lib/db/schema/platform-skills'
@@ -73,13 +67,15 @@ const OFFER_ROW: PlatformSkillRow = {
   revision: 'rev-offer',
 }
 
-const MACHINERY = {
+const ALWAYS_ROW: PlatformSkillRow = {
+  ...VOICE_ROW,
+  id: 'ps-always',
   name: 'data-table-analysis',
   description: 'Analysiert Tabellen deterministisch.',
   body: '# Data Table Analysis\n\nRechne deterministisch.',
   metadata: {},
-  origin: 'platform' as const,
-  collection: 'research' as const,
+  delivery: 'always',
+  revision: 'rev-always',
 }
 
 const ORG_ROW: Skill = {
@@ -103,14 +99,10 @@ const ORG_ROW: Skill = {
 }
 
 beforeEach(() => {
-  vi.mocked(listPlatformSkills).mockReturnValue([MACHINERY])
-  vi.mocked(findPlatformSkill).mockImplementation(
-    (name) => [MACHINERY].find((skill) => skill.name === name) ?? null
-  )
-  vi.mocked(platformRepository.listPublishedRows).mockResolvedValue([OFFER_ROW, VOICE_ROW])
+  vi.mocked(platformRepository.listPublishedRows).mockResolvedValue([OFFER_ROW, ALWAYS_ROW, VOICE_ROW])
   vi.mocked(platformRepository.listPlatformSkillManifests).mockResolvedValue(
     new Map(
-      [OFFER_ROW, VOICE_ROW].map((row) => [row.id, [{ path: 'SKILL.md', size: 42, sha256: `sha-${row.id}`, isText: true }]]),
+      [OFFER_ROW, ALWAYS_ROW, VOICE_ROW].map((row) => [row.id, [{ path: 'SKILL.md', size: 42, sha256: `sha-${row.id}`, isText: true }]]),
     ),
   )
   vi.mocked(repository.listSkillsInReach).mockResolvedValue([ORG_ROW])
@@ -166,7 +158,12 @@ describe('the resolve payload the backend reads', () => {
       revision: 'rev-offer',
       files: [{ path: 'SKILL.md', size: 42, sha256: 'sha-ps-offer', is_text: true }],
     })
-    expect(live.get('data-table-analysis')).toMatchObject({ id: null, delivery: null, revision: '', files: [] })
+    expect(live.get('data-table-analysis')).toMatchObject({
+      id: 'ps-always',
+      delivery: 'always',
+      revision: 'rev-always',
+      files: [{ path: 'SKILL.md', size: 42, sha256: 'sha-ps-always', is_text: true }],
+    })
     expect(live.get('buero-detailpruefung')).toMatchObject({ id: 'skill-1', delivery: null, revision: '', files: [] })
   })
 

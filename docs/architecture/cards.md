@@ -467,8 +467,8 @@ The checklist:
 2. add its name and replacement to `RETIRED_CARD_REPLACEMENTS`;
 3. regenerate: `uv run python scripts/generate_card_schema.py`, then
    `npm run generate:cards` in `apps/workspace`;
-4. remove it from every builtin skill's `grid-cards` and body, then run
-   `node apps/workspace/scripts/sync-platform-skills.mjs`;
+4. remove it from every platform skill's `cards` metadata and body, in
+   Platform → Skills;
 5. remove the renderer, its `CARD_INTERACTIVITY` entry, its export mapping and
    its entry in the frontend's `SURFACE_EXCLUDED_LEAVES` if it had one
    (`test_interactive_card_parity.py` and `test_surface_excluded_parity.py`

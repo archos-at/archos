@@ -2136,19 +2136,18 @@ run's read-only `SkillsBackend` and records what was DELIVERED for
 prompt, and the office's own bounded block (`X-Grid-Org-Instructions`, rendered
 in the turn context as `## Office instructions`).
 
-The set per run = builtin (`packages/agent/src/agent/skills/builtin/`, discovered
-deterministically, validated strictly) + org rows from the BFF internal
-`GET /api/internal/skills/resolve` (org shadows builtin by name), resolved
-fail-open and cached in the shared cache
+The set per run = what the BFF internal `GET /api/internal/skills/resolve`
+answers: the published `always` platform skills, the offers the office took up,
+and the office's, person's and project's own rows (an `always` name wins;
+ADR-0206). Every skill lives in the database; there are no skill files in the
+repository. Resolved fail-open to the last-known `always` skills and cached in the shared cache
 (`SKILLS_CACHE_TTL_SECONDS`, default 60). `shallow_research_agent`
 config gate: `skills_enabled` (default true) + `skill_allowlist` (empty =
 all). The catalog and the skill `read_file` are there on every turn; whether a
 greeting reads a skill is the model's call (ADR-0052). The agent renders the
 catalog into its turn context, because its graph cannot host the middleware.
 Deep research lists the same backend through the middleware in each subagent:
-`DeepResearchSkillsConfig` assigns `oib`/`bim` to the researcher and `synthesis`
-to the writer (curated builtins left out), and the writer also lists the
-office's skills (`resolve_served_skills`) under `/skills/office/`. Full design and tests:
+the same resolved set. Full design and tests:
 `docs/architecture/agent-skills.md`.
 
 ## 9. Known issues / open items

@@ -33,8 +33,8 @@ export const LEGACY_DOC_CLASSES = {"oib_richtlinie": "oib_guideline", "oib_leitf
 /** The prefixes of an office shelf's collection, the target name first and the stored one after it: `OFFICE_SHELF_COLLECTION_PREFIXES` in `packages/agent/src/agent/common/source_kinds.py`. */
 export const OFFICE_SHELF_COLLECTION_PREFIXES = ["office_shelf_", "archiv_"] as const
 
-/** Each builtin skill's name before the English names, with its current name: `LEGACY_SKILL_NAMES` in `packages/agent/src/agent/skills/legacy_names.py`. */
-export const LEGACY_SKILL_NAMES = {"einreichcheck": "submission-check", "bestand": "existing-building", "pruefbericht-writer": "inspection-report-writer", "brandschutz": "requirement-check", "fire-safety": "requirement-check", "nutzungssicherheit": "requirement-check", "safety-in-use": "requirement-check", "gebaeudeklasse": "requirement-check", "building-class": "requirement-check", "waermeschutz": "requirement-check", "thermal-protection": "requirement-check", "bebauung": "requirement-check", "plot-development": "requirement-check", "hygiene": "requirement-check"} as const
+/** Each retired platform skill name with the skill that replaced it: `LEGACY_SKILL_NAMES` in `packages/agent/src/agent/skills/legacy_names.py`. */
+export const LEGACY_SKILL_NAMES = {"office-pdf-charts": "office-pdf", "office-html-pdf": "office-pdf"} as const
 
 /** The scores a golden run declares, each with its type and writer: `GOLDEN_SCORE_DEFINITIONS` in `packages/agent/src/agent/observability/golden_scores.py`. */
 export const GOLDEN_SCORE_DEFINITIONS = [{"name": "golden-case-passed", "dataType": "BOOLEAN", "writer": "bff"}, {"name": "golden-turn-passed", "dataType": "BOOLEAN", "writer": "bff"}, {"name": "golden-expected-values", "dataType": "NUMERIC", "writer": "bff"}, {"name": "golden-must-not-violations", "dataType": "NUMERIC", "writer": "bff"}, {"name": "golden-seconds", "dataType": "NUMERIC", "writer": "bff"}, {"name": "golden-cost-usd", "dataType": "NUMERIC", "writer": "bff"}, {"name": "claim-citation-resolves", "dataType": "BOOLEAN", "writer": "bff"}, {"name": "edition-agrees", "dataType": "BOOLEAN", "writer": "agent"}] as const

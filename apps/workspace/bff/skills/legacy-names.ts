@@ -3,20 +3,8 @@ import { LEGACY_METADATA_KEYS, LEGACY_PLATFORM_SKILL_NAMES, type MetadataKey } f
 export { LEGACY_METADATA_KEYS, LEGACY_PLATFORM_SKILL_NAMES, type MetadataKey }
 
 export const LEGACY_SKILL_NAMES: Readonly<Record<string, string>> = {
-  einreichcheck: 'submission-check',
-  bestand: 'existing-building',
-  'pruefbericht-writer': 'inspection-report-writer',
-  brandschutz: 'requirement-check',
-  'fire-safety': 'requirement-check',
-  nutzungssicherheit: 'requirement-check',
-  'safety-in-use': 'requirement-check',
-  gebaeudeklasse: 'requirement-check',
-  'building-class': 'requirement-check',
-  waermeschutz: 'requirement-check',
-  'thermal-protection': 'requirement-check',
-  bebauung: 'requirement-check',
-  'plot-development': 'requirement-check',
-  hygiene: 'requirement-check',
+  'office-pdf-charts': 'office-pdf',
+  'office-html-pdf': 'office-pdf',
 }
 
 const CURRENT_SKILL_NAME: Readonly<Record<string, string>> = {

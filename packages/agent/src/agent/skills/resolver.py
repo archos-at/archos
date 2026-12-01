@@ -6,7 +6,6 @@ from typing import Any
 
 from agent.common import bff_http
 from agent.common import cache as shared_cache
-from agent.skills.builtin import discover_builtin_skills
 from agent.skills.legacy_names import metadata_value
 from agent.skills.models import MAX_NAME_CHARS
 from agent.skills.models import Skill
@@ -39,14 +38,6 @@ def _cache_ttl_seconds() -> float:
     except ValueError:
         return float(_DEFAULT_TTL_SECONDS)
     return float(ttl) if ttl > 0 else float(_DEFAULT_TTL_SECONDS)
-
-
-METADATA_CATALOG = "catalog"
-CATALOG_CURATED = "curated"
-
-
-def _is_curated(skill: Skill) -> bool:
-    return (metadata_value(skill.metadata, METADATA_CATALOG) or "").strip().lower() == CATALOG_CURATED
 
 
 def _agent_allows(skill: Skill, agent: str | None) -> bool:
@@ -115,10 +106,6 @@ def _build_org_skills(payload: Any) -> list[Skill]:
     return skills
 
 
-def is_machinery(skill: Skill) -> bool:
-    return skill.delivery == DELIVERY_ALWAYS or (skill.origin == PLATFORM_ORIGIN and not _is_curated(skill))
-
-
 def _always_rows(rows: list[Any]) -> list[Any]:
     return [
         row for row in rows if isinstance(row, dict) and _platform_row(row) and row.get("delivery") == DELIVERY_ALWAYS
@@ -128,17 +115,6 @@ def _always_rows(rows: list[Any]) -> list[Any]:
 class SkillResolver:
     def __init__(self, agent: str | None = None) -> None:
         self.agent = agent
-        self._builtin_by_name: dict[str, Skill] | None = None
-
-    @property
-    def builtin(self) -> tuple[Skill, ...]:
-        if self._builtin_by_name is None:
-            self._builtin_by_name = {s.name: s for s in discover_builtin_skills()}
-        return tuple(self._builtin_by_name.values())
-
-    @property
-    def always_on(self) -> tuple[Skill, ...]:
-        return tuple(skill for skill in self.builtin if not _is_curated(skill))
 
     def resolve(
         self,
@@ -147,11 +123,8 @@ class SkillResolver:
         project_id: str | None = None,
         user_id: str | None = None,
     ) -> tuple[Skill, ...]:
-        merged_by_name: dict[str, Skill] = {s.name: s for s in self.always_on}
-        merged_by_name.update(
-            {s.name: s for s in self._resolve_org_skills(organization_id, project_id=project_id, user_id=user_id)}
-        )
-        return tuple(skill for skill in merged_by_name.values() if _skill_applies_to_agent(skill, self.agent))
+        by_name = {s.name: s for s in self._resolve_org_skills(organization_id, project_id=project_id, user_id=user_id)}
+        return tuple(skill for skill in by_name.values() if _skill_applies_to_agent(skill, self.agent))
 
     @property
     def _always_key(self) -> str:
@@ -172,7 +145,7 @@ class SkillResolver:
         annotate_current_span(cache_skills="miss")
         try:
             rows = self._fetch_org_skills(organization_id, project_id=project_id, user_id=user_id)
-        except Exception as exc:  # noqa: BLE001 - fail open to builtins and the last-known always skills by design
+        except Exception as exc:  # noqa: BLE001 - fail open to the last-known always skills by design
             logger.warning("Skill resolution failed for org %s: %s", organization_id or "-", type(exc).__name__)
             return self._last_known_always()
         known = self._known_org_names(rows)
@@ -226,13 +199,3 @@ class SkillResolver:
         if not isinstance(payload, dict):
             raise ValueError("skills/resolve returned a non-object payload")
         return payload.get("skills", [])
-
-
-def resolve_served_skills(agent: str, organization_id: str | None) -> tuple[Skill, ...]:
-    try:
-        resolved = SkillResolver(agent=agent).resolve(organization_id)
-    except Exception as exc:  # noqa: BLE001 - skills are additive; a run must survive their absence
-        logger.warning("Skill resolution failed for agent %s: %s", agent, type(exc).__name__)
-        return ()
-    machinery = {skill.name for skill in discover_builtin_skills() if is_machinery(skill)}
-    return tuple(skill for skill in resolved if skill.name not in machinery and not is_machinery(skill))

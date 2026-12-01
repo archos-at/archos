@@ -204,8 +204,6 @@
   "packages/agent/src/agent/oib_sync.py": 12,
   "packages/agent/src/agent/profile_names.py": 17,
   "packages/agent/src/agent/project_context.py": 11,
-  "packages/agent/src/agent/skills/builtin/research/data-table-analysis/SKILL.md": 1,
-  "packages/agent/src/agent/skills/builtin/research/lightweight-calculation/SKILL.md": 1,
   "packages/agent/src/agent/stages/follow_ups.py": 1,
   "packages/agent/src/agent/tools/bim/capability_gaps.py": 2,
   "packages/agent/src/agent/tools/bim/measure_description.py": 4,

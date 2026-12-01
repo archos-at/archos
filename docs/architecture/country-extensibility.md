@@ -160,11 +160,11 @@ What it counts: Python, TypeScript and JavaScript under `apps/` and
 directory names included; and every prompt whole, because the model reads it on
 every turn and ADR-0168 requires the static prompt to be country-neutral: the
 `.j2` templates, Markdown under a `prompts/` directory (`chat_static_deep.md`, the
-door's MCP prompts), the built-in `SKILL.md` files and the guides the agent
-door serves. What it leaves alone, as data by nature: tests and fixtures, the
+door's MCP prompts) and the guides the agent door serves. A platform skill is
+not in the repository; `bff/skills/folder.ts` runs the same token check on every
+file of it at the write (ADR-0206). What it leaves alone, as data by nature: tests and fixtures, the
 i18n dictionaries, the legal texts, the public site and its CMS, the component
-gallery (`app/dev`), migrations and generated files (`platform-skills.ts` is
-written from the `SKILL.md` files, which are counted). Documentation in Markdown
+gallery (`app/dev`), migrations and generated files. Documentation in Markdown
 is prose about the code and is not counted. One thing it does not see and a
 burn-down must: `configs/` itself, where a record that should be a platform
 record is still a file.
