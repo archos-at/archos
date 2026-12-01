@@ -2,6 +2,6 @@
 # area: tasks
 fixes:
   - >
-    A task now works with the same skills as a chat with Piloti in its project,
+    A task now works with the same skills as a chat with {productName} in its project,
     and follows the skill you attached to it. Until now a task run saw no
     skills at all and ignored the attached one.
