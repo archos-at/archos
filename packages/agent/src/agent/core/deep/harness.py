@@ -63,6 +63,7 @@ from agent.turn.answer_stream import MessagesAnswerRelay
 
 from .build import DeepChat
 from .context import ChatTurnContext
+from .import_legacy import import_legacy_thread
 from .middleware.grounding import begin_full_results
 from .middleware.grounding import end_full_results
 from .middleware.guards import DISABLED_SOURCES
@@ -137,6 +138,15 @@ def deep_pending_check(values: Mapping[str, Any], judge: Any) -> PendingCheck | 
     if not (result.get("source_lookup_attempted") or drew):
         return None
     return PendingCheck(evidence, judge)
+
+
+async def _relayed(namespace: tuple, mode: str, chunk: Any, relay: MessagesAnswerRelay | None) -> list[Any]:
+    if mode == "custom":
+        return [chunk]
+    if mode != "messages" or namespace or relay is None:
+        return []
+    message, metadata = chunk
+    return await relay.feed(message, metadata)
 
 
 def assembled_state(
@@ -217,32 +227,48 @@ class DeepChatHarness:
         self, state: ConversationState, thread_id: str | None = None
     ) -> AsyncIterator[EventBody | ConversationState]:
         conversation_id = project_context.get_conversation_id_from_context() or thread_id or ""
-        thread = deep_thread_id(thread_id or conversation_id)
+        legacy_thread = thread_id or conversation_id
+        thread = deep_thread_id(legacy_thread)
         context = await self._context(state, conversation_id, thread)
         turn = await self._turn(state, context)
-        provider: LLMProvider = context.extras[TURN_LLM_PROVIDER]
         with profiled_span("shallow_research"), bound_deep_turn(turn), _turn_captures(turn, conversation_id):
-            history = await self.history(thread)
-            grounding = await open_grounding_capture(state.licensed_text_allowed, [*history, *state.messages])
-            try:
-                async for body in self._run(state, context):
-                    yield body
-                config: RunnableConfig = {"configurable": {"thread_id": thread}}
-                values = (await self.graph.aget_state(config)).values
-                final = assembled_state(
-                    state, values, provider=provider, skills=turn.skills, lane_hits=get_lane_captures()
-                )
-                final.pending_interaction = await awaiting_input(self.graph, config)
-                final.confidence_pending = self._hand_over_check(state, values, final)
-            except BudgetExceededError:
-                raise
-            except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
-                logger.exception("Deep chat turn failed")
-                final = state.model_copy(update={"routing_decision": "error"})
-                final.messages = [*state.messages, AIMessage(content=_failure_text(error))]
-            finally:
-                end_grounding_capture(grounding)
+            history = await self._history_or_imported(thread, legacy_thread)
+            async for item in self._answered(state, context, turn, history):
+                yield item
+
+    async def _history_or_imported(self, thread: str, legacy_thread: str) -> list[BaseMessage]:
+        history = await self.history(thread)
+        if history or not legacy_thread:
+            return history
+        await import_legacy_thread(self.graph, legacy_thread, thread_config(thread))
+        return await self.history(thread)
+
+    async def _answered(
+        self, state: ConversationState, context: ChatTurnContext, turn: DeepTurn, history: list[BaseMessage]
+    ) -> AsyncIterator[EventBody | ConversationState]:
+        grounding = await open_grounding_capture(state.licensed_text_allowed, [*history, *state.messages])
+        try:
+            async for body in self._run(state, context):
+                yield body
+            final = await self._final(state, context, turn)
+        except BudgetExceededError:
+            raise
+        except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
+            logger.exception("Deep chat turn failed")
+            final = state.model_copy(update={"routing_decision": "error"})
+            final.messages = [*state.messages, AIMessage(content=_failure_text(error))]
+        finally:
+            end_grounding_capture(grounding)
         yield final
+
+    async def _final(self, state: ConversationState, context: ChatTurnContext, turn: DeepTurn) -> ConversationState:
+        config: RunnableConfig = {"configurable": {"thread_id": context.thread_id}}
+        values = (await self.graph.aget_state(config)).values
+        provider: LLMProvider = context.extras[TURN_LLM_PROVIDER]
+        final = assembled_state(state, values, provider=provider, skills=turn.skills, lane_hits=get_lane_captures())
+        final.pending_interaction = await awaiting_input(self.graph, config)
+        final.confidence_pending = self._hand_over_check(state, values, final)
+        return final
 
     async def _run(self, state: ConversationState, context: ChatTurnContext) -> AsyncIterator[EventBody]:
         config: RunnableConfig = {
@@ -258,17 +284,14 @@ class DeepChatHarness:
         run = self.graph.astream(
             start.graph_input, config=config, context=context, stream_mode=STREAM_MODES, subgraphs=True
         )
-        async with contextlib.aclosing(run) as chunks:
-            async for namespace, mode, chunk in chunks:
-                if mode == "custom":
-                    yield chunk
-                elif mode == "messages" and not namespace and relay is not None:
-                    message, metadata = chunk
-                    for body in await relay.feed(message, metadata):
-                        yield body
-        if relay is not None:
-            for body in await relay.close():
+        bodies = (
+            body async for namespace, mode, chunk in run for body in await _relayed(namespace, mode, chunk, relay)
+        )
+        async with contextlib.aclosing(run):
+            async for body in bodies:
                 yield body
+        for body in await relay.close() if relay is not None else ():
+            yield body
 
     def _hand_over_check(self, state: ConversationState, values: Mapping[str, Any], final: ConversationState) -> bool:
         if final.run_id or final.pending_interaction is not None or final.routing_decision in ("deep", "error"):

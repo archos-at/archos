@@ -115,12 +115,13 @@ unbacked, and grading every sentence put „Aussagen ohne Beleg" on correct
 answers from memory (ADR-0197). Deep
 research keeps rule 1, the answer-level floors.
 
-## The deep harness (`chat_harness: legacy | deep | compare`)
+## The deep harness
 
-`ChatDeepResearcherConfig.chat_harness` picks who answers. `legacy` (the default) is
-everything above. `deep` and `compare` build one `create_deep_agent` graph at boot
-(`core/deep/build.py`, design: [`chat-on-deep-agents.md`](../design/chat-on-deep-agents.md))
-and wrap it with the legacy graph in `core/deep/pinning.PinnedHarness`:
+The chat agent is one `create_deep_agent` graph built at boot (`core/deep/build.py`, design:
+[`chat-on-deep-agents.md`](../design/chat-on-deep-agents.md)), answered through
+`core/deep/harness.DeepChatHarness`. What the sections above say about the
+`ConversationGraph` and `ChatAgent` describes the legacy loop until it is deleted; where
+they differ, this section holds.
 
 - **One thread per conversation, append-only.** The deep graph checkpoints on
   `<conversation>:deep`; a turn sends only its question, and the history the model sees is
@@ -132,11 +133,9 @@ and wrap it with the legacy graph in `core/deep/pinning.PinnedHarness`:
   expansion off (`licensed_text.licensed_expansion_off`), so a summary never holds a
   licensed passage, and appends a code-written ledger of the sources the cut-off part
   cited. The evicted history goes to `/conversation_history/`.
-- **Pinning is one-way.** A conversation with a `:deep` thread stays on deep. On `deep`, a
-  conversation that has only a legacy thread is seeded once with its prose
-  (`core/deep/import_legacy.py`: questions and answer text, no tool calls or results).
-  On `compare`, a new conversation goes to one harness by a stable hash of its id and
-  stays there, so exactly one harness runs any turn and nothing is proposed twice.
+- **A conversation from before keeps its history.** On its first deep turn, a conversation
+  that has only a legacy thread is seeded once with its prose (`core/deep/import_legacy.py`:
+  questions and answer text from the legacy checkpoint, no tool calls or results).
 - **Per-turn inputs travel in the run context, never in graph state.** `ChatTurnContext`
   (`core/deep/context.py`) carries the turn's `ConversationState` and `extras` (the turn's
   `LLMProvider`, the disabled sources, the out-of-scope refusals, the asker's name). What a

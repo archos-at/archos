@@ -123,11 +123,14 @@ def deep_harness(model: ScriptedChatModel, tools: list[BaseTool] | None = None, 
     return Harness("deep", DeepChatHarness(deep_chat(model, tools, **chat)), model)
 
 
-def legacy_harness(model: ScriptedChatModel, deep_research: FakeDeepResearch) -> Harness:
+def legacy_harness(model: ScriptedChatModel, deep_research: FakeDeepResearch, *, checkpointer: Any = None) -> Harness:
     provider = LLMProvider()
     provider.set_default(model)
     agent = ChatAgent(llm_provider=provider, tools=[web_search_tool])
     graph = ConversationGraph(
-        research_fn=agent.run, deep_research_fn=deep_research, clarifier_fn=None, checkpointer=InMemorySaver()
+        research_fn=agent.run,
+        deep_research_fn=deep_research,
+        clarifier_fn=None,
+        checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
     )
     return Harness("legacy", graph, model)

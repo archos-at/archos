@@ -57,6 +57,7 @@ def workflow_harness(monkeypatch):
         return InMemorySaver()
 
     monkeypatch.setattr(register_mod, "get_checkpointer", memory_checkpointer)
+    monkeypatch.setattr(register_mod, "_build_agent", register_mod.build_legacy_graph)
     monkeypatch.setattr(inventory_mod, "get_available_documents_async", no_documents)
     monkeypatch.setattr(ingest_status_store, "in_flight_files", lambda _names: {})
     monkeypatch.setattr(context_mod, "resolve_platform_lessons", lambda _cid: LessonsResolution(digest=None, arm="off"))

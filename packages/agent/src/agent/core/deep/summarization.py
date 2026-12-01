@@ -26,7 +26,7 @@ from .middleware.turn import turn_model as run_context_model
 TRIGGER_PROMPT_TOKENS = 70_000
 KEEP_TOKENS = 30_000
 CACHE_TTL_SECONDS = 300
-CALLED_AT_KEY = "archos_called_at"
+CALLED_AT_KEY = "called_at_unix"
 LEDGER_HEADING = "Sources cited before this point (from the source registry, not from the summary):"
 MAX_LEDGER_LINES = 60
 

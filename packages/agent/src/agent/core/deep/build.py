@@ -43,7 +43,7 @@ from .stack import our_middleware
 from .stack import slot_middleware
 from .summarization import ChatSummarization
 
-STATIC_PROMPT_SENTINEL = "⟦archos:static-prompt⟧"
+STATIC_PROMPT_SENTINEL = "⟦static-prompt⟧"
 GRAPH_NAME = "shallow_research"
 EVICT_TOOL_TOKENS = 12_000
 MEMORY_SOURCES = ["/memory/office.md", "/memory/project.md", "/memory/me.md"]

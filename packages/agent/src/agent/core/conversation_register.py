@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from dataclasses import replace
 from typing import Annotated
 from typing import Any
-from typing import Literal
 
 from langchain_core.messages import HumanMessage
 from pydantic import Field
@@ -44,7 +43,6 @@ from agent.core.clarify import build_clarifier
 from agent.core.conversation import ConversationGraph
 from agent.core.deep.build import build_deep_chat
 from agent.core.deep.harness import DeepChatHarness
-from agent.core.deep.pinning import PinnedHarness
 from agent.core.history import warm_token_encoder
 from agent.core.models import ConversationState
 from agent.core.turn_tools import set_project_models
@@ -140,16 +138,6 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
         ),
     )
     verbose: bool = Field(default=False, description="Enable verbose logging")
-    chat_harness: Literal["legacy", "deep", "compare"] = Field(
-        default="legacy",
-        description=(
-            "Which agent answers a chat turn. `legacy`: the ConversationGraph around ChatAgent. `deep`: one "
-            "create_deep_agent graph per conversation on the thread `<conversation>:deep`; a conversation with "
-            "only a legacy thread is seeded from its prose first. `compare`: both are built, a new conversation "
-            "goes to one of them by a stable hash of its id and stays there, so dev can compare them side by "
-            "side. Pinning is one-way: a conversation that has a deep thread never returns to legacy."
-        ),
-    )
     enable_clarifier: bool = Field(default=False, description="Enable clarification of research queries")
     clarifier: ClarifierSettings | None = Field(
         default=None,
@@ -236,14 +224,10 @@ async def _build_clarifier(config: ChatDeepResearcherConfig, builder: Builder):
 
 
 async def _build_agent(config: ChatDeepResearcherConfig, builder: Builder) -> AnsweringAgent:
-    legacy = await _build_legacy(config, builder)
-    if config.chat_harness == "legacy":
-        return legacy
-    deep = DeepChatHarness(await build_deep_chat(config, builder))
-    return PinnedHarness(legacy=legacy, deep=deep, mode=config.chat_harness)
+    return DeepChatHarness(await build_deep_chat(config, builder))
 
 
-async def _build_legacy(config: ChatDeepResearcherConfig, builder: Builder) -> ConversationGraph:
+async def build_legacy_graph(config: ChatDeepResearcherConfig, builder: Builder) -> ConversationGraph:
     research_fn_impl = await builder.get_function("shallow_research_agent")
     deep_fn = await builder.get_function("deep_research_agent")
     return ConversationGraph(
