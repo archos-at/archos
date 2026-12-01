@@ -31,7 +31,7 @@ features:
     uses:
       - event: project_setup_completed
     agent_tools: [intake_needs, record_values, finish_intake]
-    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder]
+    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents]
   - id: projects.settings
     capability: Projects
     label: Steckbrief, Status, ähnliche Projekte
@@ -83,6 +83,7 @@ features:
     uses:
       - event: similar_passages_searched
       - event: similar_passage_opened
+    clicks: [similar-passage-open, pdf-find-similar]
   - id: chat.feedback
     capability: Chat and answers
     label: Antworten bewerten
@@ -94,7 +95,7 @@ features:
     uses:
       - event: report_exported
         where: {kind: [answer]}
-    clicks: [chat-download-docx, chat-copy-with-sources]
+    clicks: [chat-download-docx, chat-copy-with-sources, chat-copy-answer, answer-share, search-export]
   - id: chat.attachments
     capability: Chat and answers
     label: Dateien in den Chat legen
@@ -106,6 +107,7 @@ features:
     label: Diktieren
     uses:
       - event: dictation_used
+    clicks: [dictation-start, dictation-stop]
   - id: chat.skills
     capability: Chat and answers
     label: Skills in einer Antwort
@@ -168,6 +170,7 @@ features:
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
+    clicks: [inline-annotate]
   - id: docs.measure
     capability: Documents and the Ablage
     label: Pläne kalibrieren und messen
@@ -180,7 +183,8 @@ features:
     label: Fassungen vergleichen und freigeben
     uses:
       - event: document_release_changed
-    gap: revision_compared
+      - event: revision_compared
+    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send]
   - id: docs.search
     capability: Documents and the Ablage
     label: Suchen
@@ -195,6 +199,7 @@ features:
         where: {kind: [plan_list]}
     visits: [/app/search]
     agent_tools: [knowledge_search, workspace__search]
+    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add]
   - id: docs.filing
     capability: Documents and the Ablage
     label: Ablagevorschläge
@@ -206,12 +211,14 @@ features:
     capability: Documents and the Ablage
     label: Papierkorb
     visits: ['/app/projects/[id]/files/bin']
+    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm]
   - id: docs.download
     capability: Documents and the Ablage
     label: Herunterladen
     uses:
       - event: document_downloaded
         where: {access: [download]}
+    clicks: [document-download, document-download-pdf, document-version-download]
   - id: docs.agent_authored
     capability: Documents and the Ablage
     label: Entwürfe des Agenten
@@ -264,12 +271,14 @@ features:
     uses:
       - event: report_exported
         where: {kind: [room_schedule]}
+    clicks: [model-schedule-export]
   - id: model.check
     capability: The building model
     label: Modell prüfen
     uses:
       - event: model_check_run
       - event: model_check_exported
+    clicks: [model-check-run, model-check-export-bcf, bim-confirm-save]
   - id: model.in_chat
     capability: The building model
     label: Modell im Chat
@@ -305,6 +314,7 @@ features:
       - event: personal_memory_changed
     visits: [/app/memory]
     agent_tools: [remember]
+    clicks: [memory-personal-add, memory-personal-add-save, memory-personal-pin, memory-personal-edit, memory-personal-delete, memory-personal-clear]
   - id: memory.project
     capability: Memory
     label: Projektgedächtnis
@@ -312,6 +322,7 @@ features:
       - event: proposal_decided
         where: {kind: [memory]}
     visits: ['/app/projects/[id]/settings/memory']
+    clicks: [memory-project-add, memory-project-add-save, memory-project-pin, memory-project-confirm, memory-project-edit, memory-project-delete]
 
   - id: automation.tasks
     capability: Work handed to {name}
@@ -325,6 +336,7 @@ features:
       - event: job_run_finished
         where: {output: [chat, null]}
     visits: ['/app/projects/[id]/automation', '/app/projects/[id]/jobs']
+    clicks: [job-run-now, job-save, job-toggle, tasks-new, tasks-delegate, wizard-save-and-run]
   - id: automation.skills
     capability: Work handed to {name}
     label: Skills verwalten
@@ -334,30 +346,33 @@ features:
       - event: skill_deleted
       - event: skill_enabled_changed
     visits: ['/app/projects/[id]/skills', '/app/projects/[id]/settings/skills']
+    clicks: [skill-open, skill-toggle, skill-save, new-skill]
 
   - id: team.sharing
     capability: Working as a team
     label: Teilen
     uses:
       - event: resource_shared
-    clicks: [share-open]
+    clicks: [share-open, share-invite-add, share-escalate, share-leave, share-link-button]
   - id: team.mentions_assignments
     capability: Working as a team
     label: Erwähnen und zuweisen
     uses:
       - event: mention_released
       - event: task_assigned
+    clicks: [mention-someone-open, assign-open, assign-to-me, assign-remove, assign-person-pick, assign-pick-self]
   - id: team.inbox
     capability: Working as a team
     label: Postfach
     visits: [/app/inbox]
-    clicks: [inbox-archive-all]
+    clicks: [inbox-archive-all, inbox-mail-open, inbox-mail-select]
   - id: team.push
     capability: Working as a team
     label: Benachrichtigungen aufs Handy
     uses:
       - event: push_device_registered
       - event: push_device_removed
+    clicks: [push-enable, push-device-toggle, push-device-remove]
 
   - id: office.admin
     capability: The office
@@ -375,6 +390,7 @@ features:
       - /app/organization/quarantine
       - /app/organization/screening
       - /app/organization/storage
+    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save]
 
   - id: person.profile
     capability: The person

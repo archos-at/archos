@@ -58,14 +58,26 @@ def app_routes() -> set[str]:
     return set(re.findall(r"^\s*'(/app[^']*)',", APP_ROUTES.read_text(encoding="utf-8"), re.MULTILINE))
 
 
-def ui_click_labels() -> set[str]:
+LABEL_PROP = r"""(?:data-attr|data-testid|attr|testId|confirmTestId)\s*[=:]\s*\{?\s*["'`]"""
+
+
+def ui_click_labels() -> tuple[set[str], set[str]]:
+    """Literal click labels in the UI, and the prefixes of labels built in a template (`mode-${entry}`)."""
     labels: set[str] = set()
+    prefixes: set[str] = set()
     for root in UI_ROOTS:
-        for path in root.rglob("*.tsx"):
-            if ".spec." not in path.name:
-                text = path.read_text(encoding="utf-8")
-                labels |= set(re.findall(r"""data-(?:attr|testid)=["'{`]*([a-z0-9-]+)["'`}]""", text))
-    return labels
+        for path in [*root.rglob("*.tsx"), *root.rglob("*.ts")]:
+            if ".spec." in path.name:
+                continue
+            text = path.read_text(encoding="utf-8")
+            labels |= set(re.findall(LABEL_PROP + r"([a-z0-9-]+)[\"'`]", text))
+            prefixes |= set(re.findall(LABEL_PROP + r"([a-z0-9-]+-)\$\{", text))
+    return labels, prefixes
+
+
+def labelled_in_ui(label: str, found: tuple[set[str], set[str]]) -> bool:
+    labels, prefixes = found
+    return label in labels or any(label.startswith(prefix) for prefix in prefixes)
 
 
 def capability_sections() -> set[str]:

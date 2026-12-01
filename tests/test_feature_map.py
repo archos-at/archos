@@ -61,7 +61,8 @@ def test_every_app_route_is_a_visit_or_named_as_none() -> None:
 
 def test_every_click_label_is_on_a_control_in_the_ui() -> None:
     labels = {label for feature in FEATURES for label in feature.get("clicks") or []}
-    missing = sorted(labels - gen.ui_click_labels())
+    found = gen.ui_click_labels()
+    missing = sorted(label for label in labels if not gen.labelled_in_ui(label, found))
     assert missing == [], f"no data-attr or data-testid carries these labels in apps/workspace/ui or app: {missing}"
 
 
@@ -71,9 +72,12 @@ def test_the_registry_names_only_routes_that_exist() -> None:
 
 
 @pytest.mark.parametrize("feature", FEATURES, ids=lambda f: f["id"])
-def test_a_feature_has_a_signal_or_names_its_gap(feature: dict) -> None:
-    measured = feature.get("uses") or feature.get("visits") or feature.get("agent_tools") or feature.get("clicks")
-    assert measured or feature.get("gap"), f"{feature['id']} has no use, visit or tool: name the missing event as gap"
+def test_a_feature_has_an_action_signal_or_names_its_gap(feature: dict) -> None:
+    acted = feature.get("uses") or feature.get("clicks") or feature.get("agent_tools")
+    assert acted or feature.get("gap"), (
+        f"{feature['id']} has no event, click label or agent tool; a page visit alone does not show use: "
+        "add one, or name the missing signal as gap"
+    )
 
 
 @pytest.mark.parametrize("feature", FEATURES, ids=lambda f: f["id"])
