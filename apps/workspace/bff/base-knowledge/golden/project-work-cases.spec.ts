@@ -127,6 +127,14 @@ describe('scoring a project-work case', () => {
     expect(scoreGoldenCase(golden, answer(table)).passed).toBe(true)
   })
 
+  it('accepts only a phrase that states the FireRating is missing, never one that denies it', () => {
+    const walls = find('pw06-walls-without-fire-rating-institute')
+    const counts = ' Keller 24, Erdgeschoss 29, 1. Obergeschoss 29, 2. Obergeschoss 29, Dachgeschoss 10.'
+    expect(scoreGoldenCase(walls, answer(`Keine der 121 Wände hat einen FireRating.${counts}`)).passed).toBe(true)
+    expect(scoreGoldenCase(walls, answer(`Allen 121 Wänden fehlt der FireRating.${counts}`)).passed).toBe(true)
+    expect(scoreGoldenCase(walls, answer(`Alle 121 Wände haben einen FireRating.${counts}`)).passed).toBe(false)
+  })
+
   it('ties a window count to its room, and a model’s count to the model', () => {
     const rooms = find('pw02-two-smallest-rooms-keller-windows')
     expect(scoreGoldenCase(rooms, answer('Raum 014: 11,10 m², 2 Fenster. Raum 017: 11,45 m², keine Fenster.')).passed).toBe(true)

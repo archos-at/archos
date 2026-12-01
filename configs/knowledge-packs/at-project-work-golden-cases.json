@@ -794,9 +794,9 @@
           {
             "label": "every wall lacks the FireRating",
             "anyOf": [
-              "alle 121 Wände",
+              "allen 121 Wänden fehlt",
               "alle Wände haben keinen FireRating",
-              "keine der 121 Wände",
+              "keine der 121 Wände hat einen FireRating",
               "keine Wand hat einen FireRating",
               "keine Wand hat eine Angabe",
               "FireRating fehlt bei allen",
