@@ -4,7 +4,6 @@ import logging
 from collections.abc import Callable
 
 from deepagents.backends import CompositeBackend
-from deepagents.backends import StoreBackend
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.backends.protocol import EditResult
 from deepagents.backends.protocol import GlobResult
@@ -21,6 +20,8 @@ from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.filesystem import NO_DRAFTS
 from agent.tools.documents.filesystem import _DraftRoute
 from agent.tools.documents.filesystem import _NoEstate
+from agent.tools.documents.scratch import SCRATCH_ROOTS
+from agent.tools.documents.scratch import scratch_backend
 
 from .runtime import DeepTurn
 from .runtime import current_deep_turn
@@ -28,18 +29,10 @@ from .runtime import current_deep_turn
 logger = logging.getLogger(__name__)
 
 MEMORY_ROOT = "/memory/"
-LARGE_RESULTS_ROOT = "/large_tool_results/"
-HISTORY_ROOT = "/conversation_history/"
-SCRATCH_ROOTS = (LARGE_RESULTS_ROOT, HISTORY_ROOT)
 
 NO_SKILLS = "This turn offers no skills: /skills/ is empty."
 NO_CONVERSATION = "This turn has no conversation, so it keeps no offloaded results or history."
 READ_ONLY = "is read-only"
-
-
-def scratch_namespace(conversation_id: str, root: str | None = None) -> tuple[str, ...]:
-    base = ("conversation", conversation_id, "scratch")
-    return (*base, root.strip("/")) if root else base
 
 
 class _Refused(BackendProtocol):
@@ -158,8 +151,7 @@ def _scratch(store: BaseStore, root: str) -> Callable[[DeepTurn | None], Backend
     def resolve(turn: DeepTurn | None) -> BackendProtocol:
         if turn is None or not turn.conversation_id:
             return _Refused(NO_CONVERSATION)
-        namespace = scratch_namespace(turn.conversation_id, root)
-        return StoreBackend(store=store, namespace=lambda _runtime: namespace)
+        return scratch_backend(store, turn.conversation_id, root)
 
     return resolve
 
@@ -174,28 +166,3 @@ class ChatBackend(CompositeBackend):
         }
         super().__init__(default=estate or _NoEstate(), routes=routes, artifacts_root="/")
         self.store = store
-
-
-def is_scratch_path(path: str) -> bool:
-    return any(path.startswith(root) for root in SCRATCH_ROOTS)
-
-
-async def read_scratch(store: BaseStore, conversation_id: str, path: str) -> bytes | None:
-    root = next((root for root in SCRATCH_ROOTS if path.startswith(root)), None)
-    if root is None:
-        return None
-    key = "/" + path[len(root) :].lstrip("/")
-    backend = StoreBackend(store=store, namespace=lambda _runtime: scratch_namespace(conversation_id, root))
-    [response] = await backend.adownload_files([key])
-    return response.content if response.error is None else None
-
-
-async def delete_conversation_scratch(store: BaseStore, conversation_id: str) -> int:
-    dropped = 0
-    while True:
-        page = await store.asearch(scratch_namespace(conversation_id), limit=100)
-        if not page:
-            return dropped
-        for item in page:
-            await store.adelete(item.namespace, item.key)
-            dropped += 1

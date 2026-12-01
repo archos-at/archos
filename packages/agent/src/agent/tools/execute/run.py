@@ -22,6 +22,9 @@ from ..canvas.calls import Refused
 from ..documents.draft_store import DRAFT_ROOT
 from ..documents.draft_store import DraftBackend
 from ..documents.draft_store import get_draft_backend
+from ..documents.draft_store import get_draft_store
+from ..documents.scratch import is_scratch_path
+from ..documents.scratch import read_scratch
 from ..look.resolve import resolve_document
 from .code_tools import CodeTools
 from .progress import FileRunProgress
@@ -300,9 +303,26 @@ async def execute(
         record_run(facts)
 
 
+NO_SCRATCH_RESULT = "No result at {path} in this conversation. Pass the path exactly as the tool result printed it."
+
+
+async def _stage_scratch(sent: _Sent, conversation_id: str, paths: list[str]) -> None:
+    store = await get_draft_store()
+    for path in dict.fromkeys(paths):
+        body = await read_scratch(store, conversation_id, path)
+        if body is None:
+            raise _Refusal(NO_SCRATCH_RESULT.format(path=path), "unknown_data")
+        staged = unique_input_path(path, {**sent.existing, **sent.files})
+        sent.files[staged] = body
+        sent.data.append((path, staged))
+
+
 async def _with_data(sent: _Sent, conversation_id: str, data: list[str]) -> _Sent:
+    paths = [entry.strip() for entry in data if is_scratch_path(entry.strip())]
+    references = [entry for entry in data if not is_scratch_path(entry.strip())]
+    await _stage_scratch(sent, conversation_id, paths)
     try:
-        handed = await hand_over(conversation_id, data, sent.files)
+        handed = await hand_over(conversation_id, references, sent.files)
     except DataRefused as refused:
         raise _Refusal(str(refused), refused.code) from refused
     for entry in handed:

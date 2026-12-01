@@ -9,9 +9,9 @@ EXECUTE_DESCRIPTION = (
     "how data gets in and files get out. `code` is "
     "`export default async function () { … }`; its return value comes back as `value` and must be plain JSON. "
     f"{DRAFT_ROOT} is /workspace/ inside the run; `documents` named here appear read-only under "
-    "/workspace/in/ (the report names each path). `data` takes the references other tools name on their "
-    "'Data for execute:' line (e.g. [\"r3\"]) and puts each result, exact and with its provenance, read-only at "
-    "/workspace/in/<tool>-<ref>.json: compute on that instead of typing figures into the code. "
+    "/workspace/in/ (the report names each path). `data` takes what a tool result names for execute: a "
+    'reference (e.g. ["r3"]) or a /large_tool_results/ path; each result, exact and with its provenance, is '
+    "put read-only under /workspace/in/: compute on that instead of typing figures into the code. "
     f"Files written under /workspace/ are kept in {DRAFT_ROOT}. Errors come back on stderr: fix and run again, "
     "at most three times per file."
 )

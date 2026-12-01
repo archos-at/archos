@@ -6,14 +6,14 @@ from agent.common import LLMProvider
 from agent.core.deep.backend import NO_CONVERSATION
 from agent.core.deep.backend import NO_SKILLS
 from agent.core.deep.backend import ChatBackend
-from agent.core.deep.backend import delete_conversation_scratch
-from agent.core.deep.backend import read_scratch
 from agent.core.deep.runtime import DeepTurn
 from agent.core.deep.runtime import bound_deep_turn
 from agent.skills import SkillRuntime
 from agent.skills import parse_skill_md
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.filesystem import NO_DRAFTS
+from agent.tools.documents.scratch import delete_conversation_scratch
+from agent.tools.documents.scratch import read_scratch
 
 SKILL = "---\nname: brandschutz\ndescription: Prüft den Brandschutz.\n---\n\n# Brandschutz\n\nSchritt eins.\n"
 

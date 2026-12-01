@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+import uuid
 from collections.abc import AsyncIterator
 from collections.abc import Container
 from contextlib import asynccontextmanager
@@ -14,6 +15,9 @@ from agent import project_context
 from agent.common.turn_status import current_step_scope
 
 from ..documents import draft_store
+from ..documents.scratch import LARGE_RESULTS_ROOT
+from ..documents.scratch import delete_conversation_scratch
+from ..documents.scratch import write_scratch
 from .runner_client import WORKSPACE
 
 logger = logging.getLogger(__name__)
@@ -117,7 +121,11 @@ async def keep_tool_data(data: ToolData) -> str:
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id or current_step_scope() != "chat":
         return ""
+    from agent.core.deep.runtime import on_deep_turn
+
     try:
+        if on_deep_turn():
+            return await _keep_in_scratch(conversation_id, data)
         return await _keep(conversation_id, data)
     except Exception:
         logger.warning("A %s result could not be kept for execute", data.tool, exc_info=True)
@@ -161,6 +169,30 @@ async def _keep(conversation_id: str, data: ToolData) -> str:
     return (
         f'Data for execute: {reference} ({_count(data, len(body))}). execute(data=["{reference}"]) reads every '
         f"row of it exactly, as JSON at {path}; do not copy these figures into code."
+    )
+
+
+def scratch_result_path(data: ToolData) -> str:
+    operation = re.sub(r"[^a-z0-9]+", "-", data.operation.lower()).strip("-") or "result"
+    return f"{LARGE_RESULTS_ROOT}{data.tool}-{operation}-{uuid.uuid4().hex[:8]}.json"
+
+
+async def _keep_in_scratch(conversation_id: str, data: ToolData) -> str:
+    path = scratch_result_path(data)
+    body = _document(data, path)
+    if len(body) > MAX_DATA_BYTES:
+        return (
+            f"This result is too large to hand to execute ({_size(len(body))}, at most "
+            f"{MAX_DATA_BYTES // (1024 * 1024)} MB): narrow the query to hand it over."
+        )
+    refused = await write_scratch(await draft_store.get_draft_store(), conversation_id, path, body.decode())
+    if refused:
+        logger.warning("A %s result could not be kept at %s: %s", data.tool, path, refused)
+        return ""
+    return (
+        f"Full result ({_count(data, len(body))}) at {path}: read_file reads it, and "
+        f'execute(data=["{path}"]) reads every row of it exactly, as JSON under {INPUT_DIR}; do not copy these '
+        "figures into code."
     )
 
 
@@ -230,4 +262,5 @@ async def delete_conversation_tool_data(conversation_id: str) -> int:
     namespace = data_namespace(conversation_id)
     await store.aput(namespace, ERASED_KEY, {"erased": True})
     async with _lock(conversation_id):
-        return await _drop_all(store, namespace, frozenset({ERASED_KEY}))
+        dropped = await _drop_all(store, namespace, frozenset({ERASED_KEY}))
+    return dropped + await delete_conversation_scratch(store, conversation_id)
