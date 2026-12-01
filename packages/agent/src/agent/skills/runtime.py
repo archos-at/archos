@@ -151,8 +151,10 @@ class SkillRuntime:
             return
         self._activated.append(skill.name)
         from .events import emit_skill_activated
+        from .events import report_skill_activated
 
         emit_skill_activated(skill)
+        report_skill_activated(skill)
 
     def record_applied(self, names: Sequence[str]) -> tuple[str, ...]:
         accepted: list[str] = []
