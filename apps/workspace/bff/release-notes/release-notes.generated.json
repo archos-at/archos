@@ -169,6 +169,14 @@
         },
         {
           "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
+            "de": "Wenn {productName} das Gesetz über einen Link zu einem einzelnen Paragraphen in einem Gesetzblatt aufruft, liest und zitiert es diesen Paragraphen jetzt, statt zu melden, dass es das Gesetz gefunden, aber nicht lesen konnte. Ein Link zum Inhaltsverzeichnis eines Gesetzes wird nicht mehr so zitiert, als wären dessen Überschriften der Gesetzestext."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "documents",
           "text": {
             "en": "Opening a file from search results in the Archiv now works for files that sit in another folder; before, clicking such a result did nothing.",
