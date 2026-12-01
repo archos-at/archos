@@ -975,15 +975,17 @@ jobs:
               sys.exit(f"::error::could not read {ref}: {out.stderr.strip()}")
           for image in json.loads(os.environ["IMAGES"]):
               repo = f"{registry}/{image['repository']}"
-              source, tagged = f"{repo}:inputs-{image['hash']}", digest(f"{repo}:sha-{sha}")
-              if tagged is not None and tagged != digest(source):
+              source = digest(f"{repo}:inputs-{image['hash']}") or sys.exit(f"::error::{repo}:inputs-{image['hash']} is not in the registry")
+              tagged = digest(f"{repo}:sha-{sha}")
+              tags = [] if tagged else ["-t", f"{repo}:sha-{sha}"]
+              if tagged and tagged != source:
                   print(f"::warning::{repo}:sha-{sha} already names {tagged}; a sha- tag never moves (deploy/pulumi/scripts/resolve-image-refs.sh keeps a deployed ref by its digest)")
-                  continue
-              tags = ["-t", f"{repo}:sha-{sha}"]
               if os.environ["LATEST"] == "true":
                   tags += ["-t", f"{repo}:latest"]
-              print(f"{repo}:inputs-{image['hash']} -> sha-{sha}", flush=True)
-              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, source], check=True)
+              if not tags:
+                  continue
+              print(f"{repo}@{source} (inputs-{image['hash']}) -> {' '.join(tags[1::2])}", flush=True)
+              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, f"{repo}@{source}"], check=True)
           PY
 
   ci-ok:
