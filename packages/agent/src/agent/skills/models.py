@@ -43,8 +43,19 @@ XML_TAG_RE = re.compile(r"<[^>]+>")
 
 SKILL_SCOPES = ("organization", "project", "user")
 
+SKILL_DELIVERIES = ("always", "offer")
+
+SKILL_MD = "SKILL.md"
+
 
 class SkillValidationError(ValueError): ...
+
+
+class SkillFile(BaseModel, frozen=True):
+    path: str
+    size: int
+    sha256: str = ""
+    is_text: bool = True
 
 
 class Skill(BaseModel):
@@ -58,6 +69,10 @@ class Skill(BaseModel):
     license: str | None = None
     compatibility: str | None = None
     allowed_tools: str | None = None
+    id: str | None = None
+    delivery: Literal["always", "offer"] | None = None
+    revision: str | None = None
+    files: tuple[SkillFile, ...] = ()
 
 
 def _validate_name(name: Any, expected_dir_name: str | None) -> str:
@@ -245,6 +260,36 @@ def skill_hidden(metadata: dict[str, str]) -> bool:
     return (metadata_value(metadata, HIDDEN_KEY) or "").strip().lower() in _HIDDEN_TRUE
 
 
+def _manifest(raw: Any) -> tuple[SkillFile, ...]:
+    if not isinstance(raw, list):
+        return ()
+    entries: dict[str, SkillFile] = {}
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        path, size = entry.get("path"), entry.get("size")
+        if not isinstance(path, str) or not _is_folder_path(path) or not isinstance(size, int) or size < 0:
+            logger.warning("Dropping a skill manifest entry without a valid path and size")
+            continue
+        sha256 = entry.get("sha256")
+        entries[path] = SkillFile(
+            path=path,
+            size=size,
+            sha256=sha256 if isinstance(sha256, str) else "",
+            is_text=entry.get("is_text") is not False,
+        )
+    return tuple(entries.values())
+
+
+def _is_folder_path(path: str) -> bool:
+    segments = path.split("/")
+    return "\\" not in path and "\0" not in path and all(s not in ("", ".", "..") for s in segments)
+
+
+def _optional_text(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
 def build_skill_from_payload(
     payload: dict[str, Any],
     *,
@@ -268,6 +313,7 @@ def build_skill_from_payload(
         )
     license_ = payload.get("license")
     allowed_tools = _pop_allowed_tools(payload)
+    delivery = payload.get("delivery")
     return Skill(
         name=name,
         description=description,
@@ -279,6 +325,10 @@ def build_skill_from_payload(
         license=license_ if isinstance(license_, str) else None,
         compatibility=compatibility,
         allowed_tools=allowed_tools,
+        id=_optional_text(payload.get("id")),
+        delivery=delivery if delivery in SKILL_DELIVERIES else None,
+        revision=_optional_text(payload.get("revision")),
+        files=_manifest(payload.get("files")),
     )
 
 

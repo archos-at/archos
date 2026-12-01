@@ -1904,7 +1904,7 @@ in or out of the boundary.
 
 ---
 
-## platform_skills / curated_skill_activations (migrations 0046, 0047, 0050)
+## platform_skills / platform_skill_files / platform_skill_audit / curated_skill_activations (migrations 0046, 0047, 0050, 0277)
 
 The other two tiers of the skills substrate (`docs/architecture/agent-skills.md`).
 `skills` above is what an ORGANIZATION writes; these are what the PLATFORM writes
@@ -1923,10 +1923,12 @@ and what each organization decided about it. Schema:
   - `published` boolean NOT NULL default **false** — whether the skill is live
     at all. A draft is invisible fleet-wide, which is what makes the dashboard a
     writing surface rather than a publish-on-save wire.
-  - `delivery` text NOT NULL default **`'offer'`** (0050), constrained by
-    `platform_skills_delivery_check` to the single value `offer` since 0088.
-    A published skill goes on every org's Skills tab behind a switch, and the
-    model chooses it from there. The second value, `standard`, was fleet
+  - `delivery` text NOT NULL default **`'offer'`** (0050),
+    `platform_skills_delivery_check` admits `offer` and, since 0277, `always`
+    (ADR-0206). An offer goes on every org's Skills tab behind a switch, and the
+    model chooses it from there. An `always` skill is served to every agent of
+    every office, listed in its catalog and read on demand, never switchable.
+    The retired value, `standard`, was fleet
     standard equipment: resolved for every organization with no activation
     row, never listed, not switchable. It was retired by 0088 because forcing
     a skill is a system-prompt edit in disguise (ADR-0060); what the platform
@@ -1936,10 +1938,27 @@ and what each organization decided about it. Schema:
     `idx_platform_skills_standard` that served the resolver's
     `delivery = 'standard'` lookup.
 
+  - `revision` text NOT NULL default `''` (0277): SHA-256 hex over the
+    folder's `path:sha256` lines sorted by UTF-8 bytes and joined with a newline.
+    `name`, `description`, `metadata` and `body` are derived from the folder's
+    `SKILL.md` on every write.
+
   The CHECK stays in the database and not only in the BFF's zod schema so
   that the retired value cannot come back through a tenant-side write: the
   RLS grant is SELECT and nothing else, and an unrecognised value errors
   rather than being read as an offer.
+
+- `platform_skill_files` (0277): every file of a platform skill — PK
+  `(skill_id, path)`, `skill_id` FK ON DELETE CASCADE, `content` bytea, `size`,
+  `sha256`, `is_text`. 0277 wrote each existing row's `SKILL.md` from its
+  columns. `secure_platform_table`.
+
+- `platform_skill_audit` (0277): one row per write to a platform skill —
+  `skill_id` (no FK, so a deleted skill keeps its history), `skill_name`,
+  `action` (CHECK: `create`, `update`, `files`, `import`, `publish`,
+  `unpublish`, `delete`), `revision`, `delivery`, `published`, `actor`,
+  `actor_email`, `created_at`; index `(skill_id, created_at)`.
+  `secure_platform_table`.
 
 - `curated_skill_activations` (0046): one organization's decision about one
   OFFER — PK `(organization_id, skill_name)`, `enabled` boolean NOT NULL default

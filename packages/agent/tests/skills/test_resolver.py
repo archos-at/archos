@@ -25,7 +25,7 @@ def _reset_cache():
 
 @pytest.fixture
 def resolver(monkeypatch: pytest.MonkeyPatch) -> SkillResolver:
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
+    fake_bff(monkeypatch, {"skills": []}, token="test-token")
     resolver = SkillResolver(agent="researcher")
     resolver._builtin_by_name = {s.name: s for s in BUILTIN}
     return resolver
@@ -279,7 +279,7 @@ CURATED = Skill(
 
 @pytest.fixture
 def catalog_resolver(monkeypatch: pytest.MonkeyPatch) -> SkillResolver:
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
+    fake_bff(monkeypatch, {"skills": []}, token="test-token")
     resolver = SkillResolver(agent="researcher")
     resolver._builtin_by_name = {s.name: s for s in (*BUILTIN, CURATED)}
     return resolver
@@ -380,3 +380,88 @@ def test_a_skill_with_only_the_new_keys_is_gated_and_curated_like_one_with_the_o
         assert _agent_allows(skill, "deep_researcher") is True
         assert _agent_allows(skill, "researcher") is False
         assert _is_curated(skill) is True
+
+
+def _platform(name: str, delivery: str = "always", **extra: object) -> dict[str, object]:
+    return {
+        **_row(name, description=f"{name} platform skill."),
+        "origin": "platform",
+        "scope": "platform",
+        "id": f"id-{name}",
+        "delivery": delivery,
+        "revision": f"rev-{name}",
+        "files": [{"path": "SKILL.md", "size": 10, "sha256": "a", "is_text": True}],
+        **extra,
+    }
+
+
+class TestWithoutAnOrganization:
+    def test_the_route_is_asked_without_an_organization(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")
+        bff = fake_bff(monkeypatch, {"skills": [_platform("house-rules")]}, token="test-token")
+        resolver = SkillResolver(agent="researcher")
+        resolver._builtin_by_name = {s.name: s for s in BUILTIN}
+        names = {s.name for s in resolver.resolve(None)}
+        assert names == {"calc", "report", "house-rules"}
+        assert bff.calls[-1].query == {"agent": "researcher"}
+
+    def test_an_always_row_replaces_the_builtin_of_its_name(self, resolver: SkillResolver) -> None:
+        with mock.patch.object(resolver, "_fetch_org_skills", return_value=[_platform("calc")]):
+            calc = {s.name: s for s in resolver.resolve(None)}["calc"]
+        assert calc.description == "calc platform skill."
+        assert (calc.id, calc.delivery, calc.revision) == ("id-calc", "always", "rev-calc")
+        assert [entry.path for entry in calc.files] == ["SKILL.md"]
+
+
+class TestTheManifestCrossesOnlyOnPlatformRows:
+    def test_an_office_row_carries_no_delivery_and_no_files(self, resolver: SkillResolver) -> None:
+        office = {**_platform("ours"), "origin": "org", "scope": "organization"}
+        with mock.patch.object(resolver, "_fetch_org_skills", return_value=[office]):
+            ours = {s.name: s for s in resolver.resolve("org-1")}["ours"]
+        assert (ours.delivery, ours.files, ours.id) == (None, (), "id-ours")
+
+    def test_a_manifest_entry_outside_the_folder_is_dropped(self, resolver: SkillResolver) -> None:
+        files = [
+            {"path": "SKILL.md", "size": 1, "sha256": "a", "is_text": True},
+            {"path": "../etc/passwd", "size": 1, "sha256": "a", "is_text": True},
+            {"path": "scripts/x.js", "size": 2, "sha256": "b", "is_text": True},
+        ]
+        with mock.patch.object(resolver, "_fetch_org_skills", return_value=[_platform("calc", files=files)]):
+            calc = {s.name: s for s in resolver.resolve(None)}["calc"]
+        assert [entry.path for entry in calc.files] == ["SKILL.md", "scripts/x.js"]
+
+
+class TestLastKnownGood:
+    def test_a_failed_fetch_keeps_the_always_skills_of_the_last_good_one(self, resolver: SkillResolver) -> None:
+        rows = [_platform("house-rules"), _platform("an-offer", delivery="offer"), _row("office-row")]
+        with mock.patch.object(resolver, "_fetch_org_skills", return_value=rows):
+            resolver.resolve("org-1")
+        shared_cache.delete("skills:org-2:_:_:researcher")
+        with mock.patch.object(resolver, "_fetch_org_skills", side_effect=RuntimeError("down")):
+            names = {s.name for s in resolver.resolve("org-2")}
+        assert names == {"calc", "report", "house-rules"}
+
+    def test_an_office_row_marked_always_is_never_remembered(self, resolver: SkillResolver) -> None:
+        forged = {**_platform("forged"), "origin": "org", "scope": "organization"}
+        with mock.patch.object(resolver, "_fetch_org_skills", return_value=[forged]):
+            resolver.resolve("org-1")
+        assert shared_cache.get_json("skills:always:researcher") == []
+
+    def test_the_copy_lives_a_day_per_agent(self, resolver: SkillResolver) -> None:
+        from agent.skills.resolver import LAST_KNOWN_ALWAYS_TTL_SECONDS
+
+        assert LAST_KNOWN_ALWAYS_TTL_SECONDS == 24 * 60 * 60
+        with mock.patch.object(resolver, "_fetch_org_skills", return_value=[_platform("house-rules")]):
+            resolver.resolve("org-1")
+        other = SkillResolver(agent="deep_researcher")
+        other._builtin_by_name = {}
+        with mock.patch.object(other, "_fetch_org_skills", side_effect=RuntimeError("down")):
+            assert other.resolve("org-1") == ()
+
+
+def test_served_skills_leave_an_always_row_to_the_machinery(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
+    rows = [_platform("house-rules"), _platform("an-offer", delivery="offer")]
+    with mock.patch.object(SkillResolver, "_fetch_org_skills", return_value=rows):
+        served = resolve_served_skills("researcher", "org-1")
+    assert [s.name for s in served] == ["an-offer"]

@@ -11,7 +11,7 @@ export interface SkillListItem {
   origin: 'org' | 'platform-clone' | 'platform'
   scope: SkillScope | 'platform'
   projectId: string | null
-  shadowedBy: SkillScope | null
+  shadowedBy: SkillScope | 'platform' | null
   canEdit: boolean
   enabled: boolean
   clonedFrom: string | null

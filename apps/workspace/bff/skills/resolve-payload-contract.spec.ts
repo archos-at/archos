@@ -25,7 +25,8 @@ vi.mock('./platform-skills', () => ({
 }))
 
 vi.mock('./platform-repository', () => ({
-  listPublishedOfferRows: vi.fn(),
+  listPublishedRows: vi.fn(),
+  listPlatformSkillManifests: vi.fn(),
 }))
 
 import * as repository from './repository'
@@ -55,6 +56,7 @@ const VOICE_ROW: PlatformSkillRow = {
   },
   published: true,
   delivery: 'offer',
+  revision: 'rev-voice',
   createdBy: 'owner',
   createdByEmail: null,
   createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -68,6 +70,7 @@ const OFFER_ROW: PlatformSkillRow = {
   description: 'Prüft das Projekt gegen den OIB-Brandschutz.',
   body: 'Handle als Brandschutzprüfer.',
   metadata: { 'grid-catalog': 'curated' },
+  revision: 'rev-offer',
 }
 
 const MACHINERY = {
@@ -104,7 +107,12 @@ beforeEach(() => {
   vi.mocked(findPlatformSkill).mockImplementation(
     (name) => [MACHINERY].find((skill) => skill.name === name) ?? null
   )
-  vi.mocked(platformRepository.listPublishedOfferRows).mockResolvedValue([OFFER_ROW, VOICE_ROW])
+  vi.mocked(platformRepository.listPublishedRows).mockResolvedValue([OFFER_ROW, VOICE_ROW])
+  vi.mocked(platformRepository.listPlatformSkillManifests).mockResolvedValue(
+    new Map(
+      [OFFER_ROW, VOICE_ROW].map((row) => [row.id, [{ path: 'SKILL.md', size: 42, sha256: `sha-${row.id}`, isText: true }]]),
+    ),
+  )
   vi.mocked(repository.listSkillsInReach).mockResolvedValue([ORG_ROW])
   vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue(
     [OFFER_ROW.name, VOICE_ROW.name].map((skillName) => ({
@@ -148,6 +156,18 @@ describe('the resolve payload the backend reads', () => {
       'grid-hidden': 'true',
       'grid-cards': 'legal_basis,calculation',
     })
+  })
+
+  it('names each platform row by id, delivery and revision, with the manifest of its files', async () => {
+    const live = await served()
+    expect(live.get('oib-fire-check')).toMatchObject({
+      id: 'ps-offer',
+      delivery: 'offer',
+      revision: 'rev-offer',
+      files: [{ path: 'SKILL.md', size: 42, sha256: 'sha-ps-offer', is_text: true }],
+    })
+    expect(live.get('data-table-analysis')).toMatchObject({ id: null, delivery: null, revision: '', files: [] })
+    expect(live.get('buero-detailpruefung')).toMatchObject({ id: 'skill-1', delivery: null, revision: '', files: [] })
   })
 
   it('carries a body, because a description alone cannot shape an answer', async () => {

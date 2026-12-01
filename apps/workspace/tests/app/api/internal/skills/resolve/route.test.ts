@@ -25,12 +25,16 @@ function makeRequest(url: string, token?: string): Request {
 }
 
 const resolvedSkill = {
+  id: null,
   name: 'data-table-analysis',
   description: 'Analyze tables.',
   body: '# Skill',
   metadata: {},
   origin: 'platform' as const,
   scope: 'platform' as const,
+  delivery: null,
+  revision: '',
+  files: [],
 }
 
 beforeEach(() => {
@@ -55,10 +59,12 @@ describe('GET /api/internal/skills/resolve', () => {
     expect(res.status).toBe(403)
   })
 
-  it('400s without an organization_id', async () => {
+  it('answers the platform skills every office has without an organization_id', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    const res = await GET(makeRequest('/api/internal/skills/resolve', REAL_TOKEN))
-    expect(res.status).toBe(400)
+    mockResolve.mockResolvedValue({ skills: [resolvedSkill] })
+    const res = await GET(makeRequest('/api/internal/skills/resolve?user_id=user_7&agent=researcher', REAL_TOKEN))
+    expect(res.status).toBe(200)
+    expect(mockResolve).toHaveBeenCalledWith(null, 'researcher')
   })
 
   it('resolves skills for an organization and optional agent', async () => {

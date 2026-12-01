@@ -1,0 +1,9 @@
+---
+# area: agents
+operators:
+  - >
+    Platform skills are now folders: every file of a skill (its SKILL.md,
+    references, scripts and assets) is stored with it, and a skill can be
+    delivered as "always", which every office's agent can read and no office can
+    switch off. The agent reads every file of a skill, and a platform skill's
+    scripts can be imported by an execute run once the agent has read the skill.

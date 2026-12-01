@@ -1,4 +1,4 @@
-from .backend import OFFICE_SOURCE
+from .backend import RUN_SKILLS_ROOT
 from .backend import SKILLS_ROOT
 from .backend import SkillsBackend
 from .builtin import BUILTIN_SKILLS_DIR
@@ -15,6 +15,8 @@ from .resolver import SkillResolver
 from .resolver import resolve_served_skills
 from .runtime import SKILLS_PROMPT
 from .runtime import SkillRuntime
+from .runtime import bound_skills
+from .runtime import current_skills
 from .runtime import skills_middleware
 
 __all__ = [
@@ -23,7 +25,7 @@ __all__ = [
     "SKILL_METADATA_KEYS",
     "MAX_DESCRIPTION_CHARS",
     "MAX_NAME_CHARS",
-    "OFFICE_SOURCE",
+    "RUN_SKILLS_ROOT",
     "SKILLS_PROMPT",
     "SKILLS_ROOT",
     "Skill",
@@ -36,4 +38,6 @@ __all__ = [
     "preferred_cards",
     "resolve_served_skills",
     "skills_middleware",
+    "bound_skills",
+    "current_skills",
 ]

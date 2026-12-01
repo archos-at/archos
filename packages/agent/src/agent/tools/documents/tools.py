@@ -176,7 +176,8 @@ _SKILL_PERMISSION = FilesystemPermission(operations=["read"], paths=[f"{SKILLS_R
 
 _SKILL_READ = (
     "a skill's instructions: the `SKILL.md` at a path the Skills section lists, under "
-    f"`{SKILLS_ROOT}`. Pass `limit=1000` so the whole method arrives in one read."
+    f"`{SKILLS_ROOT}`. Pass `limit=1000` so the whole method arrives in one read. A file the skill links "
+    f"beside it is at `{SKILLS_ROOT}<name>/<path>`."
 )
 _READ_WITH_SKILLS = f"{_TOOL_DESCRIPTIONS['read_file']} It also reads {_SKILL_READ}"
 _READ_SKILLS_ONLY = f"Reads {_SKILL_READ}"

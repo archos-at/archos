@@ -137,7 +137,7 @@ async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | 
         resolved = tuple(skill for skill in resolved if skill.name in allow)
     if not resolved:
         return None
-    return SkillRuntime.office(resolved)
+    return SkillRuntime(resolved)
 
 
 def _estate_backend(config: ResearchAgentConfig, builder: Builder) -> Any:

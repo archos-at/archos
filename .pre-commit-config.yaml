@@ -36,6 +36,13 @@ repos:
         pass_filenames: false
         files: ^(packages/agent/src/agent/skills/builtin/.*/SKILL\.md|apps/workspace/bff/skills/platform-skills\.ts|apps/workspace/scripts/sync-platform-skills\.mjs)$
 
+      - id: country-tokens
+        name: the skill validator's country tokens are generated from ci/country_tokens.json
+        entry: node apps/workspace/scripts/generate-country-tokens.mjs
+        language: system
+        pass_filenames: false
+        files: ^(ci/country_tokens\.json|apps/workspace/scripts/generate-country-tokens\.mjs|apps/workspace/bff/skills/country-tokens\.generated\.ts)$
+
       - id: card-schemas
         name: the card schemas are generated from the card models (cards/models.py and its card modules)
         entry: >-

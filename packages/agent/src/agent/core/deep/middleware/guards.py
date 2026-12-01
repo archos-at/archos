@@ -33,7 +33,9 @@ from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.stack import BuildContext
 from agent.core.models.conversation import ConversationState
 from agent.knowledge.restricted_use import report_collections_read
+from agent.skills.runtime import bound_skills
 
+from ..head import turn_skills
 from .rounds import RoundState
 from .rounds import round_of
 from .turn import turn_model
@@ -118,6 +120,7 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         with (
             retrieval_round_scope(executing),
             chat_model_scope(model_name_of(turn_model(request.runtime.context))),
+            bound_skills(turn_skills(request.runtime.context)),
             nested_calls.refusing(lambda name, args: refusal({"name": name, "args": args})),
         ):
             return await report_collections_read(request, handler)

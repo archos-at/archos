@@ -209,7 +209,7 @@ def test_the_description_survives_the_level_one_catalog_intact(text: str) -> Non
     assert "\n" not in skill.description
     assert len(skill.description) <= MAX_DESCRIPTION_CHARS
 
-    block = SkillRuntime.office((skill,)).catalog_block() or ""
+    block = SkillRuntime((skill,)).catalog_block() or ""
     assert f"- **{skill.name}**: {skill.description}" in block.splitlines()
 
     for tool in TOOL_OPERATIONS:
