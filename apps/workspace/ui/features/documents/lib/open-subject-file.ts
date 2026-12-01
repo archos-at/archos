@@ -10,6 +10,11 @@ const SOURCE: Record<NonNullable<ComposerSubject['shelf']>, DocumentPeekTarget['
   session: 'session',
 }
 
+export function isDocumentShown(documentId: string): boolean {
+  const preview = useFilePreviewStore.getState()
+  return preview.file?.id === documentId && !preview.hidden
+}
+
 export async function openSubjectFile(subject: ComposerSubject, projectId: string | null | undefined): Promise<boolean> {
   const preview = useFilePreviewStore.getState()
   if (preview.file?.id === subject.resourceId) {

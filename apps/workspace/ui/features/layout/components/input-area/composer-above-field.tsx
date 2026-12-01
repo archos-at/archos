@@ -6,7 +6,7 @@ import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
 import { toast } from 'sonner'
-import { openSubjectFile } from '@/features/documents/lib/open-subject-file'
+import { openSubjectFile } from '@/features/documents/chat-card-parts'
 import { dropFileSubject } from '@/features/documents/lib/open-file-peek'
 import type { InputAreaController } from './use-input-area-controller'
 
