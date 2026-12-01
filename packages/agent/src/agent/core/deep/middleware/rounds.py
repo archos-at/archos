@@ -119,7 +119,7 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         rounds = state.get("rounds", 0)
         shape = tool_call_shape(this_turn(state["messages"]))
         logger.warning(
-            "Forcing synthesis: input_tokens=%d/%d rounds=%d shape=%s",
+            "Forcing synthesis: input spent %d of %d, rounds=%d shape=%s",
             spent,
             self.max_input_tokens,
             rounds,
