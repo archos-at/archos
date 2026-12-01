@@ -83,7 +83,12 @@ events. `tests/test_posthog_boundaries.py` enforces that.
   the event, so a signed image link or an OAuth callback cannot leave the process
   by accident.
 
-Paths below are under `apps/workspace/src`.
+Paths below are under `apps/workspace/`: `bff/` for the server, `ui/` and `app/` for the browser.
+
+Every event below is mapped to a feature in [`configs/product-features.yaml`](../../configs/product-features.yaml),
+or listed there as no feature's use, with the reason. `tests/test_feature_map.py` fails an event that is
+in neither, and a union member without a row here. The feature-usage views are generated from it
+([`deploy/posthog/README.md`](../../deploy/posthog/README.md#views-views)).
 
 ## Server events
 
@@ -179,6 +184,8 @@ No-op until `initPosthogClient` ran, which needs the host and project token in
 | `skill_deleted` | `scope` | `features/skills/components/skills-section.tsx`, `skill-editor-dialog.tsx` |
 | `skill_enabled_changed` | `scope`, `enabled` | `features/skills/components/skills-section.tsx` |
 | `answer_retry_thorough` | `message_id`, `original_effort` | `features/chat/components/RetryThoroughButton.tsx` |
+| `citation_opened` | `source_kind` (the cited document's kind), `verified` (the citation points at a quoted passage), `viewer` | `features/chat/components/source-preview/source-document-dialog.tsx`, when a cited source opens from an answer |
+| `document_opened` | `kind` (`pdf`), `library` (`pdfjs`: the in-app viewer drew it; `browser`: „Im Browser öffnen“) | `features/knowledge/components/use-pdf-document-view-controller.tsx`, `pdf-document-view-chrome.tsx`. PDFs only so far |
 | `answer_completed` | `message_id`, `outcome`, `duration_ms`, `citation_count`, `source_kinds`, `office_norm_citations` (cited sources from the office shelf that carry an office edition, `line.edition_id`: a confirmed office norm the answer cites; from 2026-11-19), `effort`, `has_run` | `features/chat/stores/messages-store.ts` (browser; `message_id` joins the trace, `answer_failed` and `answer_finished`). What the asker saw: a turn nobody watched (the page closed, an ask through an agent door, a wake) sends none, so count answers from the chat host's `answer_finished` |
 | `answer_feedback_submitted` | `verdict`, `reason`, `has_comment`, `comment_length` (the note's words never leave the product), `message_id`, `conversation_id`, `trace_id` and `langfuse_trace_id` (the turn's Langfuse trace, null when it recorded none). A down-vote without a reason is held 20 s for one and sent once, with it; pagehide sends it as it stands | `features/chat/hooks/use-answer-feedback.ts` |
 | `product_feedback_submitted` | `kind` | `features/product-feedback/components/feedback-form.tsx` |
@@ -228,7 +235,6 @@ unhandled errors, survey and replay events). They are configured in
 
 | Event | Why not |
 |---|---|
-| `skill_run` | `GET /api/internal/skills/resolve` resolves the skills an agent MAY use at the start of a run; it is not a run of one, and a per-resolve event would fire on every turn. The honest site is where the agent loads a skill (`use_skill`, Python), through `agent.observability.posthog_client.capture` |
+| `skill_run` | `GET /api/internal/skills/resolve` resolves the skills an agent MAY use at the start of a run; it is not a run of one, and a per-resolve event would fire on every turn. The honest site is where the agent reads a skill's text, `SkillRuntime._record_activation` (`packages/agent/src/agent/skills/runtime.py`) |
 | `member_joined`, `member_removed`, `member_role_changed` | Done in WorkOS's own widgets in the browser; no code path of ours sees them. They need a WorkOS webhook route |
 | `annotation_answered_from_inbox` | The row's „Antworten“ posts the thread's own reply (`POST …/annotations/{id}/replies`) through the same typed client as the Prüfansicht, so the server cannot tell the two apart. The room's peer header is missing on a row's reply, but also on any reply while the room is down, so it would count wrong. It needs the client to say where it answered |
-| `citation_opened`, `document_opened` | Browser events the analytics review proposes; they belong to the browser client and get a row here when they land |
