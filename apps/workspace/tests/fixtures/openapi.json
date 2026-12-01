@@ -29126,6 +29126,7 @@
                       "enum": [
                         "clarifier",
                         "shallow_research",
+                        "deep_research_router",
                         "memory_reflection",
                         "follow_ups",
                         "ingest_vlm"
@@ -39171,6 +39172,7 @@
                       "enum": [
                         "clarifier",
                         "shallow_research",
+                        "deep_research_router",
                         "memory_reflection",
                         "follow_ups",
                         "ingest_vlm"
@@ -40934,6 +40936,7 @@
                       "enum": [
                         "clarifier",
                         "shallow_research",
+                        "deep_research_router",
                         "memory_reflection",
                         "follow_ups",
                         "ingest_vlm"
