@@ -78,7 +78,7 @@ describe("WorkOS authorization rollout runs with the deploy", () => {
         paths: instruction.getArguments().map((argument) => argument.getValue()),
       }));
     expect(copies).toContainEqual({
-      flags: ["from=builder", "chown=nextjs:nodejs"],
+      flags: ["link=null", "from=builder", "chown=1001:1001"],
       paths: ["/app/dist-scripts", "./dist-scripts"],
     });
   });

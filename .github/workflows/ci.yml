@@ -905,6 +905,7 @@ jobs:
           repository: ${{ matrix.repository }}
           hash: ${{ matrix.hash }}
           registry: ${{ env.REGISTRY }}
+          next-cache: ${{ matrix.name == 'frontend' }}
 
   image-push:
     name: Image build + push (${{ matrix.name }})
@@ -934,6 +935,7 @@ jobs:
           registry: ${{ env.REGISTRY }}
           push: "true"
           export-sourcemaps: ${{ matrix.name == 'frontend' }}
+          next-cache: ${{ matrix.name == 'frontend' }}
 
   publish:
     name: Tag images for this commit
