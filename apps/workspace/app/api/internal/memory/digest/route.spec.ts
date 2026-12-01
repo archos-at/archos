@@ -8,7 +8,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 vi.mock('@/lib/projects/memory-service', () => ({
-  buildProjectMemoryDigest: vi.fn(),
+  buildMemoryDigests: vi.fn(),
   PROJECT_MEMORY_MAX_RESTRICTED_FOLDERS: 20,
   resolveProjectOrganization: vi.fn(),
 }))
@@ -35,7 +35,14 @@ vi.mock('@/lib/projects/proposal-decisions', () => ({
     [digest, decisions, reviewDecisions].filter(Boolean).join('\n\n') || null,
 }))
 
-import { buildProjectMemoryDigest, resolveProjectOrganization } from '@/lib/projects/memory-service'
+import { buildMemoryDigests, resolveProjectOrganization } from '@/lib/projects/memory-service'
+
+const digests = (ranked: string | null, recalled: string | null = null) => ({
+  ranked,
+  standingProject: null,
+  standingOffice: null,
+  recalled,
+})
 import { buildProposalDecisionsBlock } from '@/lib/projects/proposal-decisions'
 import { buildReviewDecisionsBlock } from '@/lib/documents/review-decisions'
 import { clearanceOfMember, readableFolderIdsFor } from '@/lib/authz/folder-access'
@@ -62,14 +69,14 @@ describe('GET /api/internal/memory/digest', () => {
   it('returns 503 when the internal token is not configured', async () => {
     const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
     expect(response.status).toBe(503)
-    expect(buildProjectMemoryDigest).not.toHaveBeenCalled()
+    expect(buildMemoryDigests).not.toHaveBeenCalled()
   })
 
   it('returns 403 for a wrong token', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, 'nope'))
     expect(response.status).toBe(403)
-    expect(buildProjectMemoryDigest).not.toHaveBeenCalled()
+    expect(buildMemoryDigests).not.toHaveBeenCalled()
   })
 
   it('returns 403 when the token header is missing', async () => {
@@ -89,14 +96,12 @@ describe('GET /api/internal/memory/digest', () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     const response = await GET(makeRequest('', REAL_TOKEN))
     expect(response.status).toBe(400)
-    expect(buildProjectMemoryDigest).not.toHaveBeenCalled()
+    expect(buildMemoryDigests).not.toHaveBeenCalled()
   })
 
   it('returns the digest for a valid token (200)', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(buildProjectMemoryDigest).mockResolvedValue(
-      'PROJECT_MEMORY v1\n- [decision | high | user_confirmed] "x"'
-    )
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1\n- [decision | high | user_confirmed] "x"'))
 
     const response = await GET(
       makeRequest(`?projectId=${PROJECT_ID}&organizationId=${ORG_ID}`, REAL_TOKEN)
@@ -105,7 +110,7 @@ describe('GET /api/internal/memory/digest', () => {
     expect(response.status).toBe(200)
     const body = await response.json()
     expect(body.digest).toContain('PROJECT_MEMORY v1')
-    expect(buildProjectMemoryDigest).toHaveBeenCalledWith(PROJECT_ID, ORG_ID, {
+    expect(buildMemoryDigests).toHaveBeenCalledWith(PROJECT_ID, ORG_ID, {
       query: undefined,
       readableFolderIds: expect.any(Array),
       admitRestricted: expect.any(Function),
@@ -114,14 +119,14 @@ describe('GET /api/internal/memory/digest', () => {
 
   it('returns digest:null (200) when there is no active memory', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(buildProjectMemoryDigest).mockResolvedValue(null)
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests(null))
 
     const response = await GET(makeRequest(`?organizationId=${ORG_ID}`, REAL_TOKEN))
 
     expect(response.status).toBe(200)
     const body = await response.json()
     expect(body.digest).toBeNull()
-    expect(buildProjectMemoryDigest).toHaveBeenCalledWith(undefined, ORG_ID, {
+    expect(buildMemoryDigests).toHaveBeenCalledWith(undefined, ORG_ID, {
       query: undefined,
       readableFolderIds: expect.any(Array),
       admitRestricted: expect.any(Function),
@@ -131,7 +136,7 @@ describe('GET /api/internal/memory/digest', () => {
   it('returns 500 when the digest builder throws', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildProjectMemoryDigest).mockRejectedValue(new Error('db down'))
+    vi.mocked(buildMemoryDigests).mockRejectedValue(new Error('db down'))
 
     const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
     expect(response.status).toBe(500)
@@ -141,13 +146,13 @@ describe('GET /api/internal/memory/digest', () => {
     it('resolves the tenant from the project row and reads the digest inside it', async () => {
       vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
       vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-      vi.mocked(buildProjectMemoryDigest).mockResolvedValue('PROJECT_MEMORY v1')
+      vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1'))
 
       const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
 
       expect(response.status).toBe(200)
       expect(resolveProjectOrganization).toHaveBeenCalledWith(PROJECT_ID)
-      expect(buildProjectMemoryDigest).toHaveBeenCalledWith(PROJECT_ID, ORG_ID, {
+      expect(buildMemoryDigests).toHaveBeenCalledWith(PROJECT_ID, ORG_ID, {
       query: undefined,
       readableFolderIds: expect.any(Array),
       admitRestricted: expect.any(Function),
@@ -162,12 +167,12 @@ describe('GET /api/internal/memory/digest', () => {
 
       expect(response.status).toBe(200)
       expect(await response.json()).toEqual({ digest: null })
-      expect(buildProjectMemoryDigest).not.toHaveBeenCalled()
+      expect(buildMemoryDigests).not.toHaveBeenCalled()
     })
 
     it('does not consult the project row when the caller already named the tenant', async () => {
       vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-      vi.mocked(buildProjectMemoryDigest).mockResolvedValue(null)
+      vi.mocked(buildMemoryDigests).mockResolvedValue(digests(null))
 
       await GET(makeRequest(`?projectId=${PROJECT_ID}&organizationId=${ORG_ID}`, REAL_TOKEN))
 
@@ -180,7 +185,7 @@ describe('the decisions the project made about earlier proposals', () => {
   it('ride the digest, after the memory', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildProjectMemoryDigest).mockResolvedValue('PROJECT_MEMORY v1\n- [decision | high | user_confirmed] "x"')
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1\n- [decision | high | user_confirmed] "x"'))
     vi.mocked(buildProposalDecisionsBlock).mockResolvedValueOnce('PROPOSAL_DECISIONS v1\n- [abgelehnt | Profil | 2026-09-01] "y"')
 
     const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
@@ -188,6 +193,7 @@ describe('the decisions the project made about earlier proposals', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       digest: 'PROJECT_MEMORY v1\n- [decision | high | user_confirmed] "x"\n\nPROPOSAL_DECISIONS v1\n- [abgelehnt | Profil | 2026-09-01] "y"',
+      recalled: null,
       restrictedFoldersServed: [],
     })
     expect(buildProposalDecisionsBlock).toHaveBeenCalledWith(PROJECT_ID, ORG_ID)
@@ -198,7 +204,7 @@ describe('what a person decided about the drafts this conversation filed', () =>
   it('rides the same digest, scoped to the conversation the caller names', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildProjectMemoryDigest).mockResolvedValue(null)
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests(null))
     vi.mocked(buildProposalDecisionsBlock).mockResolvedValue(null)
     vi.mocked(buildReviewDecisionsBlock).mockResolvedValue(
       'REVIEW_DECISIONS v1\n- [Änderungen angefordert | Befund | v2] "Die Länge stimmt nicht"',
@@ -208,6 +214,7 @@ describe('what a person decided about the drafts this conversation filed', () =>
 
     expect(await response.json()).toEqual({
       digest: 'REVIEW_DECISIONS v1\n- [Änderungen angefordert | Befund | v2] "Die Länge stimmt nicht"',
+      recalled: null,
       restrictedFoldersServed: [],
     })
     expect(buildReviewDecisionsBlock).toHaveBeenCalledWith('s_conv_1', ORG_ID)
@@ -216,35 +223,46 @@ describe('what a person decided about the drafts this conversation filed', () =>
   it('is not asked for at all when the caller has no conversation', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildProjectMemoryDigest).mockResolvedValue(null)
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests(null))
     vi.mocked(buildProposalDecisionsBlock).mockResolvedValue(null)
 
     await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
     expect(buildReviewDecisionsBlock).not.toHaveBeenCalled()
   })
 
+  it('hands the turn the notes recalled beyond the standing ones on their own, picked by id (ADR-0204)', async () => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+    vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1\n- x', 'RECALLED_MEMORY v1\n- y'))
+    vi.mocked(buildProposalDecisionsBlock).mockResolvedValue(null)
+
+    const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
+
+    expect(await response.json()).toMatchObject({ recalled: 'RECALLED_MEMORY v1\n- y' })
+  })
+
   it('costs the turn nothing when the scan breaks', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildProjectMemoryDigest).mockResolvedValue('PROJECT_MEMORY v1\n- x')
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1\n- x'))
     vi.mocked(buildProposalDecisionsBlock).mockResolvedValue(null)
     vi.mocked(buildReviewDecisionsBlock).mockRejectedValue(new Error('db down'))
 
     const response = await GET(makeRequest(`?projectId=${PROJECT_ID}&conversationId=s_conv_1`, REAL_TOKEN))
-    expect(await response.json()).toEqual({ digest: 'PROJECT_MEMORY v1\n- x', restrictedFoldersServed: [] })
+    expect(await response.json()).toEqual({ digest: 'PROJECT_MEMORY v1\n- x', recalled: null, restrictedFoldersServed: [] })
   })
 })
 
 describe('restricted memory in the per-turn digest', () => {
   const DRAWABLE = 'proj_x_raaaaaaaaaaaa'
   const ANSWER_ID = '0b7c6d2e-5f1a-5c3b-9d4e-8f7a6b5c4d3e'
-  const options = () => vi.mocked(buildProjectMemoryDigest).mock.calls[0][2] ?? {}
+  const options = () => vi.mocked(buildMemoryDigests).mock.calls[0][2] ?? {}
 
   it("serves an interactive turn the notes its asker may read, admitting each note's folders for the conversation", async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(buildProjectMemoryDigest).mockImplementation(async (_project, _org, opts) => {
+    vi.mocked(buildMemoryDigests).mockImplementation(async (_project, _org, opts) => {
       const admitted = await opts?.admitRestricted?.(['folder-secret'])
-      return admitted?.has('folder-secret') ? 'PROJECT_MEMORY v1\n- [restricted | decision] "Honorar"' : null
+      return digests(admitted?.has('folder-secret') ? 'PROJECT_MEMORY v1\n- [restricted | decision] "Honorar"' : null)
     })
 
     const response = await GET(
@@ -273,9 +291,9 @@ describe('restricted memory in the per-turn digest', () => {
   it('serves a turn without restricted scope only notes every member may read now, and records nothing', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     let admitted: ReadonlySet<string> | undefined
-    vi.mocked(buildProjectMemoryDigest).mockImplementation(async (_project, _org, opts) => {
+    vi.mocked(buildMemoryDigests).mockImplementation(async (_project, _org, opts) => {
       admitted = await opts?.admitRestricted?.(['folder-open', 'folder-secret'])
-      return null
+      return digests(null)
     })
 
     const response = await GET(
@@ -291,7 +309,7 @@ describe('restricted memory in the per-turn digest', () => {
 
   it('serves nothing restricted to an organization-only digest', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(buildProjectMemoryDigest).mockResolvedValue(null)
+    vi.mocked(buildMemoryDigests).mockResolvedValue(digests(null))
 
     await GET(makeRequest(`?organizationId=${ORG_ID}&restrictedCollections=${DRAWABLE}`, REAL_TOKEN))
 

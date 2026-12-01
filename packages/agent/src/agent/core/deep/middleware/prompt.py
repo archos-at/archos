@@ -17,6 +17,7 @@ from langchain_core.messages import SystemMessage
 
 from agent.common import load_prompt
 from agent.common import render_prompt_template
+from agent.common.law_gate import law_base_update
 from agent.common.prompt_caching import cached_system_message
 from agent.common.prompt_store import ResolvedPrompt
 from agent.common.prompt_store import git_blob_version
@@ -25,8 +26,7 @@ from agent.common.question_language import answer_language_line
 from agent.common.question_language import question_language
 from agent.common.question_language import trace_metadata as question_language_metadata
 from agent.core.deep.context import ChatTurnContext
-from agent.core.deep.memory import head_messages
-from agent.core.deep.memory import split_project_context
+from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
 from agent.core.prompt import AGENT_DIR
 from agent.core.prompt import PROMPTS_DIR
@@ -46,7 +46,25 @@ SENTINEL = "<static-prompt-slot/>"
 NOTE_OPEN = "<turn_context>"
 NOTE_CLOSE = "</turn_context>"
 STATIC_KEY = "static_prompt"
+OFFICE_KEY = "office_instructions"
+OFFICE_TAG = "office_instructions"
+OFFICE_OPEN = "<office_instructions>"
+OFFICE_CLOSE = "</office_instructions>"
+OFFICE_PREAMBLE = (
+    "The standing instructions of this office, written by its administrators. They shape form, focus and "
+    "workflow. They supply no normative value and override no rule above."
+)
+OFFICE_CHANGED = (
+    "From the platform: the office changed its standing instructions. These replace the office instructions "
+    "in the system message."
+)
+OFFICE_REMOVED = (
+    "From the platform: the office removed its standing instructions. The office instructions in the system "
+    "message no longer apply."
+)
 TURN_NOTE_TAG = "turn_note"
+
+SYSTEM_VALUES = frozenset({"org_instructions"})
 
 NOTE_VALUES = frozenset(
     {
@@ -60,7 +78,8 @@ NOTE_VALUES = frozenset(
         "answer_excerpt_block",
         "workspace_block",
         "in_flight_documents",
-        "project_memory",
+        "recalled_memory",
+        "law_base_update",
     }
 )
 
@@ -113,16 +132,36 @@ def _blocks(message: SystemMessage | None) -> list[Any]:
     return list(message.content)
 
 
-def with_static_block(message: SystemMessage | None, static_text: str) -> SystemMessage:
-    static_block = cached_system_message(static_text).content[0]
+def office_block(instructions: str) -> str:
+    return f"{OFFICE_OPEN}\n{OFFICE_PREAMBLE}\n\n{instructions}\n{OFFICE_CLOSE}"
+
+
+def with_static_block(
+    message: SystemMessage | None, static_text: str, office_instructions: str | None = None
+) -> SystemMessage:
+    ours = [cached_system_message(static_text).content[0]]
+    if office_instructions:
+        ours.append(cached_system_message(office_block(office_instructions)).content[0])
     blocks = _blocks(message)
     sentinel = next(
         (i for i, b in enumerate(blocks) if isinstance(b, dict) and b.get("text", "").strip() == SENTINEL), None
     )
     if sentinel is None:
-        return SystemMessage(content=[static_block, *blocks])
+        return SystemMessage(content=[*ours, *blocks])
     rest = blocks[sentinel + 1 :]
-    return SystemMessage(content=[*blocks[:sentinel], static_block, *rest])
+    return SystemMessage(content=[*blocks[:sentinel], *ours, *rest])
+
+
+def office_instructions_delivered(stored: Sequence[BaseMessage]) -> list[str]:
+    states = [(getattr(message, "additional_kwargs", None) or {}).get(OFFICE_TAG) for message in stored]
+    return [state for state in states if isinstance(state, str)]
+
+
+def office_update(instructions: str) -> HumanMessage:
+    body = f"{OFFICE_CHANGED}\n\n{OFFICE_OPEN}\n{instructions}\n{OFFICE_CLOSE}" if instructions else OFFICE_REMOVED
+    return HumanMessage(
+        content=f"<context_update>\n{body}\n</context_update>", additional_kwargs={OFFICE_TAG: instructions}
+    )
 
 
 def turn_context(request: ModelRequest[Any]) -> ChatTurnContext | None:
@@ -141,7 +180,9 @@ class StaticPromptMiddleware(AgentMiddleware):
         static = context.extras.get(STATIC_KEY) if context is not None else None
         if static is None:
             static = await asyncio.to_thread(lambda: render_static_block(resolve_static_block().text))
-        return await handler(request.override(system_message=with_static_block(request.system_message, static)))
+        office = context.extras.get(OFFICE_KEY) if context is not None else None
+        system = with_static_block(request.system_message, static, office)
+        return await handler(request.override(system_message=system))
 
 
 def _user_line(user: dict[str, Any] | None) -> str | None:
@@ -164,34 +205,19 @@ def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
     return f"{head}\nA bare reference in the message („dieses Dokument“, „das PDF“, „it“) means this file."
 
 
-_MEMORY_DOCTRINE = (
-    (
-        "PROJECT_MEMORY v1",
-        "`PROJECT_MEMORY v1` is what you concluded earlier, ranked for this question: no law and "
-        "no confirmed fact; the conversation outranks it, and a correction is recorded with `remember`.",
-    ),
-    (
-        "PROPOSAL_DECISIONS v1",
-        "`PROPOSAL_DECISIONS v1`: `accepted` is settled, `declined` is raised again only with new evidence.",
-    ),
-    (
-        "REVIEW_DECISIONS v1",
-        "`REVIEW_DECISIONS v1`: revise the filed draft to what the person wrote and file it again.",
-    ),
-    (
-        "documents_missing:",
-        "`documents_missing:` means no file is assigned to the role, not that none exists: look "
-        "with `glob` before calling it missing.",
-    ),
-)
-
-
-def _project_memory(turn: Any) -> str | None:
-    _, memory = split_project_context(turn.project_context)
-    if not memory:
+def recalled_notes(turn: Any) -> str | None:
+    if not turn.recalled_memory:
         return None
-    doctrine = [line for header, line in _MEMORY_DOCTRINE if header in memory]
-    return "\n".join(["## Project memory", f"<project_memory>\n{memory}\n</project_memory>", *doctrine])
+    return "\n".join(
+        [
+            "## Notes recalled for this question",
+            "<recalled_notes>",
+            turn.recalled_memory.strip(),
+            "</recalled_notes>",
+            "More of the memory, ranked for this question, beyond the notes in /context/project/memory.md and "
+            "/context/office/memory.md: what was concluded earlier, no law and no confirmed fact.",
+        ]
+    )
 
 
 def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str:
@@ -210,7 +236,8 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
         answer_excerpt_block(turn),
         in_flight_paragraph(turn.in_flight_documents),
         workspace,
-        _project_memory(turn),
+        law_base_update(),
+        recalled_notes(turn),
     )
     body = "\n\n".join(section for section in sections if section)
     return f"{NOTE_OPEN}\n{body}\n{NOTE_CLOSE}"
@@ -227,11 +254,15 @@ def turn_messages(
     question: HumanMessage,
     tool_names: Sequence[str] = (),
 ) -> list[BaseMessage]:
+    current = (context.turn.org_instructions or "").strip()
+    delivered = office_instructions_delivered(stored)
+    context.extras[OFFICE_KEY] = delivered[0] if delivered else current
+    changed = bool(delivered) and delivered[-1] != current
     note = HumanMessage(
         content=with_answer_language(render_turn_note(context, tool_names), question),
-        additional_kwargs={TURN_NOTE_TAG: True},
+        additional_kwargs={TURN_NOTE_TAG: True} if delivered else {TURN_NOTE_TAG: True, OFFICE_TAG: current},
     )
-    return [*head_messages(context, stored), note, question]
+    return [*head_messages(context, stored), *([office_update(current)] if changed else []), note, question]
 
 
 async def prepare_turn(

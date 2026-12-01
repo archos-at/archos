@@ -56,6 +56,19 @@ class Answered:
     readings: Sequence[str] = ()
 
 
+CHECKED_CONTEXT = (
+    "project_context",
+    "office_memory",
+    "project_memory",
+    "recalled_memory",
+    "proposal_decisions",
+    "review_decisions",
+    "folder_descriptions",
+    "office_folder_descriptions",
+    "office_standards",
+)
+
+
 def turn_check_context(state: Any) -> tuple[str, ...]:
     from agent.common.law_gate import turn_building_law_block
     from agent.knowledge.inventory import in_scope_shelves_from_context
@@ -63,7 +76,8 @@ def turn_check_context(state: Any) -> tuple[str, ...]:
 
     documents = [doc.model_dump() for doc in (getattr(state, "available_documents", None) or [])]
     inventory = render_inventory_block(documents, in_scope_shelves=in_scope_shelves_from_context() or None)
-    parts = (getattr(state, "project_context", None), inventory, turn_building_law_block())
+    context = tuple(getattr(state, name, None) for name in CHECKED_CONTEXT)
+    parts = (*context, inventory, turn_building_law_block())
     return tuple(part for part in parts if part)
 
 

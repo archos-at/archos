@@ -117,6 +117,7 @@ backend:
   - 'apps/workspace/scripts/legacy-env-names.cjs'
   - 'apps/workspace/shared/brand/identity.json'
   - 'apps/workspace/shared/cards/generated.ts'
+  - 'apps/workspace/shared/components/MarkdownRenderer/status-marks.ts'
   - 'apps/workspace/tests/fixtures/backend-tools.schema.json'
   - 'apps/workspace/tests/fixtures/base-knowledge.schema.json'
   - 'apps/workspace/tests/fixtures/conversation-decision.schema.json'

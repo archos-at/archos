@@ -1903,16 +1903,18 @@ refactor that should be verified against a running stack before merge.
 ### Prompts: three layers, and where each is authored
 
 What reaches a model besides the transcript is assembled from three layers
-with three different owners, in two messages. Confusing them is how a prompt
-change lands in the wrong place and appears not to work.
+with three different owners. Confusing them is how a prompt change lands in
+the wrong place and appears not to work.
 
-A request is `[system prompt, *earlier turns, turn context, newest question,
-*this turn]` (`prompt.request_messages`). The system prompt is the static half
-alone, the same bytes on every turn; the turn context (`system.j2`) is its own
-message right before the newest question, request-only (never stored in the
-transcript). So the system prompt and every earlier turn are a prefix the next
-round and the next turn share byte for byte, and the provider's cache reaches
-past the system prompt into the history.
+A request is `[system message, *earlier turns, newest question, *this turn]`.
+The system message holds the static prompt and the office's instructions, each
+block with its own cache breakpoint (`prompt.with_static_block`). What the agent
+is told about the person, the project and the office is a conversation head:
+stored files under `/context/`, sent once and then only as a `<context_update>`
+when a part changes (ADR-0204, `core/deep/head.py`). The per-turn facts are a
+turn note stored with the question (`prompt.render_turn_note`). Because all of
+it is stored, turn N+1's request starts with turn N's byte for byte, and the
+provider's cache reaches through the history.
 
 1. **The platform prompt** — the system prompt, `chat_static_deep.md` (≤ 5,000
    tokens plus the envelope schema rendered from the models). Identical for
@@ -1921,28 +1923,26 @@ past the system prompt into the history.
    Langfuse**, under the prompt name `piloti-system-static` and the label
    `production`, and pulled by the agent at render time
    (`packages/agent/src/agent/common/prompt_store.py`). What each line of it is for, and
-   what was cut and why: [`docs/audit/prompt-value-audit-2026-10.md`](../audit/prompt-value-audit-2026-10.md).
+   what was cut and why: [`docs/audit/prompt-value-audit-2026-12.md`](../audit/prompt-value-audit-2026-12.md).
 2. **The office's standing instructions** — the tenant's own preferences,
    arriving per request on the `x-grid-org-instructions` header
-   (`project_context.py`, bounded at 1500 characters) and rendered in the turn
-   context, because they vary per tenant. The template frames them as
+   (`project_context.py`, bounded at 1500 characters) and sent as the second
+   block of the system message, after the platform prompt
+   (`core/deep/middleware/prompt.with_static_block`). The block frames them as
    preferences that neither supply a normative value nor outrank the static
-   rules, and the system prompt's `<rules>` says so too.
+   rules, and the system prompt's `<good_result>` says so too.
 3. **Skills** — chosen by the model, per turn, from the L1 catalog the register
    layer collates (ADR-0046, §8d). Nothing here is authored in a prompt file at
    all: a skill is a document the agent decides to read.
 
-**What the turn context carries, and why it is short.** `system.j2`
-renders per-turn FACTS and nothing standing: the date and user, what this turn
-cannot do (a restricted conversation, deep research off), the one drafting
-sentence no tool can carry (what „mach daraus ein File" refers to), the skills
-catalog, which file the composer has open, the knowledge-base inventory, what
-this conversation already read, the project's parcel documents, the
-OIB-Richtlinien this project's own facts make applicable, the platform lessons,
-the office block and the Project Context, followed by a one-line legend for
-each record block the Project Context actually holds (`PROJECT_MEMORY`,
-`PROPOSAL_DECISIONS`, `REVIEW_DECISIONS`, `FOLDER_DESCRIPTIONS`,
-`documents_missing:`). It lists no tool names: the bound schemas carry them.
+**What the turn note carries, and why it is short.** The turn note
+(`prompt.NOTE_VALUES`) renders per-turn facts and nothing standing: the date and
+asker, what this turn cannot do, the file the composer has open, the focus and
+the workspace block. Standing context sits in the head by owner: office folders,
+the project's facts, law and folders before its breakpoint, and platform
+lessons, project decisions, office and project memory, review decisions and
+personal notes after it (`head.HEAD_PARTS`). It lists no tool names: the bound
+schemas carry them.
 When a tool search arrives (ADR-0048's deferred loading was removed on
 2026-10-27; a standards-based one replaces it in its own change), check whether
 the model still finds the deferred tools without a name index.
