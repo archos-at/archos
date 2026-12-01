@@ -932,6 +932,10 @@
     "de": "Eine Frage, die beim Öffnen des Chats sofort gesendet wird, durchsucht jetzt wie jede andere Frage Ihre Quellen, statt manchmal beantwortet zu werden, ohne dass eine davon herangezogen wird."
   },
   {
+    "en": "A question that needs several lookups, such as the same rule in two states, is answered in one step instead of one lookup after another, and every passage it read is cited as before.",
+    "de": "Eine Frage, für die mehrere Nachschlagevorgänge nötig sind, etwa dieselbe Regelung in zwei Bundesländern, wird in einem Schritt statt mit mehreren aufeinanderfolgenden Nachschlagevorgängen beantwortet, und jede gelesene Passage wird wie bisher zitiert."
+  },
+  {
     "en": "A question that touches the Richtlinien, the RIS and the web now checks all three in its first round instead of saving one for later.",
     "de": "Berührt eine Frage die Richtlinien, das RIS und das Web, prüft Piloti alle drei gleich in der ersten Runde, statt eine davon auf später zu verschieben."
   },
@@ -4460,6 +4464,10 @@
     "de": "Die @-Liste zeigt Ihre Kolleginnen und Kollegen wieder an, sobald die Verbindung zur Anmeldung wiederhergestellt ist. Zuvor konnte eine fehlgeschlagene Abfrage sie für mehrere Minuten leer lassen."
   },
   {
+    "en": "The AI model settings now have three choices instead of six: Agent, which answers in the chat, Small, for the helpers around each answer, and Vision, which reads images and drawings. Every job now sits under the slot that names it, and the search and document summaries follow your choice too.",
+    "de": "Bei den KI-Modelleinstellungen stehen jetzt drei statt sechs Optionen zur Auswahl: Agent beantwortet Fragen im Chat, Small unterstützt die Helfer rund um jede Antwort und Vision liest Bilder und Zeichnungen. Jede Aufgabe ist jetzt dem Slot zugeordnet, der sie bezeichnet, und auch Suche und Dokumentzusammenfassungen richten sich nach Ihrer Auswahl."
+  },
+  {
     "en": "The ARCHOS wordmark at the top of the sidebar opens the project overview, from Persönlich as well as from a project.",
     "de": "Die ARCHOS-Wortmarke oben in der Seitenleiste öffnet die Projektübersicht, sowohl im Bereich „Persönlich“ als auch in einem Projekt."
   },
@@ -6654,6 +6662,10 @@
   {
     "en": "„Mir zugewiesen“ in the Prüfansicht finds your Anmerkungen also while the connection to your colleagues is down.",
     "de": "Unter „Mir zugewiesen“ finden Sie in der Prüfansicht Ihre Anmerkungen auch dann, wenn die Verbindung zu Ihren Kolleginnen und Kollegen unterbrochen ist."
+  },
+  {
+    "en": "„Neuer Chat“ now always opens an empty chat. Before, it could reopen your last chat instead, and after that pressing it again did nothing.",
+    "de": "„Neuer Chat“ öffnet jetzt immer einen leeren Chat. Zuvor konnte sich stattdessen Ihr letzter Chat erneut öffnen, und ein weiterer Klick auf „Neuer Chat“ bewirkte nichts."
   },
   {
     "en": "„Neuer Chat“ starts a new chat every time. A second press on the same page did nothing and left the address showing the old chat.",
