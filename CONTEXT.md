@@ -523,6 +523,17 @@ _Avoid_: Auftrag, for this or for a run (the word stays only for a client's
 commission to the office); job, which is a claim-queue item in the code and
 nothing a person or an agent reads.
 
+**Skill** (skill):
+A way of working ARCHOS follows: the steps of a job, what to check, what to
+ask, what to deliver. Never a country's rules or thresholds, which ARCHOS
+reads from the knowledge of the site. *Persönlich* (personal, `user`), *Büro*
+(office, `organization`) or *Projekt* (project) says who holds it; of two with
+one name the project's wins, then the person's, then the office's, then the
+platform's (ADR-0203). A skill is not an Aufgabe: it says how, an Aufgabe says
+what and when.
+_Avoid_: a skill named after a subject or a regulation (*Brandschutz*), which
+is knowledge, not a way of working; Automatisierung for skills.
+
 **Lauf** (task run):
 One attempt at an Aufgabe (in an old chat also one retired deep research): a single message
 in the thread that asked for it. Agents read "task run".

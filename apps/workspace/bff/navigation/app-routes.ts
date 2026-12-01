@@ -57,6 +57,7 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/projects/[id]/settings/members',
   '/app/projects/[id]/settings/memory',
   '/app/projects/[id]/settings/references',
+  '/app/projects/[id]/settings/skills',
   '/app/projects/[id]/settings/usage',
   '/app/projects/[id]/setup',
   '/app/projects/[id]/skills',

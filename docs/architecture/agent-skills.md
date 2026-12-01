@@ -39,6 +39,29 @@ no env fallback — `isSkillsEnabled` / `requireSkillsEnabled` in
 ride the same flag: the two ship as one feature and are turned on together, so
 a second flag would only add a way for them to disagree.
 
+## A skill is a way of working, and someone holds it (ADR-0203)
+
+A skill says how to do a job: the steps, what to check, what to ask, what to
+deliver. It holds no law, threshold or national rule; the agent reads those at
+run time from the knowledge records and the corpus
+([`country-extensibility.md`](country-extensibility.md)).
+`test_no_shipped_skill_holds_country_content` (`tests/skills/test_builtin.py`)
+fails a shipped skill that names a country's law.
+
+Every `skills` row has a holder, `scope`:
+
+| `scope` | holder | who writes it | who reads it |
+|---|---|---|---|
+| `user` | `owner_user_id` | its owner | its owner only (service and RLS) |
+| `organization` | the office | `org:skills:manage` | every member |
+| `project` | `project_id` | `project:skills:manage` on that project | everyone with `project:view` |
+
+The skills in reach for a person in a project are the platform's, the office's,
+their own and the project's. Of two with the same name the narrower wins:
+**project, then person, then office, then platform**. The resolve route, the
+`/` menu, the agent surface's search and read, and a task's snapshot all apply
+that order (`SCOPE_RANK` in `bff/skills/service.ts`).
+
 ## Skill model
 
 A skill is a `SKILL.md` with YAML frontmatter (agentskills.io contract),
@@ -238,10 +261,10 @@ Machinery is the default deliberately: a new builtin that says nothing about
 itself stays invisible, and exposing one to every tenant has to be a sentence
 somebody wrote. The door exists so a builtin can become org-facing without
 first becoming a database row; day to day, curation happens in `platform_skills`.
-Genre methods (Brandschutz, Gebäudeklasse, Hygiene) stay
-machinery so an ordinary question still auto-loads them. Job playbooks
-(`submission-check`, `existing-building`) declare `grid-catalog: curated`: they appear on
-the Skills tab. A chat-usable FILE offer starts ON; a dashboard offer starts
+The one method for checking against building rules, `requirement-check`, stays
+machinery so an ordinary question still auto-loads it. Job processes
+(`submission-check`, `existing-building`, `inspection-report-writer`) declare
+`catalog: curated`: they are offers on the Skills page. A chat-usable FILE offer starts ON; a dashboard offer starts
 OFF. The org can still switch a file offer off. Deep research's skill
 filesystem hides curated directories, so an offer the org did not take up is
 not readable via `read_file` either.
@@ -260,6 +283,13 @@ each other by `legacy-names.spec.ts`) is the one table. The pinned skill, the sk
 reply reports as followed, the slash chip and menu, a job's skill snapshot and the
 organization's switch all pass a name through `canonical_skill_name` /
 `canonicalSkillName`; nothing writes an old name again.
+
+Six of those were topics, not processes, and were retired into `requirement-check`
+(ADR-0203): `fire-safety`, `building-class`, `thermal-protection`,
+`safety-in-use`, `hygiene` and `plot-development`. Their names, and the German
+names before them, resolve to `requirement-check` through the same table. An
+alias goes when no stored row names it any more (`task_definitions.plan`,
+`curated_skill_activations.skill_name`, `skills.name`); the ADR has the count.
 
 The split is enforced on both tiers, and both must agree:
 
@@ -293,7 +323,8 @@ effective skill set for one run:
 2. Org rows are fetched per organization from the BFF fail-open:
    - Cached in the shared Dragonfly/Redis cache
      (`agent.common.cache`, ADR-0020) keyed
-     `skills:{organization_id}:{agent}` for
+     `skills:{organization_id}:{project_id}:{user_id}:{agent}` (ADR-0203: the
+     turn's project and person, from the signed request context) for
      `SKILLS_CACHE_TTL_SECONDS` (default 60s).
    - Any failure (no `INTERNAL_API_TOKEN`, timeout, non-2xx, malformed
      payload) degrades to the builtin set — skills are an additive
@@ -628,7 +659,15 @@ tenant table joins the tenant boundary with a `secure_table()` line (ADR-0041).
 `0086_task_definitions.sql` adds the collapsed pair and re-secures them the same
 way.
 
-`skills` — the org toolbox
+`skills` — the skills a person, the office or a project holds (ADR-0203)
+- `scope` text NOT NULL default `'organization'` (`organization` | `project` |
+  `user`), `project_id` uuid (a composite FK to `projects (id,
+  organization_id)`, CASCADE), `owner_user_id` text; CHECK
+  `skills_scope_holder` holds that exactly the scope's holder is set
+  (migration 0274)
+- RLS: the organization's, plus a project row's project in the same
+  organization, plus a personal row visible only to its owner or a system
+  reader
 - `id` uuid PK, `organization_id` text NOT NULL (denormalized WorkOS org id,
   never a FK — ADR-0007)
 - `name` / `description` / `body` — the SKILL.md contract, validated at the
@@ -639,9 +678,10 @@ way.
 - `origin` text NOT NULL default `'org'` (`org` | `platform-clone`),
   `cloned_from` text (the platform name a clone came from)
 - `enabled` boolean NOT NULL default true, author columns, timestamps
-- Indexes: unique `idx_skills_org_name` on `(organization_id, name)` — one
-  skill per name per org, and the point query the fire/resolve paths make —
-  plus `(organization_id)`
+- Indexes: a name is unique within its holder — `idx_skills_org_name` on
+  `(organization_id, name)` for office rows, `idx_skills_project_name` on
+  `(organization_id, project_id, name)`, `idx_skills_user_name` on
+  `(organization_id, owner_user_id, name)` — plus `(organization_id)`
 - Platform-authored skills are **not** rows here — they are files
   (`builtin/**`) or rows of `platform_skills` (see Origins).
 
@@ -714,17 +754,25 @@ adapters. Every query is additionally org-filtered.
 
 Org toolbox (`apps/workspace/app/api/skills/…`):
 
-- `GET  /api/skills` — what the organization has: its own rows plus the
-  platform's **offers** (each carrying the org's on/off decision), org
-  rows shadowing an offer of the same name. Never the machinery. Any member
-  may read.
-- `POST /api/skills` — author a skill (`org:skills:manage`). Validates the
+- `GET  /api/skills[?projectId=]` — every skill in reach: the platform's
+  **offers** (each carrying the org's on/off decision), the office's rows, the
+  caller's own and, with `projectId` (`project:view`), the project's. Each row
+  carries `scope`, `canEdit` and `shadowedBy` (the narrower holder whose skill
+  of the same name wins); an offer shadowed by a row is left out. Never the
+  machinery.
+- `POST /api/skills` — write a skill for `scope` `user` (anyone, for
+  themself), `organization` (`org:skills:manage`) or `project` with
+  `projectId` (`project:skills:manage` there). Validates the
   name/description rules and the reserved `grid-cards` value against the
   model-facing card catalog. No name is reserved fleet-wide any more: an org row
   named after a platform offer shadows it, and the tenant's version is the one
   that runs. (`clonedFrom` is still accepted for compatibility but nothing sends
   it: the clone flow is gone.)
-- `PATCH`/`DELETE /api/skills/{skillId}` — `org:skills:manage`.
+- `PATCH`/`DELETE /api/skills/{skillId}` — what the row's scope needs: its
+  owner, `org:skills:manage` or `project:skills:manage`. Another person's
+  personal row answers 404.
+- `/api/skills/invocable`, `/api/skills/search` and `/api/skills/by-name/{name}`
+  take the same optional `projectId`.
 - `PATCH /api/skills/curated/{name}` — switch a platform **offer** on or
   off for this organization, body `{ enabled }` (`org:skills:manage`).
   Addressed by NAME, not by id: a curated skill's id belongs to the platform
@@ -1151,18 +1199,22 @@ there is no deployment to ease off them.
 
 ## UI
 
-**Two project sections, not one.** The project rail carries a flag-gated
-`skills` entry (`G` then `W`) and, next to it, a flag-gated `jobs` entry
-(`G` then `J`) — both under the same `showSkills` gate in
-`components/shell/project-sections.ts`, because they ship together and a job
-builder whose skill picker resolves nothing is not worth having on its own.
-They are separate pages because they answer different questions: the toolbox is
-organization-wide ("what procedures do we have"), jobs are project-scoped
-("what should run, and when").
+**A skill stands on the page of whoever holds it (ADR-0203)**, under the
+`skills` flag, as one `SkillsSection` (`features/skills/components/skills-section.tsx`):
+a card of rows, each with a switch and a menu (Bearbeiten, Löschen) where the
+server says `canEdit`, the name opening `skill-detail.tsx`, „Neuer Skill"
+opening `skill-editor-dialog.tsx` with the section's holder.
 
-- `app/app/projects/[id]/skills` — the org toolbox **alone**
-  (`features/skills/components/skills-panel.tsx` → `skill-toolbox.tsx`,
-  `skill-editor-dialog.tsx`). Read-only without `org:skills:manage`.
+- a person's skills: the profile page;
+- the office's skills and the platform's offers: the Organisation page, beside
+  the standing instructions, for every member (writing needs
+  `org:skills:manage`), with the category manager;
+- a project's skills: the project settings tab `settings/skills`
+  (`project:skills:manage` to write), listing the office's and the person's
+  skills in use there below its own.
+- `/app/projects/[id]/automation` holds tasks only. Its old `?tab=skills` and
+  `?skill=` links and `/app/projects/[id]/skills` redirect to the project's
+  skills tab (`skillsHrefFor`).
 
   The builder is a **stepped form**, wearing the schedule wizard's `Stepper`
   and nav (both now `components/ui/step-form.tsx`, so the two cannot drift):

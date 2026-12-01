@@ -176,8 +176,8 @@ No-op until `initPosthogClient` ran, which needs the host and project token in
 | `job_deleted` | `output` | `features/jobs/components/schedule-detail.tsx` |
 | `skill_created` | `scope`, `enabled`, `hidden`, `preferred_card_count`, `agent_count` | `features/skills/components/skill-editor-dialog.tsx` |
 | `skill_updated` | the same as `skill_created` | `features/skills/components/skill-editor-dialog.tsx` |
-| `skill_deleted` | `scope` | `features/skills/components/skill-toolbox.tsx`, `skill-editor-dialog.tsx` |
-| `skill_enabled_changed` | `scope`, `enabled` | `features/skills/components/skill-toolbox.tsx`, `curated-skills.tsx` |
+| `skill_deleted` | `scope` | `features/skills/components/skills-section.tsx`, `skill-editor-dialog.tsx` |
+| `skill_enabled_changed` | `scope`, `enabled` | `features/skills/components/skills-section.tsx` |
 | `answer_retry_thorough` | `message_id`, `original_effort` | `features/chat/components/RetryThoroughButton.tsx` |
 | `answer_completed` | `message_id`, `outcome`, `duration_ms`, `citation_count`, `source_kinds`, `office_norm_citations` (cited sources from the office shelf that carry an office edition, `line.edition_id`: a confirmed office norm the answer cites; from 2026-11-19), `effort`, `has_run` | `features/chat/stores/messages-store.ts` (browser; `message_id` joins the trace, `answer_failed` and `answer_finished`). What the asker saw: a turn nobody watched (the page closed, an ask through an agent door, a wake) sends none, so count answers from the chat host's `answer_finished` |
 | `answer_feedback_submitted` | `verdict`, `reason`, `has_comment`, `comment_length` (the note's words never leave the product), `message_id`, `conversation_id`, `trace_id` and `langfuse_trace_id` (the turn's Langfuse trace, null when it recorded none). A down-vote without a reason is held 20 s for one and sent once, with it; pagehide sends it as it stands | `features/chat/hooks/use-answer-feedback.ts` |

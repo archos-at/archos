@@ -1931,47 +1931,47 @@
   {
    "name": "skill-create",
    "domain": "skills",
-   "summary": "Author an organization skill",
-   "description": "Create a skill for the organization: lowercase hyphenated `name`, `description`, markdown `body`, and optionally `metadata`, `enabled`, `categoryId` (skill-category-list) or `clonedFrom` (a platform skill name). Needs org:skills:manage.",
+   "summary": "Write a skill for yourself, the office or a project",
+   "description": "Create a skill: a way of working (steps, checks, questions, what to deliver), never a country’s rules, which the agent reads from the knowledge records. `scope` is `user` (only you; needs nothing), `organization` (the whole office; needs org:skills:manage, the default) or `project` with `projectId` (needs project:skills:manage there). Lowercase hyphenated `name`, unique within its scope, `description`, markdown `body`, and optionally `metadata`, `enabled` or `categoryId` (skill-category-list).",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"skill-create\",\"domain\":\"skills\",\"summary\":\"Author an organization skill\",\"description\":\"Create a skill for the organization: lowercase hyphenated `name`, `description`, markdown `body`, and optionally `metadata`, `enabled`, `categoryId` (skill-category-list) or `clonedFrom` (a platform skill name). Needs org:skills:manage.\",\"annotations\":{\"title\":\"Author an organization skill\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"pattern\":\"^[a-z0-9]+(-[a-z0-9]+)*$\"},\"description\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":32000},\"metadata\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}},\"enabled\":{\"type\":\"boolean\"},\"clonedFrom\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64},\"categoryId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"name\",\"description\",\"body\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
+   "describe": "{\"name\":\"skill-create\",\"domain\":\"skills\",\"summary\":\"Write a skill for yourself, the office or a project\",\"description\":\"Create a skill: a way of working (steps, checks, questions, what to deliver), never a country’s rules, which the agent reads from the knowledge records. `scope` is `user` (only you; needs nothing), `organization` (the whole office; needs org:skills:manage, the default) or `project` with `projectId` (needs project:skills:manage there). Lowercase hyphenated `name`, unique within its scope, `description`, markdown `body`, and optionally `metadata`, `enabled` or `categoryId` (skill-category-list).\",\"annotations\":{\"title\":\"Write a skill for yourself, the office or a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"scope\":{\"default\":\"organization\",\"type\":\"string\",\"enum\":[\"organization\",\"project\",\"user\"],\"description\":\"Who holds the skill: `user` (only you), `organization` (the whole office) or `project` (everyone in `projectId`).\"},\"projectId\":{\"description\":\"The project a `project` skill belongs to.\",\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"pattern\":\"^[a-z0-9]+(-[a-z0-9]+)*$\"},\"description\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":32000},\"metadata\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}},\"enabled\":{\"type\":\"boolean\"},\"clonedFrom\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64},\"categoryId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"name\",\"description\",\"body\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
   },
   {
    "name": "skill-delete",
    "domain": "skills",
-   "summary": "Delete an organization skill",
-   "description": "Delete one of the organization’s own skills. Tasks that name it lose their attachment. Needs org:skills:manage. To switch a skill off while keeping it, use skill-update with `enabled: false`.",
+   "summary": "Delete a skill",
+   "description": "Delete a skill you may change (see skill-update). Tasks keep the copy they took when they were made. To switch a skill off while keeping it, use skill-update with `enabled: false`.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"skill-delete\",\"domain\":\"skills\",\"summary\":\"Delete an organization skill\",\"description\":\"Delete one of the organization’s own skills. Tasks that name it lose their attachment. Needs org:skills:manage. To switch a skill off while keeping it, use skill-update with `enabled: false`.\",\"annotations\":{\"title\":\"Delete an organization skill\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"skillId\":{\"type\":\"string\",\"description\":\"The org skill id, from skill-list.\"}},\"required\":[\"skillId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"skill-delete\",\"domain\":\"skills\",\"summary\":\"Delete a skill\",\"description\":\"Delete a skill you may change (see skill-update). Tasks keep the copy they took when they were made. To switch a skill off while keeping it, use skill-update with `enabled: false`.\",\"annotations\":{\"title\":\"Delete a skill\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"skillId\":{\"type\":\"string\",\"description\":\"The skill id, from skill-list.\"}},\"required\":[\"skillId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "skill-invocable-list",
    "domain": "skills",
    "summary": "List the skills a conversation turn may invoke",
-   "description": "The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue behind the composer’s \"/\" menu and the one the agent is given at turn start.",
+   "description": "The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue behind the composer’s \"/\" menu and the one the agent is given at turn start. With `projectId`, the project’s skills are in it too.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"skill-invocable-list\",\"domain\":\"skills\",\"summary\":\"List the skills a conversation turn may invoke\",\"description\":\"The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue behind the composer’s \\\"/\\\" menu and the one the agent is given at turn start.\",\"annotations\":{\"title\":\"List the skills a conversation turn may invoke\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
+   "describe": "{\"name\":\"skill-invocable-list\",\"domain\":\"skills\",\"summary\":\"List the skills a conversation turn may invoke\",\"description\":\"The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue behind the composer’s \\\"/\\\" menu and the one the agent is given at turn start. With `projectId`, the project’s skills are in it too.\",\"annotations\":{\"title\":\"List the skills a conversation turn may invoke\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"projectId\":{\"description\":\"A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.\",\"type\":\"string\",\"format\":\"uuid\"}}}},\"additionalProperties\":false}}"
   },
   {
    "name": "skill-list",
    "domain": "skills",
-   "summary": "List the skills of the toolbox",
-   "description": "The organization’s skill toolbox: platform-curated skills and the organization’s own, each with its name, description, category and whether it is enabled. Needs the skills feature on. Org skill ids from here feed skill-update and skill-delete; names feed task-create.",
+   "summary": "List the skills in reach",
+   "description": "Every skill you can see: the platform’s offers, the office’s, your own and, with `projectId`, the project’s. Each row has its `scope` (`platform`, `organization`, `user`, `project`), whether it is enabled, whether you may edit it (`canEdit`) and `shadowedBy` when a narrower skill of the same name wins (project, then yours, then the office’s, then the platform’s). Ids feed skill-update and skill-delete; names feed task-create.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"skill-list\",\"domain\":\"skills\",\"summary\":\"List the skills of the toolbox\",\"description\":\"The organization’s skill toolbox: platform-curated skills and the organization’s own, each with its name, description, category and whether it is enabled. Needs the skills feature on. Org skill ids from here feed skill-update and skill-delete; names feed task-create.\",\"annotations\":{\"title\":\"List the skills of the toolbox\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
+   "describe": "{\"name\":\"skill-list\",\"domain\":\"skills\",\"summary\":\"List the skills in reach\",\"description\":\"Every skill you can see: the platform’s offers, the office’s, your own and, with `projectId`, the project’s. Each row has its `scope` (`platform`, `organization`, `user`, `project`), whether it is enabled, whether you may edit it (`canEdit`) and `shadowedBy` when a narrower skill of the same name wins (project, then yours, then the office’s, then the platform’s). Ids feed skill-update and skill-delete; names feed task-create.\",\"annotations\":{\"title\":\"List the skills in reach\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"projectId\":{\"description\":\"A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.\",\"type\":\"string\",\"format\":\"uuid\"}}}},\"additionalProperties\":false}}"
   },
   {
    "name": "skill-update",
    "domain": "skills",
-   "summary": "Change an organization skill",
-   "description": "Patch any of an org skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` removes it from its category). Platform skills have no id here; a person switches those on or off. Needs org:skills:manage.",
+   "summary": "Change a skill",
+   "description": "Patch any of a skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` removes it from its category). Platform skills have no id here; a person switches those on or off. Needs what its scope needs: your own, org:skills:manage for the office’s, project:skills:manage for a project’s.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"skill-update\",\"domain\":\"skills\",\"summary\":\"Change an organization skill\",\"description\":\"Patch any of an org skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` removes it from its category). Platform skills have no id here; a person switches those on or off. Needs org:skills:manage.\",\"annotations\":{\"title\":\"Change an organization skill\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"skillId\":{\"type\":\"string\",\"description\":\"The org skill id, from skill-list.\"}},\"required\":[\"skillId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"pattern\":\"^[a-z0-9]+(-[a-z0-9]+)*$\"},\"description\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":32000},\"metadata\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}},\"enabled\":{\"type\":\"boolean\"},\"categoryId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"skill-update\",\"domain\":\"skills\",\"summary\":\"Change a skill\",\"description\":\"Patch any of a skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` removes it from its category). Platform skills have no id here; a person switches those on or off. Needs what its scope needs: your own, org:skills:manage for the office’s, project:skills:manage for a project’s.\",\"annotations\":{\"title\":\"Change a skill\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"skillId\":{\"type\":\"string\",\"description\":\"The skill id, from skill-list.\"}},\"required\":[\"skillId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"pattern\":\"^[a-z0-9]+(-[a-z0-9]+)*$\"},\"description\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":32000},\"metadata\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}},\"enabled\":{\"type\":\"boolean\"},\"categoryId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "base-knowledge-bulk",
@@ -2380,26 +2380,26 @@
   "list project members": [
    "project-member-list",
    "organization-member-list",
-   "project-person-add",
    "inbound-mail-list",
+   "project-person-add",
    "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
+   "skill-invocable-list",
    "office-conventions-list",
-   "organization-memory-list",
-   "project-list"
+   "organization-memory-list"
   ],
   "Projektmitglieder anzeigen": [
    "project-member-list",
    "organization-member-list",
    "project-record-get",
-   "project-person-add",
    "inbound-mail-list",
+   "project-person-add",
    "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
-   "office-conventions-list",
-   "organization-memory-list"
+   "skill-invocable-list",
+   "office-conventions-list"
   ],
   "list projects": [
    "project-list",
@@ -2411,7 +2411,7 @@
    "project-annotation-list",
    "project-task-run-list",
    "document-list",
-   "project-person-add"
+   "document-role-list"
   ],
   "Projekte auflisten": [
    "project-list",
@@ -2423,7 +2423,7 @@
    "project-annotation-list",
    "project-task-run-list",
    "document-list",
-   "project-person-add"
+   "document-role-list"
   ],
   "create task": [
    "project-create",
@@ -2722,7 +2722,7 @@
    "project-annotation-list",
    "project-task-run-list",
    "document-list",
-   "project-person-add"
+   "document-role-list"
   ],
   "(a+)+$": []
  }

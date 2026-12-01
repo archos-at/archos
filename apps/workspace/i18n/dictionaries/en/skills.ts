@@ -1,7 +1,30 @@
 export const skills = {
   title: 'Skills',
   subtitle:
-    'Reusable instructions your organization writes once, then invokes with “/” in chat or attaches to a job. Editing one never changes a job that already uses it — the job keeps the snapshot it saved.',
+    'How you, your office and your projects work: the steps, what to check, what to deliver. {productName} follows a skill when the work calls for it, or when you invoke it with “/”. The rules themselves come from the knowledge of the site, never from a skill.',
+
+  section: {
+    rowActions: 'Actions for “{name}”',
+    user: {
+      title: 'My skills',
+      description:
+        'How you like a job done: the steps, what to check, what to deliver. Only you see them, and {productName} follows them in all your work.',
+      empty: 'No skills of your own yet.',
+    },
+    organization: {
+      title: 'Office skills',
+      description:
+        'How the office works, shared with every member. A person’s or a project’s skill of the same name wins over the office’s. The rules themselves come from the knowledge of the site, never from a skill.',
+      empty: 'The office has no skills of its own yet.',
+    },
+    project: {
+      title: 'Project skills',
+      description:
+        'How this project works, for everyone in it. A project skill wins over a personal or an office skill of the same name.',
+      empty: 'This project has no skills of its own yet.',
+      alsoInReach: 'Also in use here',
+    },
+  },
 
   toolbox: {
     ownHeading: 'Your skills',
@@ -10,11 +33,18 @@ export const skills = {
     empty: {
       title: 'No skills yet',
       description:
-        'Write one for your organization. A skill is a name, a description saying when it applies, and the instruction itself.',
+        'Write one for yourself, your office or this project. A skill is a name, a description saying when it applies, and the way of working itself.',
       action: 'New skill',
     },
     origin: {
       disabled: 'Switched off',
+    },
+    holder: {
+      user: 'Personal',
+      organization: 'Office',
+      project: 'Project',
+      platform: 'From {productName}',
+      shadowedBy: 'Not in use: the {holder} skill of this name wins',
     },
     scope: {
       chatOnly: 'Chat agent only',

@@ -114,16 +114,26 @@ class SkillResolver:
     def always_on(self) -> tuple[Skill, ...]:
         return tuple(skill for skill in self.builtin if not _is_curated(skill))
 
-    def resolve(self, organization_id: str | None = None) -> tuple[Skill, ...]:
+    def resolve(
+        self,
+        organization_id: str | None = None,
+        *,
+        project_id: str | None = None,
+        user_id: str | None = None,
+    ) -> tuple[Skill, ...]:
         merged_by_name: dict[str, Skill] = {s.name: s for s in self.always_on}
         if organization_id:
-            merged_by_name.update({s.name: s for s in self._resolve_org_skills(organization_id)})
+            merged_by_name.update(
+                {s.name: s for s in self._resolve_org_skills(organization_id, project_id=project_id, user_id=user_id)}
+            )
         return tuple(skill for skill in merged_by_name.values() if _skill_applies_to_agent(skill, self.agent))
 
-    def _resolve_org_skills(self, organization_id: str) -> tuple[Skill, ...]:
+    def _resolve_org_skills(
+        self, organization_id: str, *, project_id: str | None = None, user_id: str | None = None
+    ) -> tuple[Skill, ...]:
         from agent.common.profiler import annotate_current_span
 
-        cache_key = f"skills:{organization_id}:{self.agent or '_all'}"
+        cache_key = f"skills:{organization_id}:{project_id or '_'}:{user_id or '_'}:{self.agent or '_all'}"
         cached = shared_cache.get_json(cache_key)
         if cached is not None and isinstance(cached, list):
             known = self._known_org_names(cached)
@@ -132,7 +142,7 @@ class SkillResolver:
                 return self._org_skills_from_rows(cached, known)
         annotate_current_span(cache_skills="miss")
         try:
-            rows = self._fetch_org_skills(organization_id)
+            rows = self._fetch_org_skills(organization_id, project_id=project_id, user_id=user_id)
         except Exception as exc:  # noqa: BLE001 - fail open to builtins by design
             logger.warning("Org skill resolution failed for org %s: %s", organization_id, type(exc).__name__)
             return ()
@@ -161,8 +171,14 @@ class SkillResolver:
     def _org_skills_from_rows(self, rows: list[Any], known: set[str]) -> tuple[Skill, ...]:
         return tuple(s for s in _build_org_skills(rows) if s.name in known)
 
-    def _fetch_org_skills(self, organization_id: str) -> list[Any]:
+    def _fetch_org_skills(
+        self, organization_id: str, *, project_id: str | None = None, user_id: str | None = None
+    ) -> list[Any]:
         params = {"organization_id": organization_id}
+        if project_id:
+            params["project_id"] = project_id
+        if user_id:
+            params["user_id"] = user_id
         if self.agent:
             params["agent"] = self.agent
         payload = bff_http.get_json("/api/internal/skills/resolve", query=params, timeout=_REQUEST_TIMEOUT_SECONDS)

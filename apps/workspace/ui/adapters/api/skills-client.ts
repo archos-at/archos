@@ -1,5 +1,7 @@
 import { ApiRequestError } from './api-error'
 
+export type SkillScope = 'organization' | 'project' | 'user'
+
 export interface SkillListItem {
   id: string | null
   name: string
@@ -7,6 +9,10 @@ export interface SkillListItem {
   body: string
   metadata: Record<string, string>
   origin: 'org' | 'platform-clone' | 'platform'
+  scope: SkillScope | 'platform'
+  projectId: string | null
+  shadowedBy: SkillScope | null
+  canEdit: boolean
   enabled: boolean
   clonedFrom: string | null
   categoryId: string | null
@@ -32,6 +38,8 @@ export interface SkillSnapshot {
 }
 
 export interface CreateSkillInput {
+  scope?: SkillScope
+  projectId?: string
   name: string
   description: string
   body: string
@@ -41,7 +49,7 @@ export interface CreateSkillInput {
   categoryId?: string | null
 }
 
-export type UpdateSkillInput = Omit<Partial<CreateSkillInput>, 'categoryId'> & {
+export type UpdateSkillInput = Omit<Partial<CreateSkillInput>, 'categoryId' | 'scope' | 'projectId'> & {
   categoryId?: string | null
 }
 
@@ -86,11 +94,15 @@ const throwSkillApiError = async (response: Response, context: string): Promise<
 
 const jsonHeaders: HeadersInit = { 'Content-Type': 'application/json' }
 
-export const listSkills = async (): Promise<{
+function inReach(path: string, projectId?: string): string {
+  return projectId ? `${path}?projectId=${encodeURIComponent(projectId)}` : path
+}
+
+export const listSkills = async (projectId?: string): Promise<{
   skills: SkillListItem[]
   categories: SkillCategoryListItem[]
 }> => {
-  const response = await fetch(skillsBase, { headers: jsonHeaders })
+  const response = await fetch(inReach(skillsBase, projectId), { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list skills')
   const data = (await response.json()) as
     | { skills?: SkillListItem[]; categories?: SkillCategoryListItem[] }
@@ -151,8 +163,8 @@ export interface InvocableSkill {
   origin: 'org' | 'platform-clone' | 'platform'
 }
 
-export const listInvocableSkills = async (): Promise<InvocableSkill[]> => {
-  const response = await fetch(`${skillsBase}/invocable`, { headers: jsonHeaders })
+export const listInvocableSkills = async (projectId?: string): Promise<InvocableSkill[]> => {
+  const response = await fetch(inReach(`${skillsBase}/invocable`, projectId), { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list invocable skills')
   const data = (await response.json()) as { skills?: InvocableSkill[] } | InvocableSkill[]
   return Array.isArray(data) ? data : (data.skills ?? [])

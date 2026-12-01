@@ -22897,8 +22897,8 @@
     "/api/skills": {
       "post": {
         "operationId": "skill-create",
-        "summary": "Author an organization skill",
-        "description": "Create a skill for the organization: lowercase hyphenated `name`, `description`, markdown `body`, and optionally `metadata`, `enabled`, `categoryId` (skill-category-list) or `clonedFrom` (a platform skill name). Needs org:skills:manage.",
+        "summary": "Write a skill for yourself, the office or a project",
+        "description": "Create a skill: a way of working (steps, checks, questions, what to deliver), never a country’s rules, which the agent reads from the knowledge records. `scope` is `user` (only you; needs nothing), `organization` (the whole office; needs org:skills:manage, the default) or `project` with `projectId` (needs project:skills:manage there). Lowercase hyphenated `name`, unique within its scope, `description`, markdown `body`, and optionally `metadata`, `enabled` or `categoryId` (skill-category-list).",
         "tags": [
           "skills"
         ],
@@ -22909,6 +22909,21 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "scope": {
+                    "default": "organization",
+                    "type": "string",
+                    "enum": [
+                      "organization",
+                      "project",
+                      "user"
+                    ],
+                    "description": "Who holds the skill: `user` (only you), `organization` (the whole office) or `project` (everyone in `projectId`)."
+                  },
+                  "projectId": {
+                    "description": "The project a `project` skill belongs to.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -22979,7 +22994,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Author an organization skill",
+          "title": "Write a skill for yourself, the office or a project",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -22988,10 +23003,23 @@
       },
       "get": {
         "operationId": "skill-list",
-        "summary": "List the skills of the toolbox",
-        "description": "The organization’s skill toolbox: platform-curated skills and the organization’s own, each with its name, description, category and whether it is enabled. Needs the skills feature on. Org skill ids from here feed skill-update and skill-delete; names feed task-create.",
+        "summary": "List the skills in reach",
+        "description": "Every skill you can see: the platform’s offers, the office’s, your own and, with `projectId`, the project’s. Each row has its `scope` (`platform`, `organization`, `user`, `project`), whether it is enabled, whether you may edit it (`canEdit`) and `shadowedBy` when a narrower skill of the same name wins (project, then yours, then the office’s, then the platform’s). Ids feed skill-update and skill-delete; names feed task-create.",
         "tags": [
           "skills"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name."
+          }
         ],
         "responses": {
           "200": {
@@ -23019,7 +23047,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List the skills of the toolbox",
+          "title": "List the skills in reach",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -23102,8 +23130,8 @@
     "/api/skills/{skillId}": {
       "delete": {
         "operationId": "skill-delete",
-        "summary": "Delete an organization skill",
-        "description": "Delete one of the organization’s own skills. Tasks that name it lose their attachment. Needs org:skills:manage. To switch a skill off while keeping it, use skill-update with `enabled: false`.",
+        "summary": "Delete a skill",
+        "description": "Delete a skill you may change (see skill-update). Tasks keep the copy they took when they were made. To switch a skill off while keeping it, use skill-update with `enabled: false`.",
         "tags": [
           "skills"
         ],
@@ -23114,9 +23142,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The org skill id, from skill-list."
+              "description": "The skill id, from skill-list."
             },
-            "description": "The org skill id, from skill-list."
+            "description": "The skill id, from skill-list."
           }
         ],
         "responses": {
@@ -23145,7 +23173,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Delete an organization skill",
+          "title": "Delete a skill",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -23154,8 +23182,8 @@
       },
       "patch": {
         "operationId": "skill-update",
-        "summary": "Change an organization skill",
-        "description": "Patch any of an org skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` removes it from its category). Platform skills have no id here; a person switches those on or off. Needs org:skills:manage.",
+        "summary": "Change a skill",
+        "description": "Patch any of a skill’s name, description, body, metadata, enabled flag or category (`categoryId: null` removes it from its category). Platform skills have no id here; a person switches those on or off. Needs what its scope needs: your own, org:skills:manage for the office’s, project:skills:manage for a project’s.",
         "tags": [
           "skills"
         ],
@@ -23166,9 +23194,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The org skill id, from skill-list."
+              "description": "The skill id, from skill-list."
             },
-            "description": "The org skill id, from skill-list."
+            "description": "The skill id, from skill-list."
           }
         ],
         "requestBody": {
@@ -23245,7 +23273,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Change an organization skill",
+          "title": "Change a skill",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -23257,7 +23285,7 @@
       "get": {
         "operationId": "skill-get",
         "summary": "Read one of the office’s procedures",
-        "description": "One enabled skill by name (from skill-search): its description and its full Markdown body, the steps to follow. Load it before doing the work it describes.",
+        "description": "One enabled skill by name (from skill-search): its description and its full Markdown body, the steps to follow. Pass the same `projectId` you searched with, so the project’s skill of that name wins. Load it before doing the work it describes.",
         "tags": [
           "skills"
         ],
@@ -23271,6 +23299,17 @@
               "description": "The skill name, from skill-search."
             },
             "description": "The skill name, from skill-search."
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name."
           }
         ],
         "responses": {
@@ -23311,9 +23350,22 @@
       "get": {
         "operationId": "skill-invocable-list",
         "summary": "List the skills a conversation turn may invoke",
-        "description": "The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue behind the composer’s \"/\" menu and the one the agent is given at turn start.",
+        "description": "The skills this member may invoke in a conversation turn, name and description only (no bodies): the catalogue behind the composer’s \"/\" menu and the one the agent is given at turn start. With `projectId`, the project’s skills are in it too.",
         "tags": [
           "skills"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name."
+          }
         ],
         "responses": {
           "200": {
@@ -23422,7 +23474,7 @@
       "get": {
         "operationId": "skill-search",
         "summary": "Find the office’s procedures for a task",
-        "description": "The office’s skills are its written procedures: search them before acting on office work. Ranks the enabled skills by your words (name, description, then body) and answers each hit’s name, description and up to three matching body lines with their line numbers. Empty `query` lists them all. Read one with skill-get.",
+        "description": "The office’s skills are its written procedures: search them before acting on office work. Ranks the enabled skills by your words (name, description, then body) and answers each hit’s name, description and up to three matching body lines with their line numbers. Empty `query` lists them all. With `projectId`, the project’s skills are searched too. Read one with skill-get.",
         "tags": [
           "skills"
         ],
@@ -23451,6 +23503,17 @@
               "maximum": 25
             },
             "description": "Most hits (default 10, most 25)."
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A project you are in: its own skills are in reach too, and win over yours and the office’s of the same name."
           }
         ],
         "responses": {

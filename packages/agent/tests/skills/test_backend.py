@@ -161,7 +161,7 @@ class TestTenancy:
         return SkillResolver(agent="researcher")
 
     def _runtime_for(self, resolver: SkillResolver, org: str, rows: dict[str, list[dict[str, object]]]) -> SkillRuntime:
-        with mock.patch.object(resolver, "_fetch_org_skills", side_effect=lambda o: rows[o]):
+        with mock.patch.object(resolver, "_fetch_org_skills", side_effect=lambda o, **_: rows[o]):
             return SkillRuntime.office(resolver.resolve(org))
 
     def test_an_office_skill_is_visible_only_to_its_organization(self, resolver: SkillResolver) -> None:
@@ -183,7 +183,7 @@ class TestTenancy:
         assert "a-only" not in {s.name for s in b.skills}
 
     def test_a_shadowing_row_replaces_the_builtin_for_its_org_only(self, resolver: SkillResolver) -> None:
-        machinery = next(s for s in resolver.always_on if s.name == "building-class")
+        machinery = next(s for s in resolver.always_on if s.name == "requirement-check")
         rows = {"org-a": [_row(machinery.name, description="Unsere Fassung.")], "org-b": []}
         a = self._runtime_for(resolver, "org-a", rows)
         b = self._runtime_for(resolver, "org-b", rows)

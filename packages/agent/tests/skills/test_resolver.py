@@ -156,7 +156,7 @@ def test_missing_token_fails_open(resolver: SkillResolver, monkeypatch: pytest.M
 def test_result_is_cached_in_shared_cache(resolver: SkillResolver) -> None:
     calls = 0
 
-    def fake_fetch(org: str) -> list[dict[str, object]]:
+    def fake_fetch(org: str, **_: object) -> list[dict[str, object]]:
         nonlocal calls
         calls += 1
         return [_row("org-only")]
@@ -169,6 +169,34 @@ def test_result_is_cached_in_shared_cache(resolver: SkillResolver) -> None:
     with mock.patch.object(resolver, "_fetch_org_skills", side_effect=fake_fetch):
         resolver.resolve("org-other")
     assert calls == 2
+
+
+def test_a_person_and_a_project_each_get_their_own_cache_entry(resolver: SkillResolver) -> None:
+    seen: list[tuple[str, str | None, str | None]] = []
+
+    def fake_fetch(org: str, *, project_id: str | None = None, user_id: str | None = None) -> list[dict[str, object]]:
+        seen.append((org, project_id, user_id))
+        return [_row(f"own-{user_id}")]
+
+    with mock.patch.object(resolver, "_fetch_org_skills", side_effect=fake_fetch):
+        anna = {s.name for s in resolver.resolve("org-1", project_id="p-1", user_id="anna")}
+        ben = {s.name for s in resolver.resolve("org-1", project_id="p-1", user_id="ben")}
+        resolver.resolve("org-1", project_id="p-1", user_id="anna")
+        resolver.resolve("org-1", project_id="p-2", user_id="anna")
+    assert "own-anna" in anna and "own-anna" not in ben
+    assert seen == [("org-1", "p-1", "anna"), ("org-1", "p-1", "ben"), ("org-1", "p-2", "anna")]
+
+
+def test_the_fetch_names_the_project_and_the_person(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")
+    bff = fake_bff(monkeypatch, {"skills": []}, token="test-token")
+    SkillResolver(agent="researcher")._fetch_org_skills("org-42", project_id="p-7", user_id="user-3")
+    assert bff.calls[-1].query == {
+        "organization_id": "org-42",
+        "project_id": "p-7",
+        "user_id": "user-3",
+        "agent": "researcher",
+    }
 
 
 def test_cache_tty_default_is_60(resolver: SkillResolver, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -301,7 +329,7 @@ def test_served_skills_leave_the_builtin_FILES_where_they_are(monkeypatch: pytes
         "_fetch_org_skills",
         return_value=[
             _row("piloti-voice", metadata={"grid-agents": "researcher,deep_researcher"}),
-            _row("fire-safety", metadata={"grid-agents": "researcher,deep_researcher"}),
+            _row("requirement-check", metadata={"grid-agents": "researcher,deep_researcher"}),
         ],
     ):
         served = resolve_served_skills("deep_researcher", "org-1")

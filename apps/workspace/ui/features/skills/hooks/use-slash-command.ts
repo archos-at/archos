@@ -17,6 +17,7 @@ import { useInvocableSkills } from './use-invocable-skills'
 export interface UseSlashCommandOptions {
   text: string
   enabled: boolean
+  projectId?: string | null
   onReplaceText: (text: string, caret: number) => void
 }
 
@@ -39,6 +40,7 @@ export interface UseSlashCommandResult {
 export function useSlashCommand({
   text,
   enabled,
+  projectId,
   onReplaceText,
 }: UseSlashCommandOptions): UseSlashCommandResult {
   const [query, setQuery] = useState<SlashCommandQuery | null>(null)
@@ -50,7 +52,7 @@ export function useSlashCommand({
   const pickerRef = useRef<SlashCommandPickerHandle>(null)
 
   const namesSomething = /^\s*\/[^\s/]+/.test(text)
-  const { skills, loading, available } = useInvocableSkills(enabled && (query !== null || namesSomething))
+  const { skills, loading, available } = useInvocableSkills(enabled && (query !== null || namesSomething), projectId)
 
   const names = useMemo(() => skills.map((skill) => skill.name), [skills])
 

@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./repository', () => ({
   insertSkill: vi.fn(),
-  listSkillsInOrg: vi.fn(),
+  listSkillsInReach: vi.fn(),
   findSkill: vi.fn(),
   findSkillByName: vi.fn(),
   updateSkill: vi.fn(),
@@ -88,6 +88,9 @@ const ORG_ROW: Skill = {
   body: 'Vergleiche das Detail mit dem Regeldetail.',
   metadata: { 'grid-agents': AGENT },
   origin: 'org',
+  scope: 'organization',
+  projectId: null,
+  ownerUserId: null,
   clonedFrom: null,
   enabled: true,
   createdBy: 'user_1',
@@ -102,7 +105,7 @@ beforeEach(() => {
     (name) => [MACHINERY].find((skill) => skill.name === name) ?? null
   )
   vi.mocked(platformRepository.listPublishedOfferRows).mockResolvedValue([OFFER_ROW, VOICE_ROW])
-  vi.mocked(repository.listSkillsInOrg).mockResolvedValue([ORG_ROW])
+  vi.mocked(repository.listSkillsInReach).mockResolvedValue([ORG_ROW])
   vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue(
     [OFFER_ROW.name, VOICE_ROW.name].map((skillName) => ({
       organizationId: ORG,

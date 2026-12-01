@@ -6,14 +6,16 @@
     "metadata": {
       "grid-catalog": "curated"
     },
-    "origin": "platform"
+    "origin": "platform",
+    "scope": "platform"
   },
   {
     "name": "data-table-analysis",
     "description": "Analysiert Tabellen deterministisch.",
     "body": "# Data Table Analysis\n\nRechne deterministisch.",
     "metadata": {},
-    "origin": "platform"
+    "origin": "platform",
+    "scope": "platform"
   },
   {
     "name": "buero-detailpruefung",
@@ -22,7 +24,8 @@
     "metadata": {
       "grid-agents": "researcher"
     },
-    "origin": "org"
+    "origin": "org",
+    "scope": "organization"
   },
   {
     "name": "piloti-voice",
@@ -33,6 +36,7 @@
       "grid-hidden": "true",
       "grid-cards": "legal_basis,calculation"
     },
-    "origin": "platform"
+    "origin": "platform",
+    "scope": "platform"
   }
 ]
