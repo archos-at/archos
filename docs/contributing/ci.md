@@ -116,7 +116,7 @@ light run always runs in full.
 | Website, Infra, Standalone packages | their tier | `task website:verify`; `task infra:types` + `infra:test`; `task pkg:test:*`, and in the same `packages` job `task browser:test` and `task runner:test` (the browser renderer's and the code runner's own suites) |
 | Infra preview (`infra-preview`) | infra tier, pull requests from this repository only (not Dependabot) | `deploy/pulumi/scripts/preview-pull-request.sh`: `pulumi preview` with the policy pack against the staging stack, pinned to the images and PostHog release staging runs, then `deploy/pulumi/scripts/validate-crs.mjs` and `deploy/pulumi/scripts/summarize-plan.mjs`. The job summary lists what the change would create, update, replace and delete. It fails when the preview fails, when a custom resource is invalid, or when it would replace or delete a Namespace, PersistentVolumeClaim, CNPG Cluster, or a StatefulSet with volume claim templates (or whose old state the plan does not show), unless the pull request is labelled `infra:destroys-state` |
 | Code runner end to end (`runner-e2e`) | `runner_e2e` tier: the code runner, the agent's `tools/execute/` and `tools/documents/`, the office skills, their test | the root venv and the runner's Node toolchain in one job; `task runner:e2e` starts the real runner and drives the agent's `execute` and `file_draft` tools against it (about 20 s after install). The task builds first, so a missing toolchain fails rather than skips |
-| Hatchet engine tests (`hatchet`) | pushes and `ci:full` PRs, `hatchet` tier: the ingest, folder card and research Hatchet code, the BFF's jobs and scheduler, the SDK pins | starts `hatchet-lite` at production's tag and its Postgres, makes an API token in the container (`ci/hatchet_engine.sh`), and runs every suite that otherwise skips without an engine: `test_ingest_workflow_engine.py`, `test_folder_card_workflow_engine.py`, `test_research_workflow_engine.py` and each `bff/*/orchestrator.integration.spec.ts` over the RLS script's database. Fails when one of them ran no test or skipped one |
+| Hatchet engine tests (`hatchet`) | pushes and `ci:full` PRs, `hatchet` tier: the ingest, folder card and research Hatchet code, the BFF's jobs and scheduler, the SDK pins | starts `hatchet-lite` at production's tag and its Postgres, makes an API token in the container (`ci/hatchet_engine.sh`), and runs every suite that otherwise skips without an engine, one matrix job and engine per suite so the slowest (the BFF's, ~2 min) bounds it rather than the sum (~7 min): `test_ingest_workflow_engine.py`, `test_folder_card_workflow_engine.py`, `test_research_workflow_engine.py` and each `bff/*/orchestrator.integration.spec.ts` over the RLS script's database. Fails when one of them ran no test or skipped one |
 | Image vulns (`trivy`) | a pin added or moved | trivy on those pins |
 | Image build (`image`) | `ci:full` PRs that change an image's inputs (a push builds in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
 | Image build + push (`image-push`) | pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache |
@@ -257,7 +257,9 @@ Why it is built this way:
   inside `next build`, it took ~232 s of every frontend build (4360 chunks,
   run 41688820888), on the path every deploy waited for. Now the build keeps
   maps and injected chunks in a `sourcemaps` stage, `image-push` exports it
-  (`build-image`'s `export-sourcemaps`, seconds from the warm builder), and the
+  as one tar (`build-image`'s `export-sourcemaps`, seconds from the warm
+  builder; as ~7,000 loose files the local exporter hung for 38 min in run
+  46665737292), and the
   Source maps workflow uploads it when CI completes, beside the deploy. It is a
   workflow of its own and not a job in `ci.yml` because the deploy follows the
   CI run as a whole.

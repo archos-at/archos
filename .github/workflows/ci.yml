@@ -792,11 +792,15 @@ jobs:
       - name: Every suite ran, none skipped
         run: bash ci/hatchet_engine.sh require-ran "$RUNNER_TEMP/agent-engine.xml"
   hatchet:
-    name: Hatchet engine tests
+    name: Hatchet engine tests (${{ matrix.suite }})
     needs: changes
     if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.hatchet == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ingest, folder-cards, research, bff]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -809,28 +813,28 @@ jobs:
         id: engine
         run: bash ci/hatchet_engine.sh start
       - name: Ingest workflow on the engine (Python)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.suite == 'ingest' }}
         timeout-minutes: 8
         run: >-
           .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=150
           packages/agent/tests/knowledge/test_ingest_workflow_engine.py
           --junitxml="$RUNNER_TEMP/hatchet-ingest.xml"
       - name: Folder card tasks on the engine (Python)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.suite == 'folder-cards' }}
         timeout-minutes: 8
         run: >-
           .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=300
           packages/agent/tests/knowledge/folder_cards/test_folder_card_workflow_engine.py
           --junitxml="$RUNNER_TEMP/hatchet-folder-cards.xml"
       - name: Research run on the engine (Python, worker subprocesses)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.suite == 'research' }}
         timeout-minutes: 8
         run: >-
           .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=150
           apps/agent-host/tests/test_research_workflow_engine.py
           --junitxml="$RUNNER_TEMP/hatchet-research.xml"
       - name: BFF jobs on the engine (TypeScript, real Postgres)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.suite == 'bff' }}
         working-directory: apps/workspace
         run: |
           for spec in bff/*/orchestrator.integration.spec.ts; do
@@ -907,7 +911,7 @@ jobs:
     needs: changes
     if: github.event_name == 'push' && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write

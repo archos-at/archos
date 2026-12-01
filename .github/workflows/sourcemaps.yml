@@ -43,6 +43,13 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
+      - name: Unpack the source maps
+        if: steps.maps.outputs.exported == 'true'
+        run: |
+          if [ -f sourcemaps/sourcemaps.tar ]; then
+            tar -xf sourcemaps/sourcemaps.tar -C sourcemaps && rm sourcemaps/sourcemaps.tar
+          fi
+
       - name: Upload to PostHog
         if: steps.maps.outputs.exported == 'true'
         env:
