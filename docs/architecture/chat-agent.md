@@ -96,10 +96,54 @@ unbacked, and grading every sentence put „Aussagen ohne Beleg" on correct
 answers from memory (ADR-0197). Deep
 research keeps rule 1, the answer-level floors.
 
+## The deep harness (`chat_harness: legacy | deep | compare`)
+
+`ChatDeepResearcherConfig.chat_harness` picks who answers. `legacy` (the default) is
+everything above. `deep` and `compare` build one `create_deep_agent` graph at boot
+(`core/deep/build.py`, design: [`chat-on-deep-agents.md`](../design/chat-on-deep-agents.md))
+and wrap it with the legacy graph in `core/deep/pinning.PinnedHarness`:
+
+- **One thread per conversation, append-only.** The deep graph checkpoints on
+  `<conversation>:deep`; a turn sends only its question, and the history the model sees is
+  the checkpoint's, unpruned. There is no history window, no tool-result compaction and no
+  „Bereits gelesen" digest: `core/deep/summarization.ChatSummarization` (the deepagents
+  summarization slot) compacts instead, at 70k reported prompt tokens of the last call, or
+  at a turn start once the prompt cache has gone cold (5 min), keeping 30k tokens and
+  cutting only at a turn boundary. It summarizes on the turn's model with licensed
+  expansion off (`licensed_text.licensed_expansion_off`), so a summary never holds a
+  licensed passage, and appends a code-written ledger of the sources the cut-off part
+  cited. The evicted history goes to `/conversation_history/`.
+- **Pinning is one-way.** A conversation with a `:deep` thread stays on deep. On `deep`, a
+  conversation that has only a legacy thread is seeded once with its prose
+  (`core/deep/import_legacy.py`: questions and answer text, no tool calls or results).
+  On `compare`, a new conversation goes to one harness by a stable hash of its id and
+  stays there, so exactly one harness runs any turn and nothing is proposed twice.
+- **Per-turn inputs travel in the run context, never in graph state.** `ChatTurnContext`
+  (`core/deep/context.py`) carries the turn's `ConversationState` and `extras` (the turn's
+  `LLMProvider`, the disabled sources, the out-of-scope refusals, the asker's name). What a
+  backend route or a tool reads, without a runtime, is the `DeepTurn` the harness binds in a
+  ContextVar (`core/deep/runtime.py`): the conversation's drafts, the turn's skills, the
+  memory files and the stamped static prompt. Graph state holds messages and plain values
+  only (`test_deep_checkpoint_roundtrip.py`).
+- **One backend instance, routed per turn** (`core/deep/backend.ChatBackend`): `/drafts/`,
+  `/skills/` and `/memory/` (read-only) resolve through the bound `DeepTurn`;
+  `/large_tool_results/` and `/conversation_history/` live in the conversation's scratch
+  namespace of the draft store (`tools/documents/scratch.py`), erased with its tool data
+  (`delete_conversation_tool_data`). A deep turn keeps every `workspace__call` and
+  `ifc_*` structured result whole at a scratch path, at any size, and `execute(data=[path])`
+  stages it under `/workspace/in/`; legacy turns keep their `r1..r20` references.
+- **The prompt and tools are the cache.** The tools are name-sorted and bound in full; the
+  system prompt is one sentinel block the prompt middleware replaces with the stamped static
+  prompt. The build refuses a deepagents harness profile that would add a prompt suffix,
+  tool overrides or middleware, and the profile it registers disables the general-purpose
+  subagent (`test_deep_build_once.py`).
+
 ## Obligations
 
 | When you | You must | What fails you |
 |---|---|---|
+| Add a per-turn value the deep graph reads | Put it in `ChatTurnContext.extras` (middleware) or `DeepTurn` (backend routes, tools), bound by `core/deep/harness.py`, never in graph state | A checkpoint grows a pydantic type and restores it as a dict, or one conversation's value reaches another (`test_deep_checkpoint_roundtrip.py`, `test_turn_routes.py`) |
+| Add middleware to the deep graph | Add it in its slice's `core/deep/middleware/<name>.py` and keep `core/deep/stack.py`'s order; a deepagents default is replaced by taking its `.name` | A middleware lands after the skills slot or twice (`test_deep_build_once.py`) |
 | Rename a config key, a graph node, or `PROFILE_AGENT_NAME` | Leave the wire names in [the names that stay](#the-names-that-stay) as they are | Nothing local. Stored turns re-render wrong, or a checkpoint stops resuming. A comment at each site names the reader |
 | Add a field the reader sees | Put it on the chat agent's state and lift it through `conversation.ANSWER_LIFTS` / `turn.response` | Silence. `research_truncated` was set, declared by the frontend, and reached nobody for months |
 | Change what a round of tool calls COSTS or RUNS | Derive it once and read it in both nodes. The agent node decides what to charge, the tools node what to execute, and they see the same calls at different `retrieval_round` values (`_announced_round` / `_executing_retrieval_round` — off by one, on purpose). The budget is ONE per round, whatever the round asked for, so what the two nodes must agree on is which calls are WITHHELD, not how many there are. THREE guards sit on that seam: the duplicate-fetch guard (a fetch whose signature already ran this turn, answered with that fetch's own earlier result — or, for a same-batch duplicate of a fetch that FAILED, with the notice that says so and invites the retry), the switched-off data source (`disabled_source_notice`, answered with one sentence) and the tool out of the turn's scope (`TurnConfig.out_of_scope`, answered with its reason), one guard and the per-round WIDTH cap (`max_calls_per_round`, default 12: the calls past it are answered with „not run this round, ask again next round"). All three withhold without running and without being announced; the round they empty still costs its one. Each leaves its own technical record — `status:repeat:N`, `status:refused:N`, `status:width:N` — because a withheld call runs nothing and announces nothing, so without one it is invisible. A fourth hold sits in the tools node alone, because it is about WHEN, not WHAT: a steering note that arrived after the model chose the round holds back its WRITE calls (`common/steering.WRITE_TOOL_BASENAMES`), answered with `HELD_FOR_STEER`, recorded as `status:steered:N`. A write is never a fetch, so the stamp is derived before it and the charge is unchanged. The note itself is spliced into the model REQUEST at the index it arrived at (`steering.with_steering`), never into `state.messages`, where it would be a turn boundary to `this_turn`. The stamp the tools node sets is derived from the calls that SURVIVED the guards (`_split_round(...).ran`), never from the raw AIMessage: a round whose fetches were all withheld announced nothing, and reading the message would file the surviving `emit_card` under the previous round's search. Two derivations eventually announce a search nothing ran, or run one nothing paid for. The pure half of that derivation — `repeat_fetches`, `signatures_of`, `failed_call_ids`, `ran_signatures`, `assistant_checkpoint` — lives in `common/retrieval_rounds.py`, because deep research runs the same guard; what stays here is what reads a chat turn's state and answers a withheld call in the chat agent's own words | Nothing local, and nothing in a unit test of either half. Only a test through the compiled graph that asserts both the spend and the executed calls (`test_repeat_fetch_guard.py`, `test_repeat_returns_result.py`, `test_disabled_sources.py`, `test_budget_by_rounds.py`, `test_steering_turn.py`) |
