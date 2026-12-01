@@ -169,6 +169,20 @@ Smaller decisions in `ci.yml`, each with the measurement behind it:
   GHCR needs the `image-manifest`/`oci-mediatypes` form. The builder is not
   cleaned up: on a discarded runner that took 52 s of the frontend image job
   (2026-10-09).
+- Turbopack's build cache (`.next/cache`, 1.4 GB) lives in GHCR too, as the
+  frontend repository's tag `next-cache`: one zstd layer (gzip does not shrink
+  it and took 35 s), written only by a push (`build-image`'s `next-cache`),
+  read by the push and the pull request build as the Dockerfile's
+  `next-cache-seed` context. It is pinned by digest: a seed that changed
+  between the image build and the source-map export would rebuild the builder
+  stage. Inside the build it sits in a cache mount,
+  never in a layer. Measured locally on 4 cores (2026-12-01, one source file
+  changed): compile 117 s cold, 66 to 79 s warm in a container, against 9 to
+  12 s for the same cache outside one; why a container recompiles the rest is
+  not known yet. Writing the cache back costs 16 to 19 s of the push.
+- The runner stage's COPYs are `--link`, so BuildKit stacks them without
+  pulling the 350 MB production `node_modules` layer from the cache first (30 s
+  of the frontend job, run 46673119923).
 - `setup-python-env` caches the synced venv itself, since `uv sync` in copy mode
   writes ~900 MB (~20 s) even when every wheel is cached. The key holds the exact
   interpreter and the checkout path, because a venv names both (a venv cached

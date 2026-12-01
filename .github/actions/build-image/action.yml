@@ -41,6 +41,14 @@ inputs:
       to upload after CI. The build itself never uploads and needs no key.
     required: false
     default: "false"
+  next-cache:
+    description: >-
+      "true" (the frontend) starts `next build` from Turbopack's cache of the
+      last push, the image `<repository>:next-cache` (the Dockerfile's
+      `next-cache-seed` context), and on a push writes this build's cache back
+      to that tag. Warm, the build compiles in seconds instead of two minutes.
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -79,6 +87,21 @@ runs:
           echo "EOF"
         } >> "$GITHUB_OUTPUT"
 
+    - name: Turbopack cache to start from
+      id: seed
+      if: inputs.next-cache == 'true'
+      shell: bash
+      env:
+        CACHE_REF: ${{ inputs.registry }}/${{ inputs.repository }}:next-cache
+      run: |
+        if digest=$(docker buildx imagetools inspect "$CACHE_REF" --format '{{json .Manifest}}' | jq -er .digest); then
+          echo "context=next-cache-seed=docker-image://${CACHE_REF%:next-cache}@$digest" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::No Turbopack cache at $CACHE_REF yet: this next build starts cold"
+          mkdir -p "$RUNNER_TEMP/next-cache-empty"
+          echo "context=next-cache-seed=$RUNNER_TEMP/next-cache-empty" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Build${{ inputs.push == 'true' && ' and push' || '' }}
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
@@ -89,6 +112,7 @@ runs:
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
         cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
         cache-to: ${{ inputs.push == 'true' && format('type=registry,ref={0}/{1}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', inputs.registry, inputs.repository) || '' }}
 
@@ -100,6 +124,7 @@ runs:
         file: ${{ inputs.dockerfile }}
         target: sourcemaps
         build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
         outputs: type=local,dest=${{ runner.temp }}/sourcemaps
         cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
 
@@ -111,3 +136,15 @@ runs:
         path: ${{ runner.temp }}/sourcemaps
         retention-days: 3
         if-no-files-found: error
+
+    - name: Keep Turbopack's cache for the next build
+      if: inputs.next-cache == 'true' && inputs.push == 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        target: next-cache
+        build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
+        provenance: false
+        outputs: type=image,name=${{ inputs.registry }}/${{ inputs.repository }}:next-cache,push=true,oci-mediatypes=true,compression=zstd,compression-level=1,force-compression=true
