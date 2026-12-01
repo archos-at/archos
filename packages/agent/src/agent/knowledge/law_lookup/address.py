@@ -153,6 +153,7 @@ def _law_name(instrument: str, url: str, number: str, grammar: Grammar) -> str:
         _items, end = _list_from(rest, kind, where, grammar)
         rest = f"{rest[:where]} {rest[max(end, where + 1) :]}"
     rest = grammar.subsection_list.sub("", rest)
+    rest = grammar.promulgation.sub("", rest)
     rest = grammar.trailing_reference.sub("", re.sub(r"\s{2,}", " ", rest).strip(" ,;-–"))
     return rest.strip(" ,.;-–")
 
