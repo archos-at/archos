@@ -156,6 +156,24 @@ and wrap it with the legacy graph in `core/deep/pinning.PinnedHarness`:
   prompt. The build refuses a deepagents harness profile that would add a prompt suffix,
   tool overrides or middleware, and the profile it registers disables the general-purpose
   subagent (`test_deep_build_once.py`).
+- **A turn binds everything around one graph run** (`core/deep/harness.py`): the session
+  registry for the turn, the turn, measurement and lane captures, the full-results capture
+  of grounding, the licensed grounding capture (recalled from the checkpoint's messages, not
+  only the question, so an earlier turn's licensed references expand again), the stable
+  prompt prefix with the conversation as cache session, and the `DeepTurn`. The cost
+  tracker and the steer inbox are bound by the caller (`answer_turn`, agent-host). A resumed
+  turn binds the same set (`test_deep_harness_resume.py`). The full results live in a turn
+  ContextVar only, so a turn resumed in another process settles from the (possibly evicted)
+  messages in the checkpoint.
+- **A question ends the turn.** `ask_user` and `deep_research` call `interrupt()`; the
+  harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
+  typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open
+  interrupt with `pending_interaction` (outcome `awaiting_input`). There is no in-turn wait.
+- **The answer is settled in the graph, judged after it.** Settle writes `answer_result`;
+  the harness lifts it through `conversation.ANSWER_LIFTS` like legacy, takes the terminal
+  text from its `content`, and hands the claim judge's evidence to the post-answer
+  `confidence` stage (`stages/confidence_check.hand_over_check`), held to the inline quote
+  and law gates.
 
 ## Obligations
 
