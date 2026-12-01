@@ -13,7 +13,6 @@ from starlette.websockets import WebSocketDisconnect
 
 from agent.common.wire_v2 import CLIENT_MESSAGE
 from agent.common.wire_v2 import CancelTurn
-from agent.common.wire_v2 import InteractionResponse
 from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
@@ -29,7 +28,6 @@ from agent_host.chat_turn import RunningTurn
 from agent_host.chat_wire import TurnWire
 from agent_host.conversation_bus import CANCEL
 from agent_host.conversation_bus import FRAME
-from agent_host.conversation_bus import HITL_ANSWER
 from agent_host.conversation_bus import STEER
 from agent_host.conversation_bus import SUPERSEDE
 from agent_host.conversation_bus import BusUnavailable
@@ -241,7 +239,7 @@ class ChatRegistry(ConversationFencing):
                 self._take_input(conversation_id, envelope)
 
     def _take_input(self, conversation_id: str, envelope: Envelope) -> None:
-        if envelope.type in {HITL_ANSWER, CANCEL}:
+        if envelope.type == CANCEL:
             self.relayed(envelope.payload)
         elif envelope.type == SUPERSEDE and envelope.origin != self.bus().replica_id:
             self._supersede_local(conversation_id, str((envelope.payload or {}).get("turn_id")))
@@ -270,13 +268,9 @@ class ChatRegistry(ConversationFencing):
             return
         subject, internal = payload.get("subject"), bool(payload.get("internal"))
         turn = self.running(message.conversation_id, message.turn_id)
-        if turn is None or not isinstance(message, InteractionResponse | CancelTurn):
+        if turn is None or not isinstance(message, CancelTurn):
             return
-        refusal = (
-            turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
-            if isinstance(message, CancelTurn)
-            else turn.answer(message, subject=subject, internal=internal)
-        )
+        refusal = turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
         if refusal is not None:
             logger.warning("Refused a relayed %s for turn %s: %s", message.type, message.turn_id, refusal)
 
