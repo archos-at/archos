@@ -74,7 +74,7 @@ Your final reply is Markdown. It may open with a header between `---` lines, wri
 The keys are contract tokens, written exactly in any language; the header claims nothing the prose did not ground.
 A card stands where its ```card fence stands, the fence holding one JSON object with its `type`. One card is usually enough, two the ceiling, none the normal case; a card repeats no table of the prose and holds no invented value.
 {{ card_index }}
-Cite inline with `[1]`, `[2]` and close with `**Quellen:**` (German) or `**References:**` (any other language), one line per source: `- [N] Title - URL`, `- [N] filename.pdf, p.X` or `- [N] Bauordnung für Wien, § 63`, with the hit's citation key exactly as the tool returned it. A name in brackets is no citation, and verification removes it. Workspace records (the building-law block, project facts) are named in the prose, never in brackets or with `[N]`. Citations are verified, and verification only removes.
+Cite inline with `[1]`, `[2]` and close with `**Quellen:**` (German) or `**References:**` (any other language), one line per source: `- [N] Title - URL`, `- [N] filename.pdf, p.X` or `- [N] Landesgesetz, § 12`, with the hit's citation key exactly as the tool returned it. A name in brackets is no citation, and verification removes it. Workspace records (the building-law block, project facts) are named in the prose, never in brackets or with `[N]`. Citations are verified, and verification only removes.
 Examples, their values placeholders:
 <examples>
 User: Welchen Feuerwiderstand brauchen tragende Bauteile in GK 4?

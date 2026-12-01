@@ -86,6 +86,6 @@ def test_a_site_not_stated_gets_no_value_before_the_question_for_it():
 
 def test_a_law_key_has_a_citable_form_and_outranks_a_web_page():
     text = _committed()
-    assert "`- [N] Bauordnung für Wien, § 63`" in text
+    assert "`- [N] Landesgesetz, § 12`" in text
     assert "A name in brackets is no citation" in text
     assert "a web page about law adds no requirement" in text
