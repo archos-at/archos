@@ -1238,7 +1238,6 @@
  "ui/features/agent-connect/lib/connect-state.spec.ts": 10,
  "ui/features/agent-connect/lib/platform-connect-state.spec.ts": 10,
  "ui/features/automation/components/automation-panel.spec.tsx": 150,
- "ui/features/automation/lib/automation-tab.spec.ts": 10,
  "ui/features/bim/components/ifc-compliance-diff.spec.tsx": 50,
  "ui/features/bim/components/ifc-compliance-panel.spec.tsx": 750,
  "ui/features/bim/components/ifc-element-chip.spec.tsx": 30,
