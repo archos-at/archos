@@ -17,7 +17,6 @@ export function jsPattern(python) {
     ? [python.slice(CASE_INSENSITIVE.length), 'i']
     : [python, '']
   if (/\(\?[A-Za-z]/.test(source)) throw new Error(`A Python construct JavaScript cannot read: ${python}`)
-  new RegExp(source, flags)
   return { source, flags }
 }
 
@@ -35,6 +34,15 @@ export function buildCountryTokens(data) {
   return { hosts, patterns, words }
 }
 
+const WORD_CHAR = '[\\p{L}\\p{N}_-]'
+
+export const hostSource = (escaped) => `(?<!${WORD_CHAR})(?:${WORD_CHAR}+\\.)*${escaped}(?!${WORD_CHAR}|\\.[\\p{L}\\p{N}_])`
+
+const literal = (source, flags) => `/${source.replace(/(^|[^\\])\//g, '$1\\/')}/${flags}`
+
+const matcherRows = (list) =>
+  `[\n${list.map(({ pattern, country, kind }) => `  { pattern: ${pattern}, country: ${JSON.stringify(country)}, kind: ${JSON.stringify(kind)} },`).join('\n')}\n]`
+
 const rows = (list) => `[\n${list.map((row) => `  ${JSON.stringify(row)},`).join('\n')}\n]`
 
 export function renderCountryTokensModule(data) {
@@ -42,9 +50,13 @@ export function renderCountryTokensModule(data) {
   return [
     '// AUTO-GENERATED from ci/country_tokens.json — do not edit; run `task generate`',
     '',
-    `export const COUNTRY_HOSTS: readonly { source: string; country: string; kind: string }[] = ${rows(tokens.hosts)}`,
+    `export const COUNTRY_HOSTS: readonly { pattern: RegExp; country: string; kind: string }[] = ${matcherRows(
+      tokens.hosts.map(({ source, country, kind }) => ({ pattern: literal(hostSource(source), 'giu'), country, kind })),
+    )}`,
     '',
-    `export const COUNTRY_PATTERNS: readonly { source: string; flags: string; country: string; kind: string }[] = ${rows(tokens.patterns)}`,
+    `export const COUNTRY_PATTERNS: readonly { pattern: RegExp; country: string; kind: string }[] = ${matcherRows(
+      tokens.patterns.map(({ source, flags, country, kind }) => ({ pattern: literal(source, `${flags}g`), country, kind })),
+    )}`,
     '',
     `export const COUNTRY_WORDS: readonly { word: string; country: string; kind: string }[] = ${rows(tokens.words)}`,
     '',
