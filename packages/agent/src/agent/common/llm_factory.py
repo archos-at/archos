@@ -104,6 +104,7 @@ def _request_organization_id() -> str | None:
 
 
 def prepare_request(llm: Any, messages: Any, kwargs: dict[str, Any]) -> Any:
+    from agent.common.prompt_caching import check_breakpoint_budget
     from agent.common.prompt_caching import prompt_cache_extra_body
     from agent.common.prompt_caching import strip_block_breakpoints
     from agent.common.prompt_caching import with_tail_breakpoint
@@ -113,6 +114,7 @@ def prepare_request(llm: Any, messages: Any, kwargs: dict[str, Any]) -> Any:
     normalized = strip_block_breakpoints(
         with_tail_breakpoint(normalize_chat_request(messages)), openrouter=on_openrouter
     )
+    check_breakpoint_budget(normalized)
     if not on_openrouter:
         return normalized
 

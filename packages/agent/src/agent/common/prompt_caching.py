@@ -204,6 +204,33 @@ def keep_tool_breakpoint(messages: Any, payload: Any) -> Any:
     return payload
 
 
+MAX_BLOCK_BREAKPOINTS = 4
+
+
+class TooManyBreakpointsError(ValueError):
+    pass
+
+
+def count_block_breakpoints(messages: Any) -> int:
+    if not isinstance(messages, list):
+        return 0
+    return sum(
+        1
+        for message in messages
+        if isinstance(content := getattr(message, "content", None), list)
+        for block in content
+        if isinstance(block, dict) and CACHE_CONTROL_FIELD in block
+    )
+
+
+def check_breakpoint_budget(messages: Any) -> None:
+    count = count_block_breakpoints(messages)
+    if count > MAX_BLOCK_BREAKPOINTS:
+        raise TooManyBreakpointsError(
+            f"{count} cache breakpoints in one request; a provider accepts at most {MAX_BLOCK_BREAKPOINTS}"
+        )
+
+
 def strip_block_breakpoints(messages: Any, *, openrouter: bool = True) -> Any:
     if openrouter:
         return messages

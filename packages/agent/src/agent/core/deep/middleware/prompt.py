@@ -1,9 +1,248 @@
 from __future__ import annotations
 
+import asyncio
+import functools
+from collections.abc import Awaitable
+from collections.abc import Callable
+from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
+from langchain.agents.middleware.types import AgentMiddleware
+from langchain.agents.middleware.types import ModelRequest
+from langchain.agents.middleware.types import ModelResponse
+from langchain_core.messages import BaseMessage
+from langchain_core.messages import HumanMessage
+from langchain_core.messages import SystemMessage
+
+from agent.common import load_prompt
+from agent.common import render_prompt_template
+from agent.common.prompt_caching import cached_system_message
+from agent.common.prompt_store import ResolvedPrompt
+from agent.common.prompt_store import git_blob_version
+from agent.common.prompt_store import prompt_store
+from agent.common.question_language import answer_language_line
+from agent.common.question_language import question_language
+from agent.common.question_language import trace_metadata as question_language_metadata
+from agent.core.context_layout import split_project_context
+from agent.core.deep.context import ChatTurnContext
+from agent.core.deep.memory import head_messages
 from agent.core.deep.stack import BuildContext
+from agent.core.prompt import AGENT_DIR
+from agent.core.prompt import PROMPTS_DIR
+from agent.core.prompt import answer_excerpt_block
+from agent.core.prompt import focus_file_path
+from agent.core.prompt import focus_region_block
+from agent.core.prompt import record_static_prompt_metadata
+from agent.core.prompt import shelf_label
+from agent.core.prompt import trigger_block
+from agent.knowledge.inventory_notes import in_flight_paragraph
+from agent.observability.langfuse_trace_attributes import record_prompt_link
+from agent.observability.langfuse_trace_attributes import record_trace_metadata
+
+STATIC_PROMPT_FILE = "chat_static_deep.md"
+STATIC_PROMPT_NAME = "chat-system-static-deep"
+SENTINEL = "<static-prompt-slot/>"
+NOTE_OPEN = "<turn_context>"
+NOTE_CLOSE = "</turn_context>"
+STATIC_KEY = "static_prompt"
+TURN_NOTE_TAG = "turn_note"
+
+NOTE_VALUES = frozenset(
+    {
+        "current_datetime",
+        "user_info",
+        "focus_file_name",
+        "focus_shelf_label",
+        "focus_file_path",
+        "focus_region_block",
+        "trigger_block",
+        "answer_excerpt_block",
+        "workspace_block",
+        "in_flight_documents",
+        "project_memory",
+    }
+)
+
+
+def sentinel_system_message() -> SystemMessage:
+    return SystemMessage(content=[{"type": "text", "text": SENTINEL}])
+
+
+@functools.cache
+def bundled_static_block() -> ResolvedPrompt:
+    path = PROMPTS_DIR / STATIC_PROMPT_FILE
+    return ResolvedPrompt(
+        text=load_prompt(PROMPTS_DIR, STATIC_PROMPT_FILE),
+        name=f"git:{path.relative_to(AGENT_DIR)}",
+        version=git_blob_version(path),
+        is_fallback=True,
+    )
+
+
+@functools.lru_cache(maxsize=4)
+def render_static_block(static_text: str) -> str:
+    from agent.cards.catalog import render_card_index
+
+    return render_prompt_template(static_text, card_index=render_card_index(), document_inventory="").rstrip("\n")
+
+
+def resolve_static_block() -> ResolvedPrompt:
+    resolved = prompt_store().get(STATIC_PROMPT_NAME, fallback=bundled_static_block())
+    if not resolved.is_fallback:
+        try:
+            render_static_block(resolved.text)
+        except Exception:
+            resolved = bundled_static_block()
+    record_prompt_link(name=resolved.name, version=resolved.version, is_fallback=resolved.is_fallback)
+    return resolved
+
+
+async def stamp_static_prompt_for_turn(messages: Sequence[BaseMessage] = ()) -> str:
+    static_text = await asyncio.to_thread(lambda: render_static_block(resolve_static_block().text))
+    record_static_prompt_metadata()
+    record_trace_metadata(**question_language_metadata(question_language(messages)))
+    return static_text
+
+
+def _blocks(message: SystemMessage | None) -> list[Any]:
+    if message is None:
+        return []
+    if isinstance(message.content, str):
+        return [{"type": "text", "text": message.content}] if message.content else []
+    return list(message.content)
+
+
+def with_static_block(message: SystemMessage | None, static_text: str) -> SystemMessage:
+    static_block = cached_system_message(static_text).content[0]
+    blocks = _blocks(message)
+    sentinel = next(
+        (i for i, b in enumerate(blocks) if isinstance(b, dict) and b.get("text", "").strip() == SENTINEL), None
+    )
+    if sentinel is None:
+        return SystemMessage(content=[static_block, *blocks])
+    rest = blocks[sentinel + 1 :]
+    return SystemMessage(content=[*blocks[:sentinel], static_block, *rest])
+
+
+def turn_context(request: ModelRequest[Any]) -> ChatTurnContext | None:
+    runtime = getattr(request, "runtime", None)
+    context = getattr(runtime, "context", None)
+    return context if isinstance(context, ChatTurnContext) else None
+
+
+class StaticPromptMiddleware(AgentMiddleware):
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        context = turn_context(request)
+        static = context.extras.get(STATIC_KEY) if context is not None else None
+        if static is None:
+            static = await asyncio.to_thread(lambda: render_static_block(resolve_static_block().text))
+        return await handler(request.override(system_message=with_static_block(request.system_message, static)))
+
+
+def _user_line(user: dict[str, Any] | None) -> str | None:
+    user = user if isinstance(user, dict) else {}
+    name, email = user.get("name"), user.get("email")
+    if not (name or email):
+        return None
+    line = f"User: {name or email}" + (f" ({email})" if name and email else "")
+    return line + (f"\nOffice: {user['office']}" if user.get("office") else "")
+
+
+def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
+    if not turn.focus_file_name:
+        return None
+    label = shelf_label(turn.focus_shelf)
+    path = focus_file_path(turn, tool_names)
+    head = (
+        f"## Open file: **{turn.focus_file_name}**" + (f" ({label})" if label else "") + (f", `{path}`" if path else "")
+    )
+    return f"{head}\nA bare reference in the message („dieses Dokument“, „das PDF“, „it“) means this file."
+
+
+_MEMORY_DOCTRINE = (
+    (
+        "PROJECT_MEMORY v1",
+        "`PROJECT_MEMORY v1` is what you concluded earlier, ranked for this question: no law and "
+        "no confirmed fact; the conversation outranks it, and a correction is recorded with `remember`.",
+    ),
+    (
+        "PROPOSAL_DECISIONS v1",
+        "`PROPOSAL_DECISIONS v1`: `accepted` is settled, `declined` is raised again only with new evidence.",
+    ),
+    (
+        "REVIEW_DECISIONS v1",
+        "`REVIEW_DECISIONS v1`: revise the filed draft to what the person wrote and file it again.",
+    ),
+    (
+        "documents_missing:",
+        "`documents_missing:` means no file is assigned to the role, not that none exists: look "
+        "with `glob` before calling it missing.",
+    ),
+)
+
+
+def _project_memory(turn: Any) -> str | None:
+    _, memory = split_project_context(turn.project_context)
+    if not memory:
+        return None
+    doctrine = [line for header, line in _MEMORY_DOCTRINE if header in memory]
+    return "\n".join(["## Project memory", f"<project_memory>\n{memory}\n</project_memory>", *doctrine])
+
+
+def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str:
+    turn = context.turn
+    workspace = (
+        f"## Workspace\n<workspace_state>\n{turn.workspace_block}\n</workspace_state>" if turn.workspace_block else None
+    )
+    head = "\n".join(
+        part for part in (f"Date: {datetime.now().strftime('%Y-%m-%d')}", _user_line(turn.user_info)) if part
+    )
+    sections = (
+        head,
+        _focus(turn, tool_names),
+        focus_region_block(turn, tool_names),
+        trigger_block(turn, tool_names),
+        answer_excerpt_block(turn),
+        in_flight_paragraph(turn.in_flight_documents),
+        workspace,
+        _project_memory(turn),
+    )
+    body = "\n\n".join(section for section in sections if section)
+    return f"{NOTE_OPEN}\n{body}\n{NOTE_CLOSE}"
+
+
+def with_answer_language(note: str, question: BaseMessage) -> str:
+    line = answer_language_line(question_language([question]))
+    return note if line is None else f"{note.rstrip()}\n\n{line}"
+
+
+def turn_messages(
+    context: ChatTurnContext,
+    stored: Sequence[BaseMessage],
+    question: HumanMessage,
+    tool_names: Sequence[str] = (),
+) -> list[BaseMessage]:
+    note = HumanMessage(
+        content=with_answer_language(render_turn_note(context, tool_names), question),
+        additional_kwargs={TURN_NOTE_TAG: True},
+    )
+    return [*head_messages(context, stored), note, question]
+
+
+async def prepare_turn(
+    context: ChatTurnContext,
+    stored: Sequence[BaseMessage],
+    question: HumanMessage,
+    tool_names: Sequence[str] = (),
+) -> list[BaseMessage]:
+    context.extras[STATIC_KEY] = await stamp_static_prompt_for_turn([question])
+    return turn_messages(context, stored, question, tool_names)
 
 
 def middleware(build: BuildContext) -> list[Any]:
-    return []
+    return [StaticPromptMiddleware()]
