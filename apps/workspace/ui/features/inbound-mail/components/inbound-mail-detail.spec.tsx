@@ -1164,3 +1164,27 @@ describe('the mail’s text and its follow', () => {
     await waitFor(() => expect(control).not.toBeChecked())
   })
 })
+
+describe('the text of a mail someone else handled meanwhile', () => {
+  it('reloads the mail instead of offering a retry the server will refuse again', async () => {
+    const fixture = DETAIL_VARIANTS['member-verified']
+    const client = fixtureClient({ detail: fixture })
+    vi.spyOn(client, 'text').mockRejectedValue(new Error('gone'))
+    vi.spyOn(client, 'get').mockResolvedValue({ ...fixture.view, status: 'handled' })
+    render(
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+    )
+    await waitFor(() => expect(client.get).toHaveBeenCalled())
+    expect(screen.queryByText('The text could not be loaded.')).not.toBeInTheDocument()
+  })
+
+  it('still offers the retry while the mail is waiting, where a second try can succeed', async () => {
+    const fixture = DETAIL_VARIANTS['member-verified']
+    const client = fixtureClient({ detail: fixture })
+    vi.spyOn(client, 'text').mockRejectedValue(new Error('network'))
+    render(
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+    )
+    expect(await screen.findByText('The text could not be loaded.')).toBeInTheDocument()
+  })
+})

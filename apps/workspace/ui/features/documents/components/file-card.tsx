@@ -230,6 +230,7 @@ export const FileCard = memo(function FileCard({
         lit && HIGHLIGHT_OUTLINE
       )}
       {...(draggable && !selection ? documentDragProps(file.id, file.folderId ?? null) : {})}
+      data-file-id={file.id}
     >
       {selection && <SelectionMark checked={selection.checked} />}
       {/* What is open on the pages, on the sheet beside what is in progress, as the list puts both after the name:

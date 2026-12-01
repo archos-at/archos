@@ -142,9 +142,10 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
               event.preventDefault()
               if (saving || checking || saved) return
               if (isReview) {
-                if (findings && findings.length > 0) return
+                if ((findings && findings.length > 0) || controller.reviewSettling()) return
                 void handleSave()
               } else {
+                controller.markAdvance()
                 handleNext()
               }
             }}

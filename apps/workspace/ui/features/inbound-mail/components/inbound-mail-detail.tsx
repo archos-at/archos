@@ -150,9 +150,10 @@ export function InboundMailDetail({
       const next = await client.text(projectId, mailId)
       if (alive.current) setText({ kind: 'ready', text: next })
     } catch {
-      if (alive.current) setText({ kind: 'error' })
+      const fresh = await load()
+      if (alive.current && (!fresh || fresh.status === 'waiting')) setText({ kind: 'error' })
     }
-  }, [client, projectId, mailId])
+  }, [client, projectId, mailId, load])
 
   useEffect(() => {
     setDecidedByOther(decidedByOtherInitially)
