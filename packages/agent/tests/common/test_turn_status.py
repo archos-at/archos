@@ -520,7 +520,7 @@ class TestChannels:
         assert [payload.kind for payload in payloads] == ["status", "retrieval", "status", "status"]
         for payload in payloads:
             assert getattr(payload, "channel", "live") == turn_status.CHANNEL_LIVE
-            assert payload.key in status_keys.ALL_STATUS_KEYS
+            assert payload.key in status_keys.all_status_keys()
 
 
 _ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[._,][A-Za-z0-9]+)*$")
@@ -573,42 +573,10 @@ def _every_live_payload(steps) -> list:
         [{"name": "read_passage", "args": {"document": "Brandschutzkonzept.pdf", "page": 12}}],
         round_index=5,
     )
-    retrieval_status.emit_retrieval([{"name": "remember", "args": {"text": "x"}}], round_index=2)
     retrieval_status.emit_retrieval([{"name": "emit_card", "args": {"kind": "x"}}], round_index=3)
-    retrieval_status.emit_retrieval([{"name": "ls", "args": {"path": "/drafts/"}}], round_index=4)
-    retrieval_status.emit_retrieval([{"name": "read_file", "args": {"file_path": "/drafts/a.md"}}], round_index=5)
-    retrieval_status.emit_retrieval([{"name": "write_file", "args": {"file_path": "/drafts/a.md"}}], round_index=6)
-    retrieval_status.emit_retrieval([{"name": "edit_file", "args": {"file_path": "/drafts/a.md"}}], round_index=7)
-    retrieval_status.emit_retrieval(
-        [{"name": "propose_file_change", "args": {"operation": "move", "document": "plan.pdf"}}],
-        round_index=8,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "file_draft", "args": {"path": "/drafts/a.md"}}],
-        round_index=9,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "file_draft", "args": {"path": "/drafts/a.md", "submit": True}}],
-        round_index=10,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "present_draft", "args": {"path": "/drafts/a.md"}}],
-        round_index=10,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "execute", "args": {"code": "export default () => 1"}}],
-        round_index=99,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "create_task", "args": {"title": "Fluchtwege prüfen"}}],
-        round_index=11,
-    )
+    _every_declared_action(start=4)
     _every_file_run()
-    canvas = (("marks", {}), ("mark", {}), ("mark", {"open": True}), ("update", {}), ("delete", {}), ("reply", {}))
-    for index, (tool, args) in enumerate(canvas):
-        retrieval_status.emit_retrieval([{"name": f"canvas__{tool}", "args": args}], round_index=12 + index)
-    retrieval_status.emit_retrieval([{"name": "workspace__call", "args": {"name": "tasks-list"}}], round_index=18)
-    retrieval_status.emit_retrieval([{"name": "look", "args": {"page": 1}}], round_index=19)
+    retrieval_status.emit_retrieval([{"name": "canvas__mark", "args": {"open": True}}], round_index=12)
     deep = {"brief": "OIB 2 in Wien", "plan": ["Wiener Abweichungen"]}
     retrieval_status.emit_retrieval([{"name": "deep_research", "args": deep}], round_index=20)
     offloaded = {"file_path": "/large_tool_results/call_1", "offset": 0}
@@ -621,6 +589,20 @@ def _every_live_payload(steps) -> list:
     retrieval_status.emit_escalation("Shallow agent emitted insufficiency marker")
     retrieval_status.emit_synthesis()
     return [*setup, *_live(steps)]
+
+
+def _every_declared_action(*, start: int) -> None:
+    from agent.common.tool_declaration import declared_tools
+
+    in_the_drafts = {"path": "/drafts/a.md", "file_path": "/drafts/a.md"}
+    calls = [
+        f"{declaration.name}__{member.name}" if member is not declaration else declaration.name
+        for declaration in declared_tools()
+        for member in (declaration.members or (declaration,))
+        if member.status is not None
+    ]
+    for index, name in enumerate(calls):
+        retrieval_status.emit_retrieval([{"name": name, "args": in_the_drafts}], round_index=start + index)
 
 
 def _every_file_run() -> None:
@@ -664,11 +646,11 @@ class TestNothingEmittedIsLanguageSpecific:
 
     def test_every_key_emitted_is_one_the_frontend_declares(self, steps) -> None:
         emitted = {payload.key for payload in _every_live_payload(steps)}
-        assert emitted <= set(status_keys.ALL_STATUS_KEYS)
-        assert set(status_keys.ALL_STATUS_KEYS) == emitted
+        assert emitted <= set(status_keys.all_status_keys())
+        assert set(status_keys.all_status_keys()) == emitted
 
     def test_the_two_registries_do_not_overlap(self) -> None:
-        assert not set(status_keys.ALL_STATUS_KEYS) & set(ALL_SKILL_KEYS)
+        assert not set(status_keys.all_status_keys()) & set(ALL_SKILL_KEYS)
 
 
 class TestTheRepairRecordCarriesItsCounts:

@@ -14,6 +14,12 @@ from langgraph.prebuilt.tool_node import ToolRuntime
 from langgraph.types import interrupt
 
 from agent.auth.request_identity import headless_turn_requested
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.resume import NOT_ANSWERED as CLOSED_UNANSWERED
 
@@ -204,6 +210,22 @@ async def _deep_ask_user(question: str, options: list[str] | str, runtime: ToolR
     reply = interrupt(AskRequest(kind=ASK_USER, question=str(question).strip(), options=labels))
     return _answered(reply, len(labels))
 
+
+declare(
+    ToolDeclaration(
+        name=ASK_USER,
+        nat_type=None,
+        chat=True,
+        evidence=NotASource("asks the reader a question"),
+        corpus=None,
+        status=None,
+        step=None,
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.NOT_CALLABLE,
+        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "asks the reader; reads nothing"),
+    )
+)
 
 deep_ask_user_tool = StructuredTool.from_function(
     coroutine=_deep_ask_user, name=ASK_USER, description=_TOOL_DESCRIPTION

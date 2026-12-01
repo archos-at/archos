@@ -7,6 +7,12 @@ from pydantic import ValidationError
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.knowledge.ifc_spatial_client import call_spatial_tool
 from agent.knowledge.ifc_spatial_client import open_model
 from agent.knowledge.ifc_spatial_client import resolve_model_source
@@ -404,6 +410,23 @@ async def _measure(
     evidence = _measurement_sources(name, payload, source=source, detail=detail)
     handed = await keep_measure_result(name, detail, source, payload, evidence)
     return f"{reply}\n{handed}" if handed else reply
+
+
+declare(
+    ToolDeclaration(
+        name="ifc_measure",
+        nat_type="ifc_measure",
+        chat=True,
+        evidence=NotASource("measures in the building model; its numbers arrive through cards"),
+        corpus="ifc",
+        status=None,
+        step="measure",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "same model data as ifc_query"),
+    )
+)
 
 
 class IfcMeasureConfig(FunctionBaseConfig, name="ifc_measure"):

@@ -6,9 +6,12 @@ import json
 import logging
 import os
 from dataclasses import dataclass
+from functools import cache
 from typing import Any
 from typing import Literal
 
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import declared_tools
 from agent.profile_names import normalize_profile_token
 
 PROJECT_CONTEXT_HEADER = "x-grid-project-context"
@@ -28,17 +31,27 @@ USER_ID_HEADER = "x-grid-user-id"
 REQUEST_CONTEXT_ENVELOPE_HEADER = "x-grid-request-context"
 REQUEST_CONTEXT_ENVELOPE_SIG_HEADER = "x-grid-request-context-sig"
 
-TOOL_CONTEXT_REQUIREMENTS: dict[str, tuple[str, ...]] = {
-    "project_memory_remember": (PROJECT_ID_HEADER, ORGANIZATION_ID_HEADER),
-    "propose_file_change": (PROJECT_ID_HEADER, REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
-    "file_draft": (PROJECT_ID_HEADER, REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
-    "create_task": (PROJECT_ID_HEADER, REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
-    "project_lookup": (REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
-    "document_canvas": (REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
-    "show_in_viewer": (REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
-    "workspace_tools": (REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
-    "project_intake_agent": (REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
+_HEADERS_BY_NEED: dict[Needs, tuple[str, ...]] = {
+    Needs.PROJECT: (PROJECT_ID_HEADER,),
+    Needs.ORGANIZATION: (ORGANIZATION_ID_HEADER,),
+    Needs.PERSON: (REQUEST_CONTEXT_ENVELOPE_HEADER, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER),
 }
+
+
+def _headers(needs: frozenset[Needs]) -> tuple[str, ...]:
+    return tuple(header for need in Needs if need in needs for header in _HEADERS_BY_NEED[need])
+
+
+@cache
+def tool_context_requirements() -> dict[str, tuple[str, ...]]:
+    return {
+        **{
+            declaration.nat_type: _headers(declaration.needs)
+            for declaration in declared_tools()
+            if declaration.nat_type is not None and declaration.needs
+        },
+        "project_intake_agent": _headers(frozenset({Needs.PERSON})),
+    }
 
 
 MODEL_OVERRIDES_HEADER = "x-grid-model-overrides"

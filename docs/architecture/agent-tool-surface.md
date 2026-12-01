@@ -90,6 +90,30 @@ Document][glean-read]) and Claude Code ([tools reference][cc-tools]) all
 converge on. Writes are proposals a person accepts, as the MCP filesystem
 server's `dryRun` is ([servers][mcp-fs]).
 
+### How to add a tool
+
+What the registries know about a tool is declared once, beside its code
+([ADR-0205](../adr/0205-a-tool-declares-what-the-registries-know-about-it-beside-its-code.md)):
+
+1. Write the tool and its `FunctionBaseConfig` in its module, and above the config call
+   `declare(ToolDeclaration(...))` (`packages/agent/src/agent/common/tool_declaration.py`): its name
+   and NAT type, whether the chat binds it, its evidence (`Source`, `NotASource` with the reason,
+   `ThroughMounts`), the status it is phrased with (a `corpus` or a `status.action.*` key), its UI
+   step kind, whether it writes project state, what turn context it needs, whether a script may call
+   it, and how it keeps a restricted folder unread (`restricted`, with the test that proves it). A
+   missing field fails when the module is imported.
+2. Give it its function entry in `configs/config_oib_openrouter.yml`: `<name>: {_type: <name>}`.
+   Nothing else in the config: the chat binds every chat declaration, a script inside `execute` may
+   call every bound tool its declaration does not refuse, and a source tool joins its data source
+   from its declaration.
+3. Write its status line and step name in `apps/workspace/i18n/dictionaries/{de,en}/chat.ts`
+   (`thinking.turnStatus.status.action.<key>`, `thinking.stepName.<step>`).
+4. Run `task generate`: it rewrites the declaration index, the UI's `agent-tools.generated.ts`
+   and the model-facing text fixture.
+
+A tool in a new module also needs that module's `nat.plugins` entry point in its package's
+`pyproject.toml`; NAT finds plugins only there.
+
 ## 3. Decisions and why
 
 **Merged in this change set.**

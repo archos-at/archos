@@ -231,10 +231,13 @@ async def test_a_call_the_turn_stated_no_pdf_for_is_refused_and_reads_nothing(st
     assert store.reads == 0 and store.looked_up == []  # type: ignore[attr-defined]
 
 
-def test_the_tool_is_listed_for_the_chat_agent_alone() -> None:
+def test_the_tool_is_bound_by_the_chat_agent_alone() -> None:
     from pathlib import Path
 
     import yaml
+
+    from agent.common.tool_declaration import Scripts
+    from agent.common.tool_declaration import declared
 
     config = yaml.safe_load((Path(__file__).parents[5] / "configs" / "config_oib_openrouter.yml").read_text())
     holders = [
@@ -242,8 +245,10 @@ def test_the_tool_is_listed_for_the_chat_agent_alone() -> None:
         for name, block in config["functions"].items()
         if isinstance(block, dict) and "drawing_measure" in (block.get("tools") or [])
     ]
+    declaration = declared("drawing_measure")
 
-    assert holders == ["shallow_research_agent"]
+    assert holders == []
+    assert declaration is not None and declaration.chat and declaration.scripts is Scripts.IN_THE_RUN
 
 
 async def test_a_region_name_from_the_file_cannot_break_out_of_its_sentence(store: _Store) -> None:

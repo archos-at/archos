@@ -10,7 +10,7 @@ Tools that act on the user's workspace: drafts, files, the canvas, the MCP door,
 - The `workspace__*` tools read the envelope inside each call and keep no connection; keep the runtime's `mcp_client` out (`test_workspace_client.py`).
 - A tool that reads another project admits only what the BFF recorded (`note_cross_project_hand_out`).
 - A canvas write everyone sees calls `policy.shared_write_refusal()` first (`test_targets_and_policy.py`).
-- A new working-directory verb gets an action key in `common/status_keys.py` and its mapping in `common/tool_calls.py`.
+- A tool declares its status key, step kind, evidence and writes on its `ToolDeclaration` beside its code; the registries read nothing else ([how to add a tool](../../../../../docs/architecture/agent-tool-surface.md#how-to-add-a-tool), ADR-0205).
 - In drafts, NFC-normalise model text against stored text (`draft_store.normalize_draft_text`), and re-stamp any key of yours in `DraftBackend._record`.
 - Every BIM number keeps its provenance (`declared`, `computed` with tolerance, `inferred`); `decidable: false` is an answer, never an error.
 - A changed BIM operation or enum value updates the `ifc-spatial-reasoning` skill (`test_ifc_spatial_skill.py`); a reworded description regenerates `backend-tools.schema.json` (`test_backend_tools_schema.py`, `english-only.spec.ts`).

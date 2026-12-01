@@ -14,6 +14,13 @@ from agent import project_context
 from agent.cards.models import answer_card_adapter
 from agent.cards.registry import get_card_registry
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.knowledge import personal_memory as personal_client
 from agent.knowledge import project_memory as memory_client
 from agent.knowledge import scoping
@@ -431,6 +438,26 @@ _SUPERSEDES_DESCRIPTION = (
     "surrounding quotes: a PROJECT_MEMORY entry for scope 'project' or 'organization', a "
     "PERSONAL_MEMORY entry for scope 'personal'. Empty when the finding adds something new. With "
     "scope 'personal' and an empty 'content', the entry is removed and nothing is recorded."
+)
+
+
+declare(
+    ToolDeclaration(
+        name="remember",
+        nat_type="project_memory_remember",
+        chat=True,
+        evidence=NotASource("writes project memory; its confirmation is not evidence"),
+        corpus=None,
+        status="status.action.remember",
+        step="note",
+        writes_project_state=False,
+        needs=frozenset({Needs.PROJECT, Needs.ORGANIZATION}),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "writes a note; restricted memory is served into a prompt only after the BFF admits its folders",
+        ),
+    )
 )
 
 

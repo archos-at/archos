@@ -5,6 +5,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from functools import cache
 from typing import Any
 from typing import Literal
 from typing import Protocol
@@ -16,22 +17,21 @@ from pydantic import ConfigDict
 
 from agent.common.message_utils import STEER_KEY
 from agent.common.tool_calls import tool_basename
+from agent.common.tool_declaration import declared_tools
 from agent.common.wire_v2 import FocusRegion
 
 MAX_STEERS_PER_TURN = 5
 
-WRITE_TOOL_BASENAMES: frozenset[str] = frozenset(
-    {
-        "mark",
-        "reply",
-        "highlight",
-        "point",
-        "update",
-        "delete",
-        "file_draft",
-        "propose_file_change",
-    }
-)
+
+@cache
+def write_tool_basenames() -> frozenset[str]:
+    return frozenset(
+        tool.name
+        for declaration in declared_tools()
+        for tool in (declaration.members or (declaration,))
+        if tool.writes_project_state
+    )
+
 
 HELD_FOR_STEER = (
     "Not executed: The person has added something since you chose this call. "
@@ -41,7 +41,7 @@ HELD_FOR_STEER = (
 
 def is_write_call(call: Any) -> bool:
     name = call.get("name") if isinstance(call, dict) else getattr(call, "name", None)
-    return bool(name) and tool_basename(str(name)) in WRITE_TOOL_BASENAMES
+    return bool(name) and tool_basename(str(name)) in write_tool_basenames()
 
 
 @dataclass(frozen=True)

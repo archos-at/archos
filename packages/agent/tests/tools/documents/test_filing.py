@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 
 from agent.common import bff_http
 from agent.common import retrieval_status
-from agent.common import status_keys
 from agent.tools.documents import filing
 from agent.tools.documents import register as filing_tools
 from agent.tools.documents.draft_store import FILED_AT_DRAFT_VERSION_KEY
@@ -373,5 +372,5 @@ class TestTheLiveLine:
         def key(args: dict) -> str | None:
             return retrieval_status._describe_calls([{"name": "file_draft", "args": args}])["key"]
 
-        assert key({"path": DRAFT}) == status_keys.KEY_ACTION_DRAFT_FILED
-        assert key({"path": DRAFT, "submit": True}) == status_keys.KEY_ACTION_DRAFT_FILED
+        assert key({"path": DRAFT}) == "status.action.draftFiled"
+        assert key({"path": DRAFT, "submit": True}) == "status.action.draftFiled"

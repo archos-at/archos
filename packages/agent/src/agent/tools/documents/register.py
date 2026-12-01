@@ -12,6 +12,13 @@ from typing import Literal
 
 from agent import project_context
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.observability.langfuse_scores import emit_scores
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -318,6 +325,25 @@ _FILE_DRAFT_DESCRIPTION = (
 )
 
 
+declare(
+    ToolDeclaration(
+        name="file_draft",
+        nat_type="file_draft",
+        chat=True,
+        evidence=NotASource("files a draft from the working directory"),
+        corpus=None,
+        status="status.action.draftFiled",
+        step="filing",
+        writes_project_state=True,
+        needs=frozenset({Needs.PROJECT, Needs.PERSON}),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT, "files the conversation's own draft; returns the filing outcome"
+        ),
+    )
+)
+
+
 class FileDraftConfig(FunctionBaseConfig, name="file_draft"): ...
 
 
@@ -431,6 +457,26 @@ _PRESENT_DRAFT_DESCRIPTION = (
 
 _PRESENT_NO_CONVERSATION = (
     "Error: This run belongs to no conversation, so there is no working directory. Nothing was shown. Do not retry."
+)
+
+
+declare(
+    ToolDeclaration(
+        name="present_draft",
+        nat_type="present_draft",
+        chat=True,
+        evidence=NotASource("shows a draft from the working directory as a card"),
+        corpus=None,
+        status="status.action.draftPresented",
+        step="draft",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.AFTER_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "shows the conversation's own draft as a card; reads no collection",
+        ),
+    )
 )
 
 

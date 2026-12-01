@@ -8,6 +8,12 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.knowledge.bim_query import run_bim_query
 from agent.project_context import get_organization_id_from_context
 from agent.project_context import get_project_id_from_context
@@ -255,6 +261,27 @@ async def _query(arguments: IfcQueryInput, default_limit: int, outcome: ActionOu
     outcome.hits = _listed(result) if not outcome.failed else None
     rendered = _render(result, project_id, arguments.building_class, arguments.main_use.strip().lower())
     return await with_query_data(result, rendered)
+
+
+declare(
+    ToolDeclaration(
+        name="ifc_query",
+        nat_type="ifc_query",
+        chat=True,
+        evidence=NotASource("answers from the building model through cards, not passages"),
+        corpus="ifc",
+        status=None,
+        step="model",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "BIM data is keyed by project, and IFC models are refused in "
+            "restricted folders (lib/projects/ifc-folder-guard.ts, ADR-0087)",
+        ),
+    )
+)
 
 
 class IfcQueryConfig(FunctionBaseConfig, name="ifc_query"):
