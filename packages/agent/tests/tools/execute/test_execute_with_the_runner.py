@@ -243,6 +243,32 @@ def _bff(posted: list[tuple[dict[str, Any], dict[str, str]]]) -> Any:
     return post_json
 
 
+def _presenting(script: Path) -> str:
+    code = script.read_text(encoding="utf-8").replace("export default async function ()", "async function make()", 1)
+    return (
+        'import tools from "agent-tools";\n'
+        f"{code}\n"
+        "export default async function () {\n"
+        "  const made = await make();\n"
+        "  await tools.present_draft({ path: made.file });\n"
+        "  return made;\n"
+        "}\n"
+    )
+
+
+def _present_tool() -> dict[str, Any]:
+    from langchain_core.tools import StructuredTool
+
+    tool = StructuredTool.from_function(
+        coroutine=filing_tools.run_present_draft, name="present_draft", description="present_draft"
+    )
+    return {"present_draft": tool}
+
+
+def _draft_cards(registry: CardRegistry) -> list[dict[str, Any]]:
+    return [card for card in registry.snapshot() if card["type"] == "document_draft"]
+
+
 async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_the_project(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -250,11 +276,12 @@ async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_
     reports: dict[str, str] = {}
     for name, script in (("memo", MEMO), ("area schedule", AREA_SCHEDULE), ("chart", CHART)):
         started = time.monotonic()
-        reports[name] = await execute(runner_url, script.read_text(encoding="utf-8"))
+        reports[name] = await execute(runner_url, _presenting(script), tools=_present_tool())
         timings[name] = time.monotonic() - started
 
     for name, report in reports.items():
         assert report.startswith("status: ok"), f"{name}: {report}"
+        assert "present_draft: Shown to the person" in report, f"{name}: {report}"
     assert DOCX in reports["memo"]
     assert '"total": 58.45' in reports["memo"]
     assert XLSX in reports["area schedule"]
@@ -284,8 +311,7 @@ async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_
     assert chart["content"].lstrip().startswith("<svg")
     assert "Kostenberechnung" in chart["content"]
 
-    cards = [card for card in conversation.snapshot() if card["type"] == "document_draft"]
-    assert {card["path"] for card in cards} == {DOCX, XLSX, SVG}
+    assert {card["path"] for card in _draft_cards(conversation)} == {DOCX, XLSX, SVG}
 
     started = time.monotonic()
     rewrite = await execute(runner_url, RENAME_A_ROOM)
@@ -298,6 +324,7 @@ async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_
     assert rewritten["created_at"] == schedule["created_at"]
     assert _sheet(_bytes(rewritten))[3] == ("OG", "Zimmer 2", 14.85)
     assert (await _stored(DOCX))[draft_store.VERSION_KEY] == 1
+    assert {card["path"]: card["version"] for card in _draft_cards(conversation)} == {DOCX: 1, XLSX: 2, SVG: 1}
 
     posted: list[tuple[dict[str, Any], dict[str, str]]] = []
     monkeypatch.setattr(bff_http, "post_json", _bff(posted))
@@ -403,6 +430,7 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     ]
     assert sheet[301][1:] == ("Summe", "", "=SUM(D2:D301)")
     assert sum(Decimal(str(row[3])) for row in sheet[1:301]) == total
+    assert _draft_cards(conversation) == [], "a file the run kept but never presented showed a card"
 
 
 PER_STOREY = """
