@@ -342,6 +342,36 @@ the final replies to nine scenarios built from the failures; a grader scored the
 | A threshold the person sets in the question needs no source | The weaker model added "no legal basis for 0,90 m" to a model question |
 | Cite the binding act only if one lookup returns it | C's 2-3x rounds on binding-edition cases |
 
+### D on dev
+
+| Variant | Run | Pass | Median s | Set cost | Rounds |
+|---|---|---:|---:|---:|---:|
+| D | `f2175eb6` | 23/28 | 15.3 | $0.80 | 140 |
+| D | `5cd76387` | 23/28 | 14.4 | $0.67 | 132 |
+
+The trace's `prompt_version` is `0511bce`, D's file. Blind reading of one run per
+variant, D against OLD and C under shuffled labels (`b20` was the platform's error
+text and `b12` has no trace, both counted against D):
+
+| Variant | Law: best / worst / mean | Project work: best / worst / mean |
+|---|---|---|
+| D | 16.5 / 7 / 21.2 | 12.5 / 3 / 22.3 |
+| OLD | 5 / 9 / 21.0 | 4.5 / 15 / 21.0 |
+| C | 6.5 / 12 / 20.8 | 9 / 8 / 21.2 |
+
+Law answers that talk about the platform's records ("Plattform", "Datensatz",
+"Rechtsstand im ...") fell from 12 to 14 of 28 under OLD, NEW and C to 2 under D,
+and D's answers are the shortest (median 662 characters). D's failed checks are
+`a3` and the citation of the Land ordinance that makes an edition binding (`b02`,
+`b08`, `b13`, `b14`, `b20`): it rests on the legal basis instead of looking the
+ordinance up, which is what kept it as fast as OLD. The route address of #2147
+gives that citation in one lookup. The chat model on dev used one rich block in
+54 answers, where the simulated replies of two other models used one in every
+scenario with that shape: the shape-to-block map moves some models and barely
+this one. In three project-work cases D gave the sum of the room values where the
+case expects the model's declared total, after "values within rounding are one
+figure"; the line should say which figure.
+
 Tried and dropped: a "what you work with" paragraph defining project facts, legal
 basis, draft, proposal, task, card and skill (v7). Both models repeated the
 definitions to the person ("Er wird erst ein Projektdokument, wenn Sie ihn
