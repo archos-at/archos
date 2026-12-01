@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from agent_testing.deep_turn import ScriptedModel
+from agent_testing.deep_turn import settle
+from langchain.agents import create_agent
+from langchain_core.messages import AIMessage
+from langchain_core.messages import HumanMessage
+from langgraph.checkpoint.memory import InMemorySaver
+
+from agent.cards.registry import CardRegistry
+from agent.cards.registry import reset_card_registry
+from agent.cards.registry import set_card_registry
+from agent.citations.entries import DROPPED_CITATION_MARKER
+from agent.citations.entries import SourceEntry
+from agent.citations.registry import SourceRegistry
+from agent.core.deep.middleware.settle import AnswerSettleMiddleware
+from agent.core.ledger import answer_fields
+from agent.core.models import ConversationState
+from agent.turn.response import build_result
+
+PASSAGE_A = "Brandabschnitte dürfen eine Nettogrundfläche von höchstens 1.200 m² aufweisen."
+PASSAGE_B = "Die Luftschalldämmung zwischen Wohnungen muss mindestens 55 dB betragen."
+SOURCES = "**Quellen:**\n- [1] rl2.pdf, p.3\n- [2] rl5.pdf, p.7"
+CHECK = (
+    ":::check\n"
+    "| Anforderung | Nachweis | Status | Fundstelle |\n"
+    "|---|---|---|---|\n"
+    "| Luftschalldämmung ≥ 55 dB | 57 dB | erfüllt | [{b}] |\n"
+    "| Brandabschnitt ≤ 1.200 m² | 1.150 m² | erfüllt | [{a}] |\n"
+    ":::"
+)
+PROCEDURE = (
+    ":::procedure\n"
+    "1. Einreichung beim Magistrat [{a}] :current\n"
+    "   :::details[Unterlagen]\n"
+    "   - Einreichplan\n"
+    "   :::\n"
+    "2. Bauverhandlung **binnen sechs Wochen** [{b}]\n"
+    ":::"
+)
+QUOTE = f"> „{PASSAGE_A}“ [{{a}}]"
+TOPIC = "topic: Brandschutz und Schall\n\n"
+RULING = "verdict: 1.200 m² | Größter Brandabschnitt | OIB-Richtlinie 2, Punkt 3.1\n\n"
+DRAWING = '```mermaid\nflowchart TD\n  E["Einreichung"] --> V{"Vollständig?"}\n```'
+TABLE = "| Kriterium | Status | Fundstelle |\n|---|---|---|\n| Stützen | erfüllt | [1] |"
+TASKS = "- [x] Einreichplan\n- [ ] Brandschutzkonzept nachreichen"
+
+
+@pytest.fixture(autouse=True)
+def card_registry():
+    registry = CardRegistry()
+    token = set_card_registry(registry)
+    yield registry
+    reset_card_registry(token)
+
+
+def _sources() -> SourceRegistry:
+    registry = SourceRegistry()
+    entry = SourceEntry(citation_key="rl2.pdf, p.3", title="OIB-RL 2", chunk_text=PASSAGE_A, clause="3.1")
+    registry.add(entry)
+    registry.add(SourceEntry(citation_key="rl5.pdf, p.7", chunk_text=PASSAGE_B, source_type="knowledge_layer"))
+    return registry
+
+
+def _answer(a: str = "1", b: str = "2") -> str:
+    blocks = "\n\n".join(block.format(a=a, b=b) for block in (CHECK, PROCEDURE, QUOTE))
+    return (
+        f"Die Trennwand erfüllt die Anforderung [{b}]; der Abschnitt bleibt unter der Grenze [{a}].\n\n"
+        f"{blocks}\n\nEnergieklasse :energy-class[B].\n\n{SOURCES}"
+    )
+
+
+async def test_directive_blocks_and_their_citations_reach_the_reader_intact():
+    settled = await settle(TOPIC + _answer(), _sources())
+
+    for block in (CHECK, PROCEDURE, QUOTE):
+        assert block.format(a="1", b="2") in settled.content
+    assert ":energy-class[B]" in settled.content
+    assert settled.final.quotes_verified is True and settled.final.citation_grounded is True
+
+
+async def test_a_dropped_citation_leaves_the_blocks_as_written():
+    settled = await settle(TOPIC + _answer().replace("Anforderung [2];", "Anforderung [3];"), _sources())
+
+    assert "Anforderung;" in settled.content and DROPPED_CITATION_MARKER not in settled.content
+    for block in (CHECK, PROCEDURE, QUOTE):
+        assert block.format(a="1", b="2") in settled.content
+
+
+async def test_a_quote_inside_a_directive_is_verified_against_the_source():
+    invented = "Brandabschnitte dürfen eine Nettogrundfläche von höchstens 2.400 m² und zwei Geschoße umfassen."
+    settled = await settle(TOPIC + _answer().replace(PASSAGE_A, invented), _sources())
+
+    assert settled.final.quotes_verified is False and settled.final.unverified_quote_count == 1
+
+
+async def test_the_drawing_the_table_and_the_task_list_reach_the_reader_intact():
+    blocks = f"{DRAWING}\n\n{TABLE}\n\n{TASKS}"
+    answer = f"Tragende Bauteile brauchen **R 90** [1].\n\n{blocks}\n\n**Quellen:**\n- [1] rl2.pdf, p.3"
+    settled = await settle(TOPIC + answer, _sources())
+
+    for block in (DRAWING, TABLE, TASKS):
+        assert block in settled.content
+    assert "topic:" not in settled.content
+
+
+async def test_a_direct_answer_is_unwrapped_by_its_derived_kind_and_a_walkthrough_keeps_its_block():
+    check = CHECK.format(a="1", b="2")
+    answer = f"Der Abschnitt bleibt unter der Grenze [1][2].\n\n{check}\n\n{SOURCES}"
+
+    direct = await settle(answer, _sources())
+    walkthrough = await settle(TOPIC + answer, _sources())
+
+    assert direct.kind == "direct" and ":::check" not in direct.content
+    assert direct.final.dialect_repairs == ({"repair": "unwrap_over_budget", "name": "check"},)
+    assert walkthrough.kind == "walkthrough" and check in walkthrough.content
+
+
+async def test_each_quote_line_is_stamped_and_the_stamps_travel_to_the_turn_result():
+    invented = "Brandabschnitte dürfen höchstens zwei Geschoße und 2.400 m² umfassen, sagt die Richtlinie."
+    answer = f"Die Grenze ist **1.200 m²** [1].\n\n> „{PASSAGE_A}“ [1]\n\n> „{invented}“ [1]\n\n{SOURCES}"
+    settled = await settle(RULING + answer, _sources())
+
+    verbatim, not_found = settled.final.quote_stamps
+    assert verbatim["status"] == "verbatim" and verbatim["number"] == 1 and verbatim["clause"] == "3.1"
+    assert not_found == {"text": invented, "status": "not_found"}
+    fields = answer_fields(settled.final, turn_sources=[], turn_measurements=[], measurement_grounded=False)
+    result = build_result(ConversationState(messages=[], quote_stamps=fields["quote_stamps"]), [], "m1")
+    assert [stamp.status for stamp in result.quote_stamps] == ["verbatim", "not_found"]
+
+
+async def test_a_ruling_gets_its_verdict_in_the_masthead_and_the_kind_from_code():
+    settled = await settle(RULING + "Höchstens **1.200 m²** je Brandabschnitt [1].\n\n" + SOURCES, _sources())
+
+    meta = settled.final.answer_meta
+    assert meta["kind"] == "ruling" == settled.kind
+    assert meta["verdict"]["value"] == "1.200 m²"
+    assert meta["verdict"]["reference"] == {"document": "OIB-Richtlinie 2", "section": "Punkt 3.1"}
+
+
+async def test_a_landed_patch_still_reports_the_fake_citation_the_first_pass_removed():
+    passage = (
+        "Vorher steht ein Satz über Geländer. Die lichte Durchgangshöhe von Treppen muss mindestens 2,10 m "
+        "betragen. Danach ein Satz über Podeste."
+    )
+    registry = SourceRegistry()
+    registry.add(SourceEntry(citation_key="oib.pdf, p.3", chunk_text=passage, source_type="knowledge_layer"))
+    correct = "Die lichte Durchgangshöhe von Treppen muss mindestens 2,10 m betragen"
+    answer = (
+        "Es gilt: „Die lichte Durchgangshöhe bei Treppen muss wenigstens 2,10 m betragen“ [1]. "
+        "Außerdem gilt etwas Erfundenes [2].\n\n## Quellen\n- [1] oib.pdf, p.3\n- [2] erfunden.pdf, p.9\n"
+    )
+
+    async def patch(text: str, passage: str) -> str | None:
+        return correct
+
+    settled = await settle(answer, registry, patch=patch)
+
+    assert f"„{correct}“" in settled.content
+    assert 2 in [entry["number"] for entry in settled.final.removed_citations]
+
+
+async def test_history_keeps_the_models_form_with_the_corrected_citations(card_registry):
+    card = '```card\n{"type": "ifc_model_picker", "title": "Welches Modell möchten Sie öffnen?"}\n```'
+    written = TOPIC + f"Die Wand hält [2]; der Abschnitt [9] bleibt darunter [1].\n\n{card}\n\n{SOURCES}"
+    model = ScriptedModel(messages=iter([AIMessage(written)]))
+    graph = create_agent(model, tools=[], middleware=[AnswerSettleMiddleware()], checkpointer=InMemorySaver())
+    from agent.citations.session import reset_session_registry
+    from agent.citations.session import set_session_registry
+
+    token = set_session_registry(_sources())
+    try:
+        config = {"configurable": {"thread_id": "h"}}
+        await graph.ainvoke({"messages": [HumanMessage("?")]}, config=config)
+        values = (await graph.aget_state(config)).values
+    finally:
+        reset_session_registry(token)
+
+    kept = values["messages"][-1].content
+    shown = values["answer_result"]["content"]
+    assert kept.startswith(TOPIC) and card in kept, "the model reads its own form back"
+    assert "[9]" not in kept and "[9]" not in shown, "the citation correction is in both"
+    assert not shown.startswith("topic:") and "```card" not in shown
+    assert "[[card:1]]" in shown and [c["type"] for c in card_registry.snapshot()] == ["ifc_model_picker"]
+    json.dumps(values["answer_result"])
+
+
+async def test_the_judges_evidence_is_kept_for_the_stage_after_the_answer():
+    settled = await settle(RULING + f"Die Grenze [1].\n\n> „{PASSAGE_A}“ [1]\n\n{SOURCES}", _sources())
+
+    evidence = json.loads(json.dumps(settled.evidence))
+    assert evidence["question"] == "?"
+    assert PASSAGE_A in [passage["text"] for passage in evidence["passages"]]
+    assert PASSAGE_A in evidence["quotes_found"] and evidence["quotes_not_found"] == []
+    assert evidence["confidence_reason"] == ""
+
+
+async def test_nothing_is_settled_on_a_run_handoff():
+    middleware = AnswerSettleMiddleware()
+    state = {"messages": [HumanMessage("?"), AIMessage("Ich gebe das an die Recherche.")], "run_id": "r1"}
+
+    assert await middleware.aafter_agent(state, None) == {"answer_result": None}
