@@ -153,6 +153,7 @@ describe('scoring a project-work case', () => {
     const models = find('pw08-walls-without-fire-rating-all-models')
     const unknown = 'AC20-Institute-Var-2.ifc: 121; AC20-FZK-Haus.ifc: 13; Ifc4_SampleHouse.ifc: 5; Building-Architecture.ifc: 4; AC20-FZK-Haus-70MiB.ifc: unbekannt. Das erste FZK-Haus hat 13 Wände. Insgesamt 156.'
     expect(scoreGoldenCase(models, answer(unknown)).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['AC20-FZK-Haus-70MiB.ifc'])
+    expect(scoreGoldenCase(models, answer(unknown.replace('unbekannt. Das', 'unbekannt; das'))).checks.filter((check) => !check.passed).map((check) => check.id)).toEqual(['AC20-FZK-Haus-70MiB.ifc'])
   })
 
   it('holds each turn of a conversation to its own values', () => {

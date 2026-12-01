@@ -162,3 +162,5 @@ def test_a_bound_value_does_not_reach_into_the_next_sentence() -> None:
     across = {"text": "Keller unbekannt. Dort sind 16 Türen. Erdgeschoss 18", "sources": []}
     scored = golden_eval.score(case, across)
     assert scored["failed"] == ["value:doors in the Keller"]
+    clause = {"text": "Keller unbekannt; dort sind 16 Türen, Erdgeschoss 18", "sources": []}
+    assert golden_eval.score(case, clause)["failed"] == ["value:doors in the Keller"]
