@@ -1,0 +1,17 @@
+---
+# area: documents
+improvements:
+  - >
+    With several files selected, the Delete key (Cmd+Backspace on a Mac) deletes
+    them together, and Shift with the arrow keys widens or narrows the
+    selection. F2 and Delete also work on a folder.
+  - >
+    If you may only read a folder, you can still select several files to
+    download them as a ZIP, drag a file out onto your desktop, and download a
+    whole folder as a ZIP.
+fixes:
+  - >
+    Dropping a selection onto one of the folders in it is no longer accepted,
+    and a move that fails keeps your selection.
+  - >
+    Ctrl+A inside an open dialog no longer selects the files behind it.

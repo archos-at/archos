@@ -216,10 +216,17 @@ decorated afterwards. Where each one landed:
    Home/End go to either end, Enter opens a folder or a file. A card's chips
    (open marks, filing suggestion, Grundlagenwissen) are left out of the Tab
    order; its ⋯ stays in it. Backspace, Alt+↑ and ⌘↑ open the parent folder
-   unless focus is in a field (`hooks/use-level-up-keys.ts`). F2 opens the
-   focused file's rename dialog and Delete its delete dialog, never from a
-   control inside the row and never while two or more files are picked, which
-   the selection's own delete handles (`DocumentObjectMenu`). Closing either
+   unless focus is in a field (`hooks/use-level-up-keys.ts`); while files are
+   picked Backspace does not, because a Mac's delete key sends it. F2 opens the
+   focused file's or folder's rename and Delete its delete, never from a
+   control inside the row and never while two or more items are picked: then
+   Delete, or ⌘⌫ on a Mac, opens the selection's own delete
+   (`DocumentObjectMenu`, `FolderObjectMenu`, `useSelectionGestures`).
+   Shift+↑/↓ (and ←/→ in the grid) extends the selection from where the range
+   began and shrinks it on the way back; Ctrl/⌘+A picks the whole folder,
+   every page, as „Alle auswählen“ does. Keys from a dialog the pane opened
+   never reach it (its portal lies outside the pane). A folder opened from
+   the keyboard focuses its first item. Closing either
    dialog, or the re-read confirmation, puts focus back on the row or
    card the menu belonged to, or on its neighbour when the file is gone. The
    one scroll container serves every level, so `hooks/use-level-scroll.ts`
@@ -940,7 +947,11 @@ picking, a press on a folder toggles it, as a press on a file does. „Alle
 auswählen“ takes the level's folders with its files. The selection holds typed
 keys (`document:<id>`, `folder:<id>`, `lib/selection-key.ts`), and every item
 on screen that can be picked carries `data-select-key`
-(`hooks/use-selection-gestures.tsx`).
+(`hooks/use-selection-gestures.tsx`). A reader who may only read picks too, to
+take the selection out as a ZIP: the bar and the menu then offer the ZIP and
+„Auswahl aufheben“, never „Verschieben“ or „Löschen“ (`mayChange` in
+`useSelectionGroup`). A selection ends once its move run moved something; a
+run that moved nothing leaves it picked to try again.
 
 - **One move, one run.** „Verschieben“ in the bar, the selection's right-click
   menu, or a drag of a selected item onto a folder or crumb starts one server
@@ -948,7 +959,8 @@ on screen that can be picked carries `data-select-key`
   `return_moved_items`, ADR-0121); the browser never loops. Each folder goes
   through the single folder move, with everything below it, and each file
   through the single document move. The picker offers no selected folder, nor
-  anything below one, as the destination; the server refuses a folder into
+  anything below one, as the destination, and a drag refuses one while it
+  hovers (`carriedFolderIds` on the drag source, `useFolderDropTarget`); the server refuses a folder into
   itself or its own subfolder all the same, and says so.
 - **Name conflicts are asked, as on a single move.** A file whose name the
   target already holds waits in the run's `conflicts`; the browser asks once
@@ -965,7 +977,7 @@ on screen that can be picked carries `data-select-key`
 
 An architect hands plans to a contractor as one archive: „Als ZIP herunterladen“
 sits in every folder's ⋯ and right-click menu (`folderActionEntries`, read-only
-folders included) and in a selection's right-click menu and its bar
+folders and read-only shelves included) and in a selection's right-click menu and its bar
 (`useSelectionGroup`, `SelectionBar`; on a phone the bar holds it in a ⋯
 overflow). It works the same on the project's Dateien, the Archiv and Meine
 Ablage: `useZipDownload` in `hooks/use-zip-download.ts` names the shelf, and
