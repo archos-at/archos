@@ -32,6 +32,7 @@ import {
 } from './document-actions'
 import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
 import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
+import { PreviewStepsProvider, usePreviewSteps } from './preview-steps'
 import { FileBrowserPane } from './file-browser-pane'
 import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
@@ -325,11 +326,13 @@ function ShelfListing({
       moveInSheet,
     ]
   )
+  const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const group = useSelectionGroup({ selection, pickable, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
   return (
+    <PreviewStepsProvider steps={steps}>
     <SelectionGroupProvider group={group}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
@@ -590,6 +593,7 @@ function ShelfListing({
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
     </SelectionGroupProvider>
+    </PreviewStepsProvider>
   )
 }
 

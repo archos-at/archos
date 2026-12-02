@@ -108,6 +108,8 @@ export const files = {
     energyEconomy: 'Energy economy and heat retention',
   },
   preview: {
+    previousFile: 'Previous file',
+    nextFile: 'Next file',
     closePreview: 'Close preview',
     expandPreview: 'Open large preview',
     loadFailed: "Preview couldn't be loaded. You can still download the file below.",

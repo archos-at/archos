@@ -110,6 +110,8 @@ export const files: typeof en.files = {
     energyEconomy: 'Energieeinsparung/Wärmeschutz',
   },
   preview: {
+    previousFile: 'Vorherige Datei',
+    nextFile: 'Nächste Datei',
     closePreview: 'Vorschau schließen',
     expandPreview: 'Große Vorschau öffnen',
     loadFailed:
