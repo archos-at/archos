@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { withQueryParam } from '@/lib/documents/level-client'
 import type { ShelfEndpoints } from '../lib/file-shelf'
 import { useSemanticSearch, type SemanticSearchState } from './use-semantic-search'
 
@@ -15,9 +16,9 @@ export interface FileSearch {
   semantic: SemanticSearchState
 }
 
-export function useFileSearch(scope?: SearchScope): FileSearch {
+export function useFileSearch(scope?: SearchScope, folderId: string | null = null): FileSearch {
   const [query, setQueryState] = useState('')
-  const endpoint = scope?.search
+  const endpoint = scope?.search && folderId ? withQueryParam(scope.search, 'folderId', folderId) : scope?.search
   const bodyKey = JSON.stringify(scope?.searchBody ?? {})
   const extraBody = useMemo(() => JSON.parse(bodyKey) as Record<string, unknown>, [bodyKey])
   const semantic = useSemanticSearch({ endpoint: endpoint ?? '', extraBody })

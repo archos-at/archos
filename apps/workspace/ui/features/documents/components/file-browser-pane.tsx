@@ -48,6 +48,7 @@ import { mayWriteAt, type BriefSlice, type FileBrowserSelection, type FolderNavi
 import { canAcceptFolderDrop, folderDepthOf } from '../lib/folder-nesting'
 import { useSelectionGestures } from '../hooks/use-selection-gestures'
 import { useLevelUpKeys } from '../hooks/use-level-up-keys'
+import { useFilePlace } from '../hooks/use-file-place'
 export { mayWriteAt, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 
 interface FileBrowserPaneProps {
@@ -84,6 +85,8 @@ interface FileBrowserPaneProps {
   searchMatchesNamesOnly?: boolean
   selection?: FileBrowserSelection
   rootToolsInMenu?: boolean
+  onShowInFolder?: (file: FileItem) => void
+  searchFolderId?: string | null
 }
 
 export function FileBrowserPane({
@@ -120,6 +123,8 @@ export function FileBrowserPane({
   searchMatchesNamesOnly = false,
   selection,
   rootToolsInMenu = false,
+  onShowInFolder,
+  searchFolderId = null,
 }: FileBrowserPaneProps) {
   const t = useTranslations(filesCopy)
   const nav = useTranslations(navCopy)
@@ -199,6 +204,7 @@ export function FileBrowserPane({
   useLevelUpKeys(gestures.ref, folderNav, !semantic.active && query.trim() === '')
   const toggleSelected = selection?.onToggle ?? noToggle
   const moveInSheet = useMoveInSheet()
+  const place = useFilePlace(folderNav, onShowInFolder)
 
   const fileCard = (file: FileItem, extra: { match?: FileCardProps['match']; where?: string } = {}) => (
     <FileTile
@@ -215,10 +221,9 @@ export function FileBrowserPane({
       checked={selection?.selectedIds.has(file.id) === true}
       onToggle={toggleSelected}
       where={extra.where}
+      onShowInFolder={place?.open}
     />
   )
-  const folderNameOf = (folderId: string | null | undefined): string =>
-    (folderId && folderNav?.folders.find((folder) => folder.id === folderId)?.name) || nav('sections.files')
 
   const folderTile = (folder: FolderItem, asRow: boolean) => {
     const props = {
@@ -417,11 +422,11 @@ export function FileBrowserPane({
       )}
 
       {/* While the field filters, the query is where the reader is: the title says it and how much it found, the crumb
-          that it searches the whole of Dateien, and the phone's ← clears it (finding 13). */}
+          where it searches (all of Dateien or the chosen folder), and the phone's ← clears it (finding 13). */}
       {searching && placeSlot && (
         <ProjectSectionPlace
           title={t('browser.searchTitle', { query: query.trim() })}
-          trail={<span className="shrink-0">{nav('sections.files')}</span>}
+          trail={<span className="min-w-0 truncate">{searchFolderId && place ? place.of(searchFolderId) : nav('sections.files')}</span>}
           up={searchUp}
           count={paging?.hasMore ? undefined : t('browser.searchCount', { count: filteredFiles.length })}
         />
@@ -459,6 +464,7 @@ export function FileBrowserPane({
           renderActions={renderActions}
           wrapFileRow={wrapFileRow}
           fileCard={fileCard}
+          place={place}
         />
       ) : searching ? (
         filteredFiles.length === 0 && !paging?.hasMore && !paging?.loading ? (
@@ -486,6 +492,7 @@ export function FileBrowserPane({
               sort={sort}
               onSortChange={onSortChange}
               selection={selection}
+              place={place}
             />
             {pagingFooter}
           </div>
@@ -494,7 +501,7 @@ export function FileBrowserPane({
             <RovingGrid>
               <FileGrid>
                 {filteredFiles.map((file) => (
-                  <Fragment key={file.id}>{fileCard(file, { where: folderNav ? folderNameOf(file.folderId) : undefined })}</Fragment>
+                  <Fragment key={file.id}>{fileCard(file, { where: place?.of(file.folderId) })}</Fragment>
                 ))}
               </FileGrid>
             </RovingGrid>

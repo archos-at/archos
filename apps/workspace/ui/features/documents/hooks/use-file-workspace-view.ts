@@ -14,6 +14,7 @@ import {
 } from '../lib/folder-knowledge'
 import { applyFileFilters, tagOptions as tagOptionsOf } from '../lib/file-filters'
 import { withoutOlderRevisions } from '../lib/revision-chain'
+import { filesUnderFolder } from '../lib/search-scope'
 import { fileViewFor } from './use-view-preference'
 import { useFilterEmptyNotice } from './use-filter-empty-notice'
 import { useFolderBriefSurface } from './use-folder-brief-surface'
@@ -43,6 +44,7 @@ export function useFileWorkspaceView({
     filters,
     setFilters,
     search,
+    searchFolderId,
     wholeShelf,
     detailsWanted,
     setDetailsWanted,
@@ -60,6 +62,10 @@ export function useFileWorkspaceView({
   const filteredFiles = useMemo(
     () => applyFileFilters(paneFiles, filters, { canCollaborate, currentUserId: shelf.currentUserId }),
     [paneFiles, filters, canCollaborate, shelf.currentUserId]
+  )
+  const searchFiles = useMemo(
+    () => filesUnderFolder(filteredFiles, folders, searchFolderId),
+    [filteredFiles, folders, searchFolderId]
   )
   const listedFiles = useMemo(
     () => withoutOlderRevisions(filteredFiles, filters.showOlderRevisions),
@@ -150,7 +156,7 @@ export function useFileWorkspaceView({
   return {
     view,
     tagOptions,
-    filteredFiles,
+    filteredFiles: searchFiles,
     levelFiles,
     summaryTallies,
     folderStats,

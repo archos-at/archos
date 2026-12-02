@@ -32,6 +32,7 @@ import { Check } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileName } from './file-name'
 import { OpenMarksChip } from './open-marks-chip'
+import { FolderPlace } from './folder-place'
 import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 import { MailThreadFileFacts, MailThreadThumbnail, listedFileName, useMailThreadKindLabel } from './mail-thread/mail-thread-file'
 
@@ -170,6 +171,7 @@ export interface FileCardProps {
   draggable?: boolean
   selection?: { checked: boolean }
   where?: string
+  onWhere?: () => void
 }
 
 function SelectionMark({ checked }: { checked: boolean }) {
@@ -205,6 +207,7 @@ export const FileCard = memo(function FileCard({
   draggable = false,
   selection,
   where,
+  onWhere,
 }: FileCardProps) {
   const t = useTranslations(filesCopy)
   const name = listedFileName(file)
@@ -405,7 +408,7 @@ export const FileCard = memo(function FileCard({
             {footerLead}{footerLead && <FactDot />}
           </span>
           {/* Where it lies, a line of its own over the facts: on one line with them „Berichte“ was cut to „Beric…“. */}
-          {where && <span className="order-first min-w-0 basis-full truncate" title={where} data-testid="file-card-where">{where}</span>}
+          {where && <FolderPlace place={where} onOpen={onWhere} tabIndex={innerTab} className="order-first basis-full" testId="file-card-where" />}
           {/* On a 156px card the size and the age are about 125px, so the
               phone's card keeps 10px of padding (the title's too) and a tighter
               gap: the age used to run into the edge the title keeps clear. */}

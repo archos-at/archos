@@ -863,11 +863,45 @@ The tag chips of the old Archiv grid are „Kategorie" in the shared filter menu
 (`FileFilters.tags`, any-of), so they work under folders and on every shelf. The
 Archiv's semantic search is the pane's own: the one search (`POST /api/search`, ADR-0136) for
 documents only, with `?scope=office_shelf` or `?projectId=` (`projectSearchScope` /
-`OFFICE_SHELF_SEARCH_SCOPE`); a search is shelf-wide and escapes the open folder exactly as in
-Dateien. A result shows the passage and its page and keeps the search's order; it shows no score.
+`OFFICE_SHELF_SEARCH_SCOPE`); a search is shelf-wide unless the reader keeps it to the open
+folder (below), exactly as in Dateien. A result shows the passage and its page and keeps the
+search's order; it shows no score.
 
 **Preview:** `/dev/office-shelf-library` renders the real workspace over fixtures
 (`?state=readonly|loading|empty`, `?folder=f-plan`).
+
+### Where a found file lies, and where a search looks
+
+**Date:** 2026-12-02 · **Surfaces:** project Dateien, the Bürobibliothek, Meine Ablage
+
+A search lifts files out of their folders, so a result has to say where it lies and
+take the reader there.
+
+- **„Ort“.** While a search is in force (the name search or Enter's content search),
+  the list view has an „Ort“ column after the name: the folder path, `Pläne / EG`,
+  the root as „Ablage“. On a narrow list the column keeps 38 % of the row and cuts
+  the path from the left, so its last folder stays readable; the whole path is the
+  cell's title. A card names the same path on its own line above its facts
+  (`FolderPlace`, `hooks/use-file-place.ts`).
+- **A press to the folder.** The place in the column and on the card is a button:
+  it clears the search and opens the file's folder with the file open in it
+  (`?folder=<id>&doc=<id>`, `documentInFolderHref` in `lib/search-scope.ts`,
+  `useShowInFolder`). The file's ⋯ and context menu carry the same as „Im Ordner
+  anzeigen“, offered while a search is in force and wherever the file is not in
+  the folder on screen (a file opened by a link); never while the folders failed
+  to load.
+- **„Dieser Ordner / Ganze Ablage“.** Inside a folder the search field offers
+  where to look, once something is typed or the folder was chosen; at the root
+  there is nothing to choose. The default is the whole shelf, as before. The
+  choice lives in the address (`within=folder`, `useSearchWithin`), so the shelf
+  search mode (`mode=search`, `SearchWorkspace` with the switch as `leading`) and
+  a reload keep it. Kept to the folder, the name search asks the listing for
+  `folderId=<id>&subtree=true` (the folder and every live folder under it, read
+  from the folders' paths on the same shelf, behind the same
+  `documentVisibleTo(reader)` and hidden folders); the drained whole-shelf view
+  narrows the loaded rows to the same subtree in the browser (`filesUnderFolder`);
+  Enter's content search and the shelf search pass `folderId` to `POST /api/search`,
+  which already searches a folder with its subfolders.
 
 ### A ZIP is a folder that has not been unpacked yet
 
@@ -1043,7 +1077,8 @@ never drains the shelf for the default view.
   `name` and `size` are request parameters (`name` is the shown name,
   case-folded by Postgres). The search field narrows the loaded rows at every
   keystroke and asks the server 250 ms after the last one, across the whole
-  shelf (`q`, without a folder); it matches file names and renames, and the
+  shelf (`q`, without a folder) or, kept to the open folder, across it and its
+  subfolders (`folderId=&subtree=true`); it matches file names and renames, and the
   empty result says so and points to Enter for the semantic search over the
   content. The status filter is `state=` (read-state families). „Von {productName}“
   and „auch archivierte“ were already server filters.

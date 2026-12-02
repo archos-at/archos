@@ -26,6 +26,9 @@ import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortEntry } from '../hooks/use-root-sort-entry'
 import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
+import { useShowInFolder } from '../hooks/use-show-in-folder'
+import { useSearchWithin } from '../hooks/use-search-within'
+import { SearchWithinSwitch } from './search-within-switch'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
@@ -94,13 +97,15 @@ function searchSurface(shelf: FileShelf, folderId: string | null): SearchSurface
 
 export function FileWorkspace(props: FileWorkspaceProps) {
   const search = useShelfSearchMode()
+  const within = useSearchWithin()
   if (!search.active) return <ShelfListing {...props} />
   const { shelf, renderHeader } = props
+  const leading = within.offered ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="shelf-search">
       {renderHeader(<ShelfSearchBack onClose={search.close} label={SEARCH_BACK[shelf.source]} />, { count: null })}
       <div className="min-h-0 flex-1">
-        <SearchWorkspace surface={searchSurface(shelf, search.folderId)} currentUserId={shelf.currentUserId} inset autoFocus />
+        <SearchWorkspace surface={searchSurface(shelf, search.folderId)} leading={leading} currentUserId={shelf.currentUserId} inset autoFocus />
       </div>
     </div>
   )
@@ -193,9 +198,11 @@ function ShelfListing({
   const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
-  const { exit: exitSelection, set: setSelection, start: startSelection, replace: replaceSelection } = selection
+  const { exit: exitSelection, start: startSelection, replace: replaceSelection } = selection
   const searchingNow = search.query.trim() !== '' || search.semantic.active
   const sliceOpen = briefSurface.slice !== undefined
+  const showInFolder = useShowInFolder({ searching: searchingNow, currentFolderId: selectedFolderId, foldersKnown: !tree.error, clearSearch: search.clear })
+  const { within } = state
   useEffect(() => {
     exitSelection()
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
@@ -256,6 +263,7 @@ function ShelfListing({
         onSubmit: search.run,
         onClear: search.clear,
         placeholder: t(SEARCH_PLACEHOLDER[shelf.source]),
+        within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
       upload={phone ? undefined : uploader({ allowFolders: true, pickFilesRef, pickFolderRef })}
       moreEntries={moreEntries}
@@ -288,6 +296,7 @@ function ShelfListing({
         onMoved={moved}
         onReingested={handlers.onReingested}
         onSelectMode={mayPick ? () => startSelection(file.id) : undefined}
+        onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
         moveInSheet={moveInSheet}
         linkable
       >
@@ -307,6 +316,7 @@ function ShelfListing({
       mayPick,
       startSelection,
       moveInSheet,
+      showInFolder,
     ]
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
@@ -455,6 +465,8 @@ function ShelfListing({
               unreadHint={briefSurface.unreadHint}
               slice={briefSurface.slice}
               rootToolsInMenu={rootToolsInMenu}
+              onShowInFolder={tree.error ? undefined : showInFolder.open}
+              searchFolderId={state.searchFolderId}
               selection={
                 mayPick
                   ? {

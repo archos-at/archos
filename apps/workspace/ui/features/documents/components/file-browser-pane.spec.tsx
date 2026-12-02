@@ -265,6 +265,36 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(screen.getByTestId('file-card-where')).toHaveTextContent('Bescheide')
   })
 
+  it('makes a found card’s place a press that shows the file in its folder, never opening it here', async () => {
+    const user = userEvent.setup()
+    const onShowInFolder = vi.fn()
+    const onSelectFile = vi.fn()
+    const found = { ...files[1], folderId: 'child-1' }
+    renderPane({ files: [], searchFiles: [found], folderNav: folderNav(null), onShowInFolder, onSelectFile })
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'permit')
+    const place = screen.getByTestId('file-card-where')
+    expect(place).toHaveTextContent('Pläne / EG')
+    expect(place).toHaveAttribute('title', 'Pläne / EG')
+    await user.click(place)
+    expect(onShowInFolder).toHaveBeenCalledWith(found)
+    expect(onSelectFile).not.toHaveBeenCalled()
+  })
+
+  it('gives the list a „Location“ column only while a search is in force, each cell a press to the folder', async () => {
+    const user = userEvent.setup()
+    const onShowInFolder = vi.fn()
+    const found = { ...files[1], folderId: 'root-2' }
+    renderPane({ view: 'list', files: [found], searchFiles: [found], folderNav: folderNav(null), onShowInFolder })
+    expect(screen.queryByText('Location')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('file-list-place')).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'permit')
+    expect(screen.getByRole('columnheader', { name: 'Location' })).toBeInTheDocument()
+    const cell = screen.getByTestId('file-list-place')
+    expect(cell).toHaveTextContent('Bescheide')
+    await user.click(cell)
+    expect(onShowInFolder).toHaveBeenCalledWith(found)
+  })
+
   it('keeps „Select“ in place where the level holds only folders, disabled, so nothing moves under the pointer', () => {
     renderPane({ files: [], searchFiles: files, folderNav: folderNav(null), selection: { active: false, selectedIds: new Set(), onToggle: vi.fn(), onStart: vi.fn() } })
     expect(screen.getByTestId('selection-start')).toBeDisabled()

@@ -48,6 +48,17 @@ function ids(document: Parameters<typeof documentActionEntries>[0]['document'], 
 }
 
 describe('documentActionEntries', () => {
+  it('offers „Show in folder“ beside opening, only where the caller can show it', () => {
+    const onShowInFolder = vi.fn()
+    const labels = { ...LABELS, showInFolder: 'Show in folder' }
+    expect(ids(DOCUMENT, { labels, onOpen: vi.fn(), onShowInFolder })).toEqual(['open', 'showInFolder', 'download', 'rename', 'delete'])
+    expect(ids(DOCUMENT, { labels, actions: READ_ONLY_DOCUMENT_ACTIONS, onShowInFolder })).toContain('showInFolder')
+    expect(ids(DOCUMENT, { labels, onOpen: vi.fn() })).not.toContain('showInFolder')
+    const entry = documentActionEntries({ document: DOCUMENT, labels, ...handlers, onShowInFolder }).find((e) => e.type === 'item' && e.id === 'showInFolder')
+    if (entry?.type === 'item') entry.onSelect?.()
+    expect(onShowInFolder).toHaveBeenCalledOnce()
+  })
+
   it('carries download, rename and delete by default, with delete set apart', () => {
     const entries = documentActionEntries({
       document: DOCUMENT,

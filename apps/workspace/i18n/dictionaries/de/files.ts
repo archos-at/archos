@@ -418,6 +418,12 @@ export const files: typeof en.files = {
     folderEmptyDescription: 'Laden Sie hier Dokumente hoch oder ziehen Sie sie irgendwo auf die Seite.',
     folderEmptyDescriptionTouch: 'Laden Sie hier Dokumente hoch.',
     searchTitle: 'Suche: „{query}“',
+    within: {
+      label: 'Wo suchen',
+      folder: 'Dieser Ordner',
+      shelf: 'Ganze Ablage',
+    },
+    showInFolderAt: 'Im Ordner anzeigen: {place}',
     searchCount: '{count, plural, one {# Treffer} other {# Treffer}}',
     noDocumentsTitle: 'Noch keine Dokumente',
     noDocumentsDescription:
@@ -728,6 +734,7 @@ export const files: typeof en.files = {
       size: 'Größe',
       added: 'Hinzugefügt',
       type: 'Typ',
+      place: 'Ort',
     },
   },
   actions: {
@@ -761,6 +768,7 @@ export const files: typeof en.files = {
     select: 'Auswählen',
     copyLink: 'Link kopieren',
     openNewTab: 'In neuem Tab öffnen',
+    showInFolder: 'Im Ordner anzeigen',
     copyOriginPath: 'Herkunftspfad kopieren',
     rename: 'Umbenennen…',
     delete: 'Löschen…',
