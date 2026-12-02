@@ -955,6 +955,16 @@ export const files: typeof en.files = {
     excludedExplain:
       'Ihr Büro hat diese Begriffe als sensibel eingestuft, deshalb werden die Dateien nicht hochgeladen: Sie verlassen Ihren Rechner nicht. Gehört eine davon doch nach {productName}, haken Sie sie an.',
     releaseFile: 'Trotzdem hochladen',
+    refused: {
+      title: '{count, plural, one {# Datei wird übersprungen} other {# Dateien werden übersprungen}}',
+      explain: 'Diese Dateien nimmt der Upload nicht an. Ordner, die nur sie enthalten würden, werden nicht angelegt.',
+      types: '{count, plural, one {Dateityp wird nicht angenommen} other {Dateitypen werden nicht angenommen}}: {extensions}',
+      tooLarge: '{count, plural, one {# Datei ist} other {# Dateien sind}} größer als {limit}',
+      noExtension: 'ohne Endung',
+      rowType: 'Dateityp {extension} wird nicht angenommen',
+      rowImage: 'Bild: keine Bilderkennung eingerichtet',
+      rowTooLarge: '{size}, das Limit liegt bei {limit}',
+    },
     revision: {
       title: '{count, plural, one {# neue Fassung} other {# neue Fassungen}}',
       consequence:
@@ -980,6 +990,7 @@ export const files: typeof en.files = {
       keepBoth: 'Beide behalten',
       skipped: 'Übersprungen',
       excluded: 'Nicht hochgeladen',
+      refused: 'Wird übersprungen',
     },
     confirm: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}',
     confirmWithRevisions: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}, {revisions} davon als neue Fassung',

@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { MoreHorizontal } from 'lucide-react'
+import { toast } from 'sonner'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -15,6 +16,7 @@ import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-la
 import { DocumentSelectionMenuContext } from './document-actions'
 import { folderKey } from '../lib/selection-key'
 import { isRovingItem } from '../hooks/use-roving-focus'
+import { copyExplorerLink, openExplorerTab } from '../lib/explorer-link'
 
 const TriggerContext = createContext<ReactNode>(null)
 
@@ -89,6 +91,8 @@ export function FolderObjectMenu({
           uploadInto: t('folders.uploadInto'),
           duplicate: t('actions.duplicate'),
           copyTo: t('actions.copyTo'),
+          copyLink: t('actions.copyLink'),
+          openNewTab: t('actions.openNewTab'),
         },
         folders,
         canAcceptMove,
@@ -104,6 +108,12 @@ export function FolderObjectMenu({
         onUploadInto: uploadInto ? () => uploadInto(folder.id) : undefined,
         onDuplicate: onCopy ? () => onCopy(folder.parentId ?? null) : undefined,
         onPickCopyTarget: onCopy ? () => setCopyOpen(true) : undefined,
+        onCopyLink: () =>
+          void copyExplorerLink({ folderId: folder.id }).then(
+            () => toast.success(t('preview.linkCopied')),
+            () => toast.error(t('preview.linkCopyFailed'))
+          ),
+        onOpenNewTab: () => openExplorerTab({ folderId: folder.id }),
         readOnly,
       }),
     [

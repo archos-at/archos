@@ -25,6 +25,7 @@ import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
 import { documentKey, type SelectionKey } from '../../lib/selection-key'
+import { explorerLink } from '../../lib/explorer-link'
 
 export type { DocumentActionKind }
 
@@ -150,13 +151,8 @@ export function useDocumentActionMenu({
       .catch(() => toast.error(filesT('preview.originPathCopyFailed')))
   }
 
-  const documentLink = (): string => {
-    const url = new URL(window.location.href)
-    url.search = ''
-    if (document.folderId) url.searchParams.set('folder', document.folderId)
-    url.searchParams.set('doc', document.id)
-    return url.toString()
-  }
+  const documentLink = (): string =>
+    explorerLink(window.location.href, { folderId: document.folderId, documentId: document.id })
   const copyLink = (): void => {
     void navigator.clipboard
       ?.writeText(documentLink())

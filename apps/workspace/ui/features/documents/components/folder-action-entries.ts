@@ -1,4 +1,4 @@
-import { Check, Copy, CopyPlus, Download, Folder, FolderInput, FolderPlus, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
+import { Check, Copy, CopyPlus, Download, ExternalLink, Folder, FolderInput, FolderPlus, Link2, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 
@@ -16,6 +16,8 @@ export interface FolderActionLabels {
   uploadInto?: string
   duplicate?: string
   copyTo?: string
+  copyLink?: string
+  openNewTab?: string
 }
 
 export interface FolderActionEntriesInput {
@@ -36,6 +38,8 @@ export interface FolderActionEntriesInput {
   onUploadInto?: () => void
   onDuplicate?: () => void
   onPickCopyTarget?: () => void
+  onCopyLink?: () => void
+  onOpenNewTab?: () => void
   readOnly?: boolean
 }
 
@@ -57,6 +61,8 @@ export function folderActionEntries({
   onUploadInto,
   onDuplicate,
   onPickCopyTarget,
+  onCopyLink,
+  onOpenNewTab,
   readOnly = false,
 }: FolderActionEntriesInput): ActionMenuEntry[] {
   const entries: ActionMenuEntry[] = [
@@ -69,6 +75,17 @@ export function folderActionEntries({
       testId: `folder-action-open-${folder.id}`,
     },
   ]
+
+  if (onOpenNewTab && labels.openNewTab) {
+    entries.push({
+      type: 'item',
+      id: 'open-new-tab',
+      label: labels.openNewTab,
+      icon: ExternalLink,
+      onSelect: onOpenNewTab,
+      testId: `folder-action-open-new-tab-${folder.id}`,
+    })
+  }
 
   if (onDownloadZip && labels.downloadZip) {
     entries.push({
@@ -91,6 +108,17 @@ export function folderActionEntries({
       onSelect: onPickCopyTarget,
       testId: `folder-action-copy-to-${folder.id}`,
       attr: 'folder-copy-to',
+    })
+  }
+
+  if (onCopyLink && labels.copyLink) {
+    entries.push({
+      type: 'item',
+      id: 'copy-link',
+      label: labels.copyLink,
+      icon: Link2,
+      onSelect: onCopyLink,
+      testId: `folder-action-copy-link-${folder.id}`,
     })
   }
 

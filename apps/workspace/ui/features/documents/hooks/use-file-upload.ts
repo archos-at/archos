@@ -12,7 +12,7 @@ import { useAppConfig } from '@/shared/context'
 import { mayRetryUpload, type TrackedFile, type UploadIntent } from '../types'
 import { isJoblessIngesting, trackedPatchFromStatus } from '../lib/document-status-reads'
 import { runWithConcurrency, UPLOAD_CONCURRENCY } from '../lib/upload-queue'
-import { validateFileUpload, type ValidationContext } from '../validation'
+import { uploadRefusal, validateFileUpload, type ValidationContext } from '../validation'
 import { summarizeValidation } from '../lib/validation-messages'
 import { UploadOrchestrator } from '../orchestrator'
 import { useUploadOrchestrator } from './use-upload-orchestrator'
@@ -126,6 +126,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     }),
     [presentFiles, projectId, officeShelf, personalShelf]
   )
+
+  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig), [fileUploadConfig])
 
   useEffect(() => {
     clientRef.current = createDocumentsClient({ authToken: idToken })
@@ -571,6 +573,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     trackedFiles,
     sessionFiles,
     validationContext,
+    refusalOf,
     isUploading,
     isPolling,
     error,

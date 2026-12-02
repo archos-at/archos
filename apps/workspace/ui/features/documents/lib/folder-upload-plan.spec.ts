@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  admittedFiles,
   buildFolderUploadPlan,
   countPlan,
   filesToUpload,
@@ -9,6 +10,8 @@ import {
 } from './folder-upload-plan'
 import type { FileItem, FolderItem } from '../components/project-file-workspace'
 import { SUGGESTED_SCREENING_POLICY } from '@/lib/upload-screening/policy'
+import { uploadRefusal } from '../validation'
+import type { FileUploadConfig } from '@/shared/context'
 
 function pathed(relativePath: string, size = 100): File {
   const name = relativePath.split('/').pop()!
@@ -802,5 +805,62 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
 
     expect(samePlanOutcome(ticked, ticked)).toBe(true)
     expect(samePlanOutcome(ticked, unticked)).toBe(false)
+  })
+})
+
+describe('buildFolderUploadPlan — files the upload will refuse', () => {
+  const config: FileUploadConfig = {
+    acceptedTypes: '.pdf,.ifc',
+    acceptedMimeTypes: [],
+    maxTotalSizeMB: 100,
+    maxFileSize: 1000,
+    maxIfcFileSize: 5000,
+    maxTotalSize: 100_000,
+    maxFileCount: 10,
+    fileExpirationCheckIntervalHours: 0,
+    imageUploadBlockedReason: 'vlm-unavailable',
+  }
+  const refusalOf = (file: File) => uploadRefusal(file, config)
+
+  it('marks an unaccepted type and an oversized file as refused, apart from the new ones', () => {
+    const result = plan({
+      refusalOf,
+      files: [pathed('Drop/a.pdf'), pathed('Drop/plan.dwg'), pathed('Drop/big.pdf', 2000), pathed('Drop/model.ifc', 2000)],
+    })
+    expect(result.files.map((file) => [file.file.name, file.action])).toEqual([
+      ['a.pdf', 'new'],
+      ['plan.dwg', 'refused'],
+      ['big.pdf', 'refused'],
+      ['model.ifc', 'new'],
+    ])
+    expect(result.counts).toMatchObject({ new: 2, refused: 2, uploading: 2 })
+    expect(result.files[1].refusal).toEqual({ code: 'INVALID_TYPE' })
+    expect(result.files[2].refusal).toEqual({ code: 'FILE_TOO_LARGE', limit: 1000 })
+  })
+
+  it('names an image the environment cannot read as refused for its own reason', () => {
+    const result = plan({ refusalOf, files: [pathed('Drop/photo.jpg')] })
+    expect(result.files[0].refusal).toEqual({ code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' })
+  })
+
+  it('creates no folder that would hold only refused files', () => {
+    const result = plan({
+      refusalOf,
+      files: [pathed('Drop/Docs/a.pdf'), pathed('Drop/CAD/plan.dwg'), pathed('Drop/CAD/Old/x.dwg')],
+    })
+    expect(result.folders.map((entry) => entry.path)).toEqual(['Drop', 'Drop/Docs'])
+    expect(result.counts.foldersCreated).toBe(2)
+  })
+
+  it('sends, probes and asks about none of the refused files', () => {
+    const files = [pathed('Drop/a.pdf'), pathed('Drop/plan.dwg')]
+    const result = plan({ refusalOf, files })
+    expect(filesToUpload(result).map((entry) => entry.file)).toEqual([files[0]])
+    expect(admittedFiles(result)).toEqual([files[0]])
+    expect(needsUploadDecision(plan({ refusalOf, files: [new File(['x'], 'notes.dwg')] }))).toBe(false)
+  })
+
+  it('refuses nothing when the uploader names no refusal', () => {
+    expect(plan({ files: [pathed('Drop/plan.dwg')] }).counts).toMatchObject({ new: 1, refused: 0 })
   })
 })

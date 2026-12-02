@@ -3,6 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 
 export const FOLDER_WELL = 'flex h-9 shrink-0 items-center'
 
@@ -32,6 +33,7 @@ export function FolderCardFrame({
       type="button"
       {...roving}
       onClick={onOpen}
+      onAuxClick={opensInNewTabOnMiddleClick({ folderId })}
       aria-label={openLabel}
       aria-pressed={pressed}
       className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left transition-colors duration-quick ease-out group-hover:bg-sheet-hover motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50')}
