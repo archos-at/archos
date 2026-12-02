@@ -14,7 +14,7 @@ function fetchDirectives(trust: HtmlViewTrust, nonce: string | undefined): strin
   const agent = trust === 'agent'
   return [
     "default-src 'none'",
-    agent ? "script-src 'unsafe-inline' blob:" : `script-src 'nonce-${nonce}'`,
+    agent ? "script-src 'unsafe-inline' blob: 'self'" : `script-src 'nonce-${nonce}'`,
     "style-src 'unsafe-inline'",
     'img-src data: blob:',
     'media-src data: blob:',

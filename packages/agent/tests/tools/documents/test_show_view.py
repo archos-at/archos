@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
+import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +20,9 @@ from .conftest import _draft_cards
 
 PAGE = "<div class='panel'><canvas class='chart' style='height:240px'></canvas></div>"
 VIEW = f"{DRAFT_ROOT}flaechenvergleich.html"
+VIEW_LIBRARIES = (
+    Path(__file__).resolve().parents[5] / "apps" / "workspace" / "bff" / "html-views" / "view-libraries.json"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -208,3 +214,20 @@ class TestAnExistingFile:
         await views.run_show_view("Flächenvergleich", "<p>neu</p>", VIEW)
         assert _stored(_one_store)["content"] == "<p>neu</p>"
         assert (await backend.ausage(VIEW)).is_binary is False
+
+
+class TestTheLibrariesItNames:
+    def test_every_library_path_in_the_description_is_one_the_workspace_stages(self) -> None:
+        catalogue = json.loads(VIEW_LIBRARIES.read_text(encoding="utf-8"))
+        staged = {
+            f"{catalogue['root']}/{library['package']}@{library['version']}/{file}"
+            for library in catalogue["libraries"]
+            for file in library["files"]
+        }
+        named = set(re.findall(r"/view-libs/[^\s\"`;,]+", views._SHOW_VIEW_DESCRIPTION))
+
+        for path in named:
+            assert path in staged or any(file.startswith(path) for file in staged), path
+        for library in catalogue["libraries"]:
+            base = f"{catalogue['root']}/{library['package']}@{library['version']}/"
+            assert any(path.startswith(base) for path in named), base

@@ -45,10 +45,16 @@ describe.each([
 })
 
 describe('trust specific script sources', () => {
-  it('lets an agent view run inline scripts and load nothing from another host', () => {
-    const header = htmlViewResponsePolicy({ trust: 'agent' })
-    expect(directives(header)).toContain("script-src 'unsafe-inline' blob:")
-    expect(header).not.toMatch(/https?:/)
+  it('lets an agent view run inline scripts and the libraries on our own host, nothing from another', () => {
+    for (const header of [htmlViewResponsePolicy({ trust: 'agent' }), htmlViewDocumentPolicy({ trust: 'agent' })]) {
+      expect(directives(header)).toContain("script-src 'unsafe-inline' blob: 'self'")
+      expect(header).not.toMatch(/https?:|\*/)
+    }
+  })
+
+  it('never lets a foreign view load a script from our host', () => {
+    const header = htmlViewResponsePolicy({ trust: 'foreign', nonce: NONCE })
+    expect(directives(header).find((d) => d.startsWith('script-src'))).toBe(`script-src 'nonce-${NONCE}'`)
   })
 
   it('lets a foreign view run only its nonced bootstrap', () => {

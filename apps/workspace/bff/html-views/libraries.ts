@@ -1,0 +1,32 @@
+import catalogue from './view-libraries.json'
+
+export interface ViewLibrary {
+  package: string
+  version: string
+  files: Readonly<Record<string, string>>
+}
+
+export const VIEW_LIBRARIES_ROOT = catalogue.root
+const isStaged = (entry: [string, string | undefined]): entry is [string, string] => entry[1] !== undefined
+
+export const VIEW_LIBRARIES: readonly ViewLibrary[] = catalogue.libraries.map((library) => ({
+  package: library.package,
+  version: library.version,
+  files: Object.fromEntries(Object.entries(library.files).filter(isStaged)),
+}))
+
+function library(name: string): ViewLibrary {
+  const found = VIEW_LIBRARIES.find((entry) => entry.package === name)
+  if (!found) throw new Error(`No view library ${name}`)
+  return found
+}
+
+export function viewLibraryBase(name: string): string {
+  const { version } = library(name)
+  return `${VIEW_LIBRARIES_ROOT}/${name}@${version}/`
+}
+
+export function viewLibraryUrl(name: string, file: string): string {
+  if (!(file in library(name).files)) throw new Error(`No view library file ${name}/${file}`)
+  return `${viewLibraryBase(name)}${file}`
+}

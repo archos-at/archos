@@ -64,6 +64,15 @@ describe('AuthKit v4 proxy', () => {
     expect(matcher.test('/app/projects')).toBe(true)
   })
 
+  test('leaves the view libraries outside the auth redirect, since a sandboxed view fetches them without cookies', async () => {
+    const { config } = await import('./proxy')
+    const { viewLibraryUrl } = await import('@/lib/html-views/libraries')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+
+    expect(matcher.test(viewLibraryUrl('three', 'three.module.js'))).toBe(false)
+    expect(matcher.test('/view-libsx/a.js')).toBe(true)
+  })
+
   test('lets only the exact public file names past, not paths that start like them', async () => {
     const { config } = await import('./proxy')
     const matcher = new RegExp(`^${config.matcher[0]}$`)
