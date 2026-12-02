@@ -39,19 +39,25 @@ _GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae",
 _VIEW_LIBS = "/view-libs"
 _CHART_JS = f"{_VIEW_LIBS}/chart.js@4.6.2/chart.umd.min.js"
 _D3 = f"{_VIEW_LIBS}/d3@7.9.2/d3.min.js"
+_LUCIDE = f"{_VIEW_LIBS}/lucide@1.75.0/lucide.min.js"
 _THREE = f"{_VIEW_LIBS}/three@0.187.0/"
 
 _SHOW_VIEW_DESCRIPTION = (
-    "Shows a small interactive HTML page live in the chat above your reply. Use it freely whenever seeing or "
-    "trying something beats reading about it. In your reply speak of the view and what it shows, never of HTML, "
-    "code, libraries or file names. `html`: everything inline, nothing from another host; images "
-    f'data: or blob:. Libraries: <script src="{_CHART_JS}">, {_D3}; three.js via importmap '
+    "Shows a small interactive HTML page live in the chat above your reply. Answer in the reply first: its "
+    "blocks (:::compare, :::metrics, :::procedure, :::cases, :::details, tables, ```mermaid diagrams, "
+    "```excalidraw sketches) cite, export and read well, so static content goes there; a section, flow or "
+    "process is a mermaid or excalidraw job. Use a view only when the person should act on it (calculate, "
+    "filter, toggle, explore in 3D); it never replaces the written answer or its sources. "
+    "In your reply speak of the view and what it shows, never of HTML, code, libraries or file names. `html`: "
+    "everything inline, nothing from another host; images data: or blob:. Libraries: "
+    f'<script src="{_CHART_JS}">, {_D3}; three.js via importmap '
     f'{{"three":"{_THREE}three.module.js","three/addons/":"{_THREE}addons/"}} (only '
-    "controls/OrbitControls.js). Theme: --foreground text, --muted-foreground secondary text (--muted is a "
-    "background), --border --accent --chart-1..6 --radius --font-sans; classes .stack .grid .panel .table "
-    ".badge .chart. The chat card frames it: no page padding, background or outer card. Body text 14px or "
-    "more. Content sets the height: fixed pixels, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults "
-    "from `title`."
+    f'controls/OrbitControls.js). No emoji; icons: <script src="{_LUCIDE}">, <i data-lucide="flame"></i> '
+    "(Lucide names), then lucide.createIcons(). Theme: --foreground text, --muted-foreground secondary text "
+    "(--muted is a background), --border --accent --chart-1..6 --radius --font-sans; classes .stack .grid "
+    ".panel .table .badge .chart. The chat card frames it: no page padding, background or outer card. Body "
+    "text 14px or more. Content sets the height: fixed pixels, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) "
+    "defaults from `title`."
 )
 
 _NO_CONVERSATION = (
