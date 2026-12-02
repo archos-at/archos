@@ -141,6 +141,8 @@ const RECORD: AnnotationRecord = {
   kind: 'defect',
   body: 'Tür T30 fehlt im Fluchtweg',
   basis: null,
+  finding: null,
+  findingGroupId: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,

@@ -31,6 +31,7 @@ import {
   type AgentWakeStatus,
   type AgentWakeTrigger,
 } from '@/lib/annotations/types'
+import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
 import { MAX_MEASURE_POINTS, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
@@ -61,6 +62,8 @@ export const documentAnnotations = pgTable(
     body: text('body').notNull(),
     mentions: jsonb('mentions').$type<MarkMention[]>().notNull().default([]),
     basis: text('basis'),
+    finding: text('finding').$type<FindingState>(),
+    findingGroupId: uuid('finding_group_id'),
     authorKind: text('author_kind').$type<AnnotationAuthor>().notNull(),
     status: text('status').$type<AnnotationStatus>().notNull(),
     assigneeUserId: text('assignee_user_id'),
@@ -156,6 +159,25 @@ export const documentAnnotations = pgTable(
       sql`${table.delegatedBy} IS NULL OR ${table.status} = 'open'`
     ),
     mentionsBounded: check('document_annotations_mentions_bounded', mentionsBounded(table.mentions)),
+    findingGroupIdx: index('idx_document_annotations_finding_group')
+      .on(table.organizationId, table.findingGroupId)
+      .where(sql`${table.findingGroupId} IS NOT NULL`),
+    findingKnown: check(
+      'document_annotations_finding_known',
+      sql`${table.finding} IS NULL OR ${table.finding} IN (${list(FINDING_STATES)})`
+    ),
+    findingOnAPlace: check(
+      'document_annotations_finding_on_a_place',
+      sql`${table.finding} IS NULL OR ${table.shape} IN ('point', 'region')`
+    ),
+    notReadIsAnArea: check(
+      'document_annotations_not_read_is_an_area',
+      sql`${table.finding} IS DISTINCT FROM 'not_read' OR ${table.shape} = 'region'`
+    ),
+    findingGrouped: check(
+      'document_annotations_finding_grouped',
+      sql`(${table.finding} IS NULL) = (${table.findingGroupId} IS NULL)`
+    ),
   })
 )
 

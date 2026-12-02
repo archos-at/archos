@@ -138,6 +138,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':
     'The Fassung number it was set on, of that same document.',
+  'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
+    "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
   'lib/annotations/repository.ts#insertDocumentAnnotations|documentAnnotations':
     "The next number and the count, under the insert's lock, for a document the service read for writing.",
   'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':

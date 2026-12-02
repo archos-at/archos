@@ -160,6 +160,8 @@ const MARK: AnnotationRecord = {
   kind: 'defect',
   body: 'Türbreite prüfen',
   basis: null,
+  finding: null,
+  findingGroupId: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: 'user_2',

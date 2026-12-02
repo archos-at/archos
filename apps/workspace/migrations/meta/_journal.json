@@ -2003,6 +2003,13 @@
       "when": 1795604400000,
       "tag": "0285_document_copy_run_target",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1795604500000,
+      "tag": "0286_annotation_findings",
+      "breakpoints": true
     }
   ]
 }

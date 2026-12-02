@@ -8,10 +8,23 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { replacingDocumentOf } from './carry'
-import { findDocumentAnnotation, type AnnotationRecord, type CarryLink } from './repository'
+import {
+  findDocumentAnnotation,
+  listFindingSiblings,
+  type AnnotationRecord,
+  type CarryLink,
+  type FindingSibling,
+} from './repository'
 import { latestWakesFor, agentWorkOf } from './agent-work'
 import { wakeOfReply, wakeSpansFor, type WakeSpan } from './wake-attribution'
-import { isOpenItem, type AnnotationReplyView, type AnnotationView, type CarryLinkView, type CarryTargetView } from './types'
+import {
+  isOpenItem,
+  type AnnotationReplyView,
+  type AnnotationView,
+  type CarryLinkView,
+  type CarryTargetView,
+  type FindingLinkView,
+} from './types'
 import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access'
 import { isMeasureShape } from './measure-shapes'
 
@@ -51,7 +64,7 @@ export function toView(
   names: Names,
   wakes: readonly WakeSpan[] = [],
   work: ReadonlyMap<string, AgentWakeRow> = new Map(),
-  linked: LinkedDocuments = new Map(),
+  linked: LinkedDocuments = NO_LINKS,
   carryWay: CarryWay | null = null
 ): AnnotationView {
   const wake = work.get(record.id)
@@ -73,6 +86,9 @@ export function toView(
     body: record.body,
     mentions: record.mentions,
     basis: record.basis,
+    finding: record.finding ?? null,
+    findingGroupId: record.findingGroupId ?? null,
+    alsoIn: alsoInOf(record, linked),
     authorKind: record.authorKind,
     status: record.status,
     assigneeUserId: record.assigneeUserId,
@@ -103,15 +119,34 @@ export function toView(
   }
 }
 
-type LinkedDocuments = ReadonlyMap<string, string>
+interface LinkedDocuments {
+  names: ReadonlyMap<string, string>
+  siblings: ReadonlyMap<string, readonly FindingSibling[]>
+}
+
+const NO_LINKS: LinkedDocuments = { names: new Map(), siblings: new Map() }
 
 const linkView = (link: CarryLink | null | undefined, linked: LinkedDocuments): CarryLinkView | null => {
-  const documentName = link ? linked.get(link.documentId) : undefined
+  const documentName = link ? linked.names.get(link.documentId) : undefined
   return link && documentName !== undefined ? { ...link, documentName } : null
 }
 
+function alsoInOf(record: AnnotationRecord, linked: LinkedDocuments): FindingLinkView[] {
+  if (!record.findingGroupId) return []
+  return (linked.siblings.get(record.findingGroupId) ?? []).flatMap((sibling) => {
+    const documentName = linked.names.get(sibling.documentId)
+    if (sibling.annotationId === record.id || documentName === undefined) return []
+    const { annotationId, documentId, number, page } = sibling
+    return [{ annotationId, documentId, number, page, documentName }]
+  })
+}
+
 export async function linkedDocuments(session: AuthorizedSession, records: readonly AnnotationRecord[]): Promise<LinkedDocuments> {
-  const ids = new Set<string>()
+  const groups = [...new Set(records.flatMap((record) => (record.findingGroupId ? [record.findingGroupId] : [])))]
+  const found = groups.length > 0 ? await listFindingSiblings(session.organizationId, groups) : []
+  const siblings = new Map<string, FindingSibling[]>()
+  for (const sibling of found) siblings.set(sibling.findingGroupId, [...(siblings.get(sibling.findingGroupId) ?? []), sibling])
+  const ids = new Set<string>(found.map((sibling) => sibling.documentId))
   for (const record of records) {
     if (record.carriedFrom) ids.add(record.carriedFrom.documentId)
     if (record.carriedTo) ids.add(record.carriedTo.documentId)
@@ -122,7 +157,7 @@ export async function linkedDocuments(session: AuthorizedSession, records: reado
       return doc ? ([id, documentDisplayName(doc)] as const) : null
     })
   )
-  return new Map(names.filter((entry): entry is readonly [string, string] => entry !== null))
+  return { names: new Map(names.filter((entry): entry is readonly [string, string] => entry !== null)), siblings }
 }
 
 interface CarryWay {

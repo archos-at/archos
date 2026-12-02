@@ -258,6 +258,50 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     expect(bare).toMatchObject({ shape: 'path', reading: null })
   })
 
+  it('refuses a finding the CHECKs of 0286 do not allow', async () => {
+    const doc = ids.second
+    const group = '7d1b2c3e-0000-4000-8000-00000000a286'
+    const refused = (extra: Parameters<typeof mark>[0]) => expect(insert(doc, [mark(extra)])).rejects.toThrow()
+    await refused({ finding: 'broken' as never, findingGroupId: group })
+    await refused({ finding: 'deviation', findingGroupId: null })
+    await refused({ findingGroupId: group })
+    await refused({ finding: 'not_read', findingGroupId: group })
+    await refused({ shape: 'line', points: [[0.1, 0.2], [0.4, 0.2]], finding: 'deviation', findingGroupId: group })
+    const [area] = await insert(doc, [
+      mark({ shape: 'region', x: 0.1, y: 0.1, w: 0.2, h: 0.2, finding: 'not_read', findingGroupId: group }),
+    ])
+    expect(area).toMatchObject({ finding: 'not_read', findingGroupId: group })
+  })
+
+  it('finds the other marks of a finding’s group across documents, and not those a carry replaced (0286)', async () => {
+    const group = '7d1b2c3e-0000-4000-8000-00000000b286'
+    const plan = await document(ids.project, `FloorPlan_${STAMP}.pdf`)
+    const elevation = await document(ids.project, `Elevation_${STAMP}.pdf`)
+    const [onPlan] = await insert(plan, [mark({ finding: 'deviation', findingGroupId: group, basis: 'required 1.20 m' })])
+    const [onElevation] = await insert(elevation, [mark({ finding: 'deviation', findingGroupId: group })])
+    await insert(elevation, [mark({ body: 'no finding' })])
+
+    const siblings = await inOrg(ORG, () => repo.listFindingSiblings(ORG, [group]))
+    expect(siblings.map((entry) => [entry.documentId, entry.annotationId, entry.number, entry.page])).toEqual([
+      [plan, onPlan.id, onPlan.number, 1],
+      [elevation, onElevation.id, onElevation.number, 1],
+    ])
+    expect(await inOrg(OTHER_ORG, () => repo.listFindingSiblings(OTHER_ORG, [group]))).toEqual([])
+
+    const carried = await inOrg(ORG, () =>
+      repo.carryAnnotationToDocument({
+        organizationId: ORG,
+        source: onElevation,
+        target: { documentId: elevation, versionId: null },
+        values: { mentions: [], assigneeUserId: null },
+        closedBy: USER,
+      })
+    )
+    expect(carried).toMatchObject({ finding: 'deviation', findingGroupId: group })
+    const after = await inOrg(ORG, () => repo.listFindingSiblings(ORG, [group]))
+    expect(after.map((entry) => entry.annotationId)).toEqual([onPlan.id, carried?.id])
+  })
+
   it('sets a mark the asker asked the agent for open, with the asker behind it, and closes it in their name', async () => {
     const [row] = await insert(ids.document, [mark()], { authorKind: 'piloti', acceptedBy: USER })
     expect(row).toMatchObject({ status: 'open', authorKind: 'piloti', createdBy: USER, acceptedBy: USER })

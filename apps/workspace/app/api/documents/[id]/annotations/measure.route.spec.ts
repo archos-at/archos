@@ -100,6 +100,8 @@ const RECORD: AnnotationRecord = {
   kind: 'hint',
   body: 'Distance',
   basis: null,
+  finding: null,
+  findingGroupId: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,

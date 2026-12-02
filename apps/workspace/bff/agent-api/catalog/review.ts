@@ -219,7 +219,7 @@ export const reviewOperations = [
     summary: 'List the annotations on a document',
     description:
       'Every annotation on the document with its place, status, assignee and replies, including ' + PRODUCT_NAME + '’s open proposals. ' +
-      'The ids feed annotation-get.',
+      'A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.',
     method: 'GET',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -231,7 +231,8 @@ export const reviewOperations = [
     summary: 'Place an annotation on a document',
     description:
       'Sets an annotation at a place on the document (page position or text range) with a kind and a body. ' +
-      'Returns it with its number. Colleagues in `mentions` are told.',
+      'The result of a check is a finding: `finding` (deviation, undecidable, met, not_read on a region), its evidence in `basis`, ' +
+      'and the `findingGroupId` of the same finding on another document to link them. Returns it with its number. Colleagues in `mentions` are told.',
     method: 'POST',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -259,7 +260,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Change, resolve or reassign an annotation',
     description:
-      'Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation; send at least one field. ' +
+      'Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation, or changes its `finding` ' +
+      '(null: an ordinary annotation) or `findingGroupId`; send at least one field. ' +
       '`expectedStatus` guards against overwriting a colleague’s change; `carryToCurrent` carries it onto the current revision.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
