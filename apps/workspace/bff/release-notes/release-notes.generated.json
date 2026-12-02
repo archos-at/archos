@@ -43,6 +43,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "„Kopieren nach …“ now copies files and folders to another place you may file in: another of your projects, the Bürobibliothek or Meine Ablage, for example a standard detail from the Bürobibliothek into a project or the plans of a previous project into a new one. Pick the place at the top of the folder list; the message afterwards names where the copies went, opens that folder, and undoes the copy.",
+            "de": "„Kopieren nach …“ kopiert Dateien und Ordner jetzt an einen anderen Ort, an dem Sie sie ablegen können, etwa in ein anderes Ihrer Projekte, die Bürobibliothek oder Meine Ablage – zum Beispiel ein Standarddetail aus der Bürobibliothek in ein Projekt oder die Pläne eines früheren Projekts in ein neues. Wählen Sie den Ort oben in der Ordnerliste aus; die anschließende Meldung nennt den Zielort, öffnet den Ordner und bietet die Möglichkeit, den Kopiervorgang rückgängig zu machen."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "A file's menu has „Link kopieren“ and „In neuem Tab öffnen“. The link opens the file in its folder.",
             "de": "Im Menü einer Datei finden Sie „Link kopieren“ und „In neuem Tab öffnen“. Der Link öffnet die Datei in ihrem Ordner."
           }
