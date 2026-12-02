@@ -88,6 +88,18 @@ export async function resolveAgentDocument(
   return { id: document.id, name: document.filename, projectId: document.projectId ?? null, personal: document.ownerUserId != null }
 }
 
+export type AgentDocumentShelf = 'project' | 'office' | 'session'
+
+const shelfOf = (document: AgentDocument): AgentDocumentShelf =>
+  document.projectId ? 'project' : document.personal ? 'session' : 'office'
+
+const named = (document: AgentDocument) => ({
+  documentId: document.id,
+  documentName: document.name,
+  documentProjectId: document.projectId,
+  documentShelf: shelfOf(document),
+})
+
 interface AgentInRoom {
   organizationId: string
   conversationId: string
@@ -100,8 +112,7 @@ async function readRoom(session: AuthorizedSession, document: AgentDocument, age
   const self = agentPeer(agent.conversationId, agent.onBehalfOf).peerId
   const peers = (await roomSnapshot(document.id, agent.organizationId)).filter((peer) => peer.peerId !== self)
   return {
-    documentId: document.id,
-    documentName: document.name,
+    ...named(document),
     peers: peers.map((peer) => ({
       name: peer.name,
       kind: peer.kind,
@@ -122,7 +133,7 @@ async function gesture(session: AuthorizedSession, document: AgentDocument, agen
   for (const op of ops) {
     await publishAsAgent(document.id, agent.organizationId, agent, op)
   }
-  return { documentId: document.id, documentName: document.name, ok: true as const }
+  return { ...named(document), ok: true as const }
 }
 
 const setMark = (annotation: AnnotationView) => ({
@@ -209,8 +220,7 @@ async function update(session: AuthorizedSession, turn: Turn, request: UpdateReq
     ])
   }
   return {
-    documentId: document.id,
-    documentName: document.name,
+    ...named(document),
     annotationId: after.id,
     number: after.number,
     status: after.status,
@@ -225,7 +235,7 @@ async function remove(session: AuthorizedSession, turn: Turn, annotationId: stri
   const mark = await readAnnotation(session, document.id, annotationId)
   await deleteAnnotation(session, document.id, annotationId, AGENT)
   await recordAgentChanges(turn.origin, [markChange(mark, { op: 'delete', before: markState(mark), after: null })])
-  return { documentId: document.id, documentName: document.name, annotationId: mark.id, number: mark.number, body: mark.body }
+  return { ...named(document), annotationId: mark.id, number: mark.number, body: mark.body }
 }
 
 async function reply(session: AuthorizedSession, turn: Turn, annotationId: string, body: string) {
@@ -245,8 +255,7 @@ async function reply(session: AuthorizedSession, turn: Turn, annotationId: strin
   ])
   await tellAttention(turn, annotation, 'reply', replyId)
   return {
-    documentId: document.id,
-    documentName: document.name,
+    ...named(document),
     annotationId: annotation.id,
     number: annotation.number,
     replies: annotation.replies.length,
@@ -315,16 +324,16 @@ export async function runAgentAnnotationRequest(
         { op: 'presence', state: 'gone' },
       ])
     case 'list':
-      return { ...(await listAnnotationsForAgent(session, documentId)), documentName: document.name }
+      return { ...(await listAnnotationsForAgent(session, documentId)), ...named(document) }
     case 'propose': {
       const { annotations } = await proposeAnnotations(session, documentId, request.proposals)
       await afterSet(turn, annotations)
-      return { documentId, documentName: document.name, proposed: annotations.map(setMark) }
+      return { ...named(document), proposed: annotations.map(setMark) }
     }
     case 'create': {
       const { annotations } = await setAnnotationsForAsker(session, documentId, request.marks)
       await afterSet(turn, annotations)
-      return { documentId, documentName: document.name, created: annotations.map(setMark) }
+      return { ...named(document), created: annotations.map(setMark) }
     }
     case 'update':
       return update(session, turn, request)

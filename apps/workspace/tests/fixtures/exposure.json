@@ -3824,12 +3824,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "a model’s summary of ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-answer-feedback-export": {
    "kind": "catalog",
@@ -3837,12 +3834,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "an export of ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-answer-feedback-get": {
    "kind": "catalog",
@@ -3850,12 +3844,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-answer-feedback-options-get": {
    "kind": "catalog",
@@ -3863,12 +3854,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "counts over ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text: a search over that text answers by its count"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-audit-portal-link": {
    "kind": "catalog",

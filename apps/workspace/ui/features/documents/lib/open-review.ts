@@ -2,7 +2,7 @@
 
 import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { openFiledDocument } from './open-filed-document'
+import { openDocumentPeek, type DocumentPeekTarget } from './open-filed-document'
 import { documentFilesHref } from './document-question'
 
 export const REVIEW_PARAM = 'review'
@@ -111,8 +111,13 @@ export function readDocumentBack(params: Pick<URLSearchParams, 'get'> | null | u
 
 export const isProjectChatPath = (pathname: string): boolean => /^\/app\/projects\/[^/]+\/chat\/?$/.test(pathname)
 
+export const isPersonalChatPath = (pathname: string): boolean => /^\/app\/personal\/chat\/?$/.test(pathname)
+
+const hostsDocumentBeside = (pathname: string): boolean => isProjectChatPath(pathname) || isPersonalChatPath(pathname)
+
 export interface DocumentBesideOptions {
-  projectId: string
+  projectId: string | null
+  source?: DocumentPeekTarget['source']
   projectName?: string | null
   canCollaborate?: boolean
 }
@@ -123,8 +128,9 @@ export async function showDocumentBeside(documentId: string, options: DocumentBe
     if (preview.hidden || preview.mode === 'modal') preview.peek()
     return true
   }
-  return openFiledDocument({
+  return openDocumentPeek({
     documentId,
+    source: options.source ?? 'project',
     projectId: options.projectId,
     projectName: options.projectName,
     canCollaborate: options.canCollaborate,
@@ -140,7 +146,8 @@ export type OpenReviewResult = 'beside' | 'files' | 'unavailable'
 
 export async function openReviewAt(target: ReviewTarget, options: OpenReviewOptions): Promise<OpenReviewResult> {
   const location = options.location ?? window.location
-  if (!isProjectChatPath(location.pathname)) {
+  if (!hostsDocumentBeside(location.pathname)) {
+    if (!options.projectId) return 'unavailable'
     options.navigate(reviewFilesHref(options.projectId, target), 'push')
     return 'files'
   }
