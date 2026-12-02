@@ -66,3 +66,13 @@ def test_an_outline_holding_two_stamps_gives_its_combined_area_to_neither() -> N
     rooms = {room.number: room for room in with_measured_areas(sheet, plan_rooms(sheet, 1), 1)}
 
     assert rooms["0.05"].measured is None and rooms["0.06"].measured is None
+
+
+def test_a_page_with_no_scale_finds_its_outlines_at_the_assumed_scale_but_measures_no_area() -> None:
+    drawn = FloorSheet(stored_region=False, scale_note=False)
+    drawn.page.text(*drawn.at(4.5, 5.2), "0.05 Hall", size=9)
+    sheet = sheet_of(drawn.page)
+
+    rooms = with_measured_areas(sheet, plan_rooms(sheet, 1), 1)
+
+    assert next(room for room in rooms if room.number == "0.05").measured is None
