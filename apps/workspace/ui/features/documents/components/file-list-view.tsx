@@ -282,7 +282,7 @@ const FileListRowItem = memo(function FileListRowItem({
   const threadFacts = useMailThreadFileFacts(file)
   const approvalState = documentBadgeState(approvalSubject)
   const lit = useFilingHighlighted(file.id)
-  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable)
+  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
   const row = (
     <TableRow
       data-file-row

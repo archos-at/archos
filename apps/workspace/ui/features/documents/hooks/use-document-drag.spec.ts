@@ -7,6 +7,7 @@ import {
   DOCUMENT_IDS_DRAG_TYPE,
   FOLDER_DRAG_TYPE,
   documentDragProps,
+  downloadUrlOf,
   draggedFolderId,
   folderDragProps,
   isExternalFileDrag,
@@ -44,6 +45,26 @@ describe('documentDragProps', () => {
 
     expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_DRAG_TYPE, 'doc-1')
     expect(dt.effectAllowed).toBe('move')
+  })
+})
+
+describe('dragging a file out of the browser', () => {
+  it('names the file and where to fetch it, so the desktop or a mail can take it', () => {
+    expect(downloadUrlOf('d 1', { filename: 'Plan: EG.pdf', contentType: 'application/pdf' }, 'https://app.test')).toBe(
+      'application/pdf:Plan_ EG.pdf:https://app.test/api/documents/d%201/download?redirect=1'
+    )
+  })
+
+  it('carries a DownloadURL for one file, and none for a selection', () => {
+    const one = transfer([])
+    documentDragProps('doc-1', null, null, { filename: 'Plan.pdf' }).onDragStart({ dataTransfer: one } as unknown as React.DragEvent)
+    expect(one.setData).toHaveBeenCalledWith('DownloadURL', expect.stringMatching(/^application\/octet-stream:Plan\.pdf:/))
+
+    const many = transfer([])
+    Object.assign(many, { setDragImage: vi.fn() })
+    const group = { idsWith: () => ['doc-1', 'doc-2'], label: (count: number) => `${count} files` }
+    documentDragProps('doc-1', null, group, { filename: 'Plan.pdf' }).onDragStart({ dataTransfer: many } as unknown as React.DragEvent)
+    expect(many.setData).not.toHaveBeenCalledWith('DownloadURL', expect.anything())
   })
 })
 

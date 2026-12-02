@@ -40,6 +40,10 @@ export const documentDownloadQuerySchema = z.object({
       'pdf: the PDF the product renders from an office document or a DXF drawing (a DXF at a standard scale), ' +
         'instead of the original file. A stored PDF is itself. 415 for any other file.'
     ),
+  redirect: z
+    .literal('1')
+    .optional()
+    .describe('1: answer with a redirect to the presigned URL instead of JSON, for a file dragged out of the browser.'),
 })
 
 export const documentSummaryQuerySchema = documentSummaryFilterSchema.extend(shelfSelectorFields)

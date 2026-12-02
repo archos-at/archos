@@ -82,7 +82,23 @@ function showCountAsDragImage(event: React.DragEvent, label: string): void {
   setTimeout(() => ghost.remove(), 0)
 }
 
-export function documentDragProps(documentId: string, from: string | null = null, group: DocumentDragGroup | null = null) {
+export interface DraggedFile {
+  filename: string
+  contentType?: string | null
+}
+
+export function downloadUrlOf(documentId: string, file: DraggedFile, origin: string): string {
+  const name = file.filename.replace(/[:\n\r]/g, '_')
+  const type = file.contentType || 'application/octet-stream'
+  return `${type}:${name}:${origin}/api/documents/${encodeURIComponent(documentId)}/download?redirect=1`
+}
+
+export function documentDragProps(
+  documentId: string,
+  from: string | null = null,
+  group: DocumentDragGroup | null = null,
+  file: DraggedFile | null = null
+) {
   return {
     draggable: true,
     onDragStart: (event: React.DragEvent) => {
@@ -91,17 +107,19 @@ export function documentDragProps(documentId: string, from: string | null = null
       if (ids.length > 1) {
         event.dataTransfer.setData(DOCUMENT_IDS_DRAG_TYPE, JSON.stringify(ids))
         if (group) showCountAsDragImage(event, group.label(ids.length))
+      } else if (file) {
+        event.dataTransfer.setData('DownloadURL', downloadUrlOf(documentId, file, window.location.origin))
       }
-      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.effectAllowed = file ? 'copyMove' : 'move'
       beginInternalDrag({ kind: 'document', id: documentId, from })
     },
     onDragEnd: endInternalDrag,
   }
 }
 
-export function useDocumentDragProps(documentId: string, from: string | null, enabled: boolean) {
+export function useDocumentDragProps(documentId: string, from: string | null, enabled: boolean, file: DraggedFile | null = null) {
   const group = useContext(DocumentDragGroupContext)
-  return enabled ? documentDragProps(documentId, from, group) : {}
+  return enabled ? documentDragProps(documentId, from, group, file) : {}
 }
 
 export function draggedDocumentIds(dataTransfer: DataTransfer): string[] {

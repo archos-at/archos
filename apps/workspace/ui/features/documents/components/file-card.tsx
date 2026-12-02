@@ -219,7 +219,7 @@ export const FileCard = memo(function FileCard({
   const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status)
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
   const lit = useFilingHighlighted(file.id)
-  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable)
+  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
 
   return (
     <TileShell

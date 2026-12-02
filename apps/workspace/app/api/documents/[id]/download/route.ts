@@ -8,7 +8,9 @@ type Params = { id: string }
 export const GET = apiRoute<Params>(
   async ({ session, params, request }) => {
     await refuseLicensedFileForAgent(session, params.id)
-    return getDocumentDownload(session, params.id, parseQuery(request, documentDownloadQuerySchema))
+    const { redirect, ...options } = parseQuery(request, documentDownloadQuerySchema)
+    const download = await getDocumentDownload(session, params.id, options)
+    return redirect ? Response.redirect(download.downloadUrl, 302) : download
   },
   { authz: { enforcedBy: 'getDocumentDownload -> getAccessibleDocument (project:view)' } }
 )
