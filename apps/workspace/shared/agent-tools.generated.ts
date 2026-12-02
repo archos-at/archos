@@ -27,6 +27,7 @@ export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "remember": "note",
   "reply": "annotations",
   "room": "annotations",
+  "show_view": "view",
   "surface_documents": "documents",
   "web_search_tool": "webSearch",
   "write_file": "draft"
@@ -50,5 +51,6 @@ export const TOOL_STATUS_KEYS = [
   "status.action.look",
   "status.action.remember",
   "status.action.taskCreated",
+  "status.action.viewShown",
   "status.action.workspaceCall"
 ] as const

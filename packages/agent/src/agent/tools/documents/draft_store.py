@@ -479,6 +479,23 @@ class DraftBackend(StoreBackend):
         show_draft(file_path, value)
         return None
 
+    async def ashow(self, file_path: str, content: str, title: str) -> str | None:
+        text = normalize_draft_text(content)
+        refusal = path_refusal(file_path) or _root_write_refusal(file_path)
+        if refusal is not None:
+            return refusal
+        usage = await self.ausage(file_path)
+        stored = 0 if usage.content is None or usage.is_binary else draft_bytes(usage.content)
+        refusal = ceiling_refusal(usage.total_bytes - stored + draft_bytes(text), file_path)
+        if refusal is not None:
+            return refusal
+        own = {key: value for key, value in (await self._aown(file_path)).items() if key != MADE_BY_KEY}
+        result = await super().awrite(file_path, text)
+        if result.error is not None:
+            return result.error
+        await self._arecord(file_path, usage.version + 1, {**own, PRESENTED_KEY: True, PRESENTED_TITLE_KEY: title})
+        return None
+
     async def apresent(self, file_path: str, title: str = "") -> dict | None:
         store = self._get_store()
         namespace = self._get_namespace()
