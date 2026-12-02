@@ -11,7 +11,7 @@ vi.mock('@/lib/authz/projects', () => ({
 
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
-  requireSkillsEnabled: vi.fn().mockReturnValue(null),
+  requireAutomationEnabled: vi.fn().mockReturnValue(null),
 }))
 
 vi.mock('@/lib/conversations/repository', () => ({
@@ -107,7 +107,7 @@ vi.mock('./backend-client', async (importActual) => {
 })
 
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
+import { requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { resolveConversationContext } from '@/lib/conversation-context'
@@ -224,7 +224,7 @@ function runRow(overrides: Partial<TaskRun> = {}): TaskRun {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin' } as never)
-  vi.mocked(requireSkillsEnabled).mockReturnValue(null)
+  vi.mocked(requireAutomationEnabled).mockReturnValue(null)
   vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
   vi.mocked(findProjectInOrg).mockResolvedValue({ collectionName: 'proj_x', status: 'active' } as never)
   vi.mocked(resolveConversationContext).mockImplementation(async (_session, request) => {
@@ -660,6 +660,16 @@ describe('fireScheduledJob', () => {
     expect(vi.mocked(repository.insertRun).mock.calls[0][0]).toMatchObject({ status: 'skipped' })
   })
 
+  it('skips a schedule where the organization has skills but no task automation', async () => {
+    vi.mocked(isOrgFeatureEnabled).mockImplementation(async (flag) => flag === 'skills')
+
+    const result = await fireScheduledJob(definitionRow())
+
+    expect(result).toEqual({ fired: false, reason: 'feature-disabled' })
+    expect(isOrgFeatureEnabled).toHaveBeenCalledWith('task-automation', 'org_1')
+    expect(submitJob).not.toHaveBeenCalled()
+  })
+
   it('skips a schedule whose project is closed, visibly, and submits nothing (ADR-0090)', async () => {
     vi.mocked(findProjectInOrg).mockResolvedValueOnce({ collectionName: 'proj_x', status: 'closed' } as never)
 
@@ -827,7 +837,7 @@ describe('submitAgentRun', () => {
 
 describe('surfaces intentionally left to their own specs', () => {
   it('keeps the feature gate and API errors wired', () => {
-    expect(requireSkillsEnabled(session)).toBeNull()
+    expect(requireAutomationEnabled(session)).toBeNull()
     expect(ForbiddenError).toBeDefined()
     expect(BadRequestError).toBeDefined()
     expect(resolveSelectableSkills).toBeDefined()

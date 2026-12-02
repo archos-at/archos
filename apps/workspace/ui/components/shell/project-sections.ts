@@ -27,7 +27,7 @@ export type ProjectSectionKey =
 export type ProjectNavGroup = 'work' | 'org'
 
 export interface ProjectSectionFlags {
-  showSkills?: boolean
+  showAutomation?: boolean
   canAccessOfficeShelf?: boolean
   canAccessOfficeStandards?: boolean
   showKnowledge?: boolean
@@ -84,7 +84,7 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     segment: 'automation',
     icon: Zap,
     i18nKey: 'automation',
-    gate: 'showSkills',
+    gate: 'showAutomation',
     inRail: true,
     shortcutKey: 'j',
     group: 'work',

@@ -77,7 +77,7 @@ function shell(tour: TourId, reader: Omit<TourReader, 'phone'>): void {
         canManageOrganization={reader.canManageOrganization}
         canViewOrganization
         showModels={false}
-        showSkills={false}
+        showAutomation={false}
       />
     </>,
   )

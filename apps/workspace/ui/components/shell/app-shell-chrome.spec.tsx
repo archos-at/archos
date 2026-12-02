@@ -49,7 +49,7 @@ const baseProps = {
   canManagePlatform: false,
   canAccessOfficeShelf: true,
   canAccessInbox: true,
-  showSkills: false,
+  showAutomation: false,
   showModels: false,
   tours: { welcome: false, project: false },
   overlay: null,

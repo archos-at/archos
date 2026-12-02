@@ -53,7 +53,7 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
           canManagePlatform={false}
           canAccessOfficeShelf
           canAccessInbox
-          showSkills={false}
+          showAutomation={false}
           showModels={false}
           tours={NO_TOURS}
           overlay={null}
