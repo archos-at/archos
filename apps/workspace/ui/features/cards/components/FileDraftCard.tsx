@@ -72,7 +72,7 @@ const InlineDraftView: FC<{ title: string; name: string; urls: DraftFileUrls; lo
 }) => {
   const [ref, seen] = useSeenOnce<HTMLDivElement>()
   return (
-    <div ref={ref} className="min-h-20 overflow-hidden rounded-surface border" data-testid="file-draft-view">
+    <div ref={ref} className="-mx-2 min-h-20" data-testid="file-draft-view">
       {seen && (
         <HtmlView
           title={title}
