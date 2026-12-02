@@ -270,7 +270,7 @@ class FileInfo(BaseModel):
         None,
         description=(
             "The agent's open suggestion that this document is a newer Fassung of another: of (the older file name), "
-            "confidence (0..1), reason (German, short), basis ('title_block', 'name' or 'content'). "
+            "confidence (0..1), reason (German, short), basis ('title_block', 'name', 'content' or 'sheet'). "
             "Absent once dismissed."
         ),
     )

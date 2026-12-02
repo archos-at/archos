@@ -131,6 +131,7 @@ def _record_summary(
         collection_name,
         file_name,
         all_documents,
+        page_map=file.page_map,
         photo=file.photo,
         config=run.config,
         replaced=previous is not None,
@@ -195,7 +196,15 @@ def _record_revisions(
         revision_facts=revision_facts,
         document_id=file.document_id,
         confirmed_older_id=facts.confirmed_older_id,
+        sheet=_sheet_look(run, file),
     )
+
+
+def _sheet_look(run: JobRun, file: FileRun) -> Any:
+    from knowledge_layer.ingest.sheet_match import SheetLook
+
+    page = file.page_map.first_drawing() if file.page_map is not None else None
+    return SheetLook(file.source_path, page, run.organization_id) if page else None
 
 
 def _record_doc_class(run: JobRun, file: FileRun, enrichment: Any) -> None:

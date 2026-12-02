@@ -7769,6 +7769,110 @@
         }
       }
     },
+    "/api/projects/{id}/sheets": {
+      "get": {
+        "operationId": "project-sheet-list",
+        "summary": "List a project's sheet index",
+        "description": "One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale, storey (read from the title block text, else null), sources per value, laterIndex when another document prints the same number at a higher index. Page with nextCursor; open rows with document-get.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this kind, e.g. drawing.",
+              "type": "string",
+              "enum": [
+                "drawing",
+                "text",
+                "table",
+                "photo",
+                "form"
+              ]
+            },
+            "description": "Only this kind, e.g. drawing."
+          },
+          {
+            "name": "drawingNumber",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this drawing number, however spelled.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "description": "Only this drawing number, however spelled."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List a project's sheet index",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/uploads": {
       "get": {
         "operationId": "project-upload-list",

@@ -74,6 +74,10 @@ def score(instructions: str, levels: Sequence[str]) -> dict[str, Any]:
     return {"type": "score", "instructions": instructions, "criteria": list(levels)}
 
 
+def box(instructions: str) -> dict[str, Any]:
+    return {"type": "box", "instructions": instructions}
+
+
 def text_part(text: str) -> dict[str, Any]:
     return {"type": "text", "text": text}
 
@@ -124,6 +128,19 @@ class Decision:
         value = answer.get("score")
         return float(value) if isinstance(value, (int, float)) and math.isfinite(float(value)) else None
 
+    def box(self, key: str) -> tuple[tuple[float, float, float, float], float] | None:
+        answer = self.answers.get(key)
+        edges = answer.get("box") if isinstance(answer, Mapping) else None
+        if not isinstance(edges, Mapping):
+            return None
+        sides = [_probability(edges.get(side)) for side in ("left", "top", "right", "bottom")]
+        if any(side is None for side in sides):
+            return None
+        left, top, right, bottom = (float(side) for side in sides if side is not None)
+        if right <= left or bottom <= top:
+            return None
+        return (left, top, right, bottom), _probability(answer.get("confidence")) or 0.0
+
     def summary(self) -> dict[str, float | str | None]:
         out: dict[str, float | str | None] = {}
         for key, answer in self.answers.items():
@@ -136,6 +153,10 @@ class Decision:
                 chosen, distribution = self.choice(key)
                 out[key] = chosen
                 out[f"{key}.p"] = round(distribution.get(chosen or "", 0.0), 3)
+            elif kind == "box" or (isinstance(answer, Mapping) and "box" in answer):
+                found = self.box(key)
+                out[key] = ",".join(f"{side:.3f}" for side in found[0]) if found else None
+                out[f"{key}.p"] = round(found[1], 3) if found else None
         return out
 
 

@@ -169,6 +169,21 @@ Index and Rev read off a title block, a different thing. The routes are
 `/api/documents/{id}/revision`, `…/revision-compare` and `…/revision-candidates`
 (the `fassung` paths redirect for one release), and the listing property is `revision`.
 
+**Plankopf** (title block):
+The framed field on a drawing sheet that names it: project, Plannummer (drawing
+number), Index, date, scale. ARCHOS finds it on each page and reads what is
+printed in it from the PDF's text; a value not printed there stays empty.
+_Code_: `title_block`; what it says about a document is `revision_facts`.
+
+**Planliste** (sheet index):
+The project's list of its drawing sheets: one row per page (Blatt) the page map
+recognised, with its Plannummer, Index, view (Grundriss, Schnitt, Ansicht,
+Lageplan, Detail), storey and scale. A row is a sheet, not a file: one PDF can
+hold many sheets, and the same Plannummer at a higher Index in another file is
+its later Fassung, offered for a person to confirm.
+_Code_: `sheet` (`project-sheet-list`, `apps/workspace/bff/sheets/`); the page
+map is `document_page_map` and `knowledge_layer/ingest/page_map.py`.
+
 **Freigabe** (approval):
 The office approving one Fassung, and only that. Its status (*Freigabestatus*)
 has eight words: Entwurf, In Prüfung, Änderungen angefordert, Freigegeben,

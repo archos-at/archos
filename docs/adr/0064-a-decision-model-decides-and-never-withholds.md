@@ -315,6 +315,57 @@ a decision that did not run leaves `changed`, and a person (or an agent's
 proposal) resolves or carries the mark through the mark's own update. A licensed
 copy whose office has not confirmed AI processing is not shown to it.
 
+*Amended 2026-12-02:* the page map.
+
+**Use 16 — what each page of an upload is, and where its title block sits**
+(`knowledge_layer/ingest/page_map.py`, `page_map_look.py`, slot `ingest:page_map`).
+Every page of a project PDF, up to 120, is looked at by Jev 1.14 at ingest,
+beside the vision stage, in two calls per page, each a grey image of 280–1568 px
+a side (`knowledge_layer/sheet/page_images.py`):
+
+1. *The glance*, the whole page, all questions at once (they run in parallel,
+   so more questions cost no latency): a `kind` choice (drawing, text, table,
+   photo, form), a `view` choice (floor plan, section, elevation, site plan,
+   detail), a `storey` choice over the storeys a floor plan names (KG, UG, EG,
+   1.–5. OG, DG, none) and a `box` around the title block — the kind, view and
+   box are what `task be:eval:decisions:vision` measured (16/16, title block
+   IoU 0.88-0.96).
+2. *The closer look*, only where a title block was found: the title block
+   cropped from the PDF at up to 1568 px, with a `box` each for the drawing
+   number field, the index field and the scale field.
+
+Jev does not supply a value; it says where to read. The drawing number, index
+and scale are the PDF's own text inside the field Jev drew, and where it drew
+none, a label and the value beside or under it inside the title block (the
+latest row of an index column; `knowledge_layer/sheet/title_block_text.py`).
+The storey is the title block's or the page's floor plan heading, and only
+when neither names one, the `storey` choice at 0.8. A title block with no text
+in the PDF (a scan) is asked one more choice: which of the drawing-number-shaped
+strings found elsewhere in the page's text layer it prints, or none; a pick at
+0.8 is stored as `text_layer_choice`. A page with no text layer at all gets no
+number. A kind or view under 0.6, or a box under 0.5 confidence, is nothing.
+Each value carries its source (`decision` with its probability,
+`title_block_text`, `page_text`, `text_layer_choice`). The rows go to the BFF
+(`document_page_map`, migration 0288) as the project's sheet index, which a
+person sees in the folder brief as the sheet index and the agent reads with
+`project-sheet-list`. When the drawing analysis read no title block, the page
+map's becomes the document's `revision_facts`, so a later index of the same
+drawing number is proposed as a newer revision by the existing title-block step,
+whatever the files are called.
+
+When no drawing number was read at all, the revision step looks instead
+(`knowledge_layer/ingest/sheet_match.py`, slot `revision:sheet_match`): the new
+upload's first drawing page and the first page of up to eight of the
+collection's open PDF documents (newest first, held and refused ones left out)
+as numbered thumbnails, and one choice: which existing sheet is an earlier
+revision of this one, or none. A pick at 0.8 is a suggestion with `basis: sheet`
+("The two sheets show the same drawing …"); below it, the content judge
+reads as before. Every proposal is a suggestion a person confirms, never a link.
+It only adds: the map runs beside the ingest, a decision that did not run,
+timed out or failed leaves the ingest exactly as before (nothing stored, no
+facts, the judge as before), and nothing the map says drops a page from reading
+or indexing.
+
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as
 numbers, the served model, the latency and the usage the cost reads off; never
@@ -425,6 +476,12 @@ numbers above are one run on German questions the product actually gets.
   `frontends/ui/src/lib/cross-project/service.spec.ts` (the `order` only
   reorders a closed scope): uses 10-12 reorder and flag, never drop, and a
   decision that did not run leaves everything as it was.
+- `tests/knowledge_layer_tests/test_page_map.py`, `test_page_map_ingest.py`:
+  use 16 reads values only from the text layer, leaves an unsure kind, view or
+  box empty, proposes a later index by drawing number under any file name, and
+  an ingest with decisions off or failing stores nothing and succeeds;
+  `apps/workspace/bff/sheets/repository.integration.spec.ts`: the rows are the
+  organization's and the reader's.
 - `tests/aiq_agent/common/test_decisions.py::TestLangfuseSeesEveryDecision`,
   `observability/test_decision_trace.py`: one generation per call or batch,
   with usage, and never a state.
