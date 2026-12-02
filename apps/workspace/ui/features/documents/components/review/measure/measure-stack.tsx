@@ -6,8 +6,10 @@ import { FloatingNote } from '@/components/ui/floating-toolbar'
 import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
 import type { TapeCount } from '@/lib/drawing-tape/wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
+import { CountFindings } from './count-findings'
 import { MeasureModeStrip } from './measure-mode-strip'
 
 const step = (tape: DocumentReview['tape']): 'start' | 'next' | 'close' => {
@@ -24,7 +26,7 @@ export function MeasureStack({
   onSetScale,
   settingScale = false,
 }: {
-  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'> & Partial<Pick<DocumentReview, 'create'>>
+  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'> & Partial<Pick<DocumentReview, 'create' | 'createBatch'>>
   page: number
   touch: boolean
   scale: JSX.Element
@@ -100,6 +102,8 @@ export function MeasureStack({
       {tape.count && tape.page !== null && !settingScale && (
         <CountResult
           count={tape.count}
+          page={tape.page ?? page}
+          onFindings={review.createBatch}
           onKeep={(body) => {
             const [x, y, w, h] = tape.count?.example ?? [0, 0, 0, 0]
             const place = { page: tape.page ?? page, shape: 'region' as const, x, y, w, h, points: null }
@@ -114,11 +118,15 @@ export function MeasureStack({
 
 function CountResult({
   count,
+  page,
   onKeep,
+  onFindings,
   onDiscard,
 }: {
   count: TapeCount
+  page: number
   onKeep: (body: string) => Promise<unknown>
+  onFindings?: (marks: AnnotationBatchMark[]) => Promise<unknown>
   onDiscard: () => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -177,6 +185,7 @@ function CountResult({
           </Button>
         </>
       )}
+      {onFindings && <CountFindings count={count} page={page} name={name} onCreate={onFindings} />}
       {state === 'failed' && (
         <span role="alert" className="text-destructive">
           {t('review.measure.failed')}

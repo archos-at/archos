@@ -163,6 +163,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "A drawing now shows its tools on the drawing itself: Measure, Room area and Count sit at the top of the page, on a phone too. One click opens the review with that tool in hand, so you no longer have to open Annotate first to find them.",
+            "de": "Eine Zeichnung zeigt ihre Werkzeuge jetzt direkt auf der Zeichnung: „Messen“, „Raumfläche“ und „Zählen“ befinden sich oben auf der Seite, auch auf dem Smartphone. Ein Klick öffnet die Prüfung mit dem jeweiligen Werkzeug bereits ausgewählt. So müssen Sie nicht mehr zuerst „Annotieren“ öffnen, um die Werkzeuge zu finden."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "Comparing two Fassungen of a drawing now reads both files: every place where lines or printed text changed is boxed exactly, a changed dimension shows before and now, the overlay lays the sheets exactly on one another even when cut differently, and a markup drawn over the PDF is named as one.",
             "de": "Beim Vergleich zweier Fassungen einer Zeichnung werden jetzt beide Dateien ausgelesen: Jede Stelle, an der sich Linien oder gedruckter Text geändert haben, wird exakt eingerahmt, bei geänderten Maßen werden alter und neuer Wert angezeigt, die Überlagerung legt die Zeichnungsblätter auch bei unterschiedlichem Zuschnitt exakt übereinander, und eine über das PDF gezeichnete Markierung wird als solche erkannt."
           }
@@ -301,6 +309,14 @@
           "text": {
             "en": "In every Papierkorb, a project's, the Bürobibliothek's and Meine Ablage's, you can tick several entries and restore them together, and „Papierkorb leeren“ deletes everything you may delete for good after asking how many entries go. Entries under a retention obligation stay, and the message says how many.",
             "de": "In den Papierkörben von Projekten, der Bürobibliothek und „Meine Ablage“ können Sie mehrere Einträge markieren und gemeinsam wiederherstellen. Mit „Papierkorb leeren“ löschen Sie nach einer Rückfrage alle Einträge endgültig, die Sie löschen dürfen. Einträge mit Aufbewahrungspflicht bleiben erhalten; die Meldung nennt ihre Anzahl."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Select two or more plans in a project's files, or open one for review, and choose \"Check plans\" to see a check plan before anything runs: what is compared, the focus and the check points. Once you start it, ARCHOS sets its findings on the plans and lists what it could not check, and why.",
+            "de": "Wählen Sie in den Projektdateien mindestens zwei Pläne aus oder öffnen Sie einen zur Prüfung und wählen Sie „Check plans“, um vor dem Start den Prüfplan einzusehen: was verglichen wird, den Fokus und die Prüfpunkte. Sobald Sie die Prüfung starten, kennzeichnet ARCHOS seine Feststellungen in den Plänen und listet auf, was nicht geprüft werden konnte und warum."
           }
         },
         {

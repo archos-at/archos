@@ -943,8 +943,17 @@ agent (`drawing_measure`) and an outside agent.
     whether its printed area agrees, kept as a `polygon` like an area (the server
     measures the kept points again). Two corners around a symbol show every find as a
     numbered box; Keep as annotation keeps the count as one region annotation
-    over the example, named by the person ("Doors: 19 counted"). One annotation per
-    find would be a browser loop over many writes (ADR-0121): not built.
+    over the example, named by the person ("Doors: 19 counted").
+  * *Findings from a count (2026-12-02):* Mark all as findings, beside Keep, asks which
+    finding (deviation, undecidable, met, not read) and turns every counted box into its
+    own region finding ("Doors 3 of 19"), in one request: `POST
+    /api/documents/{id}/annotations/batch`, operation `annotation-batch-create`, up to
+    200 points or regions in one transaction, all or none, a shared `findingGroupId`
+    optional. The request is held five seconds with Undo (and Ctrl+Z) before it is sent,
+    so undoing sends nothing. An outside agent runs the same operation (its door
+    `idempotencyKey` makes a repeat answer the first result); the agent's call is one
+    proposal card for the whole batch that the person accepts. No browser loop
+    (ADR-0121). The count list has no per-row selection, so it is all or nothing.
   * *Not built:* openings wider than 1.2 m (an open kitchen) are not closed, so such a
     room is refused; walls drawn in the same weight as furniture let furniture touching
     a wall cut the room; a symbol drawn at another scale, rotated by other than a
@@ -954,7 +963,7 @@ agent (`drawing_measure`) and an outside agent.
 
 Computing a scale for a sheet that gives no hint; sheet facts at ingestion; layer
 switching; one merged drawing tool; DWG; area rules by standard; straightening a scan;
-keeping each counted symbol as its own annotation (a count is kept as one, see
+choosing some of the counted places for findings (all of them are marked, see
 "The room at a point and counting by example").
 
 ## What every pull request owes

@@ -26,7 +26,7 @@ import { IfcFilePreview } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewDocumentPanel({ controller }: { controller: FilePreviewController }) {
-  const { actions, annotateLead, canPreview, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
+  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
   return (
     <>
           {/* Left: live preview, or a decorative page mock while loading / when
@@ -125,6 +125,7 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                         </>
                       )}
                       toolbarLead={annotateLead}
+                      stageHead={drawingTools}
                       className="size-full"
                     />
                   ) : (

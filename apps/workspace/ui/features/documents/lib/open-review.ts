@@ -4,6 +4,7 @@ import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { openDocumentPeek, type DocumentPeekTarget } from './open-filed-document'
 import { documentFilesHref } from './document-question'
+import { isPlanCheckPath } from './peek-room'
 
 export const REVIEW_PARAM = 'review'
 export const MARK_PARAM = 'mark'
@@ -113,7 +114,8 @@ export const isProjectChatPath = (pathname: string): boolean => /^\/app\/project
 
 export const isPersonalChatPath = (pathname: string): boolean => /^\/app\/personal\/chat\/?$/.test(pathname)
 
-const hostsDocumentBeside = (pathname: string): boolean => isProjectChatPath(pathname) || isPersonalChatPath(pathname)
+const hostsDocumentBeside = (pathname: string): boolean =>
+  isProjectChatPath(pathname) || isPersonalChatPath(pathname) || isPlanCheckPath(pathname)
 
 export interface DocumentBesideOptions {
   projectId: string | null

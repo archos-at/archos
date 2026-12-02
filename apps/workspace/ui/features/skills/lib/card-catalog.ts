@@ -11,6 +11,7 @@ export const SYSTEM_CARD_TYPES = [
   'canvas_activity',
   'look',
   'revision_compare',
+  'plan_check',
 ] as const
 
 export interface CardCatalogEntry {

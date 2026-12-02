@@ -31,8 +31,10 @@ from nat.plugin_api import register_function_group
 from ..execute.tool_data import WORKSPACE_ABOUT
 from ..execute.tool_data import ToolData
 from ..execute.tool_data import keep_tool_data
+from .cards import PLAN_CHECK_CREATE_OPERATION
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
+from .cards import emit_plan_check_card
 from .cards import emit_revision_compare_card
 from .cards import proposal_from
 from .client import WorkspaceError
@@ -170,11 +172,25 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             observed["compare_card"] = number
             if number is not None:
                 text = f"{text}\n\nThe person sees both pages side by side, the changes boxed: [[card:{number}]]."
+        text = _show_plan_check(result, arguments, text, observed)
         _record_read(result, arguments, observed)
         handed = await _hand_over_read(result, arguments, observed)
         text = f"{text}\n\n{handed}" if handed else text
     _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, observed)
     return text
+
+
+def _show_plan_check(result: Any, arguments: dict[str, Any], text: str, observed: dict[str, Any]) -> str:
+    if arguments.get("name") != PLAN_CHECK_CREATE_OPERATION or result.is_error:
+        return text
+    number = emit_plan_check_card(result.structured)
+    observed["plan_check_card"] = number
+    if number is None:
+        return text
+    return (
+        f"{text}\n\nThe person sees the check plan with Start, Change and Discard: [[card:{number}]]. "
+        "It runs only once they press Start."
+    )
 
 
 async def _hand_over_read(result: Any, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:

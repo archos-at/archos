@@ -12,6 +12,7 @@ import { FileOperationProposalCard } from './FileOperationProposalCard'
 import { CanvasActivityCard } from './CanvasActivityCard'
 import { LookCard } from './LookCard'
 import { RevisionCompareCard } from './RevisionCompareCard'
+import { PlanCheckCard } from '@/features/plan-checks'
 import { CalculationCard } from './CalculationCard'
 import { FormulaCard } from './FormulaCard'
 import { BuildingSectionCard } from '../schematics/BuildingSectionCard'
@@ -448,6 +449,14 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
     return (
       <FadeIn distance={6}>
         <LookCard document={card.document} items={card.items} />
+      </FadeIn>
+    )
+  }
+
+  if (card.type === 'plan_check') {
+    return (
+      <FadeIn distance={6}>
+        <PlanCheckCard projectId={card.project_id} checkId={card.plan_check_id} title={card.title} />
       </FadeIn>
     )
   }

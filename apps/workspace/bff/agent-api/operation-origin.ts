@@ -8,6 +8,7 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 
 const STAMPS: Readonly<Partial<Record<string, Stamp>>> = {
   'diagram-file': (input, conversationId) => ({ ...input, body: { ...asRecord(input.body), conversationId } }),
+  'plan-check-create': (input, conversationId) => ({ ...input, body: { ...asRecord(input.body), conversationId } }),
   'document-upload': (input, conversationId) => {
     const body = asRecord(input.body)
     return { ...input, body: { ...body, fields: { ...asRecord(body.fields), originConversationId: conversationId } } }
