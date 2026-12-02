@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentPropsWithRef, JSX } from 'react'
+import type { ComponentPropsWithRef, JSX, KeyboardEvent } from 'react'
 import { useContext, useState } from 'react'
 import { Folder } from 'lucide-react'
 import { motion } from '@/components/motion'
@@ -17,6 +17,7 @@ import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { FolderAccessMark, FolderReadOnlyBadge } from './folder-access-mark'
 import { FolderActionsMenu, FolderNameEditor, dropRing, useFolderLabels, type FolderTileProps } from './folder-navigation'
 import { FolderReadState } from './folder-read-state'
+import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 
 export function FolderRow({
   folder,
@@ -58,15 +59,25 @@ export function FolderRow({
   const changedAt = lastModified ?? folder.createdAt ?? null
   const count = t('folders.items', { count: itemCount })
 
+  const roving = useRovingItem(rovingKey('folder', folder.id))
+  const openOnEnter = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    rowProps.onKeyDown?.(event)
+    if (event.defaultPrevented || event.target !== event.currentTarget || editing || event.key !== 'Enter') return
+    event.preventDefault()
+    onOpen(folder.id)
+  }
+
   const empty = (className: string) => <TableCell className={cn('hidden', className, FILE_LIST_CELL)} />
 
   return (
     <TableRow
       {...rowProps}
+      {...roving}
+      onKeyDown={openOnEnter}
       data-row
       data-testid={`folder-row-${folder.id}`}
       data-drop-over={drop.isOver ? '' : undefined}
-      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] hover:bg-hover', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
+      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] hover:bg-hover focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
       {...(onDropFolder && !readOnly && !editing ? folderDragProps(folder.id, folder.parentId ?? null) : {})}
       {...drop.dropProps}
     >
@@ -81,6 +92,7 @@ export function FolderRow({
             data-attr="files-open"
             type="button"
             onClick={() => onOpen(folder.id)}
+            tabIndex={roving ? -1 : undefined}
             aria-label={openLabel}
             className="focus-visible:ring-ring flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-control text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-12"
           >

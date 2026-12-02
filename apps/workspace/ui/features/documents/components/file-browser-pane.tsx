@@ -25,7 +25,7 @@ import { FileTile } from './file-browser-tile'
 import { SemanticSearchResults } from './file-browser-semantic-results'
 import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
-import { FileGrid, FOLDER_GRID } from './file-grid'
+import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
 import { FileListView } from './file-list-view'
 import { FolderRow } from './folder-table-row'
 import { FolderActionsTrigger, FolderObjectMenu } from './folder-object-menu'
@@ -480,11 +480,13 @@ export function FileBrowserPane({
           </div>
         ) : (
           <div className={`${CONTENT_MAX} p-4`}>
-            <FileGrid>
-              {filteredFiles.map((file) => (
-                <Fragment key={file.id}>{fileCard(file, { where: folderNav ? folderNameOf(file.folderId) : undefined })}</Fragment>
-              ))}
-            </FileGrid>
+            <RovingGrid>
+              <FileGrid>
+                {filteredFiles.map((file) => (
+                  <Fragment key={file.id}>{fileCard(file, { where: folderNav ? folderNameOf(file.folderId) : undefined })}</Fragment>
+                ))}
+              </FileGrid>
+            </RovingGrid>
             {pagingFooter}
           </div>
         )
@@ -550,6 +552,7 @@ export function FileBrowserPane({
                 until hydration. The level's transition carries the grid: one animation, a Finder-style drill. */}
             {/* One grammar at every level: folders first, then files, each labelled when both are there (32px apart, 12px
                 over their tiles); a subfolder mixed them and stretched „Index C“ to a thumbnail's height (finding 9). */}
+            <RovingGrid>
             {folderNav && childFolders.length > 0 && (
               <section aria-label={t('folders.heading')} data-testid="folder-tiles">
                 {bothKinds && (
@@ -578,6 +581,7 @@ export function FileBrowserPane({
                 </FileGrid>
               </section>
             )}
+            </RovingGrid>
             {pagingFooter}
         </motion.div>
       )}

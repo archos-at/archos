@@ -453,6 +453,7 @@ export function FolderCard({
         swaps its whole content for the editor for the same reason.
       */}
       <FolderCardFrame
+        folderId={folder.id}
         editing={editing}
         onOpen={() => onOpen(folder.id)}
         openLabel={openLabel}

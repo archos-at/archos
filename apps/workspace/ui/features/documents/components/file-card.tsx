@@ -32,6 +32,7 @@ import { Check } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileName } from './file-name'
 import { OpenMarksChip } from './open-marks-chip'
+import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 import { MailThreadFileFacts, MailThreadThumbnail, listedFileName, useMailThreadKindLabel } from './mail-thread/mail-thread-file'
 
 const SOURCE_TINT: Record<'project' | 'office', CSSProperties> = {
@@ -220,6 +221,8 @@ export const FileCard = memo(function FileCard({
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable)
+  const roving = useRovingItem(rovingKey('file', file.id))
+  const innerTab = roving ? -1 : undefined
 
   return (
     <TileShell
@@ -239,7 +242,7 @@ export const FileCard = memo(function FileCard({
           since it is a press of its own that opens the review. A line of its own under the summary left every other
           tile of its row a 50px hole. */}
       <div className={cn('absolute left-3.5 z-[1] max-w-[calc(100%-1.75rem)]', showStatus ? 'top-[78px]' : 'top-[102px]')}>
-        <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" />
+        <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" tabIndex={innerTab} />
       </div>
       {actions && !selection && (
         <div
@@ -259,6 +262,7 @@ export const FileCard = memo(function FileCard({
           screen. */}
       <button data-attr="files-select"
         type="button"
+        {...roving}
         onClick={onSelect}
         aria-current={isSelected && !selection ? 'true' : undefined}
         aria-pressed={selection ? selection.checked : undefined}
@@ -394,9 +398,9 @@ export const FileCard = memo(function FileCard({
         >
           {/* Left, under the name: one edge for everything on the tile. */}
           <span className="flex min-w-0 items-center gap-1.5 empty:hidden">
-            <FilingSuggestionSlot documentId={file.id} className="min-w-[4.5rem]" />
+            <FilingSuggestionSlot documentId={file.id} className="min-w-[4.5rem]" tabIndex={innerTab} />
             {/* A link of its own, so it sits here beside the card's button and never inside it. */}
-            <BaseKnowledgeChip file={file} />
+            <BaseKnowledgeChip file={file} tabIndex={innerTab} />
             {/* Who has it, then the facts, one line joined by the dot: „Unvergeben PNG“ read as one phrase. */}
             {footerLead}{footerLead && <FactDot />}
           </span>
