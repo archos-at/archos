@@ -1,14 +1,19 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Code, Maximize2, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import type { HtmlViewAppearance, HtmlViewTrust } from '@/lib/html-views/protocol'
+import type {
+  HtmlViewAppearance,
+  HtmlViewDisplayMode,
+  HtmlViewTrust,
+} from '@/lib/html-views/protocol'
 import { cn } from '@/lib/utils'
 import { HtmlViewDialog } from './html-view-dialog'
 import { HtmlViewFrame, type HtmlViewSource, type HtmlViewStatus } from './html-view-frame'
+import { claimViewFullscreen, releaseViewFullscreen, useHtmlViewAsk } from './view-host'
 
 export interface HtmlViewProps {
   title: string
@@ -36,6 +41,20 @@ export function HtmlView({
   const t = useTranslations(commonCopy)
   const [expanded, setExpanded] = useState<false | 'view' | 'source'>(false)
   const [overflowing, setOverflowing] = useState(false)
+  const [owner] = useState(() => ({}))
+  const askInChat = useHtmlViewAsk()
+  const ask = 'html' in source || trust !== 'foreign' ? askInChat : null
+  useEffect(() => {
+    if (!expanded) return
+    claimViewFullscreen(owner)
+    return () => releaseViewFullscreen(owner)
+  }, [expanded, owner])
+  const requestDisplayMode = (mode: HtmlViewDisplayMode): HtmlViewDisplayMode => {
+    if (expanded) return 'fullscreen'
+    if (mode === 'inline' || !claimViewFullscreen(owner)) return 'inline'
+    setExpanded('view')
+    return 'fullscreen'
+  }
   const sourceKey = 'html' in source ? source.html : source.src
   const [state, setState] = useState<{
     key: string
@@ -97,6 +116,9 @@ export function HtmlView({
           onStatus={setStatus}
           onScriptError={setScriptError}
           onOverflow={setOverflowing}
+          displayMode={expanded ? 'fullscreen' : 'inline'}
+          onAsk={!expanded && ask ? ask : undefined}
+          onRequestDisplayMode={requestDisplayMode}
         />
       )}
       {status === 'loading' && (
@@ -161,6 +183,7 @@ export function HtmlView({
           appearance={appearance}
           loadSource={loadSource}
           download={download}
+          onAsk={ask ?? undefined}
         />
       )}
     </div>

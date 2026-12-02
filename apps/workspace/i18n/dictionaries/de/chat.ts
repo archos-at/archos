@@ -314,6 +314,12 @@ export const chat: typeof en.chat = {
     openCurrentRevisionAria: 'Aktuelle Fassung öffnen: {name}',
     currentRevisionUnavailable: 'Die aktuelle Fassung lässt sich nicht öffnen.',
   },
+  viewAsk: {
+    replaceTitle: 'Entwurf ersetzen?',
+    replaceDescription: 'Die Ansicht schlägt diese Frage vor: „{text}“. Im Eingabefeld steht schon ein Entwurf.',
+    replace: 'Entwurf ersetzen',
+    keep: 'Entwurf behalten',
+  },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',

@@ -242,7 +242,50 @@ Wie sich das Geschoss teilen lässt, zeigen die Fluchtwege des Regelgeschosses:
 
 Eine Brandwand zwischen Stiege 1 und Stiege 2 teilt das Geschoss in zwei Abschnitte, ohne einen Fluchtweg zu verlängern.`
 
+export const ASKING_VIEW = `<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><style>
+  .bars{display:grid;grid-template-columns:56px 1fr 80px;gap:8px 12px;align-items:center}
+  .bars button{all:unset;cursor:pointer;display:contents}
+  .bar{height:20px;border-radius:calc(var(--radius) / 2);background:var(--chart-1)}
+  .bar.over{background:var(--destructive)}
+  [aria-pressed=true] .name{font-weight:600}
+  html[data-display-mode=fullscreen] .bar{height:36px}
+  html[data-display-mode=fullscreen] #room{display:none}
+  .value{text-align:right;font-variant-numeric:tabular-nums}
+</style></head>
+<body>
+  <div class="stack">
+    <span>Geschoss wählen, Grenze 1.200 m²</span>
+    <div class="bars" id="bars"></div>
+    <div class="row"><button class="primary" id="ask"></button><button id="room">Vollbild</button></div>
+  </div>
+  <script>
+    const rows = [['KG', 980], ['EG', 1140], ['1. OG', 1260], ['2. OG', 1050]]
+    const limit = 1200, scale = 1400
+    const root = document.getElementById('bars'), ask = document.getElementById('ask')
+    let picked = '1. OG'
+    const question = () => 'Was bedeutet das für das ' + picked + '?'
+    const draw = () => {
+      root.replaceChildren()
+      for (const [name, area] of rows) {
+        const pick = document.createElement('button')
+        pick.setAttribute('aria-pressed', String(name === picked))
+        pick.innerHTML = '<span class="name">' + name + '</span><div class="bar' + (area > limit ? ' over' : '') + '" style="width:' + (area / scale * 100) + '%"></div><span class="value">' + area.toLocaleString('de-AT') + ' m²</span>'
+        pick.addEventListener('click', () => { picked = name; draw() })
+        root.append(pick)
+      }
+      ask.textContent = question()
+    }
+    ask.addEventListener('click', () => view.ask(question()))
+    document.getElementById('room').addEventListener('click', () => view.fullscreen())
+    draw()
+  </script>
+</body>
+</html>`
+
 export const DEV_HTML_VIEW_FIXTURES = {
+  asks: { html: ASKING_VIEW, trust: 'agent', filename: 'geschoss-fragen.html' },
   areas: { html: STOREY_AREAS_VIEW, trust: 'agent', filename: 'brandabschnitte.html' },
   rooms: { html: ROOM_SCHEDULE_VIEW, trust: 'agent', filename: 'raumprogramm.html' },
   routes: { html: ESCAPE_ROUTE_VIEW, trust: 'agent', filename: 'fluchtwege-2-og.html' },

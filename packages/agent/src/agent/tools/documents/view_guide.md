@@ -73,3 +73,13 @@ Only these load, from our host:
 ```
 
 It holds only figures the conversation established (floor area and limit), recomputes on every change, states units, and marks the result with the theme's status chip.
+
+## A next question, more room
+
+- When the natural next step is a question about what the person picks in the view, offer it as a button that calls `view.ask(text)`: the text lands in the chat box and the person sends it. Never name a variable of your own `view`.
+- When the view genuinely needs room (a 3D model, a wide table), give it a button that calls `view.fullscreen()`, below the content (the top right corner holds the frame's own buttons); `view.displayMode` and `html[data-display-mode]` say which it is.
+
+```html
+<button onclick="view.ask('Was bedeutet das für das 1. OG?')">Was bedeutet das für das 1. OG?</button>
+<button onclick="view.fullscreen()"><i data-lucide="maximize-2"></i> Vollbild</button>
+```

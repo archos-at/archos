@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HTML_VIEW_BOOTSTRAP_SCRIPT, THEME_STYLE_ID } from './bootstrap'
+import { HTML_VIEW_BOOTSTRAP_SCRIPTS, THEME_STYLE_ID } from './bootstrap'
 import {
   composeHtmlView,
   HTML_VIEW_SANDBOX,
@@ -168,7 +168,7 @@ describe('composeHtmlView', () => {
     const out = composeHtmlView(author, { trust: 'agent' })
     const theme = out.indexOf(`id="${THEME_STYLE_ID}"`)
     const base = out.indexOf('.stack')
-    const boot = out.indexOf(HTML_VIEW_BOOTSTRAP_SCRIPT)
+    const boot = out.indexOf(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent)
     const mine = out.indexOf('window.mine')
     expect(theme).toBeGreaterThan(-1)
     expect(base).toBeGreaterThan(theme)
@@ -199,11 +199,11 @@ describe('composeHtmlView', () => {
   })
 
   it('cannot have its bootstrap closed early by a script end tag', () => {
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).not.toContain('</')
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent).not.toContain('</')
     const out = composeHtmlView('', { trust: 'agent' })
     const start = out.indexOf('<script>') + '<script>'.length
     const end = out.indexOf('</script>', start)
-    expect(out.slice(start, end)).toBe(HTML_VIEW_BOOTSTRAP_SCRIPT)
+    expect(out.slice(start, end)).toBe(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent)
   })
 
   it('embeds the meta policy only when asked', () => {

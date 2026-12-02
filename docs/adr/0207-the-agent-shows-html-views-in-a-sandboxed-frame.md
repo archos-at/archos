@@ -73,8 +73,22 @@ How it is held (`apps/workspace/bff/html-views/`):
   (`dns-prefetch`, `preconnect`, `prefetch`, `prerender`) are stripped; DNS prefetch is off.
 * **Links.** A click posts `ui/open-link` to the host, which asks first and shows the host name.
 * **Talking to the host** speaks MCP Apps method names over `postMessage` (`ui/notifications/size-changed`,
-  `ui/notifications/host-context-changed`, `ui/open-link`), checked by a zod schema. The frame's height
+  `ui/notifications/host-context-changed`, `ui/open-link`, `ui/message`, `ui/request-display-mode`), checked by a zod schema. The frame's height
   follows its content, up to 640 px inline (a frame without width reports nothing, so a zero-width reflow never sticks); full screen reflows at the larger width.
+* **A proposed question (`ui/message`).** An `agent` view's bootstrap defines `window.view.ask(text)`, which posts
+  `ui/message` with `{role: 'user', content: [{type: 'text', text}]}` (a bare text block is read too). The host
+  never sends on the view's behalf: the text goes into this conversation's composer, which is focused, and the
+  person sends it. This is a decision, not a gap: Claude's inline visuals send such a prompt on click, but a
+  view is HTML that prompt injection can steer, and sending would let it speak to the model as the person;
+  the composer keeps the person as the author of every message. An empty composer is filled; a draft is replaced only after the person confirms. The host
+  refuses anything but one text block from the `user` role, more than 500 characters after trimming, a frame
+  that is not on screen, no user activation in the page, a second message within two seconds, a view outside
+  the chat's current conversation, and every message from `foreign` HTML, which gets no helper either.
+* **Full screen (`ui/request-display-mode`).** `window.view.fullscreen()` asks for `fullscreen`; the host opens
+  the existing full-screen dialog for that view, answers with the mode it actually set, and sends
+  `host-context-changed` with `displayMode` (the bootstrap mirrors it as `view.displayMode` and
+  `html[data-display-mode]`); closing reports `inline` again. It needs user activation, one request a second,
+  and only one view dialog open at a time. Picture-in-picture is not offered: it answers the current mode.
 * **Theme.** The first theme rides the URL fragment so the first paint is right; changes arrive as
   `host-context-changed`. Variables use shadcn names (`--background`, `--card`, `--border`, `--chart-1`..),
   a small base sheet sets text and font and styles form controls and buttons, and optional classes
@@ -129,7 +143,11 @@ same views to an outside host (ADR-0142).
 ### Confirmation
 
 * `bff/html-views/compose.spec.ts`, `respond.spec.ts`, `protocol.spec.ts` and `bootstrap.spec.ts` pin the
-  policy per trust, the stripped tags, the nonce rule, the headers and the message schema.
+  policy per trust, the stripped tags, the nonce rule, the headers and the message schema;
+  `bootstrap-view-api.spec.ts` that only an `agent` view gets `view.ask` and `view.fullscreen`.
+* `html-view-frame-host.spec.tsx`, `html-view.spec.tsx`, `features/chat/view-ask.spec.tsx` and
+  `input-area-drafts.spec.tsx` pin that a proposed question fills the composer and is never sent, the draft
+  confirm, the rate limits, and that full screen opens, reports its mode and closes back to inline.
 * `next-config.html-views.spec.ts` pins `frame-src 'self' blob:` on app pages and the headers on the view routes.
 * `html-view-frame.spec.tsx` pins the sandbox attribute, the link confirm and the message source check;
   `html-fence.spec.tsx` pins that a fence previews only in agent-authored Markdown.

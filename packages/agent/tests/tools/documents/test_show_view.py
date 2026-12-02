@@ -345,6 +345,14 @@ class TestTheGuide:
         chart = await views.run_view_guide("chart")
         assert "chart.js@" in chart and "d3@" in chart and "three@" not in chart
 
+    def test_it_names_the_helpers_the_frame_defines(self) -> None:
+        bootstrap = (VIEW_LIBRARIES.parent / "bootstrap.ts").read_text(encoding="utf-8")
+        guide = views.view_guide_text()
+        for helper in ("ask", "fullscreen", "displayMode"):
+            assert f"view.{helper}" in guide, helper
+            assert re.search(rf"\b(?:get )?{helper}\b\s*[:(]", bootstrap), helper
+        assert "data-display-mode" in bootstrap
+
     def test_the_description_points_at_the_guide_and_stays_short(self) -> None:
         assert "view_guide" in views._SHOW_VIEW_DESCRIPTION
         assert len(views._SHOW_VIEW_DESCRIPTION) < 700

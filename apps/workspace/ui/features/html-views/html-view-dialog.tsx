@@ -10,6 +10,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import type { HtmlViewAppearance, HtmlViewTrust } from '@/lib/html-views/protocol'
 import { CodeBlock } from '@/shared/components/CodeBlock'
 import { HtmlViewFrame, type HtmlViewSource, type HtmlViewStatus } from './html-view-frame'
+import { claimViewFullscreen, releaseViewFullscreen } from './view-host'
 
 export const HTML_VIEW_ZOOM = { min: 0.5, max: 2, step: 0.25 } as const
 
@@ -28,6 +29,7 @@ export interface HtmlViewDialogProps {
   loadSource?: () => Promise<string>
   download?: { href: string; name: string }
   initialMode?: 'view' | 'source'
+  onAsk?: (text: string) => boolean
 }
 
 type SourceText = { state: 'idle' | 'loading' | 'failed' } | { state: 'loaded'; text: string }
@@ -42,6 +44,7 @@ export function HtmlViewDialog({
   loadSource,
   download,
   initialMode = 'view',
+  onAsk,
 }: HtmlViewDialogProps) {
   const t = useTranslations(commonCopy)
   const [zoom, setZoom] = useState(1)
@@ -57,6 +60,17 @@ export function HtmlViewDialog({
   const requested = useRef<{ key: string; load: unknown } | null>(null)
   const hasSource = inline !== null || loadSource !== undefined
   const percent = Math.round(zoom * 100)
+  const [owner] = useState(() => ({}))
+  useEffect(() => {
+    if (!open) return
+    claimViewFullscreen(owner)
+    return () => releaseViewFullscreen(owner)
+  }, [open, owner])
+  const askAndClose = (text: string): boolean => {
+    const accepted = onAsk?.(text) ?? false
+    if (accepted) onClose()
+    return accepted
+  }
 
   useEffect(() => {
     if (!open || mode !== 'source' || inline !== null || !loadSource) return
@@ -170,6 +184,12 @@ export function HtmlViewDialog({
                   appearance={appearance}
                   layout="fill"
                   onEscape={onClose}
+                  displayMode="fullscreen"
+                  onAsk={onAsk ? askAndClose : undefined}
+                  onRequestDisplayMode={(mode) => {
+                    if (mode === 'inline') onClose()
+                    return mode
+                  }}
                 />
               )}
             </div>

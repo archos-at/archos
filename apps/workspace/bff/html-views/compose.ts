@@ -1,4 +1,4 @@
-import { HTML_VIEW_BOOTSTRAP_SCRIPT, THEME_STYLE_ID } from './bootstrap'
+import { HTML_VIEW_BOOTSTRAP_SCRIPTS, THEME_STYLE_ID } from './bootstrap'
 import { HTML_VIEW_BASE_CSS, HTML_VIEW_FONT_CSS, HTML_VIEW_KIT_CSS } from './kit'
 import { sanitizeThemeVariables, type HtmlViewTheme, type HtmlViewTrust } from './protocol'
 import { HTML_VIEW_DEFAULT_THEMES } from './theme'
@@ -119,7 +119,7 @@ export function composeHtmlView(html: string, options: ComposeHtmlViewOptions): 
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style id="${THEME_STYLE_ID}"${attribute}>${themeCss(options.theme)}</style>`,
     `<style${attribute}>${options.trust === 'agent' ? HTML_VIEW_FONT_CSS : ''}${HTML_VIEW_BASE_CSS}${HTML_VIEW_KIT_CSS}</style>`,
-    `<script${attribute}>${HTML_VIEW_BOOTSTRAP_SCRIPT}</script>`,
+    `<script${attribute}>${HTML_VIEW_BOOTSTRAP_SCRIPTS[options.trust]}</script>`,
   ].join('')
   return `${doctype || '<!doctype html>'}${head}${body.slice(doctype.length)}`
 }

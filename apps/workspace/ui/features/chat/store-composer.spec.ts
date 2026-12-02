@@ -103,6 +103,12 @@ describe('useChatStore', () => {
       expect(useChatStore.getState().composerPrefill).toBeNull()
     })
 
+    test('replaceComposerText queues text that may take the place of a draft', () => {
+      useChatStore.getState().replaceComposerText('Und im 2. OG?')
+
+      expect(useChatStore.getState().consumeComposerPrefill()).toEqual({ text: 'Und im 2. OG?', replace: true })
+    })
+
     test('consumeComposerPrefill returns null when nothing is queued', () => {
       expect(useChatStore.getState().consumeComposerPrefill()).toBeNull()
     })
