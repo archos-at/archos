@@ -128,6 +128,7 @@ export const EXPOSURE = {
   'document-role-declare': OFFERED,
   'document-role-list': OFFERED,
   'project-document-findings': OFFERED,
+  'project-sheet-list': OFFERED,
   'workspace-search': OFFERED,
   'workspace-search-suggest': OFFERED,
   'workspace-search-export': OFFERED,

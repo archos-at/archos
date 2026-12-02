@@ -9,6 +9,7 @@ import {
   updateFolderSchema,
 } from '@/lib/documents/folder-wire'
 import { documentFindingsQuerySchema } from '@/lib/documents/findings-wire'
+import { sheetListQuerySchema } from '@/lib/sheets/sheet-wire'
 import { documentListQuerySchema } from '@/lib/documents/list-query'
 import { applyRootSortRequestSchema } from '@/lib/filing/root-sort-wire'
 import {
@@ -256,6 +257,25 @@ export const foldersOperations = [
     params: projectParams,
     query: documentFindingsQuerySchema,
     load: () => import('@/app/api/projects/[id]/document-findings/route'),
+  },
+  {
+    name: 'project-sheet-list',
+    domain: 'documents',
+    summary: 'List the sheet index of a project: what each page of its PDFs is',
+    description:
+      "The project's sheet index, one row per mapped page of its uploaded PDFs: `kind` (drawing, text, table, photo, " +
+      'form) and for a drawing its `view` (floor_plan, section, elevation, site_plan, detail), as a decision model ' +
+      'judged them, and the title block box; `drawingNumber`, `revisionIndex` and `scale` read from the PDF text ' +
+      'inside that box, and `storey` from the title block or the floor plan heading. A value that was not read is ' +
+      'null, never guessed; `sources` says per value where it came from. `laterIndex` names another document that ' +
+      'prints the same drawing number at a higher index. Filter with `kind: drawing` for the plan sheets or ' +
+      '`drawingNumber` to find every document of one sheet; follow `nextCursor` (pass it as `cursor`) until it is ' +
+      'null, and open a row with document-get.',
+    method: 'GET',
+    path: '/api/projects/[id]/sheets',
+    params: projectParams,
+    query: sheetListQuerySchema,
+    load: () => import('@/app/api/projects/[id]/sheets/route'),
   },
   {
     name: 'document-role-declare',

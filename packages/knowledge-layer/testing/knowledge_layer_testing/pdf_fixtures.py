@@ -47,6 +47,33 @@ def build_pdf(pages: list[list[PdfLine]]) -> bytes:
     return _xref_pdf(objects)
 
 
+PlacedText = tuple[str, float, float, float]
+
+
+def build_placed_pdf(pages: list[list[PlacedText]], *, width: float = 842.0, height: float = 595.0) -> bytes:
+    count = len(pages)
+    objects: list[bytes] = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        (
+            "<< /Type /Pages /Kids [" + " ".join(f"{4 + 2 * i} 0 R" for i in range(count)) + f"] /Count {count} >>"
+        ).encode(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    for index, texts in enumerate(pages):
+        content = b"".join(
+            f"BT /F1 {size} Tf {x:.1f} {y:.1f} Td (".encode("ascii") + _escape(text) + b") Tj ET\n"
+            for text, x, y, size in texts
+        )
+        objects.append(
+            (
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /Font << /F1 3 0 R >> >> "
+                f"/Contents {5 + 2 * index} 0 R >>"
+            ).encode()
+        )
+        objects.append(b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"\nendstream")
+    return _xref_pdf(objects)
+
+
 def _xref_pdf(objects: list[bytes]) -> bytes:
     out = bytearray(b"%PDF-1.4\n")
     offsets: list[int] = []

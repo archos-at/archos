@@ -714,6 +714,15 @@
    "describe": "{\"name\":\"project-document-findings\",\"domain\":\"documents\",\"summary\":\"List what a project’s documents say about each other\",\"description\":\"Findings read from the project's documents at ingest: `profile_contradiction` (a current document states a fact, e.g. building_class, that differs from the confirmed project profile; `profileValue` is the profile side), `contradiction` (two current documents state one fact, e.g. storeys_above_ground, with different values), `missing_document` (a document points at a document type the project does not hold), `missing_plan` (a drawing number no document matches) and `incomplete_read` (pages ARCHOS could not fully read). Each finding names its documents and pages in `sources`; open them with document-get. Pass `documentId` to also get that document’s references resolved to project documents and the documents that point at it.\",\"annotations\":{\"title\":\"List what a project’s documents say about each other\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"description\":\"A document id from document-list. With it, `document` carries that document's references resolved to the project's documents and the documents that point at it.\",\"type\":\"string\",\"format\":\"uuid\"}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "project-sheet-list",
+   "domain": "documents",
+   "summary": "List the sheet index of a project: what each page of its PDFs is",
+   "description": "The project's sheet index, one row per mapped page of its uploaded PDFs: `kind` (drawing, text, table, photo, form) and for a drawing its `view` (floor_plan, section, elevation, site_plan, detail), as a decision model judged them, and the title block box; `drawingNumber`, `revisionIndex` and `scale` read from the PDF text inside that box, and `storey` from the title block or the floor plan heading. A value that was not read is null, never guessed; `sources` says per value where it came from. `laterIndex` names another document that prints the same drawing number at a higher index. Filter with `kind: drawing` for the plan sheets or `drawingNumber` to find every document of one sheet; follow `nextCursor` (pass it as `cursor`) until it is null, and open a row with document-get.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-sheet-list\",\"domain\":\"documents\",\"summary\":\"List the sheet index of a project: what each page of its PDFs is\",\"description\":\"The project's sheet index, one row per mapped page of its uploaded PDFs: `kind` (drawing, text, table, photo, form) and for a drawing its `view` (floor_plan, section, elevation, site_plan, detail), as a decision model judged them, and the title block box; `drawingNumber`, `revisionIndex` and `scale` read from the PDF text inside that box, and `storey` from the title block or the floor plan heading. A value that was not read is null, never guessed; `sources` says per value where it came from. `laterIndex` names another document that prints the same drawing number at a higher index. Filter with `kind: drawing` for the plan sheets or `drawingNumber` to find every document of one sheet; follow `nextCursor` (pass it as `cursor`) until it is null, and open a row with document-get.\",\"annotations\":{\"title\":\"List the sheet index of a project: what each page of its PDFs is\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"kind\":{\"description\":\"Only pages of this kind; `drawing` gives the sheets of plan sets. Omit for every mapped page.\",\"type\":\"string\",\"enum\":[\"drawing\",\"text\",\"table\",\"photo\",\"form\"]},\"drawingNumber\":{\"description\":\"Only pages whose title block prints this drawing number, compared without case, spaces or punctuation (EP-03 finds \\\"EP 03\\\").\",\"type\":\"string\",\"minLength\":1,\"maxLength\":60},\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "project-upload-list",
    "domain": "documents",
    "summary": "List a project’s upload history",
@@ -2493,8 +2502,8 @@
    "project-member-list",
    "project-intake-building",
    "base-knowledge-edition-add",
-   "project-create",
    "assignment-candidate-list",
+   "project-create",
    "project-record-get",
    "task-run-document-add",
    "project-profile-patch",
@@ -2505,8 +2514,8 @@
    "project-member-list",
    "project-intake-building",
    "base-knowledge-edition-add",
-   "project-create",
    "assignment-candidate-list",
+   "project-create",
    "project-record-get",
    "task-run-document-add",
    "project-profile-patch",
@@ -2541,24 +2550,24 @@
    "project-member-list",
    "project-folder-list",
    "project-memory-list",
+   "project-sheet-list",
    "project-upload-list",
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list",
-   "document-role-list"
+   "document-list"
   ],
   "Projekte auflisten": [
    "project-list",
    "project-member-list",
    "project-folder-list",
    "project-memory-list",
+   "project-sheet-list",
    "project-upload-list",
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list",
-   "document-role-list"
+   "document-list"
   ],
   "create task": [
    "project-create",
@@ -2690,8 +2699,8 @@
    "document-version-reject"
   ],
   "Fassungen eines Dokuments": [
-   "document-revision-link-set",
    "document-version-list",
+   "document-revision-link-set",
    "document-revision-candidates",
    "document-revision-compare",
    "document-version-approve",
@@ -2854,12 +2863,12 @@
    "project-member-list",
    "project-folder-list",
    "project-memory-list",
+   "project-sheet-list",
    "project-upload-list",
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list",
-   "document-role-list"
+   "document-list"
   ],
   "(a+)+$": []
  }

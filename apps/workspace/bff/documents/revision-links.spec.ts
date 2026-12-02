@@ -87,7 +87,7 @@ describe('parseRevisionLinkNames', () => {
   })
 
   it('names the three bases the backend writes, in the order of their weight', () => {
-    expect(REVISION_BASES).toEqual(['title_block', 'name', 'content'])
+    expect(REVISION_BASES).toEqual(['title_block', 'name', 'content', 'sheet'])
   })
 
   it('refuses a basis the UI does not know', () => {

@@ -69,13 +69,15 @@ the listing is read.
 
 ## Detection
 
-The agent recognises a new Fassung in five places, cheapest first. Each one produces
+The agent recognises a new Fassung in seven places, cheapest first. Each one produces
 a suggestion or a decision. None of them links two documents without a person.
 
 | Layer | Reads | Says | Model call | Code |
 |---|---|---|---|---|
 | Name grammar | The file name: `Index C`, `idx-B`, `Rev 12`, `v3`, a date as `2026-08-14`, `14.08.2026`, `260814_…`, a bare letter after a sheet number (`A-101_C_…`) | Which names are one series, and which looks current | No | `apps/workspace/bff/documents/revision-series.ts`, `packages/knowledge-layer/src/knowledge_layer/revision_series.py` |
 | Title block | The Plankopf: document number, Index, date, scale, title, read once per drawing page during ingestion | Same `document_number` means same document. Higher Index, else later date, means later state | No extra call: it rides the drawing analysis | `packages/agent/src/agent/knowledge/title_block.py`, `packages/knowledge-layer/src/knowledge_layer/ingest/visual_analysis.py` |
+| Page map | Where the title block sits on each page (a decision), then the PDF's text layer inside it: drawing number, Index, scale | The same, for a document the drawing analysis read no title block of: a CAD sheet with a text layer, a page past the render cap, an office without a vision key | Two decisions per page (the page, then its title block cropped), no generative call | `packages/knowledge-layer/src/knowledge_layer/ingest/page_map.py`, `knowledge_layer/sheet/title_block_text.py` |
+| Sheet look | When no drawing number was read: the new upload's first drawing page beside thumbnails of up to eight existing PDFs of the collection | Which existing sheet is an earlier revision of this one, or none; at 0.8 a suggestion with `basis: sheet` | One decision, images only | `packages/knowledge-layer/src/knowledge_layer/ingest/sheet_match.py` |
 | LLM judge | Name, Dokumentart, tags and one-line summary of up to eight candidates in the collection | Whether the new file is a newer Fassung of exactly one of them | One, on the summary model | `packages/agent/src/agent/knowledge/document_revisions.py` |
 | Derived on read | The rows already stored: title blocks first, then the name grammar | A suggestion for documents ingested before the Fassung step existed | No | `packages/knowledge-layer/src/knowledge_layer/ingest/revisions.py`, `derive_suggestions` |
 | Upload decision | A tick in the upload dialog | „Als neue Fassung von X ablegen“ | No (only the change summary) | `revision_of`, below |
@@ -109,6 +111,14 @@ drawing body or the file name, and a field that is not printed stays empty.
   are not merged. The record carries the `page` it came from.
 - `adapter.py` writes it with `set_document_revision_facts` right after
   `register_summary`. A re-upload without a title block clears the old record.
+- When no page's drawing analysis named the document, the page map's reading
+  is the record (`row_facts.store_read_facts`, `page_map.revision_facts_of`):
+  the first page whose title block, read from the PDF's text layer, prints a
+  drawing number or an Index. Nothing in it comes from a model's reading of the
+  sheet, only from text the PDF holds inside the box the decision model drew
+  (ADR-0064 use 14). So `EP-03 Index C` uploaded as `scan_0314.pdf` is offered
+  as the newer Fassung of `Planung_alt.pdf` printing `EP-03 Index B`, with
+  `basis: title_block`, and a person confirms it.
 - A title block beats the file name, because it is what the office printed on
   the sheet. `compare_revisions` answers „unknown“ rather than guess when one
   side has an Index and the other has none, or when a letter meets a number.
@@ -130,7 +140,7 @@ by `REVISION_TIMEOUT_SECONDS` (45 s) and fail-open: it cannot fail an ingest.
    candidate exactly, with confidence of at least 0.7 and a reason.
 
 A suggestion carries `of`, `confidence`, `reason` (German, at most 160
-characters), `basis` (`title_block`, `name` or `content`), `dismissed` and
+characters), `basis` (`title_block`, `name`, `content` or `sheet`), `dismissed` and
 `dismissed_of`: every file a person refused as the older Fassung of this one.
 A refused pair is not offered again, by the judge, by a suggestion derived on
 read, or by a later write: `set_revision_suggestion` keeps the refusals and stores
@@ -541,6 +551,8 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
 | Model call | Where it runs | Langfuse |
 |---|---|---|
 | Title block | Inside the drawing analysis, the vision call that reads the page | No generation of its own. Ingest spend is on the usage ledger as `activity=ingest` |
+| Page map | Two decisions per page at ingest (`ingest:page_map`) | Generation `decide.ingest:page_map`, its answers as numbers, never the page image |
+| Sheet look | One decision per new upload without a drawing number (`revision:sheet_match`) | Generation `decide.revision:sheet_match`, never the thumbnails |
 | Judge and ingest-time change summary | On the summary model at ingest (`record_revisions`) | Same as above |
 | Change summary at confirmation | `PUT /v1/collections/{c}/revision` | Generation `change-summary` |
 | Visual compare | `POST /v1/collections/{c}/revision-compare` | Generation `revision-visual-compare`, pixels left out |

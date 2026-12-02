@@ -11,6 +11,7 @@ def store_read_facts(
     file_name: str,
     documents: list[Any],
     *,
+    page_map: Any = None,
     photo: Any,
     config: dict,
     replaced: bool,
@@ -22,6 +23,10 @@ def store_read_facts(
     page_count = largest_page(doc.metadata for doc in documents)
     set_document_page_count(collection_name, file_name, page_count, document_id=document_id)
     revision_facts = revisions.revision_facts_from_documents(documents)
+    if revision_facts is None and page_map is not None:
+        from knowledge_layer.ingest.page_map import revision_facts_of
+
+        revision_facts = revision_facts_of(page_map.entries)
     if revision_facts or replaced:
         from agent.knowledge import set_document_revision_facts
 

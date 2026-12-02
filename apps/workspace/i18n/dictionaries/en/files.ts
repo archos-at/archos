@@ -172,6 +172,7 @@ export const files = {
       basisTitleBlock: 'The drawing number and index in the title block suggest so.',
       basisName: 'The index and date in the file name suggest so.',
       basisContent: '{productName} read both:',
+      basisSheet: 'The two sheets show the same drawing; no drawing number could be read.',
       confirm: 'Yes, newer revision',
       dismiss: 'No',
       askEditor: 'Anyone who may edit this folder can confirm it.',

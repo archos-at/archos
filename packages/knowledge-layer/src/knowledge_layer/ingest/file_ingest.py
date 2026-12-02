@@ -59,6 +59,7 @@ class FileRun:
     is_pdf: bool = False
     is_image: bool = False
     image_format: str | None = None
+    page_map: Any = None
 
     @property
     def source_path(self) -> str:

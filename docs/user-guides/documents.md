@@ -91,6 +91,23 @@ Being read is not the same as being known to be a particular document. A file
 you uploaded but have not yet linked to its role still appears here, because
 ARCHOS cannot tell that it is the Energieausweis until you link it.
 
+Also at the top level, „Planliste“ lists the drawing sheets of the project's
+PDFs, one line per sheet, however the files are named: „EP-03 · Grundriss EG ·
+Index C · 1:100“, then the file and its page. ARCHOS looks at every page of an
+uploaded PDF once to tell what it shows (Grundriss, Schnitt, Ansicht, Lageplan,
+Detail) and where its Plankopf is, and reads the Plannummer, Index and Maßstab
+from the text printed in that Plankopf. What is not printed there stays empty
+(„Ohne Plannummer“); ARCHOS never fills it in. When another file prints the
+same Plannummer with a later Index, the line says so („Index D liegt in …
+vor“), and that file is offered as the newer Fassung („Ist das eine neuere
+Fassung von …?“, below), even when the two file names have nothing in common.
+When ARCHOS read no Plannummer at all, it compares the new plan with the
+project's existing plans by eye and offers the one that shows the same drawing
+(„Die beiden Blätter zeigen dieselbe Zeichnung“); you confirm or refuse it as
+any other suggestion. A scanned plan without a text layer has no Plannummer in
+the Planliste. You can ask
+ARCHOS for the Planliste in the chat too („Welche Grundrisse liegen vor?“).
+
 In the list view, folder rows carry the same state in short form: „2
 fehlgeschlagen“, „3 werden gelesen“, or „Alles gelesen“ when everything ARCHOS is
 meant to read is ready. A folder with nothing ARCHOS reads shows no state. In

@@ -291,6 +291,18 @@ def _with_older_id(suggestion: dict[str, Any], candidates: Sequence[Any]) -> dic
     return {**suggestion, "of_id": older_id} if older_id else suggestion
 
 
+def _looked(collection: str, sheet: Any, revision_facts: dict[str, Any] | None, candidates: Sequence[Any]) -> Any:
+    if sheet is None or identifies_document(revision_facts):
+        return None
+    from knowledge_layer.ingest.sheet_match import match_sheet
+
+    try:
+        return match_sheet(sheet, candidates, collection)
+    except Exception:  # noqa: BLE001 - the look is a suggestion; without it the judge reads as before
+        logger.warning("Sheet match failed for %s", collection, exc_info=True)
+        return None
+
+
 def suggest_revision(
     collection: str,
     file_name: str,
@@ -302,6 +314,7 @@ def suggest_revision(
     llm: Any,
     revision_facts: dict[str, Any] | None = None,
     document_id: str | None = None,
+    sheet: Any = None,
 ) -> dict[str, Any] | None:
     held = held_documents(collection)
     if held is None:
@@ -309,7 +322,7 @@ def suggest_revision(
     candidates = _candidate_rows(file_name, rows, held, document_id)
     if not candidates:
         return None
-    verdict = judge_revision(
+    verdict = _looked(collection, sheet, revision_facts, candidates) or judge_revision(
         revision_document(file_name, summary=summary, doc_class=doc_class, tags=tags, revision_facts=revision_facts),
         _revision_documents(candidates),
         llm,
@@ -412,6 +425,7 @@ def record_revisions(
     revision_facts: dict[str, Any] | None = None,
     document_id: str | None = None,
     confirmed_older_id: str | None = None,
+    sheet: Any = None,
 ) -> None:
     if (confirmed_older or confirmed_older_id) and confirm_revision(
         collection,
@@ -438,4 +452,5 @@ def record_revisions(
         llm=llm,
         revision_facts=revision_facts,
         document_id=document_id,
+        sheet=sheet,
     )
