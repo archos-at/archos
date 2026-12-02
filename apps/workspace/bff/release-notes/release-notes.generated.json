@@ -481,6 +481,14 @@
         },
         {
           "section": "improvements",
+          "area": "search",
+          "text": {
+            "en": "When you open the search page from another page, for example with Ctrl+K, a link above its title now takes you back to where you were, even after you have changed filters.",
+            "de": "Wenn Sie die Suchseite von einer anderen Seite aus öffnen, zum Beispiel mit Ctrl+K, führt Sie ein Link über dem Titel jetzt dorthin zurück, wo Sie waren – auch nachdem Sie Filter geändert haben."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "agents",
           "text": {
             "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
