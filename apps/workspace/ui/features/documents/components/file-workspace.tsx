@@ -25,6 +25,7 @@ import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortEntry } from '../hooks/use-root-sort-entry'
 import { useLevelScroll } from '../hooks/use-level-scroll'
+import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
@@ -309,13 +310,15 @@ function ShelfListing({
     ]
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary })
+  const zip = useZipDownload(shelf)
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary, downloadZip: zip.downloadDocuments })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
   return (
     <PreviewStepsProvider steps={steps}>
     <SelectionGroupProvider group={group}>
+    <ZipDownloadContext.Provider value={zip}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -477,6 +480,7 @@ function ShelfListing({
           canMove={folderDestinations.length > 0}
           onSelectAll={group.selectAll}
           onMove={group.openMoveSheet}
+          onDownloadZip={group.downloadSelection}
           onDone={exitSelection}
         />
       )}
@@ -575,6 +579,7 @@ function ShelfListing({
     </div>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
+    </ZipDownloadContext.Provider>
     </SelectionGroupProvider>
     </PreviewStepsProvider>
   )

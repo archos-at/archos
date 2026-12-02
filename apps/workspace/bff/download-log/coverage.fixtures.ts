@@ -63,6 +63,12 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'a screenshot the member put into their own feedback, handed to them, their office admin or platform staff; it is no project document, so the document access log has no row to record it against.',
   },
+  'lib/documents/zip-archive/storage.ts::zipEntryOf': { logged: ['download'] },
+  'lib/documents/zip-archive/storage.ts::zipDownloadUrl': {
+    servesPerson: true,
+    exempt:
+      'presigns the ZIP the person asked for, an archive the zip job wrote; the job read each document in it through zipEntryOf, which asked getAccessibleDocument and recorded it as a download.',
+  },
   'lib/s3.ts::presignForBackend': {
     exempt:
       'signs, against the in-network endpoint, the command its caller built for the backend, a machine. A caller that reads builds the GetObjectCommand itself and is classified here in its own right.',

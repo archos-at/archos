@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX } from 'react'
-import { FolderInput, X } from 'lucide-react'
+import { Download, FolderInput, MoreHorizontal, X } from 'lucide-react'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -14,6 +15,7 @@ export interface SelectionBarProps {
   onMove: () => void
   onDone: () => void
   canMove: boolean
+  onDownloadZip?: () => void
 }
 
 export function SelectionBar({
@@ -24,6 +26,7 @@ export function SelectionBar({
   onMove,
   onDone,
   canMove,
+  onDownloadZip,
 }: SelectionBarProps): JSX.Element {
   const t = useTranslations(filesCopy)
   return (
@@ -77,6 +80,46 @@ export function SelectionBar({
           <FolderInput className="size-4" aria-hidden />
           {t('selection.move')}
         </Button>
+      )}
+      {onDownloadZip && (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="gap-2 max-md:hidden"
+            onClick={onDownloadZip}
+            disabled={count === 0}
+            data-testid="selection-download-zip"
+            data-attr="document-zip-download"
+          >
+            <Download className="size-4" aria-hidden />
+            {t('zipDownload.action')}
+          </Button>
+          <div className="md:hidden">
+            <ActionMenu
+              mode="dropdown"
+              side="top"
+              entries={[
+                {
+                  type: 'item',
+                  id: 'selection-download-zip',
+                  label: t('zipDownload.action'),
+                  icon: Download,
+                  disabled: count === 0,
+                  onSelect: onDownloadZip,
+                  testId: 'selection-more-download-zip',
+                  attr: 'document-zip-download',
+                },
+              ]}
+              trigger={
+                <Button type="button" variant="ghost" size="icon" aria-label={t('zipDownload.more')} data-testid="selection-more">
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              }
+            />
+          </div>
+        </>
       )}
       </div>
     </div>

@@ -41,6 +41,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
   },
+  'POST /api/documents/zip': {
+    category: 'other',
+    reason: '„Als ZIP herunterladen“ packs files a person hands on into one archive for their browser to save; an agent reads each file through document-download and needs no archive',
+  },
+  'GET /api/documents/zip/[jobId]': {
+    category: 'other',
+    reason: 'the state and link of a ZIP the person asked for in the browser; an agent reads each file through document-download and needs no archive',
+  },
   'POST /api/proposals/apply-many': {
     category: 'other',
     reason: '„Alle übernehmen“ on one answer’s cards: it walks the proposals the person picked through applyProposal and adds no capability; an agent applies each with proposal-apply, which the person decides',

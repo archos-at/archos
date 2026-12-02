@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { folderLayout, selectionLayout, subtreeOf, zipSegment, type ZipDocument, type ZipFolder } from './paths'
+
+const folder = (id: string, name: string, parentId: string | null = null): ZipFolder => ({ id, name, parentId })
+const doc = (id: string, filename: string, folderId: string | null, extra: Partial<ZipDocument> = {}): ZipDocument => ({
+  id,
+  filename,
+  displayName: null,
+  folderId,
+  fileSize: 10,
+  ...extra,
+})
+
+const FOLDERS = [folder('plans', 'Pläne'), folder('lp5', 'LP5', 'plans'), folder('empty', 'Leer', 'plans'), folder('other', 'Andere')]
+const BY_ID = new Map(FOLDERS.map((entry) => [entry.id, entry]))
+
+describe('folderLayout', () => {
+  it('keeps the folder and its subfolders, empty ones too, under the folder’s own name', () => {
+    const root = FOLDERS[0]
+    const layout = folderLayout(root, subtreeOf('plans', FOLDERS), [doc('a', 'Grundriss.pdf', 'plans'), doc('b', 'Schnitt.pdf', 'lp5')], BY_ID)
+    expect(layout.entries.map((entry) => entry.path)).toEqual(['Pläne/Grundriss.pdf', 'Pläne/LP5/Schnitt.pdf'])
+    expect(layout.directories).toEqual(['Pläne', 'Pläne/LP5', 'Pläne/Leer'])
+  })
+
+  it('names a file by its display name and numbers a clash the way the shelf does', () => {
+    const layout = folderLayout(
+      FOLDERS[0],
+      subtreeOf('plans', FOLDERS),
+      [doc('a', 'a.pdf', 'plans', { displayName: 'Plan.pdf' }), doc('b', 'plan.pdf', 'plans'), doc('c', 'LP5', 'plans')],
+      BY_ID
+    )
+    expect(layout.entries.map((entry) => entry.path)).toEqual(['Pläne/Plan.pdf', 'Pläne/plan 2.pdf', 'Pläne/LP5 2'])
+  })
+})
+
+describe('selectionLayout', () => {
+  it('lays files of one folder flat', () => {
+    const layout = selectionLayout([doc('a', 'x.pdf', 'lp5'), doc('b', 'y.pdf', 'lp5')], BY_ID)
+    expect(layout.entries.map((entry) => entry.path)).toEqual(['x.pdf', 'y.pdf'])
+  })
+
+  it('keeps the folders below the deepest folder the selected files share', () => {
+    const layout = selectionLayout([doc('a', 'x.pdf', 'plans'), doc('b', 'y.pdf', 'lp5'), doc('c', 'z.pdf', 'other')], BY_ID)
+    expect(layout.entries.map((entry) => entry.path)).toEqual(['Pläne/x.pdf', 'Pläne/LP5/y.pdf', 'Andere/z.pdf'])
+  })
+})
+
+describe('zipSegment', () => {
+  it('keeps a name from leaving its folder', () => {
+    expect(zipSegment('../a/b\\c')).toBe('.._a_b_c')
+    expect(zipSegment('..')).toBe('_..')
+    expect(zipSegment('  ')).toBe('_')
+  })
+})

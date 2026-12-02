@@ -218,7 +218,7 @@ features:
     uses:
       - event: document_downloaded
         where: {access: [download]}
-    clicks: [document-download, document-download-pdf, document-version-download]
+    clicks: [document-download, document-download-pdf, document-version-download, document-zip-download, folder-zip-download]
   - id: docs.agent_authored
     capability: Documents and the Ablage
     label: Entwürfe des Agenten

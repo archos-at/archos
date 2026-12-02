@@ -24,6 +24,7 @@ import { runInboundMailSenderFile } from '@/lib/inbound-mail/sender-file-job'
 import { runInboundMailSuggest } from '@/lib/inbound-mail/suggest-job'
 import { runSearchFacetsSyncSlice } from '@/lib/search/shelf-projection'
 import { runEraseConversationsSlice } from '@/lib/conversations/conversation-erasure'
+import { runDocumentsZipJob } from '@/lib/documents/zip-archive/job'
 import { isLastAttempt } from './attempts'
 import {
   annotationDueRemindersPayloadSchema,
@@ -157,4 +158,5 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   platform_text_index: systemHandler(platformTextIndexPayloadSchema, runPlatformTextIndex),
   platform_text_deindex: systemHandler(platformTextDeindexPayloadSchema, runPlatformTextDeindex),
   erase_conversations: handler(eraseConversationsPayloadSchema, runEraseConversationsSlice),
+  documents_zip: runDocumentsZipJob,
 }
