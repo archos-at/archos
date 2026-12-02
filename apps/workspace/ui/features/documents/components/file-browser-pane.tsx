@@ -27,7 +27,9 @@ import { FilingViewBar } from './filing-bar'
 import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
 import { FileListView } from './file-list-view'
 import { FolderRow } from './folder-table-row'
-import { FolderActionsTrigger, FolderObjectMenu } from './folder-object-menu'
+import { FolderActionsTrigger } from './folder-object-menu'
+import { FolderNavMenu } from './folder-nav-menu'
+import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
@@ -43,7 +45,7 @@ import {
 import type { DropDocuments, FileDropAim } from '../hooks/use-document-drag'
 import { CONTENT_MAX, FileBrowserSkeleton, levelTransition } from './file-browser-skeleton'
 import { mayWriteAt, type BriefSlice, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
-import { canAcceptFolderDrop, folderDepthOf } from '../lib/folder-nesting'
+import { folderDepthOf } from '../lib/folder-nesting'
 import { useSelectionGestures } from '../hooks/use-selection-gestures'
 import { useLevelUpKeys } from '../hooks/use-level-up-keys'
 import { useFilePlace } from '../hooks/use-file-place'
@@ -252,33 +254,18 @@ export function FileBrowserPane({
     const tile = asRow ? <FolderRow {...props} /> : <FolderCard {...props} />
     if (!folderNav) return tile
     return (
-      <FolderObjectMenu
+      <FolderNavMenu
         folder={folder}
-        folders={folderNav.folders}
-        canAcceptMove={(target) => canMoveFolderTo(folder.id, target)}
+        folderNav={folderNav}
+        canMoveFolderTo={canMoveFolderTo}
+        onMoveFolder={onDropFolderInFolder}
         onOpen={() => open(folder.id)}
         onNewInside={() => setCreateFolderIn(folder.id)}
         onRename={() => setEditingFolderId(folder.id)}
-        onDescribe={
-          folderNav.onDescribeFolder && folder.access !== 'read'
-            ? () => folderNav.onDescribeFolder?.(folder.id)
-            : undefined
-        }
-        onMove={
-          onDropFolderInFolder
-            ? (parentId) => void onDropFolderInFolder(folder.id, parentId)
-            : undefined
-        }
-        onAccess={
-          folderNav.onEditFolderAccess ? () => folderNav.onEditFolderAccess?.(folder.id) : undefined
-        }
-        onDelete={() => void folderNav.onDeleteFolder(folder.id)}
-        onCopy={folderNav.onCopyFolder ? (parentId, parentName) => folderNav.onCopyFolder?.(folder.id, parentId, parentName) : undefined}
-        readOnly={folderNav.readOnly === true || folder.access === 'read'}
         asChild={asRow}
       >
         {tile}
-      </FolderObjectMenu>
+      </FolderNavMenu>
     )
   }
 
@@ -286,22 +273,7 @@ export function FileBrowserPane({
 
   const navDirection = useLevelDirection(folderDepth)
 
-  const canAcceptFolder = useCallback(
-    (draggedId: string, targetId: string | null): boolean | string => {
-      if (!canAcceptFolderDrop(folderNav, draggedId, targetId)) return false
-      const all = folderNav?.folders ?? []
-      const dragged = all.find((folder) => folder.id === draggedId)
-      const clash = dragged && all.some((folder) => folder.parentId === targetId && folder.id !== draggedId && folder.name === dragged.name)
-      if (!dragged || !clash) return true
-      const parent = (targetId && all.find((folder) => folder.id === targetId)?.name) || t('folders.allFiles')
-      return t('folders.nameTaken', { name: dragged.name, parent })
-    },
-    [folderNav, t]
-  )
-  const canMoveFolderTo = useCallback(
-    (draggedId: string, targetId: string | null) => canAcceptFolder(draggedId, targetId) === true && mayWriteAt(folderNav, targetId),
-    [canAcceptFolder, folderNav]
-  )
+  const { canAcceptFolder, canMoveFolderTo } = useFolderDropRules(folderNav)
 
   const childFolders = useMemo(
     () => sortFolders((folderNav?.folders ?? []).filter((f) => f.parentId === currentFolderId), sort, locale),

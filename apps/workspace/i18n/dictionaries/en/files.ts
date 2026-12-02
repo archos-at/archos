@@ -478,6 +478,8 @@ export const files = {
     items: '{count, plural, one {# item} other {# items}}',
     openFolder: 'Open folder “{name}”',
     breadcrumb: 'Folder path',
+    treeShow: 'Show the folder sidebar',
+    treeHide: 'Hide the folder sidebar',
     hiddenLevels: '{count, plural, one {# more level} other {# more levels}}',
     movedFolder: '“{name}” moved to “{parent}”.',
     moveFolderError: 'The folder could not be moved. Please try again.',

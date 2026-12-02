@@ -34,6 +34,7 @@ export interface FilesHeaderControlsProps {
     within?: ReactNode
   }
   upload?: ReactNode
+  treeToggle?: ReactNode
   moreEntries?: readonly ActionMenuEntry[]
   levelEntries?: readonly ActionMenuEntry[]
   advancedEntries?: readonly ActionMenuEntry[]
@@ -50,6 +51,7 @@ export function FilesHeaderControls({
   filterCount = 0,
   search,
   upload,
+  treeToggle,
   moreEntries,
   levelEntries,
   advancedEntries,
@@ -223,6 +225,7 @@ export function FilesHeaderControls({
             </Button>
           )}
           {upload}
+          {treeToggle}
           {renderFilter(true, { anchor: moreTrigger, open: filterOpen, onOpenChange: setFilterOpen })}
         </div>
       </div>
@@ -231,6 +234,7 @@ export function FilesHeaderControls({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 [&_[data-slot=button]]:text-sm" data-testid="files-controls">
+      {treeToggle}
       {viewToggle}
       {/* The open Anmerkungen of every document, for the Jour fixe: a page of its own, as the Papierkorb is. */}
       {openPointsHref && (

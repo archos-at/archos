@@ -64,6 +64,9 @@ import { UPLOAD_TRAY_SHEET } from './upload-tray-sheet'
 import { UploadProblemAlert } from './upload-anyway'
 import { UploadFab } from './upload-fab'
 import { PaneLoadError } from './pane-load-error'
+import { FolderTreeColumn, FolderTreeToggle } from './folder-tree-column'
+import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
+import type { FolderNavigation } from '../lib/file-browser-contract'
 
 const ModelStage = dynamic(
   () => import('@/features/bim/components/model-stage').then((module) => module.ModelStage),
@@ -199,6 +202,7 @@ function ShelfListing({
     retryListing,
   } = useFileWorkspaceView({ shelf, state, writableHere, handlers })
   const phone = usePhoneLayout()
+  const [treeShown, setTreeShown] = useFolderTreeShown()
   useUndoShortcut()
   const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
   const selection = useDocumentSelection()
@@ -271,6 +275,7 @@ function ShelfListing({
         within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
       upload={phone ? undefined : uploader({ allowFolders: true, pickFilesRef, pickFolderRef })}
+      treeToggle={tree.error || folders.length === 0 ? undefined : <FolderTreeToggle shown={treeShown} onShownChange={setTreeShown} />}
       moreEntries={moreEntries}
       levelEntries={rootTools.entries}
       advancedEntries={advancedEntries}
@@ -337,6 +342,27 @@ function ShelfListing({
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
+  const folderNav: FolderNavigation | undefined = tree.error
+    ? undefined
+    : {
+        folders,
+        currentFolderId: selectedFolderId,
+        onNavigate: selectFolder,
+        onCreateFolder: tree.create,
+        onRenameFolder: tree.rename,
+        onDeleteFolder: tree.remove,
+        readOnly: !canManage,
+        onDescribeFolder: canManage ? setDescribingFolderId : undefined,
+        onCopyFolder: canManage ? (id, parentId, parentName) => void copyItems([folderKey(id)], parentId, parentName) : undefined,
+        ...access.folderNav,
+      }
+  const drops = {
+    onDropDocument: canManage ? group.dropDocumentsInFolder : undefined,
+    onDropFolder: canManage ? tree.move : undefined,
+    onDropFiles: canManage ? dropFilesInFolder : undefined,
+    onFileAim: setFileAim,
+  }
+
   return (
     <PreviewStepsProvider steps={steps}>
     <SelectionGroupProvider group={group}>
@@ -366,6 +392,9 @@ function ShelfListing({
 
       {error && <UploadProblemAlert message={error} onDismiss={upload.clearError} />}
 
+      <div className="flex min-h-0 flex-1">
+      {folderNav && <FolderTreeColumn shown={treeShown} folderNav={folderNav} shelfKey={`${shelf.source}:${shelf.projectId ?? ''}`} {...drops} />}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="listing-container shrink-0 px-4 md:px-8">
         <UploadTray
           files={activeUploads}
@@ -446,31 +475,16 @@ function ShelfListing({
               onSortChange={setSort}
               showAssignment={canCollaborate}
               filterEmptyNotice={filterEmptyNotice}
-              onDropDocumentInFolder={canManage ? group.dropDocumentsInFolder : undefined}
-              onDropFolderInFolder={canManage ? tree.move : undefined}
-              onDropFilesInFolder={canManage ? dropFilesInFolder : undefined}
+              onDropDocumentInFolder={drops.onDropDocument}
+              onDropFolderInFolder={drops.onDropFolder}
+              onDropFilesInFolder={drops.onDropFiles}
               onFileAim={setFileAim}
               onPickFiles={canManage ? () => pickFilesRef.current?.() : undefined}
               onPickFolder={canManage ? () => pickFolderRef.current?.() : undefined}
               wrapFile={wrapFile}
               wrapFileRow={wrapFileRow}
               renderActions={renderDocumentActions}
-              {...(tree.error
-                ? {}
-                : {
-                    folderNav: {
-                      folders,
-                      currentFolderId: selectedFolderId,
-                      onNavigate: selectFolder,
-                      onCreateFolder: tree.create,
-                      onRenameFolder: tree.rename,
-                      onDeleteFolder: tree.remove,
-                      readOnly: !canManage,
-                      onDescribeFolder: canManage ? setDescribingFolderId : undefined,
-                      onCopyFolder: canManage ? (id, parentId, parentName) => void copyItems([folderKey(id)], parentId, parentName) : undefined,
-                      ...access.folderNav,
-                    },
-                  })}
+              folderNav={folderNav}
               uploadControl={uploader({
                 variant: 'default',
                 size: 'default',
@@ -497,6 +511,8 @@ function ShelfListing({
             />
           )}
         </div>
+      </div>
+      </div>
       </div>
 
       {selection.active && (

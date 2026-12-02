@@ -971,6 +971,30 @@ A middle click on a folder tile, row or crumb opens that folder in a new tab and
 this one where it is (`opensInNewTabOnMiddleClick`). Ctrl or Cmd + click keeps selecting
 the folder, as above: a new tab from the keyboard and mouse together is the middle button.
 
+### The folder tree beside the listing
+
+**Date:** 2026-12-02 · **Surfaces:** project Dateien, the Bürobibliothek, Meine Ablage (desktop widths only)
+
+Breadcrumbs and the back control reach a folder one level at a time; another branch meant
+going up and down, and a drag into it meant resting on crumbs. A folder tree, as Finder,
+Explorer and Drive keep one, is the shortcut, but most readers never need it, so it is
+**hidden until the reader turns it on**: one ghost glyph (`PanelLeftOpen`, its name as the
+tooltip, „Ordnerleiste einblenden“) beside the explorer's view controls, the view toggle on
+the Bürobibliothek and Meine Ablage, beside the ⋯ that holds the view in a project. The
+choice is remembered in the browser (`files.tree.shown`). Below `md` (a phone, a phone on
+its side) neither the toggle nor the column is there (`DesktopLayoutOnly`); nor on a shelf
+without folders, nor while the folders could not be read.
+
+| What | Rule | Where |
+|---|---|---|
+| What it lists | The loaded folder tree (`folderNav.folders`: a hidden or unreadable folder is not in it), „Alle Dateien“ first, then each level in natural name order (`sortFolders` by name, numeric: „Plan 2“ before „Plan 10“) | `lib/folder-tree-rows.ts` (`folderChildren`, `folderTreeRows`) |
+| How it looks | A 240px column on the paper, no heading, no border, no counts, badges or buttons on a row. One 32px line per folder (44 under a finger): its chevron (muted, only where it has subfolders), the folder glyph, the name cut at its end with the whole name as its title, indented 14px a level, 13px muted text. The open folder is the picked grey (`bg-selected`) in ink at 500, the hover the one wash (`bg-hover`) | `components/folder-tree.tsx` |
+| Opening | A click on a row opens that folder, the same `?folder=` the tiles and crumbs use (`onNavigate`); the chevron folds and unfolds without opening. The open folder's ancestors unfold by themselves | `useFolderTreeExpansion` |
+| What stays unfolded | Per shelf in the browser (`files.tree.expanded:<shelf>:<project>`), every read and write in a try, as the view choice is | `hooks/use-folder-tree-state.ts` |
+| The keyboard | A WAI-ARIA tree (`role="tree"`, `treeitem` with `aria-level`, `aria-expanded`, `aria-selected` and `aria-current` on the open folder), one tab stop: ↑ ↓ move, → unfolds or steps to the first subfolder, ← folds or steps to the parent, Home and End, Enter or Space opens. The listing's roving focus, lasso, type-ahead and Backspace stay in the listing's own root, which the tree is not inside | `folderTreeStep` |
+| A drop target | Every row takes what a folder tile takes, through the same `useFolderDropTarget` and the same handlers: a document, a folder or a selection moves (Alt copies), desktop files upload into that folder, a read-only folder refuses with its reason, a folder that cannot go there is not offered. A folded row unfolds after `SPRING_OPEN_MS` under a resting drag, so a drag can be carried down the tree | `FolderTreeItem` |
+| Its menu | A right click on a row is the tile's folder menu (`FolderNavMenu`, which the tiles and rows of the listing use as well); „Umbenennen …“ renames in the row | `components/folder-nav-menu.tsx` |
+
 ### A ZIP is a folder that has not been unpacked yet
 
 Both shelves accept a `.zip` through the same single entry point as a folder:
