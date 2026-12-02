@@ -55,7 +55,7 @@ export function rangeBetween(ordered: readonly string[], from: string, to: strin
   return ordered.slice(Math.min(a, b), Math.max(a, b) + 1)
 }
 
-function typingInto(target: EventTarget | null): boolean {
+export function typingInto(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 

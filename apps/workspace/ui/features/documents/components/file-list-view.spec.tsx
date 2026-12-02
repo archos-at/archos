@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileListView } from './file-list-view'
+import { FolderRow } from './folder-table-row'
+import type { FolderItem } from '../file-types'
 import type { FileItem } from './project-file-workspace'
 
 const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => ({
@@ -333,5 +335,65 @@ describe('FileListView — Fassungen', () => {
     expect(within(row).queryByTestId('document-version-badge')).not.toBeInTheDocument()
     expect(within(row).queryByText(/^Replaced$|^Superseded$/)).not.toBeInTheDocument()
     expect(within(row).queryByTestId('revision-count')).not.toBeInTheDocument()
+  })
+})
+
+describe('FileListView — folders in the arrow-key chain', () => {
+  const FOLDERS: FolderItem[] = [
+    { id: 'f-plans', parentId: null, name: 'Pläne', path: 'Pläne' },
+    { id: 'f-mail', parentId: null, name: 'Korrespondenz', path: 'Korrespondenz' },
+  ]
+  const renderWithFolders = (onOpen = vi.fn(), onSelectFile = vi.fn()) =>
+    render(
+      <FileListView
+        files={FILES}
+        selectedFileId={null}
+        onSelectFile={onSelectFile}
+        folderRows={FOLDERS.map((folder) => (
+          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} />
+        ))}
+      />
+    )
+  const folderRow = (id: string) => screen.getByTestId(`folder-row-${id}`)
+
+  it('walks up from the first file into the folder rows above it', async () => {
+    const user = userEvent.setup()
+    renderWithFolders()
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowUp}')
+    expect(folderRow('f-mail')).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(folderRow('f-plans')).toHaveFocus()
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(screen.getAllByTestId('file-list-row')[0]).toHaveFocus()
+  })
+
+  it('puts the one tab stop on the first folder, and the folder’s own button out of the Tab order', () => {
+    renderWithFolders()
+
+    expect(folderRow('f-plans')).toHaveAttribute('tabindex', '0')
+    expect(folderRow('f-mail')).toHaveAttribute('tabindex', '-1')
+    expect(screen.getAllByTestId('file-list-row')[0]).toHaveAttribute('tabindex', '-1')
+    expect(within(folderRow('f-plans')).getByRole('button', { name: /Pläne/ })).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('opens a folder row with Enter', async () => {
+    const onOpen = vi.fn()
+    const user = userEvent.setup()
+    renderWithFolders(onOpen)
+
+    folderRow('f-mail').focus()
+    await user.keyboard('{Enter}')
+    expect(onOpen).toHaveBeenCalledWith('f-mail')
+  })
+
+  it('jumps to the first folder with Home', async () => {
+    const user = userEvent.setup()
+    renderWithFolders()
+
+    screen.getAllByTestId('file-list-row')[2].focus()
+    await user.keyboard('{Home}')
+    expect(folderRow('f-plans')).toHaveFocus()
   })
 })

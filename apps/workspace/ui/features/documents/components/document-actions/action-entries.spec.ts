@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  READ_ONLY_DOCUMENT_ACTIONS,
   cancelOffer,
   documentActionEntries,
+  offersKeyedAction,
   reingestOffer,
   type DocumentActionLabels,
 } from './action-entries'
@@ -292,5 +294,31 @@ describe('documentActionEntries — picking several, and moving on a phone', () 
 
   it('offers no move at all without a folder to move to, sheet or not', () => {
     expect(ids(DOCUMENT, { onPickMoveTarget: vi.fn(), folders: [] })).not.toContain('move')
+  })
+})
+
+describe('documentActionEntries — a folder the reader may only read', () => {
+  it('heads the menu with a disabled „Read only“ entry, then what reading allows', () => {
+    const entries = documentActionEntries({
+      document: DOCUMENT,
+      labels: { ...LABELS, readOnly: 'Read only' },
+      actions: READ_ONLY_DOCUMENT_ACTIONS,
+      onOpen: vi.fn(),
+      ...handlers,
+    })
+    const first = entries[0]
+    expect(first?.type === 'item' && [first.id, first.label, first.disabled]).toEqual(['read-only', 'Read only', true])
+    expect(entries[1]?.type).toBe('separator')
+    expect(ids(DOCUMENT, { labels: { ...LABELS, readOnly: 'Read only' }, actions: READ_ONLY_DOCUMENT_ACTIONS })).not.toContain('rename')
+  })
+
+  it('says nothing of it where the reader may write', () => {
+    expect(ids(DOCUMENT, { labels: { ...LABELS, readOnly: 'Read only' } })).not.toContain('read-only')
+  })
+
+  it('offers F2 and Delete only where rename and delete are on the menu', () => {
+    expect(offersKeyedAction('rename', READ_ONLY_DOCUMENT_ACTIONS, true)).toBe(false)
+    expect(offersKeyedAction('delete', ['delete'], false)).toBe(false)
+    expect(offersKeyedAction('delete', ['delete'], true)).toBe(true)
   })
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -12,8 +12,10 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { DeleteDocumentDialog } from './delete-document-dialog'
 import { RenameDocumentDialog } from './rename-document-dialog'
+import { findRovingItem, rovingItems, rovingKey } from '../../hooks/use-roving-focus'
 import {
   documentActionEntries,
+  offersKeyedAction,
   reingestOffer,
   type DocumentActionKind,
 } from './action-entries'
@@ -86,8 +88,10 @@ export function useDocumentActionMenu({
   moveInSheet = false,
   linkable = false,
   live = true,
+  returnsFocusToObject = false,
 }: Omit<DocumentActionsMenuProps, 'trigger' | 'align' | 'side'> & {
   live?: boolean
+  returnsFocusToObject?: boolean
 }) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const filesT = useTranslations(filesCopy)
@@ -95,6 +99,23 @@ export function useDocumentActionMenu({
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [rereadOpen, setRereadOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
+  const focusAnchors = useRef<HTMLElement[]>([])
+  const remember = (): void => {
+    focusAnchors.current = returnsFocusToObject ? objectAnchors(document.id) : []
+  }
+  const returnFocus = (event: Event): void => {
+    const target = focusAnchors.current.find((element) => element.isConnected)
+    if (!target) return
+    event.preventDefault()
+    target.focus()
+  }
+  const openByKey = (kind: 'rename' | 'delete'): boolean => {
+    if (!offersKeyedAction(kind, actions, canManage)) return false
+    remember()
+    if (kind === 'rename') setRenameOpen(true)
+    else setDeleteOpen(true)
+    return true
+  }
   const documentActions = useDocumentActions({
     document,
     scope,
@@ -106,7 +127,7 @@ export function useDocumentActionMenu({
     folderPath: (folderId, name) => documentPathIn(folders ?? [], folderId, name),
   })
 
-  if (!live) return { entries: NO_ENTRIES, dialogs: null, name: documentActions.name }
+  if (!live) return { entries: NO_ENTRIES, dialogs: null, name: documentActions.name, openByKey }
 
   const copyOriginPath = (): void => {
     const path = document.originPath
@@ -134,6 +155,7 @@ export function useDocumentActionMenu({
   const ownEntries = documentActionEntries({
     document,
     labels: {
+      readOnly: filesT('folders.access.readOnlyMenu'),
       open: t('actions.open'),
       ask: t('actions.ask'),
       select: t('actions.select'),
@@ -165,12 +187,19 @@ export function useDocumentActionMenu({
     onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
     onDownload: () => void documentActions.download(),
     onDownloadPdf: () => void documentActions.downloadPdf(),
-    onRename: () => setRenameOpen(true),
-    onDelete: () => setDeleteOpen(true),
-    onReingest: () =>
-      reingestOffer(document) === 'reread'
-        ? setRereadOpen(true)
-        : void documentActions.reingest(),
+    onRename: () => {
+      remember()
+      setRenameOpen(true)
+    },
+    onDelete: () => {
+      remember()
+      setDeleteOpen(true)
+    },
+    onReingest: () => {
+      remember()
+      if (reingestOffer(document) === 'reread') setRereadOpen(true)
+      else void documentActions.reingest()
+    },
     onCancel: () => void documentActions.cancel(),
     onMove: (folderId, folderName) => void documentActions.move(folderId, folderName),
     onCopyOriginPath: document.originPath ? copyOriginPath : undefined,
@@ -204,6 +233,7 @@ export function useDocumentActionMenu({
           scope={scope}
           onRename={documentActions.rename}
           pending={documentActions.isRenaming}
+          onCloseAutoFocus={returnFocus}
         />
       )}
       {entries.some((entry) => entry.type === 'item' && entry.id === 'delete') && (
@@ -212,6 +242,7 @@ export function useDocumentActionMenu({
           onOpenChange={setDeleteOpen}
           scope={scope}
           actions={documentActions}
+          onCloseAutoFocus={returnFocus}
         />
       )}
       {entries.some((entry) => entry.type === 'item' && entry.id === 'reingest') && (
@@ -227,6 +258,7 @@ export function useDocumentActionMenu({
           pending={documentActions.isReingesting}
           tone="default"
           confirmTestId="document-reingest-confirm"
+          onCloseAutoFocus={returnFocus}
           onConfirm={async () => {
             await documentActions.reingest()
             setRereadOpen(false)
@@ -236,7 +268,16 @@ export function useDocumentActionMenu({
     </>
   )
 
-  return { entries, dialogs, name: documentActions.name }
+  return { entries, dialogs, name: documentActions.name, openByKey }
+}
+
+function objectAnchors(documentId: string): HTMLElement[] {
+  const self = findRovingItem(rovingKey('file', documentId))
+  if (!self) return []
+  const area = self.parentElement?.closest('[data-testid="roving-grid"], tbody') ?? self.ownerDocument
+  const items = rovingItems(area)
+  const index = items.indexOf(self)
+  return [self, items[index + 1], items[index - 1]].filter((item): item is HTMLElement => item !== undefined)
 }
 
 export function DocumentActionsMenu({

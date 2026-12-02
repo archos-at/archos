@@ -12,7 +12,6 @@ import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
 import { SearchWorkspace, ShelfSearchBack, useShelfSearchMode, type SearchSurface } from '@/features/search'
-import type { RootSortShelf } from '@/lib/filing/root-sort-types'
 import { activeFilterCount } from '../lib/file-filters'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
 import { useFileWorkspaceListing } from '../hooks/use-file-workspace-listing'
@@ -24,7 +23,8 @@ import { useFileWorkspaceView } from '../hooks/use-file-workspace-view'
 import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentSelection } from '../hooks/use-document-selection'
-import { useRootSortParam } from '../hooks/use-root-sort-param'
+import { useRootSortEntry } from '../hooks/use-root-sort-entry'
+import { useLevelScroll } from '../hooks/use-level-scroll'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
@@ -189,10 +189,10 @@ function ShelfListing({
     retryListing,
   } = useFileWorkspaceView({ shelf, state, writableHere, handlers })
   const phone = usePhoneLayout()
+  const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
   const { exit: exitSelection, set: setSelection, start: startSelection, replace: replaceSelection } = selection
-  const [rootSortOpen, setRootSortOpen] = useState(false)
   const searchingNow = search.query.trim() !== '' || search.semantic.active
   const sliceOpen = briefSurface.slice !== undefined
   useEffect(() => {
@@ -218,25 +218,7 @@ function ShelfListing({
       />
     ) : undefined
 
-  const mayRootSort = canManage && access.mayWriteAt(null)
-  const rootSortShelf = useMemo<RootSortShelf>(
-    () => (shelf.projectId ? { kind: 'project', projectId: shelf.projectId } : { kind: 'office_shelf' }),
-    [shelf.projectId]
-  )
-  const openRootSort = useCallback(() => setRootSortOpen(true), [])
-  useRootSortParam(mayRootSort, openRootSort)
-  const advancedEntries: ActionMenuEntry[] | undefined = mayRootSort
-    ? [
-        { type: 'label', label: t('rootSort.advanced') },
-        {
-          type: 'item',
-          id: 'root-sort',
-          label: t('rootSort.menuItem'),
-          onSelect: () => setRootSortOpen(true),
-          testId: 'root-sort-trigger',
-        },
-      ]
-    : undefined
+  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null))
 
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({
@@ -399,7 +381,7 @@ function ShelfListing({
         {/* On a phone the Hochladen button floats over the foot of the list, so
             the list ends the button's height plus its 1rem offset and a 1rem gap (6rem) above the screen's edge: the last
             card is never under it. */}
-        <div
+        <div ref={levelScrollRef}
           className={cn(
             'scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto',
             inSheet && !uploadFab && 'pb-[env(safe-area-inset-bottom)]',
