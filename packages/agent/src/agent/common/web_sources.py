@@ -82,6 +82,7 @@ class SourceHosts:
     country: str
     hosts: tuple[str, ...]
     copy_hosts: tuple[str, ...]
+    name: str = ""
 
 
 @functools.cache
@@ -89,7 +90,13 @@ def _sources_under(root: str) -> tuple[SourceHosts, ...]:
     from public_sources.source import load_sources
 
     return tuple(
-        SourceHosts(title=source.title, country=source.territory[:2], hosts=source.hosts, copy_hosts=source.copy_hosts)
+        SourceHosts(
+            title=source.title,
+            country=source.territory[:2],
+            hosts=source.hosts,
+            copy_hosts=source.copy_hosts,
+            name=source.lookup.wording.source if source.lookup else "",
+        )
         for source in load_sources(root).values()
     )
 
@@ -117,8 +124,31 @@ def _turn_sources() -> tuple[SourceHosts, ...]:
             country=source.country,
             hosts=tuple(source.config.get("hosts") or ()),
             copy_hosts=tuple(source.config.get("copy_hosts") or ()),
+            name=_wording_source(source.config),
         )
         for source in turn_knowledge_context().sources
+    )
+
+
+def _wording_source(config: dict) -> str:
+    lookup = config.get("lookup")
+    wording = lookup.get("wording") if isinstance(lookup, dict) else None
+    name = wording.get("source") if isinstance(wording, dict) else None
+    return name.strip() if isinstance(name, str) else ""
+
+
+def source_name_at(url: str | None) -> str | None:
+    if not url:
+        return None
+    from public_sources.source import url_on_hosts
+
+    return next(
+        (
+            source.name
+            for source in _turn_sources() + _repository_sources()
+            if source.name and url_on_hosts(url, source.hosts)
+        ),
+        None,
     )
 
 

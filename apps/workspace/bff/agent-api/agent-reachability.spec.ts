@@ -113,6 +113,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'cuts an answer to the text the Stop button had on screen; only the browser knows what it showed',
   },
+  'GET /api/documents/[id]/view': {
+    category: 'ui-state',
+    reason: 'an uploaded HTML document rendered as a page, served only into the viewer’s sandboxed frame; an agent reads its bytes through document-file-get or hands on document-download',
+  },
+  'GET /api/conversations/[id]/draft/view': {
+    category: 'ui-state',
+    reason: 'an HTML draft rendered as a live page, served only into the chat’s sandboxed frame; an agent reads the draft through conversation-draft-get',
+  },
   'GET /api/documents/[id]/snap-targets': {
     category: 'ui-state',
     reason: 'the linework a browser snaps a pointer to while placing a measurement; an agent measures through document-measure',
