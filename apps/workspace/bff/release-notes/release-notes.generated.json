@@ -289,6 +289,14 @@
         },
         {
           "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "{productName} now shows more of its answers visually: a table, a requirements check or a diagram where it makes the topic easier to grasp, and plain text only when the answer is a single value.",
+            "de": "{productName} stellt Antworten jetzt häufiger visuell dar: als Tabelle, Anforderungsprüfung oder Diagramm, wenn sich das Thema so leichter erfassen lässt, und nur als reinen Text, wenn die Antwort aus einem einzelnen Wert besteht."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "documents",
           "text": {
             "en": "When you have selected several files, dragging one of them now moves all of them into the folder you drop them on, and a right-click on the selection offers to move them all or clear the selection, instead of acting on the one file under the pointer.",
@@ -733,6 +741,14 @@
           "text": {
             "en": "The usage limit dialog in a project's settings keeps what you typed when the page refreshes in the background.",
             "de": "Der Dialog zum Nutzungslimit in den Projekteinstellungen behält Ihre Eingabe bei, wenn die Seite im Hintergrund aktualisiert wird."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "A page {productName} opens while answering now always shows up as a numbered source. Before, a citation to such a page could lead nowhere.",
+            "de": "Eine von {productName} während der Beantwortung geöffnete Seite wird jetzt immer als nummerierte Quelle angezeigt. Bisher konnte ein Verweis auf eine solche Seite ins Leere führen."
           }
         },
         {

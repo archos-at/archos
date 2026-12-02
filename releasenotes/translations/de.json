@@ -784,6 +784,10 @@
     "de": "Eine einmalige Aufgabe trägt auf ihrer Karte jetzt dieselbe Farbe wie ihr Block im Stundenplan."
   },
   {
+    "en": "A page {productName} opens while answering now always shows up as a numbered source. Before, a citation to such a page could lead nowhere.",
+    "de": "Eine von {productName} während der Beantwortung geöffnete Seite wird jetzt immer als nummerierte Quelle angezeigt. Bisher konnte ein Verweis auf eine solche Seite ins Leere führen."
+  },
+  {
     "en": "A paragraph of a law that an answer read in the legal database now shows whether it binds at your site, from the published records, and its source chip opens the law at its official address. Before, such a chip showed no status and opened nothing.",
     "de": "Ein Gesetzesabsatz, den eine Antwort in der Rechtsdatenbank herangezogen hat, zeigt jetzt anhand der veröffentlichten Datensätze, ob er an Ihrem Standort gilt. Über den Quellen-Chip öffnen Sie das Gesetz an seiner offiziellen Adresse. Bisher zeigte ein solcher Chip keinen Status und öffnete nichts."
   },
@@ -6834,6 +6838,10 @@
   {
     "en": "{productName} can now make real Word, Excel, PowerPoint and PDF files and calculate exactly, so totals and ratios are worked out rather than estimated. When you ask, it files them into the project as drafts, marked as made by AI, for you to check and send for review.",
     "de": "{productName} kann jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien erstellen und exakt berechnen, sodass Summen und Verhältnisse berechnet statt geschätzt werden. Auf Ihre Anfrage legt es sie als Entwürfe im Projekt ab, gekennzeichnet als von KI erstellt, damit Sie sie prüfen und zur Prüfung weiterleiten können."
+  },
+  {
+    "en": "{productName} now shows more of its answers visually: a table, a requirements check or a diagram where it makes the topic easier to grasp, and plain text only when the answer is a single value.",
+    "de": "{productName} stellt Antworten jetzt häufiger visuell dar: als Tabelle, Anforderungsprüfung oder Diagramm, wenn sich das Thema so leichter erfassen lässt, und nur als reinen Text, wenn die Antwort aus einem einzelnen Wert besteht."
   },
   {
     "en": "Übersicht now stands with the project's other sections, under the project switcher, rather than at the foot of the sidebar among the organisation's Büroablage, Suche and Postfach.",
