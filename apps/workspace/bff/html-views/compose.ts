@@ -56,14 +56,34 @@ const TAG_ATTRIBUTES = String.raw`(?:[^"'<>]|"[^"]*"|'[^']*')*`
 const BASE_TAG = new RegExp(String.raw`<base(?=[\s/>])${TAG_ATTRIBUTES}>`, 'gi')
 const META_TAG = new RegExp(String.raw`<meta(?=[\s/>])${TAG_ATTRIBUTES}>`, 'gi')
 const LINK_TAG = new RegExp(String.raw`<link(?=[\s/>])${TAG_ATTRIBUTES}>`, 'gi')
+const NAMED_REFERENCES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  tab: '\t',
+  newline: '\n',
+  colon: ':',
+}
+const CHARACTER_REFERENCE = /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));?/gi
+
+function decodeCharacterReferences(text: string): string {
+  return text.replace(CHARACTER_REFERENCE, (match, decimal?: string, hex?: string, name?: string) => {
+    if (name) return NAMED_REFERENCES[name.toLowerCase()] ?? match
+    const code = decimal ? Number(decimal) : Number.parseInt(hex ?? '', 16)
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
+  })
+}
+
 const HTTP_EQUIV = /http-equiv\s*=\s*["']?\s*refresh\b/i
 const RESOURCE_HINT = /\brel\s*=\s*["']?[^"'>]*\b(?:dns-prefetch|preconnect|prefetch|prerender)\b/i
 
 export function stripDocumentOverrides(html: string): string {
   return html
     .replace(BASE_TAG, '')
-    .replace(META_TAG, (tag) => (HTTP_EQUIV.test(tag) ? '' : tag))
-    .replace(LINK_TAG, (tag) => (RESOURCE_HINT.test(tag) ? '' : tag))
+    .replace(META_TAG, (tag) => (HTTP_EQUIV.test(decodeCharacterReferences(tag)) ? '' : tag))
+    .replace(LINK_TAG, (tag) => (RESOURCE_HINT.test(decodeCharacterReferences(tag)) ? '' : tag))
 }
 
 function rootRule(theme: HtmlViewTheme): string {

@@ -36,7 +36,7 @@ function Column({ appearance }: { appearance: HtmlViewAppearance }) {
           bytes={ROOM_SCHEDULE_VIEW.length}
           version={1}
           cardKey={`document_draft-html-${appearance}`}
-          urls={{ view: `${FRAME}?fixture=rooms`, download: `${FRAME}?fixture=rooms`, rendition: FRAME }}
+          urls={{ view: `${FRAME}?fixture=rooms`, download: `${FRAME}?fixture=rooms&download=1`, rendition: FRAME }}
         />
       </Panel>
       <Panel title="Abgelegte HTML-Datei" note="Fremdes HTML, etwa aus einer E-Mail: dargestellt, aber kein Skript der Datei läuft und nichts wird nachgeladen.">

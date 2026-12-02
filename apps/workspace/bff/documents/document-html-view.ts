@@ -11,6 +11,13 @@ import { getAccessibleDocument } from './access'
 import { deliveredFilename } from './agent-namespace'
 import { isHtmlViewSource } from './preview-types'
 
+const CONTENT_RANGE_TOTAL = /^bytes \d+-\d+\/(\d+)$/
+
+function totalFromContentRange(contentRange: string | undefined): number | null {
+  const match = contentRange ? CONTENT_RANGE_TOTAL.exec(contentRange.trim()) : null
+  return match ? Number(match[1]) : null
+}
+
 export async function viewDocumentHtml(session: AuthorizedSession, documentId: string): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
   if (!doc.storageKey) throw new NotFoundError('File not available')
@@ -21,6 +28,7 @@ export async function viewDocumentHtml(session: AuthorizedSession, documentId: s
   }
 
   let bytes: Uint8Array
+  let total: number | null = null
   try {
     const object = await s3Client.send(
       new GetObjectCommand({
@@ -31,12 +39,13 @@ export async function viewDocumentHtml(session: AuthorizedSession, documentId: s
     )
     if (!object.Body) throw new NotFoundError('File not available')
     bytes = await object.Body.transformToByteArray()
+    total = totalFromContentRange(object.ContentRange)
   } catch {
     throw new NotFoundError('File not available')
   }
   await recordDocumentAccess(session, doc, 'preview')
 
-  const truncated = (doc.fileSize ?? bytes.byteLength) > bytes.byteLength
+  const truncated = (doc.fileSize ?? total ?? bytes.byteLength) > bytes.byteLength
   return htmlViewResponse(decodeTextBytes(bytes, { truncated }).text, {
     trust: 'foreign',
     filename: deliveredFilename(doc.filename),

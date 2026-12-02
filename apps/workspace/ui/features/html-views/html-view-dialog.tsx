@@ -9,7 +9,7 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import type { HtmlViewAppearance, HtmlViewTrust } from '@/lib/html-views/protocol'
 import { CodeBlock } from '@/shared/components/CodeBlock'
-import { HtmlViewFrame, type HtmlViewSource } from './html-view-frame'
+import { HtmlViewFrame, type HtmlViewSource, type HtmlViewStatus } from './html-view-frame'
 
 export const HTML_VIEW_ZOOM = { min: 0.5, max: 2, step: 0.25 } as const
 
@@ -46,19 +46,32 @@ export function HtmlViewDialog({
   const [mode, setMode] = useState<'view' | 'source'>('view')
   const inline = 'html' in source ? source.html : null
   const [text, setText] = useState<SourceText>({ state: 'idle' })
-  const requested = useRef(false)
+  const sourceKey = 'html' in source ? source.html : source.src
+  const [frameState, setFrameState] = useState<{ key: string; status: HtmlViewStatus }>({
+    key: sourceKey,
+    status: 'loading',
+  })
+  const frameFailed = frameState.key === sourceKey && frameState.status === 'failed'
+  const requested = useRef<{ key: string; load: unknown } | null>(null)
   const hasSource = inline !== null || loadSource !== undefined
   const percent = Math.round(zoom * 100)
 
   useEffect(() => {
-    if (!open || mode !== 'source' || inline !== null || !loadSource || requested.current) return
-    requested.current = true
+    if (!open || mode !== 'source' || inline !== null || !loadSource) return
+    const last = requested.current
+    if (last && last.key === sourceKey && last.load === loadSource) return
+    const request = { key: sourceKey, load: loadSource }
+    requested.current = request
     setText({ state: 'loading' })
     loadSource().then(
-      (loaded) => setText({ state: 'loaded', text: loaded }),
-      () => setText({ state: 'failed' })
+      (loaded) => {
+        if (requested.current === request) setText({ state: 'loaded', text: loaded })
+      },
+      () => {
+        if (requested.current === request) setText({ state: 'failed' })
+      }
     )
-  }, [open, mode, inline, loadSource])
+  }, [open, mode, inline, loadSource, sourceKey])
 
   const shownSource = inline ?? (text.state === 'loaded' ? text.text : null)
 
@@ -138,17 +151,28 @@ export function HtmlViewDialog({
               data-testid="html-view-stage"
               data-zoom={percent}
             >
-              <HtmlViewFrame
-                title={title}
-                source={source}
-                trust={trust}
-                appearance={appearance}
-                layout="fill"
-                onEscape={onClose}
-              />
+              {frameFailed ? (
+                <p
+                  className="text-muted-foreground px-4 py-8 text-center text-sm"
+                  role="alert"
+                  data-testid="html-view-failed"
+                >
+                  {t('htmlView.loadFailed')}
+                </p>
+              ) : (
+                <HtmlViewFrame
+                  onStatus={(next) => setFrameState({ key: sourceKey, status: next })}
+                  title={title}
+                  source={source}
+                  trust={trust}
+                  appearance={appearance}
+                  layout="fill"
+                  onEscape={onClose}
+                />
+              )}
             </div>
           ) : (
-            <div className="h-full overflow-auto" data-testid="html-view-source">
+            <div className="h-full overflow-auto" tabIndex={0} data-testid="html-view-source">
               {shownSource !== null ? (
                 <CodeBlock value={shownSource} language="html" />
               ) : (

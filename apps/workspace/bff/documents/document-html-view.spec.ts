@@ -86,3 +86,21 @@ describe('viewDocumentHtml', () => {
     expect(send).not.toHaveBeenCalled()
   })
 })
+
+describe('viewDocumentHtml truncation without a stored size', () => {
+  it('reads the total from ContentRange so a cut multi-byte character stays UTF-8', async () => {
+    const full = new TextEncoder().encode('<p>Straße</p>')
+    const cut = full.subarray(0, full.length - 'e</p>'.length - 1)
+    getAccessibleDocument.mockResolvedValue(doc({ fileSize: null }))
+    send.mockResolvedValue({
+      ContentRange: `bytes 0-${cut.length - 1}/${full.length}`,
+      Body: { transformToByteArray: async () => cut },
+    })
+
+    const res = await viewDocumentHtml(session, 'doc-1')
+
+    const html = await res.text()
+    expect(html).toContain('<p>Stra')
+    expect(html).not.toContain('Ã')
+  })
+})

@@ -100,6 +100,9 @@ describe('stripDocumentOverrides', () => {
     '<meta http-equiv=refresh content=0>',
     '<meta http-equiv = " refresh" content="0">',
     '<meta content="a>b" http-equiv="refresh">',
+    '<meta http-equiv="refr&#101;sh" content="0">',
+    '<meta http-equiv="refr&#x65;sh" content="0">',
+    '<meta http-equiv="&#114;efresh" content="0">',
   ])('removes %s', (tag) => {
     expect(stripDocumentOverrides(`<i></i>${tag}<b></b>`)).toBe('<i></i><b></b>')
   })
@@ -119,6 +122,8 @@ describe('resource hints', () => {
     '<link rel="prerender" href="https://e.example">',
     '<link rel="stylesheet preconnect" href="x">',
     '<link href="a>b" rel="dns-prefetch"/>',
+    '<link rel="dns-&#112;refetch" href="//e.example">',
+    '<link rel="pre&#x63;onnect" href="//e.example">',
   ])('strips %s', (tag) => {
     expect(stripDocumentOverrides(`<i></i>${tag}<b></b>`)).toBe('<i></i><b></b>')
     expect(composeHtmlView(tag, { trust: 'agent' })).not.toMatch(/<link/i)

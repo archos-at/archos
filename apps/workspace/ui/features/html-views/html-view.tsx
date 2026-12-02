@@ -35,8 +35,34 @@ export function HtmlView({
 }: HtmlViewProps) {
   const t = useTranslations(commonCopy)
   const [expanded, setExpanded] = useState(false)
-  const [status, setStatus] = useState<HtmlViewStatus>('loading')
-  const [scriptError, setScriptError] = useState<string | null>(null)
+  const sourceKey = 'html' in source ? source.html : source.src
+  const [state, setState] = useState<{
+    key: string
+    status: HtmlViewStatus
+    scriptError: string | null
+  }>({ key: sourceKey, status: 'loading', scriptError: null })
+  const current =
+    state.key === sourceKey
+      ? state
+      : { key: sourceKey, status: 'loading' as const, scriptError: null }
+  const { status, scriptError } = current
+  if (state.key !== sourceKey) setState(current)
+  const setStatus = (next: HtmlViewStatus) =>
+    setState((prev) => ({ ...(prev.key === sourceKey ? prev : current), status: next }))
+  const setScriptError = (message: string | null) =>
+    setState((prev) => ({ ...(prev.key === sourceKey ? prev : current), scriptError: message }))
+  const sourceButton = onShowSource && (
+    <Button
+      variant="secondary"
+      size="icon"
+      aria-label={t('htmlView.showSource')}
+      title={t('htmlView.showSource')}
+      data-testid="html-code-fence-source"
+      onClick={onShowSource}
+    >
+      <Code aria-hidden />
+    </Button>
+  )
 
   return (
     <div
@@ -49,13 +75,16 @@ export function HtmlView({
       data-status={status}
     >
       {status === 'failed' ? (
-        <p
-          className="text-muted-foreground px-4 py-8 text-center text-sm"
-          role="alert"
-          data-testid="html-view-failed"
-        >
-          {t('htmlView.loadFailed')}
-        </p>
+        <div className="flex flex-col items-center gap-3 px-4 py-8">
+          <p
+            className="text-muted-foreground text-center text-sm"
+            role="alert"
+            data-testid="html-view-failed"
+          >
+            {t('htmlView.loadFailed')}
+          </p>
+          {sourceButton}
+        </div>
       ) : (
         <HtmlViewFrame
           title={title}
@@ -89,18 +118,7 @@ export function HtmlView({
           >
             <Maximize2 aria-hidden />
           </Button>
-          {onShowSource && (
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label={t('htmlView.showSource')}
-              title={t('htmlView.showSource')}
-              data-testid="html-code-fence-source"
-              onClick={onShowSource}
-            >
-              <Code aria-hidden />
-            </Button>
-          )}
+          {sourceButton}
         </div>
       )}
       {scriptError && status === 'ready' && trust !== 'foreign' && (

@@ -128,11 +128,17 @@ export function graphicColorOn(color: string, background: string): string {
 const ON_DARK = '#ffffff'
 const ON_LIGHT = '#0f0e0d'
 
+const TEXT_CONTRAST = 4.5
+const PURE_BLACK = '#000000'
+
 export function readableOn(fill: string): string {
   const light = contrastRatio(ON_DARK, fill)
   const dark = contrastRatio(ON_LIGHT, fill)
   if (light === null || dark === null) return ON_DARK
-  return light >= dark ? ON_DARK : ON_LIGHT
+  const preferred = light >= dark ? ON_DARK : ON_LIGHT
+  if (Math.max(light, dark) >= TEXT_CONTRAST) return preferred
+  const black = contrastRatio(PURE_BLACK, fill) ?? 0
+  return black > light ? PURE_BLACK : ON_DARK
 }
 
 export const HTML_VIEW_THEME_VARIABLES = [

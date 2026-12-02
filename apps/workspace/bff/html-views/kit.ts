@@ -4,6 +4,9 @@ export const HTML_VIEW_KIT_CLASSES = ['stack', 'grid', 'panel', 'table', 'badge'
 
 export const HTML_VIEW_BADGE_TONES = ['success', 'warning', 'destructive', 'info'] as const
 
+export const BADGE_TINT_SHARE = 14
+export const BADGE_TEXT_TONE_SHARE = 80
+
 export const HTML_VIEW_BASE_CSS = [
   'html{box-sizing:border-box;padding:8px;background:transparent;color:var(--foreground);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:none}',
   'html::-webkit-scrollbar{display:none}',
@@ -22,6 +25,7 @@ export const HTML_VIEW_BASE_CSS = [
   ':where(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--accent)}',
   ':where(:focus-visible){outline:2px solid var(--ring)}',
   ':focus-visible{outline-width:2px!important;outline-offset:-2px!important}',
+  '@media (pointer:coarse){:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){font-size:16px}:where(button,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:44px}:where(button){min-width:44px}}',
 ].join('')
 
 export const HTML_VIEW_KIT_CSS = [
@@ -35,7 +39,7 @@ export const HTML_VIEW_KIT_CSS = [
   ':where(.badge){display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;background:var(--muted);color:var(--foreground);font-size:12px;font-weight:500;white-space:nowrap}',
   ...HTML_VIEW_BADGE_TONES.map(
     (tone) =>
-      `:where(.badge.${tone}){background:color-mix(in srgb,var(--${tone}) 14%,transparent);color:var(--${tone})}`
+      `:where(.badge.${tone}){background:color-mix(in srgb,var(--${tone}) ${BADGE_TINT_SHARE}%,transparent);color:color-mix(in srgb,var(--${tone}) ${BADGE_TEXT_TONE_SHARE}%,var(--foreground))}`
   ),
   ':where(.chart){display:block;width:100%;height:240px}',
 ].join('')
