@@ -83,7 +83,7 @@ const rpc = z.object({ jsonrpc: z.literal('2.0') })
 
 const sizeChanged = rpc.extend({
   method: z.literal(SIZE_CHANGED_METHOD),
-  params: z.object({ height: z.number().finite().positive() }),
+  params: z.object({ height: z.number().finite().nonnegative() }),
 })
 
 const openLink = rpc.extend({

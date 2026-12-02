@@ -104,6 +104,7 @@ export function HtmlViewFrame({
         setStatus('ready')
       }
       if (message.kind === 'size') {
+        if (message.height === 0) return
         setHeight(clampHtmlViewHeight(message.height))
         overflow(layout === 'inline' && message.height > HTML_VIEW_MAX_INLINE_HEIGHT)
       }

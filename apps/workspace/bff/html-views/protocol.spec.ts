@@ -20,6 +20,10 @@ const rpc = (method: string, params: unknown, extra: object = {}) => ({
 })
 
 describe('parseFrameMessage', () => {
+  it('accepts a size of 0, which a frame rendered off screen reports before it has a layout', () => {
+    expect(parseFrameMessage(rpc(SIZE_CHANGED_METHOD, { height: 0 }))).toEqual({ kind: 'size', height: 0 })
+  })
+
   it('accepts a size notification', () => {
     expect(parseFrameMessage(rpc(SIZE_CHANGED_METHOD, { height: 321 }))).toEqual({
       kind: 'size',
@@ -77,7 +81,6 @@ describe('parseFrameMessage', () => {
     ['wrong version', { jsonrpc: '1.0', method: SIZE_CHANGED_METHOD, params: { height: 10 } }],
     ['no version', { method: SIZE_CHANGED_METHOD, params: { height: 10 } }],
     ['unknown method', rpc('ui/other', { height: 10 })],
-    ['zero height', rpc(SIZE_CHANGED_METHOD, { height: 0 })],
     ['negative height', rpc(SIZE_CHANGED_METHOD, { height: -4 })],
     ['infinite height', rpc(SIZE_CHANGED_METHOD, { height: Infinity })],
     ['string height', rpc(SIZE_CHANGED_METHOD, { height: '100' })],
