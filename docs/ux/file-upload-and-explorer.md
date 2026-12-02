@@ -958,6 +958,42 @@ Three decisions worth keeping:
   enforces and not in the chat, where an archive is not a document. `.ifczip`
   stays a model: the pattern needs the dot.
 
+### Moving one file or folder: the folder picker
+
+**Date:** 2026-12-02
+
+„Verschieben nach …“ on one file or one folder, from its ⋯ or its right-click
+menu, opens the same searchable folder picker a selection opens
+(`FolderPickerSheet`), with a mouse as with a finger. It used to be a flyout
+submenu on a desk, every folder as a path in a box of 16 × 18 rem with no
+search: past a few dozen folders the one you wanted was a long scroll away,
+and the flyout closed when the pointer slipped off it. The picker lists every
+folder by its full path, narrows as you type, marks where the item lies as
+„Hier“ and refuses it, and refuses what the folder tree would not accept (a
+folder into itself or below itself, `canAcceptMove`). A pick runs the single
+move it ran before: a file through the document move with its name-conflict
+question, a folder through the folder tree's move. Closing the picker, by a
+pick or by Escape, gives focus back to the file or folder it was opened from,
+or to its neighbour once the item has left the level (`objectAnchors`).
+„Kopieren nach …“ already opened the picker and returns focus the same way.
+`ActionMenu` has no submenu entry any more.
+
+**A new folder from the picker.** Where the shelf may create folders, the
+picker ends in „Neuer Ordner“ (`FolderCreateContext`, provided by
+`FileWorkspace`; `folder-picker-create.tsx`). It creates inside the highlighted
+destination, the row last focused, or at the top level when none is, and says
+which („Neuer Ordner in „Statik““). It goes through the folder tree's create,
+the request „Ordner anlegen“ sends (`useFolderTree().createFolder`), so a
+read-only folder refuses and a taken name is reported by name, with the name
+left in the field to change. It is not offered where the reader may not write
+the highlighted destination (`mayWriteAt`), nor to a reader who may not manage
+the shelf. The new folder then stands in the list, the search cleared,
+highlighted and focused as the destination: Enter or a click moves there.
+Nothing moves on the create alone, because a pick in this picker is the move
+itself. Escape in the name field closes the field, not the picker, and puts
+focus back on „Neuer Ordner“. The pickers of the E-Mail-Eingang have no shelf
+create behind them and offer none.
+
 ### Picking files and folders together
 
 The selection works as in Finder, on folders as on files: Ctrl or Cmd + click

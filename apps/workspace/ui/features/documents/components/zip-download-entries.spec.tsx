@@ -14,7 +14,6 @@ const LABELS: FolderActionLabels = {
   rename: 'Rename',
   move: 'Move',
   delete: 'Delete',
-  allFiles: 'All files',
   readOnly: 'Read only',
   downloadZip: 'Download as ZIP',
 }

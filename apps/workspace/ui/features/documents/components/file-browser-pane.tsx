@@ -19,7 +19,6 @@ import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 import { useLevelDirection } from '../hooks/use-level-direction'
 import { motion } from '@/components/motion'
 import { ActionMenu } from '@/components/ui/action-menu'
-import { useMoveInSheet } from './document-actions'
 import type { FileCardProps } from './file-card'
 import { FileTile } from './file-browser-tile'
 import { SemanticSearchResults } from './file-browser-semantic-results'
@@ -204,7 +203,6 @@ export function FileBrowserPane({
   const gestures = useSelectionGestures(selection?.onReplace && !semantic.active && query.trim() === '' ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
   useLevelUpKeys(gestures.ref, folderNav, !semantic.active && query.trim() === '', picking)
   const toggleSelected = selection?.onToggle ?? noToggle
-  const moveInSheet = useMoveInSheet()
   const place = useFilePlace(folderNav, onShowInFolder)
 
   const fileCard = (file: FileItem, extra: { match?: FileCardProps['match']; where?: string } = {}) => (
@@ -272,7 +270,6 @@ export function FileBrowserPane({
         onDelete={() => void folderNav.onDeleteFolder(folder.id)}
         onCopy={folderNav.onCopyFolder ? (parentId, parentName) => folderNav.onCopyFolder?.(folder.id, parentId, parentName) : undefined}
         readOnly={folderNav.readOnly === true || folder.access === 'read'}
-        moveInSheet={moveInSheet}
         asChild={asRow}
       >
         {tile}

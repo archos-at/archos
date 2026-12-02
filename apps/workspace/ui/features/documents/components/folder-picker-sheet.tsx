@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentType, JSX } from 'react'
-import { useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Folder, FolderOpen } from 'lucide-react'
 import {
   Dialog,
@@ -15,6 +15,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import type { FolderDestination } from '../lib/folder-path-label'
+import { FolderCreateContext, insideNewFolderForm, NewFolderButton, NewFolderForm } from './folder-picker-create'
 
 export const FOLDER_ROW =
   'hover:bg-hover focus-visible:ring-ring duration-snap flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-2 text-left text-sm transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none motion-reduce:transition-none'
@@ -53,6 +54,32 @@ export function FolderPickerList({
   const [query, setQuery] = useState('')
   const rows = useMemo(() => matching(destinations, query), [destinations, query])
   const allFiles = t('folders.allFiles')
+  const folderCreate = useContext(FolderCreateContext)
+  const [highlight, setHighlight] = useState<string | null>(null)
+  const [naming, setNaming] = useState(false)
+  const [backFromForm, setBackFromForm] = useState(false)
+  const [arriving, setArriving] = useState<string | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const parent = destinations.find(({ folder }) => folder.id === highlight) ?? null
+  const parentId = parent?.folder.id ?? null
+  const offersNew = folderCreate !== null && !pending && folderCreate.mayCreateIn(parentId)
+  useEffect(() => {
+    if (arriving === null) return
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-testid="folder-picker-${arriving}"]`)
+    if (!row) return
+    row.scrollIntoView?.({ block: 'nearest' })
+    row.focus()
+    setArriving(null)
+  }, [arriving, rows])
+  const createIn = async (name: string): Promise<boolean> => {
+    const made = await folderCreate?.create(name, parentId)
+    if (!made) return false
+    setNaming(false)
+    setQuery('')
+    setHighlight(made.id)
+    setArriving(made.id)
+    return true
+  }
   const searching = query.trim() !== ''
   const showRoot =
     !searching || allFiles.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
@@ -67,6 +94,7 @@ export function FolderPickerList({
         clearLabel={t('browser.resetSearch')}
       />
       <ul
+        ref={listRef}
         className={cn('-mx-2 overflow-y-auto overscroll-contain', listClassName)}
         aria-label={t('picker.list')}
         data-testid="folder-picker-list"
@@ -76,6 +104,8 @@ export function FolderPickerList({
             label={allFiles}
             current={current}
             here={currentFolderId === null}
+            highlighted={folderCreate !== null && parentId === null}
+            onFocus={() => setHighlight(null)}
             disabled={pending || currentFolderId === null || canPick?.(null) === false}
             onPick={() => onPick(null, allFiles)}
             testId="folder-picker-root"
@@ -88,6 +118,8 @@ export function FolderPickerList({
             label={label}
             current={current}
             here={currentFolderId === folder.id}
+            highlighted={folderCreate !== null && parentId === folder.id}
+            onFocus={() => setHighlight(folder.id)}
             disabled={pending || currentFolderId === folder.id || canPick?.(folder.id) === false}
             onPick={() => onPick(folder.id, label)}
             testId={`folder-picker-${folder.id}`}
@@ -99,6 +131,18 @@ export function FolderPickerList({
           </li>
         )}
       </ul>
+      {naming && folderCreate ? (
+        <NewFolderForm
+          parentLabel={parent?.label ?? allFiles}
+          onCreate={createIn}
+          onCancel={() => {
+            setNaming(false)
+            setBackFromForm(true)
+          }}
+        />
+      ) : (
+        offersNew && <NewFolderButton autoFocus={backFromForm} onOpen={() => setNaming(true)} />
+      )}
     </div>
   )
 }
@@ -108,6 +152,7 @@ export interface FolderPickerSheetProps extends Omit<FolderPickerListProps, 'lis
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export function FolderPickerSheet({
@@ -115,6 +160,7 @@ export function FolderPickerSheet({
   onOpenChange,
   title,
   description,
+  onCloseAutoFocus,
   ...list
 }: FolderPickerSheetProps): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -123,6 +169,10 @@ export function FolderPickerSheet({
       <DialogContent
         className="gap-3"
         closeLabel={t('picker.close')}
+        onCloseAutoFocus={onCloseAutoFocus}
+        onEscapeKeyDown={(event) => {
+          if (insideNewFolderForm(event.target)) event.preventDefault()
+        }}
         data-testid="folder-picker"
       >
         <DialogHeader>
@@ -146,9 +196,13 @@ export function PickerRow({
   icon,
   hint,
   current = 'here',
+  highlighted = false,
+  onFocus,
 }: {
   label: string
   here: boolean
+  highlighted?: boolean
+  onFocus?: () => void
   current?: 'here' | 'chosen'
   disabled: boolean
   onPick: () => void
@@ -167,12 +221,15 @@ export function PickerRow({
         type="button"
         disabled={disabled}
         onClick={onPick}
+        onFocus={onFocus}
+        data-highlighted={highlighted || undefined}
         aria-current={here ? 'true' : undefined}
         data-testid={testId}
         data-chosen={chosen || undefined}
         className={cn(
           FOLDER_ROW,
-          chosen ? 'bg-selected text-foreground font-medium' : here ? 'text-muted-foreground' : 'text-foreground disabled:opacity-50'
+          chosen ? 'bg-selected text-foreground font-medium' : here ? 'text-muted-foreground' : 'text-foreground disabled:opacity-50',
+          highlighted && !chosen && 'bg-hover'
         )}
       >
         <Icon className={cn('size-4 shrink-0', chosen ? 'text-foreground' : 'text-muted-foreground')} aria-hidden />

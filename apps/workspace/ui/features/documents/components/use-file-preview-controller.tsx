@@ -21,7 +21,7 @@ import { useSeenOnce } from '@/hooks/use-seen-once'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY } from '@/hooks/use-is-mobile'
 
-import { useDocumentActions, useMoveInSheet } from './document-actions'
+import { useDocumentActions } from './document-actions'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from './document-status'
 
 import { useFileFacts } from '../hooks/use-file-facts'
@@ -111,7 +111,6 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     presentation === 'expanded' ||
     ((storeMode === 'peek' || storeMode === 'expanded') && storeFileId === file.id)
   const peeking = presentation === 'peek'
-  const moveInSheet = useMoveInSheet()
   const onPhone = useMediaQuery(PHONE_QUERY)
   const sideways = useMediaQuery(PHONE_ON_ITS_SIDE_QUERY)
   const reader = onPhone && !peeking
@@ -410,7 +409,6 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     loadPreview,
     locale,
     marksForYou,
-    moveInSheet,
     onAssigneesChanged,
     onClose,
     onDeleted,
