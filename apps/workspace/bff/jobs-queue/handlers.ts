@@ -7,6 +7,7 @@ import { runReingestFailedSlice } from '@/lib/documents/ingest-recovery'
 import { runReindexSlice } from '@/lib/documents/reindex'
 import { runPurgeBinnedChunksSlice, runRestoreFolderSlice } from '@/lib/projects/folder-bin-jobs'
 import { runBinDocumentsSlice, runRestoreBinnedDocumentsSlice } from '@/lib/projects/document-bin-runs/job'
+import { runMoveItemsSlice, runReturnMovedItemsSlice } from '@/lib/projects/document-move-runs/job'
 import { runPlacementReingestSlice } from '@/lib/projects/collection-placement'
 import { runMailImportSlice } from '@/lib/mail-import/job'
 import { runAgentWake } from '@/lib/annotations/wake-job'
@@ -31,6 +32,7 @@ import {
   annotationDueRemindersPayloadSchema,
   bimExtractPayloadSchema,
   documentBinRunPayloadSchema,
+  documentMoveRunPayloadSchema,
   eraseConversationsPayloadSchema,
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
@@ -136,6 +138,8 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   restore_folder_bin: handler(restoreFolderBinPayloadSchema, runRestoreFolderSlice),
   bin_documents: handler(documentBinRunPayloadSchema, runBinDocumentsSlice),
   restore_binned_documents: handler(documentBinRunPayloadSchema, runRestoreBinnedDocumentsSlice),
+  move_items: handler(documentMoveRunPayloadSchema, runMoveItemsSlice),
+  return_moved_items: handler(documentMoveRunPayloadSchema, runReturnMovedItemsSlice),
   purge_binned_chunks: systemSliceHandler(purgeBinnedChunksPayloadSchema, runPurgeBinnedChunksSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
   office_rendition: systemHandler(officeRenditionPayloadSchema, runOfficeRenditionJob),

@@ -14,6 +14,11 @@ export interface DocumentBinRefusal {
   reason: DocumentBinRefusalReason
 }
 
+export interface FolderBinRefusal {
+  folderId: string
+  reason: DocumentBinRefusalReason
+}
+
 export type DocumentBinRunScope = 'project' | 'office_shelf' | 'personal'
 
 export const DOCUMENT_BIN_RUN_LIFECYCLE = defineLifecycle<DocumentBinRunStatus, 'finish' | 'restore' | 'fail'>({
@@ -30,14 +35,18 @@ export const DOCUMENT_BIN_RUN_LIFECYCLE = defineLifecycle<DocumentBinRunStatus, 
 
 export const DOCUMENT_BIN_RUN_WORKING: readonly DocumentBinRunStatus[] = DOCUMENT_BIN_RUN_LIFECYCLE.sourcesOf('fail')
 
-export const startDocumentBinRunSchema = z.object({
-  documentIds: z.array(z.guid()).min(1).max(DOCUMENT_BIN_RUN_MAX),
-})
-export type StartDocumentBinRun = z.infer<typeof startDocumentBinRunSchema>
+export const startDocumentBinRunSchema = z
+  .object({
+    documentIds: z.array(z.guid()).max(DOCUMENT_BIN_RUN_MAX).default([]),
+    folderIds: z.array(z.guid()).max(DOCUMENT_BIN_RUN_MAX).default([]),
+  })
+  .refine((input) => input.documentIds.length + input.folderIds.length > 0, { message: 'Name at least one file or folder.' })
+export type StartDocumentBinRun = z.input<typeof startDocumentBinRunSchema>
 
 export const documentBinRunParamsSchema = z.object({ runId: z.guid() })
 
 const refusalSchema = z.object({ documentId: z.string(), reason: z.enum(DOCUMENT_BIN_REFUSALS) })
+const folderRefusalSchema = z.object({ folderId: z.string(), reason: z.enum(DOCUMENT_BIN_REFUSALS) })
 
 export const documentBinRunSchema = z.object({
   id: z.string(),
@@ -50,6 +59,12 @@ export const documentBinRunSchema = z.object({
   restored: z.array(z.string()),
   restoreFailed: z.array(refusalSchema),
   restorableUntil: z.string().nullable(),
+  folders: z.object({
+    binned: z.array(z.string()),
+    refused: z.array(folderRefusalSchema),
+    restored: z.array(z.string()),
+    restoreFailed: z.array(folderRefusalSchema),
+  }),
 })
 export type DocumentBinRunView = z.infer<typeof documentBinRunSchema>
 

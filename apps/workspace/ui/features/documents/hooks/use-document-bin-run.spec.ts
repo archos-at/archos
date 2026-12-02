@@ -43,6 +43,7 @@ const view = (patch: Partial<DocumentBinRunView>): DocumentBinRunView => ({
   refused: [],
   restored: [],
   restoreFailed: [],
+  folders: { binned: [], refused: [], restored: [], restoreFailed: [] },
   restorableUntil: '2026-12-16T09:00:00.000Z',
   ...patch,
 })

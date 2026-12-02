@@ -43,6 +43,13 @@ describe('selectionLayout', () => {
     const layout = selectionLayout([doc('a', 'x.pdf', 'plans'), doc('b', 'y.pdf', 'lp5'), doc('c', 'z.pdf', 'other')], BY_ID)
     expect(layout.entries.map((entry) => entry.path)).toEqual(['Pläne/x.pdf', 'Pläne/LP5/y.pdf', 'Andere/z.pdf'])
   })
+
+  it('puts a selected folder in as a folder of its own, beside the selected files of its level, empty subfolders too', () => {
+    const subtree = subtreeOf('plans', FOLDERS)
+    const layout = selectionLayout([doc('a', 'x.pdf', 'lp5'), doc('c', 'z.pdf', null)], BY_ID, subtree)
+    expect(layout.entries.map((entry) => entry.path)).toEqual(['Pläne/LP5/x.pdf', 'z.pdf'])
+    expect(layout.directories).toEqual(['Pläne', 'Pläne/LP5', 'Pläne/Leer'])
+  })
 })
 
 describe('zipSegment', () => {

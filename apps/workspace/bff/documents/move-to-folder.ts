@@ -84,7 +84,6 @@ const IN_FLIGHT_MESSAGE =
   'This document is still being processed. Move it across a restriction once processing has finished.'
 const PURGE_FAILED_MESSAGE = 'The document could not be removed from its current collection, so it was not moved. Try again.'
 const NAME_CONFLICT_MESSAGE = 'A document of this name is already in the destination folder.'
-const REPLACE_NEEDS_REQUEST = 'Replacing a document on a move needs the request that asked for it.'
 
 function namePlaceIn(folderId: string | null, collectionName: string): DocumentNamePlace {
   return folderId === null ? { folderId: null, collectionName } : { folderId }
@@ -236,7 +235,6 @@ async function replaceWithMoved(
   request: Request | undefined,
 ): Promise<MoveDocumentOutcomeResult> {
   if (shelf.kind === 'personal') throw new ReplaceUnavailableError(document.id)
-  if (!request) return { ok: false, error: REPLACE_NEEDS_REQUEST }
   const { assertMayBinDocument, moveDocumentToBin } = await import('@/lib/projects/document-bin')
   await assertMayBinDocument(session, document.id)
   const { uploadToShelf } = await import('./shelf-upload')

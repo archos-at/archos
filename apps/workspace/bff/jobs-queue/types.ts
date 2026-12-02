@@ -11,6 +11,8 @@ export const BFF_JOB_KINDS = [
   'restore_folder_bin',
   'bin_documents',
   'restore_binned_documents',
+  'move_items',
+  'return_moved_items',
   'purge_binned_chunks',
   'bim_extract',
   'office_rendition',
@@ -99,6 +101,12 @@ export const documentBinRunPayloadSchema = z.object({
   requester: requesterSchema,
 })
 export type DocumentBinRunPayload = z.infer<typeof documentBinRunPayloadSchema>
+
+export const documentMoveRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type DocumentMoveRunPayload = z.infer<typeof documentMoveRunPayloadSchema>
 
 export const eraseConversationsPayloadSchema = z.object({
   markedAt: z.iso.datetime(),

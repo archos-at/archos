@@ -46,13 +46,19 @@ describe('/api/documents/bin-runs', () => {
     const res = await start(post({ documentIds: [DOC_A, DOC_B] }), { params: Promise.resolve({}) })
     expect(res.status).toBe(202)
     expect((await res.json()).status).toBe('binning')
-    expect(startDocumentBinRun).toHaveBeenCalledWith(session, { documentIds: [DOC_A, DOC_B] })
+    expect(startDocumentBinRun).toHaveBeenCalledWith(session, { documentIds: [DOC_A, DOC_B], folderIds: [] })
   })
 
   it('POST refuses an empty selection and ids that are not document ids', async () => {
     expect((await start(post({ documentIds: [] }), { params: Promise.resolve({}) })).status).toBe(400)
+    expect((await start(post({ documentIds: [], folderIds: [] }), { params: Promise.resolve({}) })).status).toBe(400)
     expect((await start(post({ documentIds: ['not-an-id'] }), { params: Promise.resolve({}) })).status).toBe(400)
     expect(startDocumentBinRun).not.toHaveBeenCalled()
+  })
+
+  it('POST takes folders beside the files, and folders alone', async () => {
+    await start(post({ folderIds: [DOC_A] }), { params: Promise.resolve({}) })
+    expect(startDocumentBinRun).toHaveBeenCalledWith(session, { documentIds: [], folderIds: [DOC_A] })
   })
 
   it('GET answers until when a delete made now stays restorable', async () => {

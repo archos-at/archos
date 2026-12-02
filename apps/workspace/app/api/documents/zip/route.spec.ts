@@ -52,6 +52,13 @@ describe('POST /api/documents/zip', () => {
     expect(startZipDownload).toHaveBeenCalledWith(session, { scope: 'project', projectId: PROJECT, documentIds: [DOC], name: 'Auswahl' })
   })
 
+  it('takes the selected folders beside the selected files, and refuses a selection of neither', async () => {
+    const res = await post({ scope: 'personal', documentIds: [], folderIds: [DOC], name: 'Auswahl' })
+    expect(res.status).toBe(202)
+    expect(startZipDownload).toHaveBeenCalledWith(session, { scope: 'personal', documentIds: [], folderIds: [DOC], name: 'Auswahl' })
+    expect((await post({ scope: 'personal', documentIds: [], name: 'Auswahl' })).status).toBe(400)
+  })
+
   it('takes a folder of the office shelf', async () => {
     const res = await post({ scope: 'office_shelf', folderId: DOC })
     expect(res.status).toBe(202)

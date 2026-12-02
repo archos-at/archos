@@ -4963,8 +4963,8 @@
     "/api/documents/bin-runs": {
       "post": {
         "operationId": "document-bin-run-start",
-        "summary": "Delete several documents of one shelf at once",
-        "description": "Starts a run that moves the given documents (`documentIds`, all of one shelf) to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes them for good (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.",
+        "summary": "Delete several documents and folders of one shelf at once",
+        "description": "Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one shelf, to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes the documents for good and removes each folder as a single folder delete there does (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.",
         "tags": [
           "documents"
         ],
@@ -4976,7 +4976,16 @@
                 "type": "object",
                 "properties": {
                   "documentIds": {
-                    "minItems": 1,
+                    "default": [],
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "folderIds": {
+                    "default": [],
                     "maxItems": 1000,
                     "type": "array",
                     "items": {
@@ -4984,10 +4993,7 @@
                       "format": "uuid"
                     }
                   }
-                },
-                "required": [
-                  "documentIds"
-                ]
+                }
               }
             }
           }
@@ -5018,7 +5024,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Delete several documents of one shelf at once",
+          "title": "Delete several documents and folders of one shelf at once",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": false,
@@ -5870,6 +5876,300 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/move-runs/{runId}": {
+      "get": {
+        "operationId": "document-move-run-get",
+        "summary": "Read one multi-item move run",
+        "description": "The run’s `status` (moving, moved, returning, returned, failed), the items `moved`, those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo what was `returned`. Only its starter reads it.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one multi-item move run",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/move-runs/{runId}/resolve": {
+      "post": {
+        "operationId": "document-move-run-resolve",
+        "summary": "Answer the name conflicts of a multi-item move",
+        "description": "For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), `keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in `moving` while answered documents move; follow it with document-move-run-get.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "choices": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "choice": {
+                          "type": "string",
+                          "enum": [
+                            "replace",
+                            "keep_both",
+                            "skip"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "choice"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "choices"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Answer the name conflicts of a multi-item move",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/move-runs": {
+      "post": {
+        "operationId": "document-move-run-start",
+        "summary": "Move several documents and folders of one shelf at once",
+        "description": "Starts a run that moves the given `items` (each `{ kind: document | folder, id }`, all of one shelf) into the folder `folderId` (null: the shelf’s top level), one by one on the server: a folder with everything below it, a document as document-move does. Answers at once with the run in `moving`; follow it with document-move-run-get. A folder into itself or its own subfolder, and whatever the caller may not move, is listed in `refused` with its reason. A document whose name the target already holds is listed in `conflicts` and waits for document-move-run-resolve. Undo with document-move-run-undo.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "document",
+                            "folder"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ]
+                    }
+                  },
+                  "folderId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "items",
+                  "folderId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Move several documents and folders of one shelf at once",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/move-runs/{runId}/undo": {
+      "post": {
+        "operationId": "document-move-run-undo",
+        "summary": "Undo a multi-item move",
+        "description": "Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Undo a multi-item move",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }

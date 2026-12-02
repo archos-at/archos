@@ -106,9 +106,16 @@ export function folderLayout(root: ZipFolder, subtree: readonly ZipFolder[], doc
   return layout(documents, folders, base, zipSegment(root.name), subtree.filter((folder) => folder.id !== root.id))
 }
 
-export function selectionLayout(documents: readonly ZipDocument[], folders: ReadonlyMap<string, ZipFolder>): ZipLayout {
-  const base = commonPrefix(documents.map((document) => folderChain(document.folderId, folders)))
-  return layout(documents, folders, base, null, [])
+export function selectionLayout(
+  documents: readonly ZipDocument[],
+  folders: ReadonlyMap<string, ZipFolder>,
+  selectedFolders: readonly ZipFolder[] = []
+): ZipLayout {
+  const chains = [
+    ...documents.map((document) => folderChain(document.folderId, folders)),
+    ...selectedFolders.map((folder) => folderChain(folder.parentId, folders)),
+  ]
+  return layout(documents, folders, commonPrefix(chains), null, selectedFolders)
 }
 
 export function subtreeOf(rootId: string, folders: readonly ZipFolder[]): ZipFolder[] {

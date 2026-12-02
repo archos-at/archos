@@ -9,6 +9,7 @@ const assertMayDelete = vi.fn()
 
 vi.mock('./repository', () => ({
   findBinCandidates: vi.fn(),
+  findFolderCandidates: vi.fn(),
   insertDocumentBinRun: vi.fn(),
   findDocumentBinRun: vi.fn(),
   updateDocumentBinRun: vi.fn(),
@@ -24,6 +25,7 @@ import {
   failStalledDocumentBinRun,
   findBinCandidates,
   findDocumentBinRun,
+  findFolderCandidates,
   insertDocumentBinRun,
   updateDocumentBinRun,
 } from './repository'
@@ -60,6 +62,11 @@ function runRow(patch: Partial<DocumentBinRun> = {}): DocumentBinRun {
     refusals: [],
     restoredIds: [],
     restoreFailures: [],
+    folderIds: [],
+    binnedFolderIds: [],
+    folderRefusals: [],
+    restoredFolderIds: [],
+    folderRestoreFailures: [],
     purgeAfter: null,
     jobId: 'job_1',
     createdAt: new Date(),
@@ -74,7 +81,31 @@ const projectDoc = (id: string) => ({ id, scope: 'project', projectId: PROJECT, 
 describe('startDocumentBinRun', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(findFolderCandidates).mockResolvedValue([])
     vi.mocked(insertDocumentBinRun).mockImplementation(async (run) => runRow({ ...run, jobId: run.jobId ?? null }))
+  })
+
+  it('takes the selected folders of the same shelf beside the files, and records a folder that is gone', async () => {
+    const FOLDER = '4f3e2d1c-0b9a-4c8d-9e7f-6a5b4c3d2e1f'
+    const GONE = '5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d'
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A)])
+    vi.mocked(findFolderCandidates).mockResolvedValue([
+      { id: FOLDER, scope: 'project', projectId: PROJECT, ownerUserId: null, parentId: null, path: 'Pläne' },
+    ])
+    const view = await startDocumentBinRun(session, { documentIds: [A], folderIds: [FOLDER, GONE] })
+    expect(findFolderCandidates).toHaveBeenCalledWith('org_1', [FOLDER, GONE])
+    expect(insertDocumentBinRun).toHaveBeenCalledWith(
+      expect.objectContaining({ documentIds: [A], folderIds: [FOLDER], folderRefusals: [{ folderId: GONE, reason: 'gone' }] })
+    )
+    expect(view).toMatchObject({ total: 3, folders: { refused: [{ folderId: GONE, reason: 'gone' }] } })
+  })
+
+  it('refuses a folder of another shelf than the files', async () => {
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A)])
+    vi.mocked(findFolderCandidates).mockResolvedValue([
+      { id: B, scope: 'office_shelf', projectId: null, ownerUserId: null, parentId: null, path: 'Normen' },
+    ])
+    await expect(startDocumentBinRun(session, { documentIds: [A], folderIds: [B] })).rejects.toMatchObject({ status: 400 })
   })
 
   it('checks the shelf permission, records the ids the reader does not see as gone, and enqueues bin_documents', async () => {

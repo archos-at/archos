@@ -140,7 +140,7 @@ export async function assertUploadNameAllowed(
 export async function auditScreeningOverride(
   session: AuthorizedSession,
   input: { documentId: string; projectId: string | null; folderId: string | null; filename: string; overridden: NameMatch[] },
-  request: Request
+  request?: Request
 ): Promise<void> {
   if (input.overridden.length === 0) return
   await recordAuditEvent({

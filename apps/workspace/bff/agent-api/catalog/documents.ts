@@ -11,6 +11,11 @@ import {
 } from '@/lib/documents/document-wire'
 import { nameProbeRequestSchema } from '@/lib/documents/name-probe-types'
 import { documentBinRunParamsSchema, startDocumentBinRunSchema } from '@/lib/projects/document-bin-runs/types'
+import {
+  documentMoveRunParamsSchema,
+  resolveDocumentMoveRunSchema,
+  startDocumentMoveRunSchema,
+} from '@/lib/projects/document-move-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
 import {
@@ -139,10 +144,11 @@ export const documentsOperations = [
   {
     name: 'document-bin-run-start',
     domain: 'documents',
-    summary: 'Delete several documents of one shelf at once',
+    summary: 'Delete several documents and folders of one shelf at once',
     description:
-      'Starts a run that moves the given documents (`documentIds`, all of one shelf) to that shelf’s bin, one by one on the server; ' +
-      'on a person’s own shelf, which has no bin, it deletes them for good (`erases: true`). Answers at once with the run in ' +
+      'Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one ' +
+      'shelf, to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes the documents for ' +
+      'good and removes each folder as a single folder delete there does (`erases: true`). Answers at once with the run in ' +
       '`binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, ' +
       'never skipped silently. Undo with document-bin-run-restore.',
     method: 'POST',
@@ -175,6 +181,60 @@ export const documentsOperations = [
     path: '/api/documents/bin-runs/[runId]/restore',
     params: documentBinRunParamsSchema,
     load: () => import('@/app/api/documents/bin-runs/[runId]/restore/route'),
+  },
+  {
+    name: 'document-move-run-start',
+    domain: 'documents',
+    summary: 'Move several documents and folders of one shelf at once',
+    description:
+      'Starts a run that moves the given `items` (each `{ kind: document | folder, id }`, all of one shelf) into the folder ' +
+      '`folderId` (null: the shelf’s top level), one by one on the server: a folder with everything below it, a document as ' +
+      'document-move does. Answers at once with the run in `moving`; follow it with document-move-run-get. A folder into itself or ' +
+      'its own subfolder, and whatever the caller may not move, is listed in `refused` with its reason. A document whose name the ' +
+      'target already holds is listed in `conflicts` and waits for document-move-run-resolve. Undo with document-move-run-undo.',
+    method: 'POST',
+    path: '/api/documents/move-runs',
+    body: startDocumentMoveRunSchema,
+    load: () => import('@/app/api/documents/move-runs/route'),
+  },
+  {
+    name: 'document-move-run-get',
+    domain: 'documents',
+    summary: 'Read one multi-item move run',
+    description:
+      'The run’s `status` (moving, moved, returning, returned, failed), the items `moved`, those `refused` with a reason, the ' +
+      'name `conflicts` that wait for an answer, the documents `skipped`, and after an undo what was `returned`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/move-runs/[runId]',
+    params: documentMoveRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/move-runs/[runId]/route'),
+  },
+  {
+    name: 'document-move-run-resolve',
+    domain: 'documents',
+    summary: 'Answer the name conflicts of a multi-item move',
+    description:
+      'For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), ' +
+      '`keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in ' +
+      '`moving` while answered documents move; follow it with document-move-run-get.',
+    method: 'POST',
+    path: '/api/documents/move-runs/[runId]/resolve',
+    params: documentMoveRunParamsSchema,
+    body: resolveDocumentMoveRunSchema,
+    load: () => import('@/app/api/documents/move-runs/[runId]/resolve/route'),
+  },
+  {
+    name: 'document-move-run-undo',
+    domain: 'documents',
+    summary: 'Undo a multi-item move',
+    description:
+      'Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. ' +
+      'Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.',
+    method: 'POST',
+    path: '/api/documents/move-runs/[runId]/undo',
+    params: documentMoveRunParamsSchema,
+    load: () => import('@/app/api/documents/move-runs/[runId]/undo/route'),
   },
   {
     name: 'document-move',
