@@ -57,7 +57,7 @@ export async function keepDetectedRooms(
   const request = keepRoomsRequestSchema.parse(input)
   if (!isDrawingMeasureEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.drawingMeasure)
   const doc = await requireWritableDocument(session, documentId)
-  if (request.versionId !== undefined && request.versionId !== (doc.publishedVersionId ?? null)) {
+  if (request.versionId !== (doc.publishedVersionId ?? null)) {
     throw new ConflictError('The drawing has a newer version than the one its rooms were detected on. Detect them again.', {
       field: 'versionId',
       reason: 'version-changed',

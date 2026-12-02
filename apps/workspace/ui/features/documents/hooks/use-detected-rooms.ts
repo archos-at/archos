@@ -105,7 +105,7 @@ export function useDetectedRooms({
       busy.current = true
       setKeeping(true)
       try {
-        const kept = await keepRooms(documentId, { page, versionId: found.versionId, rooms }, peerId)
+        const kept = await keepRooms(documentId, { page, versionId: found.versionId ?? null, rooms }, peerId)
         await Promise.resolve()
           .then(afterKeep)
           .catch(() => undefined)

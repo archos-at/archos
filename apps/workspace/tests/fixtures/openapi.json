@@ -15508,6 +15508,7 @@
                 },
                 "required": [
                   "page",
+                  "versionId",
                   "rooms"
                 ],
                 "additionalProperties": false

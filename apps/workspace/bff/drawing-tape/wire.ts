@@ -174,7 +174,7 @@ const keptRoomSchema = z
 export const keepRoomsRequestSchema = z
   .object({
     page: z.number().int().min(1).max(100_000).describe('The page the rooms were detected on, starting at 1.'),
-    versionId: z.string().nullish().describe('The `versionId` `rooms_detected` answered: a newer version refuses the keep.'),
+    versionId: z.string().nullable().describe('The `versionId` `rooms_detected` answered: a newer version refuses the keep.'),
     rooms: z
       .array(keptRoomSchema)
       .min(1)

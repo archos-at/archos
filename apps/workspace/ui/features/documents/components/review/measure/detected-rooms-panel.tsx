@@ -90,7 +90,7 @@ function RoomRows({
               type="button"
               data-room={index}
               data-testid="detected-room-show"
-              className="text-name block w-full truncate text-left outline-none focus-visible:underline pointer-coarse:min-h-11"
+              className="text-name block w-full truncate text-left outline-none focus-visible:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               aria-label={t(`${roomKey}.show`, { room: names[index] })}
               aria-current={selected === index || undefined}
               onKeyDown={moveFocus}

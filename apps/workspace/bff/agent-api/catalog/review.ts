@@ -558,7 +558,7 @@ export const reviewOperations = [
     examples: [
       {
         params: { id: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e' },
-        body: { page: 1, rooms: [{ index: 0, at: [0.21, 0.34], body: 'Living' }] },
+        body: { page: 1, versionId: '7c2e9a41-3b5d-4f8e-9a16-0d4b2c8e5f73', rooms: [{ index: 0, at: [0.21, 0.34], body: 'Living' }] },
       },
     ],
     load: () => import('@/app/api/documents/[id]/rooms/route'),

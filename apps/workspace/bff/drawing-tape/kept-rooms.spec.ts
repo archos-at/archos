@@ -25,7 +25,7 @@ import { insertDocumentAnnotations } from '@/lib/annotations/repository'
 import type { Document } from '@/lib/db/schema/documents'
 import { keepDetectedRooms } from './kept-rooms'
 import { measureOnReadDocument } from './service'
-import { MAX_KEPT_ROOMS, type DetectedRoom, type MeasureResponse, type TapeRooms } from './wire'
+import { MAX_KEPT_ROOMS, type DetectedRoom, type KeepRoomsRequest, type MeasureResponse, type TapeRooms } from './wire'
 
 const DOC = { id: 'doc_1', publishedVersionId: 'ver_2', projectId: 'proj_1' } as Partial<Document> as Document
 const SESSION = { userId: 'user_1', organizationId: 'org_1', featureFlags: ['drawing-measure'] } as unknown as AuthorizedSession
@@ -79,6 +79,7 @@ describe('keeping detected rooms', () => {
   it('detects the page once on the server and keeps each measured room as a polygon with its reading', async () => {
     const kept = await keepDetectedRooms(SESSION, 'doc_1', {
       page: 2,
+      versionId: 'ver_2',
       rooms: [
         { index: 0, at: [0.2, 0.15], body: ' Living ' },
         { index: 1, at: [0.2, 0.15], body: 'Room 2' },
@@ -113,7 +114,7 @@ describe('keeping detected rooms', () => {
   })
 
   it('writes nothing when no room has a number', async () => {
-    const kept = await keepDetectedRooms(SESSION, 'doc_1', { page: 1, rooms: [{ index: 1, at: [0.2, 0.15], body: 'Room 2' }] })
+    const kept = await keepDetectedRooms(SESSION, 'doc_1', { page: 1, versionId: 'ver_2', rooms: [{ index: 1, at: [0.2, 0.15], body: 'Room 2' }] })
 
     expect(kept).toEqual({ kept: 0, annotationIds: [], skipped: [{ index: 1, reason: 'no-number' }] })
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
@@ -124,7 +125,7 @@ describe('keeping detected rooms', () => {
       noNumber: { code: 'scan', reason: 'a scan', remedy: 'look', scaleState: null, candidates: [] },
     })
 
-    await expect(keepDetectedRooms(SESSION, 'doc_1', { page: 1, rooms: [{ index: 0, at: [0.2, 0.15], body: 'x' }] })).rejects.toBeInstanceOf(
+    await expect(keepDetectedRooms(SESSION, 'doc_1', { page: 1, versionId: 'ver_2', rooms: [{ index: 0, at: [0.2, 0.15], body: 'x' }] })).rejects.toBeInstanceOf(
       UnprocessableError
     )
   })
@@ -133,9 +134,16 @@ describe('keeping detected rooms', () => {
     const moved: DetectedRoom = { ...measured, labelAt: [0.6, 0.4] }
     vi.mocked(measureOnReadDocument).mockResolvedValue({ rooms: { ...FOUND, rooms: [moved, measured] } })
 
-    const kept = await keepDetectedRooms(SESSION, 'doc_1', { page: 1, rooms: [{ index: 0, at: [0.2, 0.15], body: 'Living' }] })
+    const kept = await keepDetectedRooms(SESSION, 'doc_1', { page: 1, versionId: 'ver_2', rooms: [{ index: 0, at: [0.2, 0.15], body: 'Living' }] })
 
     expect(kept).toEqual({ kept: 0, annotationIds: [], skipped: [{ index: 0, reason: 'changed' }] })
+    expect(insertDocumentAnnotations).not.toHaveBeenCalled()
+  })
+
+  it('refuses a keep that does not name the version its rooms were detected on', async () => {
+    const unnamed = { page: 1, rooms: [{ index: 0, at: [0.2, 0.15], body: 'x' }] } as unknown as KeepRoomsRequest
+
+    await expect(keepDetectedRooms(SESSION, 'doc_1', unnamed)).rejects.toThrow()
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 
@@ -152,7 +160,7 @@ describe('keeping detected rooms', () => {
   it('takes at most every room a page can hold and a body each', async () => {
     const many = Array.from({ length: MAX_KEPT_ROOMS + 1 }, (_, index) => ({ index, at: [0.2, 0.15] as [number, number], body: 'x' }))
 
-    await expect(keepDetectedRooms(SESSION, 'doc_1', { page: 1, rooms: many })).rejects.toThrow()
-    await expect(keepDetectedRooms(SESSION, 'doc_1', { page: 1, rooms: [{ index: 0, at: [0.2, 0.15], body: '  ' }] })).rejects.toThrow()
+    await expect(keepDetectedRooms(SESSION, 'doc_1', { page: 1, versionId: 'ver_2', rooms: many })).rejects.toThrow()
+    await expect(keepDetectedRooms(SESSION, 'doc_1', { page: 1, versionId: 'ver_2', rooms: [{ index: 0, at: [0.2, 0.15], body: '  ' }] })).rejects.toThrow()
   })
 })
