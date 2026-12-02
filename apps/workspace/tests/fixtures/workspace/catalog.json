@@ -2578,8 +2578,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
@@ -2590,8 +2590,8 @@
    "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "list project members": [
    "project-member-list",
@@ -2730,9 +2730,9 @@
    "document-move-run-undo",
    "office-shelf-folder-norms-list",
    "document-bin-run-start",
-   "office-shelf-root-sort-start",
-   "project-root-sort-start",
-   "document-move-run-get"
+   "document-move-run-get",
+   "document-move-run-resolve",
+   "office-shelf-root-sort-start"
   ],
   "create folder": [
    "office-shelf-folder-create",
@@ -2893,8 +2893,7 @@
    "project-annotations-export",
    "plan-check-finding-add",
    "document-copy-run-start",
-   "workspace-search",
-   "project-room-schedule-compare"
+   "workspace-search"
   ],
   "conversation share": [
    "conversation-create",
