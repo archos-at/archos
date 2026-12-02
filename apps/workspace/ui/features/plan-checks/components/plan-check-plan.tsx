@@ -104,6 +104,7 @@ export function PointsEditor({
               variant="ghost"
               size="icon"
               aria-label={t('plan.removePoint', { number: index + 1 })}
+              data-attr="plan-check-point-remove"
               onClick={() => onChange(points.filter((entry) => entry.key !== point.key))}
             >
               <X aria-hidden />
@@ -267,7 +268,7 @@ export function PlanCheckPlan({ check, busy, errorKey, onStart, onDiscard, onSav
         <footer className="flex flex-wrap items-center justify-end gap-3">
           {editing ? (
             <>
-              <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={busy === 'save'}>
+              <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={busy === 'save'} data-attr="plan-check-edit-cancel">
                 {t('plan.cancelEdit')}
               </Button>
               <Button type="button" onClick={() => void save()} disabled={busy === 'save'} data-testid="plan-check-save">
@@ -298,7 +299,7 @@ export function PlanCheckPlan({ check, busy, errorKey, onStart, onDiscard, onSav
       ) : (
         showOpen && (
           <footer className="flex justify-end">
-            <Button asChild variant="secondary">
+            <Button asChild variant="secondary" data-attr="plan-check-open">
               <Link href={planCheckAppPath(check.projectId, check.id)} data-testid="plan-check-open">
                 {t('plan.open')}
                 <ArrowRight className="size-4" aria-hidden />

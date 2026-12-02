@@ -28,3 +28,21 @@ describe('SelectionBar — copying', () => {
     expect(screen.queryByTestId('selection-more')).not.toBeInTheDocument()
   })
 })
+
+describe('SelectionBar — checking plans', () => {
+  it('offers "Check plans" only when the selection can be checked', () => {
+    const onCompare = vi.fn()
+    render(
+      <I18nProvider initialLocale="en" fixedLocale>
+        <SelectionBar count={2} total={5} canMove onSelectAll={() => {}} onMove={() => {}} onCompare={onCompare} onDone={() => {}} />
+      </I18nProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Check plans' }))
+    expect(onCompare).toHaveBeenCalledOnce()
+  })
+
+  it('offers no check without it', () => {
+    renderBar()
+    expect(screen.queryByTestId('selection-compare')).not.toBeInTheDocument()
+  })
+})

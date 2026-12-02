@@ -218,7 +218,7 @@ export function PlanCheckDialog({ open, onOpenChange, projectId, files, client }
               </p>
             )}
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => close(false)}>
+              <Button type="button" variant="ghost" onClick={() => close(false)} data-attr="plan-check-dialog-cancel">
                 {t('dialog.cancel')}
               </Button>
               <Button

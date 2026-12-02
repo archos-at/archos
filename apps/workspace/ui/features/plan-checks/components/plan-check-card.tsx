@@ -39,7 +39,7 @@ function Progressing({ check }: { check: PlanCheckView }): JSX.Element {
       <p className="text-meta text-muted-foreground tabular-nums" aria-live="polite" data-testid="plan-check-card-line">
         {line}
       </p>
-      <Button asChild variant="secondary" size="sm" className="self-start gap-1.5">
+      <Button asChild variant="secondary" size="sm" className="self-start gap-1.5" data-attr="plan-check-card-open">
         <Link href={planCheckAppPath(check.projectId, check.id)} data-testid="plan-check-card-open">
           {t('card.open')}
           <ArrowRight className="size-4" aria-hidden />

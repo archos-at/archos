@@ -62,6 +62,7 @@ function FindingRow({
         type="button"
         className="min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-control"
         onClick={() => onOpen(finding)}
+        data-attr="plan-check-finding-open"
         aria-label={t('view.findingLabel', { group: t(`view.groups.${finding.group}`), document, page: finding.page, text: finding.body })}
       >
         <p className="text-sm">{finding.body}</p>
@@ -71,10 +72,10 @@ function FindingRow({
       </button>
       {finding.status === 'proposed' && (
         <span className="flex shrink-0 gap-1">
-          <Button type="button" size="sm" variant="secondary" disabled={deciding} onClick={() => onDecide(finding, 'open')}>
+          <Button type="button" size="sm" variant="secondary" disabled={deciding} onClick={() => onDecide(finding, 'open')} data-attr="plan-check-finding-take">
             {t('view.take')}
           </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={deciding} onClick={() => onDecide(finding, 'dismissed')}>
+          <Button type="button" size="sm" variant="ghost" disabled={deciding} onClick={() => onDecide(finding, 'dismissed')} data-attr="plan-check-finding-discard">
             {t('view.discard')}
           </Button>
         </span>
@@ -218,7 +219,7 @@ function Header({ check, onCancel, cancelling }: { check: PlanCheckView; onCance
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {check.conversationId && (
-            <Button asChild variant="ghost" size="sm" className="gap-1.5">
+            <Button asChild variant="ghost" size="sm" className="gap-1.5" data-attr="plan-check-chat">
               <Link
                 href={`/app/projects/${encodeURIComponent(check.projectId)}/chat?session=${encodeURIComponent(check.conversationId)}`}
               >
@@ -228,7 +229,7 @@ function Header({ check, onCancel, cancelling }: { check: PlanCheckView; onCance
             </Button>
           )}
           {check.findings > 0 && (
-            <Button asChild variant="secondary" size="sm" className="gap-1.5">
+            <Button asChild variant="secondary" size="sm" className="gap-1.5" data-attr="plan-check-cover-sheet">
               <a
                 href={projectProtocolHref(check.projectId, { status: 'all-live', planCheckId: check.id }, 'pdf')}
                 title={t('view.coverSheetHint')}

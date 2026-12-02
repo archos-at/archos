@@ -45,11 +45,11 @@ function PlanCheckPreview(): JSX.Element {
     <div className="min-h-dvh bg-background" data-testid="plan-check-preview">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 pt-6 md:px-8">
         {(Object.keys(SHOWN) as Shown[]).map((state) => (
-          <Button key={state} size="sm" variant={state === shown ? 'default' : 'secondary'} onClick={() => setShown(state)}>
+          <Button key={state} size="sm" variant={state === shown ? 'default' : 'secondary'} onClick={() => setShown(state)} data-attr="dev-plan-check-state">
             {state}
           </Button>
         ))}
-        <Button size="sm" variant="ghost" onClick={() => setDialog(true)}>
+        <Button size="sm" variant="ghost" onClick={() => setDialog(true)} data-attr="dev-plan-check-dialog">
           dialog
         </Button>
       </div>
