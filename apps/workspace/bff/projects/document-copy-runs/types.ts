@@ -7,7 +7,18 @@ export const DOCUMENT_COPY_RUN_MAX = 1000
 export const DOCUMENT_COPY_RUN_STATUSES = ['copying', 'copied', 'removing', 'removed', 'failed'] as const
 export type DocumentCopyRunStatus = (typeof DOCUMENT_COPY_RUN_STATUSES)[number]
 
-export const COPY_REFUSALS = ['forbidden', 'gone', 'held', 'ifc_restricted', 'legal_hold', 'failed'] as const
+export const COPY_REFUSALS = [
+  'forbidden',
+  'gone',
+  'held',
+  'ifc_restricted',
+  'legal_hold',
+  'into_itself',
+  'unreadable',
+  'too_many',
+  'not_empty',
+  'failed',
+] as const
 export type CopyRefusalReason = (typeof COPY_REFUSALS)[number]
 
 export const COPY_CHOICES = ['replace', 'keep_both'] as const
@@ -16,13 +27,16 @@ export type CopyChoice = (typeof COPY_CHOICES)[number]
 export type DocumentCopyRunScope = 'project' | 'office_shelf' | 'personal'
 
 export interface CopyItem {
+  kind?: 'folder'
   id: string
   name: string
+  into?: string
   choice?: CopyChoice
   replaces?: string
 }
 
 export interface CopiedItem {
+  kind?: 'folder'
   id: string
   copyId: string
   filename: string
@@ -30,6 +44,7 @@ export interface CopiedItem {
 }
 
 export interface CopyRefusal {
+  kind?: 'folder'
   id: string
   reason: CopyRefusalReason
 }
@@ -53,10 +68,15 @@ export const DOCUMENT_COPY_RUN_LIFECYCLE = defineLifecycle<DocumentCopyRunStatus
 
 export const DOCUMENT_COPY_RUN_WORKING: readonly DocumentCopyRunStatus[] = DOCUMENT_COPY_RUN_LIFECYCLE.sourcesOf('fail')
 
-export const startDocumentCopyRunSchema = z.object({
-  documentIds: z.array(z.guid()).min(1).max(DOCUMENT_COPY_RUN_MAX),
-  folderId: z.guid().nullable(),
-})
+export const startDocumentCopyRunSchema = z
+  .object({
+    documentIds: z.array(z.guid()).max(DOCUMENT_COPY_RUN_MAX),
+    folderIds: z.array(z.guid()).max(DOCUMENT_COPY_RUN_MAX).optional(),
+    folderId: z.guid().nullable(),
+  })
+  .refine((input) => input.documentIds.length + (input.folderIds?.length ?? 0) > 0, {
+    message: 'Name at least one document or folder.',
+  })
 export type StartDocumentCopyRun = z.infer<typeof startDocumentCopyRunSchema>
 
 export const resolveDocumentCopyRunSchema = z.object({
@@ -79,14 +99,18 @@ const nameConflictSchema = z.object({
   choices: z.array(z.enum(NAME_CONFLICT_RESOLUTIONS)).readonly().optional(),
 })
 
-const refusalSchema = z.object({ id: z.string(), reason: z.enum(COPY_REFUSALS) })
+const folderKind = z.literal('folder').optional()
+
+const refusalSchema = z.object({ kind: folderKind, id: z.string(), reason: z.enum(COPY_REFUSALS) })
 
 export const documentCopyRunSchema = z.object({
   id: z.string(),
   status: z.enum(DOCUMENT_COPY_RUN_STATUSES),
   folderId: z.string().nullable(),
   total: z.number().int().nonnegative(),
-  copied: z.array(z.object({ id: z.string(), copyId: z.string(), filename: z.string(), replaced: z.literal(true).optional() })),
+  copied: z.array(
+    z.object({ kind: folderKind, id: z.string(), copyId: z.string(), filename: z.string(), replaced: z.literal(true).optional() })
+  ),
   refused: z.array(refusalSchema),
   conflicts: z.array(z.object({ documentId: z.string(), conflict: nameConflictSchema })),
   skipped: z.array(z.string()),

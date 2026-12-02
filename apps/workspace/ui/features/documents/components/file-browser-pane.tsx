@@ -270,6 +270,7 @@ export function FileBrowserPane({
           folderNav.onEditFolderAccess ? () => folderNav.onEditFolderAccess?.(folder.id) : undefined
         }
         onDelete={() => void folderNav.onDeleteFolder(folder.id)}
+        onCopy={folderNav.onCopyFolder ? (parentId, parentName) => folderNav.onCopyFolder?.(folder.id, parentId, parentName) : undefined}
         readOnly={folderNav.readOnly === true || folder.access === 'read'}
         moveInSheet={moveInSheet}
         asChild={asRow}

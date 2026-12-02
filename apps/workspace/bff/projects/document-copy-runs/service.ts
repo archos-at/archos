@@ -10,17 +10,22 @@ import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentCopyRunPayload } from '@/lib/jobs-queue/types'
+import { planFolderCopies, readableFolders, subtreeOf } from './folders'
 import { copyNameOf } from './naming'
 import {
   failStalledDocumentCopyRun,
   findCopyCandidates,
+  findCopyCandidatesInFolders,
+  findFolderCandidates,
   findDocumentCopyRun,
   insertDocumentCopyRun,
   updateDocumentCopyRun,
+  type CopyCandidate,
   type DocumentCopyRunPatch,
 } from './repository'
 import {
   DOCUMENT_COPY_RUN_LIFECYCLE,
+  DOCUMENT_COPY_RUN_MAX,
   isCopyRunWorking,
   type CopyItem,
   type CopyRefusal,
@@ -49,7 +54,7 @@ export function documentCopyRunView(run: DocumentCopyRun): DocumentCopyRunView {
 async function shelfOfSelection(session: AuthorizedSession, shelves: readonly (DocumentShelf | null)[]): Promise<DocumentShelf> {
   const [shelf] = shelves
   if (!shelf || shelves.some((other) => !other || shelfKey(other) !== shelfKey(shelf))) {
-    throw new BadRequestError('The selected files must all lie on one shelf.')
+    throw new BadRequestError('The selected files and folders must all lie on one shelf.')
   }
   if (shelf.kind === 'personal' && shelf.userId !== session.userId) throw new NotFoundError()
   await requireShelfWrite(session, shelf)
@@ -77,22 +82,67 @@ async function enqueueRun(
   }
 }
 
+interface CopySelection {
+  items: CopyItem[]
+  refusals: CopyRefusal[]
+}
+
+async function planSelection(
+  session: AuthorizedSession,
+  shelf: DocumentShelf,
+  input: { target: string | null; documentIds: string[]; folderIds: string[] },
+  docs: readonly CopyCandidate[]
+): Promise<CopySelection> {
+  const t = await getTranslations(filesCopy)
+  const copyWord = t('copyRun.copyWord')
+  const target = input.target
+  const targetFolder = target ? await findShelfFolder(shelf, session.organizationId, target) : undefined
+  if (target && !targetFolder) throw new NotFoundError('Folder not found')
+  const folders =
+    input.folderIds.length > 0
+      ? planFolderCopies(input.folderIds, await readableFolders(session, shelf), { id: target, path: targetFolder?.path ?? '' }, copyWord)
+      : { items: [], refusals: [], copiedFolderIds: [] }
+  const inFolders = await findCopyCandidatesInFolders(
+    session.organizationId,
+    session.userId,
+    shelf,
+    folders.copiedFolderIds,
+    DOCUMENT_COPY_RUN_MAX + 1
+  )
+  const copiedFolders = new Set(folders.copiedFolderIds)
+  const items: CopyItem[] = [
+    ...folders.items,
+    ...inFolders.map((doc) => ({ id: doc.id, name: copyNameOf(doc, false, copyWord), into: doc.folderId ?? undefined })),
+  ]
+  for (const doc of docs) {
+    if (doc.folderId && copiedFolders.has(doc.folderId)) continue
+    const duplicate = (doc.folderId ?? null) === target
+    items.push({ id: doc.id, name: copyNameOf(doc, duplicate, copyWord), ...(duplicate ? { choice: 'keep_both' as const } : {}) })
+  }
+  const seen = new Set(docs.map((doc) => doc.id))
+  const refusals: CopyRefusal[] = [
+    ...folders.refusals,
+    ...input.documentIds.filter((id) => !seen.has(id)).map((id) => ({ id, reason: 'gone' as const })),
+  ]
+  if (items.length + refusals.length <= DOCUMENT_COPY_RUN_MAX) return { items, refusals }
+  return {
+    items: [],
+    refusals: [
+      ...input.folderIds.map((id) => ({ kind: 'folder' as const, id, reason: 'too_many' as const })),
+      ...input.documentIds.map((id) => ({ id, reason: 'too_many' as const })),
+    ],
+  }
+}
+
 export async function startDocumentCopyRun(session: AuthorizedSession, input: StartDocumentCopyRun): Promise<DocumentCopyRunView> {
   const target = input.folderId
   const documentIds = [...new Set(input.documentIds)]
+  const folderIds = [...new Set(input.folderIds ?? [])]
   const docs = await findCopyCandidates(session.organizationId, session.userId, documentIds)
-  if (docs.length === 0) throw new NotFoundError('None of the selected files was found.')
-  const shelf = await shelfOfSelection(session, docs.map(documentShelf))
-  if (target && !(await findShelfFolder(shelf, session.organizationId, target))) throw new NotFoundError('Folder not found')
-
-  const t = await getTranslations(filesCopy)
-  const copyWord = t('copyRun.copyWord')
-  const items: CopyItem[] = docs.map((doc) => {
-    const duplicate = (doc.folderId ?? null) === target
-    return { id: doc.id, name: copyNameOf(doc, duplicate, copyWord), ...(duplicate ? { choice: 'keep_both' as const } : {}) }
-  })
-  const seen = new Set(docs.map((doc) => doc.id))
-  const refusals: CopyRefusal[] = documentIds.filter((id) => !seen.has(id)).map((id) => ({ id, reason: 'gone' }))
+  const folders = await findFolderCandidates(session.organizationId, folderIds)
+  if (docs.length + folders.length === 0) throw new NotFoundError('None of the selected files or folders was found.')
+  const shelf = await shelfOfSelection(session, [...docs, ...folders].map(documentShelf))
+  const { items, refusals } = await planSelection(session, shelf, { target, documentIds, folderIds }, docs)
 
   const run = await insertDocumentCopyRun({
     organizationId: session.organizationId,
@@ -132,13 +182,17 @@ export async function resolveDocumentCopyRun(
   const answers = new Map(input.choices.map((answer) => [answer.documentId, answer.choice]))
   const answered = run.conflicts.filter((entry) => answers.has(entry.documentId))
   if (answered.length === 0) throw new ConflictError('None of these files waits for an answer.')
-  const nameOf = new Map(run.items.map((item) => [item.id, item.name]))
+  const itemOf = new Map(run.items.map((item) => [item.id, item]))
   const resent: CopyItem[] = []
   const skipped: string[] = []
   for (const { documentId, conflict } of answered) {
     const choice = answers.get(documentId)
-    const name = nameOf.get(documentId) ?? conflict.name
-    if (choice === 'replace') resent.push({ id: documentId, name, choice, replaces: conflict.existingDocumentId })
+    const item = itemOf.get(documentId)
+    const name = item?.name ?? conflict.name
+    if (item?.kind === 'folder' && choice !== 'skip') {
+      if (choice === 'replace') throw new BadRequestError('A folder is never replaced: keep both or skip it.')
+      resent.push({ ...item, choice: 'keep_both' }, ...subtreeOf(run.items, documentId))
+    } else if (choice === 'replace') resent.push({ id: documentId, name, choice, replaces: conflict.existingDocumentId })
     else if (choice === 'keep_both') resent.push({ id: documentId, name, choice })
     else skipped.push(documentId)
   }

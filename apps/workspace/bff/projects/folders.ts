@@ -13,6 +13,8 @@ export function normalizeFolderName(value: string): string {
     .trim()
 }
 
+export const FOLDER_NAME_MAX_LENGTH = 120
+
 export function validateFolderName(value: string): FolderNameValidationResult {
   const name = normalizeFolderName(value)
   if (!name || name === '.') {
@@ -24,8 +26,8 @@ export function validateFolderName(value: string): FolderNameValidationResult {
   if (RESERVED_FOLDER_NAMES.has(name.toLowerCase())) {
     return { ok: false, error: 'Folder name is reserved.' }
   }
-  if (name.length > 120) {
-    return { ok: false, error: 'Folder name must be 120 characters or fewer.' }
+  if (name.length > FOLDER_NAME_MAX_LENGTH) {
+    return { ok: false, error: `Folder name must be ${FOLDER_NAME_MAX_LENGTH} characters or fewer.` }
   }
   return { ok: true, name }
 }

@@ -5315,7 +5315,14 @@
                 "type": "object",
                 "properties": {
                   "documentIds": {
-                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "folderIds": {
                     "maxItems": 1000,
                     "type": "array",
                     "items": {

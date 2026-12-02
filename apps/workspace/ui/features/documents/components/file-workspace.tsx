@@ -48,7 +48,7 @@ import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
-import { documentKey, pickableAt } from '../lib/selection-key'
+import { documentKey, folderKey, pickableAt } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -465,6 +465,7 @@ function ShelfListing({
                       onDeleteFolder: tree.remove,
                       readOnly: !canManage,
                       onDescribeFolder: canManage ? setDescribingFolderId : undefined,
+                      onCopyFolder: canManage ? (id, parentId, parentName) => void copyItems([folderKey(id)], parentId, parentName) : undefined,
                       ...access.folderNav,
                     },
                   })}

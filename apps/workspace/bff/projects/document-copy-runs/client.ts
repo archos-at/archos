@@ -24,8 +24,14 @@ const postJson = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
-export function startDocumentCopyRun(documentIds: readonly string[], folderId: string | null): Promise<DocumentCopyRunView> {
-  return requestAs(documentCopyRunSchema, DOCUMENT_COPY_RUNS_PATH, postJson({ documentIds, folderId }))
+export interface CopySelection {
+  documentIds: readonly string[]
+  folderIds: readonly string[]
+}
+
+export function startDocumentCopyRun({ documentIds, folderIds }: CopySelection, folderId: string | null): Promise<DocumentCopyRunView> {
+  const body = folderIds.length > 0 ? { documentIds, folderIds, folderId } : { documentIds, folderId }
+  return requestAs(documentCopyRunSchema, DOCUMENT_COPY_RUNS_PATH, postJson(body))
 }
 
 export function fetchDocumentCopyRun(runId: string): Promise<DocumentCopyRunView> {

@@ -7,6 +7,8 @@ import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 
 vi.mock('./repository', () => ({
   findCopyCandidates: vi.fn(),
+  findCopyCandidatesInFolders: vi.fn(),
+  findFolderCandidates: vi.fn(),
   insertDocumentCopyRun: vi.fn(),
   findDocumentCopyRun: vi.fn(),
   updateDocumentCopyRun: vi.fn(),
@@ -15,6 +17,7 @@ vi.mock('./repository', () => ({
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job' }) }))
 vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
+vi.mock('./folders', async (actual) => ({ ...(await actual<typeof import('./folders')>()), readableFolders: vi.fn() }))
 vi.mock('@/i18n/server', async () => {
   const { translatorFor } = await import('@/i18n/namespace')
   return { getTranslations: vi.fn(async (namespace: Parameters<typeof translatorFor>[0]) => translatorFor(namespace, 'de')) }
@@ -24,7 +27,15 @@ import { ForbiddenError } from '@/lib/api/errors'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
-import { findCopyCandidates, findDocumentCopyRun, insertDocumentCopyRun, updateDocumentCopyRun } from './repository'
+import { readableFolders } from './folders'
+import {
+  findCopyCandidates,
+  findCopyCandidatesInFolders,
+  findDocumentCopyRun,
+  findFolderCandidates,
+  insertDocumentCopyRun,
+  updateDocumentCopyRun,
+} from './repository'
 import { removeDocumentCopyRun, resolveDocumentCopyRun, startDocumentCopyRun } from './service'
 
 const session = {
@@ -86,6 +97,8 @@ describe('startDocumentCopyRun', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(findCopyCandidates).mockResolvedValue([])
+    vi.mocked(findFolderCandidates).mockResolvedValue([])
+    vi.mocked(findCopyCandidatesInFolders).mockResolvedValue([])
     vi.mocked(findShelfFolder).mockResolvedValue({ id: SITE, path: 'Baustelle' } as Awaited<ReturnType<typeof findShelfFolder>>)
     vi.mocked(insertDocumentCopyRun).mockImplementation(async (run) => runRow({ ...run, jobId: run.jobId ?? null }))
   })
@@ -135,6 +148,98 @@ describe('startDocumentCopyRun', () => {
     vi.mocked(enqueueJob).mockRejectedValueOnce(new Error('queue down'))
     await expect(startDocumentCopyRun(session, { folderId: null, documentIds: [A] })).rejects.toThrow('queue down')
     expect(updateDocumentCopyRun).toHaveBeenCalledWith('org_1', 'run_1', ['copying'], expect.objectContaining({ status: 'failed' }))
+  })
+})
+
+const DRAFTS = '6b5c4d3e-2f1a-4b0c-9d8e-7f6a5b4c3d2e'
+const SECRET = '7c6d5e4f-3a2b-4c1d-8e9f-0a1b2c3d4e5f'
+const C = '8d7e6f5a-4b3c-4d2e-9f0a-1b2c3d4e5f6a'
+
+const shelfFolder = (id: string, parentId: string | null, name: string, path: string) => ({ id, parentId, name, path })
+const PROJECT_FOLDERS = [
+  shelfFolder(PLANS, null, 'Pläne', 'Pläne'),
+  shelfFolder(DRAFTS, PLANS, 'Entwürfe', 'Pläne/Entwürfe'),
+  shelfFolder(SECRET, PLANS, 'Geheim', 'Pläne/Geheim'),
+  shelfFolder(SITE, null, 'Baustelle', 'Baustelle'),
+]
+const folderCandidate = (id: string, parentId: string | null, path: string) => ({
+  id,
+  scope: 'project',
+  projectId: PROJECT,
+  ownerUserId: null,
+  parentId,
+  path,
+})
+
+describe('startDocumentCopyRun with folders', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(findCopyCandidates).mockResolvedValue([])
+    vi.mocked(findFolderCandidates).mockResolvedValue([folderCandidate(PLANS, null, 'Pläne')])
+    vi.mocked(findCopyCandidatesInFolders).mockResolvedValue([])
+    vi.mocked(readableFolders).mockResolvedValue({ folders: PROJECT_FOLDERS, readable: (id) => id !== SECRET })
+    vi.mocked(findShelfFolder).mockImplementation(async (_shelf, _org, id) => {
+      const folder = PROJECT_FOLDERS.find((entry) => entry.id === id)
+      return folder as Awaited<ReturnType<typeof findShelfFolder>>
+    })
+    vi.mocked(insertDocumentCopyRun).mockImplementation(async (run) => runRow({ ...run, jobId: run.jobId ?? null }))
+  })
+
+  it('copies a folder with its subtree: folders first, each file into the copy of its folder, a subfolder the reader may not read refused without its name', async () => {
+    vi.mocked(findCopyCandidates).mockResolvedValue([projectDoc(A, PLANS, 'a.pdf')])
+    vi.mocked(findCopyCandidatesInFolders).mockResolvedValue([projectDoc(A, PLANS, 'a.pdf'), projectDoc(C, DRAFTS, 'c.pdf')])
+    const view = await startDocumentCopyRun(session, { folderId: SITE, documentIds: [A], folderIds: [PLANS] })
+
+    expect(findCopyCandidatesInFolders).toHaveBeenCalledWith('org_1', 'user_1', { kind: 'project', projectId: PROJECT }, [PLANS, DRAFTS], 1001)
+    const inserted = vi.mocked(insertDocumentCopyRun).mock.calls[0]?.[0]
+    expect(inserted?.items).toEqual([
+      { kind: 'folder', id: PLANS, name: 'Pläne' },
+      { kind: 'folder', id: DRAFTS, name: 'Entwürfe', into: PLANS },
+      { id: A, name: 'a.pdf', into: PLANS },
+      { id: C, name: 'c.pdf', into: DRAFTS },
+    ])
+    expect(inserted?.refusals).toEqual([{ kind: 'folder', id: SECRET, reason: 'unreadable' }])
+    expect(JSON.stringify(view)).not.toContain('Geheim')
+    expect(enqueueJob).toHaveBeenCalledWith(expect.objectContaining({ kind: 'copy_items' }))
+  })
+
+  it('names a folder copied into its own parent „<Name> (Kopie)“ and lets the run number it', async () => {
+    await startDocumentCopyRun(session, { folderId: null, documentIds: [], folderIds: [PLANS] })
+    expect(vi.mocked(insertDocumentCopyRun).mock.calls[0]?.[0].items?.[0]).toEqual({
+      kind: 'folder',
+      id: PLANS,
+      name: 'Pläne (Kopie)',
+      choice: 'keep_both',
+    })
+  })
+
+  it('refuses copying a folder into itself or below it, and copies nothing of it', async () => {
+    for (const target of [PLANS, DRAFTS]) {
+      vi.mocked(insertDocumentCopyRun).mockClear()
+      await startDocumentCopyRun(session, { folderId: target, documentIds: [], folderIds: [PLANS] })
+      const inserted = vi.mocked(insertDocumentCopyRun).mock.calls[0]?.[0]
+      expect(inserted?.items).toEqual([])
+      expect(inserted?.refusals).toEqual([{ kind: 'folder', id: PLANS, reason: 'into_itself' }])
+    }
+  })
+
+  it('refuses a folder the reader may not read as gone, and refuses everything when the folders hold more than the cap', async () => {
+    vi.mocked(findFolderCandidates).mockResolvedValue([folderCandidate(SECRET, PLANS, 'Pläne/Geheim')])
+    await startDocumentCopyRun(session, { folderId: SITE, documentIds: [], folderIds: [SECRET] })
+    expect(vi.mocked(insertDocumentCopyRun).mock.calls[0]?.[0].refusals).toEqual([{ kind: 'folder', id: SECRET, reason: 'gone' }])
+
+    vi.mocked(insertDocumentCopyRun).mockClear()
+    vi.mocked(findFolderCandidates).mockResolvedValue([folderCandidate(PLANS, null, 'Pläne')])
+    vi.mocked(findCopyCandidates).mockResolvedValue([projectDoc(B, SITE, 'b.pdf')])
+    const many = Array.from({ length: 1001 }, (_, index) => projectDoc(`doc-${index}`, DRAFTS, `${index}.pdf`))
+    vi.mocked(findCopyCandidatesInFolders).mockResolvedValue(many)
+    await startDocumentCopyRun(session, { folderId: SITE, documentIds: [B], folderIds: [PLANS] })
+    const inserted = vi.mocked(insertDocumentCopyRun).mock.calls[0]?.[0]
+    expect(inserted?.items).toEqual([])
+    expect(inserted?.refusals).toEqual([
+      { kind: 'folder', id: PLANS, reason: 'too_many' },
+      { id: B, reason: 'too_many' },
+    ])
   })
 })
 
@@ -188,6 +293,30 @@ describe('resolveDocumentCopyRun and removeDocumentCopyRun', () => {
       })
     )
     expect(enqueueJob).toHaveBeenCalledWith(expect.objectContaining({ kind: 'copy_items' }))
+  })
+
+  it('sends a folder answered „keep both“ through the run again with its subtree, and never replaces a folder', async () => {
+    const items = [
+      { kind: 'folder' as const, id: PLANS, name: 'Pläne' },
+      { kind: 'folder' as const, id: DRAFTS, name: 'Entwürfe', into: PLANS },
+      { id: C, name: 'c.pdf', into: DRAFTS },
+      { id: B, name: 'b.pdf' },
+    ]
+    const waiting = runRow({ status: 'copied', cursor: 4, items, conflicts: [{ documentId: PLANS, conflict: { ...conflict, name: 'Pläne' } }] })
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(waiting)
+    vi.mocked(updateDocumentCopyRun).mockImplementation(async (_org, _id, _from, patch) => runRow({ ...patch }))
+    await resolveDocumentCopyRun(session, 'run_1', { choices: [{ documentId: PLANS, choice: 'keep_both' }] })
+    expect(updateDocumentCopyRun).toHaveBeenCalledWith(
+      'org_1',
+      'run_1',
+      ['copied'],
+      expect.objectContaining({
+        items: [...items, { kind: 'folder', id: PLANS, name: 'Pläne', choice: 'keep_both' }, items[1], items[2]],
+      })
+    )
+    await expect(resolveDocumentCopyRun(session, 'run_1', { choices: [{ documentId: PLANS, choice: 'replace' }] })).rejects.toMatchObject({
+      status: 400,
+    })
   })
 
   it('answers only the requester, and only a run that waits', async () => {

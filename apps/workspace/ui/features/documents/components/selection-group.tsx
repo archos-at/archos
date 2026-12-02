@@ -11,7 +11,7 @@ import { useSelectionDelete } from './selection-delete'
 import { DocumentDragGroupContext, type DocumentDragGroup, type DropHow } from '../hooks/use-document-drag'
 import type { CopyItems } from '../hooks/use-copy-run'
 import type { DocumentSelection } from '../hooks/use-document-selection'
-import { documentIdsOf, documentKey, folderIdsOf, type SelectionKey } from '../lib/selection-key'
+import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
 
 type Destinations = Parameters<typeof FolderPickerSheet>[0]['destinations']
 
@@ -107,7 +107,7 @@ export function useSelectionGroup({
   const dropDocumentsInFolder = useCallback(
     (items: readonly SelectionKey[], folderId: string | null, how: DropHow = 'move') => {
       if (how === 'copy') {
-        void copyItems(documentIdsOf(items), folderId).then(() => void reloadSummary())
+        void copyItems(items, folderId).then(() => void reloadSummary())
         return
       }
       if (items.length < 2) {
@@ -125,7 +125,7 @@ export function useSelectionGroup({
   const mixed = folderIdsOf(selection.selectedKeys).length > 0
 
   const canMove = mayChange && destinations.length > 0
-  const canCopy = mayCopy && destinations.length > 0 && !mixed
+  const canCopy = mayCopy && destinations.length > 0
   const downloadSelection = useMemo(
     () =>
       downloadZip
@@ -162,7 +162,7 @@ export function useSelectionGroup({
               {
                 type: 'item' as const,
                 id: 'selection-copy',
-                label: t('copyRun.titleMany', { count }),
+                label: t(mixed ? 'copyRun.titleManyMixed' : 'copyRun.titleMany', { count }),
                 icon: Copy,
                 onSelect: openCopySheet,
                 testId: 'selection-menu-copy',
@@ -199,7 +199,7 @@ export function useSelectionGroup({
   }
   const copySelection = async (folderId: string | null, folderName: string): Promise<void> => {
     setCopySheetOpen(false)
-    await copyItems(documentIdsOf(selectedNow()), folderId, folderName)
+    await copyItems(selectedNow(), folderId, folderName)
     void reloadSummary()
   }
   const moveSheet = (
@@ -215,9 +215,9 @@ export function useSelectionGroup({
     <FolderPickerSheet
       open={copySheetOpen}
       onOpenChange={setCopySheetOpen}
-      title={t('copyRun.titleMany', { count: selection.selectedKeys.size })}
+      title={t(mixed ? 'copyRun.titleManyMixed' : 'copyRun.titleMany', { count: selection.selectedKeys.size })}
       description={t('copyRun.description')}
-      destinations={destinations}
+      destinations={copySheetOpen ? outsideOf(destinations, folderIdsOf(selection.selectedKeys)) : destinations}
       onPick={(folderId, folderName) => void copySelection(folderId, folderName)}
     />
     </>
@@ -249,11 +249,9 @@ export function useSelectionGroup({
   )
   const copy = useCallback(
     (keys: readonly SelectionKey[]) => {
-      const documents = documentIdsOf(keys)
-      if (documents.length < keys.length) toast.info(t('copyRun.foldersLeftOut'))
-      if (documents.length === 0) return
-      setClipboard({ keys: documents.map(documentKey), mode: 'copy' })
-      toast.info(t('copyRun.marked', { count: documents.length }))
+      if (keys.length === 0) return
+      setClipboard({ keys, mode: 'copy' })
+      toast.info(t(folderIdsOf(keys).length > 0 ? 'copyRun.markedMixed' : 'copyRun.marked', { count: keys.length }))
     },
     [t]
   )
@@ -261,7 +259,7 @@ export function useSelectionGroup({
     (folderId: string | null) => {
       if (!clipboard) return
       if (clipboard.mode === 'copy') {
-        void copyItems(documentIdsOf(clipboard.keys), folderId).then(() => void reloadSummary())
+        void copyItems(clipboard.keys, folderId).then(() => void reloadSummary())
         return
       }
       void moveItems(clipboard.keys, folderId).then((moved) => {

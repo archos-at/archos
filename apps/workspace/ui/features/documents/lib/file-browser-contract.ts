@@ -11,6 +11,7 @@ export interface FolderNavigation {
   readOnly?: boolean
   onEditFolderAccess?: (folderId: string) => void
   onDescribeFolder?: (folderId: string) => void
+  onCopyFolder?: (folderId: string, parentId: string | null, parentName?: string) => void
   rootAccess?: 'read' | 'write'
 }
 
