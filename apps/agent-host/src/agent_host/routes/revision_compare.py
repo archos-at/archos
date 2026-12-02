@@ -376,7 +376,7 @@ async def _geometric(
         return None
     if found is None:
         return None
-    regions = await _triaged(older_pdf, newer_pdf, page, found)
+    regions = await _triaged(collection, pair, older_pdf, newer_pdf, page, found)
     return RevisionCompareResponse(
         regions=[CompareRegionModel(**region) for region in regions],
         summary=list(found.summary),
@@ -389,11 +389,21 @@ async def _geometric(
 
 
 async def _triaged(
-    older_pdf: bytes, newer_pdf: bytes, page: int, found: revision_geometry.GeometricChanges
+    collection: str,
+    pair: Revisions,
+    older_pdf: bytes,
+    newer_pdf: bytes,
+    page: int,
+    found: revision_geometry.GeometricChanges,
 ) -> list[dict[str, Any]]:
     regions = list(found.regions)
     try:
-        verdicts = await revision_triage.triage(older_pdf, newer_pdf, page, regions, found.matrix)
+        licence = await asyncio.to_thread(_licence_of, collection, pair.older, pair.newer)
+    except HTTPException:
+        return regions
+    try:
+        with licensed_document_scope(licence):
+            verdicts = await revision_triage.triage(older_pdf, newer_pdf, page, regions, found.matrix)
     except Exception:  # noqa: BLE001 - a change the model did not look at is still marked
         logger.info("Revision triage did not run", exc_info=True)
         return regions

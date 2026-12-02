@@ -665,6 +665,21 @@ class TestTheDrawingsThemselves:
         assert [t["matters"] for t in triaged] == sorted((t["matters"] for t in triaged), reverse=True)
         assert triaged[0] == {"kind": "dimension", "sure": 0.9, "matters": 0.95}
 
+    async def test_a_licensed_copy_not_confirmed_for_ai_is_compared_but_not_shown_to_a_model(
+        self, pages, ingested, stored_pdfs, looked, licence
+    ):
+        from agent.common.licensed_text import LicenceTerms
+
+        licence["value"] = LicenceTerms(licence_class="licensed", ai_processing=False)
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26")
+
+        response, _ = await _post()
+
+        assert response.status_code == 200
+        assert response.json()["method"] == "geometry" and response.json()["regions"][0]["triage"] is None
+        assert looked["seen"] == []
+
     async def test_the_same_drawing_says_nothing_changed_in_words(self, pages, ingested, stored_pdfs):
         stored_pdfs[OLDER] = stored_pdfs[NEWER] = _floor_plan()
 

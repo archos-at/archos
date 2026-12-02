@@ -272,14 +272,16 @@ derive it from heights, which is arithmetic.
 **Use 13 — what a changed place on a revision is, and whether it matters**
 (`knowledge/revision_triage.py`, slot `revision:triage`). The geometric
 revision compare finds the places where linework or printed text differ; it
-cannot say what they mean. Each place is shown to Jev 1.14 as two crops, older
+cannot say what they mean. Each place but a markup drawn over the PDF (named as
+such already) is shown to Jev 1.14 as two crops, older
 first, the place framed in grey, with the text read from the files: a `kind`
 choice (dimension, walls, opening, wording, fittings, sheet, graphics) and a
 `matters` noul (would a checker need to look). It only orders and labels: every
 place stays boxed and listed, the ones below 0.5 under "probably no design
 change". The first use with image input: images go to `DECISIONS_IMAGE_MODEL`
 with TypeSafe's experimental image header, so the decision is shown as a
-suggestion and never used to drop a place.
+suggestion and never used to drop a place. A licensed copy whose office has not
+confirmed AI processing is not shown to it.
 
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as

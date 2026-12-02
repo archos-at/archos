@@ -140,7 +140,7 @@ function PageGroup({
       {minor.length > 0 && (
         <div className="space-y-0.5 pt-1" data-testid="compare-minor">
           <h4 className="text-muted-foreground px-2 text-xs">{t('compare.minorHeading')}</h4>
-          <ol className="space-y-0.5 opacity-75">
+          <ol className="space-y-0.5">
             {minor.map((row) => (
               <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} />
             ))}
@@ -189,7 +189,7 @@ function ChangeRowButton({
         data-change={number}
         data-active={isActive || undefined}
         aria-current={pinned === number ? 'true' : undefined}
-        aria-label={t('compare.changeShow', { number, label: region.label })}
+        aria-label={t('compare.changeShow', { number, label: region.triage ? `${t(`compare.kind.${region.triage.kind}`)}: ${region.label}` : region.label })}
         aria-describedby={sentence ? sentenceId : undefined}
         onPointerEnter={() => preview(number)}
         onPointerLeave={() => preview(null)}

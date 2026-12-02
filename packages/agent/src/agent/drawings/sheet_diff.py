@@ -416,8 +416,10 @@ def _marked(raster: _Raster, figures: Sequence[FigureChange]) -> np.ndarray:
     marked = _grown((raster.removed_blocks + raster.added_blocks) > 0, 1)
     for change in figures:
         x0, y0, x1, y1 = change.span or (*change.at, *change.at)
-        rows = slice(max(0, int(y0 // raster.block_pt)), min(marked.shape[0], int(y1 // raster.block_pt) + 1))
-        columns = slice(max(0, int(x0 // raster.block_pt)), min(marked.shape[1], int(x1 // raster.block_pt) + 1))
+        rows = slice(max(0, int(y0 // raster.block_pt)), max(0, min(marked.shape[0], int(y1 // raster.block_pt) + 1)))
+        columns = slice(
+            max(0, int(x0 // raster.block_pt)), max(0, min(marked.shape[1], int(x1 // raster.block_pt) + 1))
+        )
         marked[rows, columns] = True
     return marked
 
