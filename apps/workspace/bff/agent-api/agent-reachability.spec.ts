@@ -49,6 +49,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the state and link of a ZIP the person asked for in the browser; an agent reads each file through document-download and needs no archive',
   },
+  'GET /api/documents/copy-targets': {
+    category: 'other',
+    reason: 'the shelves the „Kopieren nach …“ picker offers a person; an agent names the shelf in document-copy-run-start’s `target`, finds projects through project-list, and the run checks the write itself',
+  },
   'POST /api/proposals/apply-many': {
     category: 'other',
     reason: '„Alle übernehmen“ on one answer’s cards: it walks the proposals the person picked through applyProposal and adds no capability; an agent applies each with proposal-apply, which the person decides',

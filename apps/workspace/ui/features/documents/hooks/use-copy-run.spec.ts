@@ -20,7 +20,7 @@ import {
   undoDocumentCopyRun,
 } from '@/lib/projects/document-copy-runs/client'
 import { takeLastUndo } from '../lib/last-undo'
-import { followCopyRun, useCopyRun } from './use-copy-run'
+import { copyRefusalCopy, followCopyRun, useCopyRun } from './use-copy-run'
 
 const file = (id: string, folderId: string | null): FileItem => ({
   id,
@@ -46,6 +46,7 @@ const FOLDERS: FolderItem[] = [{ id: 'site', parentId: null, name: 'Baustelle', 
 const run = (patch: Partial<DocumentCopyRunView>): DocumentCopyRunView => ({
   id: 'run_1',
   status: 'copied',
+  target: { scope: 'project', projectId: '3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7' },
   folderId: 'site',
   total: 0,
   copied: [],
@@ -94,7 +95,7 @@ describe('useCopyRun', () => {
     await act(async () => {
       count = await hook.result.current.copyItems(['document:a', 'document:b'], 'site')
     })
-    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: ['a', 'b'], folderIds: [] }, 'site')
+    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: ['a', 'b'], folderIds: [] }, 'site', undefined)
     expect(count).toBe(2)
     expect(toast.success).toHaveBeenCalledTimes(1)
     const options = vi.mocked(toast.success).mock.calls[0]?.[1] as { action?: { onClick: () => void } }
@@ -106,6 +107,32 @@ describe('useCopyRun', () => {
       await Promise.resolve()
     })
     expect(undoDocumentCopyRun).toHaveBeenCalledWith('run_1')
+  })
+
+  it('copies to another shelf, names the target in the toast, opens its folder and offers undo', async () => {
+    const target = { scope: 'project' as const, projectId: 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e' }
+    vi.mocked(startDocumentCopyRun).mockResolvedValue(
+      run({ target, folderId: 'plans', copied: [{ id: 'a', copyId: 'ca', filename: 'a.pdf' }, { id: 'b', copyId: 'cb', filename: 'b.pdf' }] })
+    )
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const { hook } = harness()
+    await act(async () => {
+      await hook.result.current.copyItems(['document:a', 'document:b'], 'plans', 'Projekt X / Pläne', { target, shelfName: 'Projekt X' })
+    })
+    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: ['a', 'b'], folderIds: [] }, 'plans', target)
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] as [string, { action?: unknown; cancel?: { label: string; onClick: () => void } }]
+    expect(message).toBe('2 files copied to “Projekt X / Pläne”.')
+    expect(options.action).toBeDefined()
+    expect(options.cancel?.label).toBe('Open')
+    options.cancel?.onClick()
+    expect(assign).toHaveBeenCalledWith(`/app/projects/${target.projectId}/files?folder=plans`)
+    vi.unstubAllGlobals()
+  })
+
+  it('says a licensed standard stays where it is', () => {
+    const t = (key: string, values?: { count?: number }) => `${key}:${values?.count ?? ''}`
+    expect(copyRefusalCopy([{ id: 'a', reason: 'licensed' }], t as Parameters<typeof copyRefusalCopy>[1])).toEqual(['copyRun.refusedLicensed:1'])
   })
 
   it('asks about the names the target holds and sends the answers to the run', async () => {
@@ -155,7 +182,7 @@ describe('useCopyRun', () => {
     await act(async () => {
       count = await hook.result.current.copyItems(['folder:site'], null)
     })
-    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: [], folderIds: ['site'] }, null)
+    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: [], folderIds: ['site'] }, null, undefined)
     expect(count).toBe(2)
     expect(toast.loading).toHaveBeenCalledWith('Copying 1 item …')
     expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toBe('2 folders and files copied to “All Files”.')

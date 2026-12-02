@@ -2,16 +2,18 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { getTranslations } from '@/i18n/server'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
-import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
-import { requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { requireFolderWrite } from '@/lib/authz/folder-access'
+import { documentShelf, shelfKey, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
+import { requireShelfRead, requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentCopyRunPayload } from '@/lib/jobs-queue/types'
 import { planFolderCopies, readableFolders, subtreeOf } from './folders'
 import { copyNameOf } from './naming'
+import { copyTargetOf, shelfOfTarget, targetShelfOf } from './shelves'
 import {
   failStalledDocumentCopyRun,
   findCopyCandidates,
@@ -40,6 +42,7 @@ export function documentCopyRunView(run: DocumentCopyRun): DocumentCopyRunView {
   return {
     id: run.id,
     status: run.status,
+    target: copyTargetOf(targetShelfOf(run)),
     folderId: run.targetFolderId,
     total: named.size,
     copied: run.copied.map(({ id, copyId, filename, replaced }) => ({ id, copyId, filename, ...(replaced ? { replaced } : {}) })),
@@ -51,14 +54,34 @@ export function documentCopyRunView(run: DocumentCopyRun): DocumentCopyRunView {
   }
 }
 
-async function shelfOfSelection(session: AuthorizedSession, shelves: readonly (DocumentShelf | null)[]): Promise<DocumentShelf> {
+function shelfOfSelection(session: AuthorizedSession, shelves: readonly (DocumentShelf | null)[]): DocumentShelf {
   const [shelf] = shelves
   if (!shelf || shelves.some((other) => !other || shelfKey(other) !== shelfKey(shelf))) {
     throw new BadRequestError('The selected files and folders must all lie on one shelf.')
   }
   if (shelf.kind === 'personal' && shelf.userId !== session.userId) throw new NotFoundError()
-  await requireShelfWrite(session, shelf)
   return shelf
+}
+
+interface CopyShelves {
+  source: DocumentShelf
+  into: DocumentShelf
+  across: boolean
+}
+
+async function authorizeCopy(session: AuthorizedSession, { source, into, across }: CopyShelves, folderId: string | null): Promise<void> {
+  if (!across) {
+    await requireShelfWrite(session, source)
+    return
+  }
+  await requireShelfRead(session, source)
+  await requireShelfWrite(session, into)
+  if (into.kind === 'project') await requireFolderWrite(session, into.projectId, [folderId])
+  if (into.kind !== 'office_shelf') return
+  const { isUnderStandards } = await import('@/lib/office-shelf/service')
+  if (await isUnderStandards(session, folderId)) {
+    throw new UnprocessableError('A file comes under the office’s standards only as a norm, never as a copy from another shelf.')
+  }
 }
 
 async function enqueueRun(
@@ -89,18 +112,23 @@ interface CopySelection {
 
 async function planSelection(
   session: AuthorizedSession,
-  shelf: DocumentShelf,
+  { source: shelf, into, across }: CopyShelves,
   input: { target: string | null; documentIds: string[]; folderIds: string[] },
   docs: readonly CopyCandidate[]
 ): Promise<CopySelection> {
   const t = await getTranslations(filesCopy)
   const copyWord = t('copyRun.copyWord')
   const target = input.target
-  const targetFolder = target ? await findShelfFolder(shelf, session.organizationId, target) : undefined
+  const targetFolder = target ? await findShelfFolder(into, session.organizationId, target) : undefined
   if (target && !targetFolder) throw new NotFoundError('Folder not found')
   const folders =
     input.folderIds.length > 0
-      ? planFolderCopies(input.folderIds, await readableFolders(session, shelf), { id: target, path: targetFolder?.path ?? '' }, copyWord)
+      ? planFolderCopies(
+          input.folderIds,
+          await readableFolders(session, shelf),
+          { id: target, path: targetFolder?.path ?? '', across },
+          copyWord
+        )
       : { items: [], refusals: [], copiedFolderIds: [] }
   const inFolders = await findCopyCandidatesInFolders(
     session.organizationId,
@@ -116,7 +144,7 @@ async function planSelection(
   ]
   for (const doc of docs) {
     if (doc.folderId && copiedFolders.has(doc.folderId)) continue
-    const duplicate = (doc.folderId ?? null) === target
+    const duplicate = !across && (doc.folderId ?? null) === target
     items.push({ id: doc.id, name: copyNameOf(doc, duplicate, copyWord), ...(duplicate ? { choice: 'keep_both' as const } : {}) })
   }
   const seen = new Set(docs.map((doc) => doc.id))
@@ -141,13 +169,18 @@ export async function startDocumentCopyRun(session: AuthorizedSession, input: St
   const docs = await findCopyCandidates(session.organizationId, session.userId, documentIds)
   const folders = await findFolderCandidates(session.organizationId, folderIds)
   if (docs.length + folders.length === 0) throw new NotFoundError('None of the selected files or folders was found.')
-  const shelf = await shelfOfSelection(session, [...docs, ...folders].map(documentShelf))
-  const { items, refusals } = await planSelection(session, shelf, { target, documentIds, folderIds }, docs)
+  const source = shelfOfSelection(session, [...docs, ...folders].map(documentShelf))
+  const into = input.target ? shelfOfTarget(input.target, session.userId) : source
+  const shelves = { source, into, across: shelfKey(into) !== shelfKey(source) }
+  await authorizeCopy(session, shelves, target)
+  const { items, refusals } = await planSelection(session, shelves, { target, documentIds, folderIds }, docs)
 
   const run = await insertDocumentCopyRun({
     organizationId: session.organizationId,
-    scope: shelf.kind,
-    projectId: shelf.kind === 'project' ? shelf.projectId : null,
+    scope: source.kind,
+    projectId: shelfProjectId(source),
+    targetScope: into.kind,
+    targetProjectId: shelfProjectId(into),
     requestedBy: session.userId,
     status: 'copying',
     targetFolderId: target,

@@ -96,7 +96,7 @@ export async function listChildFolders(
 
 export type NewDocumentCopyRun = Pick<
   typeof documentCopyRuns.$inferInsert,
-  'organizationId' | 'scope' | 'projectId' | 'requestedBy' | 'status' | 'targetFolderId' | 'items' | 'refusals' | 'jobId'
+  'organizationId' | 'scope' | 'projectId' | 'targetScope' | 'targetProjectId' | 'requestedBy' | 'status' | 'targetFolderId' | 'items' | 'refusals' | 'jobId'
 >
 
 export type DocumentCopyRunPatch = Partial<

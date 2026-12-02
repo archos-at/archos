@@ -802,6 +802,16 @@ export const files = {
     removed: '{count, plural, one {# copy deleted.} other {# copies deleted.}}',
     removeFailed: '{count, plural, one {# copy could} other {# copies could}} not be deleted and {count, plural, one {stays} other {stay}}.',
     removeError: 'The copies could not be deleted. Please try again.',
+    refusedLicensed: '{count, plural, one {# file was} other {# files were}} not copied: a licensed standard stays in the Office library.',
+    shelfLabel: 'Shelf',
+    thisProject: 'This project',
+    officeShelf: 'Office library',
+    personalShelf: 'Meine Ablage',
+    shelvesLoading: 'Loading shelves …',
+    foldersLoadError: 'The folders of this shelf could not be loaded.',
+    copiedTo: '{count, plural, one {# file copied to “{place}”.} other {# files copied to “{place}”.}}',
+    copiedToMixed: '{count, plural, one {# folder or file copied to “{place}”.} other {# folders and files copied to “{place}”.}}',
+    open: 'Open',
   },
   list: {
     columns: {

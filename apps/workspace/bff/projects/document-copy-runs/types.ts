@@ -11,6 +11,7 @@ export const COPY_REFUSALS = [
   'forbidden',
   'gone',
   'held',
+  'licensed',
   'ifc_restricted',
   'legal_hold',
   'into_itself',
@@ -25,6 +26,29 @@ export const COPY_CHOICES = ['replace', 'keep_both'] as const
 export type CopyChoice = (typeof COPY_CHOICES)[number]
 
 export type DocumentCopyRunScope = 'project' | 'office_shelf' | 'personal'
+
+export const copyTargetSchema = z.discriminatedUnion('scope', [
+  z.object({ scope: z.literal('project'), projectId: z.guid() }),
+  z.object({ scope: z.literal('office_shelf') }),
+  z.object({ scope: z.literal('personal') }),
+])
+export type CopyTarget = z.infer<typeof copyTargetSchema>
+
+export function sameCopyTarget(a: CopyTarget, b: CopyTarget): boolean {
+  return a.scope === b.scope && (a.scope !== 'project' || (b.scope === 'project' && a.projectId === b.projectId))
+}
+
+export const copyTargetListSchema = z.object({
+  targets: z.array(
+    z.discriminatedUnion('scope', [
+      z.object({ scope: z.literal('project'), projectId: z.string(), name: z.string() }),
+      z.object({ scope: z.literal('office_shelf') }),
+      z.object({ scope: z.literal('personal') }),
+    ])
+  ),
+})
+export type CopyTargetList = z.infer<typeof copyTargetListSchema>
+export type CopyTargetOption = CopyTargetList['targets'][number]
 
 export interface CopyItem {
   kind?: 'folder'
@@ -73,6 +97,12 @@ export const startDocumentCopyRunSchema = z
     documentIds: z.array(z.guid()).max(DOCUMENT_COPY_RUN_MAX),
     folderIds: z.array(z.guid()).max(DOCUMENT_COPY_RUN_MAX).optional(),
     folderId: z.guid().nullable(),
+    target: copyTargetSchema
+      .optional()
+      .describe(
+        'The shelf to copy into, of the same organization: another project (`projectId`), the office shelf, or the caller’s ' +
+          'own shelf (`personal`). Omitted: the shelf the documents lie on. `folderId` is a folder of that shelf.'
+      ),
   })
   .refine((input) => input.documentIds.length + (input.folderIds?.length ?? 0) > 0, {
     message: 'Name at least one document or folder.',
@@ -106,6 +136,7 @@ const refusalSchema = z.object({ kind: folderKind, id: z.string(), reason: z.enu
 export const documentCopyRunSchema = z.object({
   id: z.string(),
   status: z.enum(DOCUMENT_COPY_RUN_STATUSES),
+  target: copyTargetSchema,
   folderId: z.string().nullable(),
   total: z.number().int().nonnegative(),
   copied: z.array(

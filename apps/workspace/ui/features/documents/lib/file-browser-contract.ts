@@ -1,3 +1,4 @@
+import type { CopyPlace } from './copy-shelf'
 import type { FileItem, FolderItem } from '../file-types'
 import type { SelectionKey } from './selection-key'
 
@@ -11,7 +12,7 @@ export interface FolderNavigation {
   readOnly?: boolean
   onEditFolderAccess?: (folderId: string) => void
   onDescribeFolder?: (folderId: string) => void
-  onCopyFolder?: (folderId: string, parentId: string | null, parentName?: string) => void
+  onCopyFolder?: (folderId: string, parentId: string | null, parentName?: string, place?: CopyPlace) => void
   rootAccess?: 'read' | 'write'
 }
 

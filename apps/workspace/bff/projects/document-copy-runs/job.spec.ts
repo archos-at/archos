@@ -16,7 +16,12 @@ vi.mock('@/lib/documents/stored-copy', () => ({
 }))
 vi.mock('@/lib/documents/document-edits', () => ({ deleteDocument: vi.fn() }))
 vi.mock('@/lib/base-knowledge/door-guard', () => ({ refuseLicensedFileForAgent: vi.fn() }))
-vi.mock('@/lib/office-shelf/service', () => ({ assertMoveKeepsOutOfStandards: vi.fn(), uploadOfficeShelfDocument: vi.fn() }))
+vi.mock('@/lib/office-shelf/service', () => ({
+  assertMoveKeepsOutOfStandards: vi.fn(),
+  isUnderStandards: vi.fn(),
+  uploadOfficeShelfDocument: vi.fn(),
+}))
+vi.mock('@/lib/base-knowledge/text-guard', () => ({ licenceOfDocument: vi.fn() }))
 
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { getAccessibleDocument } from '@/lib/documents/access'
@@ -24,7 +29,8 @@ import { deleteDocument } from '@/lib/documents/document-edits'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
 import { storedFileOf } from '@/lib/documents/stored-copy'
-import { assertMoveKeepsOutOfStandards, uploadOfficeShelfDocument } from '@/lib/office-shelf/service'
+import { licenceOfDocument } from '@/lib/base-knowledge/text-guard'
+import { assertMoveKeepsOutOfStandards, isUnderStandards, uploadOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { createCopiedFolder, readableFolders, removeCopiedFolder } from './folders'
@@ -56,6 +62,8 @@ function runRow(patch: Partial<DocumentCopyRun> = {}): DocumentCopyRun {
     projectId: 'p1',
     requestedBy: 'user_1',
     status: 'copying',
+    targetScope: null,
+    targetProjectId: null,
     targetFolderId: 'site',
     items: [],
     cursor: 0,
@@ -362,5 +370,134 @@ describe('copying folders', () => {
       removed: ['copy_a', 'made_2'],
       removeFailures: [{ kind: 'folder', id: 'made_1', reason: 'not_empty' }],
     })
+  })
+})
+
+describe('copying into another shelf', () => {
+  const across = (patch: Partial<DocumentCopyRun> = {}) => runRow({ targetScope: 'project', targetProjectId: 'p2', targetFolderId: 'plans', ...patch })
+  const patchOf = () => vi.mocked(updateDocumentCopyRun).mock.calls[0]?.[3]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(updateDocumentCopyRun).mockResolvedValue(runRow())
+    vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => source(id))
+    vi.mocked(licenceOfDocument).mockResolvedValue(null)
+    vi.mocked(isUnderStandards).mockResolvedValue(false)
+    vi.mocked(listChildFolders).mockResolvedValue([])
+    vi.mocked(readableFolders).mockResolvedValue({ folders: [], readable: () => true })
+  })
+
+  it('reads each file on its own shelf and stores the copy through the target shelf’s upload', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(across({ items: [{ id: 'a', name: 'a.pdf' }] }))
+    vi.mocked(uploadToShelf).mockResolvedValue(stored('copy_a', 'a.pdf'))
+    await runCopyItemsSlice(session, payload)
+
+    expect(getAccessibleDocument).toHaveBeenCalledWith(session, 'a')
+    expect(uploadToShelf).toHaveBeenCalledWith(
+      session,
+      { kind: 'project', projectId: 'p2' },
+      expect.objectContaining({ folderId: 'plans', onConflict: 'refuse' })
+    )
+    expect(assertMoveKeepsOutOfStandards).not.toHaveBeenCalled()
+    expect(patchOf()).toMatchObject({ copied: [{ id: 'a', copyId: 'copy_a', filename: 'a.pdf' }] })
+  })
+
+  it('stores a copy into the office shelf through its own upload', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      across({ targetScope: 'office_shelf', targetProjectId: null, items: [{ id: 'a', name: 'a.pdf' }] })
+    )
+    vi.mocked(uploadOfficeShelfDocument).mockResolvedValue(stored('copy_a', 'a.pdf'))
+    await runCopyItemsSlice(session, payload)
+    expect(uploadOfficeShelfDocument).toHaveBeenCalledWith(session, expect.any(File), undefined, { folderId: 'plans', onConflict: 'refuse' })
+    expect(uploadToShelf).not.toHaveBeenCalled()
+  })
+
+  it('refuses a licensed standard, a norm of the office’s standards, and a copy into them, without uploading', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      across({ items: [{ id: 'licensed', name: 'din.pdf' }] })
+    )
+    vi.mocked(licenceOfDocument).mockImplementation(async (_org, id) =>
+      id === 'licensed' ? ({ licensed: true, held: false } as Awaited<ReturnType<typeof licenceOfDocument>>) : null
+    )
+    await runCopyItemsSlice(session, payload)
+    expect(patchOf()).toMatchObject({ refusals: [{ id: 'licensed', reason: 'licensed' }] })
+
+    vi.mocked(updateDocumentCopyRun).mockClear()
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      runRow({ scope: 'office_shelf', projectId: null, targetScope: 'project', targetProjectId: 'p2', items: [{ id: 'norm', name: 'n.pdf' }] })
+    )
+    vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => source(id, { folderId: 'standards' }))
+    vi.mocked(isUnderStandards).mockImplementation(async (_session, folderId) => folderId === 'standards')
+    await runCopyItemsSlice(session, payload)
+    expect(patchOf()).toMatchObject({ refusals: [{ id: 'norm', reason: 'licensed' }] })
+
+    vi.mocked(updateDocumentCopyRun).mockClear()
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      across({ targetScope: 'office_shelf', targetProjectId: null, targetFolderId: 'standards', items: [{ id: 'a', name: 'a.pdf' }] })
+    )
+    vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => source(id))
+    await runCopyItemsSlice(session, payload)
+    expect(patchOf()).toMatchObject({ refusals: [{ id: 'a', reason: 'forbidden' }] })
+    expect(uploadToShelf).not.toHaveBeenCalled()
+    expect(uploadOfficeShelfDocument).not.toHaveBeenCalled()
+  })
+
+  it('refuses a file the reader may no longer read and a file the target refuses, and lists a name the target holds', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      across({ items: [{ id: 'gone', name: 'g.pdf' }, { id: 'ro', name: 'r.pdf' }, { id: 'a', name: 'a.pdf' }] })
+    )
+    vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => {
+      if (id === 'gone') throw new NotFoundError()
+      return source(id)
+    })
+    vi.mocked(uploadToShelf).mockImplementation(async (_session, _shelf, input) => {
+      if (input.file.name === 'r.pdf') throw new ForbiddenError()
+      throw new NameConflictError(conflict)
+    })
+    await runCopyItemsSlice(session, payload)
+    expect(patchOf()).toMatchObject({
+      refusals: [
+        { id: 'gone', reason: 'gone' },
+        { id: 'ro', reason: 'forbidden' },
+      ],
+      conflicts: [{ documentId: 'a', conflict }],
+    })
+  })
+
+  it('creates folders on the target shelf and refuses a source folder the reader can no longer read', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      across({ items: [{ kind: 'folder', id: 'plans_src', name: 'Pläne' }, { kind: 'folder', id: 'secret', name: 'Geheim' }] })
+    )
+    vi.mocked(readableFolders).mockResolvedValue({ folders: [], readable: (id) => id !== 'secret' })
+    vi.mocked(createCopiedFolder).mockResolvedValue({ ok: true, folder: { id: 'made' } })
+    await runCopyItemsSlice(session, payload)
+    expect(readableFolders).toHaveBeenCalledWith(session, { kind: 'project', projectId: 'p1' })
+    expect(listChildFolders).toHaveBeenCalledWith('org_1', { kind: 'project', projectId: 'p2' }, 'plans')
+    expect(createCopiedFolder).toHaveBeenCalledTimes(1)
+    expect(createCopiedFolder).toHaveBeenCalledWith(session, { kind: 'project', projectId: 'p2' }, 'plans', 'Pläne')
+    expect(patchOf()).toMatchObject({ refusals: [{ kind: 'folder', id: 'secret', reason: 'unreadable' }] })
+  })
+
+  it('undo removes the copies from the target shelf', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      across({
+        status: 'removing',
+        copied: [
+          { kind: 'folder', id: 'plans_src', copyId: 'made', filename: 'Pläne' },
+          { id: 'a', copyId: 'copy_a', filename: 'a.pdf' },
+        ],
+      })
+    )
+    vi.mocked(removeCopiedFolder).mockResolvedValue(true)
+    await runRemoveCopiedItemsSlice(session, payload)
+    expect(deleteDocument).toHaveBeenCalledWith(session, 'copy_a')
+    expect(removeCopiedFolder).toHaveBeenCalledWith(session, { kind: 'project', projectId: 'p2' }, 'made')
+    expect(updateDocumentCopyRun).toHaveBeenCalledWith(
+      'org_1',
+      payload.runId,
+      ['removing'],
+      expect.objectContaining({ status: 'removed', removed: ['copy_a', 'made'] }),
+      { removeCursor: 0 }
+    )
   })
 })

@@ -1117,9 +1117,29 @@ through the same per-file path as a single file.
   crumb or the level copies instead of moving, with the „+“ cursor
   (`dropHowOf` in `use-document-drag.ts`, `effectAllowed` `copyMove`). Ctrl/⌘+C
   then Ctrl/⌘+V copies too (above).
-- **What a copy is.** A new document on the same shelf with its own id and
+- **Into another shelf.** „Kopieren nach …“ (a file's, a folder's and a
+  selection's) opens `CopyPickerSheet` (`components/copy-picker-sheet.tsx`):
+  the folder list with one select above it, „Dieses Projekt“ (on the
+  Bürobibliothek and Meine Ablage their own name) and the other shelves the
+  reader may file in, from `GET /api/documents/copy-targets`: their other
+  projects with document write, the Bürobibliothek with
+  `org:office_shelf:manage`, and Meine Ablage. Picking another shelf loads its
+  folders from that shelf's own folder list (`useShelfFolders` in
+  `hooks/use-copy-shelves.ts`), read-only folders greyed out, and „Neuer
+  Ordner“ creates there through the same list. So a standard detail goes from
+  the Bürobibliothek into a project, last project's plans into the new one, a
+  file from Meine Ablage into a project. Reading a shelf is enough to copy out
+  of it: a reader who may not write the shelf they are on still gets „Kopieren
+  nach …“ (never „Duplizieren“), with only the other shelves in the select
+  (`CopyHereContext`, `mayCopyHere`). The toast names the place („3 Dateien
+  nach „Kita / Pläne“ kopiert.“), „Öffnen“ goes to that folder
+  (`copyPlaceHref` in `lib/copy-shelf.ts`) and „Rückgängig“ deletes the copies
+  from that shelf. A licensed standard never leaves the Bürobibliothek
+  (`licensed`), and nothing is copied into its standards folder. Moving to
+  another shelf is not offered.
+- **What a copy is.** A new document on the target shelf with its own id and
   its own stored file: the job reads the original's bytes from object storage
-  and stores them again through the shelf's upload (`uploadToShelf`, on the
+  and stores them again through the target shelf's upload (`uploadToShelf`, on the
   Archiv `uploadOfficeShelfDocument`), so the copy is read by the ingest
   pipeline and can be searched, and its own delete removes only its own file.
   The copy gets the current content only: its revision history (Fassungen),
@@ -1139,7 +1159,8 @@ through the same per-file path as a single file.
   only, never replace. A clash with a folder the reader cannot see is never
   asked: the copy takes the next free name.
 - **Who may.** As an upload into the target folder: the shelf's write up
-  front, then per file the read of the original (`getAccessibleDocument`) and
+  front (into another shelf: the read of the source shelf and the write of the
+  target shelf and folder), then per file the read of the original (`getAccessibleDocument`) and
   the folder's write, a read-only folder refusing, an IFC model refused in a
   restricted folder, a file held in screening refused, and a licensed norm
   never copied by an agent. Only files the reader may see are copied

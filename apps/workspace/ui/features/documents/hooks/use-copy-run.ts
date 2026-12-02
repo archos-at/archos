@@ -21,6 +21,7 @@ import {
 } from '@/lib/projects/document-copy-runs/types'
 import type { FileItem, FolderItem } from '../file-types'
 import { undoAction } from '../lib/last-undo'
+import { copyPlaceHref, type CopyPlace } from '../lib/copy-shelf'
 import { documentPathIn } from '../lib/folder-path-label'
 import { moveConflictRow } from '../lib/name-conflict'
 import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
@@ -55,10 +56,11 @@ export function copyRefusalCopy(refused: readonly CopyRefusal[], t: Translate): 
   const readOnly = count('forbidden')
   const gone = count('gone')
   const held = count('held')
+  const licensed = count('licensed')
   const intoItself = count('into_itself')
   const unreadable = count('unreadable')
   const tooMany = count('too_many')
-  const other = refused.length - ifc - readOnly - gone - held - intoItself - unreadable - tooMany
+  const other = refused.length - ifc - readOnly - gone - held - licensed - intoItself - unreadable - tooMany
   const messages: string[] = []
   if (tooMany > 0) messages.push(t('copyRun.refusedTooMany'))
   if (intoItself > 0) messages.push(t('copyRun.refusedIntoItself', { count: intoItself }))
@@ -67,11 +69,21 @@ export function copyRefusalCopy(refused: readonly CopyRefusal[], t: Translate): 
   if (readOnly > 0) messages.push(t('copyRun.refusedReadOnly', { count: readOnly }))
   if (gone > 0) messages.push(t('copyRun.refusedGone', { count: gone }))
   if (held > 0) messages.push(t('copyRun.refusedHeld', { count: held }))
+  if (licensed > 0) messages.push(t('copyRun.refusedLicensed', { count: licensed }))
   if (other > 0) messages.push(t('copyRun.refusedFailed', { count: other }))
   return messages
 }
 
-export type CopyItems = (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => Promise<number>
+export type CopyItems = (
+  keys: readonly SelectionKey[],
+  folderId: string | null,
+  folderName?: string,
+  place?: CopyPlace
+) => Promise<number>
+
+export function openCopyPlace(href: string): void {
+  window.location.assign(href)
+}
 
 interface CopyRunOptions {
   files: readonly FileItem[]
@@ -93,7 +105,7 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
   )
 
   const answerConflicts = useCallback(
-    async (run: DocumentCopyRunView): Promise<DocumentCopyRunView> => {
+    async (run: DocumentCopyRunView, targetName?: string): Promise<DocumentCopyRunView> => {
       const known = new Map(filesNow.current.map((file) => [file.id, file]))
       const folderNamed = new Map(folders.map((folder) => [folder.id, folder]))
       let current = run
@@ -101,7 +113,7 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
         const answer = askConflicts
           ? await askConflicts({
               operation: 'copy',
-              folderName: folderLabel(current.folderId),
+              folderName: targetName ?? folderLabel(current.folderId),
               rows: current.conflicts.map(({ documentId, conflict }) => {
                 const file = known.get(documentId)
                 const folder = folderNamed.get(documentId)
@@ -147,22 +159,28 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
   )
 
   const copyItems = useCallback<CopyItems>(
-    async (keys, folderId, folderName = folderLabel(folderId)) => {
+    async (keys, folderId, folderName = folderLabel(folderId), place) => {
       const documentIds = documentIdsOf(keys)
       const folderIds = folderIdsOf(keys)
       if (keys.length === 0) return 0
       working.current += 1
       const toastId = toast.loading(t(folderIds.length > 0 ? 'copyRun.copyingMixed' : 'copyRun.copying', { count: keys.length }))
       try {
-        const run = await answerConflicts(await followCopyRun(await startDocumentCopyRun({ documentIds, folderIds }, folderId)))
+        const started = await startDocumentCopyRun({ documentIds, folderIds }, folderId, place?.target)
+        const run = await answerConflicts(await followCopyRun(started), place ? folderName : undefined)
         const count = run.copied.length
         const withFolders = run.copied.some((item) => item.kind === 'folder')
+        const undoing = removableCopies(run) > 0 ? { action: undoAction(t('copyRun.undo'), () => undo(run)) } : {}
         if (count === 0) toast.dismiss(toastId)
-        else {
-          toast.success(t(withFolders ? 'copyRun.copiedMixed' : 'copyRun.copied', { count, folder: folderName }), {
+        else if (place) {
+          const href = copyPlaceHref(place.target, folderId)
+          toast.success(t(withFolders ? 'copyRun.copiedToMixed' : 'copyRun.copiedTo', { count, place: folderName }), {
             id: toastId,
-            ...(removableCopies(run) > 0 ? { action: undoAction(t('copyRun.undo'), () => undo(run)) } : {}),
+            ...undoing,
+            cancel: { label: t('copyRun.open'), onClick: () => openCopyPlace(href) },
           })
+        } else {
+          toast.success(t(withFolders ? 'copyRun.copiedMixed' : 'copyRun.copied', { count, folder: folderName }), { id: toastId, ...undoing })
         }
         for (const message of copyRefusalCopy(run.refused, t)) toast.error(message)
         return count

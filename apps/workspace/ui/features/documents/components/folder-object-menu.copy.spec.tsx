@@ -35,7 +35,7 @@ describe('copying a folder from its menu', () => {
     expect(await screen.findByText('Copy “Pläne” to …')).toBeInTheDocument()
     expect(screen.queryByText(/Entwürfe/)).not.toBeInTheDocument()
     await user.click(await screen.findByText('Baustelle'))
-    expect(onCopy).toHaveBeenCalledWith('site', 'Baustelle')
+    expect(onCopy).toHaveBeenCalledWith('site', 'Baustelle', undefined)
   })
 
   it('offers „Kopieren nach …“ on a folder the reader may only read, and „Duplizieren“ only where they may write', () => {
