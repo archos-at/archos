@@ -25,6 +25,7 @@ export interface FileBrowserSelection {
   onToggle: (documentId: string) => void
   onStart?: () => void
   onReplace?: (documentIds: readonly string[]) => void
+  onClear?: () => void
 }
 
 export interface BriefSlice {

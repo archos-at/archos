@@ -193,7 +193,7 @@ export function FileBrowserPane({
   )
 
   const picking = selection?.active === true
-  const gestures = useSelectionGestures(selection?.onReplace && writableHere && !semantic.active ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
+  const gestures = useSelectionGestures(selection?.onReplace && writableHere && !semantic.active && query.trim() === '' ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
   const toggleSelected = selection?.onToggle ?? noToggle
   const moveInSheet = useMoveInSheet()
 
@@ -354,7 +354,7 @@ export function FileBrowserPane({
   ) : null
 
   return (
-    <div ref={gestures.ref} {...gestures.handlers} className="flex min-h-full flex-col">
+    <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} className="flex min-h-full flex-col outline-none">
       {gestures.overlay}
       {/* No banner over the results. It restated in a tinted strip what the
           listing below it already shows — how many hits, for which query —

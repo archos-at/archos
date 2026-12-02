@@ -1,11 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 
 export interface GestureSelection {
   active: boolean
   selectedIds: ReadonlySet<string>
   onReplace: (documentIds: readonly string[]) => void
+  onClear?: () => void
 }
 
 interface Box {
@@ -43,6 +53,10 @@ export function rangeBetween(ordered: readonly string[], from: string, to: strin
   const b = ordered.indexOf(to)
   if (a === -1 || b === -1) return [to]
   return ordered.slice(Math.min(a, b), Math.max(a, b) + 1)
+}
+
+function typingInto(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 
 function union(base: ReadonlySet<string>, more: readonly string[]): string[] {
@@ -87,7 +101,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       }
       event.preventDefault()
       event.stopPropagation()
-      const base = selection.active ? selection.selectedIds : new Set<string>()
+      const base = selection.active ? selection.selectedIds : new Set<string>(openId && openId !== id ? [openId] : [])
       if (event.shiftKey) {
         const from = anchor.current ?? openId
         const ordered = itemsIn(root).map((item) => item.dataset.fileId ?? '')
@@ -171,7 +185,9 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
 
       const up = (upEvent: globalThis.PointerEvent) => {
         if (dragging && upEvent.target instanceof Node && root.contains(upEvent.target)) swallowClick.current = true
+        const clickedEmpty = !dragging && !event.shiftKey && !event.metaKey && !event.ctrlKey
         stop()
+        if (clickedEmpty && selection.active) selection.onClear?.()
       }
 
       stopDrag.current?.()
@@ -179,6 +195,25 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', up)
       window.addEventListener('pointercancel', stop)
+    },
+    [selection]
+  )
+
+  const onKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      const root = ref.current
+      if (!selection || !root || event.defaultPrevented || typingInto(event.target)) return
+      if (event.key === 'Escape' && selection.active && selection.onClear) {
+        event.preventDefault()
+        selection.onClear()
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+        const all = itemsIn(root).map((item) => item.dataset.fileId ?? '').filter(Boolean)
+        if (all.length === 0) return
+        event.preventDefault()
+        selection.onReplace(all)
+      }
     },
     [selection]
   )
@@ -204,5 +239,5 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
     </svg>
   ) : null
 
-  return { ref, handlers: { onMouseDownCapture, onClickCapture, onPointerDown }, overlay }
+  return { ref, handlers: { onMouseDownCapture, onClickCapture, onPointerDown, onKeyDown }, overlay }
 }

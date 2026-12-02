@@ -473,6 +473,7 @@ function ShelfListing({
                       onToggle: selection.toggle,
                       onStart: sliceOpen ? undefined : () => startSelection(),
                       onReplace: sliceOpen ? undefined : replaceSelection,
+                      onClear: exitSelection,
                     }
                   : undefined
               }

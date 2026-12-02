@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FolderInput, X } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -46,6 +46,13 @@ export function useSelectionGroup({
   selectionNow.current = selection
   const pickableNow = useRef(pickable)
   pickableNow.current = pickable
+  const { active, selectedIds, set } = selection
+  useEffect(() => {
+    if (!active) return
+    const shown = new Set(pickable)
+    const kept = [...selectedIds].filter((id) => shown.has(id))
+    if (kept.length < selectedIds.size) set(kept)
+  }, [active, selectedIds, pickable, set])
 
   const dragGroup = useMemo<DocumentDragGroup>(
     () => ({

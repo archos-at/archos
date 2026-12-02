@@ -95,6 +95,42 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     expect(onReplace).not.toHaveBeenCalled()
   })
 
+  it('Ctrl-click with a file open selects both, as in Finder', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={idle(onReplace)} openId="b" />)
+    fireEvent.click(screen.getByText('d'), { ctrlKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['b', 'd'])
+  })
+
+  it('Escape and a click on empty space clear the selection; Ctrl+A selects every file', () => {
+    const onReplace = vi.fn()
+    const onClear = vi.fn()
+    render(<Harness selection={{ active: true, selectedIds: new Set(['a']), onReplace, onClear }} />)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'a', ctrlKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(IDS)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Escape' })
+    expect(onClear).toHaveBeenCalledTimes(1)
+    fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'mouse', button: 0, clientX: 150, clientY: 60 })
+    fireEvent.pointerUp(window)
+    expect(onClear).toHaveBeenCalledTimes(2)
+  })
+
+  it('Ctrl+A in a text field selects its text, not the files', () => {
+    const onReplace = vi.fn()
+    function WithField() {
+      const gestures = useSelectionGestures({ active: false, selectedIds: new Set(), onReplace }, null)
+      return (
+        <div ref={gestures.ref} {...gestures.handlers}>
+          <input aria-label="name" />
+          <button type="button" data-file-id="a">a</button>
+        </div>
+      )
+    }
+    render(<WithField />)
+    fireEvent.keyDown(screen.getByLabelText('name'), { key: 'a', ctrlKey: true })
+    expect(onReplace).not.toHaveBeenCalled()
+  })
+
   it('does nothing where picking is not allowed', () => {
     function Off() {
       const gestures = useSelectionGestures(undefined, null)
