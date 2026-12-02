@@ -5236,6 +5236,10 @@
     "de": "Der Hinweis im Posteingang, dass E-Mails zu einem Projekt auf die Ablage warten, zeigt jetzt an, wie viele es sind. Bisher zählte er nur die E-Mails, die eingegangen sind, seit Sie ihn zuletzt geöffnet haben. Daher konnte dort „Eine E-Mail“ stehen, obwohl zwei warteten."
   },
   {
+    "en": "The interactive views {productName} shows in a chat now use the same typeface, tables, tiles and status badges as the answer around them, in light and dark mode.",
+    "de": "Die interaktiven Ansichten, die {productName} jetzt in einem Chat anzeigt, verwenden dieselbe Schriftart, dieselben Tabellen, Kacheln und Status-Badges wie die umgebende Antwort – im hellen und dunklen Modus."
+  },
+  {
     "en": "The interface feels calmer and more responsive: buttons answer every press with a subtle dip, copying an answer pops a check mark, and loading placeholders shimmer instead of flashing grey.",
     "de": "Die Oberfläche wirkt ruhiger und reagiert schneller: Buttons geben bei jedem Klick dezent nach, beim Kopieren einer Antwort erscheint ein Häkchen, und Ladeplatzhalter schimmern, statt grau aufzublitzen."
   },
