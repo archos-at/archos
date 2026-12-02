@@ -25,6 +25,7 @@ from agent.citations.session import record_turn_capture
 from agent.citations.session import set_session_registry
 from agent.common import content_to_text
 from agent.common import nested_calls
+from agent.common.data_sources import FILESYSTEM_READ_TOOLS
 from agent.common.data_sources import source_id_for_call
 from agent.common.grounding_block import strip_trace_lanes
 from agent.common.nested_calls import Grounded
@@ -205,6 +206,10 @@ def bind_registry() -> tuple[SourceRegistry, Any]:
     return registry, set_session_registry(registry)
 
 
+def source_tool_names(build: BuildContext) -> frozenset[str] | None:
+    bound = frozenset(getattr(tool, "name", "") for tool in build.tools)
+    return bound | FILESYSTEM_READ_TOOLS if bound else None
+
+
 def middleware(build: BuildContext) -> list[Any]:
-    names = frozenset(getattr(tool, "name", "") for tool in build.tools) or None
-    return [GroundingMiddleware(names)]
+    return [GroundingMiddleware(source_tool_names(build))]
