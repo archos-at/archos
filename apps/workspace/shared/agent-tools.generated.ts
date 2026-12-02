@@ -29,6 +29,7 @@ export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "room": "annotations",
   "show_view": "view",
   "surface_documents": "documents",
+  "view_guide": "view",
   "web_search_tool": "webSearch",
   "write_file": "draft"
 }

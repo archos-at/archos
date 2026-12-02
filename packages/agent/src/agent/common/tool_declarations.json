@@ -574,6 +574,25 @@
     "members": []
   },
   {
+    "name": "view_guide",
+    "nat_type": "view_guide",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "returns the fixed guide to drawing a view"
+    },
+    "corpus": null,
+    "status": "status.action.viewShown",
+    "step": "view",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "returns a fixed text; reads no collection"
+    },
+    "members": []
+  },
+  {
     "name": "web_search_tool",
     "nat_type": "tavily_web_search",
     "chat": true,

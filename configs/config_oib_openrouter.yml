@@ -261,6 +261,9 @@ functions:
   show_view:
     _type: show_view
 
+  view_guide:
+    _type: view_guide
+
   execute:
     _type: execute
     runner_url: ${CODE_RUNNER_URL:-}
