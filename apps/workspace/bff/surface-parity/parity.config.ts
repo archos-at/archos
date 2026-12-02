@@ -181,6 +181,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: `${REVIEW}/measure/measure-layer.tsx` },
     chat: { step: 'action' },
   },
+  findingsFromCount: {
+    summary: 'Turn every place a count of a symbol found into a finding on the sheet, in one step',
+    operations: ['annotation-batch-create'],
+    canvas: { component: `${REVIEW}/measure/count-findings.tsx` },
+    chat: { card: 'operation_proposal', component: 'features/cards/components/ProposalReceipt.tsx' },
+  },
   calibrateScale: {
     summary: 'Calibrate a drawing’s scale: two points on a page, their true length and the region the scale holds for',
     operations: ['drawing-calibration-list', 'drawing-calibration-set', 'drawing-calibration-withdraw'],

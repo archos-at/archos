@@ -1,3 +1,4 @@
+import { createAnnotationBatchRequestSchema } from '@/lib/annotations/batch-wire'
 import { quarantineDecisionsSchema } from '@/lib/upload-screening/decisions-wire'
 import { z } from 'zod'
 import {
@@ -245,6 +246,19 @@ export const reviewOperations = [
       },
     ],
     load: () => import('@/app/api/documents/[id]/annotations/route'),
+  },
+  {
+    name: 'annotation-batch-create',
+    domain: 'review',
+    summary: 'Place many annotations or findings on a document',
+    description:
+      'Sets up to 200 points or regions on one document, all or none, each with a kind, a body and a `finding` from a ' +
+      'check. For the places a count found: one call, not one per place. A shared `findingGroupId` links them as one finding.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/batch',
+    params: documentParams,
+    body: createAnnotationBatchRequestSchema,
+    load: () => import('@/app/api/documents/[id]/annotations/batch/route'),
   },
   {
     name: 'annotation-get',

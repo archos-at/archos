@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AnnotationRequestError,
   createAnnotation,
+  createAnnotationBatch,
   deleteAnnotation,
   deleteReply,
   editReply as editReplyRequest,
@@ -12,6 +13,7 @@ import {
 } from '@/lib/annotations/client'
 import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
+  compareAnnotations,
   isForReader,
   isGhostMark,
   isLive,
@@ -24,6 +26,7 @@ import {
   type MarkMention,
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
+import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
@@ -178,6 +181,19 @@ export function useDocumentReview(
       return created
     },
     [documentId, draft, guard, replace, write]
+  )
+
+  const createBatch = useCallback(
+    async (marks: AnnotationBatchMark[]) => {
+      const created = await guard(() => createAnnotationBatch(documentId, { annotations: marks }, write))
+      const ids = new Set(created.map((annotation) => annotation.id))
+      setAnnotations((current) =>
+        [...current.filter((annotation) => !ids.has(annotation.id)), ...created].sort(compareAnnotations)
+      )
+      setFilter('open')
+      return created
+    },
+    [documentId, guard, setAnnotations, write]
   )
 
   const [held, setHeld] = useState<ReadonlyMap<string, HeldDecision>>(new Map())
@@ -477,6 +493,7 @@ export function useDocumentReview(
       notice,
       dismissNotice,
       create,
+      createBatch,
       update,
       decide,
       undoDecision,
@@ -520,6 +537,7 @@ export function useDocumentReview(
       notice,
       dismissNotice,
       create,
+      createBatch,
       update,
       decide,
       undoDecision,

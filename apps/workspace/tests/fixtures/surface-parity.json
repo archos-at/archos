@@ -412,6 +412,26 @@
     "step": "action"
    }
   },
+  "findingsFromCount": {
+   "summary": "Turn every place a count of a symbol found into a finding on the sheet, in one step",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-batch-create"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/measure/count-findings.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/ProposalReceipt.tsx",
+    "card": "operation_proposal",
+    "step": null
+   }
+  },
   "calibrateScale": {
    "summary": "Calibrate a drawing’s scale: two points on a page, their true length and the region the scale holds for",
    "tool": null,

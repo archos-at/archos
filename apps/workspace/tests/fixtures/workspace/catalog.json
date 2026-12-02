@@ -1227,6 +1227,15 @@
    "describe": "{\"name\":\"mail-thread-list\",\"domain\":\"mail\",\"summary\":\"List a project’s email threads\",\"description\":\"A thread is one document; each filed message adds a section and a version. Newest first.\",\"annotations\":{\"title\":\"List a project’s email threads\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"description\":\"Finds this document’s thread.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"description\":\"Default and max 50.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"description\":\"The previous `nextCursor`.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "annotation-batch-create",
+   "domain": "review",
+   "summary": "Place many annotations or findings on a document",
+   "description": "Sets up to 200 points or regions on one document, all or none, each with a kind, a body and a `finding` from a check. For the places a count found: one call, not one per place. A shared `findingGroupId` links them as one finding.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations or findings on a document\",\"description\":\"Sets up to 200 points or regions on one document, all or none, each with a kind, a body and a `finding` from a check. For the places a count found: one call, not one per place. A shared `findingGroupId` links them as one finding.\",\"annotations\":{\"title\":\"Place many annotations or findings on a document\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"anyOf\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"null\"}]},\"h\":{\"anyOf\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"null\"}]},\"kind\":{\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},{\"type\":\"null\"}]},\"assigneeUserId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},{\"type\":\"null\"}]},\"finding\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]},{\"type\":\"null\"}]},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"kind\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "annotation-get",
    "domain": "review",
    "summary": "Read one annotation with its thread",
@@ -2795,23 +2804,23 @@
    "annotation-get",
    "annotation-list",
    "document-annotations-export",
+   "annotation-batch-create",
    "project-annotation-list",
    "project-annotations-export",
    "feedback-thread-reply",
-   "feedback-thread-get",
-   "document-copy-run-start"
+   "feedback-thread-get"
   ],
   "Anmerkung beantworten": [
    "annotation-get",
    "annotation-list",
    "document-annotations-export",
+   "annotation-batch-create",
    "annotation-reply-delete",
    "annotation-reply-update",
    "project-annotation-list",
    "project-annotations-export",
    "document-copy-run-start",
-   "workspace-search",
-   "project-room-schedule-compare"
+   "workspace-search"
   ],
   "conversation share": [
    "conversation-create",
