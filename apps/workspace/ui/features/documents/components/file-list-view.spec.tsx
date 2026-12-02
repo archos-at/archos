@@ -93,6 +93,26 @@ describe('FileListView', () => {
     expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
   })
 
+  it('with a file open, the arrow keys carry the preview to the next file, as in Finder', async () => {
+    const onSelectFile = vi.fn()
+    const user = userEvent.setup()
+    renderList(FILES, { onSelectFile, selectedFileId: 'Plan_10.pdf' })
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowDown}')
+    expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
+  })
+
+  it('with nothing open, the arrow keys only move the focus', async () => {
+    const onSelectFile = vi.fn()
+    const user = userEvent.setup()
+    renderList(FILES, { onSelectFile })
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowDown}')
+    expect(onSelectFile).not.toHaveBeenCalled()
+  })
+
   it('does not walk past either end of the list', async () => {
     const user = userEvent.setup()
     renderList()

@@ -23,6 +23,12 @@ export interface FolderTreeOptions {
   binHref?: string
 }
 
+export interface FolderDeleteConfirm {
+  question: string
+  toBin: boolean
+  answer: (ok: boolean) => void
+}
+
 export function useFolderTree({
   foldersUrl,
   initialFolders,
@@ -42,6 +48,7 @@ export function useFolderTree({
   const [hasAnswer, setHasAnswer] = useState(initialFolders !== undefined)
   const [error, setError] = useState(false)
   const [rootAccess, setRootAccess] = useState<FolderAccessLevel>(initialRootAccess)
+  const [deleteConfirm, setDeleteConfirm] = useState<FolderDeleteConfirm | null>(null)
 
   const generation = useRef(0)
   const answered = useRef(initialFolders !== undefined)
@@ -226,7 +233,13 @@ export function useFolderTree({
               parent,
             })
           : t('workspace.deleteFolderConfirm', { name: folder.name })
-      if (!window.confirm(question)) return false
+      const confirmed = await new Promise<boolean>((resolve) =>
+        setDeleteConfirm({ question, toBin: Boolean(binHref), answer: (ok) => {
+          setDeleteConfirm(null)
+          resolve(ok)
+        } })
+      )
+      if (!confirmed) return false
 
       const response = await fetch(`${foldersUrl}/${folderId}`, { method: 'DELETE' })
       if (!response.ok) {
@@ -268,5 +281,5 @@ export function useFolderTree({
 
   const isFirstLoad = isLoading && !hasAnswer
 
-  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, rename, describe, move, remove, isMoving }
+  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, rename, describe, move, remove, isMoving, deleteConfirm }
 }

@@ -615,6 +615,9 @@ export const files: typeof en.files = {
     more: 'Mehr',
     renameFolderError: 'Der Ordner konnte nicht umbenannt werden. Bitte versuchen Sie es erneut.',
     deleteFolderError: 'Der Ordner konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+    deleteFolderConfirmAction: 'Löschen',
+    binFolderConfirmAction: 'In den Papierkorb',
+    deleteFolderConfirmCancel: 'Abbrechen',
     deleteFolderConfirm: 'Ordner „{name}“ löschen?',
     deleteFolderConfirmWithContents:
       'Ordner „{name}“ löschen?\n\nDie {documents} Dokument(e) und {folders} Unterordner werden nicht gelöscht — sie werden nach „{parent}“ verschoben.',

@@ -31,6 +31,7 @@ import {
   useMoveInSheet,
 } from './document-actions'
 import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
+import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
 import { FileBrowserPane } from './file-browser-pane'
 import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
@@ -495,6 +496,7 @@ function ShelfListing({
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       {rootTools.dialog}
       {group.moveSheet}
+      <FolderDeleteConfirmDialog ask={tree.deleteConfirm} />
 
       {/* „Wollen Sie aktualisieren?" — the plan a dropped folder opens, before
           anything moves. Rendered unconditionally so its own exit transition

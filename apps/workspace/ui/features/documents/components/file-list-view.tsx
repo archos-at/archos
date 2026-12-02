@@ -90,9 +90,11 @@ export function FileListView({
   const tabStop = Math.min(focusedIndex, Math.max(0, rows.length - 1))
 
   const rowsRef = useRef(rows)
+  const openRef = useRef(selectedFileId)
   useEffect(() => {
     rowsRef.current = rows
-  }, [rows])
+    openRef.current = selectedFileId
+  }, [rows, selectedFileId])
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTableRowElement>, index: number) => {
       if (event.target !== event.currentTarget) return
@@ -104,6 +106,9 @@ export function FileListView({
         const next = absolute ?? Math.min(current.length - 1, Math.max(0, index + step))
         const target = bodyRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-file-row]')[next]
         target?.focus()
+        const following = !picking && openRef.current !== null && openRef.current === current[index]?.id
+        const nextFile = current[next]
+        if (following && nextFile && next !== index) onSelectFile(nextFile.id)
         return
       }
       if (event.key === 'Enter' || event.key === ' ') {
@@ -112,7 +117,7 @@ export function FileListView({
         if (file) activate(file.id)
       }
     },
-    [activate]
+    [activate, picking, onSelectFile]
   )
 
   return (

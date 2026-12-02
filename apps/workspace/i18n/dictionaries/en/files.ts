@@ -604,6 +604,9 @@ export const files = {
     more: 'More',
     renameFolderError: 'The folder could not be renamed. Please try again.',
     deleteFolderError: 'The folder could not be deleted. Please try again.',
+    deleteFolderConfirmAction: 'Delete',
+    binFolderConfirmAction: 'Move to bin',
+    deleteFolderConfirmCancel: 'Cancel',
     deleteFolderConfirm: 'Delete the folder “{name}”?',
     deleteFolderConfirmWithContents:
       'Delete the folder “{name}”?\n\nIts {documents} document(s) and {folders} subfolder(s) are not deleted — they move to “{parent}”.',
