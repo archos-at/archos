@@ -425,6 +425,14 @@
         },
         {
           "section": "improvements",
+          "area": "projects",
+          "text": {
+            "en": "Switching to another project keeps you on the page you are on: from Files you land in the other project's Files, from a settings page in the same settings page. Only chat opens fresh, since a conversation belongs to the project you left.",
+            "de": "Wenn Sie zu einem anderen Projekt wechseln, bleiben Sie auf der aktuellen Seite: Aus den Dateien gelangen Sie zu den Dateien des anderen Projekts, von einer Einstellungsseite zur gleichen Einstellungsseite. Nur der Chat wird neu geöffnet, da eine Unterhaltung zum Projekt gehört, das Sie verlassen."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "agents",
           "text": {
             "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",

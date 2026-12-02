@@ -4540,6 +4540,10 @@
     "de": "Wenn Sie zu einer anderen Unterhaltung wechseln und zurückkehren oder während einer Antwort die Seite neu laden, wird der bereits eingetroffene Text sofort vollständig angezeigt, statt erneut schrittweise eingeblendet zu werden. Außerdem öffnet sich jede Unterhaltung wieder an der Stelle, an der Sie sie verlassen haben."
   },
   {
+    "en": "Switching to another project keeps you on the page you are on: from Files you land in the other project's Files, from a settings page in the same settings page. Only chat opens fresh, since a conversation belongs to the project you left.",
+    "de": "Wenn Sie zu einem anderen Projekt wechseln, bleiben Sie auf der aktuellen Seite: Aus den Dateien gelangen Sie zu den Dateien des anderen Projekts, von einer Einstellungsseite zur gleichen Einstellungsseite. Nur der Chat wird neu geöffnet, da eine Unterhaltung zum Projekt gehört, das Sie verlassen."
+  },
+  {
     "en": "Tables fill in cell by cell while Piloti writes, instead of stalling row by row.",
     "de": "Tabellen füllen sich beim Schreiben Zelle für Zelle, statt Zeile für Zeile zu stocken."
   },
