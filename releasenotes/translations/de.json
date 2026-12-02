@@ -1592,6 +1592,10 @@
     "de": "Ein archiviertes Dokument taucht nicht mehr als Quelle in Antworten auf, gleich wer es verfasst hat. Die Datei und ihre Fassungen bleiben erhalten; Archivieren ist kein Löschen."
   },
   {
+    "en": "An assistant connected to your workspace can now measure on a PDF drawing as you do in the review view: a distance, an area, a room or every room of a page, or how often a symbol recurs, and keep the rooms it found on the sheet. It is offered where your office measures drawings.",
+    "de": "Ein mit Ihrem Workspace verbundener Assistent kann jetzt auf PDF-Zeichnungen wie in der Review-Ansicht messen: eine Strecke, eine Fläche, einen Raum oder alle Räume einer Seite sowie die Häufigkeit eines Symbols – und die gefundenen Räume auf dem Blatt behalten. Er steht dort zur Verfügung, wo Ihr Büro Zeichnungen ausmisst."
+  },
+  {
     "en": "An assistant connected to your workspace now reads its guide, catalog and project overviews under new addresses that start with „workspace://“. The old addresses keep working until the end of 2026, so connected assistants have time to pick up the new ones on their own.",
     "de": "Ein mit Ihrem Workspace verbundener Assistent ruft seine Anleitung, den Katalog und Projektübersichten jetzt unter neuen Adressen ab, die mit „workspace://“ beginnen. Die alten Adressen funktionieren bis Ende 2026 weiter, damit verbundene Assistenten Zeit haben, selbst auf die neuen umzusteigen."
   },

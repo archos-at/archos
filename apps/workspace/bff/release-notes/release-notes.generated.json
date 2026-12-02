@@ -481,6 +481,14 @@
         },
         {
           "section": "improvements",
+          "area": "agents",
+          "text": {
+            "en": "An assistant connected to your workspace can now measure on a PDF drawing as you do in the review view: a distance, an area, a room or every room of a page, or how often a symbol recurs, and keep the rooms it found on the sheet. It is offered where your office measures drawings.",
+            "de": "Ein mit Ihrem Workspace verbundener Assistent kann jetzt auf PDF-Zeichnungen wie in der Review-Ansicht messen: eine Strecke, eine Fläche, einen Raum oder alle Räume einer Seite sowie die Häufigkeit eines Symbols – und die gefundenen Räume auf dem Blatt behalten. Er steht dort zur Verfügung, wo Ihr Büro Zeichnungen ausmisst."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "answers",
           "text": {
             "en": "{productName} now shows charts and interactive views more often, right in the answer and without a file card around them, drawn in the app's colours in light and dark mode.",
