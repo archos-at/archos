@@ -73,7 +73,7 @@ describe('a folder link from its menu', () => {
   it('offers both links on a folder the reader may only read', () => {
     const ids = folderActionEntries({
       folder: PLANS,
-      labels: { open: 'Open', newInside: 'New', rename: 'Rename', move: 'Move', delete: 'Delete', allFiles: 'All', copyLink: 'Copy link', openNewTab: 'Open in new tab' },
+      labels: { open: 'Open', newInside: 'New', rename: 'Rename', move: 'Move', delete: 'Delete', copyLink: 'Copy link', openNewTab: 'Open in new tab' },
       onOpen: vi.fn(),
       onRename: vi.fn(),
       onDelete: vi.fn(),

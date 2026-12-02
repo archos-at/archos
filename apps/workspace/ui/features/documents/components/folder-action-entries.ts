@@ -1,4 +1,4 @@
-import { Check, Copy, CopyPlus, Download, ExternalLink, Folder, FolderInput, FolderPlus, Link2, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
+import { Copy, CopyPlus, Download, ExternalLink, FolderInput, FolderPlus, Link2, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import type { PathFolder } from '../lib/folder-path-label'
 
