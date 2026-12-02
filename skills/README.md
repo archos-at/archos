@@ -16,11 +16,12 @@ A procedure is a skill here only when it is agent-specific; everything a
 contributor needs as much as an agent is documentation. The rule and the audit
 that applied it:
 [`../docs/contributing/agent-skills.md`](../docs/contributing/agent-skills.md#skill-or-document).
-Today there are two: `verify-on-dev`, the loop of acting on dev through the
+Today there are three: `verify-on-dev`, the loop of acting on dev through the
 office MCP door and reading the resulting Langfuse trace through the platform
-MCP gateway, which only an agent holding those two servers can run; and
-`querying-product-analytics`, what an agent on the PostHog MCP cannot read from the
-schema. PostHog also serves that one as a project skill, published by hand
+MCP gateway, which only an agent holding those two servers can run;
+`verify-locally`, driving and exploring the local stack before a push, with the
+feature map an agent drives cold; and `querying-product-analytics`, what an
+agent on the PostHog MCP cannot read from the schema. PostHog also serves that one as a project skill, published by hand
 ([`../deploy/posthog/README.md`](../deploy/posthog/README.md#skills)).
 
 The agent's own skills, the ones the product reads at run time, are a different

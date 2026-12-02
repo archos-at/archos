@@ -11,6 +11,7 @@
 #   local-stack.sh psql [args]      psql on the app database, as the superuser
 #   local-stack.sh copy-ui <dir>    a copy of the UI to run a second stack from (see LOCAL_STACK_UI_DIR)
 #   local-stack.sh smoke            the browser check: anna adds a memory note, bert sees none
+#   local-stack.sh explore <path>   Bombadil explores from <path> as anna and checks bombadil/spec.ts (explore.sh)
 #   local-stack.sh previews         only `next dev`, for the /dev/* previews and screenshots (no database, no backend)
 #
 # Postgres 16 (server binaries), Redis, the UI (`next dev` behind server.js) and
@@ -218,6 +219,12 @@ UI_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1 REQUIRE_AUTH=true
 ui_up() {
   claim_port next "$LOCAL_STACK_NEXT_PORT"
   claim_port gateway "$LOCAL_STACK_UI_PORT"
+  case "$LOCAL_STACK_UI_MODE" in
+    dev) ;;
+    production) ui_up_production; return ;;
+    *) die "LOCAL_STACK_UI_MODE is '$LOCAL_STACK_UI_MODE'; it takes dev or production" ;;
+  esac
+  echo dev >"$RUN_DIR/ui-mode"
   if ! running next; then
     next_lock_free
     # What `bun run dev:next` does before it starts, without its fixed port.
@@ -229,6 +236,23 @@ ui_up() {
     -H 127.0.0.1 -p "$LOCAL_STACK_NEXT_PORT"
   start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
     NEXT_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_NEXT_PORT" node server.js
+}
+
+ui_up_production() {
+  if ! running gateway; then
+    say "ui: bun run build (production mode; log $LOG_DIR/build.log)"
+    # Under UI_ENV `next build` sat idle at "Creating an optimized production
+    # build" for 15 min (2026-12-02), probably because its NODE_OPTIONS loads
+    # workos-redirect.cjs into the build's production workers, which refuse it.
+    # With only what the build inlines it takes 2.5 min.
+    (cd "$LOCAL_STACK_UI_DIR" && env NEXT_TELEMETRY_DISABLED=1 \
+      NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" bun run build) >>"$LOG_DIR/build.log" 2>&1 </dev/null ||
+      die "the production build failed; its log is $LOG_DIR/build.log"
+  fi
+  echo production >"$RUN_DIR/ui-mode"
+  start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" NODE_ENV=production LOCAL_STACK_UI_MODE=production \
+    PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
+    node server.js
 }
 
 # Every prerequisite of `next dev`, each refused with its fix before anything starts.
@@ -313,6 +337,7 @@ cmd_up() {
 cmd_down() {
   local name
   for name in previews gateway next chat api workos redis; do stop "$name"; done
+  rm -f "$RUN_DIR/ui-mode"
   if [ -x "$PGBIN/pg_ctl" ] && pg_running; then
     as_pg "'$PGBIN/pg_ctl' -D '$PG_DATA' -m fast -w stop" >/dev/null
     say "postgres stopped"
@@ -384,6 +409,13 @@ cmd_smoke() {
     LOCAL_STACK_COOKIE_BERT="$(cmd_session bert)" node "$STACK_SCRIPTS/smoke-memory.cjs"
 }
 
+cmd_explore() {
+  [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] ||
+    die "explore needs the production UI: under next dev a page reloads in a loop once Bombadil loads it before it compiled. Fix: task local:down, then LOCAL_STACK_UI_MODE=production task local:up"
+  env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_COOKIE="$(cmd_session "${EXPLORE_USER:-anna}")" \
+    LOCAL_STACK_EXPLORE_DIR="$LOCAL_STACK_DIR/explore" bash "$STACK_SCRIPTS/explore.sh" "$@"
+}
+
 command=${1:-}
 shift || true
 case "$command" in
@@ -396,6 +428,7 @@ case "$command" in
   psql) exec "$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app "$@" ;;
   copy-ui) cmd_copy_ui "$@" ;;
   smoke) cmd_smoke ;;
+  explore) cmd_explore "$@" ;;
   previews) cmd_previews ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

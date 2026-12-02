@@ -270,7 +270,12 @@ Read by `scripts/local-stack/local-stack.sh` and the files beside it, never by t
 | `LOCAL_STACK_UI_DIR` | No | `apps/workspace` | The UI directory `next dev` and the migrations run in. Next allows one `next dev` per directory, so a second stack runs from a copy (`local-stack.sh copy-ui <dir>`) |
 | `LOCAL_STACK_BACKEND_CONFIG` | No | `configs/config_oib_openrouter.yml` | The backend's config file |
 | `LOCAL_STACK_FLAGS` | No | _(none)_ | Comma-separated feature flags the local office has on top of every `rollout` flag and `runtime-model-config` |
+| `LOCAL_STACK_UI_MODE` | No | `dev` | `dev` runs `next dev` behind the gateway; `production` builds the UI at `up` and the gateway serves the build. `explore` needs `production`, and `workos-redirect.cjs` loads under `NODE_ENV=production` only with it |
 | `LOCAL_STACK_WORKOS_ORIGIN` | Set by the stack | — | The test double's URL, read by `workos-redirect.cjs` in the UI's processes |
+| `LOCAL_STACK_COOKIE`, `LOCAL_STACK_EXPLORE_DIR` | Set by the stack | — | The session and the trace directory `explore.sh` runs Bombadil with |
+| `EXPLORE_MINUTES`, `EXPLORE_USER` | No | `5`, `anna` | How long `task local:explore` runs, and as whom |
+| `BOMBADIL_BIN` | No | `~/.cache/bombadil/<version>/bombadil`, downloaded and checked against its pinned sha256 | The Bombadil binary `explore.sh` runs |
+| `CHROME` | No | Playwright's Chromium under `/opt/pw-browsers` or `~/.cache/ms-playwright`, else what Bombadil finds | The browser Bombadil drives |
 | `LOCAL_STACK_UI_ORIGIN`, `LOCAL_STACK_COOKIE_ANNA`, `LOCAL_STACK_COOKIE_BERT` | Set by the stack | — | What `smoke-memory.cjs` opens and as whom |
 | `PLAYWRIGHT_MODULE` | No | `playwright`, then `/opt/node-tools/node_modules/playwright`, then the UI's `playwright-core` | The Playwright package `smoke-memory.cjs` loads |
 | `PGBIN` | No | the newest `/usr/lib/postgresql/*/bin` | PostgreSQL server binaries, as for `scripts/rls-test-db.sh` |

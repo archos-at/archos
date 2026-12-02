@@ -9,6 +9,7 @@ targets:
 dependencies:
   apm:
     - ./skills/verify-on-dev
+    - ./skills/verify-locally
     - ./skills/querying-product-analytics
     - ./skills/updating-tickets
 
@@ -26,6 +27,8 @@ dependencies:
     - cursor/plugins/pstack/skills/interrogate#bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
     - cursor/plugins/pstack/skills/blast-radius#bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
     - cursor/plugins/pstack/skills/principle-model-the-domain#bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
+    - cursor/plugins/pstack/skills/create-verification-skill#bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
+    - cursor/plugins/pstack/skills/maintain-verification-skill#bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
 
     - vercel-labs/agent-browser/skills/agent-browser#53384771fbafc261ba67608ac806dd5aa70b84f0
     - vercel-labs/before-and-after/skill#8306d34f459b6704e08e6adb5829fcddb0dc3557

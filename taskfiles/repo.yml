@@ -126,3 +126,8 @@ tasks:
     desc: 'Browser check of a running local stack: anna adds a memory note, bert sees none (Playwright)'
     cmds:
       - bash scripts/local-stack/local-stack.sh smoke
+
+  local:explore:
+    desc: 'Bombadil explores a running local stack as anna from a path (`-- /app/projects`), checking scripts/local-stack/bombadil/spec.ts; EXPLORE_MINUTES (5) bounds it, the trace lands in the stack directory'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh explore {{.CLI_ARGS}}
