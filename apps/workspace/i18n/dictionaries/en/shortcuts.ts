@@ -45,6 +45,7 @@ export const shortcuts = {
       filesRename: 'Rename a file or folder',
       filesDelete: 'Delete the selection',
       filesUp: 'Go to the parent folder',
+      filesCut: 'Cut, then paste in the target folder',
       filesUndo: 'Undo the last change',
       reviewPoint: 'Annotate',
       reviewRegion: 'Annotate an area',

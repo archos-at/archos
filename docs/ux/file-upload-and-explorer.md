@@ -234,7 +234,12 @@ decorated afterwards. Where each one landed:
    its „Rückgängig“ toast is still fresh (10 s), never from a field or a
    dialog: each such toast's action is built by `undoAction` in
    `lib/last-undo.ts`, which the key and the button run at most once between
-   them (`hooks/use-undo-shortcut.ts`). Closing either
+   them (`hooks/use-undo-shortcut.ts`). Ctrl/⌘+X marks the picked items (or
+   the focused one) to move and says so; Ctrl/⌘+V in the folder one then
+   opens moves them there as one move run, as „Verschieben“ would
+   (`cut`/`paste` in `useSelectionGroup`, `hooks/use-paste-shortcut.ts`);
+   only someone who may change the folder can, and the key is left alone
+   while nothing is marked. Closing either
    dialog, or the re-read confirmation, puts focus back on the row or
    card the menu belonged to, or on its neighbour when the file is gone. The
    one scroll container serves every level, so `hooks/use-level-scroll.ts`

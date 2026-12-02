@@ -167,6 +167,18 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b'])
   })
 
+  it('Ctrl/Cmd+X cuts the picked items in their order on screen, or the focused one when none is picked', () => {
+    const onCut = vi.fn()
+    const { rerender } = render(
+      <Harness selection={{ active: true, selectedKeys: new Set(['document:d', 'document:a'] as const), onReplace: vi.fn(), onCut }} />
+    )
+    fireEvent.keyDown(screen.getByText('b'), { key: 'x', ctrlKey: true })
+    expect(onCut).toHaveBeenLastCalledWith(['document:a', 'document:d'])
+    rerender(<Harness selection={{ active: false, selectedKeys: new Set(), onReplace: vi.fn(), onCut }} />)
+    fireEvent.keyDown(screen.getByText('c'), { key: 'x', metaKey: true })
+    expect(onCut).toHaveBeenLastCalledWith(['folder:c'])
+  })
+
   it('ignores keys from a dialog the pane renders into a portal', () => {
     const onReplace = vi.fn()
     const onClear = vi.fn()

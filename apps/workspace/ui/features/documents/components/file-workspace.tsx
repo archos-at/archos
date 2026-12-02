@@ -26,6 +26,7 @@ import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortEntry } from '../hooks/use-root-sort-entry'
 import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useUndoShortcut } from '../hooks/use-undo-shortcut'
+import { usePasteShortcut } from '../hooks/use-paste-shortcut'
 import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
 import { UploadIntoContext } from '../hooks/use-upload-into'
 import { useShowInFolder } from '../hooks/use-show-in-folder'
@@ -328,6 +329,7 @@ function ShelfListing({
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const zip = useZipDownload(shelf)
   const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany, mayChange })
+  usePasteShortcut(group.hasCut && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -483,6 +485,7 @@ function ShelfListing({
                 onClear: exitSelection,
                 onSelectAll: group.selectAll,
                 onDelete: mayChange ? group.openDeleteDialog : undefined,
+                onCut: mayChange ? group.cut : undefined,
               }}
             />
           )}

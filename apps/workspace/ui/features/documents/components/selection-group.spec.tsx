@@ -105,4 +105,18 @@ describe('useSelectionGroup', () => {
     expect(outsideOf(all, ['b']).map(({ folder }) => folder.id)).toEqual(['c'])
     expect(outsideOf(all, [])).toBe(all)
   })
+
+  it('cuts what is picked and pastes it into the folder one opens, once', async () => {
+    const moveItems = vi.fn(async () => 2)
+    const { result } = renderHook(() => useSelectionGroup(options({ moveItems })))
+    expect(result.current.hasCut).toBe(false)
+    act(() => result.current.cut(['document:a', 'folder:b']))
+    expect(result.current.hasCut).toBe(true)
+    await act(async () => {
+      result.current.paste('target')
+      await Promise.resolve()
+    })
+    expect(moveItems).toHaveBeenCalledWith(['document:a', 'folder:b'], 'target')
+    expect(result.current.hasCut).toBe(false)
+  })
 })

@@ -680,6 +680,7 @@ export const files: typeof en.files = {
     move: 'Verschieben',
     column: 'Auswahl',
     count: '{count} ausgewählt',
+    cut: '{count, plural, one {# Objekt ist} other {# Objekte sind}} zum Verschieben vorgemerkt. Öffnen Sie den Zielordner und fügen Sie mit Strg+V (⌘V) ein.',
     clear: 'Auswahl aufheben',
     dragCount: '{count, plural, one {# Datei} other {# Dateien}}',
     moved: '{count, plural, one {# Datei nach „{folder}“ verschoben.} other {# Dateien nach „{folder}“ verschoben.}}',

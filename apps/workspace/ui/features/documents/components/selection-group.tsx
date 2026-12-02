@@ -1,5 +1,6 @@
 'use client'
 
+import { toast } from 'sonner'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Download, FolderInput, X } from 'lucide-react'
 import { useTranslations } from '@/i18n'
@@ -44,6 +45,9 @@ export interface SelectionGroup {
   moveSheet: ReactNode
   selectAll: () => void
   selectingAll: boolean
+  cut: (keys: readonly SelectionKey[]) => void
+  paste: (folderId: string | null) => void
+  hasCut: boolean
   downloadSelection?: () => void
   openDeleteDialog: () => void
   deleteDialog: ReactNode
@@ -194,7 +198,27 @@ export function useSelectionGroup({
     }
   }, [selectingAll, more, active, pickable, set])
 
-  return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, selectAll, selectingAll, downloadSelection, openDeleteDialog: remove.openDialog, deleteDialog: remove.dialog }
+  const [cutKeys, setCutKeys] = useState<readonly SelectionKey[]>([])
+  const cut = useCallback(
+    (keys: readonly SelectionKey[]) => {
+      setCutKeys(keys)
+      toast.info(t('selection.cut', { count: keys.length }))
+    },
+    [t]
+  )
+  const paste = useCallback(
+    (folderId: string | null) => {
+      if (cutKeys.length === 0) return
+      const keys = cutKeys
+      void moveItems(keys, folderId).then((moved) => {
+        if (moved > 0) setCutKeys([])
+        void reloadSummary()
+      })
+    },
+    [cutKeys, moveItems, reloadSummary]
+  )
+
+  return { cut, paste, hasCut: cutKeys.length > 0, dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, selectAll, selectingAll, downloadSelection, openDeleteDialog: remove.openDialog, deleteDialog: remove.dialog }
 }
 
 export function outsideOf(destinations: Destinations, folderIds: readonly string[]): Destinations {

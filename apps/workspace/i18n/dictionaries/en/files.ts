@@ -668,6 +668,7 @@ export const files = {
     move: 'Move',
     column: 'Selected',
     count: '{count} selected',
+    cut: '{count, plural, one {# item is} other {# items are}} ready to move. Open the folder they should go to and paste with Ctrl+V (⌘V).',
     clear: 'Clear selection',
     dragCount: '{count, plural, one {# file} other {# files}}',
     moved: '{count, plural, one {# file moved to “{folder}”.} other {# files moved to “{folder}”.}}',

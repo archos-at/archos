@@ -29,6 +29,7 @@ export interface FileBrowserSelection {
   onClear?: () => void
   onSelectAll?: () => void
   onDelete?: () => void
+  onCut?: (keys: readonly SelectionKey[]) => void
 }
 
 export interface BriefSlice {

@@ -19,6 +19,7 @@ export interface GestureSelection {
   onClear?: () => void
   onSelectAll?: () => void
   onDelete?: () => void
+  onCut?: (keys: readonly SelectionKey[]) => void
 }
 
 interface Box {
@@ -240,6 +241,16 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       if (deleting && selection.active && selection.selectedKeys.size > 1 && selection.onDelete) {
         event.preventDefault()
         selection.onDelete()
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'x' && selection.onCut) {
+        const focused = keyOf(event.target instanceof Element ? event.target.closest(ITEM) : null)
+        const keys = selection.active && selection.selectedKeys.size > 0
+          ? keysIn(itemsIn(root)).filter((key) => selection.selectedKeys.has(key))
+          : focused ? [focused] : []
+        if (keys.length === 0) return
+        event.preventDefault()
+        selection.onCut(keys)
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {

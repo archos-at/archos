@@ -47,6 +47,7 @@ export const shortcuts: typeof en.shortcuts = {
       filesRename: 'Datei oder Ordner umbenennen',
       filesDelete: 'Auswahl löschen',
       filesUp: 'Zum übergeordneten Ordner',
+      filesCut: 'Ausschneiden, im Zielordner einfügen',
       filesUndo: 'Letzte Änderung rückgängig machen',
       reviewPoint: 'Anmerken',
       reviewRegion: 'Bereich anmerken',
