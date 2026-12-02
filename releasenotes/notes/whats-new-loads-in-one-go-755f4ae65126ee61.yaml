@@ -1,0 +1,6 @@
+---
+# area: general
+fixes:
+  - >
+    The page of what is new in the product no longer draws itself twice when it
+    opens: its week dates now come out the same on the server and in your browser.

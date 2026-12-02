@@ -1,7 +1,7 @@
 'use strict'
 
-if (process.env.NODE_ENV === 'production') {
-  throw new Error('workos-redirect: refusing to load with NODE_ENV=production (local stack only)')
+if (process.env.NODE_ENV === 'production' && process.env.LOCAL_STACK_UI_MODE !== 'production') {
+  throw new Error('workos-redirect: refusing to load with NODE_ENV=production outside the local stack')
 }
 const target = process.env.LOCAL_STACK_WORKOS_ORIGIN
 if (!target) throw new Error('workos-redirect: LOCAL_STACK_WORKOS_ORIGIN is not set')
