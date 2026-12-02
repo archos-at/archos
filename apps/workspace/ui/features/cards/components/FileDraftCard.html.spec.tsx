@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
 import { FileDraftCard } from './FileDraftCard'
 import { FileDraftViewer } from './FileDraftViewer'
+import { ViewDraftCard } from './ViewDraftCard'
 import { draftFileType } from '@/lib/conversations/draft-media'
 import { draftFileUrls } from '../lib/document-draft-preview'
 
@@ -49,11 +50,24 @@ const HTML = {
   messageId: 'msg-1',
 }
 
+const life = vi.hoisted(() => ({ superseded: false }))
+vi.mock('../hooks/use-draft-life', async (actual) => {
+  const real = await actual<typeof import('../hooks/use-draft-life')>()
+  return {
+    ...real,
+    useDraftLife: (input: Parameters<typeof real.useDraftLife>[0]) => ({
+      ...real.useDraftLife(input),
+      ...(life.superseded ? { superseded: true } : {}),
+    }),
+  }
+})
+
 describe('an HTML draft', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     view.props = null
     view.dialog = null
+    life.superseded = false
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ path: '/drafts/x.html', content: '<p>quelle</p>', version: 2, bytes: 13 }) })
   })
@@ -105,5 +119,70 @@ describe('an HTML draft', () => {
     expect(view.dialog?.source).toEqual({ src: draftFileUrls('conv-1', HTML.path, 2).view })
     expect(view.dialog?.download.href).toContain('/draft/download')
     await user.click(document.body)
+  })
+})
+
+describe('a page show_view made', () => {
+  const VIEW = { title: 'Flächenvergleich', path: '/drafts/flaechenvergleich.html', version: 2 }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    view.props = null
+    life.superseded = false
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ path: VIEW.path, content: '<p>quelle</p>', version: 2, bytes: 13 }) })
+  })
+
+  it('is the view itself, with no file chrome and the title as its hidden name', () => {
+    render(<ViewDraftCard {...VIEW} />)
+
+    const figure = screen.getByTestId('view-draft')
+    expect(figure).toHaveAttribute('data-state', 'live')
+    expect(screen.getByRole('figure', { name: 'Flächenvergleich' })).toBe(figure)
+    expect(screen.queryByTestId('file-draft-card')).toBeNull()
+    expect(screen.queryByText('Draft in this chat')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull()
+    expect(screen.queryByText('Download')).toBeNull()
+    expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull()
+  })
+
+  it('keeps source and download behind the view, on the view route of the conversation', async () => {
+    render(<ViewDraftCard {...VIEW} />)
+
+    expect(view.props?.source).toEqual({ src: '/api/conversations/conv-1/draft/view?path=%2Fdrafts%2Fflaechenvergleich.html&v=2' })
+    expect(view.props?.download).toMatchObject({ name: 'flaechenvergleich.html' })
+    await expect(view.props?.loadSource()).resolves.toBe('<p>quelle</p>')
+  })
+
+  it('says so in one line once it was revised further down', () => {
+    life.superseded = true
+    render(<ViewDraftCard {...VIEW} />)
+
+    expect(screen.getByTestId('view-draft')).toHaveAttribute('data-state', 'superseded')
+    expect(screen.queryByTestId('html-view')).toBeNull()
+  })
+
+  it('says so in one line once it was deleted', () => {
+    render(<ViewDraftCard {...VIEW} removed />)
+
+    expect(screen.getByTestId('view-draft')).toHaveAttribute('data-state', 'removed')
+    expect(screen.getByText('View deleted')).toBeInTheDocument()
+    expect(screen.queryByTestId('html-view')).toBeNull()
+  })
+})
+
+describe('an HTML file the agent wrote as a file', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    life.superseded = false
+  })
+
+  it('keeps the file card with open and download', () => {
+    render(<FileDraftCard {...HTML} />)
+
+    expect(screen.getByTestId('file-draft-card')).toHaveAttribute('data-format', 'html')
+    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /download/i })).toBeInTheDocument()
+    expect(screen.queryByTestId('view-draft')).toBeNull()
   })
 })

@@ -1,8 +1,8 @@
 import { VIEW_FONTS } from './libraries'
 
-export const HTML_VIEW_KIT_VERSION = 2
+export const HTML_VIEW_KIT_VERSION = 3
 
-export const HTML_VIEW_KIT_CLASSES = ['stack', 'grid', 'panel', 'table', 'badge', 'chart'] as const
+export const HTML_VIEW_KIT_CLASSES = ['stack', 'row', 'grid', 'panel', 'table', 'badge', 'tabs', 'primary', 'chart'] as const
 
 export const HTML_VIEW_BADGE_TONES = ['success', 'warning', 'destructive', 'info'] as const
 
@@ -51,6 +51,7 @@ export const HTML_VIEW_BASE_CSS = [
 
 export const HTML_VIEW_KIT_CSS = [
   ':where(.stack){display:flex;flex-direction:column;gap:12px}',
+  ':where(.row){display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
   ':where(.grid){display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}',
   ':where(.panel){padding:12px 14px;border-radius:var(--radius);background:color-mix(in srgb,var(--muted) 40%,transparent);color:var(--card-foreground)}',
   ':where(.table){width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--border);border-radius:calc(var(--radius) / 2);overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}',
@@ -63,5 +64,12 @@ export const HTML_VIEW_KIT_CSS = [
     (tone) =>
       `:where(.badge.${tone}){background:var(--${tone}-subtle);color:color-mix(in srgb,var(--${tone}) ${BADGE_TEXT_TONE_SHARE}%,var(--foreground))}`
   ),
+  ':where(.tabs){display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px;max-width:100%;padding:3px;border-radius:var(--radius);background:var(--muted)}',
+  ':where(.tabs>button){min-height:30px;padding:4px 14px;border:0;border-radius:calc(var(--radius) - 3px);background:transparent;color:color-mix(in srgb,var(--foreground) 70%,transparent);white-space:nowrap}',
+  ':where(.tabs>button):hover{background:color-mix(in srgb,var(--foreground) 6%,transparent);color:var(--foreground)}',
+  ':where(.tabs>button:is([aria-selected=true],[aria-pressed=true])){background:var(--card);color:var(--foreground);box-shadow:0 1px 2px rgb(0 0 0 / .08),0 0 0 1px var(--border)}',
+  ':where(button.primary){border-color:transparent;background:var(--primary);color:var(--primary-foreground)}',
+  ':where(button.primary):hover{background:color-mix(in srgb,var(--primary) 88%,var(--background))}',
+  '@media (pointer:coarse){:where(.tabs>button){min-height:40px}}',
   ':where(.chart){display:block;width:100%;height:240px}',
 ].join('')

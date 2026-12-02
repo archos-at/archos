@@ -50,6 +50,23 @@ describe('HtmlView', () => {
     expect(frame.props?.layout).toBe('fill')
   })
 
+  it('opens the source in full screen when it can load the source itself', async () => {
+    const user = userEvent.setup()
+    render(<HtmlView title="T" source={{ src: '/v' }} loadSource={async () => '<p>quelle</p>'} />)
+    status('ready')
+
+    await user.click(screen.getByTestId('html-code-fence-source'))
+
+    expect(screen.getByTestId('html-view-dialog')).toBeInTheDocument()
+    expect(await screen.findByTestId('code')).toHaveTextContent('<p>quelle</p>')
+  })
+
+  it('offers no source without a way to read it', () => {
+    render(<HtmlView title="T" source={{ src: '/v' }} />)
+    status('ready')
+    expect(screen.queryByTestId('html-code-fence-source')).toBeNull()
+  })
+
   it('replaces a silent frame by a failure notice', () => {
     render(<HtmlView title="T" source={{ src: '/v' }} />)
     status('failed')

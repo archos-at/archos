@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { FileDraftCard } from '@/features/cards/components/FileDraftCard'
+import { ViewDraftCard } from '@/features/cards/components/ViewDraftCard'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
 import { HtmlView } from '@/features/html-views'
@@ -29,7 +30,23 @@ function Column({ appearance }: { appearance: HtmlViewAppearance }) {
       className={`${appearance === 'dark' ? 'dark ' : ''}bg-background text-foreground flex w-[720px] max-w-full flex-col gap-8 p-8`}
       data-testid={`html-views-${appearance}`}
     >
-      <Panel title="Ansicht im Chat" note="Die Karte des Entwurfs zeigt die Ansicht sofort, mit Vollbild, Quelltext und Download.">
+      <Panel title="Ansicht im Chat" note="Eine Ansicht des Agenten steht ohne Dateirahmen in der Antwort; Vollbild und Quelltext erscheinen beim Überfahren.">
+        <ViewDraftCard
+          title="Raumprogramm Top 4"
+          path="/drafts/raumprogramm-top-4.html"
+          version={1}
+          urls={{ view: `${FRAME}?fixture=rooms`, download: `${FRAME}?fixture=rooms&download=1`, rendition: FRAME }}
+        />
+      </Panel>
+      <Panel title="Ansicht nach der Beschreibung" note="Von Hand nach der Werkzeugbeschreibung geschrieben: Reiter, ein SVG-Schema nur aus Theme-Variablen und eine Kit-Tabelle.">
+        <ViewDraftCard
+          title="Fluchtwege 2. OG"
+          path="/drafts/fluchtwege-2-og.html"
+          version={1}
+          urls={{ view: `${FRAME}?fixture=routes`, download: `${FRAME}?fixture=routes&download=1`, rendition: FRAME }}
+        />
+      </Panel>
+      <Panel title="HTML-Datei im Chat" note="Eine HTML-Datei, die der Agent als Datei geschrieben hat, bleibt eine Dateikarte mit Öffnen und Herunterladen.">
         <FileDraftCard
           title="Raumprogramm Top 4"
           path="/drafts/raumprogramm-top-4.html"

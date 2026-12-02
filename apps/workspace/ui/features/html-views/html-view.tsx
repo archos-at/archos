@@ -34,7 +34,7 @@ export function HtmlView({
   className,
 }: HtmlViewProps) {
   const t = useTranslations(commonCopy)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState<false | 'view' | 'source'>(false)
   const [overflowing, setOverflowing] = useState(false)
   const sourceKey = 'html' in source ? source.html : source.src
   const [state, setState] = useState<{
@@ -52,14 +52,15 @@ export function HtmlView({
     setState((prev) => ({ ...(prev.key === sourceKey ? prev : current), status: next }))
   const setScriptError = (message: string | null) =>
     setState((prev) => ({ ...(prev.key === sourceKey ? prev : current), scriptError: message }))
-  const sourceButton = onShowSource && (
+  const showSource = onShowSource ?? (loadSource ? () => setExpanded('source') : undefined)
+  const sourceButton = showSource && (
     <Button
       variant="secondary"
       size="icon"
       aria-label={t('htmlView.showSource')}
       title={t('htmlView.showSource')}
       data-testid="html-code-fence-source"
-      onClick={onShowSource}
+      onClick={showSource}
     >
       <Code aria-hidden />
     </Button>
@@ -116,7 +117,7 @@ export function HtmlView({
             aria-label={t('htmlView.fullscreenName', { title })}
             title={t('htmlView.fullscreen')}
             data-testid="html-view-fullscreen"
-            onClick={() => setExpanded(true)}
+            onClick={() => setExpanded('view')}
           >
             <Maximize2 aria-hidden />
           </Button>
@@ -132,7 +133,7 @@ export function HtmlView({
             variant="ghost"
             size="sm"
             data-testid="html-view-expand"
-            onClick={() => setExpanded(true)}
+            onClick={() => setExpanded('view')}
           >
             <Maximize2 aria-hidden />
             {t('htmlView.showAll')}
@@ -152,6 +153,7 @@ export function HtmlView({
       {expanded && (
         <HtmlViewDialog
           open
+          initialMode={expanded}
           onClose={() => setExpanded(false)}
           title={title}
           source={source}

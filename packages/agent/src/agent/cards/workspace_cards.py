@@ -82,7 +82,8 @@ class DocumentDraftCard(CardModel):
                 "A document the agent wrote into this conversation's working directory.\n"
                 "\n"
                 "System-emitted by ``present_draft``, when the agent shows the person a file it\n"
-                "made, and by ``file_draft`` once the draft has become a project document. Until\n"
+                "made, by ``show_view``, whose page the card shows as a live view (``view``), and\n"
+                "by ``file_draft`` once the draft has become a project document. Until\n"
                 "then a file in the working directory has no card. Once shown, every later\n"
                 "``write_file`` / ``edit_file`` or run that changes it updates this card.\n"
                 "\n"
@@ -136,6 +137,10 @@ class DocumentDraftCard(CardModel):
     )
     derived_from_name: str | None = Field(default=None, description="That document's name, as the person knows it")
     removed: bool | None = Field(default=None, description="True once the draft was deleted from the conversation")
+    view: bool | None = Field(
+        default=None,
+        description="True when ``show_view`` made this page: the card is the live view itself, not a file",
+    )
 
     @model_validator(mode="after")
     def _require_filed_together(self) -> DocumentDraftCard:

@@ -261,7 +261,8 @@ stays with the schematic cards, where the renderer draws to scale
 
 A ```` ```html ```` fence in an agent answer renders as a view in a sandboxed frame, with
 its source behind a small corner button; in any other Markdown it stays source. A view the agent wants shown
-with the answer is `show_view`, a `document_draft` card
+with the answer is `show_view`, a `document_draft` card with `view: true`, drawn as the bare view above the
+reply (`ViewDraftCard`), never as a file card
 ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)).
 
 The rest of what the retired cards carried is Markdown the model declares with

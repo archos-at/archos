@@ -44,8 +44,8 @@ class TestShowingAView:
         answer = await views.run_show_view("Flächenvergleich", PAGE)
 
         assert answer == (
-            f"Shown to the person above your reply as Flächenvergleich ({VIEW}). Do not restate it. "
-            "To change it, call show_view again with the same path."
+            f"Shown to the reader above your reply as Flächenvergleich ({VIEW}). Don't mention or describe the "
+            "view; reply with only what it doesn't already say. To change it, call show_view again with the same path."
         )
         [card] = _draft_cards(registry)
         assert (card["path"], card["title"], card["version"], card["media_type"]) == (
@@ -85,6 +85,21 @@ class TestShowingAView:
         assert (await backend.aedit(VIEW, "240px", "300px")).error is None
         [card] = _draft_cards(registry)
         assert (card["version"], card["title"]) == (2, "Flächenvergleich")
+
+    async def test_its_card_says_it_is_a_view(self, _one_store, registry) -> None:
+        await views.run_show_view("Flächenvergleich", PAGE)
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.aedit(VIEW, "240px", "300px")).error is None
+        [card] = _draft_cards(registry)
+        assert card["view"] is True
+
+    async def test_an_html_file_the_agent_presents_is_not_a_view(self, _one_store, registry) -> None:
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        path = f"{DRAFT_ROOT}bericht.html"
+        assert (await backend.awrite(path, "<p>Bericht</p>")).error is None
+        await backend.apresent(path, "Bericht")
+        [card] = _draft_cards(registry)
+        assert "view" not in card
 
 
 class TestTheDefaultPath:
@@ -214,6 +229,28 @@ class TestAnExistingFile:
         await views.run_show_view("Flächenvergleich", "<p>neu</p>", VIEW)
         assert _stored(_one_store)["content"] == "<p>neu</p>"
         assert (await backend.ausage(VIEW)).is_binary is False
+
+
+class TestTheThemeItNames:
+    def test_every_theme_variable_the_frame_sets_is_named(self) -> None:
+        theme = (VIEW_LIBRARIES.parent / "theme.ts").read_text(encoding="utf-8")
+        listed = theme.split("HTML_VIEW_THEME_VARIABLES = [", 1)[1].split("]", 1)[0]
+        description = views._SHOW_VIEW_DESCRIPTION
+        for variable in re.findall(r"'(--[a-z0-9-]+)'", listed):
+            chart = re.fullmatch(r"--chart-(\d)", variable)
+            if chart:
+                assert "--chart-1 to --chart-6" in description, variable
+            elif variable.endswith("-foreground") and variable not in description:
+                assert variable.removesuffix("-foreground") in description, variable
+                assert "each with a -foreground" in description
+            else:
+                assert re.search(rf"{re.escape(variable)}(?![\w-])", description), variable
+
+    def test_every_kit_class_is_named(self) -> None:
+        kit = (VIEW_LIBRARIES.parent / "kit.ts").read_text(encoding="utf-8")
+        listed = kit.split("HTML_VIEW_KIT_CLASSES = [", 1)[1].split("]", 1)[0]
+        for name in re.findall(r"'([a-z]+)'", listed):
+            assert re.search(rf"\.{name}(?![\w-])", views._SHOW_VIEW_DESCRIPTION), name
 
 
 class TestTheLibrariesItNames:
