@@ -79,6 +79,7 @@ export const files = {
   },
   toast: {
     ingestionComplete: '“{name}” is now in {productName}’s knowledge — citable',
+    manyReady: '{count, plural, one {# file has} other {# files have}} been read. You can now ask about them.',
     modelReady: '“{name}” has been read. You can now ask about the building.',
   },
   thumbnail: {

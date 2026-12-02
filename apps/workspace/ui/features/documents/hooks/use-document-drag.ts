@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { readDrop } from '../lib/dropped-entries'
 import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import { useDragEnd } from './use-drag-end'
@@ -243,7 +244,10 @@ export function useFolderDropTarget({
         event.preventDefault()
         event.stopPropagation()
         leave()
-        if (refusal) return
+        if (refusal) {
+          if (kind !== 'files') toast.error(refusal)
+          return
+        }
         if (kind === 'files') {
           void readDrop(event.dataTransfer).then(({ files, truncated, unreadable }) => {
             if (files.length > 0 || truncated || unreadable > 0) onDropFiles?.(files, { truncated, unreadable }, folderId)

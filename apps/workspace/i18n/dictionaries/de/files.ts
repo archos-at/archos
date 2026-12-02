@@ -81,6 +81,7 @@ export const files: typeof en.files = {
   },
   toast: {
     ingestionComplete: '„{name}“ ist jetzt in {productName}s Wissen – zitierbar',
+    manyReady: '{count, plural, one {# Datei ist} other {# Dateien sind}} gelesen. Sie können jetzt Fragen dazu stellen.',
     modelReady: '„{name}“ ist gelesen. Sie können jetzt Fragen zum Gebäude stellen.',
   },
   thumbnail: {

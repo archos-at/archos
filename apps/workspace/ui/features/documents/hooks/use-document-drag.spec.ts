@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { toast } from 'sonner'
 import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import {
   DOCUMENT_DRAG_TYPE,
@@ -465,8 +466,10 @@ describe('useFolderDropTarget — carrying a move', () => {
     expect(over.dataTransfer.dropEffect).toBe('none')
     expect(result.current.refuses).toBe(true)
 
+    const said = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
     act(() => result.current.dropProps.onDrop(event(docTransfer())))
     expect(onDropDocument).not.toHaveBeenCalled()
+    expect(said).toHaveBeenCalledWith('Nur lesen')
   })
 
   it('as the level on screen, takes a document from elsewhere and not one already in it', () => {
