@@ -540,7 +540,10 @@ export function DocumentReviewMode({
                   touch={touch}
                   scale={<ScaleControl calibration={calibration} page={viewPage ?? 1} estimatedRatio={pageWideRatio(review.tape.scaleOf(viewPage ?? 1))} />}
                   onSetScale={calibration.beginSetting}
-                  onShow={(page, shown) => setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })}
+                  onShow={(page, shown) => {
+                    setFollowing(null)
+                    setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })
+                  }}
                   settingScale={calibration.setting}
                 />
                 {toolHint && (

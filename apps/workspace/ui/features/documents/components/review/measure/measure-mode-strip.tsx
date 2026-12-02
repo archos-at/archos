@@ -109,9 +109,11 @@ export function MeasureModeStrip({
                 aria-keyshortcuts={DETECT_ROOMS_KEY}
                 data-testid="measure-detect-rooms"
                 className="text-foreground gap-1.5 font-medium"
-                disabled={detecting}
+                aria-disabled={detecting || undefined}
                 aria-busy={detecting || undefined}
-                onClick={onDetectRooms}
+                onClick={() => {
+                  if (!detecting) onDetectRooms()
+                }}
               >
                 <ScanSearch className="size-3.5" aria-hidden />
                 {t('review.measure.rooms.detect')}

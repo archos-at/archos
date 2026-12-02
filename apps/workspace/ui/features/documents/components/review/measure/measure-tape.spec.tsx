@@ -152,6 +152,18 @@ describe('the mode strip', () => {
     expect(screen.getByTestId('measure-undo-point')).toBeDisabled()
   })
 
+  it('keeps Detect rooms focusable while it detects, and starts no second detection', async () => {
+    const onDetectRooms = vi.fn()
+    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} onDetectRooms={onDetectRooms} detecting />)
+    const press = screen.getByTestId('measure-detect-rooms')
+
+    await userEvent.click(press)
+
+    expect(press).toBeEnabled()
+    expect(press).toHaveAttribute('aria-disabled', 'true')
+    expect(onDetectRooms).not.toHaveBeenCalled()
+  })
+
   it('says what each mode measures, and leaves measuring from the strip', async () => {
     const onExit = vi.fn()
     render(<MeasureModeStrip tape={tapeWith()} onExit={onExit} scale={null} />)
