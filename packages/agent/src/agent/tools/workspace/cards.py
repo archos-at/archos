@@ -4,11 +4,13 @@ import logging
 import uuid
 from dataclasses import dataclass
 from typing import Any
+from typing import get_args
 
 from pydantic import ValidationError
 
 from agent.cards.models import answer_card_adapter
 from agent.cards.registry import get_card_registry
+from agent.cards.revision_compare_card import TriageKind
 
 logger = logging.getLogger(__name__)
 
@@ -102,8 +104,18 @@ def _compare_changes(structured: dict[str, Any], page: int) -> list[dict[str, An
         box = clamp_region([item.get("x"), item.get("y"), item.get("w"), item.get("h")])
         label = str(item.get("label") or "").strip()[:200]
         if box is not None and label:
-            changes.append({"region": box, "label": label})
+            changes.append({"region": box, "label": label, **_compare_triage(item.get("triage"))})
     return changes
+
+
+def _compare_triage(value: object) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    kind, sure, matters = value.get("kind"), value.get("sure"), value.get("matters")
+    shares = (sure, matters)
+    if kind not in get_args(TriageKind) or not all(isinstance(n, int | float) and 0 <= n <= 1 for n in shares):
+        return {}
+    return {"triage": {"kind": kind, "sure": float(sure), "matters": float(matters)}}
 
 
 def _compare_summary(structured: dict[str, Any]) -> list[str]:

@@ -642,10 +642,15 @@ export const chat: typeof en.chat = {
     },
     revisionCompare: {
       eyebrow: 'Fassungen verglichen',
-      page: 'S. {page}',
+      title: '{sheet}, Seite {page}',
+      page: 'Seite {page}',
       older: 'Ältere Fassung',
       newer: 'Neuere Fassung',
-      open: '{side}, S. {page}: mit den Änderungen öffnen',
+      side: '{side}, Seite {page}',
+      open: '{side}, Seite {page}: mit den Änderungen öffnen',
+      minor: '{count, plural, one {und # kleinere Änderung} other {und # kleinere Änderungen}}',
+      openCompare: 'Im Vergleich öffnen',
+      openCompareLabel: '{title}: im Vergleich öffnen',
     },
     taskCreated: {
       eyebrow: 'Aufgabe',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPage, clampZoom, commonStage, fitScale, hasPage, isFitZoom, MAX_ZOOM, MIN_ZOOM, nextZoom, pageSpan } from './pages'
+import { clampPage, clampZoom, commonStage, fitScale, hasPage, isFitZoom, MAX_ZOOM, MIN_ZOOM, nextZoom, pageSpan, sideArrangement } from './pages'
 
 describe('page arithmetic', () => {
   it('holds a page inside 1..count', () => {
@@ -61,5 +61,30 @@ describe('page arithmetic', () => {
     expect(clampZoom(Number.NaN)).toBe(1)
     expect(isFitZoom(1.004)).toBe(true)
     expect(isFitZoom(1.5)).toBe(false)
+  })
+})
+
+describe('sideArrangement', () => {
+  const chrome = { gap: 8, label: 28, padding: 8 }
+
+  it('puts a landscape plan side by side on a wide desk, at the largest scale both width and height allow', () => {
+    const laid = sideArrangement({ width: 1088, height: 698 }, { width: 840, height: 594 }, chrome)
+    expect(laid.direction).toBe('columns')
+    expect(laid.scale).toBeCloseTo((1088 - 8) / 2 / 840 - 16 / 840, 5)
+  })
+
+  it('stacks a landscape plan on a tall screen, where rows show it larger', () => {
+    const laid = sideArrangement({ width: 390, height: 844 }, { width: 840, height: 594 }, chrome)
+    expect(laid.direction).toBe('rows')
+    expect(laid.scale).toBeCloseTo((390 - 16) / 840, 5)
+  })
+
+  it('puts a long strip one above the other even on a desk', () => {
+    expect(sideArrangement({ width: 1088, height: 698 }, { width: 2400, height: 400 }, chrome).direction).toBe('rows')
+  })
+
+  it('has nothing to fit before the area or the page is known', () => {
+    expect(sideArrangement({ width: 0, height: 0 }, { width: 840, height: 594 }, chrome).scale).toBe(0)
+    expect(sideArrangement({ width: 800, height: 600 }, null, chrome).scale).toBe(0)
   })
 })

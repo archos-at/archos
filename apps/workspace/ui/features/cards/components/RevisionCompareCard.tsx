@@ -1,14 +1,19 @@
 'use client'
 
 import type { FC } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { MARK_INK, rgbCss } from '@/features/documents/components/revision-compare/lib/tint'
+import { useRevisionCompare, type CompareRegion } from '@/features/documents/components/revision-compare'
+import { sharedSheetName } from '@/features/documents/lib/sheet-name'
 import { PagePlaceButton } from '@/features/knowledge/components/page-place-button'
+import { PageRegionThumbnail } from '@/features/knowledge/components/page-region-thumbnail'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
 import type { PageRegion } from '@/features/knowledge/lib/page-region'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { byImportance, isMinor } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { CARD_SHELL } from './card-chrome'
@@ -68,6 +73,26 @@ export const sidePlace = (id: string, name: string, page: number): PagePlace => 
   region: null,
 })
 
+export const rankedChanges = (
+  changes: RevisionCompareData['changes'],
+): { shown: NonNullable<RevisionCompareData['changes']>; folded: number } => {
+  const ranked = byImportance(changes ?? [])
+  const worth = ranked.filter((change) => !isMinor(change))
+  if (worth.length === 0) return { shown: ranked, folded: 0 }
+  return { shown: worth, folded: ranked.length - worth.length }
+}
+
+export const compareOverlays = (changes: RevisionCompareData['changes'], page: number): CompareRegion[] =>
+  (changes ?? []).map(({ region: [x, y, w, h], label, triage }) => ({
+    page,
+    x,
+    y,
+    w,
+    h,
+    label,
+    ...(triage ? { triage } : {}),
+  }))
+
 export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
   olderId,
   newerId,
@@ -80,41 +105,112 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
   eager,
 }) => {
   const t = useTranslations(chatCopy)
+  const { openRevisionCompare, compareElement } = useRevisionCompare()
   const marks = changeRegions(changes)
   const before = olderRegions(marks, alignment)
   const sides = [
     { key: 'older', id: olderId, name: olderName || t('cards.revisionCompare.older') },
     { key: 'newer', id: newerId, name: newerName || t('cards.revisionCompare.newer') },
   ] as const
+  const sheet = sharedSheetName(olderName, newerName)
+  const title = sheet ? t('cards.revisionCompare.title', { sheet, page }) : t('cards.revisionCompare.page', { page })
+  const { shown, folded } = rankedChanges(changes)
+  const comparable = Boolean(olderName && newerName)
+  const openCompare = (): void => {
+    if (!olderName || !newerName) return
+    openRevisionCompare({ id: olderId, filename: olderName }, { id: newerId, filename: newerName }, compareOverlays(changes, page), {
+      page,
+    })
+  }
 
   return (
-    <Card data-testid="revision-compare-card" className={cn(CARD_SHELL, 'gap-3 p-4 sm:p-5')}>
+    <Card
+      data-testid="revision-compare-card"
+      className={cn(
+        CARD_SHELL,
+        'relative gap-3 p-4 transition-colors duration-quick ease-out sm:p-5',
+        comparable && 'has-[[data-compare-open]:hover]:bg-hover',
+      )}
+    >
       <div className="flex flex-col gap-1">
         <SectionLabel>{t('cards.revisionCompare.eyebrow')}</SectionLabel>
-        <p className="card-title text-foreground">{t('cards.revisionCompare.page', { page })}</p>
+        <p className="card-title text-foreground" data-testid="revision-compare-title">
+          {title}
+        </p>
       </div>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {sides.map((side) => (
           <li key={side.key} data-testid="revision-compare-side" data-side={side.key} className="min-w-0">
-            <PagePlaceButton
-              place={sidePlace(side.id, side.name, page)}
-              marks={side.key === 'older' ? before : marks}
-              color={MARK_COLOR}
-              label={t('cards.revisionCompare.open', { side: side.name, page })}
-              thumbnailMaxHeight={THUMBNAIL_MAX_HEIGHT}
-              eager={eager}
-              className="w-full"
-            >
-              <span className="card-caption text-muted-foreground px-0.5">{side.name}</span>
-            </PagePlaceButton>
+            {comparable ? (
+              <div className="flex min-w-0 flex-col gap-1.5 p-1">
+                <PageRegionThumbnail
+                  place={sidePlace(side.id, side.name, page)}
+                  color={MARK_COLOR}
+                  maxHeight={THUMBNAIL_MAX_HEIGHT}
+                  clip={false}
+                  marks={side.key === 'older' ? before : marks}
+                  lazy={!eager}
+                  label={t('cards.revisionCompare.side', { side: side.name, page })}
+                />
+                <span className="card-caption text-muted-foreground px-0.5">{side.name}</span>
+              </div>
+            ) : (
+              <PagePlaceButton
+                place={sidePlace(side.id, side.name, page)}
+                marks={side.key === 'older' ? before : marks}
+                color={MARK_COLOR}
+                label={t('cards.revisionCompare.open', { side: side.name, page })}
+                thumbnailMaxHeight={THUMBNAIL_MAX_HEIGHT}
+                eager={eager}
+                className="w-full"
+              >
+                <span className="card-caption text-muted-foreground px-0.5">{side.name}</span>
+              </PagePlaceButton>
+            )}
           </li>
         ))}
       </ul>
-      <ul data-testid="revision-compare-summary" className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5">
-        {summary.map((line, index) => (
-          <li key={index}>{line}</li>
-        ))}
-      </ul>
+      {shown.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <ul data-testid="revision-compare-summary" className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5">
+            {shown.map((change, index) => (
+              <li key={index} data-testid="revision-compare-change">
+                {change.label}
+              </li>
+            ))}
+          </ul>
+          {folded > 0 && (
+            <p className="card-caption text-muted-foreground pl-5" data-testid="revision-compare-minor">
+              {t('cards.revisionCompare.minor', { count: folded })}
+            </p>
+          )}
+        </div>
+      ) : (
+        <ul data-testid="revision-compare-summary" className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5">
+          {summary.map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {comparable && (
+        <button
+          type="button"
+          data-compare-open=""
+          data-testid="revision-compare-open"
+          data-attr="revision-compare-open"
+          aria-label={t('cards.revisionCompare.openCompareLabel', { title })}
+          onClick={openCompare}
+          className={cn(
+            'card-caption text-foreground inline-flex min-h-8 items-center gap-1 self-start font-medium pointer-coarse:min-h-11',
+            'after:absolute after:inset-0 after:rounded-[inherit] after:content-[""]',
+            'rounded-control outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring',
+          )}
+        >
+          {t('cards.revisionCompare.openCompare')}
+          <ChevronRight aria-hidden className="size-3.5" />
+        </button>
+      )}
+      {compareElement}
     </Card>
   )
 }

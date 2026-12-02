@@ -118,9 +118,43 @@ export const fixtureLoader: SourceLoader = async (file: CompareFile) => {
   return fixtureSource(revision, pages)
 }
 
+/** In the order a reader found them, not by importance: the compare view puts what matters first. */
 export const FIXTURE_OVERLAYS: readonly CompareRegion[] = [
-  { page: 1, x: 0.48, y: 0.1, w: 0.14, h: 0.36, label: 'Trennwand um 60 cm versetzt' },
-  { page: 1, x: 0.34, y: 0.42, w: 0.12, h: 0.18, label: 'Türanschlag gedreht' },
+  {
+    page: 1,
+    x: 0.66,
+    y: 0.87,
+    w: 0.3,
+    h: 0.1,
+    label: 'Index C statt B',
+    triage: { kind: 'sheet', sure: 0.95, matters: 0.08 },
+  },
+  {
+    page: 1,
+    x: 0.34,
+    y: 0.42,
+    w: 0.12,
+    h: 0.18,
+    label: 'Türanschlag gedreht',
+    triage: { kind: 'opening', sure: 0.9, matters: 0.7 },
+  },
+  {
+    page: 1,
+    x: 0.48,
+    y: 0.1,
+    w: 0.14,
+    h: 0.36,
+    label: 'Trennwand um 60 cm versetzt',
+    triage: { kind: 'layout', sure: 0.92, matters: 0.95 },
+  },
   { page: 1, x: 0.72, y: 0.08, w: 0.11, h: 0.06, label: 'Neues Fenster im Norden' },
-  { page: 2, x: 0.74, y: 0.18, w: 0.12, h: 0.2, label: 'Zusätzliche Steigung' },
+  {
+    page: 2,
+    x: 0.74,
+    y: 0.18,
+    w: 0.12,
+    h: 0.2,
+    label: 'Zusätzliche Steigung',
+    triage: { kind: 'dimension', sure: 0.88, matters: 0.9 },
+  },
 ]

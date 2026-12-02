@@ -28,11 +28,13 @@ vi.mock('../../hooks/use-revision-visual-changes', () => ({
 const marks = vi.hoisted(() => ({
   recheck: vi.fn(),
   update: vi.fn(),
+  list: vi.fn(),
 }))
 
 vi.mock('@/lib/annotations/client', () => ({
   recheckMarks: marks.recheck,
   updateAnnotation: marks.update,
+  listAnnotations: marks.list,
 }))
 
 const idleVisual = (over: Partial<UseRevisionVisualChanges> = {}): UseRevisionVisualChanges => ({
@@ -122,6 +124,7 @@ afterEach(() => restoreObservers())
 beforeEach(() => capture.mockReset())
 beforeEach(() => {
   marks.recheck.mockReset()
+  marks.list.mockReset()
   marks.update.mockReset()
   marks.recheck.mockResolvedValue({ olderId: 'older', olderName: OLDER.filename, newerId: 'newer', marks: [], withheld: false })
   marks.update.mockResolvedValue({})
@@ -299,12 +302,28 @@ describe('RevisionCompare keyboard', () => {
   })
 })
 
+describe('RevisionCompare header', () => {
+  it('names the plan both files are of, and shows each file name once, on its pane', async () => {
+    await open(setup(2, 2))
+    expect(screen.getByTestId('compare-title')).toHaveTextContent('Grundriss: what changed')
+    expect(screen.getByTestId('compare-names')).toHaveClass('sr-only')
+    expect(within(screen.getByTestId('pane-older')).getByText('Grundriss_B.pdf')).toBeInTheDocument()
+    const shown = screen.getAllByText('Grundriss_B.pdf').filter((node) => !node.closest('.sr-only'))
+    expect(shown).toHaveLength(1)
+  })
+
+  it('opens at the page it was asked for', async () => {
+    await open(setup(3, 3), { initialPage: 2 })
+    expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 2 of 3')
+  })
+})
+
 describe('RevisionCompare overlays', () => {
-  it('draws each region of the current page where regionToPixels puts it, numbered across pages', async () => {
+  it('draws each region of the current page where regionToPixels puts it, numbered page by page', async () => {
     const overlays = [region(), region({ page: 2, label: 'Treppe' }), region({ x: 0.1, y: 0.1, w: 0.2, h: 0.2, label: 'Fenster' })]
     await open(setup(2, 2), { overlays })
     const boxes = screen.getAllByTestId('compare-region')
-    expect(boxes.map((box) => box.dataset.region)).toEqual(['1', '3'])
+    expect(boxes.map((box) => box.dataset.region)).toEqual(['1', '2'])
     const expected = regionToPixels(overlays[0] as CompareRegion, SIZE)
     const scale = parseFloat(boxes[0]?.style.width ?? '0') / expected.width
     expect(scale).toBeGreaterThan(0)
@@ -495,23 +514,23 @@ describe('RevisionCompare: one active change across sheet and list', () => {
     await open(setup(2, 2), { overlays })
     fireEvent.pointerEnter(row(/Wand/))
     expect(box(1)).toHaveAttribute('data-active', 'true')
-    expect(box(3).className).toContain('opacity-60')
+    expect(box(2).className).toContain('opacity-60')
     fireEvent.pointerLeave(row(/Wand/))
     expect(box(1)).not.toHaveAttribute('data-active')
     fireEvent.focus(row(/Fenster/))
-    expect(box(3)).toHaveAttribute('data-active', 'true')
+    expect(box(2)).toHaveAttribute('data-active', 'true')
   })
 
   it('lights the row while its box is hovered, and pins it on a click', async () => {
     await open(setup(2, 2), { overlays })
-    fireEvent.pointerEnter(box(3))
+    fireEvent.pointerEnter(box(2))
     expect(row(/Fenster/)).toHaveAttribute('data-active', 'true')
     expect(row(/Fenster/)).not.toHaveAttribute('aria-current')
-    fireEvent.click(box(3))
-    fireEvent.pointerLeave(box(3))
+    fireEvent.click(box(2))
+    fireEvent.pointerLeave(box(2))
     expect(row(/Fenster/)).toHaveAttribute('aria-current', 'true')
     expect(row(/Fenster/)).toHaveAttribute('data-active', 'true')
-    expect(box(3)).toHaveAttribute('aria-pressed', 'true')
+    expect(box(2)).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('marks only the one pinned row as current, not every row on the page', async () => {
@@ -539,7 +558,7 @@ describe('RevisionCompare: one active change across sheet and list', () => {
       await waitFor(() => expect(scrollTo).toHaveBeenCalled())
       const frame = scrollTo.mock.contexts.at(-1) as HTMLElement
       expect(frame.hasAttribute('data-compare-frame')).toBe(true)
-      expect(within(frame).getByTestId('compare-region')).toHaveAttribute('data-region', '2')
+      expect(within(frame).getByTestId('compare-region')).toHaveAttribute('data-region', '3')
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'scrollTo', original)
       else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo')
@@ -746,6 +765,36 @@ describe('RevisionCompare: the open marks of the older Fassung', () => {
 
     expect(await screen.findByTestId('recheck-action-failed')).toBeInTheDocument()
     expect(screen.getByTestId('recheck-resolve')).toBeEnabled()
+  })
+
+  it('says quietly after the changes that a recheck failed, with a way to try again', async () => {
+    marks.recheck.mockRejectedValueOnce(new Error('503'))
+    marks.list.mockResolvedValue({ annotations: [{ status: 'open', shape: 'region' }], canAnnotate: true })
+    await open(setup(1, 1), { overlays: [region()] })
+
+    const failed = await screen.findByTestId('recheck-error')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    const changes = screen.getByTestId('compare-changes')
+    const rowAt = Array.from(changes.querySelectorAll('[data-testid="compare-change"], [data-testid="recheck-error"]'))
+    expect(rowAt.indexOf(failed)).toBe(rowAt.length - 1)
+
+    fireEvent.click(within(failed).getByTestId('recheck-retry'))
+    await waitFor(() => expect(marks.recheck).toHaveBeenCalledTimes(2))
+    expect(await screen.findByTestId('compare-change')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('recheck-error')).not.toBeInTheDocument())
+  })
+
+  it('says nothing of a failed recheck when the older Fassung had no open mark to recheck', async () => {
+    marks.recheck.mockRejectedValueOnce(new Error('503'))
+    marks.list.mockResolvedValue({
+      annotations: [{ status: 'resolved', shape: 'region' }, { status: 'open', shape: 'line' }],
+      canAnnotate: true,
+    })
+    await open(setup(1, 1), { overlays: [region()] })
+
+    await waitFor(() => expect(marks.list).toHaveBeenCalledWith('older'))
+    await screen.findByTestId('compare-change')
+    expect(screen.queryByTestId('recheck-error')).not.toBeInTheDocument()
   })
 
   it('offers no change to a reader who may not edit the marks', async () => {

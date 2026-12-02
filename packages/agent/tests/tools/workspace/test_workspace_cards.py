@@ -248,6 +248,47 @@ async def test_a_comparison_puts_both_pages_and_the_boxes_in_the_chat(server, re
     assert answer_card_adapter.validate_python(card).model_dump(exclude_none=True) == card
 
 
+async def test_a_comparison_carries_each_change_s_triage_so_the_card_can_order_and_fold(server, registry) -> None:
+    triaged = {
+        **COMPARED,
+        "regions": [
+            {**COMPARED["regions"][0], "triage": {"kind": "dimension", "sure": 0.9, "matters": 0.92}},
+            {**COMPARED["regions"][1], "triage": {"kind": "sheet", "sure": 0.95, "matters": 0.1}},
+            {
+                "page": 2,
+                "x": 0.2,
+                "y": 0.2,
+                "w": 0.1,
+                "h": 0.1,
+                "label": "unknown kind",
+                "triage": {"kind": "x", "matters": 1},
+            },
+            {"page": 2, "x": 0.3, "y": 0.3, "w": 0.1, "h": 0.1, "label": "untriaged", "triage": None},
+        ],
+    }
+    server.append(structured_answer(triaged, "{}"))
+
+    await workspace.run_call("document-revision-compare", COMPARE_INPUT)
+
+    (card,) = registry.snapshot()
+    assert [(change["label"], change.get("triage")) for change in card["changes"]] == [
+        ("Laufbreite 1,10 m statt 1,00 m", {"kind": "dimension", "sure": 0.9, "matters": 0.92}),
+        ("Plankopf", {"kind": "sheet", "sure": 0.95, "matters": 0.1}),
+        ("unknown kind", None),
+        ("untriaged", None),
+    ]
+    assert answer_card_adapter.validate_python(card).model_dump(exclude_none=True) == card
+
+
+def test_the_card_knows_every_kind_the_triage_can_name() -> None:
+    from typing import get_args
+
+    from agent.cards.revision_compare_card import TriageKind
+    from agent.knowledge.revision_triage import Kind
+
+    assert set(get_args(TriageKind)) == set(get_args(Kind))
+
+
 async def test_a_comparison_that_names_its_documents_puts_the_file_names_on_the_card(server, registry) -> None:
     named = {**COMPARED, "older_name": "Grundriss_A.pdf", "newer_name": " Grundriss_B.pdf "}
     server.append(structured_answer(named, "{}"))

@@ -330,7 +330,14 @@ adds `triage` (`kind`, `sure`, `matters`); the places come back ordered by
 `matters`, and the change list shows the ones below 0.5 under "probably no design
 change" (ADR-0064, use 13). A place without an answer (a markup, a licensed
 copy not confirmed for AI processing, a decision that did not run) carries no
-`triage` and is listed with the places that matter, never under the minor ones. Nothing is cached: reading is faster than a cache round trip. A scan, a
+`triage` and is listed with the places that matter, never under the minor ones.
+The compare view numbers the places page by page and, on a page, by `matters`
+(untriaged first among equals), so the numbered boxes on the sheet and the rows
+of the list agree (`numberRegions`, `byImportance`); a page's sentences stay
+paired with the place they were said of. The chat card orders its lines the
+same way and folds the minor ones into „und 1 kleinere Änderung“
+(`RevisionCompareCard`, `rankedChanges`); `triage` reaches it on each change
+(`tools/workspace/cards.py`, `_compare_triage`). Nothing is cached: reading is faster than a cache round trip. A scan, a
 page without enough linework, two sheets that share no texts and differ in size,
 or two drawings that differ in more than a third of their linework fall through to
 the picture comparison, which
@@ -349,6 +356,19 @@ person is told that, rather than shown an empty panel that could mean a failure.
 Errors are 404 (page missing), 409 (not ingested), 503 (no vision model) and 502
 (model failed). The text comparison of two same-name versions is a line diff
 (`client.diff` in `document-revisions.tsx`).
+
+### The compare view
+
+The dialog's title names the plan both files are of, without what tells them
+apart („Grundriss 1OG: was sich geändert hat“, `sharedSheetName`); each file
+name stands once, on its pane (side by side) or its tag (swiped); overlaid, the
+colour key says older and newer and names the file under the pointer. „Einpassen“ fits the whole sheet at the largest scale its pane allows
+in both width and height, centred; side by side, the two panes stand beside each
+other or one above the other, whichever shows the sheet larger
+(`sideArrangement`: a landscape plan on a phone is stacked, a tall schedule on a
+desk is not). On a phone the changes open from a button under the sheet, so the
+three views keep the toolbar's row. Opened from a chat card, the view starts at
+the card's page with the card's changes (`openRevisionCompare(…, { page })`).
 
 ### Open marks on the new revision
 
@@ -376,6 +396,12 @@ image inside the option (the changed places, then tiles around where the place
 is expected), and "none of them". A sure pick becomes `placed`
 (`method: "decision"`) and the verdict is asked on it; anything else keeps the
 geometry's answer (`revision_place.py`, at most 12 marks per recheck).
+
+The list stands after the changes, since the changes are what the view was
+opened for. When the recheck fails, one quiet line after the changes says so,
+with „Erneut versuchen“; it is never shown when the older Fassung had no open
+mark to recheck (`useMarkRecheck` asks for the older document's marks before it
+says anything).
 
 The list in the compare view ("Open marks from …") shows each mark's number,
 text and verdict; "Show" frames its place on the older sheet and where it lies

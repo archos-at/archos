@@ -32,8 +32,19 @@ export interface CompareTriage {
 
 export const MINOR_BELOW = 0.5
 
-export const isMinor = (region: Pick<CompareRegion, 'triage'>): boolean =>
-  region.triage !== undefined && region.triage.matters < MINOR_BELOW
+interface Triaged {
+  triage?: { matters: number } | null
+}
+
+export const mattersOf = (item: Triaged): number => item.triage?.matters ?? 1
+
+export const isMinor = (item: Triaged): boolean => mattersOf(item) < MINOR_BELOW
+
+export const byImportance = <T extends Triaged>(items: readonly T[]): T[] =>
+  items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => mattersOf(b.item) - mattersOf(a.item) || a.index - b.index)
+    .map(({ item }) => item)
 
 export interface CompareRegion {
   page: number

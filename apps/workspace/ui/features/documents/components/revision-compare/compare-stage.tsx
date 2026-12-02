@@ -15,7 +15,7 @@ import { RegionBoxes } from './region-boxes'
 import { MarkPlace, type MarkPlaces } from './mark-place'
 import { SwipeDivider } from './swipe-divider'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
-import { hasPage } from './lib/pages'
+import { hasPage, type PaneDirection } from './lib/pages'
 import type { NumberedRegion } from './lib/regions'
 import { NEWER_INK, OLDER_INK } from './lib/tint'
 import type { ActiveRegion } from './use-active-region'
@@ -30,6 +30,7 @@ export interface Side {
 
 export interface StageProps {
   mode: CompareMode
+  arrangement?: PaneDirection
   sides: { older: Side; newer: Side }
   page: number
   stage: PageSize | null
@@ -64,7 +65,7 @@ export function alignedTransform(
   return { transform: `matrix(${values.map((value) => value.toFixed(6)).join(',')})`, transformOrigin: '0 0' }
 }
 
-const FRAME_CLASS = 'bg-surface-sunken flex min-h-0 overflow-auto p-4 touch-pan-x touch-pan-y'
+const FRAME_CLASS = 'bg-surface-sunken flex min-h-0 overflow-auto p-2 touch-pan-x touch-pan-y'
 const PAN_CLASS = 'cursor-grab data-[panning=true]:cursor-grabbing data-[panning=true]:select-none'
 
 export function Stage(props: StageProps): JSX.Element {
@@ -84,7 +85,7 @@ const tails = (sides: { older: Side; newer: Side }): { older: number; newer: num
 const sourceHasPage = (side: Side, page: number): boolean =>
   side.source !== null && hasPage(side.source.pageCount, page)
 
-function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable, markPlace }: StageProps & { stage: PageSize }): JSX.Element {
+function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable, markPlace, arrangement = 'columns' }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const olderFrame = useRef<HTMLDivElement | null>(null)
   const newerFrame = useRef<HTMLDivElement | null>(null)
@@ -135,7 +136,11 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
   }
 
   return (
-    <div className="flex h-full flex-col gap-3 md:flex-row" data-testid="stage-side">
+    <div
+      className={cn('flex h-full gap-2', arrangement === 'rows' ? 'flex-col' : 'flex-row')}
+      data-testid="stage-side"
+      data-arrangement={arrangement}
+    >
       {pane('older', olderFrame, newerFrame)}
       {pane('newer', newerFrame, olderFrame)}
     </div>
