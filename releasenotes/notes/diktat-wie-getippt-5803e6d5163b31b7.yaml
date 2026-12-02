@@ -4,12 +4,14 @@ features:
   - >
     Dictation now writes up what you say as the message you would have typed:
     corrections such as „nein, ich meine …“ are applied, punctuation and
-    building terms are fixed, and a spoken list becomes a list. You can speak
-    for up to ten minutes instead of 45 seconds, hold the microphone while you
-    talk and let go to insert, and press Esc to discard a recording. In the
-    message field, Ctrl/⌘ + Shift + Space does the same as the button. A
-    dictation continues what you already wrote, and a long one is written up
-    while you speak, so the text is there moments after you stop.
+    building terms are fixed, and a spoken list becomes a list.
+  - >
+    You can dictate for up to ten minutes instead of 45 seconds, and a long
+    dictation is written up while you speak, so the text is there moments
+    after you stop.
+  - >
+    Hold the microphone while you talk and let go to insert, or press
+    Ctrl/⌘ + Shift + Space in the message field; Esc discards a recording.
 operators:
   - >
     The write-up runs on the organization's Small model and is booked with the
