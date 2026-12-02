@@ -181,6 +181,7 @@ describe('SourcePreviewChip', () => {
           origin: 'ris',
           url: 'https://www.ris.bka.gv.at/x',
           laneLabel: 'Landesrecht',
+          line: { site_name: 'RIS' },
           bindingNote: 'Macht die OIB-Richtlinien in Wien verbindlich.',
         })}
       />
@@ -193,7 +194,7 @@ describe('SourcePreviewChip', () => {
     expect(await screen.findByText('Binding effect')).toBeInTheDocument()
     expect(screen.getByText('Macht die OIB-Richtlinien in Wien verbindlich.')).toBeInTheDocument()
     expect(screen.getByText('Landesrecht')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open on ris\.bka\.gv\.at/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open in RIS' })).toHaveAttribute(
       'href',
       'https://www.ris.bka.gv.at/x'
     )

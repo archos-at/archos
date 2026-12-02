@@ -35,6 +35,7 @@ export const chat = {
       interpretive: 'Auslegend',
     },
     openAtSite: 'Open on {host}',
+    openInSource: 'Open in {label}',
     renditionNote: 'PDF preview of the original',
     renditionPending: 'Creating PDF preview…',
     downloadOriginal: 'Download original',

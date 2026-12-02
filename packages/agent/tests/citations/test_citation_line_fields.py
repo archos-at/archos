@@ -11,9 +11,11 @@ from agent.citations.registry import SourceRegistry
 from agent.citations.roles import use_for_entry
 from agent.citations.session import _registry_from_cached_entries
 from agent.citations.wire import source_entry_to_wire
+from agent.common import web_sources
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.knowledge_context import use_for_source_ref
+from agent.common.web_sources import SourceHosts
 
 ACT = {
     "workId": "work:building-act",
@@ -182,6 +184,22 @@ def test_a_source_no_record_reaches_carries_none_of_it():
     absent = ("role", "designation", "edition_label", "issuer", "route", "role_since", "as_of", "last_checked_at")
     absent += ("freshness", "language", "text_status")
     assert not set(absent) & set(wire)
+
+
+GAZETTE = SourceHosts(
+    title="Gazette of Xanadu", country="XA", hosts=("gazette.xa.example",), copy_hosts=(), name="Gazette"
+)
+
+
+def test_a_passage_at_a_legal_database_names_the_database_its_link_opens(monkeypatch):
+    monkeypatch.setattr(web_sources, "configured_sources", lambda: (GAZETTE,))
+    assert source_entry_to_wire(_at_the_gazette())["site_name"] == "Gazette"
+
+
+def test_a_page_on_a_host_no_record_names_carries_no_site_name(monkeypatch):
+    monkeypatch.setattr(web_sources, "configured_sources", lambda: (GAZETTE,))
+    web = SourceEntry(title="Building rules explained", source_type="web_search", url="https://guide.example.com/rules")
+    assert "site_name" not in source_entry_to_wire(web)
 
 
 def test_a_use_the_bff_sends_malformed_dates_for_states_no_date():

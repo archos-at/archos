@@ -5088,6 +5088,10 @@
     "de": "Die Trennlinien zwischen den Bereichen der Seitenleiste fehlen nun sowohl in der Seitenleiste als auch in der Tab-Leiste auf dem Smartphone."
   },
   {
+    "en": "The link in a source's preview now names where it opens: a legal database by its name, such as the RIS, and a website by its address, such as topwien.at. Before, every link said it opened in the RIS.",
+    "de": "Der Link in der Vorschau einer Quelle sagt jetzt, wo er öffnet: eine Rechtsdatenbank mit ihrem Namen, etwa „Im RIS öffnen“, und eine Website mit ihrer Adresse, etwa „Auf topwien.at öffnen“. Bisher hieß es bei jedem Link, er öffne im RIS."
+  },
+  {
     "en": "The list of Outlook imports shows how many mail threads an import started or added to, and how many mails the project already had.",
     "de": "Die Liste der Outlook-Importe zeigt, wie viele Mail-Threads ein Import neu erstellt oder ergänzt hat und wie viele Mails das Projekt bereits hat."
   },

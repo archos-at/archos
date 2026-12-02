@@ -130,6 +130,65 @@ def test_an_unreadable_record_set_knows_no_copy_and_fails_no_search(monkeypatch)
         web_sources._sources_under.cache_clear()
 
 
+def test_a_link_on_a_legal_database_s_host_is_named_by_its_record():
+    web_sources._sources_under.cache_clear()
+    assert web_sources.source_name_at("https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW") == "RIS"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://jusline.at/gesetz/wgarg",  # a copy host names no source
+        "http://www.ris.bka.gv.at/GeltendeFassung.wxe",  # an address that is not https
+        "https://www.topwien.at/bauordnung",  # a web site no record holds
+        "https://sub.ris.bka.gv.at/x",  # a host the record does not list exactly
+        "",
+        None,
+    ],
+)
+def test_a_link_no_record_names_has_no_source_name(url):
+    web_sources._sources_under.cache_clear()
+    assert web_sources.source_name_at(url) is None
+
+
+def test_a_record_without_a_lookup_names_no_source(tmp_path, monkeypatch):
+    from public_sources_testing import HTML_PAGE
+    from public_sources_testing import html_source
+    from public_sources_testing import write_source
+
+    write_source(tmp_path, html_source(), {"bo.html": HTML_PAGE})
+    monkeypatch.setenv("PUBLIC_SOURCES_DIR", str(tmp_path))
+    web_sources._sources_under.cache_clear()
+    try:
+        (source,) = web_sources.configured_sources()
+        assert source.name == ""
+        assert web_sources.source_name_at("https://law.example.org/bo.html") is None
+    finally:
+        web_sources._sources_under.cache_clear()
+
+
+def test_a_released_record_the_turn_carries_names_its_links(monkeypatch):
+    from agent_testing.law_lookup_parity import released_record
+
+    from agent.common.knowledge_context import LawSource
+
+    record = released_record()
+    record["lookup"]["wording"]["source"] = "Gazette-as-released"
+    monkeypatch.setenv("PUBLIC_SOURCES_DIR", "/nonexistent/sources")
+    web_sources._sources_under.cache_clear()
+    released = LawSource(key=record["id"], revision_id="r1", country="XR", config=record)
+    set_turn_knowledge_context(
+        KnowledgeContext(gate="core", site_country="XR", sources=(released,), retrieval_countries=frozenset({"XR"}))
+    )
+    try:
+        host = record["hosts"][0]
+        assert web_sources.source_name_at(f"https://{host}/x") == "Gazette-as-released"
+        assert web_sources.source_name_at(f"https://{record['copy_hosts'][0]}/x") is None
+    finally:
+        set_turn_knowledge_context(None)
+        web_sources._sources_under.cache_clear()
+
+
 GUIDELINE = EditionUse(
     work_id="xr:guideline-2",
     edition_id="xr:guideline-2:2023",

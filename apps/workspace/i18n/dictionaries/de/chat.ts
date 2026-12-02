@@ -36,6 +36,7 @@ export const chat: typeof en.chat = {
       interpretive: 'Auslegend',
     },
     openAtSite: 'Auf {host} öffnen',
+    openInSource: 'Im {label} öffnen',
     renditionNote: 'PDF-Vorschau des Originals',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     downloadOriginal: 'Original herunterladen',

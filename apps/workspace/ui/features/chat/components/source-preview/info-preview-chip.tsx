@@ -125,7 +125,7 @@ export const InfoPreviewChip: FC<{
           {onDownload ? (
             <PeekDownloadButton tint={signal} onDownload={onDownload} pending={downloadPending} />
           ) : url ? (
-            <ExternalSourceLink url={url} tint={signal} />
+            <ExternalSourceLink url={url} tint={signal} label={citation?.document.line?.site_name} />
           ) : (
             <span />
           )}
