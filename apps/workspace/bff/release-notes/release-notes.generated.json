@@ -41,6 +41,62 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "A file's menu has „Link kopieren“ and „In neuem Tab öffnen“. The link opens the file in its folder.",
+            "de": "Im Menü einer Datei finden Sie „Link kopieren“ und „In neuem Tab öffnen“. Der Link öffnet die Datei in ihrem Ordner."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Files and folders can now be copied as in Finder: „Duplizieren“ and „Kopieren nach …“ in a file's or folder's menu and on a selection, Alt (Option) while dropping, or Ctrl+C then Ctrl+V. A folder is copied with everything in it.",
+            "de": "Dateien und Ordner lassen sich jetzt wie im Finder kopieren: über „Duplizieren“ und „Kopieren nach …“ im Menü einer Datei oder eines Ordners sowie bei einer Auswahl, mit Alt (Option) beim Ablegen oder mit Ctrl+C und anschließend Ctrl+V. Ein Ordner wird samt Inhalt kopiert."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Each copy is a searchable file of its own, without the original's earlier Fassungen, notes or review, and „Rückgängig“ deletes the copies again, copied folders included.",
+            "de": "Jede Kopie ist eine eigene durchsuchbare Datei ohne frühere Fassungen, Notizen oder Prüfungen des Originals, und „Rückgängig“ löscht die Kopien wieder, einschließlich kopierter Ordner."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Drag a file out of the browser onto your desktop or into an e-mail, and it is saved there (Chrome and Edge).",
+            "de": "Ziehen Sie eine Datei aus dem Browser auf Ihren Desktop oder in eine E-Mail, wird sie dort gespeichert (Chrome und Edge)."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "A folder's menu has „Hierher hochladen …“: upload files straight into that folder without opening it first.",
+            "de": "Über „Hierher hochladen …“ im Ordnermenü laden Sie Dateien direkt in diesen Ordner hoch, ohne ihn vorher zu öffnen."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "The open file has „Vorherige Datei“ and „Nächste Datei“ in its header, so you can go through a folder's plans one after the other.",
+            "de": "Die geöffnete Datei zeigt in der Kopfzeile „Vorherige Datei“ und „Nächste Datei“ an, sodass Sie die Pläne eines Ordners nacheinander durchgehen können."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Files can be sorted by type, so drawings, models and PDFs stand together.",
+            "de": "Dateien lassen sich nach Typ sortieren, sodass Zeichnungen, Modelle und PDFs gruppiert angezeigt werden."
+          }
+        },
+        {
+          "section": "features",
           "area": "answers",
           "text": {
             "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
@@ -65,6 +121,22 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Several selected files can now be deleted in one step with \"Löschen\" beside \"Verschieben\", or from the selection's right-click menu. They go to the Papierkorb together, and one \"Rückgängig\" brings them all back.",
+            "de": "Mehrere ausgewählte Dateien lassen sich jetzt mit „Löschen“ neben „Verschieben“ oder über das Rechtsklick-Menü der Auswahl in einem Schritt löschen. Sie werden gemeinsam in den Papierkorb verschoben. Ein Klick auf „Rückgängig“ stellt alle wieder her."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Files you may not delete are named in a message and stay where they were. In Meine Ablage, which has no Papierkorb, the question says the files are deleted for good.",
+            "de": "Dateien, die Sie nicht löschen dürfen, werden in einer Nachricht genannt und bleiben an ihrem bisherigen Speicherort. In Meine Ablage, die keinen Papierkorb hat, weist die Abfrage darauf hin, dass die Dateien endgültig gelöscht werden."
+          }
+        },
+        {
+          "section": "features",
           "area": "administration",
           "text": {
             "en": "The AI model settings now have three choices instead of six: Agent, which answers in the chat, Small, for the helpers around each answer, and Vision, which reads images and drawings. Every job now sits under the slot that names it, and the search and document summaries follow your choice too.",
@@ -73,10 +145,50 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "In Dateien you can now select folders together with files, as in Finder: Ctrl or Cmd + click, Shift + click, drawing a box and Ctrl + A take folders too, and Ctrl + click on a folder selects it instead of opening it.",
+            "de": "In Dateien können Sie jetzt wie im Finder Ordner zusammen mit Dateien auswählen: Mit Ctrl- oder Cmd-Klick, Shift-Klick, durch Aufziehen eines Auswahlrahmens und mit Ctrl + A werden auch Ordner ausgewählt; ein Ctrl-Klick auf einen Ordner wählt ihn aus, statt ihn zu öffnen."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "\"Verschieben\", the selection's right-click menu or dragging a selected item onto a folder moves files and folders together in one step, and a taken name is asked about once, as before. One message counts what moved, and \"Rückgängig\" moves all of it back.",
+            "de": "„Verschieben“ im Rechtsklickmenü der Auswahl oder das Ziehen eines ausgewählten Elements auf einen Ordner verschiebt Dateien und Ordner gemeinsam in einem Schritt. Bei einem bereits vergebenen Namen werden Sie wie bisher nur einmal gefragt. Eine Meldung zeigt die Anzahl der verschobenen Elemente, und „Rückgängig“ macht alle Verschiebungen rückgängig."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "\"Löschen\" on a selection takes the selected folders to the Papierkorb with everything in them. \"Als ZIP herunterladen\" packs them whole, beside the selected files.",
+            "de": "„Löschen“ verschiebt die ausgewählten Ordner samt Inhalt in den Papierkorb. „Als ZIP herunterladen“ packt sie vollständig zusammen mit den ausgewählten Dateien in eine ZIP-Datei."
+          }
+        },
+        {
+          "section": "features",
           "area": "answers",
           "text": {
             "en": "Asked whether a PDF drawing is legible, ARCHOS now checks the drawing's text itself for labels printed on top of each other, also where two labels sit on almost the same spot and look like one in the page image. Before, it only looked at the image and could miss exactly the place that cannot be read.",
             "de": "Wenn Sie ARCHOS fragen, ob eine PDF-Zeichnung lesbar ist, prüft ARCHOS nun auch den Text der Zeichnung selbst auf übereinanderliegende Beschriftungen – auch wenn zwei Beschriftungen fast an derselben Stelle stehen und im Seitenbild wie eine einzige aussehen. Bisher betrachtete ARCHOS nur das Bild und konnte genau die unleserliche Stelle übersehen."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Meine Ablage has a Papierkorb. A file or folder you delete there is no longer gone at once: it waits in the bin, which only you see, for 14 days, the toast offers „Rückgängig“, and you can restore it to its folder or delete it for good from the bin glyph in the head.",
+            "de": "Meine Ablage hat einen Papierkorb. Dateien und Ordner, die Sie löschen, werden nicht sofort endgültig gelöscht, sondern bleiben 14 Tage lang im Papierkorb, den nur Sie sehen. Die Toast-Benachrichtigung bietet „Rückgängig“ an. Sie können Dateien und Ordner wieder in ihrem ursprünglichen Ordnerherstellen oder über das Papierkorb-Symbol im Header endgültig löschen."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "In every Papierkorb, a project's, the Bürobibliothek's and Meine Ablage's, you can tick several entries and restore them together, and „Papierkorb leeren“ deletes everything you may delete for good after asking how many entries go. Entries under a retention obligation stay, and the message says how many.",
+            "de": "In den Papierkörben von Projekten, der Bürobibliothek und „Meine Ablage“ können Sie mehrere Einträge markieren und gemeinsam wiederherstellen. Mit „Papierkorb leeren“ löschen Sie nach einer Rückfrage alle Einträge endgültig, die Sie löschen dürfen. Einträge mit Aufbewahrungspflicht bleiben erhalten; die Meldung nennt ihre Anzahl."
           }
         },
         {
@@ -93,6 +205,30 @@
           "text": {
             "en": "Skills no longer come bundled with automation. Your office can use personal, office and project skills in chats with {productName} while the Automation section with its tasks and schedules stays switched off.",
             "de": "Skills sind nicht mehr an Automatisierungen gebunden. Ihr Büro kann persönliche, Büro- und Projekt-Skills in Chats mit {productName} nutzen, während der Bereich Automation mit seinen Aufgaben und Zeitplänen deaktiviert bleibt."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
+            "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Inside a folder, the search offers \"This folder\" or \"Everywhere\". It still searches the whole project, the office library or My files unless you choose the folder; then it looks in that folder and every folder under it, by name and, with Enter, by content.",
+            "de": "In einem Ordner bietet die Suche „Dieser Ordner“ oder „Überall“ an. Sie durchsucht weiterhin das gesamte Projekt, die Bürobibliothek oder „Meine Dateien“, sofern Sie nicht den Ordner auswählen. Dann durchsucht sie diesen Ordner und alle darin enthaltenen Unterordner nach Namen und mit Enter auch nach Inhalten."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "You can now download several selected files, or a whole folder with its subfolders, as one ZIP from a project's files, the Archiv or Meine Ablage: choose „Als ZIP herunterladen“ and the file arrives once it is prepared, with your folders and file names as you see them.",
+            "de": "Sie können jetzt mehrere ausgewählte Dateien oder einen ganzen Ordner mit Unterordnern aus den Projektdateien, dem Archiv oder „Meine Ablage“ als ZIP herunterladen: Wählen Sie „Als ZIP herunterladen“. Sobald die Datei vorbereitet ist, wird sie mit den Ordnern und Dateinamen so heruntergeladen, wie Sie sie sehen."
           }
         },
         {
@@ -121,6 +257,14 @@
         },
         {
           "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "When you have selected several files, dragging one of them now moves all of them into the folder you drop them on, and a right-click on the selection offers to move them all or clear the selection, instead of acting on the one file under the pointer.",
+            "de": "Wenn Sie mehrere Dateien ausgewählt haben, verschiebt das Ziehen einer davon nun alle in den Ordner, auf dem Sie sie ablegen. Ein Rechtsklick auf die Auswahl bietet nun an, alle Dateien zu verschieben oder die Auswahl aufzuheben, statt nur die Datei unter dem Mauszeiger zu bearbeiten."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "building-law",
           "text": {
             "en": "When {productName} says which edition of an OIB-Richtlinie binds your project and since when, it now looks up the Land's ordinance that makes it binding in one step and cites that ordinance, instead of guessing where to look. Where the platform has not yet checked a binding against its source, the answer still tells you so.",
@@ -133,6 +277,102 @@
           "text": {
             "en": "Chat answers are written more plainly, with the result first, then what it rests on, then what is still open. Answers about the building model, calculations, drafts and proposed changes now follow the same rules for evidence as answers about building law.",
             "de": "Chat-Antworten sind einfacher formuliert: zuerst das Ergebnis, dann dessen Grundlage und schließlich offene Punkte. Antworten zum Gebäudemodell, zu Berechnungen, Entwürfen und Änderungsvorschlägen folgen nun denselben Regeln zur Beleglage wie Antworten zum Baurecht."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "Selecting files works the way it does on your computer: Esc clears the selection, Ctrl+A (Cmd+A on a Mac) selects every file in the folder, and a click on an empty spot clears it. With a file open, Ctrl-click on a second one selects both.",
+            "de": "Dateien auswählen funktioniert wie auf Ihrem Computer: Esc hebt die Auswahl auf, Strg+A (Cmd+A auf dem Mac) wählt alle Dateien im Ordner aus und ein Klick auf eine freie Stelle hebt die Auswahl auf. Bei geöffneter Datei wählen Sie mit Strg-Klick auf eine zweite Datei beide aus."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "After moving several files at once, the message offers „Rückgängig“, which puts each file back where it was.",
+            "de": "Nach dem Verschieben mehrerer Dateien auf einmal bietet die Meldung die Option „Rückgängig“, mit der jede Datei an ihren ursprünglichen Speicherort zurückgesetzt wird."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "With a file open beside the list, the up and down arrow keys show the next or previous file.",
+            "de": "Ist neben der Liste eine Datei geöffnet, zeigen die Pfeiltasten nach oben und unten die nächste bzw. vorherige Datei an."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "Folders are sorted the way they are numbered, so „Plan 2“ comes before „Plan 10“.",
+            "de": "Ordner werden nach ihrer Nummerierung sortiert, sodass „Plan 2“ vor „Plan 10“ kommt."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "If you try to close or reload the page while files are still uploading, you are asked first.",
+            "de": "Wenn Sie die Seite schließen oder neu laden möchten, während noch Dateien hochgeladen werden, werden Sie zuerst gefragt."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "Deleting a folder asks in the app's own dialog instead of a browser pop-up.",
+            "de": "Beim Löschen eines Ordners fragt die App in einem eigenen Dialog nach, statt ein Browser-Popup zu verwenden."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "After you delete or rename a file or a folder, the message offers „Rückgängig“.",
+            "de": "Wenn Sie eine Datei oder einen Ordner löschen oder umbenennen, bietet die Meldung „Rückgängig“ an."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "„Alle auswählen“ now selects every file in the folder, also those further down that were not shown yet.",
+            "de": "„Alle auswählen“ wählt jetzt alle Dateien im Ordner aus, auch jene weiter unten, die noch nicht angezeigt werden."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "When many files finish reading, one message counts them instead of one message per file.",
+            "de": "Wenn viele Dateien fertig eingelesen sind, werden sie in einer Meldung zusammengefasst statt in einer Meldung pro Datei."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "If you drop something where it cannot go, for example into a folder you may only read or onto a folder that already has a folder of that name, you are told why. When some files of a move fail, the message says why.",
+            "de": "Wenn Sie etwas an einer Stelle ablegen, an der das nicht möglich ist, etwa in einem Ordner, für den Sie nur Leserechte haben, oder in einem Ordner, in dem bereits ein gleichnamiger Ordner vorhanden ist, wird Ihnen der Grund angezeigt. Wenn das Verschieben einzelner Dateien fehlschlägt, nennt die Meldung den Grund."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "With several files selected, the Delete key (Cmd+Backspace on a Mac) deletes them together, and Shift with the arrow keys widens or narrows the selection. F2 and Delete also work on a folder.",
+            "de": "Wenn Sie mehrere Dateien auswählen, löschen Sie sie gemeinsam mit der Entf-Taste (Cmd+Backspace auf dem Mac). Mit Umschalt- und Pfeiltasten erweitern oder verkleinern Sie die Auswahl. F2 und Entf funktionieren auch bei Ordnern."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "If you may only read a folder, you can still select several files to download them as a ZIP, drag a file out onto your desktop, and download a whole folder as a ZIP.",
+            "de": "Wenn Sie für einen Ordner nur Leserechte haben, können Sie trotzdem mehrere Dateien auswählen und als ZIP herunterladen, eine Datei auf Ihren Desktop ziehen und einen ganzen Ordner als ZIP herunterladen."
           }
         },
         {
@@ -157,6 +397,22 @@
           "text": {
             "en": "Feedback and replies to the team are now written in a rich text editor: format your text, add links and lists, and paste or drop screenshots right where they belong. Screenshots stay in your office's storage.",
             "de": "Feedback und Antworten an das Team verfassen Sie jetzt in einem Rich-Text-Editor: Formatieren Sie Ihren Text, fügen Sie Links und Listen hinzu und fügen Sie Screenshots direkt an der passenden Stelle ein. Screenshots bleiben im Speicher Ihres Büros."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "In Dateien the arrow keys now walk the folders as well as the files, in the list and in the cards: Enter opens a folder, Backspace or Alt+↑ (⌘↑ on a Mac) goes back up, F2 renames the file you are on and Delete removes it.",
+            "de": "In Dateien navigieren die Pfeiltasten jetzt sowohl durch Ordner als auch durch Dateien – in der Listen- und Kartenansicht: Mit Enter öffnen Sie einen Ordner, mit Backspace oder Alt+↑ (⌘↑ auf einem Mac) wechseln Sie eine Ebene nach oben, mit F2 benennen Sie die ausgewählte Datei um und mit Delete löschen Sie sie."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "Going back up a folder returns you to the place in the list you left, with the folder you came from selected; a folder you open starts at the top.",
+            "de": "Wenn Sie eine Ordnerebene nach oben wechseln, kehren Sie zur zuletzt verlassenen Stelle in der Liste zurück; der Ordner, aus dem Sie kommen, ist ausgewählt. Ein geöffneter Ordner beginnt am Listenanfang."
           }
         },
         {
@@ -217,10 +473,50 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
+            "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Dropping a selection onto one of the folders in it is no longer accepted, and a move that fails keeps your selection.",
+            "de": "Das Ablegen einer Auswahl auf einem der darin enthaltenen Ordner wird nicht mehr akzeptiert. Schlägt das Verschieben fehl, bleibt Ihre Auswahl erhalten."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Ctrl+A inside an open dialog no longer selects the files behind it.",
+            "de": "Strg+A wählt in einem geöffneten Dialog nicht mehr die dahinterliegenden Dateien aus."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "agents",
           "text": {
             "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
             "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "After you close a file's rename or delete dialog, you are back on that file instead of at the top of the page.",
+            "de": "Nach dem Schließen des Dialogs zum Umbenennen oder Löschen einer Datei landen Sie wieder bei der Datei statt am Seitenanfang."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "In a folder you may only read, a file's menu now says „Nur lesen“ instead of leaving out rename, move and delete without a word.",
+            "de": "In einem Ordner, in dem Sie nur Leserechte haben, zeigt das Menü einer Datei jetzt „Nur lesen“ an, statt die Optionen zum Umbenennen, Verschieben und Löschen kommentarlos auszublenden."
           }
         },
         {

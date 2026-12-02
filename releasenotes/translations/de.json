@@ -12,6 +12,10 @@
     "de": "Wenn Sie bei den Markierungen, die der Agent jetzt vorschlägt, auf „Im Dokument zeigen“ klicken, wird das Dokument jetzt auch neben Ihrem persönlichen Chat an der entsprechenden Stelle geöffnet, statt anzuzeigen, dass es nicht geöffnet werden konnte."
   },
   {
+    "en": "\"Löschen\" on a selection takes the selected folders to the Papierkorb with everything in them. \"Als ZIP herunterladen\" packs them whole, beside the selected files.",
+    "de": "„Löschen“ verschiebt die ausgewählten Ordner samt Inhalt in den Papierkorb. „Als ZIP herunterladen“ packt sie vollständig zusammen mit den ausgewählten Dateien in eine ZIP-Datei."
+  },
+  {
     "en": "\"Mehr\" in the bottom bar now opens a sheet with only what the bar does not already show, such as Automatisierung, the Büroablage and your account.",
     "de": "„Mehr“ in der unteren Leiste öffnet jetzt ein Sheet mit ausschließlich den Inhalten, die die Leiste nicht bereits anzeigt, etwa Automatisierung, die Büroablage und Ihr Konto."
   },
@@ -22,6 +26,10 @@
   {
     "en": "\"Nicht mehr als Norm führen\" takes a norm off at once and keeps its file in your folders; \"Rückgängig\" brings it back as it was, with its editions, checks and topic. A norm you bought is read like any other once you confirm it.",
     "de": "„Nicht mehr als Norm führen“ entfernt eine Norm sofort und lässt ihre Datei in Ihren Ordnern; „Rückgängig“ stellt sie mit ihren Ausgaben, Prüfungen und ihrem Thema wieder her. Eine gekaufte Norm können Sie nach der Bestätigung wie jede andere lesen."
+  },
+  {
+    "en": "\"Verschieben\", the selection's right-click menu or dragging a selected item onto a folder moves files and folders together in one step, and a taken name is asked about once, as before. One message counts what moved, and \"Rückgängig\" moves all of it back.",
+    "de": "„Verschieben“ im Rechtsklickmenü der Auswahl oder das Ziehen eines ausgewählten Elements auf einen Ordner verschiebt Dateien und Ordner gemeinsam in einem Schritt. Bei einem bereits vergebenen Namen werden Sie wie bisher nur einmal gefragt. Eine Meldung zeigt die Anzahl der verschobenen Elemente, und „Rückgängig“ macht alle Verschiebungen rückgängig."
   },
   {
     "en": "\"Wie vorgeschlagen ablegen\" on a row now reports when the mail has landed and where, or what failed. On a phone it appears only on the open mail.",
@@ -496,6 +504,10 @@
     "de": "Wenn sich eine Datei {productName} nach dem Ablegen geändert hat, können Sie jetzt das Projektdokument mit einem Klick aktualisieren. Die Karte warnt Sie vorher, wenn jemand anderes das Dokument geändert hat."
   },
   {
+    "en": "A file's menu has „Link kopieren“ and „In neuem Tab öffnen“. The link opens the file in its folder.",
+    "de": "Im Menü einer Datei finden Sie „Link kopieren“ und „In neuem Tab öffnen“. Der Link öffnet die Datei in ihrem Ordner."
+  },
+  {
     "en": "A filed Recherchebericht now always lands in the project its research was run for. Before, a report from a run started outside a project, or from an older run reopened while another project was open, could end up in the wrong project, with that project's Bundesland on its cover sheet.",
     "de": "Ein abgelegter Recherchebericht landet jetzt immer in dem Projekt, für das die Recherche tatsächlich durchgeführt wurde. Früher konnte ein Bericht aus einem außerhalb eines Projekts gestarteten Recherchelauf oder aus einem älteren, bei geöffnetem anderem Projekt wieder geöffneten Lauf im falschen Projekt landen, mit dem Bundesland dieses Projekts auf dem Deckblatt."
   },
@@ -582,6 +594,10 @@
   {
     "en": "A folder you may only read now says so when you drag files or documents over it, and its files can no longer be dragged out.",
     "de": "Ein Ordner, für den Sie jetzt nur Leserechte haben, zeigt dies an, wenn Sie Dateien oder Dokumente darüber ziehen; Dateien lassen sich nicht mehr aus ihm herausziehen."
+  },
+  {
+    "en": "A folder's menu has „Hierher hochladen …“: upload files straight into that folder without opening it first.",
+    "de": "Über „Hierher hochladen …“ im Ordnermenü laden Sie Dateien direkt in diesen Ordner hoch, ohne ihn vorher zu öffnen."
   },
   {
     "en": "A folder's own access list now names people instead of roles, each allowed to read or also to edit. Switch on \"Alle Projektmitglieder dürfen lesen\" when the whole project may read a folder and only some may change it.",
@@ -1060,6 +1076,10 @@
     "de": "Eine Suche nach Dokumenten, die auf eine Norm oder einen Plan verweisen, findet diese jetzt unabhängig von der Schreibweise: ÖNORM B 1600 findet auch Dokumente mit B1600, und EP-05 auch Dokumente mit EP05 und EP.05. Bisher wurden Dokumente mit abweichender Schreibweise nicht gefunden, ohne dass darauf hingewiesen wurde."
   },
   {
+    "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
+    "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
+  },
+  {
     "en": "A search over your files or the Archiv that failed to run, for instance because it timed out, used to report \"no matches for …\", a statement about your own documents that Piloti had no way of making. Now it says the search failed and offers to run the same query again.",
     "de": "Eine Suche in Ihren Dateien oder im Archiv, die nicht laufen konnte, etwa weil die Zeit abgelaufen ist, meldete bisher „keine Treffer für …“. Das war eine Aussage über Ihre eigenen Dokumente, die Piloti gar nicht beurteilen konnte. Jetzt sagt Piloti, dass die Suche fehlgeschlagen ist, und bietet an, dieselbe Anfrage erneut auszuführen."
   },
@@ -1316,12 +1336,24 @@
     "de": "Nach der Ablage sehen Sie für jeden Teil, in welchem Ordner er abgelegt wurde und zu welcher Fassung er geworden ist."
   },
   {
+    "en": "After moving several files at once, the message offers „Rückgängig“, which puts each file back where it was.",
+    "de": "Nach dem Verschieben mehrerer Dateien auf einmal bietet die Meldung die Option „Rückgängig“, mit der jede Datei an ihren ursprünglichen Speicherort zurückgesetzt wird."
+  },
+  {
     "en": "After the correspondents change the subject, later replies are still offered their E-Mail-Verlauf first, and a reply is no longer missed because many other Verläufe share its subject.",
     "de": "Wenn die Beteiligten den Betreff ändern, wird späteren Antworten weiterhin zuerst der passende E-Mail-Verlauf angeboten, und Antworten werden nicht mehr übersehen, nur weil viele andere Verläufe denselben Betreff haben."
   },
   {
     "en": "After you answer a clarifying question, a note at the bottom of the chat now shows that Piloti is still working. The chat used to look finished while the answer was still coming.",
     "de": "Nachdem Sie eine Rückfrage beantwortet haben, zeigt ein Hinweis unten im Chat jetzt, dass Piloti weiterarbeitet. Bisher wirkte der Chat fertig, obwohl die Antwort noch kam."
+  },
+  {
+    "en": "After you close a file's rename or delete dialog, you are back on that file instead of at the top of the page.",
+    "de": "Nach dem Schließen des Dialogs zum Umbenennen oder Löschen einer Datei landen Sie wieder bei der Datei statt am Seitenanfang."
+  },
+  {
+    "en": "After you delete or rename a file or a folder, the message offers „Rückgängig“.",
+    "de": "Wenn Sie eine Datei oder einen Ordner löschen oder umbenennen, bietet die Meldung „Rückgängig“ an."
   },
   {
     "en": "After you filed a mail in the E-Mail-Eingang, it stayed open for a moment as „(ohne Betreff)“ with its text marked as filed before the next mail came up. The next mail now opens as soon as you press „Ablegen“, and a message says where everything went once it has landed.",
@@ -2144,6 +2176,10 @@
     "de": "Beim Anlegen eines Projekts geben Sie den Namen und die Adresse an, wählen aus, ob es laufend oder abgeschlossen ist, und können optional einen Ordner zuordnen. Die anschließende Einrichtung umfasst fünf kurze Schritte (Projekt, Ablage, Erfassung, Rückfragen, Steckbrief), jeweils auf einem Bildschirm mit nur einer Schaltfläche zum Fortfahren. Sie können die Einrichtung jederzeit mit „Später fortsetzen“ verlassen."
   },
   {
+    "en": "Ctrl+A inside an open dialog no longer selects the files behind it.",
+    "de": "Strg+A wählt in einem geöffneten Dialog nicht mehr die dahinterliegenden Dateien aus."
+  },
+  {
     "en": "Ctrl+F (Cmd+F on a Mac) inside a PDF searches the document. It counts the matches and steps through them.",
     "de": "Ctrl+F (Cmd+F am Mac) durchsucht ein PDF. Die Suche zählt die Treffer und springt zwischen ihnen."
   },
@@ -2256,6 +2292,10 @@
     "de": "Das Löschen einer Datei in Meine Ablage funktioniert wieder. Es schlug fehl, weil die Datei in einen Papierkorb verschoben werden sollte, den Meine Ablage nicht hat; die Datei wird jetzt endgültig gelöscht, und der Dialog sagt das, bevor Sie bestätigen."
   },
   {
+    "en": "Deleting a folder asks in the app's own dialog instead of a browser pop-up.",
+    "de": "Beim Löschen eines Ordners fragt die App in einem eigenen Dialog nach, statt ein Browser-Popup zu verwenden."
+  },
+  {
     "en": "Deleting a folder in a project now moves it to the project's Papierkorb with its subfolders and documents. It disappears from lists, search and answers at once and can be restored with its access for 14 days.",
     "de": "Wer einen Ordner in einem Projekt löscht, verschiebt ihn jetzt samt Unterordnern und Dokumenten in den Papierkorb des Projekts. Er verschwindet sofort aus Listen, Suche und Antworten und lässt sich 14 Tage lang mit seinen Zugriffsrechten wiederherstellen."
   },
@@ -2344,6 +2384,10 @@
     "de": "Von Piloti erstellte Entwürfe können jetzt direkt im Chat geöffnet und gelesen werden, bevor etwas im Projekt abgelegt wird."
   },
   {
+    "en": "Drag a file out of the browser onto your desktop or into an e-mail, and it is saved there (Chrome and Edge).",
+    "de": "Ziehen Sie eine Datei aus dem Browser auf Ihren Desktop oder in eine E-Mail, wird sie dort gespeichert (Chrome und Edge)."
+  },
+  {
     "en": "Dragging a file onto a folder no longer flickers or shows the upload overlay; the drop hint appears only for files from your computer.",
     "de": "Beim Ziehen einer Datei auf einen Ordner flackert nichts mehr, und der Upload-Hinweis erscheint nur noch für Dateien vom Rechner."
   },
@@ -2372,6 +2416,10 @@
     "de": "Wenn Sie einen Ordner hineinziehen, lädt Piloti damit nicht mehr die Systemdateien und Sperrdateien hoch, die Macs, Windows und Office neben Dokumenten anlegen."
   },
   {
+    "en": "Dropping a selection onto one of the folders in it is no longer accepted, and a move that fails keeps your selection.",
+    "de": "Das Ablegen einer Auswahl auf einem der darin enthaltenen Ordner wird nicht mehr akzeptiert. Schlägt das Verschieben fehl, bleibt Ihre Auswahl erhalten."
+  },
+  {
     "en": "Dropping files on any other project page, such as Einstellungen, now opens Dateien and uploads them there, where the browser used to open the file in place of Piloti.",
     "de": "Wenn Sie Dateien auf einer anderen Projektseite wie Einstellungen ablegen, öffnet sich jetzt die Seite Dateien und lädt die Dateien dort hoch, statt dass der Browser sie anstelle von Piloti öffnet."
   },
@@ -2390,6 +2438,10 @@
   {
     "en": "Each approval state now says plainly whether Piloti answers from that revision, and publishing is what makes a revision the one Piloti answers from.",
     "de": "Jeder Freigabestatus sagt jetzt klar, ob Piloti aus dieser Fassung antwortet, und erst das Veröffentlichen macht eine Fassung zu der, aus der Piloti antwortet."
+  },
+  {
+    "en": "Each copy is a searchable file of its own, without the original's earlier Fassungen, notes or review, and „Rückgängig“ deletes the copies again, copied folders included.",
+    "de": "Jede Kopie ist eine eigene durchsuchbare Datei ohne frühere Fassungen, Notizen oder Prüfungen des Originals, und „Rückgängig“ löscht die Kopien wieder, einschließlich kopierter Ordner."
   },
   {
     "en": "Each document state now has one name everywhere: Zitierbar, and Wird verarbeitet while a file is being read, instead of three different labels.",
@@ -2572,6 +2624,14 @@
     "de": "Dateien und die Büroablage listen jetzt bis zu 10.000 Dokumente auf und zeigen an, wenn es mehr gibt. Bisher erschienen nur die neuesten 500 Dokumente, sodass ältere Dokumente weder über die Suche noch über Filter zu finden waren; außerdem markierte ein Ordner-Upload Dateien, die schon vorhanden waren, als neu."
   },
   {
+    "en": "Files and folders can now be copied as in Finder: „Duplizieren“ and „Kopieren nach …“ in a file's or folder's menu and on a selection, Alt (Option) while dropping, or Ctrl+C then Ctrl+V. A folder is copied with everything in it.",
+    "de": "Dateien und Ordner lassen sich jetzt wie im Finder kopieren: über „Duplizieren“ und „Kopieren nach …“ im Menü einer Datei oder eines Ordners sowie bei einer Auswahl, mit Alt (Option) beim Ablegen oder mit Ctrl+C und anschließend Ctrl+V. Ein Ordner wird samt Inhalt kopiert."
+  },
+  {
+    "en": "Files can be sorted by type, so drawings, models and PDFs stand together.",
+    "de": "Dateien lassen sich nach Typ sortieren, sodass Zeichnungen, Modelle und PDFs gruppiert angezeigt werden."
+  },
+  {
     "en": "Files can now be dragged into a folder, or onto Alle Dateien in the path bar to take them out again. The target folder lights up while you hover over it.",
     "de": "Dateien lassen sich jetzt per Drag & Drop in einen Ordner ziehen oder auf „Alle Dateien“ in der Pfadleiste, um sie wieder herauszuholen. Der Zielordner hebt sich hervor, solange Sie darüber sind."
   },
@@ -2610,6 +2670,10 @@
   {
     "en": "Files uploaded in the project wizard now get the same inbox notice and upload summary as any other upload, and appear in the project's upload history.",
     "de": "Im Projekt-Assistenten hochgeladene Dateien erhalten jetzt dieselbe Meldung im Postfach und dieselbe Upload-Zusammenfassung wie jeder andere Upload und erscheinen im Upload-Verlauf des Projekts."
+  },
+  {
+    "en": "Files you may not delete are named in a message and stay where they were. In Meine Ablage, which has no Papierkorb, the question says the files are deleted for good.",
+    "de": "Dateien, die Sie nicht löschen dürfen, werden in einer Nachricht genannt und bleiben an ihrem bisherigen Speicherort. In Meine Ablage, die keinen Papierkorb hat, weist die Abfrage darauf hin, dass die Dateien endgültig gelöscht werden."
   },
   {
     "en": "Files {productName} only works with, such as data it sets aside while working through a model, no longer show up as drafts in the chat. You see the documents and files that are meant for you; once one is shown, its card keeps up with every later change.",
@@ -2678,6 +2742,10 @@
   {
     "en": "Folder tiles in the file browser now show how many items they hold and when they last changed, matching the file tiles beside them. The project sidebar keeps Archiv and your inbox pinned at the bottom, so the project work above them stays uncluttered.",
     "de": "Ordnerkacheln im Dateibrowser zeigen jetzt, wie viele Elemente sie enthalten und wann sie zuletzt geändert wurden, passend zu den Dateikacheln daneben. Die Projektseitenleiste hält Archiv und Ihren Posteingang unten fest, damit die Projektarbeit darüber übersichtlich bleibt."
+  },
+  {
+    "en": "Folders are sorted the way they are numbered, so „Plan 2“ comes before „Plan 10“.",
+    "de": "Ordner werden nach ihrer Nummerierung sortiert, sodass „Plan 2“ vor „Plan 10“ kommt."
   },
   {
     "en": "Folders can now be dragged onto another folder, or onto Alle Dateien to move them back to the top. A folder can never be dropped into itself.",
@@ -2776,6 +2844,10 @@
     "de": "Wenn Sie im Browser zurückgehen, springt die Seite zu ihrer vorherigen Scrollposition zurück, statt die Scrollposition der gerade verlassenen Seite beizubehalten."
   },
   {
+    "en": "Going back up a folder returns you to the place in the list you left, with the folder you came from selected; a folder you open starts at the top.",
+    "de": "Wenn Sie eine Ordnerebene nach oben wechseln, kehren Sie zur zuletzt verlassenen Stelle in der Liste zurück; der Ordner, aus dem Sie kommen, ist ausgewählt. Ein geöffneter Ordner beginnt am Listenanfang."
+  },
+  {
     "en": "Heights and other values printed on a drawing, such as a room height in a section, now reach the document's facts after upload. Before, a drawing's printed values were read but never kept, so only what the text pages said showed up there.",
     "de": "Höhen und andere Werte, die auf einer Zeichnung eingetragen sind, etwa eine Raumhöhe in einem Schnitt, werden nach dem Upload nun auch in den Dokument-Fakten berücksichtigt. Bisher wurden diese Werte zwar ausgelesen, aber nicht gespeichert, sodass dort nur Angaben aus den Textseiten aufschienen."
   },
@@ -2856,8 +2928,16 @@
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbunden haben, funktioniert die Verbindung mindestens noch ein weiteres Release unter den bisherigen Adressen. Wir veröffentlichen zuerst die neuen Verbindungsnamen und nehmen erst danach die alten außer Betrieb."
   },
   {
+    "en": "If you drop something where it cannot go, for example into a folder you may only read or onto a folder that already has a folder of that name, you are told why. When some files of a move fail, the message says why.",
+    "de": "Wenn Sie etwas an einer Stelle ablegen, an der das nicht möglich ist, etwa in einem Ordner, für den Sie nur Leserechte haben, oder in einem Ordner, in dem bereits ein gleichnamiger Ordner vorhanden ist, wird Ihnen der Grund angezeigt. Wenn das Verschieben einzelner Dateien fehlschlägt, nennt die Meldung den Grund."
+  },
+  {
     "en": "If you join a chat later and may not open every source it used, you now see it up to the question that led to such a source, instead of nothing.",
     "de": "Wenn Sie später zu einem Chat dazukommen und möglicherweise nicht jede darin verwendete Quelle öffnen können, sehen Sie jetzt den Chatverlauf bis zu der Frage, die zu einer solchen Quelle geführt hat, statt gar nichts."
+  },
+  {
+    "en": "If you may only read a folder, you can still select several files to download them as a ZIP, drag a file out onto your desktop, and download a whole folder as a ZIP.",
+    "de": "Wenn Sie für einen Ordner nur Leserechte haben, können Sie trotzdem mehrere Dateien auswählen und als ZIP herunterladen, eine Datei auf Ihren Desktop ziehen und einen ganzen Ordner als ZIP herunterladen."
   },
   {
     "en": "If you may review a held upload, you can view the finding and allow it right in the upload message instead of going to the quarantine first.",
@@ -2870,6 +2950,10 @@
   {
     "en": "If you switch to another conversation during an answer and come back, the finished answer appears instead of a half sentence with a blinking cursor.",
     "de": "Wechseln Sie während einer Antwort in eine andere Unterhaltung und zurück, erscheint die fertige Antwort statt eines halben Satzes mit blinkendem Cursor."
+  },
+  {
+    "en": "If you try to close or reload the page while files are still uploading, you are asked first.",
+    "de": "Wenn Sie die Seite schließen oder neu laden möchten, während noch Dateien hochgeladen werden, werden Sie zuerst gefragt."
   },
   {
     "en": "If you work in more than one office, you can now switch between them from the menu behind your picture, under „Switch organization“.",
@@ -2892,6 +2976,14 @@
     "de": "In Dateien bleibt auf dem Smartphone die Pfadzeile sichtbar, statt halb unter der Suche zu verschwinden, und eine nicht zugewiesene Datei wird mit einer kleinen Markierung statt mit einem abgeschnittenen Wort angezeigt."
   },
   {
+    "en": "In Dateien the arrow keys now walk the folders as well as the files, in the list and in the cards: Enter opens a folder, Backspace or Alt+↑ (⌘↑ on a Mac) goes back up, F2 renames the file you are on and Delete removes it.",
+    "de": "In Dateien navigieren die Pfeiltasten jetzt sowohl durch Ordner als auch durch Dateien – in der Listen- und Kartenansicht: Mit Enter öffnen Sie einen Ordner, mit Backspace oder Alt+↑ (⌘↑ auf einem Mac) wechseln Sie eine Ebene nach oben, mit F2 benennen Sie die ausgewählte Datei um und mit Delete löschen Sie sie."
+  },
+  {
+    "en": "In Dateien you can now select folders together with files, as in Finder: Ctrl or Cmd + click, Shift + click, drawing a box and Ctrl + A take folders too, and Ctrl + click on a folder selects it instead of opening it.",
+    "de": "In Dateien können Sie jetzt wie im Finder Ordner zusammen mit Dateien auswählen: Mit Ctrl- oder Cmd-Klick, Shift-Klick, durch Aufziehen eines Auswahlrahmens und mit Ctrl + A werden auch Ordner ausgewählt; ein Ctrl-Klick auf einen Ordner wählt ihn aus, statt ihn zu öffnen."
+  },
+  {
     "en": "In Project mail, all attachments of a mail can be selected at once and the selected ones sent to one folder in a single step.",
     "de": "In Project mail können Sie alle Anhänge einer Mail auf einmal auswählen und die ausgewählten in einem Schritt in einen Ordner verschieben."
   },
@@ -2910,6 +3002,10 @@
   {
     "en": "In a file's detail view you can expand what was recognised: rooms, circulation, structure, building technology, build-ups and key figures, each marked as labelled on the drawing or derived from it.",
     "de": "In der Detailansicht einer Datei lassen sich die erkannten Angaben aufklappen: Räume, Erschließung, Tragwerk, Technik, Bauteilaufbauten und Kennwerte, jeweils mit dem Hinweis, ob sie beschriftet oder abgeleitet sind."
+  },
+  {
+    "en": "In a folder you may only read, a file's menu now says „Nur lesen“ instead of leaving out rename, move and delete without a word.",
+    "de": "In einem Ordner, in dem Sie nur Leserechte haben, zeigt das Menü einer Datei jetzt „Nur lesen“ an, statt die Optionen zum Umbenennen, Verschieben und Löschen kommentarlos auszublenden."
   },
   {
     "en": "In a large project, Piloti can now also rename, move and assign files beyond the first 50 files. It used to refuse them as unknown files.",
@@ -2946,6 +3042,10 @@
   {
     "en": "In an e-mail conversation, an e-mail whose subject differs from the conversation's name now shows its own subject, so a search for the subject you remember from Outlook finds it. Where its attachments were filed reads as the folder's name.",
     "de": "In einem E-Mail-Verlauf wird bei einer E-Mail, deren Betreff vom Namen des Verlaufs abweicht, jetzt ihr eigener Betreff angezeigt, sodass Sie sie anhand des Betreffs finden, an den Sie sich aus Outlook erinnern. Der Ablageort ihrer Anhänge zeigt jetzt den Ordnernamen an."
+  },
+  {
+    "en": "In every Papierkorb, a project's, the Bürobibliothek's and Meine Ablage's, you can tick several entries and restore them together, and „Papierkorb leeren“ deletes everything you may delete for good after asking how many entries go. Entries under a retention obligation stay, and the message says how many.",
+    "de": "In den Papierkörben von Projekten, der Bürobibliothek und „Meine Ablage“ können Sie mehrere Einträge markieren und gemeinsam wiederherstellen. Mit „Papierkorb leeren“ löschen Sie nach einer Rückfrage alle Einträge endgültig, die Sie löschen dürfen. Einträge mit Aufbewahrungspflicht bleiben erhalten; die Meldung nennt ihre Anzahl."
   },
   {
     "en": "In exported PDFs, the signs for less than or equal to and greater than or equal to appeared as stray letters. A limit of at most forty metres came out with an unrelated character in place of its sign, while the number beside it stayed correct.",
@@ -3076,6 +3176,10 @@
     "de": "In einem Ordner bleibt der Kopf der Ablage stehen, und eine Zeile darunter zeigt den Weg dorthin. Die Suche sagt, wo sie sucht, und zeigt ihre Treffer an Ort und Stelle, auch nach Enter, ohne ein Fenster zu öffnen."
   },
   {
+    "en": "Inside a folder, the search offers \"This folder\" or \"Everywhere\". It still searches the whole project, the office library or My files unless you choose the folder; then it looks in that folder and every folder under it, by name and, with Enter, by content.",
+    "de": "In einem Ordner bietet die Suche „Dieser Ordner“ oder „Überall“ an. Sie durchsucht weiterhin das gesamte Projekt, die Bürobibliothek oder „Meine Dateien“, sofern Sie nicht den Ordner auswählen. Dann durchsucht sie diesen Ordner und alle darin enthaltenen Unterordner nach Namen und mit Enter auch nach Inhalten."
+  },
+  {
     "en": "Interactive views in the chat are easier to read on a phone: secondary text has enough contrast, and a view that is taller than its frame shows a button to open it in full.",
     "de": "Interaktive Ansichten im Chat sind auf dem Smartphone leichter lesbar: Sekundärtexte haben ausreichend Kontrast, und bei Ansichten, die höher als ihr Rahmen sind, wird eine Schaltfläche angezeigt, über die Sie sie vollständig öffnen können."
   },
@@ -3186,6 +3290,10 @@
   {
     "en": "Measuring on a PDF drawing now works anywhere on the sheet, so you can measure several areas in a row; points still snap to corners and lines when close, and holding Ctrl (Cmd on a Mac) places a point exactly where the pointer is.",
     "de": "Das Messen auf einer PDF-Zeichnung funktioniert jetzt überall auf dem Blatt, sodass Sie mehrere Bereiche hintereinander messen können. Punkte rasten weiterhin in der Nähe von Ecken und Linien ein. Wenn Sie Strg (Cmd auf einem Mac) gedrückt halten, setzen Sie einen Punkt genau an der Position des Mauszeigers."
+  },
+  {
+    "en": "Meine Ablage has a Papierkorb. A file or folder you delete there is no longer gone at once: it waits in the bin, which only you see, for 14 days, the toast offers „Rückgängig“, and you can restore it to its folder or delete it for good from the bin glyph in the head.",
+    "de": "Meine Ablage hat einen Papierkorb. Dateien und Ordner, die Sie löschen, werden nicht sofort endgültig gelöscht, sondern bleiben 14 Tage lang im Papierkorb, den nur Sie sehen. Die Toast-Benachrichtigung bietet „Rückgängig“ an. Sie können Dateien und Ordner wieder in ihrem ursprünglichen Ordnerherstellen oder über das Papierkorb-Symbol im Header endgültig löschen."
   },
   {
     "en": "Memory refuses passwords, access keys, bank account numbers and social-insurance numbers wherever a note comes from, and says what kind of thing it found.",
@@ -3374,6 +3482,10 @@
   {
     "en": "On a phone, every page of a project (the chat, the files, the mail and the settings) uses the whole width of the screen again. It was squeezed into a narrow strip beside an empty column.",
     "de": "Auf dem Smartphone nutzen alle Seiten eines Projekts (Chat, Dateien, E-Mail und Einstellungen) wieder die gesamte Bildschirmbreite. Zuvor waren sie neben einer leeren Spalte auf einen schmalen Streifen zusammengedrückt."
+  },
+  {
+    "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
+    "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
   },
   {
     "en": "On a phone, switching between Persönlich and a project no longer makes the tabs at the bottom jump: they slide to their new places and the new tabs fade in.",
@@ -4268,6 +4380,10 @@
     "de": "Wählen Sie Text in einer Antwort aus und klicken Sie auf „Dazu fragen“, um genau dazu eine Frage zu stellen. Der ausgewählte Text erscheint über dem Nachrichtenfeld, bis Sie ihn senden oder entfernen. Bei einer Nachfrage müssen Sie den gemeinten Satz nicht mehr beschreiben oder erneut eingeben."
   },
   {
+    "en": "Selecting files works the way it does on your computer: Esc clears the selection, Ctrl+A (Cmd+A on a Mac) selects every file in the folder, and a click on an empty spot clears it. With a file open, Ctrl-click on a second one selects both.",
+    "de": "Dateien auswählen funktioniert wie auf Ihrem Computer: Esc hebt die Auswahl auf, Strg+A (Cmd+A auf dem Mac) wählt alle Dateien im Ordner aus und ein Klick auf eine freie Stelle hebt die Auswahl auf. Bei geöffneter Datei wählen Sie mit Strg-Klick auf eine zweite Datei beide aus."
+  },
+  {
     "en": "Send a draft back with Änderungen anfordern and Piloti revises it from your reason, producing the next version of the same document rather than a second one.",
     "de": "Geben Sie einen Entwurf mit „Änderungen anfordern“ zurück, überarbeitet Piloti ihn anhand Ihrer Begründung; es entsteht die nächste Fassung desselben Dokuments, kein zweites."
   },
@@ -4298,6 +4414,10 @@
   {
     "en": "Several chats can now answer at the same time: while one is still working you can open another or start a new one, and the first answer is complete when you come back. The chat list and the sidebar show which chat is working, which one is waiting for your answer, and which answer is ready or has failed.",
     "de": "Mehrere Chats können jetzt gleichzeitig antworten: Während ein Chat noch verarbeitet wird, können Sie einen anderen öffnen oder einen neuen starten. Wenn Sie zurückkommen, ist die erste Antwort fertig. In der Chatliste und in der Seitenleiste sehen Sie, welcher Chat gerade verarbeitet wird, auf Ihre Antwort wartet oder dessen Antwort bereitsteht bzw. fehlgeschlagen ist."
+  },
+  {
+    "en": "Several selected files can now be deleted in one step with \"Löschen\" beside \"Verschieben\", or from the selection's right-click menu. They go to the Papierkorb together, and one \"Rückgängig\" brings them all back.",
+    "de": "Mehrere ausgewählte Dateien lassen sich jetzt mit „Löschen“ neben „Verschieben“ oder über das Rechtsklick-Menü der Auswahl in einem Schritt löschen. Sie werden gemeinsam in den Papierkorb verschoben. Ein Klick auf „Rückgängig“ stellt alle wieder her."
   },
   {
     "en": "Sheets that show several drawings at once, such as two floor plans side by side, are now read drawing by drawing instead of as one merged description. The detail view also says which drawing on the sheet each entry describes.",
@@ -5204,6 +5324,10 @@
     "de": "Der Hinweis unter dem Nachrichtenfeld zeigt jetzt, welche anderen Projekte einen Chat gerade einschränken. Bisher wurde ein Projekt auch nach dem Schließen weiterhin angezeigt, und ein eingeschränkter Ordner eines geschlossenen Projekts wurde nicht berücksichtigt."
   },
   {
+    "en": "The open file has „Vorherige Datei“ and „Nächste Datei“ in its header, so you can go through a folder's plans one after the other.",
+    "de": "Die geöffnete Datei zeigt in der Kopfzeile „Vorherige Datei“ und „Nächste Datei“ an, sodass Sie die Pläne eines Ordners nacheinander durchgehen können."
+  },
+  {
     "en": "The organization's audit log now shows what Piloti did and for whom: the Anmerkungen it set, changed or deleted, its proposals and who decided them, and every time it was woken and how that ended, with why when it gave up. Who undid one of Piloti's changes, and who took over or dismissed an Anmerkung it proposed, is in it too.",
     "de": "Das Audit-Log der Organisation zeigt jetzt, was Piloti getan hat und für wen: die Anmerkungen, die es gesetzt, geändert oder gelöscht hat, seine Vorschläge und wer darüber entschieden hat, und jedes Mal, wenn es geweckt wurde, wie das ausging und, wenn es aufgegeben hat, warum. Auch wer eine Änderung von Piloti rückgängig gemacht oder eine von Piloti vorgeschlagene Anmerkung übernommen oder verworfen hat, steht darin."
   },
@@ -6052,6 +6176,10 @@
     "de": "Sobald alles gelesen ist, was ein Upload gebracht hat, meldet es Ihr Postfach – mit einer Zusammenfassung, was angekommen ist, wo es abgelegt wurde, was jede Datei ist und was zurückgehalten wurde oder fehlgeschlagen ist. Die Projekteinstellungen listen jeden Upload mit seinem Ergebnis und der Person, die ihn hochgeladen hat."
   },
   {
+    "en": "When many files finish reading, one message counts them instead of one message per file.",
+    "de": "Wenn viele Dateien fertig eingelesen sind, werden sie in einer Meldung zusammengefasst statt in einer Meldung pro Datei."
+  },
+  {
     "en": "When many offices upload at once, each office's documents take turns, so a single file is never stuck behind another office's large folder.",
     "de": "Wenn viele Büros gleichzeitig Uploads durchführen, werden die Dokumente der einzelnen Büros der Reihe nach verarbeitet, sodass eine einzelne Datei nie hinter einem großen Ordner eines anderen Büros warten muss."
   },
@@ -6226,6 +6354,10 @@
   {
     "en": "When you file a mail in the E-Mail-Eingang, the folders where earlier attachments from the same sender went in this project are offered first, each with how many went there. This works for senders whose domain cannot be confirmed too.",
     "de": "Wenn Sie eine E-Mail im E-Mail-Eingang ablegen, werden Ihnen zuerst die Ordner vorgeschlagen, in denen frühere Anhänge desselben Absenders in diesem Projekt abgelegt wurden, jeweils mit der Anzahl der Anhänge. Das funktioniert auch bei Absendern, deren Domain nicht bestätigt werden kann."
+  },
+  {
+    "en": "When you have selected several files, dragging one of them now moves all of them into the folder you drop them on, and a right-click on the selection offers to move them all or clear the selection, instead of acting on the one file under the pointer.",
+    "de": "Wenn Sie mehrere Dateien ausgewählt haben, verschiebt das Ziehen einer davon nun alle in den Ordner, auf dem Sie sie ablegen. Ein Rechtsklick auf die Auswahl bietet nun an, alle Dateien zu verschieben oder die Auswahl aufzuheben, statt nur die Datei unter dem Mauszeiger zu bearbeiten."
   },
   {
     "en": "When you mention Piloti in an annotation's thread, or hand an open annotation to Piloti, your inbox tells you when it is done or when it has a question for you. Taking an annotation back from Piloti stops the work.",
@@ -6432,8 +6564,16 @@
     "de": "Der Grund, warum „Wie vorgeschlagen ablegen“ für eine Auswahl nicht verfügbar ist, wird unter der Auswahl ausgeschrieben statt hinter einem kleinen Info-Symbol angezeigt."
   },
   {
+    "en": "With a file open beside the list, the up and down arrow keys show the next or previous file.",
+    "de": "Ist neben der Liste eine Datei geöffnet, zeigen die Pfeiltasten nach oben und unten die nächste bzw. vorherige Datei an."
+  },
+  {
     "en": "With no project yet, the projects page shows one button to create the first project instead of two.",
     "de": "Wenn noch kein Projekt vorhanden ist, wird auf der Projektseite statt zwei Schaltflächen nur eine zum Erstellen des ersten Projekts angezeigt."
+  },
+  {
+    "en": "With several files selected, the Delete key (Cmd+Backspace on a Mac) deletes them together, and Shift with the arrow keys widens or narrows the selection. F2 and Delete also work on a folder.",
+    "de": "Wenn Sie mehrere Dateien auswählen, löschen Sie sie gemeinsam mit der Entf-Taste (Cmd+Backspace auf dem Mac). Mit Umschalt- und Pfeiltasten erweitern oder verkleinern Sie die Auswahl. F2 und Entf funktionieren auch bei Ordnern."
   },
   {
     "en": "Word, Excel and PowerPoint files now open in the document viewer as a PDF preview, and a reference to one opens that preview instead of only offering a download. Download still gives you the original file, unchanged.",
@@ -6470,6 +6610,10 @@
   {
     "en": "You can now dictate a question: press the microphone in the message field and speak, and the text appears where your cursor was, with German and English kept as you said them and hesitations such as „äh“ left out. Dictation is free and never counts against your organization's budget.",
     "de": "Sie können jetzt Fragen diktieren: Tippen Sie im Nachrichtenfeld auf das Mikrofon und sprechen Sie. Der Text erscheint an der Cursorposition; Deutsch und Englisch bleiben so erhalten, wie Sie es gesagt haben, während Zögerlaute wie „äh“ weggelassen werden. Das Diktieren ist kostenlos und wird nie auf das Budget Ihrer Organisation angerechnet."
+  },
+  {
+    "en": "You can now download several selected files, or a whole folder with its subfolders, as one ZIP from a project's files, the Archiv or Meine Ablage: choose „Als ZIP herunterladen“ and the file arrives once it is prepared, with your folders and file names as you see them.",
+    "de": "Sie können jetzt mehrere ausgewählte Dateien oder einen ganzen Ordner mit Unterordnern aus den Projektdateien, dem Archiv oder „Meine Ablage“ als ZIP herunterladen: Wählen Sie „Als ZIP herunterladen“. Sobald die Datei vorbereitet ist, wird sie mit den Ordnern und Dateinamen so heruntergeladen, wie Sie sie sehen."
   },
   {
     "en": "You can now edit or delete your own reply in an Anmerkung's thread while the Anmerkung is open and Piloti has not answered it yet. The Postfach follows: it quotes the new words, and a deleted reply leaves the thread's other news and the colleagues the Anmerkung still asks untouched.",
@@ -6662,6 +6806,10 @@
   {
     "en": "„Alle archivieren“ empties the Postfach in one press, requests that wait on you included, and „Rückgängig“ brings everything back. The annotations and conversations behind the entries stay as they are, and anything new on one of them brings its entry back.",
     "de": "„Alle archivieren“ leert das Postfach mit einem Klick – einschließlich Anfragen, bei denen Sie am Zug sind. „Rückgängig“ stellt alles wieder her. Anmerkungen und Konversationen zu den Einträgen bleiben unverändert, und neue Aktivitäten zu einem Eintrag holen ihn zurück."
+  },
+  {
+    "en": "„Alle auswählen“ now selects every file in the folder, also those further down that were not shown yet.",
+    "de": "„Alle auswählen“ wählt jetzt alle Dateien im Ordner aus, auch jene weiter unten, die noch nicht angezeigt werden."
   },
   {
     "en": "„Als PDF herunterladen“ also gives the PDF of a Word, Excel or PowerPoint file.",
