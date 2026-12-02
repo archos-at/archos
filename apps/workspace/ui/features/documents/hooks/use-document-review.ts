@@ -10,7 +10,7 @@ import {
   replyToAnnotation,
   updateAnnotation,
 } from '@/lib/annotations/client'
-import { showsUnderFindingFilter, type FindingFilter } from '@/lib/annotations/finding'
+import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
   isForReader,
   isGhostMark,
@@ -157,9 +157,11 @@ export function useDocumentReview(
       content: {
         kind: AnnotationKind
         body: string
+        basis?: string | null
         mentions?: MarkMention[]
         assigneeUserId?: string | null
         dueOn?: string | null
+        finding?: FindingState | null
       },
       place: ReviewDraft | null = draft
     ) => {
