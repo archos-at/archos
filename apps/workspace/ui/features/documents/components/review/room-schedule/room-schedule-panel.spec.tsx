@@ -171,7 +171,7 @@ describe('the room schedule check in the review', () => {
     await waitFor(() => expect(screen.getByText('1 deviation marked')).toBeInTheDocument())
     expect(review.create).toHaveBeenCalledTimes(1)
     expect(review.create).toHaveBeenCalledWith(
-      { kind: 'defect', body: 'Area plan 12.40 m², schedule 14.20 m²', basis: 'Room schedule "Raumbuch.xlsx", row 12' },
+      { kind: 'defect', body: 'Area plan 12.40 m², schedule 14.20 m²', basis: 'Room schedule "Raumbuch.xlsx", row 12', finding: 'deviation' },
       { page: 2, shape: 'region', x: 0.1, y: 0.2, w: 0.05, h: 0.03 }
     )
   })
