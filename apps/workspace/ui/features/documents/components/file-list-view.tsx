@@ -22,7 +22,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MailThreadFileFacts, listedFileName, useMailThreadFileFacts } from './mail-thread/mail-thread-file'
-import { documentDragProps } from '../hooks/use-document-drag'
+import { useDocumentDragProps } from '../hooks/use-document-drag'
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { HIGHLIGHT_OUTLINE_INSET } from '@/components/ui/highlight'
 import { ROW_REVEAL, TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
@@ -213,7 +213,7 @@ export function FileListView({
               query={query}
               showRank={showRank}
               columns={columns}
-              draggable={draggable && !picking}
+              draggable={draggable}
               picking={picking}
               checked={picking && selection?.selectedIds.has(file.id) === true}
               onSelectFile={activate}
@@ -276,12 +276,13 @@ const FileListRowItem = memo(function FileListRowItem({
   const threadFacts = useMailThreadFileFacts(file)
   const approvalState = documentBadgeState(approvalSubject)
   const lit = useFilingHighlighted(file.id)
+  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable)
   const row = (
     <TableRow
       data-file-row
       data-file-id={file.id}
       data-testid="file-list-row"
-      {...(draggable ? documentDragProps(file.id, file.folderId ?? null) : {})}
+      {...dragProps}
       data-state={isSelected || checked ? 'selected' : undefined}
       data-filled={isSelected || checked || undefined}
       tabIndex={isTabStop ? 0 : -1}

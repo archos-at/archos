@@ -73,7 +73,7 @@ export function FolderBreadcrumbRow({
   children?: ReactNode
   rootToolsElsewhere?: boolean
   readOnly?: boolean
-  onDropDocument?: (documentId: string, folderId: string | null) => void
+  onDropDocument?: (documentIds: readonly string[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean
   onDropFiles?: DropFilesInFolder
@@ -252,7 +252,7 @@ export interface FolderTileProps {
   actions?: ReactNode
   editing?: boolean
   onEditingChange?: (editing: boolean) => void
-  onDropDocument?: (documentId: string, folderId: string | null) => void
+  onDropDocument?: (documentIds: readonly string[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean
   readOnly?: boolean
@@ -287,7 +287,7 @@ function CrumbDropTarget({
   label: string
   onSpringOpen?: () => void
   writable: boolean
-  onDropDocument?: (documentId: string, folderId: string | null) => void
+  onDropDocument?: (documentIds: readonly string[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean
   onDropFiles?: DropFilesInFolder

@@ -11,7 +11,7 @@ import { TimeAgo } from '@/components/ui/time-ago'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentDragProps } from '../hooks/use-document-drag'
+import { useDocumentDragProps } from '../hooks/use-document-drag'
 import { sourceTint } from '@/lib/ui/source-tint'
 import { fileExtensionLabel, inferDocumentKind } from '../document-kind'
 import { DocumentKindThumbnail } from './document-kind-thumbnail'
@@ -219,6 +219,7 @@ export const FileCard = memo(function FileCard({
   const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status)
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
   const lit = useFilingHighlighted(file.id)
+  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable)
 
   return (
     <TileShell
@@ -229,7 +230,7 @@ export const FileCard = memo(function FileCard({
         isBusy && 'cursor-progress opacity-70',
         lit && HIGHLIGHT_OUTLINE
       )}
-      {...(draggable && !selection ? documentDragProps(file.id, file.folderId ?? null) : {})}
+      {...dragProps}
       data-file-id={file.id}
     >
       {selection && <SelectionMark checked={selection.checked} />}

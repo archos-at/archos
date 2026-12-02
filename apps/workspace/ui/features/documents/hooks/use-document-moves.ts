@@ -172,7 +172,7 @@ export function useDocumentMoves(
   undo.current = (documentId, folderId) => dropInFolder(documentId, folderId, { undoable: false })
 
   const moveMany = useCallback(
-    async (documentIds: readonly string[], folderId: string | null, folderName: string): Promise<number> => {
+    async (documentIds: readonly string[], folderId: string | null, folderName = folderLabel(folderId)): Promise<number> => {
       const targets = files.filter((file) => documentIds.includes(file.id) && (file.folderId ?? null) !== folderId)
       if (targets.length === 0) return 0
       const previous = new Map(targets.map((file) => [file.id, file.folderId ?? null]))
@@ -232,7 +232,7 @@ export function useDocumentMoves(
       }
       return outcome.moved
     },
-    [files, moved, askConflicts, askAbout, settleResolved, t]
+    [files, moved, askConflicts, askAbout, settleResolved, folderLabel, t]
   )
 
   return { moved, dropInFolder, moveMany, isMoving }

@@ -57,7 +57,7 @@ interface FileBrowserPaneProps {
   onSelectFile: (id: string | null) => void
   isLoading: boolean
   filterEmptyNotice?: { title: string; description: string; onClear: () => void } | null
-  onDropDocumentInFolder?: (documentId: string, folderId: string | null) => void
+  onDropDocumentInFolder?: (documentIds: readonly string[], folderId: string | null) => void
   onDropFolderInFolder?: (draggedFolderId: string, parentId: string | null) => void
   onDropFilesInFolder?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void

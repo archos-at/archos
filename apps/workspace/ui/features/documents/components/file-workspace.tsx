@@ -25,13 +25,17 @@ import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortParam } from '../hooks/use-root-sort-param'
-import { DocumentActionsTrigger, DocumentObjectMenu, useMoveInSheet } from './document-actions'
+import {
+  DocumentActionsTrigger,
+  DocumentObjectMenu,
+  useMoveInSheet,
+} from './document-actions'
+import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
 import { FileBrowserPane } from './file-browser-pane'
 import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
 import { FileFilterMenu } from './file-filter-menu'
 import { FilePreviewDialog } from './file-preview-dialog'
-import { FolderPickerSheet } from './folder-picker-sheet'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
@@ -186,7 +190,6 @@ function ShelfListing({
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
   const { exit: exitSelection, set: setSelection, start: startSelection, replace: replaceSelection } = selection
-  const [moveSheetOpen, setMoveSheetOpen] = useState(false)
   const [rootSortOpen, setRootSortOpen] = useState(false)
   const searchingNow = search.query.trim() !== '' || search.semantic.active
   const sliceOpen = briefSurface.slice !== undefined
@@ -197,13 +200,6 @@ function ShelfListing({
   const pickable = useMemo(() => levelFiles.map((file) => file.id), [levelFiles])
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
-  const moveSelection = async (folderId: string | null, folderName: string): Promise<void> => {
-    setMoveSheetOpen(false)
-    const ids = [...selection.selectedIds]
-    exitSelection()
-    await moveMany(ids, folderId, folderName)
-    void reloadSummary()
-  }
 
   const pickFilesRef = useRef<(() => void) | null>(null)
   const pickFolderRef = useRef<(() => void) | null>(null)
@@ -327,10 +323,12 @@ function ShelfListing({
       moveInSheet,
     ]
   )
+  const group = useSelectionGroup({ selection, pickable, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
   return (
+    <SelectionGroupProvider group={group}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -434,7 +432,7 @@ function ShelfListing({
               onSortChange={setSort}
               showAssignment={canCollaborate}
               filterEmptyNotice={filterEmptyNotice}
-              onDropDocumentInFolder={canManage ? dropInFolder : undefined}
+              onDropDocumentInFolder={canManage ? group.dropDocumentsInFolder : undefined}
               onDropFolderInFolder={canManage ? tree.move : undefined}
               onDropFilesInFolder={canManage ? dropFilesInFolder : undefined}
               onFileAim={setFileAim}
@@ -489,20 +487,13 @@ function ShelfListing({
           total={pickable.length}
           canMove={folderDestinations.length > 0}
           onSelectAll={() => setSelection(pickable)}
-          onMove={() => setMoveSheetOpen(true)}
+          onMove={group.openMoveSheet}
           onDone={exitSelection}
         />
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       {rootTools.dialog}
-      <FolderPickerSheet
-        open={moveSheetOpen}
-        onOpenChange={setMoveSheetOpen}
-        title={t('picker.titleMany', { count: selection.selectedIds.size })}
-        destinations={folderDestinations}
-        currentFolderId={tree.error ? undefined : selectedFolderId}
-        onPick={(folderId, folderName) => void moveSelection(folderId, folderName)}
-      />
+      {group.moveSheet}
 
       {/* „Wollen Sie aktualisieren?" — the plan a dropped folder opens, before
           anything moves. Rendered unconditionally so its own exit transition
@@ -594,6 +585,7 @@ function ShelfListing({
     </div>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
+    </SelectionGroupProvider>
   )
 }
 

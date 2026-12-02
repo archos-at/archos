@@ -57,7 +57,7 @@ export function useFileWorkspaceDrop({
 
   const levelDrop = useFolderDropTarget({
     folderId: selectedFolderId,
-    onDropDocument: (documentId, folderId) => void dropInFolder(documentId, folderId),
+    onDropDocument: (documentIds, folderId) => void dropInFolder(documentIds, folderId),
     onDropFolder: (folderId, parentId) => void tree.move(folderId, parentId),
     disabled: !canManage || search.query.trim() !== '' || search.semantic.active,
     refusal: writableHere ? null : t('workspace.dropRefusedHere'),

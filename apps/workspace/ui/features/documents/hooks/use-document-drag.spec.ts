@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import {
   DOCUMENT_DRAG_TYPE,
+  DOCUMENT_IDS_DRAG_TYPE,
   FOLDER_DRAG_TYPE,
   documentDragProps,
   draggedFolderId,
@@ -42,6 +43,28 @@ describe('documentDragProps', () => {
 
     expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_DRAG_TYPE, 'doc-1')
     expect(dt.effectAllowed).toBe('move')
+  })
+})
+
+describe('dragging a selection', () => {
+  const group = (ids: string[]) => ({ idsWith: vi.fn(() => ids), label: (count: number) => `${count} files` })
+
+  it('carries every selected id when the grabbed file is part of a selection', () => {
+    const dt = transfer([])
+    Object.assign(dt, { setDragImage: vi.fn() })
+    documentDragProps('doc-2', null, group(['doc-1', 'doc-2', 'doc-3'])).onDragStart({
+      dataTransfer: dt,
+    } as unknown as React.DragEvent)
+
+    expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_IDS_DRAG_TYPE, JSON.stringify(['doc-1', 'doc-2', 'doc-3']))
+    expect(dt.setDragImage).toHaveBeenCalled()
+  })
+
+  it('carries one id alone when the grabbed file is not selected', () => {
+    const dt = transfer([])
+    documentDragProps('doc-9', null, group(['doc-9'])).onDragStart({ dataTransfer: dt } as unknown as React.DragEvent)
+
+    expect(dt.setData).not.toHaveBeenCalledWith(DOCUMENT_IDS_DRAG_TYPE, expect.anything())
   })
 })
 
@@ -91,7 +114,18 @@ describe('useFolderDropTarget', () => {
     const dt = transfer([DOCUMENT_DRAG_TYPE], { [DOCUMENT_DRAG_TYPE]: 'doc-1' })
 
     act(() => result.current.dropProps.onDrop(dragEvent(dt)))
-    expect(onDropDocument).toHaveBeenCalledWith('doc-1', 'target')
+    expect(onDropDocument).toHaveBeenCalledWith(['doc-1'], 'target')
+  })
+
+  it('hands over the whole selection a drag carried', () => {
+    const { result, onDropDocument } = setup()
+    const dt = transfer([DOCUMENT_DRAG_TYPE, DOCUMENT_IDS_DRAG_TYPE], {
+      [DOCUMENT_DRAG_TYPE]: 'doc-1',
+      [DOCUMENT_IDS_DRAG_TYPE]: JSON.stringify(['doc-1', 'doc-2']),
+    })
+
+    act(() => result.current.dropProps.onDrop(dragEvent(dt)))
+    expect(onDropDocument).toHaveBeenCalledWith(['doc-1', 'doc-2'], 'target')
   })
 
   it('refuses an upload — that drop belongs to the workspace', () => {
@@ -454,6 +488,6 @@ describe('useFolderDropTarget — carrying a move', () => {
     expect(carried.preventDefault).toHaveBeenCalled()
     expect(carried.dataTransfer.dropEffect).toBe('move')
     act(() => result.current.dropProps.onDrop(event(docTransfer())))
-    expect(onDropDocument).toHaveBeenCalledWith('doc-1', 'f1')
+    expect(onDropDocument).toHaveBeenCalledWith(['doc-1'], 'f1')
   })
 })

@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { readDrop } from '../lib/dropped-entries'
 import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import { useDragEnd } from './use-drag-end'
 
 export const DOCUMENT_DRAG_TYPE = 'application/x-document-id'
+export const DOCUMENT_IDS_DRAG_TYPE = 'application/x-document-ids'
 export const FOLDER_DRAG_TYPE = 'application/x-folder-id'
 
 const FOLDER_DRAG_TYPES = [FOLDER_DRAG_TYPE, LEGACY_FOLDER_DRAG_TYPE]
@@ -63,16 +64,55 @@ export function internalDragSource(): InternalDragSource | null {
   return internalDrag
 }
 
-export function documentDragProps(documentId: string, from: string | null = null) {
+export interface DocumentDragGroup {
+  idsWith: (documentId: string) => readonly string[]
+  label: (count: number) => string
+}
+
+export const DocumentDragGroupContext = createContext<DocumentDragGroup | null>(null)
+
+function showCountAsDragImage(event: React.DragEvent, label: string): void {
+  const ghost = document.createElement('div')
+  ghost.textContent = label
+  ghost.className = 'bg-sheet text-foreground shadow-md rounded-full px-3 py-1.5 text-sm font-medium'
+  Object.assign(ghost.style, { position: 'fixed', top: '-1000px', left: '-1000px', whiteSpace: 'nowrap' })
+  document.body.appendChild(ghost)
+  event.dataTransfer.setDragImage(ghost, -12, -12)
+  setTimeout(() => ghost.remove(), 0)
+}
+
+export function documentDragProps(documentId: string, from: string | null = null, group: DocumentDragGroup | null = null) {
   return {
     draggable: true,
     onDragStart: (event: React.DragEvent) => {
+      const ids = group?.idsWith(documentId) ?? [documentId]
       event.dataTransfer.setData(DOCUMENT_DRAG_TYPE, documentId)
+      if (ids.length > 1) {
+        event.dataTransfer.setData(DOCUMENT_IDS_DRAG_TYPE, JSON.stringify(ids))
+        if (group) showCountAsDragImage(event, group.label(ids.length))
+      }
       event.dataTransfer.effectAllowed = 'move'
       beginInternalDrag({ kind: 'document', id: documentId, from })
     },
     onDragEnd: endInternalDrag,
   }
+}
+
+export function useDocumentDragProps(documentId: string, from: string | null, enabled: boolean) {
+  const group = useContext(DocumentDragGroupContext)
+  return enabled ? documentDragProps(documentId, from, group) : {}
+}
+
+export function draggedDocumentIds(dataTransfer: DataTransfer): string[] {
+  const many = dataTransfer.getData(DOCUMENT_IDS_DRAG_TYPE)
+  if (many) {
+    try {
+      const parsed: unknown = JSON.parse(many)
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((id) => typeof id === 'string')) return parsed
+    } catch {}
+  }
+  const one = dataTransfer.getData(DOCUMENT_DRAG_TYPE)
+  return one ? [one] : []
 }
 
 export function folderDragProps(folderId: string, parentId: string | null = null) {
@@ -97,7 +137,7 @@ export interface FileDropAim {
 export const SPRING_OPEN_MS = 800
 
 interface UseFolderDropTargetOptions {
-  onDropDocument: (documentId: string, folderId: string | null) => void
+  onDropDocument: (documentIds: readonly string[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean
   folderId: string | null
@@ -211,8 +251,8 @@ export function useFolderDropTarget({
           return
         }
         if (kind === 'document') {
-          const documentId = event.dataTransfer.getData(DOCUMENT_DRAG_TYPE)
-          if (documentId) onDropDocument(documentId, folderId)
+          const documentIds = draggedDocumentIds(event.dataTransfer)
+          if (documentIds.length > 0) onDropDocument(documentIds, folderId)
           return
         }
         const dragged =

@@ -63,11 +63,13 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     [moveRow, reloadSummary]
   )
   const dropInFolder = useCallback(
-    async (documentId: string, folderId: string | null) => {
-      await dropRowInFolder(documentId, folderId)
+    async (documentIds: readonly string[], folderId: string | null) => {
+      const [only, ...more] = documentIds
+      if (only !== undefined && more.length === 0) await dropRowInFolder(only, folderId)
+      else await moveMany(documentIds, folderId)
       void reloadSummary()
     },
-    [dropRowInFolder, reloadSummary]
+    [dropRowInFolder, moveMany, reloadSummary]
   )
   const access = useFolderAccess(shelf, folders, tree.rootAccess)
   const writableHere = access.mayWriteAt(selectedFolderId)

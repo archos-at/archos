@@ -649,6 +649,8 @@ export const files = {
     move: 'Move',
     column: 'Selected',
     count: '{count} selected',
+    clear: 'Clear selection',
+    dragCount: '{count, plural, one {# file} other {# files}}',
     moved: '{count, plural, one {# file moved to “{folder}”.} other {# files moved to “{folder}”.}}',
     moveFailed: '{count, plural, one {# file could not be moved.} other {# files could not be moved.}} Please try again.',
   },

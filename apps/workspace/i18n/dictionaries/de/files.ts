@@ -661,6 +661,8 @@ export const files: typeof en.files = {
     move: 'Verschieben',
     column: 'Auswahl',
     count: '{count} ausgewählt',
+    clear: 'Auswahl aufheben',
+    dragCount: '{count, plural, one {# Datei} other {# Dateien}}',
     moved: '{count, plural, one {# Datei nach „{folder}“ verschoben.} other {# Dateien nach „{folder}“ verschoben.}}',
     moveFailed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden. Bitte versuchen Sie es erneut.',
   },
