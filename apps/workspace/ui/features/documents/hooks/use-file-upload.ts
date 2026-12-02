@@ -86,6 +86,15 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
   const trackedFiles = useDocumentsStore((s) => s.trackedFiles)
   const isUploading = useDocumentsStore((s) => s.isUploading)
   const isPolling = useDocumentsStore((s) => s.isPolling)
+  useEffect(() => {
+    if (!isUploading) return
+    const warn = (event: BeforeUnloadEvent): void => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isUploading])
   const error = useDocumentsStore((s) => s.error)
   const setCurrentCollection = useDocumentsStore((s) => s.setCurrentCollection)
   const setCollectionInfo = useDocumentsStore((s) => s.setCollectionInfo)

@@ -1,4 +1,5 @@
 import type { FileItem } from '../components/project-file-workspace'
+import type { FolderItem } from '../file-types'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { statusGroupOf, type FileStatusGroup } from './file-filters'
 
@@ -70,4 +71,10 @@ export function sortFiles<T extends RankedFile>(files: readonly T[], sort: FileS
     if (primary !== 0) return primary * sign
     return collator.compare(a.filename, b.filename)
   })
+}
+
+export function sortFolders<T extends FolderItem>(folders: readonly T[], sort: FileSort, locale?: string): T[] {
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
+  const sign = sort.key === 'name' && sort.direction === 'desc' ? -1 : 1
+  return [...folders].sort((a, b) => sign * collator.compare(a.name, b.name))
 }

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { defaultDirectionFor, nextSort, sortFiles } from './file-sort'
+import { defaultDirectionFor, nextSort, sortFiles, sortFolders } from './file-sort'
 import type { FileItem } from '../components/project-file-workspace'
 
 const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
@@ -123,5 +123,20 @@ describe('nextSort', () => {
     expect(defaultDirectionFor('size')).toBe('desc')
     expect(defaultDirectionFor('added')).toBe('desc')
     expect(defaultDirectionFor('status')).toBe('desc')
+  })
+})
+
+describe('sortFolders', () => {
+  const folder = (name: string) => ({ id: name, parentId: null, name, path: `/${name}` })
+  const folders = [folder('Plan 10'), folder('Plan 2'), folder('Abgabe')]
+  const order = (list: { name: string }[]) => list.map((f) => f.name)
+
+  test('orders names naturally, so „Plan 2“ comes before „Plan 10“, and follows the name direction', () => {
+    expect(order(sortFolders(folders, { key: 'name', direction: 'asc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
+    expect(order(sortFolders(folders, { key: 'name', direction: 'desc' }, 'de'))).toEqual(['Plan 10', 'Plan 2', 'Abgabe'])
+  })
+
+  test('keeps folders A to Z when the files are sorted by date, size or status', () => {
+    expect(order(sortFolders(folders, { key: 'added', direction: 'desc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
   })
 })

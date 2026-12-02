@@ -136,6 +136,7 @@ export function FileListView({
       <Table
         scrollX={false}
         role="grid"
+        aria-multiselectable={picking || undefined}
         className="table-fixed border-separate border-spacing-0 text-left"
         data-testid="file-list-view"
       >

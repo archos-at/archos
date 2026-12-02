@@ -31,6 +31,13 @@ const storedFilename = async (response: Response, conflict: NameConflict): Promi
   return typeof filename === 'string' && filename ? filename : conflict.suggestedName
 }
 
+type MoveMany = (
+  documentIds: readonly string[],
+  folderId: string | null,
+  folderName?: string,
+  options?: { undoable?: boolean }
+) => Promise<number>
+
 interface HeldName {
   file: FileItem
   conflict: NameConflict
@@ -171,14 +178,18 @@ export function useDocumentMoves(
   )
   undo.current = (documentId, folderId) => dropInFolder(documentId, folderId, { undoable: false })
 
-  const moveMany = useCallback(
-    async (documentIds: readonly string[], folderId: string | null, folderName = folderLabel(folderId)): Promise<number> => {
-      const targets = files.filter((file) => documentIds.includes(file.id) && (file.folderId ?? null) !== folderId)
+  const moveManyNow = useRef<MoveMany>(async () => 0)
+  const moveMany = useCallback<MoveMany>(
+    async (documentIds, folderId, folderName = folderLabel(folderId), { undoable = true } = {}) => {
+      const targets = documentIds
+        .map((id) => files.find((file) => file.id === id) ?? seen.current.get(id))
+        .filter((file): file is FileItem => file !== undefined && (file.folderId ?? null) !== folderId)
       if (targets.length === 0) return 0
       const previous = new Map(targets.map((file) => [file.id, file.folderId ?? null]))
       for (const file of targets) moved(file.id, folderId)
 
       const outcome = { moved: 0, refused: 0, skipped: 0 }
+      const movedIds: string[] = []
       let held: HeldName[] = []
       const narrowed: HeldName[] = []
       const send = async (batch: readonly FileItem[], choices?: ReadonlyMap<string, SentConflictChoice>): Promise<void> => {
@@ -191,6 +202,7 @@ export function useDocumentMoves(
               const response = await patchFolder(file.id, folderId, choice)
               if (response.ok) {
                 outcome.moved += 1
+                movedIds.push(file.id)
                 const resolved = choice ? held.find((entry) => entry.file.id === file.id) : undefined
                 if (choice && resolved) settleResolved(file, folderId, choice, await storedFilename(response, resolved.conflict))
                 continue
@@ -225,7 +237,20 @@ export function useDocumentMoves(
         inFlight.current -= 1
       }
 
-      if (outcome.moved > 0) toast.success(t('selection.moved', { count: outcome.moved, folder: folderName }))
+      if (outcome.moved > 0) {
+        const undo = (): void => {
+          const back = new Map<string | null, string[]>()
+          for (const id of movedIds) {
+            const from = previous.get(id) ?? null
+            back.set(from, [...(back.get(from) ?? []), id])
+          }
+          for (const [from, ids] of back) void moveManyNow.current(ids, from, undefined, { undoable: false })
+        }
+        toast.success(
+          t('selection.moved', { count: outcome.moved, folder: folderName }),
+          undoable ? { action: { label: t('folders.moveUndo'), onClick: undo } } : undefined
+        )
+      }
       const failed = targets.length - outcome.moved - outcome.skipped
       if (failed > 0) {
         toast.error(outcome.refused === failed ? t('folders.access.ifcRefused') : t('selection.moveFailed', { count: failed }))
@@ -234,6 +259,7 @@ export function useDocumentMoves(
     },
     [files, moved, askConflicts, askAbout, settleResolved, folderLabel, t]
   )
+  moveManyNow.current = moveMany
 
   return { moved, dropInFolder, moveMany, isMoving }
 }

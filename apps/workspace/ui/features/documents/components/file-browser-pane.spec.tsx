@@ -238,7 +238,7 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(row.tagName).toBe('TR')
     const table = row.closest('table')
     expect(table).toBe(screen.getByTestId('file-list-view'))
-    expect(table?.querySelector('tbody > tr')).toBe(row)
+    expect(table?.querySelector('tbody > tr')?.getAttribute('data-testid')).toMatch(/^folder-row-/)
     expect(row.className).not.toMatch(/\brounded|\bshadow/)
   })
 

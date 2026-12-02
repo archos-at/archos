@@ -232,6 +232,27 @@ describe('useDocumentMoves.moveMany', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it('offers the whole move back: one click returns each file to the folder it came from', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200 })
+    const { hook, rows } = harness([file('a', 'old'), file('b', null)])
+
+    await act(async () => {
+      await hook.result.current.moveMany(['a', 'b'], 'site', 'Baustelle')
+    })
+    hook.rerender()
+    const [, options] = vi.mocked(toast.success).mock.lastCall as unknown as [string, { action: { onClick: () => void } }]
+
+    await act(async () => {
+      options.action.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(rows().map((row) => [row.id, row.folderId])).toEqual([
+      ['a', 'old'],
+      ['b', null],
+    ])
+    expect(vi.mocked(toast.success).mock.lastCall?.[1]).toBeUndefined()
+  })
+
   it('puts back the ones that failed, and reports them separately', async () => {
     fetchMock.mockImplementation(async (url: string) =>
       url.includes('/b/') ? { ok: false, status: 500 } : { ok: true, status: 200 }

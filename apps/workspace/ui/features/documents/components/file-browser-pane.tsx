@@ -32,7 +32,7 @@ import { FolderActionsTrigger, FolderObjectMenu } from './folder-object-menu'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
-import { DEFAULT_FILE_SORT, sortFiles, type FileSort } from '../lib/file-sort'
+import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
 import { LoadMore } from '@/components/ui/load-more'
@@ -283,8 +283,8 @@ export function FileBrowserPane({
   )
 
   const childFolders = useMemo(
-    () => (folderNav?.folders ?? []).filter((f) => f.parentId === currentFolderId),
-    [folderNav?.folders, currentFolderId]
+    () => sortFolders((folderNav?.folders ?? []).filter((f) => f.parentId === currentFolderId), sort, locale),
+    [folderNav?.folders, currentFolderId, sort, locale]
   )
 
   const folderAggregates = useMemo(
