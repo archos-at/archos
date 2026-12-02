@@ -589,7 +589,7 @@ export const chat = {
         image: 'Image',
         csv: 'CSV table',
         markdown: 'Markdown text',
-        html: 'HTML view',
+        html: 'View',
         text: 'Text file',
       },
       open: 'Open',

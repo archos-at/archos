@@ -596,7 +596,7 @@ export const chat: typeof en.chat = {
         image: 'Bild',
         csv: 'CSV-Tabelle',
         markdown: 'Markdown-Text',
-        html: 'HTML-Ansicht',
+        html: 'Ansicht',
         text: 'Textdatei',
       },
       open: 'Öffnen',
