@@ -2148,6 +2148,10 @@
     "de": "Häufige Wörter, die in fast jedem Dokument vorkommen, verbrauchen keine Suchergebnisse mehr. Antworten können dadurch mehr der Dokumente zitieren, die sich bei der Frage unterscheiden."
   },
   {
+    "en": "Comparing two Fassungen of a drawing now reads both files: every place where lines or printed text changed is boxed exactly, a changed dimension shows before and now, the overlay lays the sheets exactly on one another even when cut differently, and a markup drawn over the PDF is named as one.",
+    "de": "Beim Vergleich zweier Fassungen einer Zeichnung werden jetzt beide Dateien ausgelesen: Jede Stelle, an der sich Linien oder gedruckter Text geändert haben, wird exakt eingerahmt, bei geänderten Maßen werden alter und neuer Wert angezeigt, die Überlagerung legt die Zeichnungsblätter auch bei unterschiedlichem Zuschnitt exakt übereinander, und eine über das PDF gezeichnete Markierung wird als solche erkannt."
+  },
+  {
     "en": "Comparing two Fassungen on a phone opens with the swipe view and keeps the list of changes in a sheet, and marks and their list work by touch without getting in the way of moving around the drawing.",
     "de": "Beim Vergleich zweier Fassungen am Smartphone öffnet sich die Swipe-Ansicht, während die Änderungsliste in einem Sheet bleibt. Markierungen und ihre Liste lassen sich per Touch bedienen, ohne die Navigation in der Zeichnung zu beeinträchtigen."
   },
