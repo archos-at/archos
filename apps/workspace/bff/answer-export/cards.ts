@@ -44,6 +44,7 @@ export const CARD_EXPORT: Record<AnswerCard['type'], ExportKind> = {
   canvas_activity: 'chrome',
   look: 'chrome',
   revision_compare: 'chrome',
+  plan_check: 'chrome',
 
   ifc_viewer: 'live',
   ifc_compliance: 'live',

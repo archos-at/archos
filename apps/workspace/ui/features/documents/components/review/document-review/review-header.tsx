@@ -25,6 +25,7 @@ export function ReviewHeader({
   copyText,
   list,
   exportMenu,
+  planCheckAction = null,
   walkProposals,
   agentOffered,
 }: {
@@ -39,6 +40,7 @@ export function ReviewHeader({
   copyText: (text: string) => void
   list: ReturnType<typeof useReviewList>
   exportMenu: ReactNode
+  planCheckAction?: ReactNode
   walkProposals: () => void
   agentOffered: boolean
 }): JSX.Element {
@@ -139,6 +141,7 @@ export function ReviewHeader({
           {/* The open marks, as „offen“ counts them everywhere: the agent's proposals are not the office's yet. */}
           <span className="font-mono tabular-nums">{review.counts.open}</span>
         </Button>
+        {planCheckAction}
         {listBeside && exportMenu}
         {agentOffered && <AgentReview review={review} onWalk={walkProposals} />}
       </div>

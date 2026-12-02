@@ -1,11 +1,12 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Copy, Download, FolderInput, MoreHorizontal, Trash2, X } from 'lucide-react'
+import { Copy, Download, FolderInput, GitCompareArrows, MoreHorizontal, Trash2, X } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 
 export interface SelectionBarProps {
   count: number
@@ -18,6 +19,8 @@ export interface SelectionBarProps {
   onDone: () => void
   canMove: boolean
   onDownloadZip?: () => void
+  /** Set when two or more plans of a project are selected: check them against each other. */
+  onCompare?: () => void
 }
 
 export function SelectionBar({
@@ -31,8 +34,10 @@ export function SelectionBar({
   onDone,
   canMove,
   onDownloadZip,
+  onCompare,
 }: SelectionBarProps): JSX.Element {
   const t = useTranslations(filesCopy)
+  const tChecks = useTranslations(planChecksCopy)
   return (
     <div
       className="bg-sheet shadow-md rounded-overlay animate-in fade-in-0 slide-in-from-bottom-2 duration-base mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 ease-out motion-reduce:animate-none md:mx-8 md:max-w-[1216px] @min-[90rem]/section:mx-auto!"
@@ -83,6 +88,21 @@ export function SelectionBar({
         >
           <FolderInput className="size-4" aria-hidden />
           {t('selection.move')}
+        </Button>
+      )}
+      {onCompare && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="gap-2"
+          onClick={onCompare}
+          title={tChecks('action.compareHint')}
+          data-testid="selection-compare"
+          data-attr="files-selection-compare"
+        >
+          <GitCompareArrows className="size-4" aria-hidden />
+          {tChecks('action.compare')}
         </Button>
       )}
       {onCopy && (

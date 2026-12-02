@@ -74,6 +74,14 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
             protocolFiling={
               projectId && scope !== 'officeShelf' && !closedProjectName ? { projectId, folderId: file.folderId } : null
             }
+            planCheck={
+              projectId && scope !== 'officeShelf' && !closedProjectName && canCollaborate
+                ? {
+                    projectId,
+                    file: { documentId: file.id, name: actions.name, versionNumber: file.versionCount ?? null },
+                  }
+                : null
+            }
           />
         )}
     </>
