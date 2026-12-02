@@ -353,6 +353,33 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       expect(root.filter((id) => inFolder.has(id))).toEqual([])
     })
 
+    it('reads a folder with its subfolders when asked, and leaves a same-named folder of another shelf out', async () => {
+      const [child] = Array.from(
+        await inTenant(() =>
+          db.execute<{ id: string }>(sql`
+            INSERT INTO project_folders (organization_id, project_id, parent_id, name, path)
+            VALUES (${ORG}, ${projectId}::uuid, ${folderId}::uuid, 'Unter', 'Ebene/Unter')
+            RETURNING id
+          `),
+        ),
+      )
+      await inTenant(() =>
+        db.execute(sql`
+          INSERT INTO documents
+            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
+          VALUES
+            (${ORG}, ${USER}, 'level-unter.pdf', 'k/level/unter', 'coll_listpage', 'completed', 'project',
+             ${projectId}::uuid, ${String(child.id)}::uuid)
+        `),
+      )
+      const level = await walk({ folderId, sort: 'added', dir: 'desc' })
+      const subtree = await walk({ folderId, subtree: true, sort: 'added', dir: 'desc' })
+      expect(subtree).toHaveLength(level.length + 1)
+      expect(subtree).toEqual(expect.arrayContaining(level))
+      const named = await walk({ folderId, subtree: true, sort: 'name', dir: 'asc', q: 'unter' })
+      expect(named).toHaveLength(1)
+    })
+
     it('shows a held row to its uploader and the reviewers only', async () => {
       const everyone = await walk({ folderId, sort: 'name', dir: 'asc' })
       const uploader = await walk({ folderId, sort: 'name', dir: 'asc' }, memberReader(USER))
