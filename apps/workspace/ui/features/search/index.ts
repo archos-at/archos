@@ -22,7 +22,8 @@ export {
   type ComposerSearchPickerHandle,
 } from './components/composer-search-picker'
 export { useDocumentReference } from './hooks/use-document-reference'
-export { searchHref, searchPageHref } from './lib/search-hrefs'
+export { searchHref, searchPageHref, withSearchOrigin } from './lib/search-hrefs'
+export { SearchBackLink } from './components/search-back-link'
 export { useShelfSearchMode } from './hooks/use-shelf-search-mode'
 export { searchFolderOf, searchWithinOf, withSearchWithin, type SearchWithin } from './lib/search-within'
 export type { SearchSurface } from './lib/search-surface'

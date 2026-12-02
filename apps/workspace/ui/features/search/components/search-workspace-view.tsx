@@ -22,7 +22,7 @@ import { clearFilters } from '../lib/active-filters'
 import type { SearchExportFormat } from '../lib/search-client'
 import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
-import { useSearchReturn } from '../hooks/use-search-return'
+import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
 import { activeFilterCount, filtersByReading, officeSearchHref, withView, type SearchUrlState, type SearchView } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
@@ -105,6 +105,7 @@ export function SearchWorkspaceView({
   const { locale } = useLocale()
   const router = useRouter()
   const from = useSearchReturn()
+  const toSearchPage = useSearchPageLink()
   const sheetLayout = useIsMobileOnceKnown() === true
   const phone = useMediaQuery(PHONE_QUERY)
   const [sheetOpen, setSheetOpen] = useState(filtersOpen)
@@ -252,7 +253,7 @@ export function SearchWorkspaceView({
     ),
     officeWide ? null : (
       <Button key="office" asChild variant="secondary" size="sm">
-        <Link href={officeSearchHref(state)} data-testid="search-empty-office">
+        <Link href={toSearchPage(officeSearchHref(state))} data-testid="search-empty-office">
           {t('empty.wholeOffice')}
         </Link>
       </Button>

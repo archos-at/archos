@@ -22,30 +22,13 @@ export interface BackLinkProps {
 export function BackLink({ fallbackHref, fallbackLabel, className }: BackLinkProps): JSX.Element {
   const pathname = usePathname()
   const router = useRouter()
-  const tNav = useTranslations(navCopy)
-  const tCollaboration = useTranslations(collaborationCopy)
-  const tCommon = useTranslations(commonCopy)
 
   const [previous, setPrevious] = useState<TrailEntry | null>(null)
   useEffect(() => {
     setPrevious(pathname ? previousVisit(readTrail(), pathname) : null)
   }, [pathname])
 
-  const described = previous ? describeAppPath(previous.path) : null
-  const label = !previous
-    ? fallbackLabel
-    : previous.label
-      ? // The page named itself while the reader was on it — a project name, not
-        tNav('backTo', { label: previous.label })
-      : described
-        ? tNav('backTo', {
-            label:
-              described.namespace === 'collaboration'
-                ? tCollaboration(described.key)
-                : tNav(described.key),
-          })
-        : // A real page we cannot name (a route with no nav entry): go back to
-          tCommon('actions.back')
+  const label = useReturnLabel(previous, fallbackLabel)
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>): void => {
     if (!previous) return
@@ -74,6 +57,20 @@ export function BackLink({ fallbackHref, fallbackLabel, className }: BackLinkPro
       testId="back-link"
     />
   )
+}
+
+export function useReturnLabel(target: TrailEntry | null, fallbackLabel: string): string {
+  const tNav = useTranslations(navCopy)
+  const tCollaboration = useTranslations(collaborationCopy)
+  const tCommon = useTranslations(commonCopy)
+  if (!target) return fallbackLabel
+  // The page named itself while the reader was on it — a project name, not its section.
+  if (target.label) return tNav('backTo', { label: target.label })
+  const described = describeAppPath(target.path)
+  if (!described) return tCommon('actions.back')
+  return tNav('backTo', {
+    label: described.namespace === 'collaboration' ? tCollaboration(described.key) : tNav(described.key),
+  })
 }
 
 export function BackControl({
