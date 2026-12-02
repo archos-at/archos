@@ -433,7 +433,7 @@ export const files: typeof en.files = {
     searchPlaceholderOffice: 'In der Bürobibliothek suchen …',
     searchPlaceholderPersonal: 'In meiner Ablage suchen …',
     searchLabel: 'Dateien durchsuchen',
-    noMatch: 'Keine Dateien entsprechen „{query}“',
+    noMatch: 'Keine Dateien oder Ordner entsprechen „{query}“',
     noMatchDescription:
       'Versuchen Sie einen anderen Namen, ein Schlagwort oder eine Beschreibung – oder löschen Sie die Suche, um alle Dateien zu sehen.',
     clearSearch: 'Suche löschen',
@@ -720,6 +720,7 @@ export const files: typeof en.files = {
     returned: '{count, plural, one {# Objekt ist wieder an seinem alten Platz.} other {# Objekte sind wieder an ihrem alten Platz.}}',
     returnFailed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht zurückverschoben werden und {count, plural, one {bleibt} other {bleiben}} am neuen Platz.',
     returnError: 'Die Auswahl konnte nicht zurückverschoben werden. Bitte versuchen Sie es erneut.',
+    readOnlyStay: '{count, plural, one {# Objekt liegt in einem Ordner, den Sie nur lesen dürfen; es bleibt, wo es ist.} other {# Objekte liegen in Ordnern, die Sie nur lesen dürfen; sie bleiben, wo sie sind.}}',
     mixed: {
       dragCount: '{count, plural, one {# Objekt} other {# Objekte}}',
       moved: '{count, plural, one {# Objekt nach „{folder}“ verschoben.} other {# Objekte nach „{folder}“ verschoben.}}',

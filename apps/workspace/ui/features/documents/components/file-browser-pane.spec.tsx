@@ -380,6 +380,106 @@ describe('FileBrowserPane — search', () => {
   })
 })
 
+describe('FileBrowserPane — folders in a name search', () => {
+  const folders: FolderItem[] = [
+    { id: 'plans', parentId: null, name: 'Pläne', path: '/Pläne' },
+    { id: 'ground', parentId: 'plans', name: 'Planung EG', path: '/Pläne/Planung EG' },
+    { id: 'notices', parentId: null, name: 'Bescheide', path: '/Bescheide' },
+    { id: 'locked', parentId: null, name: 'Archiv', path: '/Archiv', access: 'read' },
+  ]
+  const folderNav = (onNavigate = vi.fn()) => ({
+    folders,
+    currentFolderId: null,
+    onNavigate,
+    onCreateFolder: vi.fn(async () => true),
+    onRenameFolder: vi.fn(async () => true),
+    onDeleteFolder: vi.fn(async () => true),
+  })
+  const field = () => screen.getByRole('textbox', { name: /search files/i })
+
+  it('finds a folder by its name, umlaut spelled out or not, above the file hits and with its path', async () => {
+    const user = userEvent.setup()
+    renderPane({ files: [{ ...files[0], filename: 'plaene-index.pdf' }], folderNav: folderNav() })
+
+    await user.type(field(), 'plaene')
+    const found = screen.getByTestId('found-folders')
+    expect(within(found).getByRole('button', { name: 'Open folder “Pläne”' })).toBeInTheDocument()
+    expect(within(found).queryByRole('button', { name: 'Open folder “Bescheide”' })).not.toBeInTheDocument()
+    expect(found.compareDocumentPosition(screen.getByText('plaene-index.pdf')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await user.clear(field())
+    await user.type(field(), 'planung')
+    expect(screen.getByTestId('folder-card-where')).toHaveTextContent('Pläne')
+  })
+
+  it('opens a found folder and leaves the search', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ folderNav: folderNav(onNavigate) })
+
+    await user.type(field(), 'bescheide')
+    await user.click(screen.getByRole('button', { name: 'Open folder “Bescheide”' }))
+    expect(onNavigate).toHaveBeenCalledWith('notices')
+    expect(field()).toHaveValue('')
+  })
+
+  it('searches only below the folder the search is kept to', async () => {
+    const user = userEvent.setup()
+    renderPane({ folderNav: folderNav(), searchFolderId: 'plans' })
+
+    await user.type(field(), 'pl')
+    expect(screen.getByRole('button', { name: 'Open folder “Planung EG”' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open folder “Pläne”' })).not.toBeInTheDocument()
+  })
+
+  it('lists a found folder as a row with its place in the list view', async () => {
+    const user = userEvent.setup()
+    renderPane({ folderNav: folderNav(), view: 'list' })
+
+    await user.type(field(), 'planung')
+    expect(screen.getByTestId('folder-row-ground')).toBeInTheDocument()
+    expect(screen.getByTestId('folder-list-place')).toHaveTextContent('Pläne')
+  })
+
+  it('selects hits with Ctrl-click, folders and files alike', async () => {
+    const user = userEvent.setup()
+    const onReplace = vi.fn()
+    renderPane({
+      files: [{ ...files[0], filename: 'plan-a.pdf' }],
+      folderNav: folderNav(),
+      selection: { active: false, selectedKeys: new Set(), onToggle: vi.fn(), onReplace },
+    })
+
+    await user.type(field(), 'plan')
+    await user.keyboard('{Control>}')
+    await user.click(screen.getByRole('button', { name: 'Open folder “Planung EG”' }))
+    await user.keyboard('{/Control}')
+    expect(onReplace).toHaveBeenLastCalledWith(['folder:ground'])
+  })
+
+  it('lets a hit be dragged only out of a folder the reader may write', async () => {
+    const user = userEvent.setup()
+    renderPane({
+      files: [
+        { ...files[0], filename: 'plan-free.pdf', folderId: 'notices' },
+        { ...files[1], filename: 'plan-locked.pdf', folderId: 'locked' },
+      ],
+      folderNav: folderNav(),
+      onDropDocumentInFolder: vi.fn(),
+    })
+
+    await user.type(field(), 'plan-')
+    const lifts = (name: string) => {
+      const shell = screen.getByText(name).closest<HTMLElement>('[draggable="true"]')
+      const types: string[] = []
+      if (shell) fireEvent.dragStart(shell, { dataTransfer: { setData: (type: string) => types.push(type), setDragImage: () => undefined } })
+      return types.includes('application/x-document-id')
+    }
+    expect(lifts('plan-free.pdf')).toBe(true)
+    expect(lifts('plan-locked.pdf')).toBe(false)
+  })
+})
+
 describe('FileBrowserPane — semantic search (explicit run)', () => {
   const searchAnswer = documentSearchAnswer([
     fileSearchHit(
@@ -534,7 +634,7 @@ describe('FileBrowserPane — search zero-match', () => {
 
     await user.type(screen.getByRole('textbox', { name: /search files/i }), 'zzzz')
 
-    expect(screen.getByText(/no files match/i)).toBeInTheDocument()
+    expect(screen.getByText(/no files or folders match/i)).toBeInTheDocument()
     expect(screen.getByText(/“zzzz”/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /clear search/i })).toBeInTheDocument()
     expect(screen.queryByText('site-plan.pdf')).not.toBeInTheDocument()

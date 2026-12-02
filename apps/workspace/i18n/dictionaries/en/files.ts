@@ -424,7 +424,7 @@ export const files = {
     searchPlaceholderOffice: 'Search the office library …',
     searchPlaceholderPersonal: 'Search my files …',
     searchLabel: 'Search files',
-    noMatch: 'No files match “{query}”',
+    noMatch: 'No files or folders match “{query}”',
     noMatchDescription:
       'Try a different name, tag or description, or clear the search to see every file.',
     clearSearch: 'Clear search',
@@ -708,6 +708,7 @@ export const files = {
     returned: '{count, plural, one {# item is back where it was.} other {# items are back where they were.}}',
     returnFailed: '{count, plural, one {# item could not be moved back and stays} other {# items could not be moved back and stay}} where they were moved.',
     returnError: 'The selection could not be moved back. Please try again.',
+    readOnlyStay: '{count, plural, one {# item lies in a folder you may only read; it stays where it is.} other {# items lie in folders you may only read; they stay where they are.}}',
     mixed: {
       dragCount: '{count, plural, one {# item} other {# items}}',
       moved: '{count, plural, one {# item moved to “{folder}”.} other {# items moved to “{folder}”.}}',

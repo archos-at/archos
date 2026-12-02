@@ -10,7 +10,7 @@ import { DocumentVersionStateBadge } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, listColumns, type FileListColumns } from './file-list-columns'
-import { FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
 export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
@@ -34,7 +34,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { FilePlace } from '../hooks/use-file-place'
 import { FolderPlace } from './folder-place'
 
-const PLACE_WIDTH = 'w-[38%] @xl/filelist:w-[200px] @3xl/filelist:w-[240px]'
 import { documentKey, type SelectionKey } from '../lib/selection-key'
 import type { FileBrowserSelection } from '../lib/file-browser-contract'
 
@@ -50,7 +49,7 @@ interface FileListViewProps {
   query?: string | null
   sort?: FileSort
   onSortChange?: (next: FileSort) => void
-  draggable?: boolean
+  draggable?: boolean | ((file: FileItem) => boolean)
   selection?: Pick<FileBrowserSelection, 'active' | 'selectedKeys' | 'onToggle'>
   folderRows?: ReactNode
   place?: FilePlace
@@ -221,7 +220,7 @@ export function FileListView({
               query={query}
               showRank={showRank}
               columns={columns}
-              draggable={draggable}
+              draggable={typeof draggable === 'function' ? draggable(file) : draggable}
               picking={picking}
               checked={picking && selection?.selectedKeys.has(documentKey(file.id)) === true}
               onSelectFile={activate}

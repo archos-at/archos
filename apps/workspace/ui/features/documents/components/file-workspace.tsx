@@ -31,6 +31,7 @@ import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
 import { UploadIntoContext } from '../hooks/use-upload-into'
 import { useShowInFolder } from '../hooks/use-show-in-folder'
 import { useSearchWithin } from '../hooks/use-search-within'
+import { useSearchPicking } from '../hooks/use-search-picking'
 import { SearchWithinSwitch } from './search-within-switch'
 import {
   DocumentActionsTrigger,
@@ -48,7 +49,7 @@ import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
-import { documentKey, folderKey, pickableAt } from '../lib/selection-key'
+import { documentKey, folderKey } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -151,10 +152,8 @@ function ShelfListing({
     upload,
     isUploading,
     error,
-    moveItems,
     copyItems,
     moved,
-    dropInFolder,
     shelfUpload,
     handleUpload,
     access,
@@ -212,8 +211,8 @@ function ShelfListing({
   useEffect(() => {
     exitSelection()
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
-  const mayChange = canManage && writableHere
-  const pickable = useMemo(() => pickableAt(tree.error ? [] : folders, selectedFolderId, levelFiles), [tree.error, folders, selectedFolderId, levelFiles])
+  const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, canManage })
+  const { pickable, mayChange } = picking
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
 
@@ -238,7 +237,7 @@ function ShelfListing({
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({
     active: rootToolsInMenu,
-    onStartSelection: !selection.active && !sliceOpen && !searchingNow && pickable.length > 0 ? () => startSelection() : undefined,
+    onStartSelection: !selection.active && !sliceOpen && !search.semantic.active && pickable.length > 0 ? () => startSelection() : undefined,
     onCreateFolder: canManage && writableHere ? (name) => tree.create(name, selectedFolderId ?? undefined) : undefined,
   })
 
@@ -303,7 +302,7 @@ function ShelfListing({
         onMoved={moved}
         onCopy={canManage ? copyItems : undefined}
         onReingested={handlers.onReingested}
-        onSelectMode={!searchingNow ? () => startSelection(documentKey(file.id)) : undefined}
+        onSelectMode={search.semantic.active ? undefined : () => startSelection(documentKey(file.id))}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
         moveInSheet={moveInSheet}
         linkable
@@ -323,7 +322,7 @@ function ShelfListing({
       handlers,
       moved,
       copyItems,
-      searchingNow,
+      search.semantic.active,
       startSelection,
       moveInSheet,
       showInFolder,
@@ -331,7 +330,7 @@ function ShelfListing({
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: changes.binMany, mayWriteFolder: access.mayWriteAt, mayChange, mayCopy: canManage })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: canManage })
   usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
