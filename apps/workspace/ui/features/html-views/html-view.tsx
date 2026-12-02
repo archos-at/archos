@@ -35,6 +35,7 @@ export function HtmlView({
 }: HtmlViewProps) {
   const t = useTranslations(commonCopy)
   const [expanded, setExpanded] = useState(false)
+  const [overflowing, setOverflowing] = useState(false)
   const sourceKey = 'html' in source ? source.html : source.src
   const [state, setState] = useState<{
     key: string
@@ -94,6 +95,7 @@ export function HtmlView({
           appearance={appearance}
           onStatus={setStatus}
           onScriptError={setScriptError}
+          onOverflow={setOverflowing}
         />
       )}
       {status === 'loading' && (
@@ -119,6 +121,23 @@ export function HtmlView({
             <Maximize2 aria-hidden />
           </Button>
           {sourceButton}
+        </div>
+      )}
+      {status === 'ready' && overflowing && layout === 'inline' && (
+        <div
+          className="from-card/0 to-card absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-b pt-10 pb-3"
+          data-testid="html-view-overflow"
+        >
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shadow-sm"
+            data-testid="html-view-expand"
+            onClick={() => setExpanded(true)}
+          >
+            <Maximize2 aria-hidden />
+            {t('htmlView.showAll')}
+          </Button>
         </div>
       )}
       {scriptError && status === 'ready' && trust !== 'foreign' && (

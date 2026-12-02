@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { composeHtmlView, HTML_VIEW_SANDBOX } from '@/lib/html-views/compose'
 import {
   clampHtmlViewHeight,
+  HTML_VIEW_MAX_INLINE_HEIGHT,
   hostContextMessage,
   htmlViewThemeFragment,
   linkResult,
@@ -31,6 +32,7 @@ export interface HtmlViewFrameProps {
   onEscape?: () => void
   onScriptError?: (message: string) => void
   onStatus?: (status: HtmlViewStatus) => void
+  onOverflow?: (overflowing: boolean) => void
   className?: string
 }
 
@@ -51,6 +53,7 @@ export function HtmlViewFrame({
   onEscape,
   onScriptError,
   onStatus,
+  onOverflow,
   className,
 }: HtmlViewFrameProps) {
   const t = useTranslations(commonCopy)
@@ -82,6 +85,7 @@ export function HtmlViewFrame({
     [html, firstTheme]
   )
 
+  const overflow = useEffectEvent((overflowing: boolean) => onOverflow?.(overflowing))
   const report = useEffectEvent((status: HtmlViewStatus) => onStatus?.(status))
   const escape = useEffectEvent(() => onEscape?.())
   const scriptError = useEffectEvent((message: string) => onScriptError?.(message))
@@ -99,7 +103,10 @@ export function HtmlViewFrame({
         heard.current = true
         setStatus('ready')
       }
-      if (message.kind === 'size') setHeight(clampHtmlViewHeight(message.height))
+      if (message.kind === 'size') {
+        setHeight(clampHtmlViewHeight(message.height))
+        overflow(layout === 'inline' && message.height > HTML_VIEW_MAX_INLINE_HEIGHT)
+      }
       else if (message.kind === 'error') scriptError(message.message)
       else if (message.kind === 'key') escape()
       else {

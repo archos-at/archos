@@ -7,6 +7,7 @@ export const common: typeof en.common = {
     frameTitle: 'Ansicht: {title}',
     fullscreen: 'Vollbild',
     fullscreenName: '„{title}“ im Vollbild öffnen',
+    showAll: 'Ganze Ansicht zeigen',
     loading: 'Ansicht wird geladen …',
     loadFailed: 'Die Ansicht konnte nicht geladen werden.',
     scriptError: 'Fehler in der Ansicht',

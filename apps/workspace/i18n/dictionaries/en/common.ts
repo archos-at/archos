@@ -5,6 +5,7 @@ export const common = {
     frameTitle: 'View: {title}',
     fullscreen: 'Full screen',
     fullscreenName: 'Open “{title}” full screen',
+    showAll: 'Show the whole view',
     loading: 'Loading the view …',
     loadFailed: 'The view could not be loaded.',
     scriptError: 'Error in the view',
