@@ -737,6 +737,7 @@ export const files: typeof en.files = {
     binConfirmUndated:
       '{count, plural, one {# Datei kommt} other {# Dateien kommen}} in den Papierkorb. Dort {count, plural, one {lässt sie} other {lassen sie}} sich wiederherstellen, bis {count, plural, one {sie endgültig gelöscht wird} other {sie endgültig gelöscht werden}}.',
     binConfirmAction: 'In den Papierkorb',
+    readOnlyStay: '{count, plural, one {# Ordner dürfen Sie nur lesen; er bleibt, wo er ist.} other {# Ordner dürfen Sie nur lesen; sie bleiben, wo sie sind.}}',
     cancel: 'Abbrechen',
     working: '{count, plural, one {# Datei wird gelöscht …} other {# Dateien werden gelöscht …}}',
     binned: '{count, plural, one {# Datei ist im Papierkorb.} other {# Dateien sind im Papierkorb.}} Wiederherstellbar bis {date}.',

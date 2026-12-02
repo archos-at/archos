@@ -725,6 +725,7 @@ export const files = {
     binConfirmUndated:
       '{count, plural, one {# file goes} other {# files go}} to the bin. There {count, plural, one {it} other {they}} can be restored until {count, plural, one {it is} other {they are}} deleted for good.',
     binConfirmAction: 'Move to bin',
+    readOnlyStay: '{count, plural, one {You may only read # folder; it stays where it is.} other {You may only read # folders; they stay where they are.}}',
     cancel: 'Cancel',
     working: '{count, plural, one {Deleting # file …} other {Deleting # files …}}',
     binned: '{count, plural, one {# file is in the bin.} other {# files are in the bin.}} Restorable until {date}.',

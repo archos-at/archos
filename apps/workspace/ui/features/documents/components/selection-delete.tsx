@@ -14,6 +14,7 @@ import { folderIdsOf, type SelectionKey } from '../lib/selection-key'
 export interface SelectionDeleteOptions {
   selection: Pick<DocumentSelection, 'selectedKeys' | 'exit'>
   binMany: (keys: readonly SelectionKey[]) => Promise<void>
+  mayWriteFolder?: (folderId: string) => boolean
 }
 
 export interface SelectionDelete {
@@ -39,7 +40,7 @@ export function useRestorableUntil(asking: boolean): string | null {
   return until
 }
 
-export function useSelectionDelete({ selection, binMany }: SelectionDeleteOptions): SelectionDelete {
+export function useSelectionDelete({ selection, binMany, mayWriteFolder }: SelectionDeleteOptions): SelectionDelete {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const [open, setOpen] = useState(false)
@@ -47,7 +48,9 @@ export function useSelectionDelete({ selection, binMany }: SelectionDeleteOption
   const count = selection.selectedKeys.size
   const openDialog = useCallback(() => setOpen(true), [])
   const { exit, selectedKeys } = selection
-  const copy = folderIdsOf(selectedKeys).length > 0 ? 'bulkDelete.mixed' : 'bulkDelete'
+  const folderIds = folderIdsOf(selectedKeys)
+  const copy = folderIds.length > 0 ? 'bulkDelete.mixed' : 'bulkDelete'
+  const readOnly = mayWriteFolder ? folderIds.filter((id) => !mayWriteFolder(id)).length : 0
 
   const confirm = useCallback(() => {
     const keys = [...selectedKeys]
@@ -56,9 +59,10 @@ export function useSelectionDelete({ selection, binMany }: SelectionDeleteOption
     void binMany(keys)
   }, [selectedKeys, exit, binMany])
 
-  const description = until
+  const binCopy = until
     ? t(`${copy}.binConfirm`, { count, date: formatCalendarDate(until, locale) })
     : t(`${copy}.binConfirmUndated`, { count })
+  const description = readOnly > 0 ? `${binCopy} ${t('bulkDelete.readOnlyStay', { count: readOnly })}` : binCopy
 
   const entry = useMemo<ActionMenuItemEntry>(
     () => ({

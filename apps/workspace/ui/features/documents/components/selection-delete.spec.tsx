@@ -17,12 +17,14 @@ function Harness({
   binMany,
   exit,
   keys = FILES,
+  mayWriteFolder,
 }: {
   binMany: (keys: readonly SelectionKey[]) => Promise<void>
   exit: () => void
   keys?: SelectionKey[]
+  mayWriteFolder?: (folderId: string) => boolean
 }) {
-  const remove = useSelectionDelete({ selection: { selectedKeys: new Set(keys), exit }, binMany })
+  const remove = useSelectionDelete({ selection: { selectedKeys: new Set(keys), exit }, binMany, mayWriteFolder })
   return (
     <>
       <SelectionBar count={3} total={5} canMove onSelectAll={() => {}} onMove={() => {}} onDelete={remove.openDialog} onDone={() => {}} />
@@ -32,12 +34,12 @@ function Harness({
   )
 }
 
-function renderHarness(keys?: SelectionKey[]) {
+function renderHarness(keys?: SelectionKey[], mayWriteFolder?: (folderId: string) => boolean) {
   const binMany = vi.fn(async () => undefined)
   const exit = vi.fn()
   render(
     <I18nProvider initialLocale="de" fixedLocale>
-      <Harness binMany={binMany} exit={exit} keys={keys} />
+      <Harness binMany={binMany} exit={exit} keys={keys} mayWriteFolder={mayWriteFolder} />
     </I18nProvider>
   )
   return { binMany, exit }
@@ -80,5 +82,18 @@ describe('deleting a selection', () => {
     expect(await screen.findByText(/3 Objekte kommen in den Papierkorb, ein Ordner mit allem, was darin liegt/)).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('selection-delete-confirm'))
     expect(binMany).toHaveBeenCalledWith(keys)
+  })
+
+  it('says up front how many selected folders are read-only and stay where they are', async () => {
+    renderHarness(['folder:open', 'folder:locked', 'document:a'], (id) => id !== 'locked')
+    fireEvent.click(screen.getByTestId('selection-delete'))
+    expect(await screen.findByText(/1 Ordner dürfen Sie nur lesen; er bleibt, wo er ist\./)).toBeInTheDocument()
+  })
+
+  it('names no read-only folder when every selected folder may be written', async () => {
+    renderHarness(['folder:open', 'document:a'], () => true)
+    fireEvent.click(screen.getByTestId('selection-delete'))
+    await screen.findByText(/in den Papierkorb/)
+    expect(screen.queryByText(/nur lesen/)).not.toBeInTheDocument()
   })
 })

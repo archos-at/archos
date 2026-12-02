@@ -35,6 +35,7 @@ interface SelectionGroupOptions {
   reloadSummary: () => Promise<unknown> | void
   downloadZip?: (documentIds: readonly string[], folderIds?: readonly string[]) => void
   binMany: (keys: readonly SelectionKey[]) => Promise<void>
+  mayWriteFolder?: (folderId: string) => boolean
   mayChange?: boolean
 }
 
@@ -68,6 +69,7 @@ export function useSelectionGroup({
   reloadSummary,
   downloadZip,
   binMany,
+  mayWriteFolder,
   mayChange = true,
   mayCopy = mayChange,
 }: SelectionGroupOptions): SelectionGroup {
@@ -134,7 +136,7 @@ export function useSelectionGroup({
         : undefined,
     [downloadZip]
   )
-  const remove = useSelectionDelete({ selection, binMany })
+  const remove = useSelectionDelete({ selection, binMany, mayWriteFolder })
   const deleteEntry = mayChange ? remove.entry : null
   const selectionMenu = useMemo<DocumentSelectionMenu | null>(() => {
     const count = selection.selectedKeys.size
