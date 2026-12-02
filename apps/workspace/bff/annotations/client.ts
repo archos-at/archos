@@ -1,4 +1,5 @@
 import { ROOM_PEER_HEADER } from './peer-header'
+import { annotationRecheckResponseSchema, type AnnotationRecheckResponse } from './recheck-wire'
 import {
   projectMarksHref,
   projectMarksResponseSchema,
@@ -19,6 +20,7 @@ import {
   type UpdateAnnotationRequest,
   type UpdateReplyRequest,
 } from './types'
+import { annotationBatchResponseSchema, type CreateAnnotationBatchRequest } from './batch-wire'
 
 export type AnnotationFetch = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -98,6 +100,28 @@ export function createAnnotation(
   { peerId, run = defaultFetch }: WriteOptions = {}
 ): Promise<AnnotationView> {
   return request(run, annotationsPath(documentId), json('POST', input, peerId), one)
+}
+
+export function recheckMarks(
+  newerId: string,
+  olderId: string,
+  run: AnnotationFetch = defaultFetch
+): Promise<AnnotationRecheckResponse> {
+  return request(run, `${annotationsPath(newerId)}/recheck`, json('POST', { older: olderId }), (value) =>
+    annotationRecheckResponseSchema.parse(value)
+  )
+}
+
+export const annotationBatchPath = (documentId: string) => `${annotationsPath(documentId)}/batch`
+
+export function createAnnotationBatch(
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView[]> {
+  return request(run, annotationBatchPath(documentId), json('POST', input, peerId), (value) =>
+    annotationBatchResponseSchema.parse(value).annotations
+  )
 }
 
 export function updateAnnotation(

@@ -163,6 +163,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "A drawing now shows its tools on the drawing itself: Measure, Room area and Count sit at the top of the page, on a phone too. One click opens the review with that tool in hand, so you no longer have to open Annotate first to find them.",
+            "de": "Eine Zeichnung zeigt ihre Werkzeuge jetzt direkt auf der Zeichnung: „Messen“, „Raumfläche“ und „Zählen“ befinden sich oben auf der Seite, auch auf dem Smartphone. Ein Klick öffnet die Prüfung mit dem jeweiligen Werkzeug bereits ausgewählt. So müssen Sie nicht mehr zuerst „Annotieren“ öffnen, um die Werkzeuge zu finden."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "Comparing two Fassungen of a drawing now reads both files: every place where lines or printed text changed is boxed exactly, a changed dimension shows before and now, the overlay lays the sheets exactly on one another even when cut differently, and a markup drawn over the PDF is named as one.",
             "de": "Beim Vergleich zweier Fassungen einer Zeichnung werden jetzt beide Dateien ausgelesen: Jede Stelle, an der sich Linien oder gedruckter Text geändert haben, wird exakt eingerahmt, bei geänderten Maßen werden alter und neuer Wert angezeigt, die Überlagerung legt die Zeichnungsblätter auch bei unterschiedlichem Zuschnitt exakt übereinander, und eine über das PDF gezeichnete Markierung wird als solche erkannt."
           }
@@ -181,6 +189,14 @@
           "text": {
             "en": "The same finding marked on several documents, such as a balcony in the floor plan and the elevation, says where else it is marked and opens it there. Met findings stay hidden in the review until you ask for them, and the open points and the protocol name each finding's state and evidence.",
             "de": "Wird dieselbe Feststellung in mehreren Dokumenten markiert, etwa ein Balkon im Grundriss und in der Ansicht, zeigt ARCHOS, wo sie sonst markiert ist, und öffnet die entsprechende Stelle. Erfüllte Feststellungen bleiben in der Prüfung ausgeblendet, bis Sie sie anzeigen lassen. In den offenen Punkten und im Protokoll werden Status und Nachweis jeder Feststellung angezeigt."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "After counting a symbol on a plan, such as every door, Mark all as findings turns each place found into its own finding in one step: choose deviation, undecidable, met or not read, and undo it within a few seconds if you picked the wrong one. The agent can do the same for you as one proposal.",
+            "de": "Nachdem Sie ein Symbol im Plan gezählt haben, etwa alle Türen, macht „Alle als Befunde markieren“ jede Fundstelle in einem Schritt zu einem eigenen Befund: Wählen Sie Abweichung, nicht beurteilbar, erfüllt oder nicht gelesen. Falls Sie die falsche Option gewählt haben, können Sie die Aktion innerhalb weniger Sekunden rückgängig machen. Der Agent kann Ihnen dasselbe als einen einzigen Vorschlag unterbreiten."
           }
         },
         {
@@ -237,6 +253,14 @@
           "text": {
             "en": "The AI model settings now have three choices instead of six: Agent, which answers in the chat, Small, for the helpers around each answer, and Vision, which reads images and drawings. Every job now sits under the slot that names it, and the search and document summaries follow your choice too.",
             "de": "Bei den KI-Modelleinstellungen stehen jetzt drei statt sechs Optionen zur Auswahl: Agent beantwortet Fragen im Chat, Small unterstützt die Helfer rund um jede Antwort und Vision liest Bilder und Zeichnungen. Jede Aufgabe ist jetzt dem Slot zugeordnet, der sie bezeichnet, und auch Suche und Dokumentzusammenfassungen richten sich nach Ihrer Auswahl."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Comparing a new revision of a plan now rechecks the open marks of the older one: each says whether it looks fixed, is still there, changed and needs a look, or is no longer on the sheet, and where it lies now. Show it on both sheets, then resolve or carry it over with one click.",
+            "de": "Beim Vergleich einer neuen Planrevision werden jetzt die offenen Markierungen der älteren erneut geprüft: Für jede wird angezeigt, ob sie behoben scheint, noch vorhanden ist, geändert wurde und geprüft werden muss oder auf dem Planblatt nicht mehr vorhanden ist – und wo sie sich jetzt befindet. Zeigen Sie die Markierungen auf beiden Planblättern an und schließen Sie sie mit einem Klick ab oder übernehmen Sie sie."
           }
         },
         {

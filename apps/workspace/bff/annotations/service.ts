@@ -43,6 +43,7 @@ import {
   type UpdateAnnotationRequest,
   type WakeOutcome,
 } from './types'
+import { createAnnotationBatchRequestSchema, type CreateAnnotationBatchRequest } from './batch-wire'
 import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 import {
   type AnnotationActor,
@@ -116,6 +117,35 @@ export async function createAnnotation(
   traceMentioned(session, doc, row, mentioned, row.body, mentions, row.assigneeUserId)
   traceSet(session, doc, 'created', [{ ...row, toldOtherwise: [row.assigneeUserId, ...mentioned] }])
   return { annotation: await viewOf(session, doc, row.id) }
+}
+
+export async function createAnnotationBatch(
+  session: AuthorizedSession,
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  actor: AnnotationActor = PERSON
+): Promise<{ annotations: AnnotationView[] }> {
+  const parsed = createAnnotationBatchRequestSchema.parse(input)
+  const doc = await requireWritableDocument(session, documentId)
+  const marks = parsed.annotations.map((mark) => ({ ...mark, findingGroupId: parsed.findingGroupId }))
+  const rows = await insertDocumentAnnotations({
+    organizationId: session.organizationId,
+    documentId: doc.id,
+    versionId: doc.publishedVersionId ?? null,
+    authorKind: 'person',
+    createdBy: session.userId,
+    marks: marks.map((mark) => toMark(mark)),
+  }).catch(limitReached)
+  const ids = rows.map((row) => row.id)
+  announce(session, doc.id, ids, 'created', { ...actor, kind: 'person' })
+  for (const row of rows) {
+    markEvent(session, 'annotation_created', doc.id, { author_kind: 'person', kind: row.kind, status: row.status })
+    if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
+  }
+  traceSet(session, doc, 'created', rows.map((row) => ({ ...row, toldOtherwise: [row.assigneeUserId] })))
+  const records = (await listDocumentAnnotations(session.organizationId, doc.id)).filter((record) => ids.includes(record.id))
+  const annotations = await documentAnnotationViews(session, doc, records, { writable: true })
+  return { annotations: annotations.sort(compareAnnotations) }
 }
 
 export async function proposeAnnotations(

@@ -25,6 +25,16 @@ vi.mock('../../hooks/use-revision-visual-changes', () => ({
   },
 }))
 
+const marks = vi.hoisted(() => ({
+  recheck: vi.fn(),
+  update: vi.fn(),
+}))
+
+vi.mock('@/lib/annotations/client', () => ({
+  recheckMarks: marks.recheck,
+  updateAnnotation: marks.update,
+}))
+
 const idleVisual = (over: Partial<UseRevisionVisualChanges> = {}): UseRevisionVisualChanges => ({
   state: 'idle',
   regions: [],
@@ -110,6 +120,12 @@ beforeEach(() => {
 })
 afterEach(() => restoreObservers())
 beforeEach(() => capture.mockReset())
+beforeEach(() => {
+  marks.recheck.mockReset()
+  marks.update.mockReset()
+  marks.recheck.mockResolvedValue({ olderId: 'older', olderName: OLDER.filename, newerId: 'newer', marks: [], withheld: false })
+  marks.update.mockResolvedValue({})
+})
 
 describe('RevisionCompare modes', () => {
   it('reports one comparison, in the mode it opened in and the type of the Fassung, however often the mode changes', async () => {
@@ -638,5 +654,106 @@ describe('closing a comparison from elsewhere (a viewer action’s „Zurückneh
     })
     expect(shut).toBe(true)
     expect(result.current.compareElement).toBeNull()
+  })
+})
+
+describe('RevisionCompare: the open marks of the older Fassung', () => {
+  const rechecked = (over: Record<string, unknown> = {}) => ({
+    annotationId: 'a1',
+    number: 4,
+    kind: 'defect',
+    body: 'Brüstung zu niedrig',
+    page: 1,
+    place: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 },
+    placed: { page: 1, x: 0.2, y: 0.15, w: 0.1, h: 0.1 },
+    changed: true,
+    verdict: 'fixed',
+    sure: 0.8,
+    method: 'decision',
+    reason: null,
+    canCarry: true,
+    canEdit: true,
+    ...over,
+  })
+
+  const withMarks = (...list: ReturnType<typeof rechecked>[]) =>
+    marks.recheck.mockResolvedValue({ olderId: 'older', olderName: OLDER.filename, newerId: 'newer', marks: list, withheld: false })
+
+  it('asks once for the pair as the view opens, and shows nothing when the older Fassung has no open mark', async () => {
+    await open(setup(1, 1))
+    await waitFor(() => expect(marks.recheck).toHaveBeenCalledTimes(1))
+    expect(marks.recheck).toHaveBeenCalledWith('newer', 'older')
+    expect(screen.queryByTestId('recheck-list')).not.toBeInTheDocument()
+  })
+
+  it('lists each mark with its number, text and what became of it', async () => {
+    withMarks(
+      rechecked(),
+      rechecked({ annotationId: 'a2', number: 5, body: 'Tür?', verdict: 'still', method: 'geometry', sure: null, canCarry: false }),
+      rechecked({ annotationId: 'a3', number: 6, verdict: null, placed: null, reason: 'not_aligned', method: 'geometry' }),
+    )
+    await open(setup(1, 1))
+
+    const list = await screen.findByTestId('recheck-list')
+    expect(within(list).getByRole('heading', { name: 'Open marks from Grundriss_B.pdf' })).toBeInTheDocument()
+    const rows = within(list).getAllByTestId('recheck-mark')
+    expect(rows.map((row) => within(row).getByTestId('recheck-verdict').textContent)).toEqual([
+      'Looks fixed',
+      'Still there',
+      'Not rechecked',
+    ])
+    expect(within(rows[0]).getByText('#4')).toBeInTheDocument()
+    expect(within(rows[0]).getByText(`Suggested by ${PRODUCT_NAME} from the two sheets.`)).toBeInTheDocument()
+    expect(within(rows[1]).queryByTestId('recheck-carry')).not.toBeInTheDocument()
+    expect(within(rows[2]).getByText('The two sheets could not be laid on one another.')).toBeInTheDocument()
+  })
+
+  it('shows the place on both sheets: where it was, and where it lies now', async () => {
+    withMarks(rechecked())
+    await open(setup(1, 1))
+
+    fireEvent.click(await screen.findByTestId('recheck-show'))
+
+    const older = within(screen.getByTestId('pane-older')).getByTestId('compare-mark-place')
+    const newer = within(screen.getByTestId('pane-newer')).getByTestId('compare-mark-place')
+    expect(older).toHaveAccessibleName('Mark 4 on the older revision')
+    expect(newer).toHaveAccessibleName('Mark 4 on the newer revision')
+    expect(older.style.left).not.toBe(newer.style.left)
+    expect(screen.getByTestId('recheck-show')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('resolves or carries a mark on the older Fassung through the mark\'s own update', async () => {
+    withMarks(rechecked(), rechecked({ annotationId: 'a2', number: 5, verdict: 'still' }))
+    await open(setup(1, 1))
+    const rows = await screen.findAllByTestId('recheck-mark')
+
+    fireEvent.click(within(rows[0]).getByTestId('recheck-resolve'))
+    fireEvent.click(within(rows[1]).getByTestId('recheck-carry'))
+
+    await waitFor(() => expect(marks.update).toHaveBeenCalledTimes(2))
+    expect(marks.update).toHaveBeenCalledWith('older', 'a1', { status: 'resolved', expectedStatus: 'open' })
+    expect(marks.update).toHaveBeenCalledWith('older', 'a2', { carryToCurrent: true, expectedStatus: 'open' })
+    expect(await within(rows[0]).findByText('Resolved')).toBeInTheDocument()
+    expect(await within(rows[1]).findByText('Carried over')).toBeInTheDocument()
+  })
+
+  it('says when a change did not go through, and leaves the buttons', async () => {
+    withMarks(rechecked())
+    marks.update.mockRejectedValue(new Error('409'))
+    await open(setup(1, 1))
+
+    fireEvent.click(await screen.findByTestId('recheck-resolve'))
+
+    expect(await screen.findByTestId('recheck-action-failed')).toBeInTheDocument()
+    expect(screen.getByTestId('recheck-resolve')).toBeEnabled()
+  })
+
+  it('offers no change to a reader who may not edit the marks', async () => {
+    withMarks(rechecked({ canEdit: false }))
+    await open(setup(1, 1))
+
+    await screen.findByTestId('recheck-mark')
+    expect(screen.queryByTestId('recheck-resolve')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('recheck-carry')).not.toBeInTheDocument()
   })
 })

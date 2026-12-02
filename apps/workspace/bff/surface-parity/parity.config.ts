@@ -135,6 +135,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/document-revisions.tsx' },
     chat: { card: 'revision_compare', component: 'features/cards/components/RevisionCompareCard.tsx' },
   },
+  recheckMarks: {
+    summary: 'Say what became of each open mark of an older revision on the newer one, then resolve or carry it',
+    operations: ['annotation-recheck'],
+    canvas: { component: 'features/documents/components/revision-compare/recheck-list.tsx' },
+    chat: { step: 'action' },
+  },
   planCheck: {
     summary: 'Check plans against each other: a check plan a person starts, its findings set on the sheets',
     operations: [
@@ -196,6 +202,12 @@ export const SURFACE_CAPABILITIES = {
     operations: ['document-measure', 'drawing-measure', 'document-rooms-keep'],
     canvas: { component: `${REVIEW}/measure/measure-layer.tsx` },
     chat: { step: 'action' },
+  },
+  findingsFromCount: {
+    summary: 'Turn every place a count of a symbol found into a finding on the sheet, in one step',
+    operations: ['annotation-batch-create'],
+    canvas: { component: `${REVIEW}/measure/count-findings.tsx` },
+    chat: { card: 'operation_proposal', component: 'features/cards/components/ProposalReceipt.tsx' },
   },
   calibrateScale: {
     summary: 'Calibrate a drawing’s scale: two points on a page, their true length and the region the scale holds for',

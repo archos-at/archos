@@ -34,7 +34,7 @@ async function loadForComparing(session: AuthorizedSession, documentId: string):
   return doc
 }
 
-async function postToBackend(session: AuthorizedSession, url: string, body: object): Promise<Response> {
+export async function postToBackend(session: AuthorizedSession, url: string, body: object): Promise<Response> {
   try {
     return await fetch(url, {
       method: 'POST',
@@ -52,7 +52,7 @@ async function postToBackend(session: AuthorizedSession, url: string, body: obje
   }
 }
 
-function refusalFor(status: number): Error {
+export function refusalFor(status: number): Error {
   switch (status) {
     case 404:
       return new NotFoundError('That page is not available for comparison')
@@ -70,7 +70,7 @@ function refusalFor(status: number): Error {
 
 export type ComparePurpose = 'person' | 'notice'
 
-async function loadPair(session: AuthorizedSession, newerId: string, olderId: string): Promise<[Document, Document]> {
+export async function loadRevisionPair(session: AuthorizedSession, newerId: string, olderId: string): Promise<[Document, Document]> {
   if (newerId === olderId) throw new BadRequestError('A document is not its own earlier Fassung', { reason: 'same_document' })
 
   const newer = await loadForComparing(session, newerId)
@@ -115,7 +115,7 @@ async function comparePair(
   page: number,
   purpose: ComparePurpose,
 ): Promise<RevisionPageComparison & { olderName: string; newerName: string }> {
-  const [newer, older] = await loadPair(session, newerId, olderId)
+  const [newer, older] = await loadRevisionPair(session, newerId, olderId)
   const response = await postToBackend(session, compareUrl(getBackendUrl(), newer.collectionName), {
     older: older.filename,
     newer: newer.filename,
@@ -156,7 +156,7 @@ export async function changedRevisionPages(
   newerId: string,
   olderId: string,
 ): Promise<ChangedRevisionPages> {
-  const [newer, older] = await loadPair(session, newerId, olderId)
+  const [newer, older] = await loadRevisionPair(session, newerId, olderId)
   const response = await postToBackend(session, pagesUrl(getBackendUrl(), newer.collectionName), {
     older: older.filename,
     newer: newer.filename,

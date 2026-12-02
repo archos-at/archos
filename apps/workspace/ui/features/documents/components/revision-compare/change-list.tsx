@@ -24,6 +24,7 @@ export interface ChangeListProps {
   error: { message: string; retryable: boolean } | null
   onRetry: () => void
   action?: ReactNode
+  recheck?: ReactNode
   className?: string
 }
 
@@ -36,6 +37,7 @@ export function ChangeList({
   error,
   onRetry,
   action,
+  recheck,
   className,
 }: ChangeListProps): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -76,6 +78,8 @@ export function ChangeList({
           </AlertDescription>
         </Alert>
       )}
+
+      {recheck}
 
       {(count > 0 || groups.length > 0 || loadingPage !== null) && (
         <section className="space-y-3" aria-labelledby="compare-changes-heading">

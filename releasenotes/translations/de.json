@@ -344,6 +344,10 @@
     "de": "Ein Entwurf auf Basis beschränkt zugänglicher Ordner oder anderer Projekte kann jetzt überall abgelegt werden, wo Sie Schreibrechte haben, nachdem Sie geprüft und bestätigt haben, dass er keine vertraulichen Inhalte enthält; die Karte nennt die Quellen. Admins können dies unter Organisation › Prüfung untersagen."
   },
   {
+    "en": "A drawing now shows its tools on the drawing itself: Measure, Room area and Count sit at the top of the page, on a phone too. One click opens the review with that tool in hand, so you no longer have to open Annotate first to find them.",
+    "de": "Eine Zeichnung zeigt ihre Werkzeuge jetzt direkt auf der Zeichnung: „Messen“, „Raumfläche“ und „Zählen“ befinden sich oben auf der Seite, auch auf dem Smartphone. Ein Klick öffnet die Prüfung mit dem jeweiligen Werkzeug bereits ausgewählt. So müssen Sie nicht mehr zuerst „Annotieren“ öffnen, um die Werkzeuge zu finden."
+  },
+  {
     "en": "A dropped connection is now a quiet line above the input field instead of a card in the conversation, and the Herleitung says Fehlgeschlagen, Gestoppt or Auftrag angelegt instead of a green Fertig when the answer did not simply finish.",
     "de": "Eine unterbrochene Verbindung wird jetzt als unaufdringliche Zeile über dem Eingabefeld statt als Karte im Gespräch angezeigt. Bei der Herleitung steht „Fehlgeschlagen“, „Gestoppt“ oder „Auftrag angelegt“ statt eines grünen „Fertig“, wenn die Antwort nicht einfach abgeschlossen wurde."
   },
@@ -1356,6 +1360,10 @@
     "de": "Nach einer Bewertung mit dem Daumen nach unten können Sie jetzt angeben, was eine gute Antwort hätte enthalten sollen, zum Beispiel den Wert und die Richtlinie, aus der er stammt. Das Feld ist optional."
   },
   {
+    "en": "After counting a symbol on a plan, such as every door, Mark all as findings turns each place found into its own finding in one step: choose deviation, undecidable, met or not read, and undo it within a few seconds if you picked the wrong one. The agent can do the same for you as one proposal.",
+    "de": "Nachdem Sie ein Symbol im Plan gezählt haben, etwa alle Türen, macht „Alle als Befunde markieren“ jede Fundstelle in einem Schritt zu einem eigenen Befund: Wählen Sie Abweichung, nicht beurteilbar, erfüllt oder nicht gelesen. Falls Sie die falsche Option gewählt haben, können Sie die Aktion innerhalb weniger Sekunden rückgängig machen. Der Agent kann Ihnen dasselbe als einen einzigen Vorschlag unterbreiten."
+  },
+  {
     "en": "After creating an organization, a short tour walks through the project overview, and after the first project a second tour shows Frag Piloti, Dateien, the Archiv and how answers show their sources. Both can be skipped and restarted from the account menu.",
     "de": "Nach dem Anlegen einer Organisation führt eine kurze Tour durch die Projektübersicht, nach dem ersten Projekt zeigt eine zweite Tour Frag Piloti, Dateien, das Archiv und wie Antworten ihre Quellen zeigen. Beide lassen sich überspringen und über das Kontomenü neu starten."
   },
@@ -2170,6 +2178,10 @@
   {
     "en": "Common words that appear in nearly every document no longer use up search results. Answers can then cite more of the documents that differ on the question.",
     "de": "Häufige Wörter, die in fast jedem Dokument vorkommen, verbrauchen keine Suchergebnisse mehr. Antworten können dadurch mehr der Dokumente zitieren, die sich bei der Frage unterscheiden."
+  },
+  {
+    "en": "Comparing a new revision of a plan now rechecks the open marks of the older one: each says whether it looks fixed, is still there, changed and needs a look, or is no longer on the sheet, and where it lies now. Show it on both sheets, then resolve or carry it over with one click.",
+    "de": "Beim Vergleich einer neuen Planrevision werden jetzt die offenen Markierungen der älteren erneut geprüft: Für jede wird angezeigt, ob sie behoben scheint, noch vorhanden ist, geändert wurde und geprüft werden muss oder auf dem Planblatt nicht mehr vorhanden ist – und wo sie sich jetzt befindet. Zeigen Sie die Markierungen auf beiden Planblättern an und schließen Sie sie mit einem Klick ab oder übernehmen Sie sie."
   },
   {
     "en": "Comparing two Fassungen of a drawing now reads both files: every place where lines or printed text changed is boxed exactly, a changed dimension shows before and now, the overlay lays the sheets exactly on one another even when cut differently, and a markup drawn over the PDF is named as one.",

@@ -340,6 +340,43 @@ Errors are 404 (page missing), 409 (not ingested), 503 (no vision model) and 502
 (model failed). The text comparison of two same-name versions is a line diff
 (`client.diff` in `document-revisions.tsx`).
 
+### Open marks on the new revision
+
+When the compare view opens, it asks once for the open marks of the older
+Fassung (`POST /api/documents/[newerId]/annotations/recheck` `{ older }`,
+operation `annotation-recheck`). `recheckAnnotations` checks the pair as the
+compare does (read on both, screened, one collection, no restricted folder),
+lists the older document's open marks the reader may see, leaves out
+measurements, and forwards them to `POST /v1/collections/{c}/revision-recheck`.
+No open mark, no backend call. Each mark comes back with a verdict and where it
+lies now:
+
+| Verdict | When | Model |
+|---|---|---|
+| `still` (Still there) | nothing of the drawing changed at the mark's place | No |
+| `gone` (Not on the new sheet) | the place left the newer sheet; or the decision model says what the mark points at is gone | No / Jev |
+| `changed` (Changed — check) | the place changed and no decision said more, or the decision was unsure | Jev or none |
+| `fixed` (Looks fixed) | the decision model, at 0.5 or more, sees the place changed the way the note asked | Jev |
+| `null` | not two PDF drawings, a page one file lacks, sheets that cannot be laid on one another and the decision model did not find the place, marks on more than 12 pages | No |
+
+Where geometry loses a place (the sheets cannot be laid on one another, or the
+place maps off the newer sheet), the decision model is first asked to find it
+again: one choice whose options are up to 24 crops of the newer page, each an
+image inside the option (the changed places, then tiles around where the place
+is expected), and "none of them". A sure pick becomes `placed`
+(`method: "decision"`) and the verdict is asked on it; anything else keeps the
+geometry's answer (`revision_place.py`, at most 12 marks per recheck).
+
+The list in the compare view ("Open marks from …") shows each mark's number,
+text and verdict; "Show" frames its place on the older sheet and where it lies
+on the newer one; "Resolve" and "Carry over" are the mark's own update
+(`status: resolved`, `carryToCurrent`), so the agent does the same through the
+operation and the same update, its writes a proposal where the office says so.
+A mark carried to a replacing document lands where the recheck finds it on the
+newer sheet (`carry-place.ts`; a pin at the centre of that place); where nothing
+is found it keeps its old place. A licensed copy not confirmed for AI processing gets the
+geometry's answers only (ADR-0064, use 15).
+
 ## The agent
 
 The agent reads the same facts the UI does, through the knowledge layer.

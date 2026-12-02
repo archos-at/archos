@@ -194,10 +194,12 @@ export const EXPOSURE = {
   ...MAIL_EXPOSURE,
   ...BASE_KNOWLEDGE_EXPOSURE,
 
+  'annotation-batch-create': OFFERED,
   'annotation-create': { external: true, agent: 'native:canvas__mark', reason: CANVAS },
   'annotation-delete': { external: true, agent: 'native:canvas__delete', reason: CANVAS },
   'annotation-get': OFFERED,
   'annotation-list': OFFERED,
+  'annotation-recheck': OFFERED,
   'plan-check-cancel': OFFERED,
   'plan-check-create': OFFERED,
   'plan-check-finding-add': OFFERED,

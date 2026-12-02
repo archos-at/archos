@@ -13523,11 +13523,163 @@
         }
       }
     },
+    "/api/documents/{id}/annotations/batch": {
+      "post": {
+        "operationId": "annotation-batch-create",
+        "summary": "Place many annotations at once",
+        "description": "Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "annotations": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "shape": {
+                          "type": "string",
+                          "enum": [
+                            "point",
+                            "region"
+                          ]
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "w": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "h": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "hint",
+                            "question",
+                            "defect"
+                          ]
+                        },
+                        "body": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        "basis": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "finding": {
+                          "type": "string",
+                          "enum": [
+                            "deviation",
+                            "undecidable",
+                            "met",
+                            "not_read"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "shape",
+                        "x",
+                        "y",
+                        "kind",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "findingGroupId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "annotations"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Place many annotations at once",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/annotations": {
       "post": {
         "operationId": "annotation-create",
         "summary": "Place an annotation on a document",
-        "description": "Sets an annotation at a place on the document (page position or text range) with a kind and a body. The result of a check is a finding: `finding` (deviation, undecidable, met, not_read on a region), its evidence in `basis`, and the `findingGroupId` of the same finding on another document to link them. Returns it with its number. Colleagues in `mentions` are told.",
+        "description": "Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told.",
         "tags": [
           "review"
         ],
@@ -13770,7 +13922,7 @@
       "get": {
         "operationId": "annotation-list",
         "summary": "List the annotations on a document",
-        "description": "Every annotation on the document with its place, status, assignee and replies, including ARCHOS’s open proposals. A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.",
+        "description": "Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).",
         "tags": [
           "review"
         ],
@@ -13824,7 +13976,7 @@
       "delete": {
         "operationId": "annotation-delete",
         "summary": "Delete one of your own annotations",
-        "description": "Deletes an annotation its author set, permanently. A discussed or carried one is refused (409): resolve it with annotation-update.",
+        "description": "Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.",
         "tags": [
           "review"
         ],
@@ -13886,7 +14038,7 @@
       "get": {
         "operationId": "annotation-get",
         "summary": "Read one annotation with its thread",
-        "description": "One annotation with its whole reply thread, status and carry links (id from annotation-list).",
+        "description": "One annotation with its thread, status and carry links (id from annotation-list).",
         "tags": [
           "review"
         ],
@@ -13948,7 +14100,7 @@
       "patch": {
         "operationId": "annotation-update",
         "summary": "Change, resolve or reassign an annotation",
-        "description": "Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation, or changes its `finding` (null: an ordinary annotation) or `findingGroupId`; send at least one field. `expectedStatus` guards against overwriting a colleague’s change; `carryToCurrent` carries it onto the current revision.",
+        "description": "Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. `expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision.",
         "tags": [
           "review"
         ],
@@ -14136,11 +14288,86 @@
         }
       }
     },
+    "/api/documents/{id}/annotations/recheck": {
+      "post": {
+        "operationId": "annotation-recheck",
+        "summary": "Recheck an older revision’s open marks here",
+        "description": "What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "older": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The document id of the older revision whose open marks are rechecked on this one."
+                  }
+                },
+                "required": [
+                  "older"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Recheck an older revision’s open marks here",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/annotations/{annotationId}/replies": {
       "post": {
         "operationId": "annotation-reply-create",
         "summary": "Reply in an annotation’s thread",
-        "description": "Replies in an annotation’s thread; `addressesPiloti` or a mention of ARCHOS asks it to answer. Returns the annotation with its thread.",
+        "description": "Replies in an annotation’s thread; `addressesPiloti` or a mention of ARCHOS asks it to answer.",
         "tags": [
           "review"
         ],

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { PaneCaption, PaperSheet, SheetTag } from './compare-atoms'
 import { PageCanvas } from './page-canvas'
 import { RegionBoxes } from './region-boxes'
+import { MarkPlace, type MarkPlaces } from './mark-place'
 import { SwipeDivider } from './swipe-divider'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
 import { hasPage } from './lib/pages'
@@ -40,6 +41,7 @@ export interface StageProps {
   activeRegion: ActiveRegion
   pannable: boolean
   alignment?: CompareAlignment | null
+  markPlace?: MarkPlaces | null
 }
 
 /** The CSS transform that lays the older page, drawn at `older` pixels, on the newer one drawn at `newer`. */
@@ -82,7 +84,7 @@ const tails = (sides: { older: Side; newer: Side }): { older: number; newer: num
 const sourceHasPage = (side: Side, page: number): boolean =>
   side.source !== null && hasPage(side.source.pageCount, page)
 
-function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable }: StageProps & { stage: PageSize }): JSX.Element {
+function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable, markPlace }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const olderFrame = useRef<HTMLDivElement | null>(null)
   const newerFrame = useRef<HTMLDivElement | null>(null)
@@ -113,6 +115,14 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
             <PaperSheet width={width} height={height}>
               <PageCanvas source={side.source} page={page} size={side.size} scale={scale} label={named} />
               {key === 'newer' && <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} />}
+              {markPlace && (key === 'older' || markPlace.newer) && (
+                <MarkPlace
+                  box={key === 'older' ? markPlace.older : (markPlace.newer ?? markPlace.older)}
+                  size={{ width, height }}
+                  label={markPlace.labels[key]}
+                  side={key}
+                />
+              )}
             </PaperSheet>
           ) : (
             <p className="text-muted-foreground text-sm" data-testid={`missing-${key}`}>
@@ -145,6 +155,7 @@ function SingleSheet({
   activeRegion,
   pannable,
   alignment,
+  markPlace,
 }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const trackRef = useRef<HTMLDivElement | null>(null)
@@ -205,6 +216,7 @@ function SingleSheet({
           </>
         )}
         <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} dashed={overlay} />
+        {markPlace?.newer && <MarkPlace box={markPlace.newer} size={{ width, height }} label={markPlace.labels.newer} side="newer" />}
         {!overlay && <SwipeDivider value={divider} onChange={onDividerChange} trackRef={trackRef} />}
       </PaperSheet>
     </div>

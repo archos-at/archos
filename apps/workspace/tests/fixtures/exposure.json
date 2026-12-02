@@ -1576,6 +1576,16 @@
    "withheld": null,
    "reason": "a standing decision is the person’s own; the agent neither makes nor ends it"
   },
+  "annotation-batch-create": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "annotation-create": {
    "kind": "catalog",
    "domain": "review",
@@ -1607,6 +1617,16 @@
    "reason": null
   },
   "annotation-list": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "annotation-recheck": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,

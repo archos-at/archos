@@ -1227,22 +1227,40 @@
    "describe": "{\"name\":\"mail-thread-list\",\"domain\":\"mail\",\"summary\":\"List a project’s email threads\",\"description\":\"A thread is one document; each filed message adds a section and a version. Newest first.\",\"annotations\":{\"title\":\"List a project’s email threads\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"description\":\"Finds this document’s thread.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"description\":\"Default and max 50.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"description\":\"The previous `nextCursor`.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "annotation-batch-create",
+   "domain": "review",
+   "summary": "Place many annotations at once",
+   "description": "Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations at once\",\"description\":\"Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.\",\"annotations\":{\"title\":\"Place many annotations at once\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"h\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"kind\":{\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"finding\":{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"kind\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "annotation-get",
    "domain": "review",
    "summary": "Read one annotation with its thread",
-   "description": "One annotation with its whole reply thread, status and carry links (id from annotation-list).",
+   "description": "One annotation with its thread, status and carry links (id from annotation-list).",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"annotation-get\",\"domain\":\"review\",\"summary\":\"Read one annotation with its thread\",\"description\":\"One annotation with its whole reply thread, status and carry links (id from annotation-list).\",\"annotations\":{\"title\":\"Read one annotation with its thread\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"annotation-get\",\"domain\":\"review\",\"summary\":\"Read one annotation with its thread\",\"description\":\"One annotation with its thread, status and carry links (id from annotation-list).\",\"annotations\":{\"title\":\"Read one annotation with its thread\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "annotation-list",
    "domain": "review",
    "summary": "List the annotations on a document",
-   "description": "Every annotation on the document with its place, status, assignee and replies, including ARCHOS’s open proposals. A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.",
+   "description": "Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"annotation-list\",\"domain\":\"review\",\"summary\":\"List the annotations on a document\",\"description\":\"Every annotation on the document with its place, status, assignee and replies, including ARCHOS’s open proposals. A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.\",\"annotations\":{\"title\":\"List the annotations on a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"annotation-list\",\"domain\":\"review\",\"summary\":\"List the annotations on a document\",\"description\":\"Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).\",\"annotations\":{\"title\":\"List the annotations on a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "annotation-recheck",
+   "domain": "review",
+   "summary": "Recheck an older revision’s open marks here",
+   "description": "What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-recheck\",\"domain\":\"review\",\"summary\":\"Recheck an older revision’s open marks here\",\"description\":\"What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.\",\"annotations\":{\"title\":\"Recheck an older revision’s open marks here\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"older\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The document id of the older revision whose open marks are rechecked on this one.\"}},\"required\":[\"older\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"],\"examples\":[{\"params\":{\"id\":\"5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e\"},\"body\":{\"older\":\"2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11\"}}]}}"
   },
   {
    "name": "annotation-reply-delete",
@@ -2883,26 +2901,26 @@
   "annotation reply": [
    "annotation-reply-delete",
    "annotation-reply-update",
-   "annotation-get",
    "annotation-list",
+   "annotation-get",
    "document-annotations-export",
+   "annotation-batch-create",
    "project-annotation-list",
    "project-annotations-export",
    "feedback-thread-reply",
-   "plan-check-finding-add",
-   "feedback-thread-get"
+   "annotation-recheck"
   ],
   "Anmerkung beantworten": [
    "annotation-get",
    "annotation-list",
    "document-annotations-export",
+   "annotation-batch-create",
    "annotation-reply-delete",
    "annotation-reply-update",
    "project-annotation-list",
    "project-annotations-export",
-   "plan-check-finding-add",
-   "document-copy-run-start",
-   "workspace-search"
+   "annotation-recheck",
+   "plan-check-finding-add"
   ],
   "conversation share": [
    "conversation-create",

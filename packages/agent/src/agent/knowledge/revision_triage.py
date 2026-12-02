@@ -1,19 +1,16 @@
 from __future__ import annotations
 
-import io
 from collections.abc import Sequence
 from typing import Any
 from typing import Literal
 from typing import get_args
 
 from agent.common import decisions
+from agent.knowledge import revision_crops as crops
+from agent.knowledge.revision_crops import Matrix
 
 SLOT = "revision:triage"
 TIMEOUT_S = 8.0
-RENDER_LONG_SIDE_PX = 6000
-CROP_LONG_SIDE_PX = 1024
-MIN_PAD_SHARE = 0.06
-OUTLINE_GREY = 140
 
 Kind = Literal["dimension", "layout", "opening", "label", "equipment", "sheet", "graphics"]
 KINDS: dict[Kind, str] = {
@@ -41,73 +38,19 @@ QUESTIONS = {
 
 assert set(KINDS) == set(get_args(Kind))
 
-Matrix = Sequence[float]
-Share = tuple[float, float, float, float]
-
-
-def _inverse(matrix: Matrix) -> list[float]:
-    a, b, c, d, e, f = matrix
-    det = a * d - b * c
-    return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det]
-
-
-def _mapped(matrix: Matrix, box: Share) -> Share:
-    a, b, c, d, e, f = matrix
-    x0, y0, x1, y1 = box
-    corners = [(a * x + c * y + e, b * x + d * y + f) for x in (x0, x1) for y in (y0, y1)]
-    xs, ys = [p[0] for p in corners], [p[1] for p in corners]
-    return min(xs), min(ys), max(xs), max(ys)
-
-
-def _bounds(region: dict[str, Any]) -> Share:
-    return region["x"], region["y"], region["x"] + region["w"], region["y"] + region["h"]
-
-
-def _padded(region: dict[str, Any]) -> Share:
-    pad = max(MIN_PAD_SHARE, 0.5 * max(region["w"], region["h"]))
-    return region["x"] - pad, region["y"] - pad, region["x"] + region["w"] + pad, region["y"] + region["h"] + pad
-
-
-def _render(pdf: bytes, page: int) -> Any:
-    import pypdfium2 as pdfium
-
-    sheet = pdfium.PdfDocument(pdf)[page - 1]
-    scale = RENDER_LONG_SIDE_PX / max(sheet.get_width(), sheet.get_height())
-    return sheet.render(scale=scale).to_pil().convert("L")
-
-
-def _crop(image: Any, box: Share, mark: Share) -> bytes:
-    from PIL import ImageDraw
-
-    width, height = image.size
-    x0, y0, x1, y1 = (min(1.0, max(0.0, v)) for v in box)
-    left, top = int(x0 * width), int(y0 * height)
-    piece = image.crop((left, top, max(int(x1 * width), left + 1), max(int(y1 * height), top + 1))).copy()
-    line = max(2, piece.width // 200)
-    outline = [
-        int(mark[0] * width) - left - 2 * line,
-        int(mark[1] * height) - top - 2 * line,
-        int(mark[2] * width) - left + 2 * line,
-        int(mark[3] * height) - top + 2 * line,
-    ]
-    ImageDraw.Draw(piece).rectangle(outline, outline=OUTLINE_GREY, width=line)
-    piece.thumbnail((CROP_LONG_SIDE_PX, CROP_LONG_SIDE_PX))
-    buffer = io.BytesIO()
-    piece.save(buffer, "PNG")
-    return buffer.getvalue()
-
 
 def states(older_pdf: bytes, newer_pdf: bytes, page: int, regions: Sequence[dict[str, Any]], matrix: Matrix) -> list:
-    older, newer = _render(older_pdf, page), _render(newer_pdf, page)
-    back = _inverse(matrix)
+    older, newer = crops.render(older_pdf, page), crops.render(newer_pdf, page)
+    back = crops.inverse(matrix)
     out = []
     for region in regions:
-        box, mark = _padded(region), _bounds(region)
+        mark = crops.bounds(region)
+        box = crops.padded(mark)
         out.append(
             [
                 decisions.text_part(f"The grey frame marks the place. Read from the files there: {region['label']}"),
-                decisions.image_part(_crop(older, _mapped(back, box), _mapped(back, mark))),
-                decisions.image_part(_crop(newer, box, mark)),
+                decisions.image_part(crops.crop(older, crops.mapped(back, box), crops.mapped(back, mark))),
+                decisions.image_part(crops.crop(newer, box, mark)),
             ]
         )
     return out
