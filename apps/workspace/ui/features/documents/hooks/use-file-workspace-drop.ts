@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { FileShelf } from '../lib/file-shelf'
+import { documentIdsOf } from '../lib/selection-key'
 import { useWindowDragGuard } from '../components/file-drop-overlay'
 import { useFileDragDrop, type DropInfo } from './use-file-drag-drop'
 import { useFolderDropTarget, type FileDropAim } from './use-document-drag'
@@ -23,7 +24,7 @@ export function useFileWorkspaceDrop({
   const { canManage } = shelf
   const { selectedFolderId, search, tree } = state
   const { folders } = tree
-  const { handleUpload, dropInFolder, fileDraggingRef, writableHere } = changes
+  const { handleUpload, dropInFolder, copyItems, fileDraggingRef, writableHere } = changes
   const onDroppedHere = useCallback(
     (dropped: File[], info: DropInfo) => handleUpload(dropped, { info }),
     [handleUpload]
@@ -57,7 +58,7 @@ export function useFileWorkspaceDrop({
 
   const levelDrop = useFolderDropTarget({
     folderId: selectedFolderId,
-    onDropDocument: (documentIds, folderId) => void dropInFolder(documentIds, folderId),
+    onDropDocument: (items, folderId, how) => void (how === 'copy' ? copyItems(documentIdsOf(items), folderId) : dropInFolder(items, folderId)),
     onDropFolder: (folderId, parentId) => void tree.move(folderId, parentId),
     disabled: !canManage || search.query.trim() !== '' || search.semantic.active,
     refusal: writableHere ? null : t('workspace.dropRefusedHere'),

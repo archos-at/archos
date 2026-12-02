@@ -42,14 +42,14 @@ import {
   FolderCard,
   type DropFilesInFolder,
 } from './folder-navigation'
-import type { FileDropAim } from '../hooks/use-document-drag'
+import type { DropDocuments, FileDropAim } from '../hooks/use-document-drag'
 import { CONTENT_MAX, FileBrowserSkeleton, levelTransition } from './file-browser-skeleton'
 import { mayWriteAt, type BriefSlice, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 import { canAcceptFolderDrop, folderDepthOf } from '../lib/folder-nesting'
 import { useSelectionGestures } from '../hooks/use-selection-gestures'
 import { useLevelUpKeys } from '../hooks/use-level-up-keys'
 import { useFilePlace } from '../hooks/use-file-place'
-import { documentKey, folderKey, type SelectionKey } from '../lib/selection-key'
+import { documentKey, folderKey } from '../lib/selection-key'
 export { mayWriteAt, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 
 interface FileBrowserPaneProps {
@@ -60,7 +60,7 @@ interface FileBrowserPaneProps {
   onSelectFile: (id: string | null) => void
   isLoading: boolean
   filterEmptyNotice?: { title: string; description: string; onClear: () => void } | null
-  onDropDocumentInFolder?: (items: readonly SelectionKey[], folderId: string | null) => void
+  onDropDocumentInFolder?: DropDocuments
   onDropFolderInFolder?: (draggedFolderId: string, parentId: string | null) => void
   onDropFilesInFolder?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void

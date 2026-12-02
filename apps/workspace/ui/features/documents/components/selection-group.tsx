@@ -2,16 +2,17 @@
 
 import { toast } from 'sonner'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Download, FolderInput, X } from 'lucide-react'
+import { Copy, Download, FolderInput, X } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { DocumentSelectionMenuContext, type DocumentSelectionMenu } from './document-actions'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { useSelectionDelete } from './selection-delete'
 import type { DocumentScope } from './document-actions/document-scope'
-import { DocumentDragGroupContext, type DocumentDragGroup } from '../hooks/use-document-drag'
+import { DocumentDragGroupContext, type DocumentDragGroup, type DropHow } from '../hooks/use-document-drag'
+import type { CopyItems } from '../hooks/use-copy-run'
 import type { DocumentSelection } from '../hooks/use-document-selection'
-import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
+import { documentIdsOf, documentKey, folderIdsOf, type SelectionKey } from '../lib/selection-key'
 
 type Destinations = Parameters<typeof FolderPickerSheet>[0]['destinations']
 
@@ -30,6 +31,8 @@ interface SelectionGroupOptions {
   currentFolderId: string | null | undefined
   dropInFolder: (items: readonly SelectionKey[], folderId: string | null) => Promise<void>
   moveItems: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => Promise<number>
+  copyItems: CopyItems
+  mayCopy?: boolean
   reloadSummary: () => Promise<unknown> | void
   downloadZip?: (documentIds: readonly string[], folderIds?: readonly string[]) => void
   scope: DocumentScope
@@ -40,14 +43,16 @@ interface SelectionGroupOptions {
 export interface SelectionGroup {
   dragGroup: DocumentDragGroup
   selectionMenu: DocumentSelectionMenu | null
-  dropDocumentsInFolder: (items: readonly SelectionKey[], folderId: string | null) => void
+  dropDocumentsInFolder: (items: readonly SelectionKey[], folderId: string | null, how?: DropHow) => void
   openMoveSheet: () => void
+  openCopySheet?: () => void
   moveSheet: ReactNode
   selectAll: () => void
   selectingAll: boolean
   cut: (keys: readonly SelectionKey[]) => void
+  copy: (keys: readonly SelectionKey[]) => void
   paste: (folderId: string | null) => void
-  hasCut: boolean
+  hasClipboard: boolean
   downloadSelection?: () => void
   openDeleteDialog: () => void
   deleteDialog: ReactNode
@@ -61,16 +66,20 @@ export function useSelectionGroup({
   currentFolderId,
   dropInFolder,
   moveItems,
+  copyItems,
   reloadSummary,
   downloadZip,
   scope,
   binMany,
   mayChange = true,
+  mayCopy = mayChange,
 }: SelectionGroupOptions): SelectionGroup {
   const t = useTranslations(filesCopy)
   const { exit } = selection
   const [moveSheetOpen, setMoveSheetOpen] = useState(false)
   const openMoveSheet = useCallback(() => setMoveSheetOpen(true), [])
+  const [copySheetOpen, setCopySheetOpen] = useState(false)
+  const openCopySheet = useCallback(() => setCopySheetOpen(true), [])
   const selectionNow = useRef(selection)
   selectionNow.current = selection
   const pickableNow = useRef(pickable)
@@ -97,7 +106,11 @@ export function useSelectionGroup({
   )
 
   const dropDocumentsInFolder = useCallback(
-    (items: readonly SelectionKey[], folderId: string | null) => {
+    (items: readonly SelectionKey[], folderId: string | null, how: DropHow = 'move') => {
+      if (how === 'copy') {
+        void copyItems(documentIdsOf(items), folderId).then(() => void reloadSummary())
+        return
+      }
       if (items.length < 2) {
         void dropInFolder(items, folderId)
         return
@@ -107,12 +120,13 @@ export function useSelectionGroup({
         void reloadSummary()
       })
     },
-    [dropInFolder, moveItems, reloadSummary, exit]
+    [dropInFolder, moveItems, copyItems, reloadSummary, exit]
   )
   const selectedNow = (): SelectionKey[] => pickableNow.current.filter((key) => selectionNow.current.selectedKeys.has(key))
   const mixed = folderIdsOf(selection.selectedKeys).length > 0
 
   const canMove = mayChange && destinations.length > 0
+  const canCopy = mayCopy && destinations.length > 0 && !mixed
   const downloadSelection = useMemo(
     () =>
       downloadZip
@@ -144,6 +158,19 @@ export function useSelectionGroup({
               },
             ]
           : []),
+        ...(canCopy
+          ? [
+              {
+                type: 'item' as const,
+                id: 'selection-copy',
+                label: t('copyRun.titleMany', { count }),
+                icon: Copy,
+                onSelect: openCopySheet,
+                testId: 'selection-menu-copy',
+                attr: 'files-selection-copy',
+              },
+            ]
+          : []),
         ...(downloadSelection
           ? [
               {
@@ -162,7 +189,7 @@ export function useSelectionGroup({
         { type: 'item', id: 'selection-clear', label: t('selection.clear'), icon: X, onSelect: exit, testId: 'selection-menu-clear' },
       ],
     }
-  }, [selection.active, selection.selectedKeys, canMove, mixed, openMoveSheet, downloadSelection, exit, t, deleteEntry])
+  }, [selection.active, selection.selectedKeys, canMove, canCopy, mixed, openMoveSheet, openCopySheet, downloadSelection, exit, t, deleteEntry])
 
   const moveSelection = async (folderId: string | null, folderName: string): Promise<void> => {
     setMoveSheetOpen(false)
@@ -171,7 +198,13 @@ export function useSelectionGroup({
     if (moved > 0) exit()
     void reloadSummary()
   }
+  const copySelection = async (folderId: string | null, folderName: string): Promise<void> => {
+    setCopySheetOpen(false)
+    await copyItems(documentIdsOf(selectedNow()), folderId, folderName)
+    void reloadSummary()
+  }
   const moveSheet = (
+    <>
     <FolderPickerSheet
       open={moveSheetOpen}
       onOpenChange={setMoveSheetOpen}
@@ -180,6 +213,15 @@ export function useSelectionGroup({
       currentFolderId={currentFolderId}
       onPick={(folderId, folderName) => void moveSelection(folderId, folderName)}
     />
+    <FolderPickerSheet
+      open={copySheetOpen}
+      onOpenChange={setCopySheetOpen}
+      title={t('copyRun.titleMany', { count: selection.selectedKeys.size })}
+      description={t('copyRun.description')}
+      destinations={destinations}
+      onPick={(folderId, folderName) => void copySelection(folderId, folderName)}
+    />
+    </>
   )
 
   const [selectingAll, setSelectingAll] = useState(false)
@@ -198,27 +240,45 @@ export function useSelectionGroup({
     }
   }, [selectingAll, more, active, pickable, set])
 
-  const [cutKeys, setCutKeys] = useState<readonly SelectionKey[]>([])
+  const [clipboard, setClipboard] = useState<Clipboard | null>(null)
   const cut = useCallback(
     (keys: readonly SelectionKey[]) => {
-      setCutKeys(keys)
+      setClipboard({ keys, mode: 'cut' })
       toast.info(t('selection.cut', { count: keys.length }))
+    },
+    [t]
+  )
+  const copy = useCallback(
+    (keys: readonly SelectionKey[]) => {
+      const documents = documentIdsOf(keys)
+      if (documents.length < keys.length) toast.info(t('copyRun.foldersLeftOut'))
+      if (documents.length === 0) return
+      setClipboard({ keys: documents.map(documentKey), mode: 'copy' })
+      toast.info(t('copyRun.marked', { count: documents.length }))
     },
     [t]
   )
   const paste = useCallback(
     (folderId: string | null) => {
-      if (cutKeys.length === 0) return
-      const keys = cutKeys
-      void moveItems(keys, folderId).then((moved) => {
-        if (moved > 0) setCutKeys([])
+      if (!clipboard) return
+      if (clipboard.mode === 'copy') {
+        void copyItems(documentIdsOf(clipboard.keys), folderId).then(() => void reloadSummary())
+        return
+      }
+      void moveItems(clipboard.keys, folderId).then((moved) => {
+        if (moved > 0) setClipboard(null)
         void reloadSummary()
       })
     },
-    [cutKeys, moveItems, reloadSummary]
+    [clipboard, moveItems, copyItems, reloadSummary]
   )
 
-  return { cut, paste, hasCut: cutKeys.length > 0, dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, selectAll, selectingAll, downloadSelection, openDeleteDialog: remove.openDialog, deleteDialog: remove.dialog }
+  return { openCopySheet: canCopy ? openCopySheet : undefined, cut, copy, paste, hasClipboard: clipboard !== null, dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, selectAll, selectingAll, downloadSelection, openDeleteDialog: remove.openDialog, deleteDialog: remove.dialog }
+}
+
+interface Clipboard {
+  keys: readonly SelectionKey[]
+  mode: 'cut' | 'copy'
 }
 
 export function outsideOf(destinations: Destinations, folderIds: readonly string[]): Destinations {

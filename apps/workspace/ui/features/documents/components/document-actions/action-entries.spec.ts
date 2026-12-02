@@ -216,6 +216,33 @@ describe('documentActionEntries', () => {
   })
 })
 
+describe('documentActionEntries — copying', () => {
+  const labels = { ...LABELS, duplicate: 'Duplizieren', copyTo: 'Kopieren nach …' }
+  const destinations = [{ folder: { id: 'f1', name: 'Pläne', parentId: null }, label: 'Pläne' }]
+
+  it('offers „Duplizieren“ and „Kopieren nach …“ beside move where the surface can copy', () => {
+    const onDuplicate = vi.fn()
+    const onPickCopyTarget = vi.fn()
+    const offered = ids(DOCUMENT, { labels, destinations, onDuplicate, onPickCopyTarget })
+    expect(offered).toEqual(['download', 'rename', 'move', 'duplicate', 'copyTo', 'delete'])
+    const entries = documentActionEntries({ document: DOCUMENT, labels, ...handlers, destinations, onDuplicate, onPickCopyTarget })
+    for (const entry of entries) if (entry.type === 'item' && (entry.id === 'duplicate' || entry.id === 'copyTo')) entry.onSelect?.()
+    expect(onDuplicate).toHaveBeenCalledOnce()
+    expect(onPickCopyTarget).toHaveBeenCalledOnce()
+  })
+
+  it('lets a reader who may only read here copy the file elsewhere, never duplicate it here', () => {
+    const offered = ids(DOCUMENT, { labels, destinations, actions: READ_ONLY_DOCUMENT_ACTIONS, onDuplicate: vi.fn(), onPickCopyTarget: vi.fn() })
+    expect(offered).toContain('copyTo')
+    expect(offered).not.toContain('duplicate')
+  })
+
+  it('offers no copy where the surface cannot copy', () => {
+    expect(ids(DOCUMENT, { labels, destinations })).not.toContain('copyTo')
+    expect(ids(DOCUMENT, { labels, destinations })).not.toContain('duplicate')
+  })
+})
+
 describe('cancelOffer — stopping a read', () => {
   it('offers a stop on a row that is being read and has not finished', () => {
     expect(ids({ ...DOCUMENT, status: 'pending' })).toContain('cancel')

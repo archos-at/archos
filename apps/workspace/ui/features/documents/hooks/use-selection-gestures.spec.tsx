@@ -179,6 +179,24 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     expect(onCut).toHaveBeenLastCalledWith(['folder:c'])
   })
 
+  it('Ctrl/Cmd+C copies the picked items, and leaves Ctrl+C to the page while text is selected', () => {
+    const onCopy = vi.fn()
+    const onCut = vi.fn()
+    render(
+      <Harness selection={{ active: true, selectedKeys: new Set(['document:d', 'document:a'] as const), onReplace: vi.fn(), onCut, onCopy }} />
+    )
+    fireEvent.keyDown(screen.getByText('b'), { key: 'c', metaKey: true })
+    expect(onCopy).toHaveBeenLastCalledWith(['document:a', 'document:d'])
+    expect(onCut).not.toHaveBeenCalled()
+
+    const range = document.createRange()
+    range.selectNodeContents(screen.getByText('b'))
+    window.getSelection()?.addRange(range)
+    fireEvent.keyDown(screen.getByText('b'), { key: 'c', ctrlKey: true })
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    window.getSelection()?.removeAllRanges()
+  })
+
   it('ignores keys from a dialog the pane renders into a portal', () => {
     const onReplace = vi.fn()
     const onClear = vi.fn()

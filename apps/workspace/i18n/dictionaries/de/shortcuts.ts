@@ -48,6 +48,8 @@ export const shortcuts: typeof en.shortcuts = {
       filesDelete: 'Auswahl löschen',
       filesUp: 'Zum übergeordneten Ordner',
       filesCut: 'Ausschneiden, im Zielordner einfügen',
+      filesCopy: 'Kopieren, im Zielordner einfügen',
+      filesCopyDrop: 'Beim Ablegen gedrückt: kopieren statt verschieben',
       filesUndo: 'Letzte Änderung rückgängig machen',
       reviewPoint: 'Anmerken',
       reviewRegion: 'Bereich anmerken',

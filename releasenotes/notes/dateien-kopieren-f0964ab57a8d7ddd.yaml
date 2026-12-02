@@ -1,0 +1,10 @@
+---
+# area: documents
+features:
+  - >
+    Files can now be copied as in Finder: „Duplizieren“ and „Kopieren nach …“
+    in a file's menu and on a selection, Alt (Option) while dropping, or Ctrl+C
+    then Ctrl+V.
+  - >
+    Each copy is a searchable file of its own, without the original's earlier
+    Fassungen, notes or review, and „Rückgängig“ deletes the copies again.

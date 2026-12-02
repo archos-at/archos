@@ -34,6 +34,8 @@ const DEFAULT_ACTIONS: readonly DocumentActionKind[] = [
   'downloadPdf',
   'rename',
   'move',
+  'duplicate',
+  'copyTo',
   'delete',
   'reingest',
 ]
@@ -59,6 +61,7 @@ export interface DocumentActionsMenuProps {
   folders?: readonly MoveTargetFolder[]
   destinations?: readonly FolderDestination[]
   onMoved?: (documentId: string, folderId: string | null) => void
+  onCopy?: (documentIds: readonly string[], folderId: string | null, folderName?: string) => unknown
   onOpen?: () => void
   onAsk?: () => void
   onSelectMode?: () => void
@@ -84,6 +87,7 @@ export function useDocumentActionMenu({
   folders,
   destinations,
   onMoved,
+  onCopy,
   onOpen,
   onAsk,
   onSelectMode,
@@ -105,6 +109,7 @@ export function useDocumentActionMenu({
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [rereadOpen, setRereadOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
   const focusAnchors = useRef<HTMLElement[]>([])
   const remember = (): void => {
     focusAnchors.current = returnsFocusToObject ? objectAnchors(document.id) : []
@@ -169,6 +174,8 @@ export function useDocumentActionMenu({
       downloadPdf: t('actions.downloadPdf'),
       rename: t('actions.rename'),
       move: t('actions.move'),
+      duplicate: filesT('actions.duplicate'),
+      copyTo: filesT('actions.copyTo'),
       copyOriginPath: t('actions.copyOriginPath'),
       copyLink: t('actions.copyLink'),
       tags: filesT('actions.editTags'),
@@ -194,6 +201,8 @@ export function useDocumentActionMenu({
     onSelect: onSelectMode,
     onShowInFolder,
     onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
+    onDuplicate: onCopy ? () => void onCopy([document.id], document.folderId ?? null) : undefined,
+    onPickCopyTarget: onCopy ? () => setCopyOpen(true) : undefined,
     onDownload: () => void documentActions.download(),
     onDownloadPdf: () => void documentActions.downloadPdf(),
     onRename: () => {
@@ -248,6 +257,19 @@ export function useDocumentActionMenu({
           onPick={(folderId, folderName) => {
             setMoveOpen(false)
             void documentActions.move(folderId, folderName)
+          }}
+        />
+      )}
+      {onCopy && entries.some((entry) => entry.type === 'item' && entry.id === 'copyTo') && (
+        <FolderPickerSheet
+          open={copyOpen}
+          onOpenChange={setCopyOpen}
+          title={filesT('copyRun.titleOne', { name: documentActions.name })}
+          description={filesT('copyRun.description')}
+          destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
+          onPick={(folderId, folderName) => {
+            setCopyOpen(false)
+            void onCopy([document.id], folderId, folderName)
           }}
         />
       )}

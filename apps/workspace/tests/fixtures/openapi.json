@@ -5152,6 +5152,284 @@
         }
       }
     },
+    "/api/documents/copy-runs/{runId}": {
+      "get": {
+        "operationId": "document-copy-run-get",
+        "summary": "Read one copy run",
+        "description": "The run’s `status` (copying, copied, removing, removed, failed), the documents `copied` with the id of each copy (`copyId`), those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo the copies `removed`. Only its starter reads it.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one copy run",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/copy-runs/{runId}/resolve": {
+      "post": {
+        "operationId": "document-copy-run-resolve",
+        "summary": "Answer the name conflicts of a copy run",
+        "description": "For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), `keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run in `copying` while the answered documents are copied; follow it with document-copy-run-get.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "choices": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "choice": {
+                          "type": "string",
+                          "enum": [
+                            "replace",
+                            "keep_both",
+                            "skip"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "choice"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "choices"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Answer the name conflicts of a copy run",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/copy-runs": {
+      "post": {
+        "operationId": "document-copy-run-start",
+        "summary": "Copy one or several documents of one shelf into a folder",
+        "description": "Starts a run that copies the given documents (`documentIds`, all of one shelf) into the folder `folderId` of the same shelf (null: the shelf’s top level), one by one on the server. Each copy is a new document with its own file, read again so it can be searched; versions, annotations and review state stay with the original. A copy into the folder the document already lies in is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it with document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A document whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with document-copy-run-undo.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documentIds": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "folderId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "documentIds",
+                  "folderId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Copy one or several documents of one shelf into a folder",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/copy-runs/{runId}/undo": {
+      "post": {
+        "operationId": "document-copy-run-undo",
+        "summary": "Undo a copy run",
+        "description": "Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Undo a copy run",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}": {
       "delete": {
         "operationId": "document-delete",

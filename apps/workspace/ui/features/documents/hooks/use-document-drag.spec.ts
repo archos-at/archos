@@ -47,7 +47,7 @@ describe('documentDragProps', () => {
     props.onDragStart({ dataTransfer: dt } as unknown as React.DragEvent)
 
     expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_DRAG_TYPE, 'doc-1')
-    expect(dt.effectAllowed).toBe('move')
+    expect(dt.effectAllowed).toBe('copyMove')
   })
 })
 
@@ -171,7 +171,7 @@ describe('useFolderDropTarget', () => {
     const dt = transfer([DOCUMENT_DRAG_TYPE], { [DOCUMENT_DRAG_TYPE]: 'doc-1' })
 
     act(() => result.current.dropProps.onDrop(dragEvent(dt)))
-    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'target')
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'target', 'move')
   })
 
   it('hands over the whole selection a drag carried', () => {
@@ -182,7 +182,34 @@ describe('useFolderDropTarget', () => {
     })
 
     act(() => result.current.dropProps.onDrop(dragEvent(dt)))
-    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1', 'document:doc-2'], 'target')
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1', 'document:doc-2'], 'target', 'move')
+  })
+
+  it('copies instead of moving while Alt (Option) is held, with the „+“ cursor, as Finder does', () => {
+    const { result, onDropDocument } = setup()
+    const picked = documentDragProps('doc-1')
+    act(() => picked.onDragStart({ dataTransfer: transfer([]) } as unknown as React.DragEvent))
+    const dt = transfer([DOCUMENT_DRAG_TYPE], { [DOCUMENT_DRAG_TYPE]: 'doc-1' })
+    const over = { ...dragEvent(dt), altKey: true } as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('copy')
+    act(() => result.current.dropProps.onDrop({ ...dragEvent(dt), altKey: true } as React.DragEvent))
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'target', 'copy')
+    picked.onDragEnd()
+  })
+
+  it('takes no Alt drop of a selection that carries folders, which are not copied', () => {
+    const { result, onDropDocument } = setup()
+    const props = folderDragProps('f9', null, { keysWith: () => ['folder:f9', 'document:doc-1'], label: () => '2' })
+    const started = { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: 'all' }, stopPropagation: vi.fn() }
+    act(() => props.onDragStart(started as unknown as React.DragEvent))
+    const dt = transfer([DOCUMENT_DRAG_TYPE, SELECTION_DRAG_TYPE], { [SELECTION_DRAG_TYPE]: JSON.stringify(['folder:f9', 'document:doc-1']) })
+    const over = { ...dragEvent(dt), altKey: true } as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('none')
+    act(() => result.current.dropProps.onDrop({ ...dragEvent(dt), altKey: true } as React.DragEvent))
+    expect(onDropDocument).not.toHaveBeenCalled()
+    props.onDragEnd()
   })
 
   it('refuses an upload — that drop belongs to the workspace', () => {
@@ -599,6 +626,6 @@ describe('useFolderDropTarget — carrying a move', () => {
     expect(carried.preventDefault).toHaveBeenCalled()
     expect(carried.dataTransfer.dropEffect).toBe('move')
     act(() => result.current.dropProps.onDrop(event(docTransfer())))
-    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'f1')
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'f1', 'move')
   })
 })

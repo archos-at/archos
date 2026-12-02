@@ -7,6 +7,7 @@ import type { FileShelf } from '../lib/file-shelf'
 import { useDocumentMoves } from './use-document-moves'
 import { useDocumentBinRun } from './use-document-bin-run'
 import { useSelectionMoveRun } from './use-selection-move-run'
+import { useCopyRun } from './use-copy-run'
 import { itemOf, type SelectionKey } from '../lib/selection-key'
 import { isInternalDragActive } from './use-document-drag'
 import { useShelfUpload } from './use-shelf-upload'
@@ -54,6 +55,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     askConflicts: conflictPrompt.ask,
     onSettled: runSettled,
   })
+  const { copyItems, isWorking: isCopying } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
 
   const liveShelf = useMemo<LiveShelf>(
     () => (shelf.projectId ? { kind: 'project', projectId: shelf.projectId } : { kind: 'office_shelf' }),
@@ -70,8 +72,8 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   const fileDraggingRef = useRef(false)
   const folderMoving = tree.isMoving
   const holdLive = useCallback(
-    () => isMoving() || isMovingMany() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
-    [isMoving, isMovingMany, isBinning, folderMoving]
+    () => isMoving() || isMovingMany() || isCopying() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
+    [isMoving, isMovingMany, isCopying, isBinning, folderMoving]
   )
   useShelfLive(liveShelf, onShelfChanged, { holdWhile: holdLive })
   const moved = useCallback(
@@ -100,6 +102,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     isUploading,
     error,
     moveItems,
+    copyItems,
     binMany,
     moved,
     dropInFolder,

@@ -457,3 +457,37 @@ describe('DocumentActionsMenu — moving between folders', () => {
     expect(bodies).toEqual([{ folderId: 'f-statik' }, { folderId: 'f-statik', onConflict: 'keep_both' }])
   })
 })
+
+describe('DocumentActionsMenu — copying a file', () => {
+  const folders = [{ id: 'f1', name: 'Pläne', parentId: null }]
+
+  it('duplicates into the folder the file lies in', async () => {
+    const onCopy = vi.fn()
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
+    await openMenu(user)
+    await user.click(await screen.findByTestId('document-action-duplicate'))
+    expect(onCopy).toHaveBeenCalledWith(['doc-1'], 'f1')
+  })
+
+  it('opens the folder picker to copy elsewhere, the file’s own folder included', async () => {
+    const onCopy = vi.fn()
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
+    await openMenu(user)
+    await user.click(await screen.findByTestId('document-action-copy-to'))
+    const picker = await screen.findByTestId('folder-picker')
+    expect(picker).toHaveTextContent('Einreichplan_EG.pdf')
+    await user.click(screen.getByText('Pläne'))
+    expect(onCopy).toHaveBeenCalledWith(['doc-1'], 'f1', 'Pläne')
+  })
+
+  it('offers no copy where the surface cannot copy', async () => {
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={folders} />)
+    await openMenu(user)
+    await screen.findByRole('menuitem', { name: /download/i })
+    expect(screen.queryByTestId('document-action-duplicate')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('document-action-copy-to')).not.toBeInTheDocument()
+  })
+})

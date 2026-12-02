@@ -239,7 +239,12 @@ decorated afterwards. Where each one landed:
    opens moves them there as one move run, as „Verschieben“ would
    (`cut`/`paste` in `useSelectionGroup`, `hooks/use-paste-shortcut.ts`);
    only someone who may change the folder can, and the key is left alone
-   while nothing is marked. Closing either
+   while nothing is marked. Ctrl/⌘+C marks the picked files (or the focused
+   one) to copy instead, and every Ctrl/⌘+V after it pastes a copy run into
+   the folder then open; the mark stays, as in Finder. A folder is left out
+   of the mark and a toast says so; while text is selected on the page,
+   Ctrl/⌘+C copies the text (`copy` in `useSelectionGroup`,
+   `clipboardAction` in `useSelectionGestures`). Closing either
    dialog, or the re-read confirmation, puts focus back on the row or
    card the menu belonged to, or on its neighbour when the file is gone. The
    one scroll container serves every level, so `hooks/use-level-scroll.ts`
@@ -985,6 +990,51 @@ run that moved nothing leaves it picked to try again.
   it came from (`…/{runId}/undo`); a file that replaced another as its new
   Fassung stays. What could not move is counted in a second toast with its
   reason.
+
+### Copying files
+
+An architect copies a plan to rework it, or to hand it on from another folder,
+as in Finder or Explorer. Only files are copied, never folders: a folder in a
+selection keeps „Kopieren nach …“ off the selection's menu and bar, and an
+Alt drag that carries one is not taken.
+
+- **Where.** A file's ⋯ and right-click menu offer „Duplizieren“ (a copy in
+  the same folder) and „Kopieren nach …“, which opens the folder picker
+  (`FolderPickerSheet`) on the same shelf, the file's own folder included; a
+  reader who may only read a folder can still copy a file out of it, never
+  duplicate it there (`action-entries.ts`, `onCopy` on
+  `DocumentActionsMenu`). A selection of files offers „Kopieren nach …“ in
+  its right-click menu and its bar (on a phone in the bar's ⋯). Holding Alt
+  (Option) while dropping a dragged file or selection on a folder, a crumb
+  or the level copies instead of moving, with the „+“ cursor
+  (`dropHowOf` in `use-document-drag.ts`, `effectAllowed` `copyMove`). Ctrl/⌘+C
+  then Ctrl/⌘+V copies too (above).
+- **What a copy is.** A new document on the same shelf with its own id and
+  its own stored file: the job reads the original's bytes from object storage
+  and stores them again through the shelf's upload (`uploadToShelf`, on the
+  Archiv `uploadOfficeShelfDocument`), so the copy is read by the ingest
+  pipeline and can be searched, and its own delete removes only its own file.
+  The copy gets the current content only: its revision history (Fassungen),
+  its annotations and its review state stay with the original. The audit log
+  records it as an upload.
+- **Names.** A copy into another folder keeps the name; a copy into its own
+  folder is named „<Name> (Kopie)“ (in English „<name> (copy)“), numbered as
+  the shelf numbers a clashing name („Plan (Kopie) 2.pdf“). A name the target
+  folder already holds is asked in the conflict dialog, as on a move: replace
+  (the copy becomes a new Fassung of the file holding the name), keep both
+  (under the free name), or skip.
+- **Who may.** As an upload into the target folder: the shelf's write up
+  front, then per file the read of the original (`getAccessibleDocument`) and
+  the folder's write, a read-only folder refusing, an IFC model refused in a
+  restricted folder, a file held in screening refused, and a licensed norm
+  never copied by an agent.
+- **One run, one toast, one undo.** Every copy, one file or many, is a server
+  run (`POST /api/documents/copy-runs`, jobs `copy_items` and
+  `remove_copied_items`, table `document_copy_runs`); the browser only polls
+  it (`hooks/use-copy-run.ts`). One toast counts the copies („3 Dateien nach
+  „Pläne“ kopiert.“) and its „Rückgängig“ (also Ctrl/⌘+Z) deletes them
+  again (`…/{runId}/undo`); a copy that became a new Fassung of another file
+  stays. What was not copied is counted in a second toast with its reason.
 
 ### Many files out as one ZIP
 

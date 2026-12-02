@@ -21,6 +21,7 @@ const options = (overrides: Partial<Parameters<typeof useSelectionGroup>[0]>) =>
   currentFolderId: null,
   dropInFolder: vi.fn(async () => undefined),
   moveItems: vi.fn(async () => 0),
+  copyItems: vi.fn(async () => 0),
   reloadSummary: vi.fn(),
   scope: 'files' as const,
   binMany: vi.fn(async () => undefined),
@@ -109,14 +110,58 @@ describe('useSelectionGroup', () => {
   it('cuts what is picked and pastes it into the folder one opens, once', async () => {
     const moveItems = vi.fn(async () => 2)
     const { result } = renderHook(() => useSelectionGroup(options({ moveItems })))
-    expect(result.current.hasCut).toBe(false)
+    expect(result.current.hasClipboard).toBe(false)
     act(() => result.current.cut(['document:a', 'folder:b']))
-    expect(result.current.hasCut).toBe(true)
+    expect(result.current.hasClipboard).toBe(true)
     await act(async () => {
       result.current.paste('target')
       await Promise.resolve()
     })
     expect(moveItems).toHaveBeenCalledWith(['document:a', 'folder:b'], 'target')
-    expect(result.current.hasCut).toBe(false)
+    expect(result.current.hasClipboard).toBe(false)
+  })
+
+  it('copies the files picked with Ctrl+C into each folder one pastes in, leaving folders out', async () => {
+    const copyItems = vi.fn(async () => 1)
+    const { result } = renderHook(() => useSelectionGroup(options({ copyItems })))
+    act(() => result.current.copy(['document:a', 'folder:b']))
+    expect(result.current.hasClipboard).toBe(true)
+    await act(async () => {
+      result.current.paste('first')
+      await Promise.resolve()
+    })
+    await act(async () => {
+      result.current.paste('second')
+      await Promise.resolve()
+    })
+    expect(copyItems).toHaveBeenNthCalledWith(1, ['a'], 'first')
+    expect(copyItems).toHaveBeenNthCalledWith(2, ['a'], 'second')
+    expect(result.current.hasClipboard).toBe(true)
+  })
+
+  it('marks nothing when only folders are copied', () => {
+    const { result } = renderHook(() => useSelectionGroup(options({})))
+    act(() => result.current.copy(['folder:b']))
+    expect(result.current.hasClipboard).toBe(false)
+  })
+
+  it('copies a dropped selection when the drop says copy, and moves it otherwise', async () => {
+    const copyItems = vi.fn(async () => 2)
+    const moveItems = vi.fn(async () => 2)
+    const { result } = renderHook(() => useSelectionGroup(options({ copyItems, moveItems })))
+    await act(async () => {
+      result.current.dropDocumentsInFolder(['document:a', 'document:c'], 'target', 'copy')
+      await Promise.resolve()
+    })
+    expect(copyItems).toHaveBeenCalledWith(['a', 'c'], 'target')
+    expect(moveItems).not.toHaveBeenCalled()
+  })
+
+  it('offers „Kopieren nach …“ on a selection of files only', () => {
+    const destinations = [{ folder: { id: 'c', name: 'c', parentId: null }, label: 'c' }]
+    const files = renderHook(() => useSelectionGroup(options({ destinations, selection: selection(['document:a', 'document:c']) })))
+    expect(files.result.current.selectionMenu?.entries.some((entry) => entry.type === 'item' && entry.id === 'selection-copy')).toBe(true)
+    const mixed = renderHook(() => useSelectionGroup(options({ destinations, selection: selection(['document:a', 'folder:b']) })))
+    expect(mixed.result.current.selectionMenu?.entries.some((entry) => entry.type === 'item' && entry.id === 'selection-copy')).toBe(false)
   })
 })

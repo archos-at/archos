@@ -1,6 +1,8 @@
 import {
   Check,
   CheckSquare,
+  Copy,
+  CopyPlus,
   Download,
   FileDown,
   Folder,
@@ -33,6 +35,8 @@ export type DocumentActionKind =
   | 'downloadPdf'
   | 'rename'
   | 'move'
+  | 'duplicate'
+  | 'copyTo'
   | 'copyOriginPath'
   | 'copyLink'
   | 'openNewTab'
@@ -52,6 +56,8 @@ export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'downloadPdf',
   'rename',
   'move',
+  'duplicate',
+  'copyTo',
   'tags',
   'copyLink',
   'copyOriginPath',
@@ -68,6 +74,7 @@ export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'ask',
   'download',
   'downloadPdf',
+  'copyTo',
   'copyLink',
   'copyOriginPath',
 ]
@@ -81,6 +88,8 @@ export interface DocumentActionLabels {
   downloadPdf: string
   rename: string
   move: string
+  duplicate?: string
+  copyTo?: string
   copyOriginPath: string
   copyLink?: string
   openNewTab?: string
@@ -109,6 +118,8 @@ export interface DocumentActionEntriesInput {
   onAsk?: () => void
   onSelect?: () => void
   onPickMoveTarget?: () => void
+  onDuplicate?: () => void
+  onPickCopyTarget?: () => void
   onDownload: () => void
   onDownloadPdf?: () => void
   onRename: () => void
@@ -162,6 +173,8 @@ export function documentActionEntries({
   onAsk,
   onSelect,
   onPickMoveTarget,
+  onDuplicate,
+  onPickCopyTarget,
   onDownload,
   onDownloadPdf,
   onRename,
@@ -194,6 +207,8 @@ export function documentActionEntries({
     if (kind === 'reingest') return canManage && reingestOffer(document) !== null
     if (kind === 'cancel') return canManage && cancelOffer(document)
     if (kind === 'move') return canManage && Boolean(destinations && destinations.length > 0)
+    if (kind === 'duplicate') return canManage && Boolean(onDuplicate && labels.duplicate)
+    if (kind === 'copyTo') return Boolean(onPickCopyTarget && labels.copyTo && destinations)
     return canManage
   }
 
@@ -298,7 +313,7 @@ export function documentActionEntries({
     })
   }
 
-  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
+  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('duplicate') || offers('copyTo') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
     pushSep()
   }
 
@@ -375,6 +390,28 @@ export function documentActionEntries({
           }
         }),
       ],
+    })
+  }
+  if (offers('duplicate') && onDuplicate && labels.duplicate) {
+    entries.push({
+      type: 'item',
+      id: 'duplicate',
+      label: labels.duplicate,
+      icon: CopyPlus,
+      onSelect: onDuplicate,
+      testId: 'document-action-duplicate',
+      attr: 'files-duplicate',
+    })
+  }
+  if (offers('copyTo') && onPickCopyTarget && labels.copyTo) {
+    entries.push({
+      type: 'item',
+      id: 'copyTo',
+      label: labels.copyTo,
+      icon: Copy,
+      onSelect: onPickCopyTarget,
+      testId: 'document-action-copy-to',
+      attr: 'files-copy-to',
     })
   }
   if (offers('tags') && onEditTags && labels.tags) {

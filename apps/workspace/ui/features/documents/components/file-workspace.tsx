@@ -152,6 +152,7 @@ function ShelfListing({
     isUploading,
     error,
     moveItems,
+    copyItems,
     moved,
     dropInFolder,
     shelfUpload,
@@ -300,6 +301,7 @@ function ShelfListing({
         onRenamed={handlers.onRenamed}
         onDeleted={handlers.onDeleted}
         onMoved={moved}
+        onCopy={canManage ? copyItems : undefined}
         onReingested={handlers.onReingested}
         onSelectMode={!searchingNow ? () => startSelection(documentKey(file.id)) : undefined}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
@@ -320,6 +322,7 @@ function ShelfListing({
       fileActions,
       handlers,
       moved,
+      copyItems,
       searchingNow,
       startSelection,
       moveInSheet,
@@ -328,8 +331,8 @@ function ShelfListing({
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany, mayChange })
-  usePasteShortcut(group.hasCut && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany, mayChange, mayCopy: canManage })
+  usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -486,6 +489,7 @@ function ShelfListing({
                 onSelectAll: group.selectAll,
                 onDelete: mayChange ? group.openDeleteDialog : undefined,
                 onCut: mayChange ? group.cut : undefined,
+                onCopy: canManage ? group.copy : undefined,
               }}
             />
           )}
@@ -500,6 +504,7 @@ function ShelfListing({
           canMove={mayChange && folderDestinations.length > 0}
           onSelectAll={group.selectAll}
           onMove={group.openMoveSheet}
+          onCopy={group.openCopySheet}
           onDownloadZip={group.downloadSelection}
           onDelete={mayChange ? group.openDeleteDialog : undefined}
           onDone={exitSelection}
