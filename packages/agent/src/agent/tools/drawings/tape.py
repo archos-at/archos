@@ -11,6 +11,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import model_validator
 
 from agent.common.turn_file_kinds import turn_states
 from agent.drawings import sheet_probe
@@ -19,6 +20,9 @@ from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Cause
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_count import Count
+from agent.drawings.sheet_rooms import FoundRoom
+from agent.drawings.sheet_rooms import RoomsFound
+from agent.drawings.sheet_scale import display_ratio
 from agent.drawings.sheet_types import inert
 
 from ..look.resolve import stated_document
@@ -28,8 +32,8 @@ from .measure_register import measure
 from .sheet_source import LoadedSheet
 from .sheet_source import load_resolved_sheet
 
-TapeOperation = Literal["distance", "path", "area", "room", "count", "snap"]
-EXACT_POINTS: dict[str, int] = {"distance": 2, "room": 1, "count": 2}
+TapeOperation = Literal["distance", "path", "area", "room", "rooms_detected", "count", "snap"]
+EXACT_POINTS: dict[str, int] = {"distance": 2, "room": 1, "rooms_detected": 0, "count": 2}
 MAX_POINTS = 60
 Share = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
@@ -42,7 +46,13 @@ class TapeRequest(BaseModel):
     document_id: UUID | None = Field(default=None, description="The drawing's document id; its pixels are read by it")
     page: int = Field(default=1, ge=1)
     operation: TapeOperation
-    points: list[tuple[Share, Share]] = Field(min_length=1, max_length=MAX_POINTS)
+    points: list[tuple[Share, Share]] = Field(default_factory=list, max_length=MAX_POINTS)
+
+    @model_validator(mode="after")
+    def _placed(self) -> TapeRequest:
+        if not self.points and self.operation != "rooms_detected":
+            raise ValueError(f"'{self.operation}' takes at least one point")
+        return self
 
 
 def _pairs(points: Iterable[Sequence[float]]) -> list[list[float]]:
@@ -98,7 +108,31 @@ def _count(found: Count) -> dict[str, Any]:
     return {"total": found.total, "example": list(found.example), "boxes": [list(box) for box in found.boxes]}
 
 
-def structured(answer: Answer | Count, scan: bool = False) -> dict[str, Any]:
+def _found_room(room: FoundRoom, scan: bool) -> dict[str, Any]:
+    stamp = room.stamp
+    return {
+        "points": _pairs(room.points),
+        "labelAt": list(room.label_at),
+        "stamp": [inert(line) for line in stamp.lines] if stamp else [],
+        "printedArea": inert(stamp.area_text) if stamp and stamp.area_text else None,
+        "stampsInside": room.stamps_inside,
+        **structured(room.answer, scan),
+    }
+
+
+def _rooms(found: RoomsFound, scan: bool) -> dict[str, Any]:
+    return {
+        "rooms": [_found_room(room, scan) for room in found.rooms],
+        "scales": [
+            {"ratio": display_ratio(scale.metres_per_point), "basis": inert(scale.basis)} for scale in found.geometry
+        ],
+        "capped": found.capped,
+    }
+
+
+def structured(answer: Answer | Count | RoomsFound, scan: bool = False) -> dict[str, Any]:
+    if isinstance(answer, RoomsFound):
+        return {"rooms": _rooms(answer, scan)}
     if isinstance(answer, Count):
         return {"count": _count(answer)}
     if isinstance(answer, Measurement):
@@ -116,6 +150,8 @@ def arguments_of(request: TapeRequest) -> DrawingMeasureInput:
         )
     if request.operation == "room":
         return DrawingMeasureInput.model_validate({"operation": "room", "page": request.page, "from": points[0]})
+    if request.operation == "rooms_detected":
+        return DrawingMeasureInput(operation="rooms_detected", page=request.page)
     if request.operation == "count":
         (ax, ay), (bx, by) = points[0], points[-1]
         region = [min(ax, bx), min(ay, by), abs(bx - ax), abs(by - ay)]

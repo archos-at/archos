@@ -14,9 +14,11 @@ from shapely.strtree import STRtree
 
 from agent.drawings import sheet_probe
 from agent.drawings import sheet_room
+from agent.drawings.sheet_answers import CONFIRM_THE_SCALE
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
+from agent.drawings.sheet_answers import render
 from agent.drawings.sheet_figures import scale_ratio
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_room import MAX_OPENING_M
@@ -34,6 +36,7 @@ from agent.drawings.sheet_scale import note_hint
 from agent.drawings.sheet_scale import scale_at
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import inert
 
 MAX_SEGMENTS_ON_PAGE = 250_000
 MAX_ROOMS = 400
@@ -328,3 +331,81 @@ def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
 def geometry_line(found: RoomsFound) -> str:
     scales = "; ".join(f"1:{display_ratio(scale.metres_per_point):.4g} ({scale.basis})" for scale in found.geometry)
     return f"Outlines from the walls' linework, door openings up to {MAX_OPENING_M:g} m closed, at {scales}."
+
+
+MAX_ROOMS_LISTED = 40
+MAX_OUTLINE_POINTS_LISTED = 16
+
+
+def _square_metres(value: float) -> str:
+    return f"{value:.3f} m²"
+
+
+def _named(room: FoundRoom) -> str:
+    return " / ".join(inert(line) for line in room.stamp.lines) if room.stamp and room.stamp.lines else "no stamp"
+
+
+def _printed(room: FoundRoom) -> str:
+    if room.stamp is None or room.stamp.area_text is None:
+        return ""
+    answer = room.answer
+    agrees = answer.printed.agrees if isinstance(answer, Measurement) and answer.printed is not None else None
+    said = {True: "agrees", False: "DISAGREES", None: "not compared"}[agrees]
+    return f"; its stamp prints {inert(room.stamp.area_text)} ({said})"
+
+
+def _outline(room: FoundRoom) -> str:
+    if len(room.points) > MAX_OUTLINE_POINTS_LISTED:
+        return f" Outline: {len(room.points)} corners; 'room' at the point inside returns them."
+    return " Outline: " + " -> ".join(f"[{x:.5f}, {y:.5f}]" for x, y in room.points) + "."
+
+
+def _room_line(number: int, room: FoundRoom) -> str:
+    answer = room.answer
+    where = f" Point inside: [{room.label_at[0]:.5f}, {room.label_at[1]:.5f}].{_outline(room)}"
+    if isinstance(answer, NoNumber):
+        return f"  {number}. {_named(room)}: no number ({answer.reason}){_printed(room)}.{where}"
+    low, high = answer.interval
+    said = (
+        f"{_square_metres(answer.value)} (interval {_square_metres(low)} to {_square_metres(high)}), "
+        f"{answer.provenance} at 1:{answer.scale.ratio:.4g}"
+    )
+    return f"  {number}. {_named(room)}: {said}{_printed(room)}.{where}"
+
+
+def _total_lines(found: RoomsFound) -> list[str]:
+    measured = found.measured
+    if not measured:
+        return [f"No area is stated: {CONFIRM_THE_SCALE}."]
+    total = sum(answer.value for answer in measured)
+    low, high = sum(answer.interval[0] for answer in measured), sum(answer.interval[1] for answer in measured)
+    estimated = any(answer.provenance == "vector_estimated" for answer in measured)
+    lines = [
+        f"Total of the {len(measured)} measured room(s): {_square_metres(total)} (interval {_square_metres(low)} to "
+        f"{_square_metres(high)})" + (", at an ESTIMATED scale: state it with that caveat." if estimated else ".")
+    ]
+    left = len(found.rooms) - len(measured)
+    if left:
+        lines.append(f"{left} room(s) without a number are not in the total.")
+    return lines
+
+
+def render_rooms(found: RoomsFound | NoNumber) -> str:
+    if isinstance(found, NoNumber):
+        return render(found)
+    head = f"rooms_detected: {len(found.rooms)} room(s) on page {found.page}, {len(found.measured)} with an area."
+    lines = [head, geometry_line(found)]
+    if not found.rooms:
+        return "\n".join([*lines, f"No closed room was found. Remedy: {sheet_room.NO_ROOM_REMEDY}."])
+    shown = found.rooms[:MAX_ROOMS_LISTED]
+    capped = f" (the first {len(shown)} of {len(found.rooms)})" if len(shown) < len(found.rooms) else ""
+    lines.append(f"Rooms, top to bottom{capped}:")
+    lines.extend(_room_line(number, room) for number, room in enumerate(shown, start=1))
+    lines.extend(_total_lines(found))
+    if found.capped:
+        lines.append(f"The page holds more than {MAX_ROOMS} rooms; only the first {MAX_ROOMS} were measured.")
+    lines.append(
+        "Each outline runs on the faces of its walls as drawn; no rule for what counts as floor area is applied. "
+        "A hatched stair or shaft without a stamp, the sheet frame and the title block are left out."
+    )
+    return "\n".join(lines)

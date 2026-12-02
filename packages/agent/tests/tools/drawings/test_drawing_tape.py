@@ -257,3 +257,25 @@ async def test_a_room_takes_one_point_and_a_count_two(looked_up, operation, poin
     loaded = await _loaded()
 
     assert "noNumber" in tape.measured(loaded, _request(operation, CORNERS[:1] * points))
+
+
+async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_states_it(looked_up) -> None:
+    loaded = await _loaded()
+    request = _request("rooms_detected", [])
+
+    data = tape.measured(loaded, request)["rooms"]
+    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+
+    assert answered and measured is None
+    assert len(data["rooms"]) == 4 and f"rooms_detected: {len(data['rooms'])} room(s) on page 1" in text
+    living = next(room for room in data["rooms"] if room["stamp"] == ["Wohnen"])
+    assert living["printedArea"] == "12,00 m2" and living["measurement"]["printedCheck"]["agrees"] is True
+    assert f"{living['measurement']['value']:.3f} m²" in text
+    assert all(len(room["points"]) >= 4 and len(room["labelAt"]) == 2 for room in data["rooms"])
+    assert data["scales"][0]["ratio"] == pytest.approx(100, rel=1e-3) and data["capped"] is False
+
+
+def test_only_rooms_detected_goes_without_points() -> None:
+    assert _request("rooms_detected", []).points == []
+    with pytest.raises(ValueError):
+        _request("snap", [])

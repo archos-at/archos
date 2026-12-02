@@ -30,7 +30,7 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wire'
 import { setCalibrationRequestSchema } from '@/lib/drawing-calibrations/wire'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { measureRequestSchema } from '@/lib/drawing-tape/wire'
+import { keepRoomsRequestSchema, measureRequestSchema } from '@/lib/drawing-tape/wire'
 
 const documentParams = z.object({
   id: z.string().describe('The document id, from a project document listing or workspace-search.'),
@@ -488,11 +488,13 @@ export const reviewOperations = [
     feature: FEATURE_FLAGS.drawingMeasure,
     domain: 'review',
     summary:
-      'Measure a distance, a path, an area or the room at a point on a page of a PDF drawing, count a symbol, or snap points',
+      'Measure a distance, a path, an area, the room at a point or every room on a page of a PDF drawing, count a symbol, or snap points',
     description:
       'Measures on a page of the document’s current version, from the file’s linework: `distance` (two points), `path` (two or ' +
       'more), `area` (three or more corners in order), `room` (one point inside a room: its area from the walls, door openings ' +
-      'closed, the outline as `points` and the room stamp inside), `count` (two opposite corners of a box around one symbol: ' +
+      'closed, the outline as `points` and the room stamp inside), `rooms_detected` (no points: every room of the page, each ' +
+      'with its outline, a point inside, its stamp and a measurement or no number; keep them with document-rooms-keep), ' +
+      '`count` (two opposite corners of a box around one symbol: ' +
       'how often it recurs, turned or mirrored, with a box each); `snap` says where each point ties to a line end or corner. ' +
       'Points are shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, a ' +
       'count, or no number with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it ' +
@@ -509,6 +511,27 @@ export const reviewOperations = [
       },
     ],
     load: () => import('@/app/api/documents/[id]/measure/route'),
+  },
+  {
+    name: 'document-rooms-keep',
+    feature: FEATURE_FLAGS.drawingMeasure,
+    domain: 'review',
+    summary: 'Keep detected rooms of a PDF drawing as measurements on the sheet',
+    description:
+      'Detects the rooms of the page again (as the measuring operation `rooms_detected` does) and keeps each room named by its `index` ' +
+      'in that list as a measurement on the sheet: a polygon on its outline with its area, interval and provenance, and `body` ' +
+      'as its text. A room without a number is not kept and comes back in `skipped`. One call keeps up to 200 rooms.',
+    method: 'POST',
+    path: '/api/documents/[id]/rooms',
+    params: documentParams,
+    body: keepRoomsRequestSchema,
+    examples: [
+      {
+        params: { id: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e' },
+        body: { page: 1, rooms: [{ index: 0, body: 'Living' }, { index: 1, body: 'Bedroom' }] },
+      },
+    ],
+    load: () => import('@/app/api/documents/[id]/rooms/route'),
   },
   {
     name: 'drawing-calibration-list',

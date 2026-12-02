@@ -43,6 +43,25 @@ describe('what the engine answers', () => {
   })
 })
 
+describe('every room of a page', () => {
+  it('takes no point at all', () => {
+    expect(measureRequestSchema.parse({ page: 1, operation: 'rooms_detected' })).toEqual({
+      page: 1,
+      operation: 'rooms_detected',
+      points: [],
+    })
+    expect(accepts({ page: 1, operation: 'rooms_detected', points: [[0.5, 0.5]] })).toBe(false)
+    expect(accepts({ page: 1, operation: 'snap' })).toBe(false)
+  })
+
+  it('reads each room with its outline, stamp and a measurement or no number', () => {
+    const noNumber = { code: 'uncalibrated', reason: 'r', remedy: 'm', scaleState: 'uncalibrated', candidates: [] }
+    const room = { points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]], labelAt: [0.15, 0.13], stamp: ['Bath'], printedArea: '7,85 m2', stampsInside: 1, noNumber }
+    const rooms = { rooms: [room], scales: [{ ratio: 100, basis: 'an assumed 1:100' }], capped: false }
+    expect(measureResponseSchema.parse({ rooms })).toEqual({ rooms })
+  })
+})
+
 describe('the room and the count', () => {
   it('takes exactly one point for a room and exactly two corners for a count', () => {
     expect(accepts({ page: 1, operation: 'room', points: [[0.5, 0.5]] })).toBe(true)

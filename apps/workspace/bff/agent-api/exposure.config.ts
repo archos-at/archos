@@ -209,6 +209,12 @@ export const EXPOSURE = {
     reason:
       'the review view’s tape on a PDF drawing; the chat agent measures with its own drawing_measure, and the door stays shut for it while the drawing-measure entitlement stands, as for the drawing-measure read tool',
   },
+  'document-rooms-keep': {
+    external: false,
+    agent: true,
+    reason:
+      'keeps the rooms document-measure detected as measurements on the sheet; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet',
+  },
   'drawing-calibration-list': { external: false, agent: true, reason: DRAWING_CALIBRATION },
   'drawing-calibration-set': { external: false, agent: true, reason: DRAWING_CALIBRATION },
   'drawing-calibration-withdraw': { external: false, agent: true, reason: DRAWING_CALIBRATION },

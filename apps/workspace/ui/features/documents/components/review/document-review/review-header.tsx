@@ -1,7 +1,7 @@
 'use client'
 
 import { type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react'
-import { ExternalLink, Link2, MessagesSquare, TableProperties, X } from 'lucide-react'
+import { ExternalLink, Link2, MessagesSquare, ScanSearch, TableProperties, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
@@ -125,6 +125,24 @@ export function ReviewHeader({
               <Link2 className="size-3.5" aria-hidden />
             </Button>
           </span>
+        )}
+        {review.rooms.available && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 pointer-coarse:h-11"
+            aria-label={t('review.measure.rooms.detect')}
+            title={t('review.measure.rooms.detectHelp')}
+            data-testid="review-detect-rooms"
+            onClick={() => {
+              review.setTool('measure')
+              review.rooms.request()
+            }}
+          >
+            <ScanSearch className="size-3.5" aria-hidden />
+            <span className="max-md:hidden">{t('review.measure.rooms.detect')}</span>
+          </Button>
         )}
         {onRoomSchedule && (
           <Button

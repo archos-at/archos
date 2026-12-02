@@ -175,9 +175,9 @@ export const SURFACE_CAPABILITIES = {
     chat: { component: 'features/chat/components/ViewerActionRow.tsx' },
   },
   measureOnSheet: {
-    summary: 'Measure a distance, a path or an area on a page of a PDF drawing, tied to its linework, and keep it on the sheet',
+    summary: 'Measure a distance, a path, an area or every room on a page of a PDF drawing, tied to its linework, and keep it on the sheet',
     tool: 'drawing_measure',
-    operations: ['document-measure', 'drawing-measure'],
+    operations: ['document-measure', 'drawing-measure', 'document-rooms-keep'],
     canvas: { component: `${REVIEW}/measure/measure-layer.tsx` },
     chat: { step: 'action' },
   },

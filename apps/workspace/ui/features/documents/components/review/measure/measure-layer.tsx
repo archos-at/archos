@@ -16,13 +16,15 @@ import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { isClosedMode, type PageSize } from '../../../hooks/use-sheet-tape'
 import { CountedBoxes, corners } from './counted-boxes'
+import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
 
 export type MeasureLayerReview = Pick<
   DocumentReview,
   'annotations' | 'selectedId' | 'select' | 'tape'
->
+> &
+  Partial<Pick<DocumentReview, 'rooms'>>
 
 const share = (
   element: HTMLElement,
@@ -161,6 +163,7 @@ export function MeasureLayer({
   const closed = boxing || (isClosedMode(tape.mode) && trail.length >= 3)
   const shown = px(trail, size)
   const counted = active && tape.count && tape.page === page ? tape.count : null
+  const rooms = active && review.rooms?.page === page ? review.rooms : null
   const [lx, ly] = labelAnchor(shown, closed)
   const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
   const provisional =
@@ -222,6 +225,9 @@ export function MeasureLayer({
         />
       ))}
       {counted && <CountedBoxes count={counted} size={size} />}
+      {rooms?.found && (
+        <DetectedRoomsLayer found={rooms.found} size={size} selected={rooms.selected} onSelect={rooms.select} />
+      )}
       {(here || hover) && !counted && (
         <svg
           aria-hidden
