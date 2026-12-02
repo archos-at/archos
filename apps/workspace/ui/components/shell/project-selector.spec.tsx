@@ -25,6 +25,9 @@ const show = (collapsed = false) =>
     </I18nProvider>
   )
 
+// A gear's link moves jsdom's location, which the switch reads to keep the section.
+beforeEach(() => window.history.replaceState(null, '', '/'))
+
 const selector = (): HTMLElement => document.querySelector<HTMLElement>('[data-project-selector]')!
 
 describe('the project selector is one press', () => {
@@ -93,6 +96,16 @@ describe('the project selector is one press', () => {
     await user.click(selector())
     await user.click(await screen.findByRole('option', { name: 'Sanierung Amtshaus Favoriten' }))
     expect(push).toHaveBeenLastCalledWith('/app/projects/p-2/chat')
+  })
+
+  test('switching keeps the section the person is in, without what belongs to the project left', async () => {
+    const user = userEvent.setup()
+    window.history.replaceState(null, '', '/app/projects/p-1/files/mail/m-9?folder=f-1')
+    show()
+    push.mockClear()
+    await user.click(selector())
+    await user.click(await screen.findByRole('option', { name: 'Sanierung Amtshaus Favoriten' }))
+    expect(push).toHaveBeenLastCalledWith('/app/projects/p-2/files/mail')
   })
 
   test('Enter on the gear opens the project settings, never the project under cmdk’s cursor; the gear is a full touch target', async () => {
