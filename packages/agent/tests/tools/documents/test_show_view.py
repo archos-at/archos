@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from agent.tools.documents import draft_store
@@ -132,6 +134,11 @@ class TestViewportHeights:
         html = "body " * 50_000 + "1" * 50_000
         assert views.viewport_refusal(html) is None
 
+    def test_a_long_digit_run_without_a_unit_is_scanned_in_linear_time(self) -> None:
+        started = time.perf_counter()
+        assert views.viewport_refusal("1" * 200_000) is None
+        assert time.perf_counter() - started < 1
+
 
 class TestRefusals:
     async def test_a_path_outside_the_working_directory_is_refused(self, registry) -> None:
@@ -158,3 +165,46 @@ class TestRefusals:
         _bind_context(monkeypatch, headers={}, conversation_id=None)
         assert "no conversation" in await views.run_show_view("Plan", PAGE)
         assert _draft_cards(registry) == []
+
+
+class TestAnExistingFile:
+    async def test_a_written_draft_at_the_path_is_not_overwritten(self, _one_store, registry) -> None:
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.awrite(VIEW, "<p>mein Entwurf</p>")).error is None
+
+        answer = await views.run_show_view("Flächenvergleich", PAGE, VIEW)
+
+        assert answer.startswith(f"Error: Cannot show a view at {VIEW}")
+        assert "Pick another path" in answer
+        assert answer.endswith("Nothing was shown.")
+        assert _stored(_one_store)["content"] == "<p>mein Entwurf</p>"
+        assert _draft_cards(registry) == []
+
+    async def test_a_file_a_run_made_is_not_overwritten_and_costs_no_quota(self, _one_store, registry) -> None:
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert await backend.awrite_run_file(VIEW, b"x" * 4096) is None
+
+        answer = await views.run_show_view("Flächenvergleich", PAGE, VIEW)
+
+        assert answer.startswith(f"Error: Cannot show a view at {VIEW}")
+        assert _stored(_one_store)[draft_store.MADE_BY_KEY] == draft_store.MADE_BY_RUN
+        usage = await backend.ausage(VIEW)
+        assert usage.total_bytes == 0
+
+    async def test_a_run_file_does_not_lower_the_projection_for_another_view(self, _one_store, registry) -> None:
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert await backend.awrite_run_file(f"{DRAFT_ROOT}tabelle.csv", b"x" * 4096) is None
+        room = draft_store.MAX_DRAFT_BYTES
+        assert await backend.ashow(VIEW, "y" * room, "Gross") is None
+
+    async def test_a_view_is_marked_and_keeps_updating_at_its_path(self, _one_store, registry) -> None:
+        await views.run_show_view("Flächenvergleich", PAGE)
+        assert _stored(_one_store)[draft_store.MADE_BY_KEY] == draft_store.MADE_BY_VIEW
+
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.aedit(VIEW, "240px", "300px")).error is None
+        assert _stored(_one_store)[draft_store.MADE_BY_KEY] == draft_store.MADE_BY_VIEW
+
+        await views.run_show_view("Flächenvergleich", "<p>neu</p>", VIEW)
+        assert _stored(_one_store)["content"] == "<p>neu</p>"
+        assert (await backend.ausage(VIEW)).is_binary is False

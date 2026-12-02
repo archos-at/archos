@@ -19,6 +19,9 @@ from langgraph.store.base import Item
 from agent.common import is_postgres_dsn
 
 from .cards import emit_draft_card
+from .draft_legacy import DRAFT_ROOT
+from .draft_legacy import LEGACY_DRAFT_ROOT
+from .draft_legacy import rename_legacy_draft_keys
 from .draft_values import BASE64
 from .draft_values import DERIVED_FROM_KEY
 from .draft_values import derived_from_value
@@ -27,10 +30,6 @@ from .draft_values import stored_bytes
 from .draft_values import stored_size
 
 logger = logging.getLogger(__name__)
-
-DRAFT_ROOT = "/drafts/"
-
-LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
 MAX_DRAFT_BYTES = 256 * 1024
 
@@ -59,6 +58,8 @@ PRESENTED_KEY = "presented"
 PRESENTED_TITLE_KEY = "presented_title"
 
 MADE_BY_RUN = "execute"
+
+MADE_BY_VIEW = "view"
 
 _DRAFT_ROOT_BARE = DRAFT_ROOT.rstrip("/")
 
@@ -485,11 +486,16 @@ class DraftBackend(StoreBackend):
         if refusal is not None:
             return refusal
         usage = await self.ausage(file_path)
-        stored = 0 if usage.content is None or usage.is_binary else draft_bytes(usage.content)
+        if usage.content is not None and usage.made_by != MADE_BY_VIEW:
+            return (
+                f"Cannot show a view at {file_path} because a file already exists there. "
+                "Pick another path for the view."
+            )
+        stored = draft_bytes(usage.content) if usage.content is not None else 0
         refusal = ceiling_refusal(usage.total_bytes - stored + draft_bytes(text), file_path)
         if refusal is not None:
             return refusal
-        own = {key: value for key, value in (await self._aown(file_path)).items() if key != MADE_BY_KEY}
+        own = {**(await self._aown(file_path)), MADE_BY_KEY: MADE_BY_VIEW}
         result = await super().awrite(file_path, text)
         if result.error is not None:
             return result.error
@@ -565,31 +571,6 @@ async def _build_store(dsn: str) -> BaseStore:
     await rename_legacy_draft_keys(store)
     logger.info("Chat working directory on Postgres store (shared checkpoint pool).")
     return store
-
-
-async def rename_legacy_draft_keys(store: BaseStore) -> int:
-    pool = getattr(store, "conn", None)
-    if pool is None or not hasattr(pool, "connection"):
-        return 0
-    prefix_len = len(LEGACY_DRAFT_ROOT) + 1
-    statement = (
-        "UPDATE store SET key = %(new)s || substr(key, %(cut)s) "
-        "WHERE prefix LIKE 'conversation.%%.drafts' AND key LIKE %(like)s "
-        "AND NOT EXISTS (SELECT 1 FROM store twin WHERE twin.prefix = store.prefix "
-        "AND twin.key = %(new)s || substr(store.key, %(cut)s))"
-    )
-    try:
-        async with pool.connection() as conn:
-            cursor = await conn.execute(
-                statement, {"new": DRAFT_ROOT, "cut": prefix_len, "like": f"{LEGACY_DRAFT_ROOT}%"}
-            )
-            moved = cursor.rowcount or 0
-    except Exception:
-        logger.warning("Could not rename legacy draft keys; they stay readable under their old root", exc_info=True)
-        return 0
-    if moved:
-        logger.info("Moved %d draft keys from %s to %s", moved, LEGACY_DRAFT_ROOT, DRAFT_ROOT)
-    return moved
 
 
 async def get_draft_store(dsn: str | None = None) -> BaseStore:

@@ -25,7 +25,7 @@ MAX_VIEW_BYTES = 256 * 1024
 
 _MAX_SLUG_CHARS = 60
 
-_VIEWPORT_UNIT = re.compile(r"(?<![\w+/.-])\d*\.?\d+(?:vh|svh|lvh|dvh|vmax)\b", re.IGNORECASE)
+_VIEWPORT_UNIT = re.compile(r"(?<![\w+/.-])(?:\d+(?:\.\d+)?|\.\d+)(?:vh|svh|lvh|dvh|vmax)\b", re.IGNORECASE)
 
 _ROOT_SELECTOR = r"(?::root|html|body)(?![\w-])"
 
