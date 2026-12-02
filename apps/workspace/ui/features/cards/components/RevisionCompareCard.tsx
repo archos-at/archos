@@ -5,14 +5,15 @@ import { ChevronRight } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { MARK_INK, rgbCss } from '@/features/documents/components/revision-compare/lib/tint'
-import { sharedSheetName, useRevisionCompare, type CompareRegion } from '@/features/documents'
 import { PagePlaceButton } from '@/features/knowledge/components/page-place-button'
 import { PageRegionThumbnail } from '@/features/knowledge'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
 import type { PageRegion } from '@/features/knowledge/lib/page-region'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { byImportance, isMinor } from '@/lib/documents/revision-compare-types'
+import { requestRevisionCompare } from '@/lib/documents/compare-request'
+import { byImportance, isMinor, type CompareRegion } from '@/lib/documents/revision-compare-types'
+import { sharedSheetName } from '@/lib/documents/sheet-name'
 import { cn } from '@/lib/utils'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { CARD_SHELL } from './card-chrome'
@@ -104,7 +105,6 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
   eager,
 }) => {
   const t = useTranslations(chatCopy)
-  const { openRevisionCompare, compareElement } = useRevisionCompare()
   const marks = changeRegions(changes)
   const before = olderRegions(marks, alignment)
   const sides = [
@@ -117,7 +117,10 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
   const comparable = Boolean(olderName && newerName)
   const openCompare = (): void => {
     if (!olderName || !newerName) return
-    openRevisionCompare({ id: olderId, filename: olderName }, { id: newerId, filename: newerName }, compareOverlays(changes, page), {
+    requestRevisionCompare({
+      older: { id: olderId, filename: olderName },
+      newer: { id: newerId, filename: newerName },
+      overlays: compareOverlays(changes, page),
       page,
     })
   }
@@ -209,7 +212,6 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
           <ChevronRight aria-hidden className="size-3.5" />
         </button>
       )}
-      {compareElement}
     </Card>
   )
 }

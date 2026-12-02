@@ -1,8 +1,10 @@
 'use client'
 
-import type { FC, ReactNode } from 'react'
+import { useEffect, type FC, type ReactNode } from 'react'
 import { I18nProvider } from '@/i18n'
 import { RevisionCompareCard } from '@/features/cards/components/RevisionCompareCard'
+import { useRevisionCompare } from '@/features/documents/components/revision-compare'
+import { onRevisionCompareRequest } from '@/lib/documents/compare-request'
 import { a1SheetPdf } from '../_fixtures/a1-sheet'
 
 const OLDER_ID = 'dev-compare-older'
@@ -50,6 +52,15 @@ const Scenario: FC<{ id: string; title: string; children: ReactNode }> = ({ id, 
   </section>
 )
 
+function CompareHost(): ReactNode {
+  const { openRevisionCompare, compareElement } = useRevisionCompare()
+  useEffect(
+    () => onRevisionCompareRequest(({ older, newer, overlays, page }) => openRevisionCompare(older, newer, overlays, { page })),
+    [openRevisionCompare],
+  )
+  return compareElement
+}
+
 const Preview: FC = () => (
   <main
     data-testid="revision-compare-card-preview"
@@ -89,6 +100,7 @@ const Preview: FC = () => (
         eager
       />
     </Scenario>
+    <CompareHost />
   </main>
 )
 

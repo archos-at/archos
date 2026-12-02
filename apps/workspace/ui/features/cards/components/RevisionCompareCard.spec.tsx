@@ -9,10 +9,7 @@ import { RevisionCompareCard, changeRegions, olderRegions, rankedChanges, sidePl
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
 const compare = vi.hoisted(() => ({ open: vi.fn() }))
-vi.mock('@/features/documents/components/revision-compare', async (actual) => ({
-  ...(await actual<object>()),
-  useRevisionCompare: () => ({ openRevisionCompare: compare.open, closeRevisionCompare: vi.fn(), compareElement: null }),
-}))
+vi.mock('@/lib/documents/compare-request', () => ({ requestRevisionCompare: compare.open }))
 
 const OLDER = '00000000-0000-4000-8000-0000000000d1'
 const NEWER = '00000000-0000-4000-8000-0000000000d2'
@@ -78,15 +75,15 @@ describe('RevisionCompareCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Grundriss, page 2: open in the comparison' }))
 
-    expect(compare.open).toHaveBeenCalledWith(
-      { id: OLDER, filename: 'Grundriss_A.pdf' },
-      { id: NEWER, filename: 'Grundriss_B.pdf' },
-      [
+    expect(compare.open).toHaveBeenCalledWith({
+      older: { id: OLDER, filename: 'Grundriss_A.pdf' },
+      newer: { id: NEWER, filename: 'Grundriss_B.pdf' },
+      overlays: [
         { page: 2, x: 0.6, y: 0.1, w: 0.2, h: 0.1, label: 'Plankopf: Index B statt A' },
         { page: 2, x: 0.1, y: 0.5, w: 0.3, h: 0.2, label: 'Laufbreite 1,10 m statt 1,00 m' },
       ],
-      { page: 2 },
-    )
+      page: 2,
+    })
   })
 
   test('labels each side with its file name when the comparison named it, and with its role otherwise', () => {

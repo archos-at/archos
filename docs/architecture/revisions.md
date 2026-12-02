@@ -368,7 +368,7 @@ other or one above the other, whichever shows the sheet larger
 (`sideArrangement`: a landscape plan on a phone is stacked, a tall schedule on a
 desk is not). On a phone the changes open from a button under the sheet, so the
 three views keep the toolbar's row. Opened from a chat card, the view starts at
-the card's page with the card's changes (`openRevisionCompare(…, { page })`).
+the card's page with the card's changes: the card asks through `requestRevisionCompare` (`apps/workspace/bff/documents/compare-request.ts`, which imports nothing of the view) and the app's `ViewerActionHost` opens it.
 
 ### Open marks on the new revision
 
