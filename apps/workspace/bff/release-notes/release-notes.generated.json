@@ -769,6 +769,14 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A mark carried over to the next revision of a plan now lands where it belongs on the new sheet, even when the sheet was cut or shifted, instead of at its old position.",
+            "de": "Eine in die nächste Planrevision übernommene Markierung landet nun an der richtigen Stelle auf dem neuen Planblatt – auch wenn das Blatt zugeschnitten oder verschoben wurde – statt an ihrer alten Position."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "answers",
           "text": {
             "en": "The link in a source's preview now names where it opens: a legal database by its name, such as the RIS, and a website by its address, such as topwien.at. Before, every link said it opened in the RIS.",
