@@ -352,6 +352,35 @@ Born as `judging`. Final: `undone`, `cancelled`.
 | `undoing` | `fail` | `failed` |
 | `failed` | `undo` | `undoing` |
 
+## document-bin-run
+
+A delete of several selected files at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.
+
+Stored in `document_bin_runs.status`. Declared in [`bff/projects/document-bin-runs/types.ts`](../../apps/workspace/bff/projects/document-bin-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> binning
+  binning --> binned: finish
+  binning --> failed: fail
+  binned --> restoring: restore
+  restoring --> restored: finish
+  restoring --> failed: fail
+  failed --> restoring: restore
+  restored --> [*]
+```
+
+Born as `binning`. Final: `restored`.
+
+| From | Move | To |
+|---|---|---|
+| `binning` | `finish` | `binned` |
+| `binning` | `fail` | `failed` |
+| `binned` | `restore` | `restoring` |
+| `restoring` | `finish` | `restored` |
+| `restoring` | `fail` | `failed` |
+| `failed` | `restore` | `restoring` |
+
 ## mail-import
 
 The import of one mail archive into a project.

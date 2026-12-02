@@ -85,6 +85,8 @@ describe('the selection’s right-click menu', () => {
     dropInFolder: vi.fn(async () => undefined),
     moveMany: vi.fn(async () => 0),
     reloadSummary: vi.fn(),
+    scope: 'files' as const,
+    binMany: vi.fn(async () => undefined),
   }
 
   it('offers „Als ZIP herunterladen“ for the picked files, in the order they are listed', () => {

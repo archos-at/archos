@@ -311,7 +311,7 @@ function ShelfListing({
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary, downloadZip: zip.downloadDocuments })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -481,12 +481,14 @@ function ShelfListing({
           onSelectAll={group.selectAll}
           onMove={group.openMoveSheet}
           onDownloadZip={group.downloadSelection}
+          onDelete={group.openDeleteDialog}
           onDone={exitSelection}
         />
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       {rootTools.dialog}
       {group.moveSheet}
+      {group.deleteDialog}
       <FolderDeleteConfirmDialog ask={tree.deleteConfirm} />
 
       {/* „Wollen Sie aktualisieren?" — the plan a dropped folder opens, before

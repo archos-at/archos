@@ -363,6 +363,42 @@
    "describe": "{\"name\":\"document-bin\",\"domain\":\"documents\",\"summary\":\"Move a project or office shelf document to the bin\",\"description\":\"Deletes a project or office shelf document restorably: out of every listing and every answer, in its shelf’s bin until `purgeAfter`. Undo with document-restore. A person’s own shelf has no bin, a norm leaves through the base knowledge, and a legal hold refuses it (each 409).\",\"annotations\":{\"title\":\"Move a project or office shelf document to the bin\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "document-bin-run-get",
+   "domain": "documents",
+   "summary": "Read one multi-document delete run",
+   "description": "The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those `refused` with a reason, and `restorableUntil`. Only its starter reads it.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-bin-run-get\",\"domain\":\"documents\",\"summary\":\"Read one multi-document delete run\",\"description\":\"The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those `refused` with a reason, and `restorableUntil`. Only its starter reads it.\",\"annotations\":{\"title\":\"Read one multi-document delete run\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "document-bin-run-restore",
+   "domain": "documents",
+   "summary": "Undo a multi-document delete",
+   "description": "Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in `restoring`, follow it with document-bin-run-get. Refused (409) for a run on a person’s own shelf, which deleted for good.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-bin-run-restore\",\"domain\":\"documents\",\"summary\":\"Undo a multi-document delete\",\"description\":\"Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in `restoring`, follow it with document-bin-run-get. Refused (409) for a run on a person’s own shelf, which deleted for good.\",\"annotations\":{\"title\":\"Undo a multi-document delete\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "document-bin-run-start",
+   "domain": "documents",
+   "summary": "Delete several documents of one shelf at once",
+   "description": "Starts a run that moves the given documents (`documentIds`, all of one shelf) to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes them for good (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "{\"name\":\"document-bin-run-start\",\"domain\":\"documents\",\"summary\":\"Delete several documents of one shelf at once\",\"description\":\"Starts a run that moves the given documents (`documentIds`, all of one shelf) to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes them for good (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.\",\"annotations\":{\"title\":\"Delete several documents of one shelf at once\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"documentIds\":{\"minItems\":1,\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}}},\"required\":[\"documentIds\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
+  },
+  {
+   "name": "document-bin-terms-get",
+   "domain": "documents",
+   "summary": "Read until when files deleted now stay restorable",
+   "description": "The date (`restorableUntil`) a project or office shelf file deleted now stays in the bin; after it, the bin deletes it for good.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-bin-terms-get\",\"domain\":\"documents\",\"summary\":\"Read until when files deleted now stay restorable\",\"description\":\"The date (`restorableUntil`) a project or office shelf file deleted now stays in the bin; after it, the bin deletes it for good.\",\"annotations\":{\"title\":\"Read until when files deleted now stay restorable\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
+  },
+  {
    "name": "document-by-name-resolve",
    "domain": "documents",
    "summary": "Find documents by file name",
@@ -2499,12 +2535,12 @@
    "office-shelf-folder-delete",
    "project-folder-delete",
    "project-folder-update",
+   "document-bin-run-restore",
    "office-shelf-folder-update",
    "base-knowledge-bulk",
    "document-bin",
    "office-shelf-folder-bin-list",
-   "project-folder-bin-list",
-   "office-shelf-folder-norms-list"
+   "project-folder-bin-list"
   ],
   "Datei in Ordner verschieben": [
    "document-move",
@@ -2514,9 +2550,9 @@
    "office-shelf-root-sort-start",
    "project-root-sort-start",
    "project-folder-update",
+   "document-bin-run-restore",
    "root-sort-run-undo",
-   "base-knowledge-bulk",
-   "office-shelf-folder-update"
+   "base-knowledge-bulk"
   ],
   "create folder": [
    "office-shelf-folder-create",
@@ -2646,7 +2682,7 @@
    "project-annotation-list",
    "document-archive",
    "document-bin",
-   "document-delete"
+   "document-bin-run-get"
   ],
   "Verantwortlich zuweisen": [
    "assignment-add",

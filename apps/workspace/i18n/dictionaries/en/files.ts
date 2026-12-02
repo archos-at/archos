@@ -668,6 +668,33 @@ export const files = {
     moveFailedGone: '{count, plural, one {# file could not be moved} other {# files could not be moved}}: the folder no longer exists.',
     moveFailed: '{count, plural, one {# file could not be moved.} other {# files could not be moved.}} Please try again.',
   },
+  bulkDelete: {
+    action: 'Delete',
+    menuItem: '{count, plural, one {Delete # file…} other {Delete # files…}}',
+    title: '{count, plural, one {Delete # file?} other {Delete # files?}}',
+    binConfirm:
+      '{count, plural, one {# file goes} other {# files go}} to the bin. There {count, plural, one {it} other {they}} can be restored until {date}; after that {count, plural, one {it is} other {they are}} deleted for good.',
+    binConfirmUndated:
+      '{count, plural, one {# file goes} other {# files go}} to the bin. There {count, plural, one {it} other {they}} can be restored until {count, plural, one {it is} other {they are}} deleted for good.',
+    binConfirmAction: 'Move to bin',
+    eraseConfirm:
+      'Meine Ablage has no bin: {count, plural, one {the file is} other {the # files are}} deleted for good and cannot be restored.',
+    eraseConfirmAction: 'Delete for good',
+    cancel: 'Cancel',
+    working: '{count, plural, one {Deleting # file …} other {Deleting # files …}}',
+    binned: '{count, plural, one {# file is in the bin.} other {# files are in the bin.}} Restorable until {date}.',
+    erased: '{count, plural, one {# file deleted for good.} other {# files deleted for good.}}',
+    refused:
+      '{count, plural, one {You may not delete # file} other {You may not delete # files}}: you lack the right, a retention duty applies, or the file is held back. {count, plural, one {It stays} other {They stay}} where {count, plural, one {it was} other {they were}}.',
+    failed: '{count, plural, one {# file could not be deleted.} other {# files could not be deleted.}} Please try again.',
+    error: 'The files could not be deleted. Please try again.',
+    undo: 'Undo',
+    restoring: '{count, plural, one {Restoring # file …} other {Restoring # files …}}',
+    restored: '{count, plural, one {# file restored.} other {# files restored.}}',
+    restoreFailed:
+      '{count, plural, one {# file could not be restored; it stays} other {# files could not be restored; they stay}} in the bin.',
+    restoreError: 'The files could not be restored. They stay in the bin.',
+  },
   picker: {
     titleOne: 'Move “{name}” to …',
     titleMany: '{count, plural, one {Move # file to …} other {Move # files to …}}',

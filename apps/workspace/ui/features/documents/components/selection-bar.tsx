@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Download, FolderInput, MoreHorizontal, X } from 'lucide-react'
+import { Download, FolderInput, MoreHorizontal, Trash2, X } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
@@ -13,6 +13,7 @@ export interface SelectionBarProps {
   more?: boolean
   onSelectAll: () => void
   onMove: () => void
+  onDelete?: () => void
   onDone: () => void
   canMove: boolean
   onDownloadZip?: () => void
@@ -24,6 +25,7 @@ export function SelectionBar({
   more = false,
   onSelectAll,
   onMove,
+  onDelete,
   onDone,
   canMove,
   onDownloadZip,
@@ -120,6 +122,22 @@ export function SelectionBar({
             />
           </div>
         </>
+      )}
+      {onDelete && (
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          className="gap-2"
+          onClick={onDelete}
+          disabled={count === 0}
+          aria-label={t('bulkDelete.action')}
+          data-testid="selection-delete"
+          data-attr="files-selection-delete"
+        >
+          <Trash2 className="size-4" aria-hidden />
+          <span className="phone:sr-only">{t('bulkDelete.action')}</span>
+        </Button>
       )}
       </div>
     </div>

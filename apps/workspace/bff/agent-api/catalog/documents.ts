@@ -10,6 +10,7 @@ import {
   updateTagsSchema,
 } from '@/lib/documents/document-wire'
 import { nameProbeRequestSchema } from '@/lib/documents/name-probe-types'
+import { documentBinRunParamsSchema, startDocumentBinRunSchema } from '@/lib/projects/document-bin-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
 import {
@@ -124,6 +125,56 @@ export const documentsOperations = [
     path: '/api/documents/[id]/restore',
     params: documentParams,
     load: () => import('@/app/api/documents/[id]/restore/route'),
+  },
+  {
+    name: 'document-bin-terms-get',
+    domain: 'documents',
+    summary: 'Read until when files deleted now stay restorable',
+    description:
+      'The date (`restorableUntil`) a project or office shelf file deleted now stays in the bin; after it, the bin deletes it for good.',
+    method: 'GET',
+    path: '/api/documents/bin-runs',
+    load: () => import('@/app/api/documents/bin-runs/route'),
+  },
+  {
+    name: 'document-bin-run-start',
+    domain: 'documents',
+    summary: 'Delete several documents of one shelf at once',
+    description:
+      'Starts a run that moves the given documents (`documentIds`, all of one shelf) to that shelf’s bin, one by one on the server; ' +
+      'on a person’s own shelf, which has no bin, it deletes them for good (`erases: true`). Answers at once with the run in ' +
+      '`binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, ' +
+      'never skipped silently. Undo with document-bin-run-restore.',
+    method: 'POST',
+    path: '/api/documents/bin-runs',
+    body: startDocumentBinRunSchema,
+    destructive: true,
+    load: () => import('@/app/api/documents/bin-runs/route'),
+  },
+  {
+    name: 'document-bin-run-get',
+    domain: 'documents',
+    summary: 'Read one multi-document delete run',
+    description:
+      'The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those ' +
+      '`refused` with a reason, and `restorableUntil`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/bin-runs/[runId]',
+    params: documentBinRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/bin-runs/[runId]/route'),
+  },
+  {
+    name: 'document-bin-run-restore',
+    domain: 'documents',
+    summary: 'Undo a multi-document delete',
+    description:
+      'Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in ' +
+      '`restoring`, follow it with document-bin-run-get. Refused (409) for a run on a person’s own shelf, which deleted for good.',
+    method: 'POST',
+    path: '/api/documents/bin-runs/[runId]/restore',
+    params: documentBinRunParamsSchema,
+    load: () => import('@/app/api/documents/bin-runs/[runId]/restore/route'),
   },
   {
     name: 'document-move',
