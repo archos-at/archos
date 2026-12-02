@@ -2520,6 +2520,10 @@
     "de": "Jede Kopie ist eine eigene durchsuchbare Datei ohne frühere Fassungen, Notizen oder Prüfungen des Originals, und „Rückgängig“ löscht die Kopien wieder, einschließlich kopierter Ordner."
   },
   {
+    "en": "Each detected room the model has read now says what it is used for, even without a label. A space that is probably not a room, such as a shaft, stays visible but is left out of the total, and an outline that may hold two rooms is flagged.",
+    "de": "Jeder vom Modell erkannte Raum gibt nun an, wofür er genutzt wird – auch ohne Beschriftung. Ein Bereich, der wahrscheinlich kein Raum ist, etwa ein Schacht, bleibt sichtbar, wird aber nicht mitgezählt. Ein Umriss, der möglicherweise zwei Räume umfasst, wird gekennzeichnet."
+  },
+  {
     "en": "Each document state now has one name everywhere: Zitierbar, and Wird verarbeitet while a file is being read, instead of three different labels.",
     "de": "Jeder Zustand eines Dokuments heißt jetzt überall gleich: „Zitierbar“ und, solange eine Datei gelesen wird, „Wird verarbeitet“ statt drei verschiedener Bezeichnungen."
   },
@@ -3510,6 +3514,10 @@
   {
     "en": "On a PDF drawing, \"Room\" (A) gives a room's area from one click inside it, door openings closed, and says whether the printed area agrees. \"Count\" (Z) counts a symbol from one example: draw a box around one door, and every one like it on the page is numbered; keep the count as an annotation. {productName} can do both too.",
     "de": "Bei einer PDF-Zeichnung ermittelt „Room“ (A) mit einem Klick im Raum dessen Fläche, wobei Türöffnungen geschlossen werden, und zeigt an, ob sie mit der gedruckten Flächenangabe übereinstimmt. „Count“ (Z) zählt ein Symbol anhand eines Beispiels: Ziehen Sie einen Rahmen um eine Tür, und alle gleichen Türen auf der Seite werden nummeriert; die Anzahl bleibt als Anmerkung erhalten. Auch {productName} kann beides."
+  },
+  {
+    "en": "On a PDF floor plan, \"Detect rooms\" outlines the rooms it finds from the walls and lists each with its area, the printed area and whether they agree, the total, a click to go there, keeping all as measurements and an export. Where a stamp prints no area and lies inside a detected room, the room schedule check shows the measured one.",
+    "de": "Auf einem PDF-Grundriss umreißt „Räume erkennen“ die anhand der Wände erkannten Räume und führt für jeden die Fläche, die aufgedruckte Fläche und die Übereinstimmung beider Werte sowie die Gesamtfläche auf. Sie können zum jeweiligen Raum klicken, alle Einträge als Messungen beibehalten und sie exportieren. Wenn ein Stempel keine Fläche ausweist und innerhalb eines erkannten Raums liegt, zeigt die Prüfung der Raumliste die gemessene Fläche an."
   },
   {
     "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",

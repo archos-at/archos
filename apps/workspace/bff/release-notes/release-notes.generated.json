@@ -105,6 +105,22 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "On a PDF floor plan, \"Detect rooms\" outlines the rooms it finds from the walls and lists each with its area, the printed area and whether they agree, the total, a click to go there, keeping all as measurements and an export. Where a stamp prints no area and lies inside a detected room, the room schedule check shows the measured one.",
+            "de": "Auf einem PDF-Grundriss umreißt „Räume erkennen“ die anhand der Wände erkannten Räume und führt für jeden die Fläche, die aufgedruckte Fläche und die Übereinstimmung beider Werte sowie die Gesamtfläche auf. Sie können zum jeweiligen Raum klicken, alle Einträge als Messungen beibehalten und sie exportieren. Wenn ein Stempel keine Fläche ausweist und innerhalb eines erkannten Raums liegt, zeigt die Prüfung der Raumliste die gemessene Fläche an."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Each detected room the model has read now says what it is used for, even without a label. A space that is probably not a room, such as a shaft, stays visible but is left out of the total, and an outline that may hold two rooms is flagged.",
+            "de": "Jeder vom Modell erkannte Raum gibt nun an, wofür er genutzt wird – auch ohne Beschriftung. Ein Bereich, der wahrscheinlich kein Raum ist, etwa ein Schacht, bleibt sichtbar, wird aber nicht mitgezählt. Ein Umriss, der möglicherweise zwei Räume umfasst, wird gekennzeichnet."
+          }
+        },
+        {
+          "section": "features",
           "area": "general",
           "text": {
             "en": "Dictation is fast again: what you said is transcribed while you speak, and the written-up message is there about a second after you stop.",
