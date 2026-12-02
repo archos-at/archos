@@ -1,0 +1,8 @@
+---
+# area: projects
+improvements:
+  - >
+    Switching to another project keeps you on the page you are on: from Files
+    you land in the other project's Files, from a settings page in the same
+    settings page. Only chat opens fresh, since a conversation belongs to the
+    project you left.
