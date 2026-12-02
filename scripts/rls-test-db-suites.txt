@@ -59,6 +59,7 @@ batch              bff/project-intake/setup-records.integration.spec.ts
 batch              bff/changes/repository.integration.spec.ts
 batch              bff/push/repository.integration.spec.ts
 batch              bff/agent-asks/repository.integration.spec.ts
+batch              bff/plan-checks/repository.integration.spec.ts
 batch              bff/turns/turn-steps.integration.spec.ts
 batch              bff/residency/processing-policy.integration.spec.ts
 batch              bff/inbox/repository.integration.spec.ts

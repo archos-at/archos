@@ -111,6 +111,8 @@ export interface ChatMessage {
   enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   answerExcerpt?: AnswerExcerpt
+  /** The person's start of a plan check: the chat words it in the reader's language. */
+  planCheckRun?: { checkId: string; title: string }
   cards?: (AnswerCard | undefined)[]
   cardInteractions?: CardInteractions
   authorUserId?: string | null

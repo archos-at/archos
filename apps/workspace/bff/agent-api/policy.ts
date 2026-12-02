@@ -62,5 +62,5 @@ export function findVisibleBackendOperation(principal: AgentPrincipal, name: str
 
 export function callDecision(principal: AgentPrincipal, op: AgentOperation): CallDecision {
   if (principal.actor === 'external_agent') return 'run'
-  return annotationsOf(op).readOnlyHint ? 'run' : 'propose'
+  return annotationsOf(op).readOnlyHint || op.agentRecordsOwnWork ? 'run' : 'propose'
 }

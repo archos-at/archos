@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { checkFinding, findingFields } from './finding'
+import { checkFinding, findingFields, FINDING_STATES } from './finding'
 import { PIN_SHAPES } from './measure-shapes'
-import { annotationViewSchema, checkPlace, content, placeFields, unit } from './types'
+import { annotationViewSchema, checkPlace, content, MAX_ANNOTATION_BASIS, placeFields, unit } from './types'
 
 export const MAX_ANNOTATIONS_PER_BATCH = 200
 
@@ -11,13 +11,12 @@ const batchMarkSchema = z
     shape: z.enum(PIN_SHAPES),
     x: unit,
     y: unit,
-    w: placeFields.w,
-    h: placeFields.h,
+    w: unit.optional(),
+    h: unit.optional(),
     kind: content.kind,
     body: content.body,
-    basis: content.basis,
-    assigneeUserId: content.assigneeUserId,
-    ...findingFields,
+    basis: z.string().trim().min(1).max(MAX_ANNOTATION_BASIS).optional(),
+    finding: z.enum(FINDING_STATES).optional(),
   })
   .strict()
   .superRefine(checkPlace)
@@ -34,12 +33,9 @@ export const createAnnotationBatchRequestSchema = z
   .superRefine(({ annotations, findingGroupId }, context) => {
     if (!findingGroupId) return
     annotations.forEach((mark, index) => {
-      const problem = !mark.finding
-        ? 'a shared group goes with a finding on every annotation'
-        : mark.findingGroupId && mark.findingGroupId !== findingGroupId
-          ? 'a shared group or one of its own, not both'
-          : null
-      if (problem) context.addIssue({ code: 'custom', path: ['annotations', index], message: problem })
+      if (!mark.finding) {
+        context.addIssue({ code: 'custom', path: ['annotations', index], message: 'a shared group goes with a finding on every annotation' })
+      }
     })
   })
 export type CreateAnnotationBatchRequest = z.input<typeof createAnnotationBatchRequestSchema>

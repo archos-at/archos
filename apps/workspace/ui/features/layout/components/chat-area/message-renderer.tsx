@@ -8,6 +8,7 @@ import { RunBlockMessage } from '@/features/runs/components/RunBlockMessage'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { researchCopy } from '@/i18n/namespaces/research'
+import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 
 interface MessageRendererProps {
@@ -39,13 +40,14 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
 }) => {
   const tFileStatus = useTranslations(researchCopy)
   const tCommon = useTranslations(commonCopy)
+  const tPlanChecks = useTranslations(planChecksCopy)
   const messageType = message.messageType || (message.role === 'user' ? 'user' : 'assistant')
 
   switch (messageType) {
     case 'user':
       return (
         <UserMessage
-          content={message.content}
+          content={message.planCheckRun ? tPlanChecks('run.message', { title: message.planCheckRun.title }) : message.content}
           timestamp={message.timestamp}
           author={author}
           grouped={grouped}

@@ -1229,29 +1229,29 @@
   {
    "name": "annotation-batch-create",
    "domain": "review",
-   "summary": "Place many annotations or findings on a document",
-   "description": "Sets up to 200 points or regions on one document, all or none, each with a kind, a body and a `finding` from a check. For the places a count found: one call, not one per place. A shared `findingGroupId` links them as one finding.",
+   "summary": "Place many annotations at once",
+   "description": "Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations or findings on a document\",\"description\":\"Sets up to 200 points or regions on one document, all or none, each with a kind, a body and a `finding` from a check. For the places a count found: one call, not one per place. A shared `findingGroupId` links them as one finding.\",\"annotations\":{\"title\":\"Place many annotations or findings on a document\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"anyOf\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"null\"}]},\"h\":{\"anyOf\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"null\"}]},\"kind\":{\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},{\"type\":\"null\"}]},\"assigneeUserId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},{\"type\":\"null\"}]},\"finding\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]},{\"type\":\"null\"}]},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"kind\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations at once\",\"description\":\"Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.\",\"annotations\":{\"title\":\"Place many annotations at once\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"h\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"kind\":{\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"finding\":{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"kind\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "annotation-get",
    "domain": "review",
    "summary": "Read one annotation with its thread",
-   "description": "One annotation with its whole reply thread, status and carry links (id from annotation-list).",
+   "description": "One annotation with its thread, status and carry links (id from annotation-list).",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"annotation-get\",\"domain\":\"review\",\"summary\":\"Read one annotation with its thread\",\"description\":\"One annotation with its whole reply thread, status and carry links (id from annotation-list).\",\"annotations\":{\"title\":\"Read one annotation with its thread\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"annotation-get\",\"domain\":\"review\",\"summary\":\"Read one annotation with its thread\",\"description\":\"One annotation with its thread, status and carry links (id from annotation-list).\",\"annotations\":{\"title\":\"Read one annotation with its thread\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "annotation-list",
    "domain": "review",
    "summary": "List the annotations on a document",
-   "description": "Every annotation on the document with its place, status, assignee and replies, including ARCHOS’s open proposals. A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.",
+   "description": "Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"annotation-list\",\"domain\":\"review\",\"summary\":\"List the annotations on a document\",\"description\":\"Every annotation on the document with its place, status, assignee and replies, including ARCHOS’s open proposals. A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.\",\"annotations\":{\"title\":\"List the annotations on a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"annotation-list\",\"domain\":\"review\",\"summary\":\"List the annotations on a document\",\"description\":\"Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).\",\"annotations\":{\"title\":\"List the annotations on a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "annotation-reply-delete",
@@ -1479,13 +1479,94 @@
    "describe": "{\"name\":\"drawing-calibration-withdraw\",\"domain\":\"review\",\"summary\":\"Withdraw a calibration of a PDF drawing\",\"description\":\"Withdraws one active calibration (id from drawing-calibration-list); its region is uncalibrated again, and the calibration it had superseded is not brought back. One that is not active is refused (409).\",\"annotations\":{\"title\":\"Withdraw a calibration of a PDF drawing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"calibrationId\":{\"type\":\"string\",\"description\":\"The calibration id, from drawing-calibration-list.\"}},\"required\":[\"id\",\"calibrationId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "plan-check-cancel",
+   "domain": "review",
+   "summary": "Cancel a plan check, keeping what it found",
+   "description": "Cancels a planned or running check; what it found stays. 409 once ended.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-cancel\",\"domain\":\"review\",\"summary\":\"Cancel a plan check, keeping what it found\",\"description\":\"Cancels a planned or running check; what it found stays. 409 once ended.\",\"annotations\":{\"title\":\"Cancel a plan check, keeping what it found\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"reason\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000},{\"type\":\"null\"}]}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "plan-check-create",
+   "domain": "review",
+   "summary": "Propose a plan check: what is compared, the focus and the check points",
+   "description": "Drafts a plan check (planned) the person then starts: files of this project (from document-list), focus, check points. Runs without a card: the planned check is the proposal. Change it with plan-check-update.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-create\",\"domain\":\"review\",\"summary\":\"Propose a plan check: what is compared, the focus and the check points\",\"description\":\"Drafts a plan check (planned) the person then starts: files of this project (from document-list), focus, check points. Runs without a card: the planned check is the proposal. Change it with plan-check-update.\",\"annotations\":{\"title\":\"Propose a plan check: what is compared, the focus and the check points\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200,\"description\":\"Short, in the person’s language.\"},\"purpose\":{\"description\":\"What it is for.\",\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},{\"type\":\"null\"}]},\"focus\":{\"description\":\"Empty: general.\",\"anyOf\":[{\"maxItems\":5,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"dimensions\",\"areas\",\"fire_escape\",\"accessibility\",\"openings\"]}},{\"type\":\"null\"}]},\"documents\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"From document-list.\"},\"versionId\":{\"description\":\"From document-version-list; default current.\",\"type\":\"string\",\"format\":\"uuid\"},\"role\":{\"default\":\"subject\",\"description\":\"reference: what the subjects are checked against.\",\"type\":\"string\",\"enum\":[\"subject\",\"reference\"]},\"pages\":{\"description\":\"Pages from 1; null: all.\",\"anyOf\":[{\"minItems\":1,\"maxItems\":2000,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1}},{\"type\":\"null\"}]},\"note\":{\"description\":\"Why this file.\",\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},{\"type\":\"null\"}]}},\"required\":[\"documentId\"],\"additionalProperties\":false}},\"points\":{\"default\":[],\"maxItems\":40,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"description\":\"Check points, one line each, in the person’s language.\"},\"conversationId\":{\"description\":\"Set by the door; leave it out.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"required\":[\"title\",\"documents\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "plan-check-finding-add",
+   "domain": "review",
+   "summary": "Link annotations to a running plan check as its findings",
+   "description": "Makes annotations you set on the check’s files its findings; others come back in `refused`. Only while it runs (409 otherwise); runs without a card.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-finding-add\",\"domain\":\"review\",\"summary\":\"Link annotations to a running plan check as its findings\",\"description\":\"Makes annotations you set on the check’s files its findings; others come back in `refused`. Only while it runs (409 otherwise); runs without a card.\",\"annotations\":{\"title\":\"Link annotations to a running plan check as its findings\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotationIds\":{\"minItems\":1,\"maxItems\":100,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}}},\"required\":[\"annotationIds\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "plan-check-finish",
+   "domain": "review",
+   "summary": "Finish a running plan check with its summary",
+   "description": "Ends a running check with a summary; open points become not reached. Only while it runs (409 otherwise); runs without a card.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-finish\",\"domain\":\"review\",\"summary\":\"Finish a running plan check with its summary\",\"description\":\"Ends a running check with a summary; open points become not reached. Only while it runs (409 otherwise); runs without a card.\",\"annotations\":{\"title\":\"Finish a running plan check with its summary\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000,\"description\":\"Two to five sentences; name what was not checked.\"}},\"required\":[\"summary\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "plan-check-get",
+   "domain": "review",
+   "summary": "Read a plan check: files, check points, findings and coverage",
+   "description": "One plan check: files and revisions, check points with outcome and reason, findings (annotation ids), counts and coverage.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-get\",\"domain\":\"review\",\"summary\":\"Read a plan check: files, check points, findings and coverage\",\"description\":\"One plan check: files and revisions, check points with outcome and reason, findings (annotation ids), counts and coverage.\",\"annotations\":{\"title\":\"Read a plan check: files, check points, findings and coverage\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "plan-check-list",
+   "domain": "review",
+   "summary": "List the plan checks of a project",
+   "description": "A project’s plan checks, newest first, with status, progress and finding count. Read one with plan-check-get.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-list\",\"domain\":\"review\",\"summary\":\"List the plan checks of a project\",\"description\":\"A project’s plan checks, newest first, with status, progress and finding count. Read one with plan-check-get.\",\"annotations\":{\"title\":\"List the plan checks of a project\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"string\",\"enum\":[\"planned\",\"running\",\"done\",\"cancelled\"]},\"documentId\":{\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":20,\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "plan-check-point-record",
+   "domain": "review",
+   "summary": "Record the outcome of check points of a running plan check",
+   "description": "Records points as checked, not_checked or undecidable (the last two with a reason the person reads); `add` appends points. Only while it runs (409 otherwise); runs without a card.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-point-record\",\"domain\":\"review\",\"summary\":\"Record the outcome of check points of a running plan check\",\"description\":\"Records points as checked, not_checked or undecidable (the last two with a reason the person reads); `add` appends points. Only while it runs (409 otherwise); runs without a card.\",\"annotations\":{\"title\":\"Record the outcome of check points of a running plan check\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"points\":{\"minItems\":1,\"maxItems\":40,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"pointId\":{\"type\":\"string\",\"format\":\"uuid\"},\"outcome\":{\"type\":\"string\",\"enum\":[\"checked\",\"not_checked\",\"undecidable\"]},\"reason\":{\"description\":\"Required for not_checked and undecidable.\",\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":500},{\"type\":\"null\"}]}},\"required\":[\"pointId\",\"outcome\"],\"additionalProperties\":false}},\"add\":{\"maxItems\":40,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300}}},\"required\":[\"points\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "plan-check-start",
+   "domain": "review",
+   "summary": "Start a plan check the person confirmed",
+   "description": "Starts a planned check and hands it to the agent in a project conversation. Only the person’s yes starts it: call it only when they asked to start this one.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "{\"name\":\"plan-check-start\",\"domain\":\"review\",\"summary\":\"Start a plan check the person confirmed\",\"description\":\"Starts a planned check and hands it to the agent in a project conversation. Only the person’s yes starts it: call it only when they asked to start this one.\",\"annotations\":{\"title\":\"Start a plan check the person confirmed\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "plan-check-update",
+   "domain": "review",
+   "summary": "Change a planned plan check",
+   "description": "Changes a planned check; `documents` and `points` replace the lists. 409 once it runs. Runs without a card.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"plan-check-update\",\"domain\":\"review\",\"summary\":\"Change a planned plan check\",\"description\":\"Changes a planned check; `documents` and `points` replace the lists. 409 once it runs. Runs without a card.\",\"annotations\":{\"title\":\"Change a planned plan check\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"purpose\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},{\"type\":\"null\"}]},\"focus\":{\"anyOf\":[{\"maxItems\":5,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"dimensions\",\"areas\",\"fire_escape\",\"accessibility\",\"openings\"]}},{\"type\":\"null\"}]},\"documents\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"From document-list.\"},\"versionId\":{\"description\":\"From document-version-list; default current.\",\"type\":\"string\",\"format\":\"uuid\"},\"role\":{\"default\":\"subject\",\"description\":\"reference: what the subjects are checked against.\",\"type\":\"string\",\"enum\":[\"subject\",\"reference\"]},\"pages\":{\"description\":\"Pages from 1; null: all.\",\"anyOf\":[{\"minItems\":1,\"maxItems\":2000,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1}},{\"type\":\"null\"}]},\"note\":{\"description\":\"Why this file.\",\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},{\"type\":\"null\"}]}},\"required\":[\"documentId\"],\"additionalProperties\":false}},\"points\":{\"maxItems\":40,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"description\":\"Check points, one line each, in the person’s language.\"}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "project-annotation-list",
    "domain": "review",
    "summary": "List a project’s open points",
    "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`).",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-annotation-list\",\"domain\":\"review\",\"summary\":\"List a project’s open points\",\"description\":\"The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`).\",\"annotations\":{\"title\":\"List a project’s open points\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"default\":\"open\",\"type\":\"string\",\"enum\":[\"open\",\"proposed\",\"all-live\"]},\"assignee\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"due\":{\"type\":\"string\",\"enum\":[\"overdue\",\"soon\"]},\"order\":{\"default\":\"document\",\"type\":\"string\",\"enum\":[\"document\",\"due\"]},\"limit\":{\"default\":50,\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"cursor\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1200}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"project-annotation-list\",\"domain\":\"review\",\"summary\":\"List a project’s open points\",\"description\":\"The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`).\",\"annotations\":{\"title\":\"List a project’s open points\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"default\":\"open\",\"type\":\"string\",\"enum\":[\"open\",\"proposed\",\"all-live\"]},\"assignee\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"due\":{\"type\":\"string\",\"enum\":[\"overdue\",\"soon\"]},\"order\":{\"default\":\"document\",\"type\":\"string\",\"enum\":[\"document\",\"due\"]},\"planCheckId\":{\"description\":\"Only the findings of this plan check, from plan-check-list.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"cursor\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1200}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "project-annotations-export",
@@ -1494,7 +1575,7 @@
    "description": "The project’s open items as minutes: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-annotations-export\",\"domain\":\"review\",\"summary\":\"Export a project’s open items as a minutes file\",\"description\":\"The project’s open items as minutes: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.\",\"annotations\":{\"title\":\"Export a project’s open items as a minutes file\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"default\":\"open\",\"type\":\"string\",\"enum\":[\"open\",\"proposed\",\"all-live\"]},\"assignee\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"due\":{\"type\":\"string\",\"enum\":[\"overdue\",\"soon\"]},\"order\":{\"default\":\"document\",\"type\":\"string\",\"enum\":[\"document\",\"due\"]},\"format\":{\"default\":\"pdf\",\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"md\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"project-annotations-export\",\"domain\":\"review\",\"summary\":\"Export a project’s open items as a minutes file\",\"description\":\"The project’s open items as minutes: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.\",\"annotations\":{\"title\":\"Export a project’s open items as a minutes file\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"default\":\"open\",\"type\":\"string\",\"enum\":[\"open\",\"proposed\",\"all-live\"]},\"assignee\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"due\":{\"type\":\"string\",\"enum\":[\"overdue\",\"soon\"]},\"order\":{\"default\":\"document\",\"type\":\"string\",\"enum\":[\"document\",\"due\"]},\"planCheckId\":{\"description\":\"Only the findings of this plan check, from plan-check-list.\",\"type\":\"string\",\"format\":\"uuid\"},\"format\":{\"default\":\"pdf\",\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"md\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "project-room-schedule-compare",
@@ -2501,25 +2582,25 @@
    "project-person-add",
    "project-member-list",
    "project-intake-building",
-   "base-knowledge-edition-add",
    "project-create",
    "assignment-candidate-list",
+   "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
    "project-member-list",
    "project-intake-building",
-   "base-knowledge-edition-add",
    "project-create",
    "assignment-candidate-list",
+   "base-knowledge-edition-add",
    "project-record-get",
    "task-run-document-add",
-   "project-profile-patch",
-   "organization-member-list"
+   "organization-member-list",
+   "project-profile-patch"
   ],
   "list project members": [
    "project-member-list",
@@ -2699,8 +2780,8 @@
    "document-version-reject"
   ],
   "Fassungen eines Dokuments": [
-   "document-revision-link-set",
    "document-version-list",
+   "document-revision-link-set",
    "document-revision-candidates",
    "document-revision-compare",
    "document-version-approve",
@@ -2762,13 +2843,13 @@
    "proposal-list",
    "annotation-list",
    "proposal-get",
+   "plan-check-create",
    "project-list",
    "project-member-list",
    "document-list",
    "quarantine-list",
    "office-shelf-folder-list",
-   "project-folder-list",
-   "conversation-list"
+   "project-folder-list"
   ],
   "offene Vorschläge": [
    "proposal-get",
@@ -2776,6 +2857,7 @@
    "project-cleanup-confirm",
    "project-cleanup-propose",
    "annotation-list",
+   "plan-check-create",
    "conversation-message-update",
    "base-knowledge-recognize",
    "base-knowledge-update"
@@ -2801,14 +2883,14 @@
   "annotation reply": [
    "annotation-reply-delete",
    "annotation-reply-update",
-   "annotation-get",
    "annotation-list",
+   "annotation-get",
    "document-annotations-export",
    "annotation-batch-create",
    "project-annotation-list",
    "project-annotations-export",
    "feedback-thread-reply",
-   "feedback-thread-get"
+   "plan-check-finding-add"
   ],
   "Anmerkung beantworten": [
    "annotation-get",
@@ -2819,8 +2901,8 @@
    "annotation-reply-update",
    "project-annotation-list",
    "project-annotations-export",
-   "document-copy-run-start",
-   "workspace-search"
+   "plan-check-finding-add",
+   "document-copy-run-start"
   ],
   "conversation share": [
    "conversation-create",

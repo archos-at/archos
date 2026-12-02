@@ -2010,6 +2010,13 @@
       "when": 1795604500000,
       "tag": "0286_annotation_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1795604600000,
+      "tag": "0287_plan_checks",
+      "breakpoints": true
     }
   ]
 }

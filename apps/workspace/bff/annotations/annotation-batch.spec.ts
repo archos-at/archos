@@ -19,7 +19,7 @@ const problems = (input: unknown) => {
 
 describe('the batch of annotations', () => {
   it('takes points and regions, findings among them, up to its cap', () => {
-    expect(problems({ annotations: [DOOR, { ...DOOR, shape: 'point', w: null, h: null, finding: null, kind: 'hint' }] })).toEqual([])
+    expect(problems({ annotations: [DOOR, { page: 1, shape: 'point', x: 0.3, y: 0.3, kind: 'hint', body: 'Note' }] })).toEqual([])
     expect(problems({ annotations: Array.from({ length: MAX_ANNOTATIONS_PER_BATCH }, () => DOOR) })).toEqual([])
     expect(problems({ annotations: Array.from({ length: MAX_ANNOTATIONS_PER_BATCH + 1 }, () => DOOR) })).not.toEqual([])
     expect(problems({ annotations: [] })).not.toEqual([])
@@ -27,21 +27,21 @@ describe('the batch of annotations', () => {
 
   it('holds each place to the rules of one annotation', () => {
     expect(problems({ annotations: [{ ...DOOR, w: 0.95 }] })).toContain('a region stays on its page')
-    expect(problems({ annotations: [{ ...DOOR, shape: 'point', finding: 'not_read', w: null, h: null }] })).toContain(
+    expect(problems({ annotations: [{ page: 1, shape: 'point', x: 0.3, y: 0.3, kind: 'hint', body: 'Area', finding: 'not_read' }] })).toContain(
       'an area not read is a region'
     )
     expect(problems({ annotations: [{ ...DOOR, shape: 'line' }] })).not.toEqual([])
     expect(problems({ annotations: [{ ...DOOR, mentions: [] }] })).not.toEqual([])
   })
 
-  it('puts a shared group only over findings, and never beside a group of their own', () => {
+  it('puts a shared group only over findings, and takes no group of its own on a place', () => {
     expect(problems({ findingGroupId: GROUP, annotations: [DOOR, DOOR] })).toEqual([])
-    expect(problems({ findingGroupId: GROUP, annotations: [{ ...DOOR, finding: null }] })).toContain(
+    expect(problems({ findingGroupId: GROUP, annotations: [{ ...DOOR, finding: undefined }] })).toContain(
       'a shared group goes with a finding on every annotation'
     )
     expect(
       problems({ findingGroupId: GROUP, annotations: [{ ...DOOR, findingGroupId: '1c7f4d2f-2e3b-4a6c-8d9e-8f7a6b5c4d3e' }] })
-    ).toContain('a shared group or one of its own, not both')
+    ).not.toEqual([])
   })
 
   it('is one operation for a person, an outside agent and the agent, whose call is a proposal the person accepts', () => {

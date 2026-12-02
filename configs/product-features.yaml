@@ -176,6 +176,11 @@ features:
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
     clicks: [inline-annotate]
+  - id: docs.plan_checks
+    capability: Documents and the Ablage
+    label: Plan checks
+    visits: ['/app/projects/[id]/checks/[checkId]']
+    clicks: [files-selection-compare, review-plan-check, plan-check-review, plan-check-start, plan-check-edit, plan-check-save, plan-check-discard, plan-check-open, plan-check-card-open, plan-check-finding-open, plan-check-finding-take, plan-check-finding-discard, plan-check-cover-sheet, plan-check-cancel]
   - id: docs.measure
     capability: Documents and the Ablage
     label: Pläne kalibrieren und messen

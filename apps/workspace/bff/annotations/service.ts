@@ -127,9 +127,7 @@ export async function createAnnotationBatch(
 ): Promise<{ annotations: AnnotationView[] }> {
   const parsed = createAnnotationBatchRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
-  const marks = parsed.annotations.map((mark) => ({ ...mark, findingGroupId: mark.findingGroupId ?? parsed.findingGroupId }))
-  const assignees = new Set(marks.flatMap((mark) => (mark.assigneeUserId ? [mark.assigneeUserId] : [])))
-  for (const assignee of assignees) await requireAssignable(session, doc, assignee)
+  const marks = parsed.annotations.map((mark) => ({ ...mark, findingGroupId: parsed.findingGroupId }))
   const rows = await insertDocumentAnnotations({
     organizationId: session.organizationId,
     documentId: doc.id,

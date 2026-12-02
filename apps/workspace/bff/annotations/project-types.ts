@@ -27,6 +27,7 @@ const filterShape = {
   assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_ID).optional(),
   due: z.enum(PROJECT_MARK_DUE).optional(),
   order: z.enum(PROJECT_MARK_ORDERS).default('document'),
+  planCheckId: z.guid().optional().describe('Only the findings of this plan check, from plan-check-list.'),
 }
 
 export const projectMarksQuerySchema = z.object({
@@ -36,7 +37,7 @@ export const projectMarksQuerySchema = z.object({
 })
 export type ProjectMarksQuery = z.output<typeof projectMarksQuerySchema>
 
-export type ProjectMarksFilters = Partial<Pick<ProjectMarksQuery, 'status' | 'assignee' | 'due' | 'order'>>
+export type ProjectMarksFilters = Partial<Pick<ProjectMarksQuery, 'status' | 'assignee' | 'due' | 'order' | 'planCheckId'>>
 
 export const projectMarkViewSchema = annotationViewSchema.extend({
   documentName: z.string(),
@@ -66,6 +67,7 @@ function filterParams(filters: ProjectMarksFilters): URLSearchParams {
   if (filters.assignee) query.set('assignee', filters.assignee)
   if (filters.due) query.set('due', filters.due)
   if (filters.order && filters.order !== 'document') query.set('order', filters.order)
+  if (filters.planCheckId) query.set('planCheckId', filters.planCheckId)
   return query
 }
 
