@@ -99,6 +99,14 @@
           "section": "improvements",
           "area": "answers",
           "text": {
+            "en": "Interactive views in the chat are easier to read on a phone: secondary text has enough contrast, and a view that is taller than its frame shows a button to open it in full.",
+            "de": "Interaktive Ansichten im Chat sind auf dem Smartphone leichter lesbar: Sekundärtexte haben ausreichend Kontrast, und bei Ansichten, die höher als ihr Rahmen sind, wird eine Schaltfläche angezeigt, über die Sie sie vollständig öffnen können."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "answers",
+          "text": {
             "en": "Interactive views in the chat can now draw charts and 3D models, and they still load nothing from outside ARCHOS while you look at them.",
             "de": "Interaktive Ansichten im Chat können jetzt Diagramme und 3D-Modelle darstellen und laden weiterhin nichts von außerhalb von ARCHOS, während Sie sie ansehen."
           }
