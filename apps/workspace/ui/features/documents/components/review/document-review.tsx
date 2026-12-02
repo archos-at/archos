@@ -26,6 +26,8 @@ import { ReviewAnnouncer } from './review-announcer'
 import { ReviewExportMenu } from './review-export-menu'
 import type { ProtocolFilingTarget } from '../../lib/protocol-filing'
 import { useCheckFixed } from './check-fixed'
+import { PlanCheckAction } from './plan-check-action'
+import type { PlanCheckFile } from '@/features/plan-checks'
 import { ReviewToaster, reviewToast } from './review-toaster'
 import { clearReviewParams, setReviewParams } from '../../lib/open-review'
 import { ReviewStageContext, STAGE_FOOT, STAGE_HEAD, type StageBounds } from './review-stage'
@@ -73,6 +75,7 @@ export function DocumentReviewMode({
   initialTool,
   onPage,
   protocolFiling = null,
+  planCheck = null,
   projectId = null,
 }: {
   open: boolean
@@ -86,6 +89,8 @@ export function DocumentReviewMode({
   initialTool?: ReviewTool
   onPage?: (page: number) => void
   protocolFiling?: ProtocolFilingTarget | null
+  /** The file as a plan check starts from it; null where no check can be made (outside a project). */
+  planCheck?: { projectId: string; file: PlanCheckFile } | null
   projectId?: string | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -497,6 +502,7 @@ export function DocumentReviewMode({
           copyText={copyText}
           list={list}
           exportMenu={exportMenu}
+          planCheckAction={planCheck ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
           walkProposals={walkProposals}
           agentOffered={agent.available && review.canAnnotate}
           onRoomSchedule={projectId ? roomCheck.open : undefined}

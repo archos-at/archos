@@ -63,6 +63,31 @@ def emit_operation_proposal_card(proposal: OperationProposal, call_input: dict[s
     return True
 
 
+PLAN_CHECK_CREATE_OPERATION = "plan-check-create"
+PLAN_CHECK_CARD_TYPE = "plan_check"
+
+
+def emit_plan_check_card(structured: object) -> int | None:
+    registry = get_card_registry()
+    if registry is None or not isinstance(structured, dict):
+        return None
+    check_id, project_id, title = (structured.get(key) for key in ("id", "projectId", "title"))
+    if not (isinstance(check_id, str) and isinstance(project_id, str) and isinstance(title, str)):
+        return None
+    for index, shown in enumerate(registry.snapshot()):
+        if shown.get("type") == PLAN_CHECK_CARD_TYPE and shown.get("plan_check_id") == check_id:
+            return index + 1
+    try:
+        card = answer_card_adapter.validate_python(
+            {"type": PLAN_CHECK_CARD_TYPE, "plan_check_id": check_id, "project_id": project_id, "title": title[:200]}
+        ).model_dump(exclude_none=True)
+    except ValidationError:
+        logger.warning("The plan check could not be shown as a card", exc_info=True)
+        return None
+    registry.add(card)
+    return len(registry)
+
+
 REVISION_COMPARE_OPERATION = "document-revision-compare"
 REVISION_COMPARE_CARD_TYPE = "revision_compare"
 

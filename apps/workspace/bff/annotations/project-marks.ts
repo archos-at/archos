@@ -100,6 +100,7 @@ export async function listProjectAnnotations(
     statuses: STATUSES[query.status],
     assigneeUserId: query.assignee === ASSIGNEE_ME ? session.userId : (query.assignee ?? null),
     due: dueRangeOf(query.due, calendarDayIn(timeZone, now)),
+    planCheckId: query.planCheckId ?? null,
   }
   const page = await listProjectAnnotationPage(session.organizationId, projectId, {
     ...selection,

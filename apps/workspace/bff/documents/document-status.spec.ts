@@ -66,6 +66,8 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
     'a RETURNING projection and a guard comparison, not a write',
   'bff/session-documents/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/office-shelf/project-norms/repository.ts: documents.status': 'a SELECT projection, not a write',
+  'bff/documents/room-schedule-compare-wire.ts: z.enum(STATUSES)':
+    "a room's outcome in the room schedule check's wire schema, not documents.status",
   'bff/documents/name-probe-types.ts: z.string()':
     "the name probe's wire schema, carrying the status the probe read to the upload planner; never a write",
   'bff/documents/placement-repository.ts: documents.status':
