@@ -14,6 +14,7 @@ from pydantic import model_validator
 
 from agent.common.licensed_text import licensed_document_scope
 from agent.knowledge import revision_recheck
+from agent.observability.direct_trace import observed_surface
 
 from . import revision_compare as compared
 
@@ -122,6 +123,11 @@ def add_revision_recheck_routes(router: APIRouter) -> None:
             unread = [revision_recheck.answer(found, reason="not_a_drawing") for found in marks]
             return RevisionRecheckResponse(marks=[RecheckAnswerModel(**found) for found in unread], withheld=False)
         look, licence = await asyncio.to_thread(_looking, collection_name, pair)
-        with licensed_document_scope(licence):
+        with (
+            licensed_document_scope(licence),
+            observed_surface(
+                "revision-recheck", organization_id=internal_office(http_request), metadata={"marks": len(marks)}
+            ),
+        ):
             answers = await revision_recheck.recheck(*pdfs, marks, look=look)
         return RevisionRecheckResponse(marks=[RecheckAnswerModel(**found) for found in answers], withheld=not look)

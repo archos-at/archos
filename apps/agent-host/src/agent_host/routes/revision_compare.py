@@ -36,6 +36,7 @@ from agent.knowledge import revision_geometry
 from agent.knowledge import revision_triage
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
+from agent.observability.direct_trace import observed_surface
 
 from ._llm_json import extract_json_object
 from ._llm_json import message_content
@@ -431,7 +432,8 @@ def add_revision_compare_routes(router: APIRouter) -> None:
     ) -> RevisionCompareResponse:
         office = x_grid_organization_id
         pair = await _ingested_or_409(collection_name, request)
-        exact = await _geometric(collection_name, pair, request.page, office)
+        with observed_surface("revision-compare", organization_id=office, metadata={"page": request.page}):
+            exact = await _geometric(collection_name, pair, request.page, office)
         if exact is not None:
             return exact
         licence = await asyncio.to_thread(_licence_of, collection_name, pair.older, pair.newer)
