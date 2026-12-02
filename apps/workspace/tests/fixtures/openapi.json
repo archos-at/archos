@@ -14795,8 +14795,8 @@
     "/api/documents/{id}/measure": {
       "post": {
         "operationId": "document-measure",
-        "summary": "Measure a distance, a path, an area or the room at a point on a page of a PDF drawing, count a symbol, or snap points",
-        "description": "Measures on a page of the document’s current version, from the file’s linework: `distance` (two points), `path` (two or more), `area` (three or more corners in order), `room` (one point inside a room: its area from the walls, door openings closed, the outline as `points` and the room stamp inside), `count` (two opposite corners of a box around one symbol: how often it recurs, turned or mirrored, with a box each); `snap` says where each point ties to a line end or corner. Points are shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, a count, or no number with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).",
+        "summary": "Measure a distance, a path, an area, the room at a point or every room on a page of a PDF drawing, count a symbol, or snap points",
+        "description": "Measures on a page of the document’s current version, from the file’s linework: `distance` (two points), `path` (two or more), `area` (three or more corners in order), `room` (one point inside a room: its area from the walls, door openings closed, the outline as `points` and the room stamp inside), `rooms_detected` (no points: every room of the page, each with its outline, a point inside, its stamp and a measurement or no number; keep them with document-rooms-keep), `count` (two opposite corners of a box around one symbol: how often it recurs, turned or mirrored, with a box each); `snap` says where each point ties to a line end or corner. Points are shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, a count, or no number with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).",
         "tags": [
           "review"
         ],
@@ -14832,13 +14832,15 @@
                       "path",
                       "area",
                       "room",
+                      "rooms_detected",
                       "count",
                       "snap"
                     ],
-                    "description": "`distance` (two points), `path` (two or more), `area` (three or more corners in order), `room` (one point inside a room), `count` (two opposite corners of a box around one symbol), or `snap`."
+                    "description": "`distance` (two points), `path` (two or more), `area` (three or more corners in order), `room` (one point inside a room), `rooms_detected` (no points: every room of the page), `count` (two opposite corners of a box around one symbol), or `snap`."
                   },
                   "points": {
-                    "minItems": 1,
+                    "default": [],
+                    "description": "[[x, y], ...]: shares of the page as shown, 0 to 1, origin top left; none for `rooms_detected`.",
                     "maxItems": 60,
                     "type": "array",
                     "items": {
@@ -14857,14 +14859,12 @@
                       ],
                       "minItems": 2,
                       "maxItems": 2
-                    },
-                    "description": "[[x, y], ...]: shares of the page as shown, 0 to 1, origin top left."
+                    }
                   }
                 },
                 "required": [
                   "page",
-                  "operation",
-                  "points"
+                  "operation"
                 ],
                 "additionalProperties": false
               }
@@ -14897,7 +14897,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Measure a distance, a path, an area or the room at a point on a page of a PDF drawing, count a symbol, or snap points",
+          "title": "Measure a distance, a path, an area, the room at a point or every room on a page of a PDF drawing, count a symbol, or snap points",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -15414,6 +15414,138 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/rooms": {
+      "post": {
+        "operationId": "document-rooms-keep",
+        "summary": "Keep detected rooms of a PDF drawing as measurements on the sheet",
+        "description": "Detects the page's rooms again (as `rooms_detected` does) and keeps each room named by its `index` in that list as a measurement on the sheet: a polygon on its outline with its area, interval and provenance, and `body` as its text. A room without a number is not kept and comes back in `skipped`. One call keeps every room of the page.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000,
+                    "description": "The page the rooms were detected on, starting at 1."
+                  },
+                  "versionId": {
+                    "description": "The `versionId` `rooms_detected` answered: a newer version refuses the keep.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "rooms": {
+                    "minItems": 1,
+                    "maxItems": 400,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "index": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 399,
+                          "description": "The room’s place in the `rooms` list `rooms_detected` answered, from 0."
+                        },
+                        "at": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "The room’s `labelAt`: a room that no longer sits there is skipped as `changed`."
+                        },
+                        "body": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000,
+                          "description": "The text the kept measurement carries, e.g. the room’s name."
+                        }
+                      },
+                      "required": [
+                        "index",
+                        "at",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The rooms to keep; a room without a number is skipped and named in `skipped`."
+                  }
+                },
+                "required": [
+                  "page",
+                  "versionId",
+                  "rooms"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Keep detected rooms of a PDF drawing as measurements on the sheet",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }
@@ -18011,7 +18143,7 @@
       "post": {
         "operationId": "project-room-schedule-compare",
         "summary": "Compare the rooms of floor plans with a room schedule",
-        "description": "Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule (xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area, and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.",
+        "description": "Reads the room stamps (number, name, printed area, floor finish) of this project's PDF plans and the rows of a room schedule (`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check plans against a room schedule or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area (with `measured`: the detected room's area, deciding only at a confirmed scale), and every page or file not read. Each plan room has its page and box (page shares). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.",
         "tags": [
           "review"
         ],

@@ -10,6 +10,7 @@ from typing import Any
 
 from agent.drawings import room_match
 from agent.drawings import room_schedule
+from agent.drawings.room_areas import with_measured_areas
 from agent.drawings.room_schedule import RawTable
 from agent.drawings.room_schedule import ScheduleReading
 from agent.drawings.room_stamps import PlanRoom
@@ -70,9 +71,11 @@ def _rooms_on(plan: PlanFile, page: int) -> tuple[list[PlanRoom], list[dict[str,
         return [], [_unread(plan.source, "unreadable", page)]
     if sheet.scan:
         return [], [_unread(plan.source, "scan", page)]
-    rooms = plan_rooms(sheet, page, plan.source)
-    if not any(room.area is not None for room in rooms):
+    rooms = with_measured_areas(sheet, plan_rooms(sheet, page, plan.source), page)
+    if not rooms:
         return rooms, [_unread(plan.source, "no_stamps", page)]
+    if not any(room.area is not None for room in rooms):
+        return rooms, [_unread(plan.source, "no_printed_areas", page)]
     return rooms, []
 
 

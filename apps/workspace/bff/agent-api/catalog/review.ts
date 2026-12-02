@@ -32,7 +32,7 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wire'
 import { setCalibrationRequestSchema } from '@/lib/drawing-calibrations/wire'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { measureRequestSchema } from '@/lib/drawing-tape/wire'
+import { keepRoomsRequestSchema, measureRequestSchema } from '@/lib/drawing-tape/wire'
 
 const documentParams = z.object({
   id: z.string().describe('The document id, from a project document listing or workspace-search.'),
@@ -438,11 +438,12 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Compare the rooms of floor plans with a room schedule',
     description:
-      'Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule ' +
-      '(xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check ' +
-      'plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ' +
-      '±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area, ' +
-      'and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record ' +
+      'Reads the room stamps (number, name, printed area, floor finish) of this project\'s PDF plans and the rows of a room schedule ' +
+      '(`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check ' +
+      'plans against a room schedule or area list. Answers matched rooms with a check per column (area within ' +
+      '±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
+      '(with `measured`: the detected room\'s area, deciding only at a confirmed scale), ' +
+      'and every page or file not read. Each plan room has its page and box (page shares). Read-only: record ' +
       'each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. ' +
       'Document ids: a project document listing.',
     method: 'POST',
@@ -517,11 +518,13 @@ export const reviewOperations = [
     feature: FEATURE_FLAGS.drawingMeasure,
     domain: 'review',
     summary:
-      'Measure a distance, a path, an area or the room at a point on a page of a PDF drawing, count a symbol, or snap points',
+      'Measure a distance, a path, an area, the room at a point or every room on a page of a PDF drawing, count a symbol, or snap points',
     description:
       'Measures on a page of the document’s current version, from the file’s linework: `distance` (two points), `path` (two or ' +
       'more), `area` (three or more corners in order), `room` (one point inside a room: its area from the walls, door openings ' +
-      'closed, the outline as `points` and the room stamp inside), `count` (two opposite corners of a box around one symbol: ' +
+      'closed, the outline as `points` and the room stamp inside), `rooms_detected` (no points: every room of the page, each ' +
+      'with its outline, a point inside, its stamp and a measurement or no number; keep them with document-rooms-keep), ' +
+      '`count` (two opposite corners of a box around one symbol: ' +
       'how often it recurs, turned or mirrored, with a box each); `snap` says where each point ties to a line end or corner. ' +
       'Points are shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, a ' +
       'count, or no number with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it ' +
@@ -538,6 +541,27 @@ export const reviewOperations = [
       },
     ],
     load: () => import('@/app/api/documents/[id]/measure/route'),
+  },
+  {
+    name: 'document-rooms-keep',
+    feature: FEATURE_FLAGS.drawingMeasure,
+    domain: 'review',
+    summary: 'Keep detected rooms of a PDF drawing as measurements on the sheet',
+    description:
+      'Detects the page\'s rooms again (as `rooms_detected` does) and keeps each room named by its `index` ' +
+      'in that list as a measurement on the sheet: a polygon on its outline with its area, interval and provenance, and `body` ' +
+      'as its text. A room without a number is not kept and comes back in `skipped`. One call keeps every room of the page.',
+    method: 'POST',
+    path: '/api/documents/[id]/rooms',
+    params: documentParams,
+    body: keepRoomsRequestSchema,
+    examples: [
+      {
+        params: { id: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e' },
+        body: { page: 1, versionId: '7c2e9a41-3b5d-4f8e-9a16-0d4b2c8e5f73', rooms: [{ index: 0, at: [0.21, 0.34], body: 'Living' }] },
+      },
+    ],
+    load: () => import('@/app/api/documents/[id]/rooms/route'),
   },
   {
     name: 'drawing-calibration-list',

@@ -53,6 +53,7 @@ import type { Finding } from '../../lib/room-schedule-findings'
 import { RoomSchedulePanel, panelShown } from './room-schedule/room-schedule-panel'
 import { SchedulePicker } from './room-schedule/schedule-picker'
 import { StampHighlight } from './room-schedule/stamp-highlight'
+import { roomCentreY } from '../../lib/detected-rooms'
 
 export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
 export { walkPosition } from '../../lib/proposal-walk'
@@ -537,14 +538,12 @@ export function DocumentReviewMode({
                   review={review}
                   page={viewPage ?? 1}
                   touch={touch}
-                  scale={<ScaleControl
-                      calibration={calibration}
-                      page={viewPage ?? 1}
-                      estimatedRatio={
-                        pageWideRatio(review.tape.scaleOf(viewPage ?? 1))
-                      }
-                    />}
+                  scale={<ScaleControl calibration={calibration} page={viewPage ?? 1} estimatedRatio={pageWideRatio(review.tape.scaleOf(viewPage ?? 1))} />}
                   onSetScale={calibration.beginSetting}
+                  onShow={(page, shown) => {
+                    setFollowing(null)
+                    setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })
+                  }}
                   settingScale={calibration.setting}
                 />
                 {toolHint && (

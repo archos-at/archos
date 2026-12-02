@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Undo2, X } from 'lucide-react'
+import { ScanSearch, Undo2, X } from 'lucide-react'
 import {
   FloatingToolbar,
   ToolbarDivider,
@@ -17,16 +17,22 @@ import { TAPE_MODES, type SheetTape, type TapeMode } from '../../../hooks/use-sh
 
 export const MODE_KEYS: Record<TapeMode, string> = { distance: 'D', path: 'W', area: 'F', room: 'A', count: 'Z' }
 
+export const DETECT_ROOMS_KEY = 'R'
+
 export function MeasureModeStrip({
   unscaled = false,
   tape,
   scale,
   onExit,
+  onDetectRooms,
+  detecting = false,
 }: {
   unscaled?: boolean
   tape: SheetTape
   scale: ReactNode
   onExit: () => void
+  onDetectRooms?: () => void
+  detecting?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const undoable = tape.points.length > 0 && tape.phase !== 'measuring'
@@ -93,6 +99,31 @@ export function MeasureModeStrip({
         >
           {t('review.measure.finish')}
         </ToolbarTextButton>
+      )}
+      {onDetectRooms && (
+        <>
+          <ToolbarDivider />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <ToolbarTextButton
+                aria-keyshortcuts={DETECT_ROOMS_KEY}
+                data-testid="measure-detect-rooms"
+                className="text-foreground gap-1.5 font-medium"
+                aria-disabled={detecting || undefined}
+                aria-busy={detecting || undefined}
+                onClick={() => {
+                  if (!detecting) onDetectRooms()
+                }}
+              >
+                <ScanSearch className="size-3.5" aria-hidden />
+                {t('review.measure.rooms.detect')}
+              </ToolbarTextButton>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="max-w-56">
+              {t('review.measure.rooms.detectHelp')} <Kbd className="ml-1">{DETECT_ROOMS_KEY}</Kbd>
+            </TooltipContent>
+          </Tooltip>
+        </>
       )}
       <span className={unscaled ? 'contents' : 'contents pointer-coarse:max-sm:hidden'}>
         <ToolbarDivider />

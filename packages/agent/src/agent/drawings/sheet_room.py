@@ -20,6 +20,7 @@ from agent.drawings.sheet_answers import PrintedOnSpan
 from agent.drawings.sheet_answers import decide
 from agent.drawings.sheet_answers import provenance_of
 from agent.drawings.sheet_figures import room_stamps
+from agent.drawings.sheet_gaps import openings
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_measure import off_page
 from agent.drawings.sheet_measure import one_scale
@@ -37,8 +38,6 @@ WINDOW_HALF_M = (10.0, 25.0, 60.0)
 MAX_WEIGHTS_TRIED = 4
 MAX_SEGMENTS_IN_WINDOW = 40_000
 _REACH_PT = 0.5
-_IN_LINE_DEGREES = 3.0
-_IN_LINE_OFFSET_PT = 0.5
 _SIMPLIFY_PT = (0.05, 0.25, 0.5, 1.0, 2.0, 4.0)
 _FILLED = math.inf
 _AREA = re.compile(r"(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE)
@@ -49,6 +48,10 @@ NO_ROOM_REMEDY = (
 )
 
 
+def drawn_weight(weight: float) -> float:
+    return weight if weight != _FILLED else 0.0
+
+
 @dataclass(frozen=True)
 class Outline:
     polygon: Polygon
@@ -56,11 +59,11 @@ class Outline:
     islands: int
 
 
-def _weight(sheet: Sheet, index: int) -> float:
+def weight_of(sheet: Sheet, index: int) -> float:
     return _FILLED if sheet.segments.flags[index] & 2 else round(float(sheet.segments.widths[index]), 2)
 
 
-def _barriers(sheet: Sheet, near: Sequence[int]) -> list[int]:
+def barriers(sheet: Sheet, near: Sequence[int]) -> list[int]:
     table = sheet.segments
     return [
         index for index in near if not table.flags[index] & 1 and math.dist(*_ends(sheet, index)) > sheet_probe.MERGE_PT
@@ -80,55 +83,17 @@ def _reached(start: Point, end: Point) -> LineString:
     )
 
 
-def _outward(sheet: Sheet, index: int) -> list[tuple[Point, Point]]:
-    start, end = _ends(sheet, index)
-    length = math.dist(start, end)
-    unit = ((end[0] - start[0]) / length, (end[1] - start[1]) / length)
-    return [(end, unit), (start, (-unit[0], -unit[1]))]
-
-
-def _bucket(place: Point, size: float) -> tuple[int, int]:
-    return int(place[0] // size), int(place[1] // size)
-
-
-def _gap_facing(place: Point, unit: Point, there: Point, facing: Point, gap_pt: float) -> float | None:
-    gap = math.dist(place, there)
-    along = math.cos(math.radians(_IN_LINE_DEGREES))
-    if not sheet_probe.MERGE_PT < gap <= gap_pt or unit[0] * facing[0] + unit[1] * facing[1] > -along:
-        return None
-    ahead = ((there[0] - place[0]) * unit[0] + (there[1] - place[1]) * unit[1]) / gap
-    aside = abs((there[0] - place[0]) * unit[1] - (there[1] - place[1]) * unit[0])
-    return gap if ahead >= along and aside <= _IN_LINE_OFFSET_PT else None
-
-
-def _facing_end(
-    ends: Sequence[tuple[Point, Point]], buckets: dict[tuple[int, int], list[int]], number: int, gap_pt: float
-) -> int | None:
-    place, unit = ends[number]
-    column, row = _bucket(place, gap_pt)
-    nearby = (other for dx in (-1, 0, 1) for dy in (-1, 0, 1) for other in buckets.get((column + dx, row + dy), ()))
-    gaps = ((_gap_facing(place, unit, *ends[other], gap_pt), other) for other in nearby)
-    found = [(gap, other) for gap, other in gaps if gap is not None]
-    return min(found)[1] if found else None
-
-
-def _openings(sheet: Sheet, barriers: Sequence[int], gap_pt: float) -> list[LineString]:
-    ends = [end for index in barriers for end in _outward(sheet, index)]
-    buckets: dict[tuple[int, int], list[int]] = {}
-    for number, (place, _) in enumerate(ends):
-        buckets.setdefault(_bucket(place, gap_pt), []).append(number)
-    pairs = ((number, _facing_end(ends, buckets, number, gap_pt)) for number in range(len(ends)))
-    bridges = {(min(first, second), max(first, second)) for first, second in pairs if second is not None}
-    return [LineString([ends[first][0], ends[second][0]]) for first, second in sorted(bridges)]
+def faces(sheet: Sheet, barriers: Sequence[int], gap_pt: float) -> list[Polygon]:
+    lines = [_reached(*_ends(sheet, index)) for index in barriers]
+    if not lines:
+        return []
+    noded = shapely.unary_union([*lines, *openings(sheet, barriers, gap_pt)])
+    return list(shapely.get_parts(shapely.polygonize(shapely.get_parts(noded))))
 
 
 def _face(sheet: Sheet, barriers: Sequence[int], point: Point, gap_pt: float) -> Polygon | None:
-    lines = [_reached(*_ends(sheet, index)) for index in barriers]
-    noded = shapely.unary_union([*lines, *_openings(sheet, barriers, gap_pt)])
     here = ShapelyPoint(point)
-    return next(
-        (face for face in shapely.get_parts(shapely.polygonize(shapely.get_parts(noded))) if face.contains(here)), None
-    )
+    return next((face for face in faces(sheet, barriers, gap_pt) if face.contains(here)), None)
 
 
 _REACHES_OUT = "reaches_out"
@@ -144,16 +109,16 @@ def _by_weight(
 ) -> tuple[Polygon, float, int] | str | None:
     page_area = sheet.width_pt * sheet.height_pt
     metres = MAX_OPENING_M / gap_pt
-    weights = sorted({_weight(sheet, index) for index in barriers}, reverse=True)[:MAX_WEIGHTS_TRIED]
+    weights = sorted({weight_of(sheet, index) for index in barriers}, reverse=True)[:MAX_WEIGHTS_TRIED]
     for weight in weights:
-        face = _face(sheet, [index for index in barriers if _weight(sheet, index) >= weight], point, gap_pt)
+        face = _face(sheet, [index for index in barriers if weight_of(sheet, index) >= weight], point, gap_pt)
         if face is None:
             continue
         if _reaches(face, window, gap_pt):
             return _REACHES_OUT
         filled = Polygon(face.exterior)
         if MIN_ROOM_M2 <= filled.area * metres**2 and filled.area <= MAX_ROOM_SHARE_OF_PAGE * page_area:
-            return filled, (weight if weight != _FILLED else 0.0), len(face.interiors)
+            return filled, drawn_weight(weight), len(face.interiors)
     return None
 
 
@@ -165,13 +130,13 @@ def outline_at(sheet: Sheet, point: Point, metres_per_point: float) -> Outline |
         near = sheet_probe.index_of(sheet).near_box(*window)
         if len(near) > MAX_SEGMENTS_IN_WINDOW:
             return None
-        found = _by_weight(sheet, _barriers(sheet, sorted(near)), point, window, gap_pt)
+        found = _by_weight(sheet, barriers(sheet, sorted(near)), point, window, gap_pt)
         if found != _REACHES_OUT:
             return None if found is None else Outline(*found)
     return None
 
 
-def _points(polygon: Polygon) -> tuple[list[Point], float]:
+def outline_points(polygon: Polygon) -> tuple[list[Point], float]:
     for tolerance in _SIMPLIFY_PT:
         simple = polygon.simplify(tolerance, preserve_topology=True)
         ring = list(simple.exterior.coords)[:-1]
@@ -190,24 +155,39 @@ class Stamp:
     place: Point
 
 
+def page_stamps(sheet: Sheet) -> list[tuple[Stamp, tuple[Point, ...]]]:
+    kept = sheet.memo.get("room_stamps")
+    if kept is None:
+        kept = sheet.memo["room_stamps"] = [_stamp(sheet, block) for block in room_stamps(sheet.figures)]
+    return kept
+
+
+def _stamp(sheet: Sheet, block: Sequence[int]) -> tuple[Stamp, tuple[Point, ...]]:
+    figures = [sheet.figures[index] for index in block]
+    area = next((figure for figure in figures if _AREA.search(figure.text)), None)
+    parsed = _AREA.search(area.text) if area is not None else None
+    stamp = Stamp(
+        tuple(inert(figure.text) for figure in figures if figure is not area),
+        inert(area.text) if area is not None else None,
+        float(f"{parsed.group(1)}.{parsed.group(2)}") if parsed else None,
+        10.0 ** -len(parsed.group(2)) if parsed else 0.0,
+        figures[0].centre,
+    )
+    return stamp, tuple(figure.centre for figure in figures)
+
+
+def stamps_in(sheet: Sheet, polygon: Polygon, point: Point) -> list[Stamp]:
+    found = [
+        stamp
+        for stamp, centres in page_stamps(sheet)
+        if any(polygon.contains(ShapelyPoint(centre)) for centre in centres)
+    ]
+    return sorted(found, key=lambda stamp: math.dist(stamp.place, point))
+
+
 def stamp_in(sheet: Sheet, polygon: Polygon, point: Point) -> Stamp | None:
-    found: list[tuple[float, Stamp]] = []
-    for block in room_stamps(sheet.figures):
-        figures = [sheet.figures[index] for index in block]
-        if not any(polygon.contains(ShapelyPoint(figure.centre)) for figure in figures):
-            continue
-        area = next((figure for figure in figures if _AREA.search(figure.text)), None)
-        parsed = _AREA.search(area.text) if area is not None else None
-        lines = tuple(inert(figure.text) for figure in figures if figure is not area)
-        stamp = Stamp(
-            lines,
-            inert(area.text) if area is not None else None,
-            float(f"{parsed.group(1)}.{parsed.group(2)}") if parsed else None,
-            10.0 ** -len(parsed.group(2)) if parsed else 0.0,
-            figures[0].centre,
-        )
-        found.append((math.dist(figures[0].centre, point), stamp))
-    return min(found, key=lambda pair: pair[0])[1] if found else None
+    found = stamps_in(sheet, polygon, point)
+    return found[0] if found else None
 
 
 def _printed_area(sheet: Sheet, stamp: Stamp | None, value: float, tolerance: float) -> PrintedOnSpan | None:
@@ -235,7 +215,19 @@ def room(sheet: Sheet, share: Sequence[float], request: Request) -> Answer:
     outline = outline_at(sheet, point, scale.metres_per_point)
     if outline is None:
         return _no_room(request)
-    points, simplified = _points(outline.polygon)
+    points, simplified = outline_points(outline.polygon)
+    return measured_outline(sheet, outline, (points, simplified), request, stamp_in(sheet, Polygon(points), point))
+
+
+def measured_outline(
+    sheet: Sheet,
+    outline: Outline,
+    simple: tuple[Sequence[Point], float],
+    request: Request,
+    stamp: Stamp | None,
+    notes: Sequence[str] = (),
+) -> Answer:
+    points, simplified = simple
     scale = one_scale(sheet, points, request, closed=True)
     if isinstance(scale, NoNumber):
         return scale
@@ -247,13 +239,6 @@ def room(sheet: Sheet, share: Sequence[float], request: Request) -> Answer:
     perimeter = drawn.length * metres
     edge = (max(outline.weight_pt, sheet_probe.MERGE_PT) + min(simplified, 4.0)) * metres
     tolerance = min(max(2 * scale.relative_error * value, perimeter * edge), value)
-    stamp = stamp_in(sheet, drawn, point)
-    notes = [
-        "The room's outline as drawn, on the faces of its walls: an opening up to "
-        f"{MAX_OPENING_M:g} m wide is closed along the wall's line. No rule for what counts as floor area is applied."
-    ]
-    if outline.islands:
-        notes.append(f"{outline.islands} closed outline(s) inside (columns, shafts or furniture) are counted in.")
     answer = Measurement(
         "area",
         value,
@@ -264,7 +249,7 @@ def room(sheet: Sheet, share: Sequence[float], request: Request) -> Answer:
         tuple(sheet.share(place) for place in points),
         scale,
         printed=_printed_area(sheet, stamp, value, tolerance),
-        notes=tuple(notes),
+        notes=(*_outline_notes(outline), *notes),
         perimeter=perimeter,
         room=stamp.lines if stamp is not None else (),
     )
@@ -273,3 +258,13 @@ def room(sheet: Sheet, share: Sequence[float], request: Request) -> Answer:
         answer, request.threshold_min, request.threshold_max, crop_attached=request.crop_attached, floor=floor
     )
     return replace(answer, outcome=outcome)
+
+
+def _outline_notes(outline: Outline) -> list[str]:
+    notes = [
+        "The room's outline as drawn, on the faces of its walls: an opening up to "
+        f"{MAX_OPENING_M:g} m wide is closed along the wall's line. No rule for what counts as floor area is applied."
+    ]
+    if outline.islands:
+        notes.append(f"{outline.islands} closed outline(s) inside (columns, shafts or furniture) are counted in.")
+    return notes

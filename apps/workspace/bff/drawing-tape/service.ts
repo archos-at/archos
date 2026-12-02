@@ -66,7 +66,7 @@ export async function measureOnReadDocument(
         collection: document.collectionName,
         page: request.page,
         operation: request.operation,
-        points: request.points,
+        points: request.points ?? [],
         stated_kinds: ['pdf'],
       }),
       cache: 'no-store',
@@ -80,6 +80,7 @@ export async function measureOnReadDocument(
   if (!response.ok) throw new UpstreamError(`The measuring service answered HTTP ${response.status}`)
   const parsed = measureResponseSchema.safeParse(await response.json().catch(() => null))
   if (!parsed.success) throw new UpstreamError('The measuring service answered in a form this build does not read')
+  if ('rooms' in parsed.data) return { rooms: { ...parsed.data.rooms, versionId: document.publishedVersionId ?? null } }
   return parsed.data
 }
 

@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
-import type { TapeCount } from '@/lib/drawing-tape/wire'
+import type { DetectedRoom, TapeCount } from '@/lib/drawing-tape/wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { CountFindings } from './count-findings'
+import { DetectedRoomsPanel } from './detected-rooms-panel'
 import { MeasureModeStrip } from './measure-mode-strip'
 
 const step = (tape: DocumentReview['tape']): 'start' | 'next' | 'close' => {
@@ -24,23 +25,30 @@ export function MeasureStack({
   touch,
   scale,
   onSetScale,
+  onShow,
   settingScale = false,
 }: {
-  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'> & Partial<Pick<DocumentReview, 'create' | 'createBatch'>>
+  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'> & Partial<Pick<DocumentReview, 'create' | 'createBatch' | 'rooms'>>
   page: number
   touch: boolean
   scale: JSX.Element
   onSetScale?: (page: number) => void
+  onShow?: (page: number, room: DetectedRoom) => void
   settingScale?: boolean
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
-  const { tape } = review
+  const { tape, rooms } = review
   const shownPage = tape.page ?? page
   const { load } = tape
   const on = review.tool === 'measure' && tape.available
   useEffect(() => {
     if (on) load(shownPage)
   }, [on, load, shownPage])
+  const wanted = on && Boolean(rooms?.wanted)
+  const detect = rooms?.detect
+  useEffect(() => {
+    if (wanted) detect?.(page)
+  }, [wanted, detect, page])
   if (!on) return null
   const where = tape.phase === 'placing' ? step(tape) : 'start'
   const guide = touch
@@ -66,9 +74,15 @@ export function MeasureStack({
       <MeasureModeStrip
         unscaled={tape.unscaled(shownPage)}
         tape={tape}
-        onExit={() => review.setTool('select')}
+        onExit={() => {
+          rooms?.clear()
+          review.setTool('select')
+        }}
+        onDetectRooms={rooms?.available ? () => rooms.detect(page) : undefined}
+        detecting={rooms?.phase === 'detecting'}
         scale={scale}
       />
+      {rooms && !settingScale && <DetectedRoomsPanel rooms={rooms} onShow={onShow} onSetScale={onSetScale} />}
       {note && !settingScale && (
         <FloatingNote
           role={

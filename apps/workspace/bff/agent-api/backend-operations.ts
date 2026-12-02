@@ -182,7 +182,8 @@ const ENTRIES = [
     description:
       'Read and measure a page of a project’s PDF drawing (a floor plan, a section, a site plan plotted from CAD) from the ' +
       'file itself: `sheet` (size, each region’s scale and its state), `figures` and `rooms` (what is printed, as text), ' +
-      '`scale_check`, and `clearance`, `distance`, `path`, `area`. Places are shares of the page as shown, 0 to 1, origin top ' +
+      '`scale_check`, and `clearance`, `distance`, `path`, `area`, `room`, and `rooms_detected` (every room of the page with its ' +
+      'area and stamp). Places are shares of the page as shown, 0 to 1, origin top ' +
       'left; document-look shows where things are. The engine ties each point to linework and returns no number where it ' +
       'cannot, or where the region’s scale is neither calibrated by a person nor corroborated by the sheet’s own dimension ' +
       'figures. A scale is verified, estimated or uncalibrated; an estimated one gives a length with a caveat and never a ' +
