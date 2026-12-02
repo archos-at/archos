@@ -161,6 +161,14 @@ export function requireSkillsEnabled(session: Pick<UserSession, 'featureFlags'>)
   return requireFeature(session, FEATURE_FLAGS.skills)
 }
 
+export function isAutomationEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isSkillsEnabled(session) && isTaskAutomationEnabled(session)
+}
+
+export function requireAutomationEnabled(session: Pick<UserSession, 'featureFlags'>): Response | null {
+  return requireSkillsEnabled(session) ?? requireTaskAutomationEnabled(session)
+}
+
 export function isTaskAutomationEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.taskAutomation)
 }

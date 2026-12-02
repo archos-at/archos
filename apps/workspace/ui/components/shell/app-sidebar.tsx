@@ -77,7 +77,7 @@ export interface AppSidebarProps extends ShellAccount {
   canAccessOfficeShelf?: boolean
   canAccessOfficeStandards?: boolean
   showModels?: boolean
-  showSkills?: boolean
+  showAutomation?: boolean
   canAccessInbox: boolean
   inboundMailEnabled?: boolean
   pathname?: string
@@ -128,7 +128,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
     canAccessOfficeShelf = false,
     canAccessOfficeStandards = false,
     showModels = false,
-    showSkills = false,
+    showAutomation = false,
     canAccessInbox,
     inboundMailEnabled = false,
     pathname: pathnameOverride,
@@ -166,7 +166,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
     pruneProjectSections(projectIds)
   }, [projectIds])
 
-  const groups: RailGroupModel[] = railGroups({ showSkills, showModels, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
+  const groups: RailGroupModel[] = railGroups({ showAutomation, showModels, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
     (group) => ({
       key: group.group,
       label: group.group === 'org' && organizationName ? organizationName : t(`sectionGroups.${group.group}`),
