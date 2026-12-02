@@ -4316,6 +4316,10 @@
     "de": "Skills lassen sich jetzt in Kategorien ordnen, die Piloti oder Ihre eigene Organisation pflegt. Der Reiter Skills zeigt sie nach diesen Kategorien, mit Suche, Anzahl und einer Detailansicht für jeden Skill."
   },
   {
+    "en": "Skills no longer come bundled with automation. Your office can use personal, office and project skills in chats with {productName} while the Automation section with its tasks and schedules stays switched off.",
+    "de": "Skills sind nicht mehr an Automatisierungen gebunden. Ihr Büro kann persönliche, Büro- und Projekt-Skills in Chats mit {productName} nutzen, während der Bereich Automation mit seinen Aufgaben und Zeitplänen deaktiviert bleibt."
+  },
+  {
     "en": "Skills that Piloti used to run for every organization are now offered on your Skills tab, switched off until someone switches them on. What should apply to every answer in your office now belongs under Organization → Instructions.",
     "de": "Skills, die Piloti früher für jede Organisation ausgeführt hat, sind jetzt im Skills-Tab angeboten, ausgeschaltet, bis jemand sie einschaltet. Was für jede Antwort in Ihrem Büro gelten soll, gehört jetzt unter Organisation → Anweisungen."
   },

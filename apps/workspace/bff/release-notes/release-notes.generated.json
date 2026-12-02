@@ -80,6 +80,14 @@
           }
         },
         {
+          "section": "features",
+          "area": "tasks",
+          "text": {
+            "en": "Skills no longer come bundled with automation. Your office can use personal, office and project skills in chats with {productName} while the Automation section with its tasks and schedules stays switched off.",
+            "de": "Skills sind nicht mehr an Automatisierungen gebunden. Ihr Büro kann persönliche, Büro- und Projekt-Skills in Chats mit {productName} nutzen, während der Bereich Automation mit seinen Aufgaben und Zeitplänen deaktiviert bleibt."
+          }
+        },
+        {
           "section": "improvements",
           "area": "answers",
           "text": {
