@@ -28,6 +28,12 @@ vi.mock('./reach', async (importOriginal) => ({
 vi.mock('./shelf-projection', () => ({ refreshStaleShelves: vi.fn().mockResolvedValue({ building: ['office_shelf'] }) }))
 vi.mock('@/lib/sharing/directory', () => ({
   resolvePeople: vi.fn().mockResolvedValue(new Map([['user_1', { userId: 'user_1', name: 'Lena Huber' }]])),
+  loadOrganizationDirectory: vi.fn().mockResolvedValue(
+    new Map([
+      ['user_1', { userId: 'user_1', name: 'Lena Huber' }],
+      ['user_2', { userId: 'user_2', name: 'Thomas Baumeister' }],
+    ])
+  ),
 }))
 vi.mock('@/lib/documents/semantic-search', () => ({
   BACKEND_SEARCH_MAX_COLLECTIONS: 500,
@@ -101,6 +107,7 @@ const row = (overrides: Partial<DocumentSearchRow> = {}): DocumentSearchRow => (
   matchedName: false,
   matchedReading: true,
   matchedContentKey: true,
+  similarOnly: false,
   ...overrides,
 })
 
@@ -174,13 +181,93 @@ describe('runSearch', () => {
     expect(fetchGroupedSemanticHits).toHaveBeenCalledWith('org_1', ['proj_a', 'office_org_1'], 'Fluchtweg', 20, 400, { purpose: 'workspace_search' })
     expect(repository.listCandidateDocuments).not.toHaveBeenCalled()
     const query = repository.searchDocumentPage.mock.calls[0][1]
-    expect(query.text).toEqual({ text: 'Fluchtweg', contentKeys: ['proj_a\u001fbsk.pdf'], contentIds: [''] })
+    expect(query.text).toMatchObject({ text: 'Fluchtweg', query: 'Fluchtweg', nameTerms: ['Fluchtweg'], contentKeys: ['proj_a\u001fbsk.pdf'], contentIds: [''] })
     expect(repository.searchDocumentPage.mock.calls[0][2]).toEqual({ sort: 'relevance', dir: 'desc', limit: 25, offset: 0 })
     const [hit] = answer.sections.document?.hits ?? []
     expect(hit.passage).toEqual({ text: 'Fluchtweglänge max. 40 m', page: 7 })
     expect(hit.matchedOn).toEqual(['reading', 'content'])
     expect(hit.uploadedBy).toBe('Lena Huber')
     expect(answer.building).toEqual(['office_shelf'])
+  })
+
+  it('reads *.ifc as the file-type filter alone: no text, newest first, only documents, and says so', async () => {
+    const answer = await runSearch(session, {}, { text: '*.ifc' })
+
+    const [, query, page] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.filters).toEqual({ fileTypes: ['ifc'] })
+    expect(query.text).toBeNull()
+    expect(page).toMatchObject({ sort: 'added', dir: 'desc' })
+    expect(fetchGroupedSemanticHits).not.toHaveBeenCalled()
+    expect(providers.searchFolders).not.toHaveBeenCalled()
+    expect(providers.searchConversations).not.toHaveBeenCalled()
+    expect(answer.understood).toEqual({ parts: [{ kind: 'fileType', token: '*.ifc', value: 'ifc' }], terms: [] })
+  })
+
+  it('leaves out what an exclusion names even with no text to search, and a typed type never widens the body’s', async () => {
+    await runSearch(session, {}, { text: '*.pdf -Entwurf -*.dwg', kinds: ['document'] })
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.text).toBeNull()
+    expect(query.leaveOut).toEqual({ words: ['Entwurf'], fileTypes: ['dwg'] })
+    expect(query.filters.fileTypes).toEqual(['pdf'])
+
+    await runSearch(session, {}, { text: '*.ifc', kinds: ['document'], filters: { fileTypes: ['pdf'] } })
+    expect(repository.searchDocumentPage.mock.calls[1][1].filters.fileTypes).toEqual(['none-of'])
+    await runSearch(session, {}, { text: '*.pdf', kinds: ['document'], filters: { fileTypes: ['pdf', 'dwg'] } })
+    expect(repository.searchDocumentPage.mock.calls[2][1].filters.fileTypes).toEqual(['pdf'])
+  })
+
+  it('reads "von" before a member as the uploader and searches the rest of the words', async () => {
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
+    repository.listCandidateDocuments.mockResolvedValue([{ id: 'd1', filename: 'bsk.pdf' }])
+
+    const answer = await runSearch(session, {}, { text: 'Grundriss von Thomas', kinds: ['document'] })
+
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.filters.uploadedBy).toEqual(['user_2'])
+    expect(query.text.text).toBe('Grundriss')
+    expect(answer.understood?.parts).toEqual([{ kind: 'uploader', token: 'von Thomas', value: 'Thomas Baumeister' }])
+  })
+
+  it('narrows to a project named in the text, and keeps a name no project has as words', async () => {
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
+    repository.listCandidateDocuments.mockResolvedValue([{ id: 'd1', filename: 'bsk.pdf' }])
+
+    const named = await runSearch(session, {}, { text: 'projekt:hubergasse Statik', kinds: ['document'] })
+    expect(repository.searchDocumentPage.mock.calls[0][1].filters.projectIds).toEqual([PROJECT])
+    expect(repository.searchDocumentPage.mock.calls[0][1].text.text).toBe('Statik')
+    expect(named.understood?.parts).toEqual([{ kind: 'project', token: 'projekt:hubergasse', value: 'Hubergasse 14' }])
+
+    await runSearch(session, {}, { text: 'projekt:nirgendwo Statik', kinds: ['document'] })
+    expect(repository.searchDocumentPage.mock.calls[1][1].filters.projectIds).toBeUndefined()
+    expect(repository.searchDocumentPage.mock.calls[1][1].text.text).toBe('Statik nirgendwo')
+  })
+
+  it('keeps a passage only when it holds the quoted phrase and none of the left-out words, and passes the near-in-meaning ones apart', async () => {
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([
+      { file_name: 'a.pdf', collection: 'proj_a', document_id: 'da', snippet: 'Die Fluchtweg-Länge beträgt 40 m', page_number: 1, score: 0.9, rank: 0 },
+      { file_name: 'b.pdf', collection: 'proj_a', document_id: 'db', snippet: 'Fluchtweglänge im Entwurf', page_number: 1, score: 0.8, rank: 1 },
+      { file_name: 'c.pdf', collection: 'proj_a', document_id: 'dc', snippet: 'Rettungsweg', page_number: 1, score: 0.5, rank: 2, lexical: false },
+      { file_name: 'd.pdf', collection: 'proj_a', document_id: 'dd', snippet: 'Länge des Fluchtwegs 30 m', page_number: 1, score: 0.4, rank: 3, lexical: false },
+    ])
+    repository.searchDocumentPage.mockResolvedValue({ rows: [row()], total: 3, similar: 1 })
+
+    const answer = await runSearch(session, {}, { text: '"Fluchtweg Länge" -Entwurf', kinds: ['document'] })
+
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.text).toMatchObject({ phrases: ['Fluchtweg Länge'], contentIds: ['da'] })
+    expect(query.leaveOut).toEqual({ words: ['Entwurf'], fileTypes: [] })
+    expect(query.text.similarIds ?? []).toEqual([])
+    expect(answer.sections.document?.similar).toBe(1)
+  })
+
+  it('passes the hits only near in meaning apart, so the ranking puts them last and the count names them', async () => {
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([
+      { file_name: 'a.pdf', collection: 'proj_a', document_id: 'da', snippet: 'Brandschutzkonzept', page_number: 1, score: 0.9, rank: 0 },
+      { file_name: 'c.pdf', collection: 'proj_a', document_id: 'dc', snippet: 'Brandabschnitte', page_number: 1, score: 0.5, rank: 1, lexical: false },
+    ])
+    await runSearch(session, {}, { text: 'Brandschutzkonzept', kinds: ['document'] })
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.text).toMatchObject({ contentIds: ['da', 'dc'], similarIds: ['dc'] })
   })
 
   it('hands each hit its folder path from the shelf root, the root as an empty path', async () => {

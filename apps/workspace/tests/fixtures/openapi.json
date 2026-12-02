@@ -8594,7 +8594,7 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents.",
+                    "description": "Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents. Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), `*` inside a word (wildcard on names, e.g. `EP-0*`), `\"exact phrase\"`, `-word` (leave out), `projekt:Name` (project), `von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.",
                     "type": "string",
                     "maxLength": 500
                   },

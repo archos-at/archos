@@ -122,6 +122,7 @@ export function useSearchResults(scope: SearchScopeQuery, body: SearchBody, onAn
         total: section.total,
         totalIsLowerBound: section.totalIsLowerBound,
         nextCursor: page ? page.nextCursor : section.nextCursor,
+        ...(section.similar !== undefined ? { similar: section.similar } : {}),
         loadingMore: page?.loading ?? false,
         loadMoreFailed: page?.failed ?? false,
       }
