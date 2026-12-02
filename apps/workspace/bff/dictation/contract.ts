@@ -10,6 +10,8 @@ export const MAX_DICTATION_CONTEXT_CHARS = 4000
 
 export const MAX_DICTATION_PARTS = 100
 
+export const MAX_DICTATION_PREVIOUS_CHARS = 40_000
+
 export type DictationAudioFormat = 'webm' | 'ogg' | 'm4a'
 
 export const DICTATION_RECORDING_TYPES: ReadonlyArray<{ mimeType: string; format: DictationAudioFormat }> = [
@@ -29,4 +31,6 @@ export function dictationFormatOf(mimeType: string): DictationAudioFormat | null
 
 export interface DictationResult {
   text: string
+  transcript: string
+  polished: boolean
 }

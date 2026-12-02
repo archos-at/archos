@@ -33,10 +33,13 @@ export interface DictationInput {
   locale: string | null
   context?: string | null
   part?: number | null
+  previous?: string | null
+  polish?: boolean
 }
 
 interface BackendDictationResponse {
   text?: string
+  transcript?: string
   polished?: boolean
   error?: string | null
 }
@@ -98,6 +101,8 @@ export async function transcribeDictation(
     duration_ms: durationMs,
     locale: input.locale,
     context: input.context || null,
+    previous: input.previous || null,
+    polish: input.polish ?? true,
   })
   if (!response.ok) {
     console.error('[Dictation] Backend error:', response.status, await response.text().catch(() => ''))
@@ -110,6 +115,7 @@ export async function transcribeDictation(
     throw toApiError(data.error)
   }
   const text = typeof data.text === 'string' ? data.text : ''
+  const transcript = typeof data.transcript === 'string' ? data.transcript : text
   const polished = data.polished === true
   captureServer({
     event: 'dictation_used',
@@ -117,10 +123,11 @@ export async function transcribeDictation(
     organizationId: session.organizationId,
     properties: {
       seconds_bucket: dictationSecondsBucket(durationMs),
-      empty: text.trim() === '',
+      empty: transcript.trim() === '',
       polished,
       part: input.part ?? 0,
+      last: input.polish ?? true,
     },
   })
-  return { text }
+  return { text, transcript, polished }
 }

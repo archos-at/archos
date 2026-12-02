@@ -35,12 +35,12 @@ describe('where a part ends', () => {
 })
 
 describe('joinParts', () => {
-  test('joins sentences with a space and lists by line', () => {
-    expect(joinParts(['Erstens.', '', 'Zweitens.'])).toBe('Erstens. Zweitens.')
-    expect(joinParts(['Drei Punkte:', '- Fenster\n- Dach', '- Keller'])).toBe('Drei Punkte:\n- Fenster\n- Dach\n- Keller')
-    expect(joinParts(['- Fenster', 'Und dann noch was.'])).toBe('- Fenster\nUnd dann noch was.')
+  test('joins the plain transcripts with a space and drops empty ones', () => {
+    expect(joinParts(['Erstens.', '', ' Zweitens. '])).toBe('Erstens. Zweitens.')
   })
 })
+
+const said = (transcript: string, text = transcript): DictationOutcome => ({ ok: true, text, transcript })
 
 function harness(replies: DictationOutcome[][]) {
   const requests: PartRequest[] = []
@@ -53,51 +53,60 @@ function harness(replies: DictationOutcome[][]) {
 }
 
 describe('startDictationParts', () => {
-  test('each part continues the draft and the parts before it, and the last one closes the text', async () => {
-    const { parts, requests, readBefore } = harness([[{ ok: true, text: 'Eins.' }], [{ ok: true, text: 'Zwei.' }]])
+  test('earlier parts are only transcribed, and the last one writes the whole dictation up after the draft', async () => {
+    const { parts, requests } = harness([[said('erstens fenster')], [said('zweitens dach', 'Erstens:\n- Fenster\n- Dach')]])
 
-    parts.add(audio(), 40_000, true)
-    const outcome = await parts.finish(audio(), 55_000)
+    parts.add(audio(), 12_000, true)
+    const outcome = await parts.finish(audio(), 20_000)
 
-    expect(outcome).toEqual({ ok: true, text: 'Eins. Zwei.' })
-    expect(requests.map(({ part, context, durationMs }) => ({ part, context, durationMs }))).toEqual([
-      { part: 0, context: 'Vorweg:', durationMs: 40_000 },
-      { part: 1, context: 'Vorweg: Eins.', durationMs: 15_000 },
+    expect(outcome).toEqual({ ok: true, text: 'Erstens:\n- Fenster\n- Dach', transcript: 'zweitens dach' })
+    expect(requests.map(({ part, polish, context, previous, durationMs }) => ({ part, polish, context, previous, durationMs }))).toEqual([
+      { part: 0, polish: false, context: undefined, previous: undefined, durationMs: 12_000 },
+      { part: 1, polish: true, context: 'Vorweg:', previous: 'erstens fenster', durationMs: 8_000 },
     ])
-    expect(readBefore).toHaveBeenCalledTimes(1)
+  })
+
+  test('parts are sent as they close, without waiting for each other', async () => {
+    const { parts, transcribe } = harness([[said('a')], [said('b')], [said('c')]])
+    parts.add(audio(), 12_000, true)
+    parts.add(audio(), 12_000, true)
+    expect(transcribe).toHaveBeenCalledTimes(2)
+    await parts.finish(audio(), 30_000)
   })
 
   test('a silent part is never sent', async () => {
-    const { parts, requests } = harness([[{ ok: true, text: 'Nur das.' }]])
-    parts.add(audio(), 40_000, false)
-    expect(await parts.finish(audio(), 50_000)).toEqual({ ok: true, text: 'Nur das.' })
+    const { parts, requests } = harness([[said('Nur das.')]])
+    parts.add(audio(), 12_000, false)
+    expect(await parts.finish(audio(), 20_000)).toEqual(said('Nur das.'))
     expect(requests).toHaveLength(1)
+    expect(requests[0].previous).toBe('')
   })
 
   test('a failed part is tried once more at the end, and a second failure fails the dictation', async () => {
-    const retried = harness([[{ ok: false, reason: 'failed' }, { ok: true, text: 'Eins.' }], [{ ok: true, text: 'Zwei.' }]])
-    retried.parts.add(audio(), 40_000, true)
-    expect(await retried.parts.finish(audio(), 50_000)).toEqual({ ok: true, text: 'Eins. Zwei.' })
+    const retried = harness([[{ ok: false, reason: 'failed' }, said('eins')], [said('zwei', 'Eins, zwei.')]])
+    retried.parts.add(audio(), 12_000, true)
+    expect(await retried.parts.finish(audio(), 20_000)).toEqual(said('zwei', 'Eins, zwei.'))
+    expect(retried.requests.at(-1)?.previous).toBe('eins')
 
-    const lost = harness([[{ ok: false, reason: 'rateLimited' }, { ok: false, reason: 'rateLimited' }], [{ ok: true, text: 'Zwei.' }]])
-    lost.parts.add(audio(), 40_000, true)
-    expect(await lost.parts.finish(audio(), 50_000)).toEqual({ ok: false, reason: 'rateLimited' })
+    const lost = harness([[{ ok: false, reason: 'rateLimited' }, { ok: false, reason: 'rateLimited' }], [said('zwei')]])
+    lost.parts.add(audio(), 12_000, true)
+    expect(await lost.parts.finish(audio(), 20_000)).toEqual({ ok: false, reason: 'rateLimited' })
   })
 
   test('the context is the tail the backend accepts', async () => {
-    const { parts, requests } = harness([[{ ok: true, text: 'x'.repeat(CONTEXT_CHARS * 2) }], [{ ok: true, text: 'Ende.' }]])
-    parts.add(audio(), 40_000, true)
-    await parts.finish(audio(), 50_000)
-    expect(requests[1].context).toHaveLength(CONTEXT_CHARS)
+    const { parts, requests, readBefore } = harness([[said('Ende.')]])
+    readBefore.mockReturnValue('x'.repeat(CONTEXT_CHARS * 2))
+    await parts.finish(audio(), 5_000)
+    expect(requests[0].context).toHaveLength(CONTEXT_CHARS)
   })
 
   test('abort hands every request a cancelled signal', async () => {
     const signals: AbortSignal[] = []
     const parts = startDictationParts(async (_request, signal) => {
       signals.push(signal)
-      return { ok: true, text: 'x' }
+      return said('x')
     }, () => '')
-    parts.add(audio(), 40_000, true)
+    parts.add(audio(), 12_000, true)
     await Promise.resolve()
     parts.abort()
     expect(signals.every((signal) => signal.aborted)).toBe(true)

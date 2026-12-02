@@ -476,7 +476,7 @@ describe('transcribing', () => {
   test('text returns to idle and is handed over', async () => {
     const { toTranscribing, transcription, settle, phase, onTranscript, onError } = harness()
     await toTranscribing()
-    transcription.resolve({ ok: true, text: 'Check the stairwell.' })
+    transcription.resolve({ ok: true, text: 'Check the stairwell.', transcript: 'Check the stairwell.' })
     await settle()
     expect(phase()).toBe('idle')
     expect(onTranscript.mock.calls).toEqual([['Check the stairwell.']])
@@ -531,7 +531,7 @@ describe('stopping the machine', () => {
     expect(transcribe.signal?.aborted).toBe(false)
     actor.stop()
     expect(transcribe.signal?.aborted).toBe(true)
-    transcription.resolve({ ok: true, text: 'Too late.' })
+    transcription.resolve({ ok: true, text: 'Too late.', transcript: 'Too late.' })
     await settle()
     expect(onTranscript).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()

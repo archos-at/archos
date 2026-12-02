@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { useChatStore } from '@/features/chat/store'
+import { applyEdit, entersNewlineByDefault, newlineEdit } from '../lib/composer-newline'
 import type { MentionPickerHandle } from '@/features/collaboration/components/MentionPicker'
 import type { useDocumentReference } from '@/features/search'
 import type { useSlashCommand } from '@/features/skills/hooks/use-slash-command'
@@ -67,7 +68,14 @@ export function useComposerKeyboard({
       }
 
       if (e.key !== 'Enter') return
-      if (e.shiftKey) return
+      if (e.shiftKey || (entersNewlineByDefault() && !e.metaKey && !e.ctrlKey)) {
+        const field = e.currentTarget
+        const edit = newlineEdit(field.value, field.selectionStart, field.selectionEnd)
+        if (!edit) return
+        e.preventDefault()
+        applyEdit(field, edit)
+        return
+      }
       if (e.repeat) {
         e.preventDefault()
         return
