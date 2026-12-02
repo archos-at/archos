@@ -11,6 +11,7 @@ SELECT
         tool = 'finish_intake', 'projects.setup',
         tool = 'show_in_viewer', 'chat.sources',
         tool = 'surface_documents', 'chat.sources',
+        tool = 'show_view', 'chat.views',
         tool = 'ask_user', 'chat.proposals',
         tool = 'list_files', 'docs.project_files',
         tool = 'read_file', 'docs.project_files',

@@ -305,6 +305,7 @@ COPY --link --from=builder --chown=1001:1001 /app/bff/audit/schemas*.mjs ./bff/a
 # they import needs a copy here too.
 COPY --link --from=builder --chown=1001:1001 /app/bff/images/avatar-hosts.ts ./bff/images/avatar-hosts.ts
 COPY --link --from=builder --chown=1001:1001 /app/bff/images/optimizable.ts ./bff/images/optimizable.ts
+COPY --link --from=builder --chown=1001:1001 /app/bff/html-views/routes.ts ./bff/html-views/routes.ts
 # The renamed API paths' redirects (`redirects()`); import-free like the two above.
 # The request-body ceiling, which becomes `proxyClientMaxBodySize` and the
 # server-action body limit. It has to clear the largest file any route admits —

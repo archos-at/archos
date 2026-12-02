@@ -258,6 +258,9 @@ functions:
   present_draft:
     _type: present_draft
 
+  show_view:
+    _type: show_view
+
   execute:
     _type: execute
     runner_url: ${CODE_RUNNER_URL:-}

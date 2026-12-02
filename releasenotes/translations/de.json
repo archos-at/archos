@@ -1228,6 +1228,10 @@
     "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
   },
   {
+    "en": "ARCHOS can now show small interactive views, such as tables, charts and comparisons, right in the chat. HTML files and mail attachments open as a rendered preview in the document view, and nothing in them can reach your documents or the internet.",
+    "de": "ARCHOS kann jetzt kleine interaktive Ansichten wie Tabellen, Diagramme und Vergleiche direkt im Chat anzeigen. HTML-Dateien und Mail-Anhänge werden in der Dokumentansicht als gerenderte Vorschau geöffnet; nichts darin kann auf Ihre Dokumente oder das Internet zugreifen."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
