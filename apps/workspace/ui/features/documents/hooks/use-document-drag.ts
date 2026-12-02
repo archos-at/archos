@@ -158,7 +158,7 @@ export const SPRING_OPEN_MS = 800
 interface UseFolderDropTargetOptions {
   onDropDocument: (documentIds: readonly string[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
-  canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean
+  canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   folderId: string | null
   disabled?: boolean
   onDropFiles?: (files: File[], info: { truncated: boolean; unreadable: number }, folderId: string | null) => void
@@ -183,6 +183,8 @@ export function useFolderDropTarget({
   onlyFromElsewhere = false,
 }: UseFolderDropTargetOptions) {
   const [isOver, setIsOver] = useState(false)
+  const [carriedRefusal, setCarriedRefusal] = useState<string | null>(null)
+  const carried = useRef<string | null>(null)
   const latest = useRef({ onFileAim, onSpringOpen })
   latest.current = { onFileAim, onSpringOpen }
   const insideRef = useRef<Incoming | null>(null)
@@ -196,6 +198,8 @@ export function useFolderDropTarget({
     disarm()
     if (insideRef.current === 'files') latest.current.onFileAim?.(null)
     insideRef.current = null
+    carried.current = null
+    setCarriedRefusal(null)
     setIsOver(false)
   }, [disarm])
   useDragEnd(isOver, leave)
@@ -218,7 +222,9 @@ export function useFolderDropTarget({
       if (!onDropFolder || !FOLDER_DRAG_TYPES.some((folderType) => types.includes(folderType))) return null
       const dragged = draggedFolderId(event.dataTransfer)
       if (!dragged) return null
-      if (canAcceptFolder && !canAcceptFolder(dragged, folderId)) return null
+      const verdict = canAcceptFolder ? canAcceptFolder(dragged, folderId) : true
+      if (verdict === false) return null
+      carried.current = typeof verdict === 'string' ? verdict : null
       return 'folder'
     },
     [disabled, onDropFiles, onDropFolder, canAcceptFolder, folderId, onlyFromElsewhere]
@@ -234,16 +240,20 @@ export function useFolderDropTarget({
     }, SPRING_OPEN_MS)
   }, [disarm, leave])
 
+  const refusalFor = (kind: Incoming): string | null => refusal ?? (kind === 'folder' ? carried.current : null)
+
   return {
     isOver,
-    refuses: isOver && Boolean(refusal),
+    refuses: isOver && Boolean(refusal ?? carriedRefusal),
     dropProps: {
       onDragOver: (event: React.DragEvent) => {
         const kind = incoming(event)
         if (!kind) return
         event.preventDefault()
         event.stopPropagation()
-        event.dataTransfer.dropEffect = refusal ? 'none' : kind === 'files' ? 'copy' : 'move'
+        const refused = refusalFor(kind)
+        event.dataTransfer.dropEffect = refused ? 'none' : kind === 'files' ? 'copy' : 'move'
+        if (refused !== carriedRefusal && kind === 'folder') setCarriedRefusal(carried.current)
         if (insideRef.current) return
         insideRef.current = kind
         if (kind === 'files') latest.current.onFileAim?.({ folderId, refusal })
@@ -261,9 +271,10 @@ export function useFolderDropTarget({
         if (!kind) return
         event.preventDefault()
         event.stopPropagation()
+        const refused = refusalFor(kind)
         leave()
-        if (refusal) {
-          if (kind !== 'files') toast.error(refusal)
+        if (refused) {
+          if (kind !== 'files') toast.error(refused)
           return
         }
         if (kind === 'files') {

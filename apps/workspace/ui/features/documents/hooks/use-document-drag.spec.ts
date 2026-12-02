@@ -240,6 +240,34 @@ describe('useFolderDropTarget', () => {
     expect(onDropFolder).toHaveBeenCalledWith('ok', 'target')
   })
 
+  it('takes a folder it must refuse for a reason, rings red and says the reason on release', () => {
+    const onDropFolder = vi.fn()
+    const { result } = renderHook(() =>
+      useFolderDropTarget({
+        folderId: 'f1',
+        onDropDocument: vi.fn(),
+        onDropFolder,
+        canAcceptFolder: () => '„Planung“ already has a folder named „Statik“.',
+      })
+    )
+    const dt = transfer([FOLDER_DRAG_TYPE, `${FOLDER_DRAG_TYPE}:f9`], { [FOLDER_DRAG_TYPE]: 'f9' })
+    const over = {
+      dataTransfer: dt,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      currentTarget: { contains: () => false },
+      relatedTarget: null,
+    } as unknown as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('none')
+    expect(result.current.refuses).toBe(true)
+
+    const said = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    act(() => result.current.dropProps.onDrop(over))
+    expect(onDropFolder).not.toHaveBeenCalled()
+    expect(said).toHaveBeenCalledWith(expect.stringMatching(/Statik/))
+  })
+
   it('refuses a folder drag whose id it cannot read', () => {
     const { result } = renderHook(() =>
       useFolderDropTarget({
