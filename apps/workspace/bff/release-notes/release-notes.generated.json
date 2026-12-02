@@ -97,6 +97,14 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",
+            "de": "Am Computer können Sie in Files jetzt neben der Dateiliste eine Ordnerstruktur anzeigen. Aktivieren Sie sie über die Sidebar-Schaltfläche neben den Ansichtsoptionen. Sie bleibt eingeblendet, bis Sie sie wieder ausschalten. Klicken Sie in der Ordnerstruktur auf einen Ordner, um ihn zu öffnen, navigieren Sie mit den Pfeiltasten darin und legen Sie Dateien oder Ordner auf einem beliebigen Ordner ab, um sie dorthin zu verschieben oder hochzuladen."
+          }
+        },
+        {
+          "section": "features",
           "area": "answers",
           "text": {
             "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
@@ -147,6 +155,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "A folder now has „Link kopieren“ and „In neuem Tab öffnen“ in its menu, as a file does, and a middle click on a folder or a step of the folder path opens it in a new tab.",
+            "de": "Ein Ordner bietet im Menü jetzt wie eine Datei „Link kopieren“ und „In neuem Tab öffnen“. Mit einem Mittelklick auf einen Ordner oder einen Eintrag im Ordnerpfad öffnen Sie ihn in einem neuen Tab."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "In Dateien you can now select folders together with files, as in Finder: Ctrl or Cmd + click, Shift + click, drawing a box and Ctrl + A take folders too, and Ctrl + click on a folder selects it instead of opening it.",
             "de": "In Dateien können Sie jetzt wie im Finder Ordner zusammen mit Dateien auswählen: Mit Ctrl- oder Cmd-Klick, Shift-Klick, durch Aufziehen eines Auswahlrahmens und mit Ctrl + A werden auch Ordner ausgewählt; ein Ctrl-Klick auf einen Ordner wählt ihn aus, statt ihn zu öffnen."
           }
@@ -165,6 +181,14 @@
           "text": {
             "en": "\"Löschen\" on a selection takes the selected folders to the Papierkorb with everything in them. \"Als ZIP herunterladen\" packs them whole, beside the selected files.",
             "de": "„Löschen“ verschiebt die ausgewählten Ordner samt Inhalt in den Papierkorb. „Als ZIP herunterladen“ packt sie vollständig zusammen mit den ausgewählten Dateien in eine ZIP-Datei."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "The folder picker in Files can now create a folder: \"Neuer Ordner\" makes one inside the highlighted folder, or at the top level, and offers it as the place to move to. It is offered only where you may create folders.",
+            "de": "Die Ordnerauswahl in Files kann jetzt Ordner erstellen: „Neuer Ordner“ erstellt einen Ordner im markierten Ordner oder auf oberster Ebene und bietet ihn als Ziel zum Verschieben an. Die Option wird nur dort angeboten, wo Sie Ordner erstellen dürfen."
           }
         },
         {
@@ -425,6 +449,14 @@
         },
         {
           "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "Moving one file or folder now opens the same searchable folder picker on a computer as on a phone, instead of a long list of folders beside the menu. Type part of a name to find the folder; Escape takes you back to the file or folder you started from.",
+            "de": "Wenn Sie eine einzelne Datei oder einen Ordner verschieben, öffnet sich jetzt am Computer dieselbe durchsuchbare Ordnerauswahl wie am Smartphone – statt einer langen Ordnerliste neben dem Menü. Geben Sie einen Teil des Namens ein, um den Ordner zu finden. Mit Escape kehren Sie zur Datei oder zum Ordner zurück, von dem Sie ausgegangen sind."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "projects",
           "text": {
             "en": "Switching to another project keeps you on the page you are on: from Files you land in the other project's Files, from a settings page in the same settings page. Only chat opens fresh, since a conversation belongs to the project you left.",
@@ -437,6 +469,22 @@
           "text": {
             "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
             "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "The file search now finds folders by name too, „Plaene“ finds „Pläne“, and lists them above the files with the place they lie in.",
+            "de": "Die Dateisuche findet jetzt auch Ordner anhand ihres Namens, findet mit „Plaene“ also „Pläne“, und listet sie oberhalb der Dateien samt Speicherort auf."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "The hits of a search can now be picked like the files of a folder and moved, copied, downloaded as a ZIP or deleted together; a hit in a folder you may only read stays where it is.",
+            "de": "Suchtreffer können jetzt wie Dateien in einem Ordner ausgewählt und gemeinsam verschoben, kopiert, als ZIP heruntergeladen oder gelöscht werden; ein Treffer in einem Ordner, den Sie nur lesen dürfen, bleibt an seinem Platz."
           }
         },
         {
@@ -585,6 +633,22 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Sorting a large folder by name now keeps one natural order while more files load: „Plan 2“ stands before „Plan 10“ on every page, and umlauts sort beside their letter. Sorting newest first also puts the newest folders first, and the „Verschieben nach …“ list orders numbered folders the same way.",
+            "de": "Beim Sortieren eines großen Ordners nach Namen bleibt die natürliche Reihenfolge jetzt auch beim Laden weiterer Dateien erhalten: „Plan 2“ steht auf jeder Seite vor „Plan 10“, und Umlaute werden neben ihrem Buchstaben einsortiert. Bei der Sortierung mit den neuesten Einträgen zuerst stehen auch die neuesten Ordner an erster Stelle, und die Liste „Verschieben nach …“ sortiert nummerierte Ordner auf dieselbe Weise."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Drawing a selection box over empty space no longer opens the selection bar with nothing selected.",
+            "de": "Ein Auswahlrahmen über einem leeren Bereich öffnet die Auswahlleiste nicht mehr, wenn nichts ausgewählt ist."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "answers",
           "text": {
             "en": "„Neuer Chat“ now always opens an empty chat. Before, it could reopen your last chat instead, and after that pressing it again did nothing.",
@@ -613,6 +677,14 @@
           "text": {
             "en": "A file you have open in the chat is now a hint, not a limit: {productName} reads it first, and your question still reaches the project's other documents, the office library, the building law and the web. Before, an open file kept the answer to that one document, so \"compare this with the fire safety concept\" could not work.",
             "de": "Eine im Chat geöffnete Datei ist jetzt ein Hinweis, keine Einschränkung: {productName} liest sie zuerst, und Ihre Frage bezieht weiterhin die übrigen Projektdokumente, die Bürobibliothek, das Baurecht und das Web ein. Bisher beschränkte eine geöffnete Datei die Antwort auf dieses eine Dokument, sodass „Vergleichen Sie das mit dem Brandschutzkonzept“ nicht funktionierte."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Before you upload a folder, the preview now counts the files that will be skipped, such as an unsupported file type or a file over the size limit, and lists them by name. They no longer count as new documents, and no folder is created that would hold only them.",
+            "de": "Bevor Sie einen Ordner hochladen, zählt die Vorschau nun die Dateien, die übersprungen werden, etwa wegen eines nicht unterstützten Dateityps oder weil sie das Größenlimit überschreiten, und listet sie namentlich auf. Sie zählen nicht mehr als neue Dokumente, und es wird kein Ordner erstellt, der ausschließlich diese Dateien enthalten würde."
           }
         },
         {

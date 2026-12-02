@@ -576,6 +576,10 @@
     "de": "Ein in den Dialog für ein neues Projekt gezogener Ordner wird jetzt nur dem Projekt zugeordnet, für das er abgelegt wurde. Bisher konnte er beim nächsten neuen Projekt landen, wenn die Setup-Seite ihn nicht übernommen hat."
   },
   {
+    "en": "A folder now has „Link kopieren“ and „In neuem Tab öffnen“ in its menu, as a file does, and a middle click on a folder or a step of the folder path opens it in a new tab.",
+    "de": "Ein Ordner bietet im Menü jetzt wie eine Datei „Link kopieren“ und „In neuem Tab öffnen“. Mit einem Mittelklick auf einen Ordner oder einen Eintrag im Ordnerpfad öffnen Sie ihn in einem neuen Tab."
+  },
+  {
     "en": "A folder that holds subfolders you cannot read can only be moved by an organization admin, and a demoted admin loses access to the folders shortly after the change. Review requests go only to people who may read the folder, and the projects overview counts only the documents you may read.",
     "de": "Ein Ordner mit Unterordnern, die Sie nicht lesen dürfen, kann nur ein Administrator der Organisation verschieben, und wer herabgestuft wird, verliert den Zugriff auf die Ordner kurz nach der Änderung. Prüfanfragen gehen nur an Personen, die den Ordner lesen dürfen, und die Projektübersicht zählt nur die Dokumente, die Sie lesen dürfen."
   },
@@ -1936,6 +1940,10 @@
     "de": "Bevor Sie eine E-Mail ablegen, deren Absender nicht verifiziert werden kann, weist der letzte Schritt von „Einordnen“ darauf hin, dass Sie mit dem Ablegen bestätigen, dass die E-Mail echt ist. Bei einem verschlüsselten Anhang wird dort angezeigt, dass ARCHOS dessen Inhalt nicht lesen kann."
   },
   {
+    "en": "Before you upload a folder, the preview now counts the files that will be skipped, such as an unsupported file type or a file over the size limit, and lists them by name. They no longer count as new documents, and no folder is created that would hold only them.",
+    "de": "Bevor Sie einen Ordner hochladen, zählt die Vorschau nun die Dateien, die übersprungen werden, etwa wegen eines nicht unterstützten Dateityps oder weil sie das Größenlimit überschreiten, und listet sie namentlich auf. Sie zählen nicht mehr als neue Dokumente, und es wird kein Ordner erstellt, der ausschließlich diese Dateien enthalten würde."
+  },
+  {
     "en": "Bereits abgerufen now marks only a passage that really was fetched again.",
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
   },
@@ -2398,6 +2406,10 @@
   {
     "en": "Draw a box around any detail and ask Piloti about exactly that part of the page; the answer appears right beside it and can be kept as an annotation. Piloti's own findings arrive as suggestions you take over or dismiss.",
     "de": "Zeichnen Sie einen Rahmen um ein Detail und fragen Sie Piloti genau zu diesem Teil der Seite. Die Antwort erscheint direkt daneben und kann als Anmerkung gespeichert werden. Eigene Erkenntnisse von Piloti werden als Vorschläge angezeigt, die Sie übernehmen oder verwerfen können."
+  },
+  {
+    "en": "Drawing a selection box over empty space no longer opens the selection bar with nothing selected.",
+    "de": "Ein Auswahlrahmen über einem leeren Bereich öffnet die Auswahlleiste nicht mehr, wenn nichts ausgewählt ist."
   },
   {
     "en": "Drawing on a closed project changes nothing about your chat. A chat that drew on a running project, or on a restricted folder of another project, can be shared only with people who may open it, and nothing from it goes into the project memory.",
@@ -3320,6 +3332,10 @@
     "de": "Beim Verschieben einer E-Mail in einen anderen E-Mail-Verlauf werden Personen, die die Anhänge nicht öffnen können, deren Namen und Ordner nicht mehr angezeigt."
   },
   {
+    "en": "Moving one file or folder now opens the same searchable folder picker on a computer as on a phone, instead of a long list of folders beside the menu. Type part of a name to find the folder; Escape takes you back to the file or folder you started from.",
+    "de": "Wenn Sie eine einzelne Datei oder einen Ordner verschieben, öffnet sich jetzt am Computer dieselbe durchsuchbare Ordnerauswahl wie am Smartphone – statt einer langen Ordnerliste neben dem Menü. Geben Sie einen Teil des Namens ein, um den Ordner zu finden. Mit Escape kehren Sie zur Datei oder zum Ordner zurück, von dem Sie ausgegangen sind."
+  },
+  {
     "en": "Moving or renaming a folder to a name that is already taken there now says which name is in the way, instead of failing without a reason.",
     "de": "Beim Verschieben oder Umbenennen eines Ordners wird jetzt angezeigt, welcher Name am Zielort bereits vergeben ist, statt dass der Vorgang ohne Begründung fehlschlägt."
   },
@@ -3410,6 +3426,10 @@
   {
     "en": "On Profil and Organisation the way back says „Zurück zum Chat“, since it now leads to the chat you last worked in rather than to the projects.",
     "de": "Bei Profil und Organisation lautet der Zurück-Link „Zurück zum Chat“, da er jetzt zum Chat führt, in dem Sie zuletzt gearbeitet haben, und nicht zu den Projekten."
+  },
+  {
+    "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",
+    "de": "Am Computer können Sie in Files jetzt neben der Dateiliste eine Ordnerstruktur anzeigen. Aktivieren Sie sie über die Sidebar-Schaltfläche neben den Ansichtsoptionen. Sie bleibt eingeblendet, bis Sie sie wieder ausschalten. Klicken Sie in der Ordnerstruktur auf einen Ordner, um ihn zu öffnen, navigieren Sie mit den Pfeiltasten darin und legen Sie Dateien oder Ordner auf einem beliebigen Ordner ab, um sie dorthin zu verschieben oder hochzuladen."
   },
   {
     "en": "On a phone a drawing now opens full screen, however you reach it, and zooms deep enough to read the 2.5 mm lettering of an A1 plan, with pinch, double tap and sharp lines at every zoom.",
@@ -4468,6 +4488,10 @@
     "de": "Manche PDFs, die bestimmte Zeichnungsprogramme oder Scanner exportieren, enthalten Text, der als Kauderwelsch herauskommt. Piloti liest ein solches PDF jetzt als Seitenbilder, und das Kauderwelsch landet nicht mehr in der Suche."
   },
   {
+    "en": "Sorting a large folder by name now keeps one natural order while more files load: „Plan 2“ stands before „Plan 10“ on every page, and umlauts sort beside their letter. Sorting newest first also puts the newest folders first, and the „Verschieben nach …“ list orders numbered folders the same way.",
+    "de": "Beim Sortieren eines großen Ordners nach Namen bleibt die natürliche Reihenfolge jetzt auch beim Laden weiterer Dateien erhalten: „Plan 2“ steht auf jeder Seite vor „Plan 10“, und Umlaute werden neben ihrem Buchstaben einsortiert. Bei der Sortierung mit den neuesten Einträgen zuerst stehen auch die neuesten Ordner an erster Stelle, und die Liste „Verschieben nach …“ sortiert nummerierte Ordner auf dieselbe Weise."
+  },
+  {
     "en": "Sorting all files into folders now shows its progress as it happens: the four steps, how many files are done, about how long is left and the files it just placed, and it finishes noticeably sooner. Once you apply or cancel a sort, its notice in your inbox is cleared.",
     "de": "Das Sortieren aller Dateien in Ordnern zeigt jetzt den Fortschritt live an: die vier Schritte, die Anzahl der erledigten Dateien, die ungefähre Restdauer und die zuletzt abgelegten Dateien. Außerdem ist der Vorgang spürbar schneller abgeschlossen. Sobald Sie eine Sortierung anwenden oder abbrechen, wird die entsprechende Benachrichtigung in Ihrem Posteingang entfernt."
   },
@@ -5116,6 +5140,10 @@
     "de": "Die Dateivorschau lässt sich deutlich breiter ziehen als bisher, breit genug für eine A3-Zeichnung in lesbarer Zoomstufe, und merkt sich die Breite, die Sie einstellen."
   },
   {
+    "en": "The file search now finds folders by name too, „Plaene“ finds „Pläne“, and lists them above the files with the place they lie in.",
+    "de": "Die Dateisuche findet jetzt auch Ordner anhand ihres Namens, findet mit „Plaene“ also „Pläne“, und listet sie oberhalb der Dateien samt Speicherort auf."
+  },
+  {
     "en": "The file view offers only the approval steps your role and the file's state allow, and the inbox entry for a submitted version names the file and links to it.",
     "de": "Die Dateiansicht bietet nur die Freigabeschritte an, die Ihre Rolle und der Stand der Datei zulassen, und der Posteingangseintrag zu einer eingereichten Fassung nennt die Datei und führt direkt zu ihr."
   },
@@ -5152,6 +5180,10 @@
     "de": "Die Ordner-Chips über der Dateiliste in Dateien sind wieder lesbar. In Projekten mit einer langen Dateiliste waren sie so stark zusammengedrückt, dass die Ordnernamen mitten im Wort abgeschnitten wurden."
   },
   {
+    "en": "The folder picker in Files can now create a folder: \"Neuer Ordner\" makes one inside the highlighted folder, or at the top level, and offers it as the place to move to. It is offered only where you may create folders.",
+    "de": "Die Ordnerauswahl in Files kann jetzt Ordner erstellen: „Neuer Ordner“ erstellt einen Ordner im markierten Ordner oder auf oberster Ebene und bietet ihn als Ziel zum Verschieben an. Die Option wird nur dort angeboten, wo Sie Ordner erstellen dürfen."
+  },
+  {
     "en": "The frame that shows where the keyboard is, and the border of a text field you click into, are now a mid grey where they were almost black. Fields, checkboxes and switches also answer when you point at them.",
     "de": "Der Rahmen für den Tastaturfokus und der Rahmen eines Textfelds, das Sie anklicken, sind jetzt mittelgrau statt fast schwarz. Felder, Kontrollkästchen und Schalter reagieren jetzt auch, wenn Sie mit dem Mauszeiger darauf zeigen."
   },
@@ -5162,6 +5194,10 @@
   {
     "en": "The highlight on the current entry in the sidebar, such as the Bürobibliothek, now stays on its row while you widen or narrow the sidebar, instead of trailing behind it.",
     "de": "Die Hervorhebung des aktuellen Eintrags in der Seitenleiste, etwa der Bürobibliothek, bleibt nun beim Verbreitern oder Verschmälern der Seitenleiste in derselben Zeile, statt zurückzubleiben."
+  },
+  {
+    "en": "The hits of a search can now be picked like the files of a folder and moved, copied, downloaded as a ZIP or deleted together; a hit in a folder you may only read stays where it is.",
+    "de": "Suchtreffer können jetzt wie Dateien in einem Ordner ausgewählt und gemeinsam verschoben, kopiert, als ZIP heruntergeladen oder gelöscht werden; ein Treffer in einem Ordner, den Sie nur lesen dürfen, bleibt an seinem Platz."
   },
   {
     "en": "The imprint, privacy, terms and AI transparency pages in the app now state the company's details as they stand, with no open placeholders, and describe the product as the workspace for architecture and planning firms.",
