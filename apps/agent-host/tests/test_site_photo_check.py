@@ -161,3 +161,30 @@ async def test_a_mark_is_named_once():
     response = await _post(_body(_mark("a"), _mark("a")))
 
     assert response.status_code == 422
+
+
+async def test_the_check_is_one_trace_named_after_its_surface(asked, monkeypatch):
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from agent.observability import direct_trace
+    from agent.observability.decision_trace import emit_decision_span
+
+    monkeypatch.delenv(direct_trace.ENDPOINT_ENV, raising=False)
+    direct_trace.reset_tracer_provider()
+    memory = InMemorySpanExporter()
+    direct_trace.install_tracer_provider(None, env={}, exporter=memory)
+
+    async def decide(state, questions, *, slot, **kwargs):
+        emit_decision_span(slot, {"questions": list(questions), "states": 1}, {"decided": 0, "skipped": "test"})
+
+    monkeypatch.setattr("agent.knowledge.site_photo_check.decisions.decide", decide)
+    try:
+        await _post(_body(_mark("a"), _mark("b")))
+        direct_trace._provider.force_flush()
+        spans = memory.get_finished_spans()
+    finally:
+        direct_trace.reset_tracer_provider()
+
+    [root] = [span for span in spans if span.parent is None]
+    assert root.attributes["langfuse.trace.name"] == "site-photo-check"
+    assert [span.name for span in spans if span.parent is not None] == ["decide.photo:which"]

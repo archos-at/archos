@@ -8,6 +8,7 @@ from fastapi import Request
 from pydantic import Field
 
 from agent.common.turn_file_kinds import stating
+from agent.observability.direct_trace import observed_surface
 from agent.tools.drawings.tape import TapeRequest
 from agent.tools.drawings.tape import run_tape
 
@@ -33,7 +34,11 @@ def add_drawing_tape_routes(router: APIRouter) -> None:
         _require_internal_token(request)
         context = _verified_context(request)
         tape = TapeRequest.model_validate(call.model_dump(exclude={"stated_kinds"}))
-        with _turn_headers(request, context), stating(frozenset(call.stated_kinds)):
+        with (
+            _turn_headers(request, context),
+            stating(frozenset(call.stated_kinds)),
+            observed_surface("drawing-tape", organization_id=context.organization_id, project_id=context.project_id),
+        ):
             answer = await run_tape(tape)
         if "refused" in answer:
             raise HTTPException(status_code=403, detail={"error": answer["refused"]})

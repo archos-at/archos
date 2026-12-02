@@ -17,6 +17,7 @@ from agent.common.licensed_text import licensed_document_scope
 from agent.knowledge import revision_crops as crops
 from agent.knowledge import revision_recheck
 from agent.knowledge import site_photo_check as photos
+from agent.observability.direct_trace import observed_surface
 
 from . import revision_compare as compared
 
@@ -178,7 +179,10 @@ def add_site_photo_check_routes(router: APIRouter) -> None:
             return SitePhotoCheckResponse(
                 marks=[], asked=0, decided=True, withheld=withheld, unread=unread_marks, photo_unread=False
             )
-        with licensed_document_scope(licence):
+        with (
+            licensed_document_scope(licence),
+            observed_surface("site-photo-check", organization_id=office, metadata={"marks": len(shown)}),
+        ):
             said = await photos.check(picture, shown)
         return SitePhotoCheckResponse(
             marks=[PhotoMarkAnswerModel(**found) for found in said["marks"]],
