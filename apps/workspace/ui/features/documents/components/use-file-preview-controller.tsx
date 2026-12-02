@@ -1,4 +1,4 @@
-import { INLINE_PREVIEW_CONTENT_TYPES, isRenditionSource } from '@/lib/documents/preview-types'
+import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isRenditionSource } from '@/lib/documents/preview-types'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { isTextPageType } from './file-text-page'
@@ -131,6 +131,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   const isOfficeRendition = isRenditionSource(file)
   const canPreview = PREVIEW_TYPES.includes(file.contentType ?? '') || isOfficeRendition
   const isTextual = isTextPageType(file.contentType)
+  const isHtmlView = !isOfficeRendition && isHtmlViewSource(file)
 
   const {
     previewUrl,
@@ -399,6 +400,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     isLoading,
     isModel,
     isOfficeRendition,
+    isHtmlView,
     isTextual,
     kind,
     lifecyclePermissions,

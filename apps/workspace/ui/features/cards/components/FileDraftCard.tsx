@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type FC } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react'
 import { Download } from 'lucide-react'
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Button } from '@/components/ui/button'
@@ -9,9 +9,11 @@ import { FittedName } from '@/components/ui/fitted-name'
 import { SectionLabel } from '@/components/ui/section-label'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { AuthorshipLine } from '@/features/documents/chat-card-parts'
+import { HtmlView } from '@/features/html-views'
 import { useChatStore } from '@/features/chat/store'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useSeenOnce } from '@/hooks/use-seen-once'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { draftFileName, draftFileType } from '@/lib/conversations/draft-media'
@@ -20,7 +22,7 @@ import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useDraftFiling, type DraftFiling } from '../hooks/use-draft-filing'
 import { useDraftLife } from '../hooks/use-draft-life'
-import { draftFileUrls, type DraftFileUrls } from '../lib/document-draft-preview'
+import { draftFileUrls, fetchConversationDraft, type DraftFileUrls } from '../lib/document-draft-preview'
 import { CARD_SHELL, DECISION_BUTTON, DECISION_ROW } from './card-chrome'
 import {
   DraftConflictNotice,
@@ -61,6 +63,27 @@ const FILE_ROW = 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm
 const FILE_BUTTON = 'max-sm:h-11 max-sm:w-full'
 
 const FILE_WIDE_BUTTON = cn(FILE_BUTTON, 'max-sm:col-span-2')
+
+const InlineDraftView: FC<{ title: string; name: string; urls: DraftFileUrls; loadSource: () => Promise<string> }> = ({
+  title,
+  name,
+  urls,
+  loadSource,
+}) => {
+  const [ref, seen] = useSeenOnce<HTMLDivElement>()
+  return (
+    <div ref={ref} className="min-h-20 overflow-hidden rounded-surface border" data-testid="file-draft-view">
+      {seen && (
+        <HtmlView
+          title={title}
+          source={{ src: urls.view }}
+          loadSource={loadSource}
+          download={{ href: urls.download, name }}
+        />
+      )}
+    </div>
+  )
+}
 
 const FiledActions: FC<{ filing: DraftFiling }> = ({ filing }) => {
   const t = useTranslations(chatCopy)
@@ -175,6 +198,11 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       ? { documentId: props.derivedFromDocumentId, name: props.derivedFromName }
       : null
 
+  const loadDraftSource = useCallback(
+    () => fetchConversationDraft(conversationId ?? '', path).then((draft) => draft.content ?? ''),
+    [conversationId, path],
+  )
+
   if (life.removed) return <RemovedDraft name={name} format={format} filing={filing} focus={justRemoved} />
 
   const openSave = (own: boolean) => {
@@ -211,12 +239,14 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
         className="absolute right-2 top-2"
       />
       <div className="flex min-w-0 gap-4 pr-8">
-        <FileDraftThumbnail
-          type={type}
-          name={name}
-          urls={shownFiled || life.superseded ? null : urls}
-          onOpen={openFile}
-        />
+        {type.preview !== 'html' && (
+          <FileDraftThumbnail
+            type={type}
+            name={name}
+            urls={shownFiled || life.superseded ? null : urls}
+            onOpen={openFile}
+          />
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <SectionLabel>{shownFiled
               ? filing.personal
@@ -244,7 +274,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 >
                   {stateLabel}
                 </motion.span>
-              ) : refused ? (
+              ) : refused && type.preview !== 'html' ? (
                 <span data-testid="file-draft-refusal">
                   {type.format === 'csv' ? t('cards.fileDraft.csvNotFileable') : t('cards.fileDraft.notFileable')}
                 </span>
@@ -253,6 +283,10 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
           </p>
         </div>
       </div>
+
+      {type.preview === 'html' && !life.superseded && !shownFiled && urls && conversationId && (
+        <InlineDraftView title={title} name={name} urls={urls} loadSource={loadDraftSource} />
+      )}
 
       {life.superseded ? null : shownFiled ? (
         <FiledActions filing={filing} />

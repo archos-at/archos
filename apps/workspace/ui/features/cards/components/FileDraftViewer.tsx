@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState, type FC } from 'react'
+import { useCallback, useEffect, useState, type FC } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FileExtChip } from '@/features/documents/chat-card-parts'
+import { HtmlViewDialog } from '@/features/html-views'
 import { PdfViewerDialog } from '@/features/knowledge/file-preview'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -71,10 +72,28 @@ const TextViewer: FC<FileDraftViewerProps> = ({ open, onClose, type, title, path
   )
 }
 
+const HtmlViewer: FC<FileDraftViewerProps> = ({ open, onClose, name, title, path, conversationId, urls }) => {
+  const loadSource = useCallback(
+    () => fetchConversationDraft(conversationId, path).then((draft) => draft.content ?? ''),
+    [conversationId, path],
+  )
+  return (
+    <HtmlViewDialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      source={{ src: urls.view }}
+      loadSource={loadSource}
+      download={{ href: urls.download, name }}
+    />
+  )
+}
+
 export const FileDraftViewer: FC<FileDraftViewerProps> = (props) => {
   const { open, onClose, type, name, title, urls } = props
   const t = useTranslations(chatCopy)
 
+  if (type.preview === 'html') return <HtmlViewer {...props} />
   if (type.preview === 'table' || type.preview === 'text') return <TextViewer {...props} />
 
   const isImage = type.preview === 'image'

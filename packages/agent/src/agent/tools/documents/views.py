@@ -38,10 +38,10 @@ _GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae",
 
 _SHOW_VIEW_DESCRIPTION = (
     "Shows a small interactive HTML page live in the chat, above your reply: a chart, a comparison, a "
-    "schedule, a calculator. `html`: a self-contained document or fragment (at most 256 KB). Scripts, ES "
-    "modules and styles may load from cdn.jsdelivr.net, cdnjs.cloudflare.com, unpkg.com and esm.sh, fonts "
-    "from Google Fonts; there is no network (fetch, XHR and WebSocket are blocked) and images are data: or "
-    "blob: only, so put the data in the page. Theme variables on :root: --background, --foreground, --muted, "
+    "schedule, a calculator. `html`: a self-contained document or fragment (at most 256 KB) with its scripts and "
+    "styles inline: nothing loads from another host (no CDN, no fetch, XHR or WebSocket) and images are data: "
+    "or blob: only, so put the data and any code in the page. Theme variables on :root: --background, "
+    "--foreground, --muted, "
     "--muted-foreground, --card, --border, --primary, --accent, --destructive, --warning, --success, --info, "
     "--chart-1 to --chart-6, --radius, --font-sans, --font-mono; a base sheet already sets text colour and "
     "font on a transparent background. Helper classes: .stack .grid .panel .table .badge (with .success "

@@ -1,0 +1,36 @@
+export const HTML_VIEW_KIT_VERSION = 1
+
+export const HTML_VIEW_KIT_CLASSES = ['stack', 'grid', 'panel', 'table', 'badge', 'chart'] as const
+
+export const HTML_VIEW_BADGE_TONES = ['success', 'warning', 'destructive', 'info'] as const
+
+export const HTML_VIEW_BASE_CSS = [
+  'html{box-sizing:border-box;padding:8px;background:transparent;color:var(--foreground);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:none}',
+  'html::-webkit-scrollbar{display:none}',
+  '*,*::before,*::after{box-sizing:inherit}',
+  'body{margin:0}',
+  'code,kbd,pre,samp{font-family:var(--font-mono)}',
+  ':where(a){color:inherit;text-underline-offset:2px}',
+  ':where(h1,h2,h3,h4){margin:0 0 .5em;line-height:1.25;font-weight:600}',
+  ':where(h1){font-size:1.25rem}:where(h2){font-size:1.0625rem}:where(h3,h4){font-size:.9375rem}',
+  ':where(p){margin:0 0 .75em}',
+  ':where(button,input,select,textarea){font:inherit;color:inherit}',
+  ':where(:focus-visible){outline:2px solid var(--ring)}',
+  ':focus-visible{outline-width:2px!important;outline-offset:-2px!important}',
+].join('')
+
+export const HTML_VIEW_KIT_CSS = [
+  ':where(.stack){display:flex;flex-direction:column;gap:12px}',
+  ':where(.grid){display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}',
+  ':where(.panel){padding:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--card-foreground)}',
+  ':where(.table){width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}',
+  ':where(.table th,.table td){padding:6px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}',
+  ':where(.table th){color:var(--muted-foreground);font-size:12px;font-weight:500}',
+  ':where(.table tr:last-child td){border-bottom:0}',
+  ':where(.badge){display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;background:var(--muted);color:var(--foreground);font-size:12px;font-weight:500;white-space:nowrap}',
+  ...HTML_VIEW_BADGE_TONES.map(
+    (tone) =>
+      `:where(.badge.${tone}){background:color-mix(in srgb,var(--${tone}) 14%,transparent);color:var(--${tone})}`
+  ),
+  ':where(.chart){display:block;width:100%;height:240px}',
+].join('')

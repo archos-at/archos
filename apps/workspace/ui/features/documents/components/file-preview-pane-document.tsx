@@ -7,11 +7,12 @@ import { Download, RotateCcw, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
-import { documentFileUrl } from '@/lib/documents/urls'
+import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
 
+import { HtmlView } from '@/features/html-views'
 import { PdfDocumentView } from '@/features/knowledge/components/pdf-document-view'
 
 import { dropFileSubject } from '../lib/open-file-peek'
@@ -25,7 +26,7 @@ import { IfcFilePreview } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewDocumentPanel({ controller }: { controller: FilePreviewController }) {
-  const { actions, annotateLead, canPreview, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
+  const { actions, annotateLead, canPreview, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
   return (
     <>
           {/* Left: live preview, or a decorative page mock while loading / when
@@ -72,6 +73,19 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                   canOpenWorkspace={showModels}
                   className="size-full"
                 />
+              ) : isHtmlView ? (
+                <div
+                  className="bg-sheet h-full min-h-[320px] w-full max-w-[960px] overflow-hidden rounded-surface shadow-md"
+                  data-testid="file-preview-html"
+                >
+                  <HtmlView
+                    key={file.id}
+                    title={actions.name}
+                    source={{ src: documentViewUrl(file.id) }}
+                    trust="foreign"
+                    layout="fill"
+                  />
+                </div>
               ) : isTextual && isLoading ? (
                 <PageMock skeleton />
               ) : isTextual && previewText ? (
