@@ -1,0 +1,10 @@
+---
+# area: documents
+improvements:
+  - >
+    The file search now finds folders by name too, „Plaene“ finds „Pläne“, and
+    lists them above the files with the place they lie in.
+  - >
+    The hits of a search can now be picked like the files of a folder and
+    moved, copied, downloaded as a ZIP or deleted together; a hit in a folder
+    you may only read stays where it is.

@@ -165,7 +165,7 @@
   "ui/features/documents/components/assign-popover.tsx": 2,
   "ui/features/documents/components/document-actions/rename-document-dialog.tsx": 2,
   "ui/features/documents/components/document-review-controls.tsx": 2,
-  "ui/features/documents/components/file-browser-pane.tsx": 2,
+  "ui/features/documents/components/file-browser-pane.tsx": 1,
   "ui/features/documents/components/file-browser-semantic-results.tsx": 3,
   "ui/features/documents/components/file-card.tsx": 1,
   "ui/features/documents/components/file-list-view.tsx": 2,

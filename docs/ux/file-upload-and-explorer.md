@@ -932,6 +932,30 @@ take the reader there.
   narrows the loaded rows to the same subtree in the browser (`filesUnderFolder`);
   Enter's content search and the shelf search pass `folderId` to `POST /api/search`,
   which already searches a folder with its subfolders.
+- **Folders are found by name too.** The name search lists the folders whose
+  name holds the query above the file hits, as tiles or rows the way a level
+  shows them, each with its place (the folder it lies in) on the tile or in the
+  „Ort“ column. The match runs in the browser over the folder tree the shelf has
+  already read, so a hidden or unreadable folder is never found; it ignores case
+  and spells ä ö ü ß as ae oe ue ss as `fold_german` does for file names, and
+  drops other accents (`foldersMatching` in `lib/folder-query-match.ts`). Kept
+  to „Dieser Ordner“ it looks below that folder only. Pressing a found folder
+  clears the search and opens it (`NameSearchResults`, `useSearchHits`).
+- **Hits can be picked.** Every gesture of the level works over the hits, found
+  folders and files alike: Ctrl/Cmd + click, Shift + click, the lasso, Ctrl + A,
+  „Auswählen“ in a file's menu, the selection bar and its right-click menu
+  (move, copy, ZIP, delete), and dragging hits onto a found folder. What is
+  picked is what the query shows: a narrower query drops the hits it no longer
+  finds from the selection, and leaving or entering the search ends it. Hits lie
+  in many folders, so the right to change is asked per hit: a file may move or
+  go to the Papierkorb only out of a folder the reader may write, a folder only
+  when the reader may write it and the folder it lies in
+  (`changeableKeyTest` in `lib/changeable-key.ts`). „Verschieben“ and „Löschen“
+  are offered while at least one picked hit may change; the run then carries
+  only those, and a toast says how many stay where they are. A hit in a
+  read-only folder does not lift for a move (it still drags out to the desktop)
+  (`useSearchPicking`). The runs are the level's own: one move run, one copy
+  run, one bin run, one ZIP, over ids from anywhere on the shelf.
 
 ### A folder has a link
 
@@ -977,7 +1001,8 @@ Three decisions worth keeping:
 The selection works as in Finder, on folders as on files: Ctrl or Cmd + click
 adds or takes out one item, Shift + click takes the range between the last
 click and this one in the order on screen, a box drawn from empty space (the
-lasso) takes every tile or row it touches, and Ctrl + A takes the whole level.
+lasso) takes every tile or row it touches, and Ctrl + A takes the whole level
+(during a name search, every hit: see „Where a found file lies“ above).
 Ctrl + click on a folder selects it and does not open it. A folder carries the
 same mark as a file: the check on its tile, the checkbox on its row; while
 picking, a press on a folder toggles it, as a press on a file does. „Alle
@@ -1132,7 +1157,7 @@ handler asks it first. What holds at each stage:
 
 | Stage | Rule | Where |
 |---|---|---|
-| Start | A document or folder lifts only where the reader may write (ADR-0088): moving it out of a read-only level is a write the server refuses. Not while a search is in force: the folders and the path are hidden then, so a card that lifted had nowhere to go. The drag records what it carries and where from (`internalDragSource`) | `file-browser-pane.tsx` (`liftable`), `documentDragProps`, `folderDragProps` |
+| Start | A document or folder lifts only where the reader may write (ADR-0088): moving it out of a read-only level is a write the server refuses. While a name search is in force a hit lifts when its own folder may be written, and the found folders are where it can go (`liftableHit`); never over the semantic results. The drag records what it carries and where from (`internalDragSource`) | `file-browser-pane.tsx` (`liftable`), `documentDragProps`, `folderDragProps` |
 | A selection | A drag that starts on a file or a folder of a selection of two or more carries every selected item (`SELECTION_DRAG_TYPE`, the selection keys; `DOCUMENT_IDS_DRAG_TYPE` still lists the files), shows „3 Objekte“ („3 Dateien“ when only files are picked) as its drag image, and a drop on a folder, a crumb or the level moves them together as one server run (`useSelectionMoveRun`, one toast) and ends the selection. A single selected folder dragged alone is still the single folder move. Right-clicking a selected file or folder opens the selection's menu (move, „Als ZIP herunterladen“, „{n} Objekte löschen…“, clear) instead of its own. „Löschen“ beside „Verschieben“ in the selection bar (a glyph alone on a phone) asks once, in one dialog that says how many items go to the Papierkorb, a folder with everything in it, and until when they can be restored (on Meine Ablage too, which has a Papierkorb of its own since 2026-12-02). When a selected folder is read-only for the reader, the dialog names how many and that they stay where they are. The files and folders leave the listing at once; a server run (`POST /api/documents/bin-runs` with `documentIds` and `folderIds`, job `bin_documents`) bins each folder through the single folder delete and each file through the single document bin, and the browser only polls it. One toast counts them and offers „Rückgängig“ for all (`POST /api/documents/bin-runs/{runId}/restore`); what the reader may not delete comes back to the listing and a second toast counts it | `selection-group.tsx` (`useSelectionGroup`), `selection-delete.tsx`, `use-document-bin-run.ts`, `use-selection-move-run.ts`, `useDocumentDragProps`, `useFolderDragProps`, `draggedItems`, `DocumentSelectionMenuContext` |
 | Out of the browser | A single file carries a `DownloadURL` (`type:name:/api/documents/{id}/download?redirect=1`), so Chromium-based browsers save it where it is dropped, on the desktop or into a mail; the route checks and records the download as the „Herunterladen“ press does and answers `302` to the presigned URL. A selection carries no `DownloadURL` | `downloadUrlOf`, `documentDragProps` |
 | While in the air | The live shelf holds its re-reads (`isInternalDragActive`, a file drag over the workspace, and while a delete or move run of a selection works, so binned or moved items do not flicker back): a re-read re-renders the card under the pointer and the browser cancels the drag | `use-file-workspace-changes.ts` (`holdWhile`) |
