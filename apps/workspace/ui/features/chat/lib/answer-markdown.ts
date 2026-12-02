@@ -1,5 +1,5 @@
 import { stripDirectives, type StripOptions } from '@/lib/text/answer-directives'
-import { stripCardMarkers } from '@/lib/text/card-markers'
+import { stripCardMarkers, type CardMarkerLabel } from '@/lib/text/card-markers'
 import {
   answerDocuments,
   bibliographyRows,
@@ -68,16 +68,20 @@ export const sourcesMarkdown = (documents: CitedDocument[], labels: AnswerSource
 export const hasCopyableSources = (documents: CitedDocument[]): boolean =>
   answerDocuments(documents).length > 0
 
-export const answerMarkdown = (content: string, strip?: StripOptions): string =>
-  stripDirectives(stripCardMarkers(content), strip)
+export const answerMarkdown = (
+  content: string,
+  strip?: StripOptions,
+  cardLabel?: CardMarkerLabel
+): string => stripDirectives(stripCardMarkers(content, cardLabel), strip)
 
 export const answerMarkdownWithSources = (
   body: string,
   documents: CitedDocument[],
   labels: AnswerSourceLabels,
-  strip?: StripOptions
+  strip?: StripOptions,
+  cardLabel?: CardMarkerLabel
 ): string => {
-  const prose = stripDirectives(stripCardMarkers(body), strip)
+  const prose = stripDirectives(stripCardMarkers(body, cardLabel), strip)
   const sources = sourcesMarkdown(documents, labels)
   if (!sources) return prose
   return prose ? `${prose}\n\n${sources}` : sources

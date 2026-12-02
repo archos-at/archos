@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import cache
+from pathlib import Path
+from typing import Literal
 
 from agent import project_context
+from agent.cards.registry import get_card_registry
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
@@ -18,6 +22,7 @@ from nat.plugin_api import register_function
 from .draft_store import DRAFT_ROOT
 from .draft_store import get_draft_backend
 from .draft_store import modernize_draft_path
+from .view_colours import colour_refusal
 
 MAX_VIEW_TITLE_CHARS = 120
 
@@ -36,35 +41,30 @@ _FULL_HEIGHT_ROOT = re.compile(
 
 _GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
 
-_VIEW_LIBS = "/view-libs"
-_CHART_JS = f"{_VIEW_LIBS}/chart.js@4.6.2/chart.umd.min.js"
-_D3 = f"{_VIEW_LIBS}/d3@7.9.2/d3.min.js"
-_LUCIDE = f"{_VIEW_LIBS}/lucide@1.75.0/lucide.min.js"
-_THREE = f"{_VIEW_LIBS}/three@0.187.0/"
+_GUIDE_FILE = Path(__file__).with_name("view_guide.md")
+
+ViewForm = Literal["chart", "drawing", "control", "3d"]
+
+_LIBRARY_FORMS: dict[str, frozenset[str]] = {
+    "- Chart.js": frozenset({"chart"}),
+    "- d3": frozenset({"chart", "drawing"}),
+    "- three.js": frozenset({"3d"}),
+}
 
 _SHOW_VIEW_DESCRIPTION = (
-    "Shows a small interactive HTML page live in the chat above your reply. Show one whenever it makes the "
-    "answer clearer: numbers with a trend, comparison or distribution as a chart; anything the person can "
-    "explore, switch, filter or calculate; any visual or interactive thing they ask for. The reply still gives "
-    "the written answer and its sources; a static table, check, procedure or flow stays a block or ```mermaid. "
-    "Never use a view to hand over a file. Never mention HTML, code, libraries or file names. `html`: "
-    "everything inline, nothing from another host; images data: or blob:. Libraries: "
-    f'<script src="{_CHART_JS}">, {_D3}; three.js via importmap '
-    f'{{"three":"{_THREE}three.module.js","three/addons/":"{_THREE}addons/"}} (only '
-    f'controls/OrbitControls.js). No emoji; icons: <script src="{_LUCIDE}">, <i data-lucide="flame"></i> '
-    "(Lucide names), then lucide.createIcons(). Colours: only the theme variables on :root, never fixed "
-    "colours, also in SVG fill/stroke (canvas: read them with getComputedStyle); they follow light and dark "
-    "mode. --background --foreground --card --popover --secondary --muted --primary --accent --destructive "
-    "--warning --success --info, each with a -foreground for text on it (--muted-foreground is secondary "
-    "text); --success-subtle --warning-subtle --info-subtle --destructive-subtle tint a status area; --border "
-    "--input --ring; --chart-1 to --chart-6 for series; --radius --font-sans --font-mono. The base sheet sets "
-    "text and font and styles button, input, select, textarea, checkbox and range. Classes: .stack column, "
-    ".row wrapping row of controls, .grid tiles, .panel muted tile, .table bordered table, .badge status chip "
-    "(.success .warning .destructive .info), .tabs segmented switch of <button role=tab aria-selected> (you "
-    "set aria-selected), button.primary the one main action, .chart 240px chart box. Leave html, body and the "
-    "outer element without background, outer card, border, banner title or side padding; a box with its own "
-    "background gets 16px padding and var(--radius) corners. Text 14px or more. Charts get fixed pixel "
-    "heights; content sets the height, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults from `title`."
+    "Shows a small page you write as a live view in the answer. Before your first view in a conversation, read "
+    "view_guide: when a view is right, how to place it, the theme, the layout classes and the libraries. `html`: "
+    "one self-contained page, everything inline, nothing from another host; images data: or blob:; libraries "
+    "only as the guide names them; at most 256 KB. Colours only as the theme's variables (var(--chart-1)), never "
+    "a literal colour; the content sets the height, never vh. Never use a view to hand over a file. `path` (`"
+    + DRAFT_ROOT
+    + "<name>.html`) defaults from `title`; the same path again updates the view."
+)
+
+_VIEW_GUIDE_DESCRIPTION = (
+    "Returns the guide to show_view: when a view earns its place and when words, a table or a block are better, "
+    "where to place it in the answer, the theme variables, layout classes and libraries, with worked examples. "
+    "`form` (chart, drawing, control, 3d) keeps only that form's library notes; leave it out for all."
 )
 
 _NO_CONVERSATION = (
@@ -140,7 +140,31 @@ def _input_refusal(title: str, html: str) -> str | None:
             f"Error: `html` is {size // 1024} KB; at most {MAX_VIEW_BYTES // 1024} KB. Put less data in the page. "
             "Nothing was shown."
         )
-    return viewport_refusal(html)
+    return viewport_refusal(html) or colour_refusal(html)
+
+
+def view_position(path: str) -> int | None:
+    registry = get_card_registry()
+    if registry is None:
+        return None
+    for index, card in enumerate(registry.snapshot()):
+        if card.get("type") == "document_draft" and card.get("path") == path:
+            return index + 1
+    return None
+
+
+def _shown(title: str, path: str) -> str:
+    position = view_position(path)
+    place = (
+        f"Write [[card:{position}]] on a line of its own where the reader needs it: a sentence before it says what "
+        "it shows, the sentence after it gives the one takeaway. Unplaced, it lands after your answer. "
+        if position is not None
+        else ""
+    )
+    return (
+        f"Shown as {title} ({path}). {place}Don't describe what the view already shows. To change it, call "
+        "show_view again with the same path."
+    )
 
 
 async def run_show_view(title: str, html: str, path: str | None = None) -> str:
@@ -158,12 +182,53 @@ async def run_show_view(title: str, html: str, path: str | None = None) -> str:
     refusal = await backend.ashow(view_path, html, title)
     if refusal is not None:
         return f"Error: {refusal} Nothing was shown."
-    return (
-        f"Shown to the reader above your reply as {title} ({view_path}). Don't mention or describe the view; "
-        "reply with only what it doesn't already say. To change it, call show_view again with the same path."
+    return _shown(title, view_path)
+
+
+@cache
+def _guide() -> str:
+    return _GUIDE_FILE.read_text(encoding="utf-8")
+
+
+def view_guide_text(form: ViewForm | None = None) -> str:
+    if form is None:
+        return _guide()
+    return "\n".join(
+        line
+        for line in _guide().split("\n")
+        if not any(line.startswith(bullet) and form not in forms for bullet, forms in _LIBRARY_FORMS.items())
     )
+
+
+async def run_view_guide(form: ViewForm | None = None) -> str:
+    return view_guide_text(form)
 
 
 @register_function(config_type=ShowViewConfig)
 async def show_view(tool_config: ShowViewConfig, builder: Builder):
     yield FunctionInfo.from_fn(run_show_view, description=_SHOW_VIEW_DESCRIPTION)
+
+
+declare(
+    ToolDeclaration(
+        name="view_guide",
+        nat_type="view_guide",
+        chat=True,
+        evidence=NotASource("returns the fixed guide to drawing a view"),
+        corpus=None,
+        status="status.action.viewShown",
+        step="view",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "returns a fixed text; reads no collection"),
+    )
+)
+
+
+class ViewGuideConfig(FunctionBaseConfig, name="view_guide"): ...
+
+
+@register_function(config_type=ViewGuideConfig)
+async def view_guide(tool_config: ViewGuideConfig, builder: Builder):
+    yield FunctionInfo.from_fn(run_view_guide, description=_VIEW_GUIDE_DESCRIPTION)

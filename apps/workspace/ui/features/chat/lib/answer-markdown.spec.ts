@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildCitationModel, CitationAccumulator, type CitedDocument } from './citations'
 import type { CitationSource } from '../types'
+import { viewCardLabels } from '@/lib/text/card-markers'
 import {
   answerMarkdown,
   answerMarkdownWithSources,
@@ -61,6 +62,21 @@ describe('stripCardMarkers', () => {
     expect(stripCardMarkers('Erster Absatz.\n\n[[callout]]\n\nZweiter Absatz.')).toBe(
       'Erster Absatz.\n\nZweiter Absatz.'
     )
+  })
+
+  it('puts a placed view’s title where the view stood, once, and drops other cards’ markers', () => {
+    const cards = [
+      { type: 'document_draft', title: 'Flächen je Geschoss', path: '/drafts/a.html', version: 1, view: true },
+      { type: 'formula', title: 'Formel' },
+    ]
+    const md = 'Vorher.\n\n[[card:1]]\n\nDanach.\n\n[[card:2]]\n\n[[card:1]]\n\n[[card:7]]\n\nEnde.'
+    expect(stripCardMarkers(md, viewCardLabels(cards))).toBe(
+      'Vorher.\n\n*Flächen je Geschoss*\n\nDanach.\n\nEnde.'
+    )
+  })
+
+  it('strips every marker in a row of lines, not every other one', () => {
+    expect(stripCardMarkers('A [[card:1]]\nB [[card:2]]\nC [[card:3]]')).toBe('A\nB\nC')
   })
 
   it('leaves an answer without markers byte-identical apart from trimming', () => {

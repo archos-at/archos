@@ -37,7 +37,7 @@ Chosen option: one primitive, `HtmlView`, an iframe with a locked policy, shown 
 
 | Surface | Source | Trust |
 |---|---|---|
-| The agent's `show_view` tool | writes `/drafts/<slug>.html` and presents it; the `document_draft` card carries `view: true` and is the bare view above the reply, no file chrome (fullscreen and source with download on hover) | `agent`: inline scripts and styles |
+| The agent's `show_view` tool | writes `/drafts/<slug>.html` and presents it; the `document_draft` card carries `view: true` and is the bare view where the reply places its `[[card:N]]` marker (after the answer when unplaced), no file chrome (fullscreen and source with download on hover) | `agent`: inline scripts and styles |
 | An HTML draft in the working directory | the same view route | `agent` |
 | An uploaded or mailed `.html` in the document pane | `GET /api/documents/[id]/view` | `foreign`: only the bootstrap script, which carries a per-response nonce |
 | A ```` ```html ```` fence in an answer | `srcdoc`, shown as the view; the source sits behind a small corner button, and a placeholder stands in while the fence streams | `agent`; only inside agent-authored Markdown (`AgentAuthoredMarkdown`), never in a document or a colleague's message |
@@ -55,9 +55,9 @@ How it is held (`apps/workspace/bff/html-views/`):
   (ADR-0161) does not name.
 * **Libraries from our host.** An `agent` view's `script-src` adds `'self'`, so it can load the pinned
   set in `bff/html-views/view-libraries.json` (Chart.js, d3, three.js with OrbitControls, and Lucide, the workspace's icon set, which the base sheet
-  sizes inline as `svg.lucide`; `show_view` asks for these icons and no emoji) from
+  sizes inline as `svg.lucide`; the view guide asks for these icons and no emoji) from
   `/view-libs/<package>@<version>/`. `scripts/copy-view-libs.mjs` stages them on install, dev and build
-  and fails when a version differs from the installed package; `show_view`'s description names the same
+  and fails when a version differs from the installed package; the view guide (`view_guide.md`) names the same
   paths, and `test_show_view.py` fails when they drift. A sandboxed frame has an opaque origin, so a
   module import is a CORS request without cookies: the files are served with
   `Access-Control-Allow-Origin: *`, immutable caching, outside the auth proxy (`proxy.ts` matcher) and
@@ -78,16 +78,26 @@ How it is held (`apps/workspace/bff/html-views/`):
 * **Theme.** The first theme rides the URL fragment so the first paint is right; changes arrive as
   `host-context-changed`. Variables use shadcn names (`--background`, `--card`, `--border`, `--chart-1`..),
   a small base sheet sets text and font and styles form controls and buttons, and optional classes
-  (`.stack .row .grid .panel .table .badge .tabs .chart`, `button.primary`) cover the common shapes; `show_view`'s
-  description names every variable and class, and `test_show_view.py` fails when one is missing. They copy the answer blocks beside them: a `.panel` is a `:::metrics` tile, a
+  (`.stack .row .grid .panel .table .badge .tabs .chart`, `button.primary`) cover the common shapes; the view guide
+  names every variable and class, and `test_show_view.py` fails when one is missing. They copy the answer blocks beside them: a `.panel` is a `:::metrics` tile, a
   `.table` the answer's table, a `.badge` the app's `Chip` on its status tint (`--success-subtle` and
   siblings, read from the app's feedback tints), `.tabs` the app's segmented `Tabs` (the selected one on `--card`),
   text at the app's 440 weight, headings at 500.
-* **When.** The chat prompt's `<formatting>` asks for a view beside the written answer whenever numbers have a
-  trend, comparison or distribution, the person can explore, switch, filter or calculate, or asks for something
-  visual; blocks and mermaid stay for static content. The tool result tells the model not to describe the view.
+* **When.** The chat prompt's `<formatting>` holds one principle: a view earns its place when it carries what
+  words cannot (the shape of data, a structure, a sequence, a spatial layout, a quantity to vary), its form follows
+  what the reader must do (a table to look up, a chart to see a pattern, a drawing to see how something works, a
+  control for what-if), and a definition, a single value or a table already shown gets none. The examples and the
+  design rules live in `view_guide.md`, which the `view_guide` tool returns when the model is about to draw, so the
+  static prompt stays small.
+* **Where.** The stream shows only the last model call as the answer (`answer_stream.py` retracts prose a call
+  that also asks for tools wrote), so a view cannot sit at its tool call's position. `show_view`'s result hands
+  the model the view's `[[card:N]]`, the marker every tool card uses; the reply writes it between the paragraphs
+  it belongs to, a sentence before and the takeaway after. An unplaced view lands after the answer; a second
+  marker for the same view is dropped; copy, share, export and agent-read text print the view's title there.
 * **`show_view`** rejects viewport-height units (`vh`, `dvh`, `height: 100%` on the root): the frame grows with its
-  content, so they never settle. That is its one hard rejection.
+  content, so they never settle. It also sends back literal colours (hex, `rgb()`, `hsl()`, named colours in a
+  colour property, SVG attribute or script setter; `var()`, `transparent`, `currentColor` and `inherit` pass),
+  naming the first three with the theme variable to use, because a fixed colour breaks in dark mode.
 
 Borrowed from t3code's HTML renders (`docs/user/html-renders.md`, `packages/shared/src/htmlRender.ts` in
 pingdotgg/t3code): an explicit render tool, the two-layer sandbox, MCP Apps method names, the theme in the
@@ -123,10 +133,11 @@ same views to an outside host (ADR-0142).
 * `next-config.html-views.spec.ts` pins `frame-src 'self' blob:` on app pages and the headers on the view routes.
 * `html-view-frame.spec.tsx` pins the sandbox attribute, the link confirm and the message source check;
   `html-fence.spec.tsx` pins that a fence previews only in agent-authored Markdown.
-* `test_show_view.py` pins the viewport rejection and the size limit.
+* `test_show_view.py` pins the viewport and colour rejections, the size limit, the marker in the result, and that
+  the guide names every theme variable, kit class and staged library.
 
 ## More Information
 
 Revisit when a view needs host data or a tool call: that needs a separate sandbox origin first, with the
 view's frame on a domain of its own, before any such channel opens. Open: a self-check like t3's
-`html_preview` (screenshot and console to the agent), and a platform skill with worked examples.
+`html_preview` (screenshot and console to the agent). The worked examples are in `view_guide.md`.

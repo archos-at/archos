@@ -7,6 +7,7 @@ import type { Node, Parent } from 'unist'
 import {
   CALLOUT_SLOT_INDEX,
   hasPlacedCalloutMarker,
+  onceEachCardMarker,
   placedCardIndices,
   remarkCardMarkers,
   unplacedCardIndices,
@@ -304,5 +305,18 @@ describe('a rejected card in the middle keeps every marker and decision bound', 
       decided('memory_proposal-2'),
     )
     expect(reconcileCardInteractions(decided('memory_proposal-1'), cards, validated())).toBeUndefined()
+  })
+})
+
+describe('onceEachCardMarker', () => {
+  test('keeps the first marker of a card and drops a repeat', () => {
+    expect(onceEachCardMarker('A.\n\n[[card:1]]\n\nB.\n\n[[card:1]]\n\n[[card:2]]')).toBe(
+      'A.\n\n[[card:1]]\n\nB.\n\n\n[[card:2]]'
+    )
+  })
+
+  test('leaves a marker inside a code fence and an answer without repeats alone', () => {
+    const md = '[[card:1]]\n\n```\n[[card:1]]\n```'
+    expect(onceEachCardMarker(md)).toBe(md)
   })
 })

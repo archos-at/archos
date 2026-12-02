@@ -30,7 +30,9 @@ export async function messagesForAgent(
   return {
     ...page,
     messages: page.messages.map((message) =>
-      message.role === 'assistant' ? { ...message, content: answerTextForAgent(message.content, { projectValue }) } : message
+      message.role === 'assistant'
+        ? { ...message, content: answerTextForAgent(message.content, { projectValue, cards: message.metadata?.cards }) }
+        : message
     ),
   }
 }

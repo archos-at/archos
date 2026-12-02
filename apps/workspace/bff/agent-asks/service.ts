@@ -256,7 +256,7 @@ async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<Ask
         styles: (await citationStylesFor(row.organizationId)) ?? undefined,
       })
       const projectValue = await projectValuesFor(message.content, conversation?.projectId ?? null, row.organizationId)
-      answer = { messageId, text: answerTextForAgent(message.content, { projectValue }), ...evidence }
+      answer = { messageId, text: answerTextForAgent(message.content, { projectValue, cards: cardsOf(message.metadata) }), ...evidence }
     }
   }
   return {
@@ -410,3 +410,6 @@ export async function recordAskOutcome(request: TurnOutcomeRequest): Promise<boo
   const ended = await withSystemReader(ask.organizationId, 'agent-host', () => endAsk(ask.organizationId, ask.id, askEndOf(request)))
   return ended !== null
 }
+
+const cardsOf = (metadata: unknown): unknown =>
+  typeof metadata === 'object' && metadata !== null ? (metadata as { cards?: unknown }).cards : undefined
