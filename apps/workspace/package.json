@@ -132,6 +132,7 @@
     "http-proxy": "^1.18.1",
     "ioredis": "^6.0.0",
     "katex": "^0.19.1",
+    "lucide": "1.75.0",
     "lucide-react": "^1.75.0",
     "mailauth": "^8.1.0",
     "marked": "^18.2.1",

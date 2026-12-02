@@ -22,6 +22,7 @@ export const HTML_VIEW_BASE_CSS = [
   ':where(button){min-height:32px;padding:4px 12px;border:1px solid var(--border);border-radius:calc(var(--radius) - 2px);background:var(--card);cursor:pointer}',
   ':where(button):hover{background:var(--muted)}',
   ':where(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--accent)}',
+  ':where(svg.lucide){width:1.15em;height:1.15em;vertical-align:-0.2em;flex:none;stroke-width:2}',
   ':where(:focus-visible){outline:2px solid var(--ring)}',
   ':focus-visible{outline-width:2px!important;outline-offset:-2px!important}',
   '@media (pointer:coarse){:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){font-size:16px}:where(button,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:44px}:where(button){min-width:44px}}',

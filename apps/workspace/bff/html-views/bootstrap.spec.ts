@@ -34,6 +34,12 @@ describe('kit and theme', () => {
     expect(HTML_VIEW_BASE_CSS).toContain('var(--foreground)')
   })
 
+  it('sets an icon the view draws inline at the size of its text', () => {
+    expect(HTML_VIEW_BASE_CSS).toContain(
+      ':where(svg.lucide){width:1.15em;height:1.15em;vertical-align:-0.2em;flex:none;stroke-width:2}'
+    )
+  })
+
   it.each(['light', 'dark'] as const)(
     'the %s default theme defines every variable once',
     (appearance) => {
