@@ -387,7 +387,10 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       )
       const nameOf = new Map(rows.map((row) => [String(row.id), row.filename]))
       const order = ids.map((id) => nameOf.get(id))
-      expect(order.indexOf('level-b.pdf')).toBeLessThan(order.indexOf('level-c.pdf'))
+      const plan2 = order.indexOf('level-b.pdf')
+      const plan10 = order.indexOf('level-c.pdf')
+      expect(plan2).toBeGreaterThanOrEqual(0)
+      expect(plan10).toBeGreaterThan(plan2)
     })
 
     it('shows a held row to its uploader and the reviewers only', async () => {
