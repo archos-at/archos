@@ -2208,6 +2208,10 @@
     "de": "Beim Vergleich zweier Fassungen wird der Plan jetzt nur einmal benannt, jedes Blatt größer angezeigt und die wichtigen Änderungen werden zuerst aufgelistet; Änderungen im Plankopf stehen am Ende. Im Chat zeigt eine Vergleichskarte zuerst das Wesentliche, nennt die Anzahl der kleineren Änderungen in einer Zeile und öffnet den Vergleich mit einem Klick auf der betreffenden Seite."
   },
   {
+    "en": "Comparing two Fassungen now shows the plans as large as the screen allows. It opens in the view that shows the drawing largest for its format, keeps the view you last chose, and the list of changes folds away to a slim strip (or with the key L) while the numbered markers stay on the plan.",
+    "de": "Beim Vergleich zweier Fassungen werden die Pläne jetzt so groß wie möglich angezeigt. Die Ansicht öffnet sich mit der für das jeweilige Format größtmöglichen Darstellung der Zeichnung, merkt sich die zuletzt gewählte Ansicht und klappt die Änderungsliste zu einem schmalen Streifen ein (oder per Taste L), während die nummerierten Markierungen auf dem Plan bleiben."
+  },
+  {
     "en": "Comparing two Fassungen of a drawing now reads both files: every place where lines or printed text changed is boxed exactly, a changed dimension shows before and now, the overlay lays the sheets exactly on one another even when cut differently, and a markup drawn over the PDF is named as one.",
     "de": "Beim Vergleich zweier Fassungen einer Zeichnung werden jetzt beide Dateien ausgelesen: Jede Stelle, an der sich Linien oder gedruckter Text geändert haben, wird exakt eingerahmt, bei geänderten Maßen werden alter und neuer Wert angezeigt, die Überlagerung legt die Zeichnungsblätter auch bei unterschiedlichem Zuschnitt exakt übereinander, und eine über das PDF gezeichnete Markierung wird als solche erkannt."
   },
