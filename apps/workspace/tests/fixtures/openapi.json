@@ -16721,6 +16721,113 @@
         }
       }
     },
+    "/api/projects/{id}/room-schedule-compare": {
+      "post": {
+        "operationId": "project-room-schedule-compare",
+        "summary": "Compare the rooms of floor plans with a room schedule",
+        "description": "Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule (xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area, and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "plans": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "A PDF floor plan of this project, from a project document listing."
+                        },
+                        "pages": {
+                          "description": "1-based pages to read; every page when left out.",
+                          "minItems": 1,
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2000
+                          }
+                        }
+                      },
+                      "required": [
+                        "documentId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The plans whose room stamps are compared."
+                  },
+                  "scheduleId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The room schedule or area list of this project: an xlsx, csv or a PDF that prints a table."
+                  }
+                },
+                "required": [
+                  "plans",
+                  "scheduleId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Compare the rooms of floor plans with a room schedule",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/quarantine/decisions": {
       "post": {
         "operationId": "quarantine-decide",

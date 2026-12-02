@@ -155,6 +155,7 @@ export function useDocumentReview(
       content: {
         kind: AnnotationKind
         body: string
+        basis?: string | null
         mentions?: MarkMention[]
         assigneeUserId?: string | null
         dueOn?: string | null

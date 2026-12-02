@@ -1926,6 +1926,16 @@
    "withheld": null,
    "reason": null
   },
+  "project-room-schedule-compare": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "quarantine-decide": {
    "kind": "catalog",
    "domain": "review",

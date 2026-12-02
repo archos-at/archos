@@ -209,6 +209,13 @@ _Avoid_: ticket, issue, Mangel for every mark (a Mangel is one *Art*); comment,
 for the mark itself rather than an answer in its thread; „{productName} zuweisen“:
 work is assigned to people and delegated to ARCHOS.
 
+**Room schedule** (Raumbuch, also Raumprogramm or Flächenaufstellung):
+The project's list of rooms: number, name, area, often the floor finish, kept
+as a spreadsheet or printed as a table. The *room schedule check* compares it
+with the room stamps of the plans and names every room that matches, deviates,
+stands on one side only or cannot be decided.
+_Avoid_: room book, room list for the file itself.
+
 **Zurückgehalten** (held back):
 An upload the content check (*Inhaltsprüfung*) keeps from every model until
 someone with the right *prüft* it and lets it through (*zulassen*, “allow”) or
