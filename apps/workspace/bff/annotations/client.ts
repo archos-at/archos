@@ -19,6 +19,7 @@ import {
   type UpdateAnnotationRequest,
   type UpdateReplyRequest,
 } from './types'
+import { annotationBatchResponseSchema, type CreateAnnotationBatchRequest } from './batch-wire'
 
 export type AnnotationFetch = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -98,6 +99,18 @@ export function createAnnotation(
   { peerId, run = defaultFetch }: WriteOptions = {}
 ): Promise<AnnotationView> {
   return request(run, annotationsPath(documentId), json('POST', input, peerId), one)
+}
+
+export const annotationBatchPath = (documentId: string) => `${annotationsPath(documentId)}/batch`
+
+export function createAnnotationBatch(
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView[]> {
+  return request(run, annotationBatchPath(documentId), json('POST', input, peerId), (value) =>
+    annotationBatchResponseSchema.parse(value).annotations
+  )
 }
 
 export function updateAnnotation(

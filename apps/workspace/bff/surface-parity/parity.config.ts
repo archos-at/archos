@@ -135,6 +135,22 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/document-revisions.tsx' },
     chat: { card: 'revision_compare', component: 'features/cards/components/RevisionCompareCard.tsx' },
   },
+  planCheck: {
+    summary: 'Check plans against each other: a check plan a person starts, its findings set on the sheets',
+    operations: [
+      'plan-check-create',
+      'plan-check-get',
+      'plan-check-list',
+      'plan-check-update',
+      'plan-check-start',
+      'plan-check-point-record',
+      'plan-check-finding-add',
+      'plan-check-finish',
+      'plan-check-cancel',
+    ],
+    canvas: { component: 'features/documents/components/review/plan-check-action.tsx' },
+    chat: { card: 'plan_check', component: 'features/plan-checks/components/plan-check-card.tsx' },
+  },
   askAboutBox: {
     summary: 'Draw a box on a page and ask about it; ' + PRODUCT_NAME + ' answers in context of that box',
     canvas: { component: 'features/documents/hooks/use-canvas-ask.ts' },
@@ -180,6 +196,12 @@ export const SURFACE_CAPABILITIES = {
     operations: ['document-measure', 'drawing-measure'],
     canvas: { component: `${REVIEW}/measure/measure-layer.tsx` },
     chat: { step: 'action' },
+  },
+  findingsFromCount: {
+    summary: 'Turn every place a count of a symbol found into a finding on the sheet, in one step',
+    operations: ['annotation-batch-create'],
+    canvas: { component: `${REVIEW}/measure/count-findings.tsx` },
+    chat: { card: 'operation_proposal', component: 'features/cards/components/ProposalReceipt.tsx' },
   },
   calibrateScale: {
     summary: 'Calibrate a drawing’s scale: two points on a page, their true length and the region the scale holds for',

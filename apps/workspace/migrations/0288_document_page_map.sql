@@ -1,5 +1,5 @@
--- 0287: document_page_map, what each page of an uploaded PDF is, read once at
--- ingest (the page map, ADR-0064 use 14). One row per page: the kind of page
+-- 0288: document_page_map, what each page of an uploaded PDF is, read once at
+-- ingest (the page map, ADR-0064 use 16). One row per page: the kind of page
 -- (drawing, text, table, photo, form), the view a drawing shows (floor plan,
 -- section, elevation, site plan, detail), the storey a floor plan names, the
 -- box of the title block, and the drawing number, revision index and scale
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS "document_page_map" (
 );
 --> statement-breakpoint
 COMMENT ON TABLE "document_page_map" IS
-  'What each page of an uploaded PDF is, read once at ingest (0287, ADR-0064 use 14): kind and view decided, title block located, drawing number, index, scale and storey read from the text layer. Derived index data: a reading replaces the rows of a document, deleting the document deletes them.';
+  'What each page of an uploaded PDF is, read once at ingest (0288, ADR-0064 use 16): kind and view decided, title block located, drawing number, index, scale and storey read from the text layer. Derived index data: a reading replaces the rows of a document, deleting the document deletes them.';
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "document_page_map_organization_document_idx"
   ON "document_page_map" ("organization_id", "document_id");

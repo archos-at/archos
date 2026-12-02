@@ -84,20 +84,8 @@ export interface StorePageMapResponse {
 }
 
 export const sheetListQuerySchema = z.object({
-  kind: z
-    .enum(PAGE_KINDS)
-    .optional()
-    .describe('Only pages of this kind; `drawing` gives the sheets of plan sets. Omit for every mapped page.'),
-  drawingNumber: z
-    .string()
-    .trim()
-    .min(1)
-    .max(60)
-    .optional()
-    .describe(
-      'Only pages whose title block prints this drawing number, compared without case, spaces or punctuation ' +
-        '(EP-03 finds "EP 03").'
-    ),
+  kind: z.enum(PAGE_KINDS).optional().describe('Only this kind, e.g. drawing.'),
+  drawingNumber: z.string().trim().min(1).max(60).optional().describe('Only this drawing number, however spelled.'),
   ...pageQueryShape,
 })
 export type SheetListQuery = z.infer<typeof sheetListQuerySchema>

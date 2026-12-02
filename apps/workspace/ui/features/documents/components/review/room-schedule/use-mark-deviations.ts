@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
+import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
 import { isLive } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
@@ -38,23 +39,22 @@ export function useMarkDeviations(review: DocumentReview, check: RoomScheduleChe
   )
 
   const mark = useCallback(async () => {
-    setState({ phase: 'running', done: 0, count: open.length })
-    let done = 0
-    for (const { finding, body, basis } of open) {
+    const marks: AnnotationBatchMark[] = open.flatMap(({ finding, body, basis }) => {
       const plan = finding.plan
-      if (!plan) continue
+      if (!plan) return []
       const [x, y, w, h] = plan.box
-      const place = { page: plan.page, shape: 'region' as const, x, y, w: Math.min(Math.max(w, 0.005), 1 - x), h: Math.min(Math.max(h, 0.005), 1 - y) }
-      const created = await review.create({ kind: 'defect', body, basis, finding: 'deviation' }, place).catch(() => null)
-      if (!created) {
-        setState({ phase: 'failed' })
-        return
-      }
-      done += 1
-      setState({ phase: 'running', done, count: open.length })
+      const size = { w: Math.min(Math.max(w, 0.005), 1 - x), h: Math.min(Math.max(h, 0.005), 1 - y) }
+      return [{ page: plan.page, shape: 'region' as const, x, y, ...size, kind: 'defect' as const, body, basis, finding: 'deviation' as const }]
+    })
+    if (marks.length === 0) return
+    setState({ phase: 'running', done: 0, count: marks.length })
+    const created = await review.createBatch(marks).catch(() => null)
+    if (!created) {
+      setState({ phase: 'failed' })
+      return
     }
     review.select(null)
-    setState({ phase: 'done', count: done })
+    setState({ phase: 'done', count: created.length })
   }, [open, review])
 
   return { planned: planned.length, open: open.length, state, mark }

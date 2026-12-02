@@ -16,6 +16,7 @@ import { memberReader } from '@/lib/documents/document-reader'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { announceAgentWork } from '@/lib/annotations/agent-work'
 import { recordAskOutcome } from '@/lib/agent-asks/service'
+import { recordPlanCheckOutcome } from '@/lib/plan-checks/service'
 import type { TurnOutcomeRequest, TurnOutcomeResponse } from './outcome-types'
 
 export const DEFAULT_FAILURE_REASON = 'the turn ended without an answer'
@@ -118,7 +119,7 @@ export async function recordTurnOutcome(request: TurnOutcomeRequest): Promise<Tu
     'turn outcome: the chat socket names a turn by id, before any organization is known',
     () => findWakeById(request.turnId)
   )
-  if (!wake) return { settled: await recordAskOutcome(request) }
+  if (!wake) return { settled: (await recordAskOutcome(request)) || (await recordPlanCheckOutcome(request)) }
   if (wake.status !== 'started' && wake.status !== 'queued') return NOT_SETTLED
   if (request.conversationId !== documentThreadConversationId(wake.documentId, wake.actorUserId)) return NOT_SETTLED
 

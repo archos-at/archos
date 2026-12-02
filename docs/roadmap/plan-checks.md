@@ -33,7 +33,7 @@ reach alike.
 | Lay sheets on one another | Placement from shared printed texts; linework and text that differ, as places | built (`sheet_diff`), in the Fassung compare |
 | Find a room, count a symbol | The room at a point from the linework; every instance of a symbol from one example | in progress |
 | Befund | An Anmerkung with a state (Abweichung, nicht entscheidbar, eingehalten, nicht gelesen), its Beleg and its links to the same Befund on other plans | in progress |
-| Abgleich | What is compared, what not and why, who started it, how far it is, its Befunde and its coverage | open |
+| Abgleich | What is compared, what not and why, who started it, how far it is, its Befunde and its coverage | built: plan checks ([plan-checks.md](../architecture/plan-checks.md)) |
 | Raumbuch | Rooms of the plans against the rows of a list | open |
 
 ## Why it compounds

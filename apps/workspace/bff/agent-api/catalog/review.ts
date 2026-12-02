@@ -1,3 +1,4 @@
+import { createAnnotationBatchRequestSchema } from '@/lib/annotations/batch-wire'
 import { quarantineDecisionsSchema } from '@/lib/upload-screening/decisions-wire'
 import { z } from 'zod'
 import {
@@ -219,8 +220,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'List the annotations on a document',
     description:
-      'Every annotation on the document with its place, status, assignee and replies, including ' + PRODUCT_NAME + '’s open proposals. ' +
-      'A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.',
+      'Every annotation on the document: place, status, assignee, replies, and ' + PRODUCT_NAME + '’s open proposals. ' +
+      'A finding carries `finding` and `alsoIn` (the same finding on other documents).',
     method: 'GET',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -231,9 +232,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Place an annotation on a document',
     description:
-      'Sets an annotation at a place on the document (page position or text range) with a kind and a body. ' +
-      'The result of a check is a finding: `finding` (deviation, undecidable, met, not_read on a region), its evidence in `basis`, ' +
-      'and the `findingGroupId` of the same finding on another document to link them. Returns it with its number. Colleagues in `mentions` are told.',
+      'Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a ' +
+      '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told.',
     method: 'POST',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -247,10 +247,23 @@ export const reviewOperations = [
     load: () => import('@/app/api/documents/[id]/annotations/route'),
   },
   {
+    name: 'annotation-batch-create',
+    domain: 'review',
+    summary: 'Place many annotations at once',
+    description:
+      'Up to 200 points or regions on one document at once, all or none (the places a count found). ' +
+      'A shared `findingGroupId` makes them one finding.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/batch',
+    params: documentParams,
+    body: createAnnotationBatchRequestSchema,
+    load: () => import('@/app/api/documents/[id]/annotations/batch/route'),
+  },
+  {
     name: 'annotation-get',
     domain: 'review',
     summary: 'Read one annotation with its thread',
-    description: 'One annotation with its whole reply thread, status and carry links (id from annotation-list).',
+    description: 'One annotation with its thread, status and carry links (id from annotation-list).',
     method: 'GET',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -261,9 +274,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Change, resolve or reassign an annotation',
     description:
-      'Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation, or changes its `finding` ' +
-      '(null: an ordinary annotation) or `findingGroupId`; send at least one field. ' +
-      '`expectedStatus` guards against overwriting a colleague’s change; `carryToCurrent` carries it onto the current revision.',
+      'Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. ' +
+      '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -275,7 +287,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Delete one of your own annotations',
     description:
-      'Deletes an annotation its author set, permanently. A discussed or carried one is refused (409): resolve it with annotation-update.',
+      'Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.',
     method: 'DELETE',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -287,7 +299,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Reply in an annotation’s thread',
     description:
-      'Replies in an annotation’s thread; `addressesPiloti` or a mention of ' + PRODUCT_NAME + ' asks it to answer. Returns the annotation with its thread.',
+      'Replies in an annotation’s thread; `addressesPiloti` or a mention of ' + PRODUCT_NAME + ' asks it to answer.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/[annotationId]/replies',
     params: annotationParams,

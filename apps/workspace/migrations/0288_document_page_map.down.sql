@@ -1,4 +1,4 @@
--- Reverse 0287: no page map. ORDER: roll the frontend back first; the newer
+-- Reverse 0288: no page map. ORDER: roll the frontend back first; the newer
 -- build reads and writes the table.
 --
 -- Lossy, and deliberately so: every row is derived from a document at ingest

@@ -261,16 +261,11 @@ export const foldersOperations = [
   {
     name: 'project-sheet-list',
     domain: 'documents',
-    summary: 'List the sheet index of a project: what each page of its PDFs is',
+    summary: "List a project's sheet index",
     description:
-      "The project's sheet index, one row per mapped page of its uploaded PDFs: `kind` (drawing, text, table, photo, " +
-      'form) and for a drawing its `view` (floor_plan, section, elevation, site_plan, detail), as a decision model ' +
-      'judged them, and the title block box; `drawingNumber`, `revisionIndex` and `scale` read from the PDF text ' +
-      'inside that box, and `storey` from the title block or the floor plan heading. A value that was not read is ' +
-      'null, never guessed; `sources` says per value where it came from. `laterIndex` names another document that ' +
-      'prints the same drawing number at a higher index. Filter with `kind: drawing` for the plan sheets or ' +
-      '`drawingNumber` to find every document of one sheet; follow `nextCursor` (pass it as `cursor`) until it is ' +
-      'null, and open a row with document-get.',
+      'One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale, ' +
+      'storey (read from the title block text, else null), sources per value, laterIndex when another document ' +
+      'prints the same number at a higher index. Page with nextCursor; open rows with document-get.',
     method: 'GET',
     path: '/api/projects/[id]/sheets',
     params: projectParams,

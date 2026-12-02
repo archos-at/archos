@@ -7772,8 +7772,8 @@
     "/api/projects/{id}/sheets": {
       "get": {
         "operationId": "project-sheet-list",
-        "summary": "List the sheet index of a project: what each page of its PDFs is",
-        "description": "The project's sheet index, one row per mapped page of its uploaded PDFs: `kind` (drawing, text, table, photo, form) and for a drawing its `view` (floor_plan, section, elevation, site_plan, detail), as a decision model judged them, and the title block box; `drawingNumber`, `revisionIndex` and `scale` read from the PDF text inside that box, and `storey` from the title block or the floor plan heading. A value that was not read is null, never guessed; `sources` says per value where it came from. `laterIndex` names another document that prints the same drawing number at a higher index. Filter with `kind: drawing` for the plan sheets or `drawingNumber` to find every document of one sheet; follow `nextCursor` (pass it as `cursor`) until it is null, and open a row with document-get.",
+        "summary": "List a project's sheet index",
+        "description": "One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale, storey (read from the title block text, else null), sources per value, laterIndex when another document prints the same number at a higher index. Page with nextCursor; open rows with document-get.",
         "tags": [
           "documents"
         ],
@@ -7793,7 +7793,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only pages of this kind; `drawing` gives the sheets of plan sets. Omit for every mapped page.",
+              "description": "Only this kind, e.g. drawing.",
               "type": "string",
               "enum": [
                 "drawing",
@@ -7803,19 +7803,19 @@
                 "form"
               ]
             },
-            "description": "Only pages of this kind; `drawing` gives the sheets of plan sets. Omit for every mapped page."
+            "description": "Only this kind, e.g. drawing."
           },
           {
             "name": "drawingNumber",
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only pages whose title block prints this drawing number, compared without case, spaces or punctuation (EP-03 finds \"EP 03\").",
+              "description": "Only this drawing number, however spelled.",
               "type": "string",
               "minLength": 1,
               "maxLength": 60
             },
-            "description": "Only pages whose title block prints this drawing number, compared without case, spaces or punctuation (EP-03 finds \"EP 03\")."
+            "description": "Only this drawing number, however spelled."
           },
           {
             "name": "limit",
@@ -7865,7 +7865,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List the sheet index of a project: what each page of its PDFs is",
+          "title": "List a project's sheet index",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -13627,11 +13627,163 @@
         }
       }
     },
+    "/api/documents/{id}/annotations/batch": {
+      "post": {
+        "operationId": "annotation-batch-create",
+        "summary": "Place many annotations at once",
+        "description": "Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "annotations": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "shape": {
+                          "type": "string",
+                          "enum": [
+                            "point",
+                            "region"
+                          ]
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "w": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "h": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "hint",
+                            "question",
+                            "defect"
+                          ]
+                        },
+                        "body": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        "basis": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "finding": {
+                          "type": "string",
+                          "enum": [
+                            "deviation",
+                            "undecidable",
+                            "met",
+                            "not_read"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "shape",
+                        "x",
+                        "y",
+                        "kind",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "findingGroupId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "annotations"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Place many annotations at once",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/annotations": {
       "post": {
         "operationId": "annotation-create",
         "summary": "Place an annotation on a document",
-        "description": "Sets an annotation at a place on the document (page position or text range) with a kind and a body. The result of a check is a finding: `finding` (deviation, undecidable, met, not_read on a region), its evidence in `basis`, and the `findingGroupId` of the same finding on another document to link them. Returns it with its number. Colleagues in `mentions` are told.",
+        "description": "Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told.",
         "tags": [
           "review"
         ],
@@ -13874,7 +14026,7 @@
       "get": {
         "operationId": "annotation-list",
         "summary": "List the annotations on a document",
-        "description": "Every annotation on the document with its place, status, assignee and replies, including ARCHOS’s open proposals. A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.",
+        "description": "Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).",
         "tags": [
           "review"
         ],
@@ -13928,7 +14080,7 @@
       "delete": {
         "operationId": "annotation-delete",
         "summary": "Delete one of your own annotations",
-        "description": "Deletes an annotation its author set, permanently. A discussed or carried one is refused (409): resolve it with annotation-update.",
+        "description": "Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.",
         "tags": [
           "review"
         ],
@@ -13990,7 +14142,7 @@
       "get": {
         "operationId": "annotation-get",
         "summary": "Read one annotation with its thread",
-        "description": "One annotation with its whole reply thread, status and carry links (id from annotation-list).",
+        "description": "One annotation with its thread, status and carry links (id from annotation-list).",
         "tags": [
           "review"
         ],
@@ -14052,7 +14204,7 @@
       "patch": {
         "operationId": "annotation-update",
         "summary": "Change, resolve or reassign an annotation",
-        "description": "Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation, or changes its `finding` (null: an ordinary annotation) or `findingGroupId`; send at least one field. `expectedStatus` guards against overwriting a colleague’s change; `carryToCurrent` carries it onto the current revision.",
+        "description": "Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. `expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision.",
         "tags": [
           "review"
         ],
@@ -14244,7 +14396,7 @@
       "post": {
         "operationId": "annotation-reply-create",
         "summary": "Reply in an annotation’s thread",
-        "description": "Replies in an annotation’s thread; `addressesPiloti` or a mention of ARCHOS asks it to answer. Returns the annotation with its thread.",
+        "description": "Replies in an annotation’s thread; `addressesPiloti` or a mention of ARCHOS asks it to answer.",
         "tags": [
           "review"
         ],
@@ -16611,6 +16763,1001 @@
         }
       }
     },
+    "/api/projects/{id}/plan-checks/{checkId}/cancel": {
+      "post": {
+        "operationId": "plan-check-cancel",
+        "summary": "Cancel a plan check, keeping what it found",
+        "description": "Cancels a planned or running check; what it found stays. 409 once ended.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The plan check id, from plan-check-list or plan-check-create."
+            },
+            "description": "The plan check id, from plan-check-list or plan-check-create."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Cancel a plan check, keeping what it found",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/plan-checks": {
+      "post": {
+        "operationId": "plan-check-create",
+        "summary": "Propose a plan check: what is compared, the focus and the check points",
+        "description": "Drafts a plan check (planned) the person then starts: files of this project (from document-list), focus, check points. Runs without a card: the planned check is the proposal. Change it with plan-check-update.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Short, in the person’s language."
+                  },
+                  "purpose": {
+                    "description": "What it is for.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "focus": {
+                    "description": "Empty: general.",
+                    "anyOf": [
+                      {
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "dimensions",
+                            "areas",
+                            "fire_escape",
+                            "accessibility",
+                            "openings"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "documents": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "From document-list."
+                        },
+                        "versionId": {
+                          "description": "From document-version-list; default current.",
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "role": {
+                          "default": "subject",
+                          "description": "reference: what the subjects are checked against.",
+                          "type": "string",
+                          "enum": [
+                            "subject",
+                            "reference"
+                          ]
+                        },
+                        "pages": {
+                          "description": "Pages from 1; null: all.",
+                          "anyOf": [
+                            {
+                              "minItems": 1,
+                              "maxItems": 2000,
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "note": {
+                          "description": "Why this file.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "documentId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "points": {
+                    "default": [],
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": "Check points, one line each, in the person’s language."
+                  },
+                  "conversationId": {
+                    "description": "Set by the door; leave it out.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "title",
+                  "documents"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Propose a plan check: what is compared, the focus and the check points",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "plan-check-list",
+        "summary": "List the plan checks of a project",
+        "description": "A project’s plan checks, newest first, with status, progress and finding count. Read one with plan-check-get.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "planned",
+                "running",
+                "done",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the plan checks of a project",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/plan-checks/{checkId}/findings": {
+      "post": {
+        "operationId": "plan-check-finding-add",
+        "summary": "Link annotations to a running plan check as its findings",
+        "description": "Makes annotations you set on the check’s files its findings; others come back in `refused`. Only while it runs (409 otherwise); runs without a card.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The plan check id, from plan-check-list or plan-check-create."
+            },
+            "description": "The plan check id, from plan-check-list or plan-check-create."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "annotationIds": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "annotationIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Link annotations to a running plan check as its findings",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/plan-checks/{checkId}/finish": {
+      "post": {
+        "operationId": "plan-check-finish",
+        "summary": "Finish a running plan check with its summary",
+        "description": "Ends a running check with a summary; open points become not reached. Only while it runs (409 otherwise); runs without a card.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The plan check id, from plan-check-list or plan-check-create."
+            },
+            "description": "The plan check id, from plan-check-list or plan-check-create."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "description": "Two to five sentences; name what was not checked."
+                  }
+                },
+                "required": [
+                  "summary"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Finish a running plan check with its summary",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/plan-checks/{checkId}": {
+      "get": {
+        "operationId": "plan-check-get",
+        "summary": "Read a plan check: files, check points, findings and coverage",
+        "description": "One plan check: files and revisions, check points with outcome and reason, findings (annotation ids), counts and coverage.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The plan check id, from plan-check-list or plan-check-create."
+            },
+            "description": "The plan check id, from plan-check-list or plan-check-create."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a plan check: files, check points, findings and coverage",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "patch": {
+        "operationId": "plan-check-update",
+        "summary": "Change a planned plan check",
+        "description": "Changes a planned check; `documents` and `points` replace the lists. 409 once it runs. Runs without a card.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The plan check id, from plan-check-list or plan-check-create."
+            },
+            "description": "The plan check id, from plan-check-list or plan-check-create."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "purpose": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "focus": {
+                    "anyOf": [
+                      {
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "dimensions",
+                            "areas",
+                            "fire_escape",
+                            "accessibility",
+                            "openings"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "documents": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "From document-list."
+                        },
+                        "versionId": {
+                          "description": "From document-version-list; default current.",
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "role": {
+                          "default": "subject",
+                          "description": "reference: what the subjects are checked against.",
+                          "type": "string",
+                          "enum": [
+                            "subject",
+                            "reference"
+                          ]
+                        },
+                        "pages": {
+                          "description": "Pages from 1; null: all.",
+                          "anyOf": [
+                            {
+                              "minItems": 1,
+                              "maxItems": 2000,
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "note": {
+                          "description": "Why this file.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "documentId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "points": {
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": "Check points, one line each, in the person’s language."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Change a planned plan check",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/plan-checks/{checkId}/points": {
+      "post": {
+        "operationId": "plan-check-point-record",
+        "summary": "Record the outcome of check points of a running plan check",
+        "description": "Records points as checked, not_checked or undecidable (the last two with a reason the person reads); `add` appends points. Only while it runs (409 otherwise); runs without a card.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The plan check id, from plan-check-list or plan-check-create."
+            },
+            "description": "The plan check id, from plan-check-list or plan-check-create."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "points": {
+                    "minItems": 1,
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "pointId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "checked",
+                            "not_checked",
+                            "undecidable"
+                          ]
+                        },
+                        "reason": {
+                          "description": "Required for not_checked and undecidable.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pointId",
+                        "outcome"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "add": {
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                },
+                "required": [
+                  "points"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Record the outcome of check points of a running plan check",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/plan-checks/{checkId}/start": {
+      "post": {
+        "operationId": "plan-check-start",
+        "summary": "Start a plan check the person confirmed",
+        "description": "Starts a planned check and hands it to the agent in a project conversation. Only the person’s yes starts it: call it only when they asked to start this one.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The plan check id, from plan-check-list or plan-check-create."
+            },
+            "description": "The plan check id, from plan-check-list or plan-check-create."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Start a plan check the person confirmed",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/annotations": {
       "get": {
         "operationId": "project-annotation-list",
@@ -16678,6 +17825,17 @@
                 "due"
               ]
             }
+          },
+          {
+            "name": "planCheckId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the findings of this plan check, from plan-check-list.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only the findings of this plan check, from plan-check-list."
           },
           {
             "name": "limit",
@@ -16802,6 +17960,17 @@
                 "due"
               ]
             }
+          },
+          {
+            "name": "planCheckId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the findings of this plan check, from plan-check-list.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only the findings of this plan check, from plan-check-list."
           },
           {
             "name": "format",

@@ -116,7 +116,7 @@ drawing body or the file name, and a field that is not printed stays empty.
   the first page whose title block, read from the PDF's text layer, prints a
   drawing number or an Index. Nothing in it comes from a model's reading of the
   sheet, only from text the PDF holds inside the box the decision model drew
-  (ADR-0064 use 14). So `EP-03 Index C` uploaded as `scan_0314.pdf` is offered
+  (ADR-0064 use 16). So `EP-03 Index C` uploaded as `scan_0314.pdf` is offered
   as the newer Fassung of `Planung_alt.pdf` printing `EP-03 Index B`, with
   `basis: title_block`, and a person confirms it.
 - A title block beats the file name, because it is what the office printed on

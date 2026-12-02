@@ -24,7 +24,12 @@ describe('card classification', () => {
     expect(isLiveCardType('canvas_activity')).toBe(true)
     expect(isInteractiveCardType('canvas_activity')).toBe(false)
     expect(INTERACTIVE_CARD_TYPES).not.toContain('canvas_activity')
-    expect(LIVE_CARD_TYPES).toEqual(['canvas_activity'])
+    expect(LIVE_CARD_TYPES).toEqual(['canvas_activity', 'plan_check'])
+  })
+
+  it('classifies the plan check card as live: its controls write the check', () => {
+    expect(isLiveCardType('plan_check')).toBe(true)
+    expect(isInteractiveCardType('plan_check')).toBe(false)
   })
 
   it('keeps the three classes apart, and counts both acting classes as acting', () => {

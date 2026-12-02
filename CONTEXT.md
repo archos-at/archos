@@ -594,6 +594,16 @@ _Avoid_: Unterhaltung, Gespräch.
 The person an Anmerkung or a document is assigned to, who answers it. Agents
 read "assignee".
 _Avoid_: Verantwortlich.
+**Abgleich** (plan check):
+A check of plans against each other or against a list: the files compared, each
+at its revision, a focus, the check points, and what came of each. A person
+confirms the plan before anything runs; ARCHOS then works it in a project
+conversation and sets its findings on the plans. What was not checked, and why,
+is part of the result. Agents read "plan check".
+_Avoid_: Prüfung or Check alone, which name a single verdict; Vergleich, which is
+the comparison of two revisions of one document.
+_Code_: `plan_checks`; the states are `planned`, `running`, `done`, `cancelled`.
+
 **Anfrage eines Agenten** (ask):
 A question an agent the person connected (Claude, Cursor, an A2A agent) puts
 to ARCHOS on their behalf. ARCHOS answers it like a typed question, as that

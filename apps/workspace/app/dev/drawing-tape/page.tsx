@@ -20,7 +20,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const real = window.fetch.bind(window)
     window.fetch = tapeFetch(fakeFetch(real))
     const url = new URL(window.location.href)
-    if (!url.searchParams.has('review')) {
+    if (!url.searchParams.has('review') && url.searchParams.get('variant') !== 'preview') {
       url.searchParams.set('review', '1')
       url.searchParams.set('doc', FILE.id)
       url.searchParams.set('tool', 'measure')

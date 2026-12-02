@@ -380,6 +380,15 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   preview request failed showed the previous file's picture under its own name.
   A failed request now reads „could not be loaded“ with „Erneut versuchen“, and
   a 404 reads as gone with the way out, whatever was open before.
+- **A drawing says what it can do, on the drawing.** Over the head of a drawing
+  the review can measure (`tape.available`: a PDF drawing, the person may set
+  marks) floats one strip, „Messen · Raumfläche · Zählen“ (`drawing-tools.tsx`,
+  the PDF viewer's `stageHead`), on a phone too. Each opens the review in one
+  click with the tape in hand in that mode: distance, room, count. The tools used
+  to appear only after „Anmerken“ or the review button, so nothing on the page
+  said they existed. The header keeps its one shape; comparing Fassungen stays the
+  „Ersetzt … · Änderungen zeigen“ row under it. Preview:
+  `/dev/drawing-tape?variant=preview`.
 
 ## The card of a document that is still being read
 

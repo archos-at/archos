@@ -2,7 +2,7 @@
 # area: documents
 features:
   - >
-    At the top level of a project's files, a "Planliste" lists every drawing sheet in the
+    At the top level of a project's files, a new list shows every drawing sheet in the
     project's PDFs, whatever the files are called: drawing number, view, storey, revision
     letter and scale, read from what is printed in each sheet's title block. {productName}
     can list it for you in the chat too.

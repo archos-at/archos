@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The page map (migration 0287) against a REAL Postgres through the restricted
+ * The page map (migration 0288) against a REAL Postgres through the restricted
  * runtime role:
  *
  *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \

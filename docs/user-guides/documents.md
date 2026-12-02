@@ -91,7 +91,7 @@ Being read is not the same as being known to be a particular document. A file
 you uploaded but have not yet linked to its role still appears here, because
 ARCHOS cannot tell that it is the Energieausweis until you link it.
 
-Also at the top level, „Planliste“ lists the drawing sheets of the project's
+Also at the top level, the sheet index („Planliste“) lists the drawing sheets of the project's
 PDFs, one line per sheet, however the files are named: „EP-03 · Grundriss EG ·
 Index C · 1:100“, then the file and its page. ARCHOS looks at every page of an
 uploaded PDF once to tell what it shows (Grundriss, Schnitt, Ansicht, Lageplan,
