@@ -362,17 +362,18 @@ const FEEDBACK_IMAGE_READ_LIMIT = {
  *
  * Every call is a paid transcription the member is never billed for and no
  * budget counts (ADR-0015 budgets deliberately skip it), so this rule is the
- * only bound on what one member can make the platform spend. A recording is at
- * most 45 seconds, so one a minute is a person talking without pause; the
- * hourly clause is a long working session of dictated messages, and the burst
- * clause stops a stuck retry loop within the minute.
+ * only bound on what one member can make the platform spend. A recording is
+ * sent in parts of 30 to 90 seconds, cut at a pause, each one call; a person
+ * talking without pause makes two a minute. The hourly clause is a long working
+ * session of dictated messages, and the burst clause stops a stuck retry loop
+ * within the minute.
  * @type {LimitRule}
  */
 const DICTATION_LIMIT = {
   name: 'dictation',
-  limit: 120,
+  limit: 300,
   windowMs: 60 * 60 * 1000,
-  burst: { limit: 6, windowMs: 60 * 1000 },
+  burst: { limit: 10, windowMs: 60 * 1000 },
 }
 
 /**

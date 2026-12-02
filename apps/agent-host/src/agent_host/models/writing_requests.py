@@ -94,7 +94,8 @@ class GenerateConversationTitleResponse(BaseModel):
     )
 
 
-MAX_DICTATION_AUDIO_BYTES = 4 * 1024 * 1024
+MAX_DICTATION_AUDIO_BYTES = 16 * 1024 * 1024
+MAX_DICTATION_DURATION_MS = 900_000
 
 DictationAudioFormat = Literal["webm", "ogg", "m4a"]
 
@@ -110,7 +111,7 @@ class DictationRequest(BaseModel):
     duration_ms: int | None = Field(
         default=None,
         ge=0,
-        le=120_000,
+        le=MAX_DICTATION_DURATION_MS,
         description="Length the browser measured; recorded when the provider reports none",
     )
     locale: str | None = Field(
@@ -121,10 +122,22 @@ class DictationRequest(BaseModel):
             "transcription language, because a German sentence with English terms must stay mixed"
         ),
     )
+    context: str | None = Field(
+        default=None,
+        max_length=4000,
+        description=(
+            "Text that comes before the dictation: the end of the draft before the caret, masked by the "
+            "composer's screening, and the parts of this dictation already written. The write-up continues it"
+        ),
+    )
 
 
 class DictationResponse(BaseModel):
     text: str = Field(default="", description="Cleaned transcript; empty for silence or on failure")
+    polished: bool = Field(
+        default=False,
+        description="True when the small model rewrote the transcript; false when the deterministic cleanup stands",
+    )
     audio_seconds: float | None = Field(default=None, description="Seconds of audio transcribed")
     model: str | None = Field(default=None, description="The model that produced the transcript")
     error: str | None = Field(

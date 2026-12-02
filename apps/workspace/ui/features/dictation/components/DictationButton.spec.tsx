@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import { WAVE_BARS, waveHeight } from '../hooks/use-dictation'
 import { MICROPHONE_ANSWER_LIMIT_MS, STOP_LIMIT_MS } from '../lib/dictation-machine'
+import { PART_MAX_MS } from '../lib/dictation-parts'
 import { PERMISSION_QUERY_LIMIT_MS } from '../lib/recording-support'
 import { DictationButton } from './DictationButton'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -138,13 +139,40 @@ describe('DictationButton', () => {
   })
 
   test(`stops by itself after ${MAX_DICTATION_SECONDS} seconds`, async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ text: 'Lang.' })))
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ text: 'Lang.' })))
     const { onTranscript } = renderButton()
 
     await recordFor(MAX_DICTATION_SECONDS * 1000 + 50)
 
-    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Lang.'))
+    const parts = Math.ceil((MAX_DICTATION_SECONDS * 1000) / PART_MAX_MS)
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith(Array(parts).fill('Lang.').join(' ')))
+    expect(fetchMock).toHaveBeenCalledTimes(parts)
     expect(FakeRecorder.last?.state).toBe('inactive')
+  })
+
+  test('a long recording sends its first part while the member is still talking, after the draft', async () => {
+    fetchMock.mockImplementation(async (_url, init) => {
+      const part = (init?.body as FormData).get('part')
+      return new Response(JSON.stringify({ text: part === '0' ? 'Erster Teil.' : 'Zweiter Teil.' }))
+    })
+    const onTranscript = vi.fn()
+    render(
+      <DictationButton locale="de" onTranscript={onTranscript} onError={vi.fn()} readContext={() => 'Kurz vorweg:'} />,
+    )
+
+    await recordFor(PART_MAX_MS + 100)
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(screen.getByTestId('dictation-recording')).toBeInTheDocument()
+    const first = fetchMock.mock.calls[0][1]?.body as FormData
+    expect(first.get('context')).toBe('Kurz vorweg:')
+
+    fireEvent.click(screen.getByTestId('dictation-recording'))
+
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Erster Teil. Zweiter Teil.'))
+    const second = fetchMock.mock.calls[1][1]?.body as FormData
+    expect(second.get('part')).toBe('1')
+    expect(second.get('context')).toBe('Kurz vorweg: Erster Teil.')
   })
 
   test('a silent recording is never sent and inserts nothing', async () => {
@@ -421,5 +449,49 @@ describe('DictationButton', () => {
 
     await recordFor(2000)
     expect(FakeRecorder.startedWith).toEqual([])
+  })
+})
+
+describe('hold to talk and discard', () => {
+  test('holding the button records, and letting go inserts', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ text: 'Prüf das Stiegenhaus.' })))
+    const { onTranscript } = renderButton()
+
+    fireEvent.pointerDown(await screen.findByTestId('dictation-button'), { button: 0 })
+    await screen.findByTestId('dictation-recording')
+    await act(async () => {
+      vi.advanceTimersByTime(2000)
+    })
+    fireEvent.pointerUp(window)
+
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Prüf das Stiegenhaus.'))
+  })
+
+  test('a quick tap keeps recording until the next press', async () => {
+    renderButton()
+
+    const button = await screen.findByTestId('dictation-button')
+    fireEvent.pointerDown(button, { button: 0 })
+    fireEvent.pointerUp(window)
+    await screen.findByTestId('dictation-recording')
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(screen.getByTestId('dictation-recording')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('Escape discards the recording without sending it', async () => {
+    const { onTranscript, onError } = renderButton()
+
+    await recordFor(2000)
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await screen.findByTestId('dictation-button')
+    expect(track.stop).toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(onTranscript).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
   })
 })

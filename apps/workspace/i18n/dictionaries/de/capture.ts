@@ -24,7 +24,7 @@ export const capture: typeof en.capture = {
     recording: 'Aufnahme läuft',
     tapToInsert: 'Tippen zum Einfügen',
     elapsedOfLimit: '{elapsed} von {limit}',
-    transcribing: 'Wird verschriftlicht …',
+    transcribing: 'Wird ausformuliert …',
     dismiss: 'Ausblenden',
   },
 }

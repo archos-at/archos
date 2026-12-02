@@ -51,7 +51,13 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { createDictationChannel, insertTranscript, type ComposerCaret } from '@/features/dictation'
+import {
+  createDictationChannel,
+  createDictationShortcut,
+  insertTranscript,
+  textBeforeDictation,
+  type ComposerCaret,
+} from '@/features/dictation'
 import { useFileUpload } from '@/features/documents'
 import type { TrackedFile } from '@/features/documents/types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -406,7 +412,20 @@ export function useInputAreaController({
     [message, replaceComposerText]
   )
 
+  const draftRef = useRef(message)
+  useEffect(() => {
+    draftRef.current = message
+  }, [message])
+  const readDictationContext = useCallback(
+    () => screenChat(textBeforeDictation(draftRef.current, dictationCaretRef.current)).text,
+    [screenChat]
+  )
+
   const dictationChannel = useMemo(() => createDictationChannel(), [])
+  const dictationShortcut = useMemo(
+    () => createDictationShortcut(() => dictationChannel.get()),
+    [dictationChannel]
+  )
   const reportDictationError = useCallback(
     (text: string) => setComposerNote({ text, tone: 'error' }),
     []
@@ -599,7 +618,9 @@ export function useInputAreaController({
     slash,
     reference,
     handleTranscript,
+    readDictationContext,
     dictationChannel,
+    dictationShortcut,
     reportDictationError,
     explainDictation,
     threadAwaitsHuman,

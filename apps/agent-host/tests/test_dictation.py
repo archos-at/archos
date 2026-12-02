@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 
@@ -13,6 +14,7 @@ from httpx import AsyncClient
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.openrouter import NO_RETENTION_LIMITS
 from agent.common.openrouter import ZERO_DATA_RETENTION
+from agent_host.routes import _dictation_polish as polish
 from agent_host.routes import dictation as route
 from agent_host.routes._dictation_text import clean_transcript
 
@@ -127,8 +129,13 @@ def provider(monkeypatch):
 
     Provider.requests = []
     Provider.replies = []
+    Provider.polish_credential = ResolvedCredential(
+        api_key="", base_url="https://openrouter.ai/api/v1", model="x", source="none"
+    )
     monkeypatch.setattr(route, "limited_async_http_client", client)
+    monkeypatch.setattr(polish, "limited_async_http_client", client)
     monkeypatch.setattr(route, "_credential", lambda _org: Provider.credential)
+    monkeypatch.setattr(polish, "_polish_credential", lambda _org: Provider.polish_credential)
     booked: list[dict] = []
     monkeypatch.setattr("agent.common.cost_tracking._post_usage_events", booked.append)
     Provider.booked = booked
@@ -163,6 +170,7 @@ async def test_a_transcript_comes_back_clean_and_its_cost_is_booked_as_dictation
     assert response.status_code == 200
     assert response.json() == {
         "text": "Prüf bitte das Stiegenhaus, the fire rating.",
+        "polished": False,
         "audio_seconds": 4.1,
         "model": route.DEFAULT_MODEL,
         "error": None,
@@ -281,3 +289,190 @@ async def test_the_internal_token_is_required(app, provider):
     response = await _post(app, headers={"x-grid-internal-token": "wrong"})
     assert response.status_code == 403
     assert provider.requests == []
+
+
+def _polish_on(provider) -> None:
+    provider.polish_credential = ResolvedCredential(
+        api_key="sk-test", base_url="https://openrouter.ai/api/v1", model="vendor/small", source="env"
+    )
+
+
+def _completion(text: str, finish_reason: str = "stop") -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "id": "gen-polish",
+            "model": "vendor/small",
+            "choices": [{"message": {"content": text}, "finish_reason": finish_reason}],
+            "usage": {"prompt_tokens": 400, "completion_tokens": 30, "total_tokens": 430, "cost": 0.0001},
+        },
+    )
+
+
+RAMBLING = "ähm also wir müssen das Stiegenhaus nein das Treppenhaus im zweiten Stock prüfen the fire rating"
+POLISHED = "Wir müssen das Treppenhaus im zweiten Stock prüfen, the fire rating."
+
+
+@pytest.mark.asyncio
+async def test_the_small_model_polishes_the_transcript_and_its_cost_is_booked_as_dictation(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING, seconds=6.0, cost=0.0002), _completion(POLISHED)]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == POLISHED
+    assert response.json()["polished"] is True
+    chat = json.loads(provider.requests[1].content)
+    assert provider.requests[1].url.path.endswith("/chat/completions")
+    assert chat["model"] == "vendor/small"
+    assert chat["messages"][0]["content"] == polish.SYSTEM_PROMPT
+    assert "<transcript>\nAlso wir müssen das Stiegenhaus" in chat["messages"][1]["content"]
+    await _drain_ledger()
+    [batch] = provider.booked
+    assert batch["activity"] == "dictation"
+    assert [event["role"] for event in batch["events"]] == ["dictation", "dictation"]
+    assert batch["events"][1]["costUsd"] == 0.0001
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reply",
+    [
+        _completion(
+            "Gerne! Hier ist eine ausführliche Erklärung zur Prüfung von Treppenhäusern nach OIB-Richtlinie 2. "
+            "Zuerst müssen die Fluchtweglängen ermittelt werden, dann die Brandabschnitte, dann die "
+            "Feuerwiderstandsklassen der tragenden Bauteile, dann die Rauchableitung und schließlich die Breite."
+        ),
+        _completion("Wir müssen das Treppenhaus", finish_reason="length"),
+        _completion(""),
+        httpx.Response(503, json={"error": "busy"}),
+    ],
+    ids=["answered-instead", "cut-off", "empty", "provider-down"],
+)
+async def test_a_polish_that_fails_or_goes_astray_leaves_the_plain_transcript(app, provider, reply):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING), reply]
+
+    response = await _post(app)
+
+    assert response.json()["polished"] is False
+    assert response.json()["text"] == route.clean_transcript(RAMBLING)
+    assert response.json()["error"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_few_words_are_not_worth_a_model_call(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok("Ja, passt.")]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == "Ja, passt."
+    assert len(provider.requests) == 1
+
+
+def test_the_polish_runs_on_the_organizations_small_model(monkeypatch):
+    monkeypatch.setattr(
+        polish,
+        "_llm_settings",
+        lambda _org: ResolvedCredential(api_key="k", base_url="b", model="yaml/model", source="env"),
+    )
+    monkeypatch.setattr(
+        "agent.common.model_overrides.resolve_org_model_overrides", lambda _org: {"small": "vendor/small", "agent": "x"}
+    )
+    assert polish._polish_credential("org_1").model == "vendor/small"
+    assert polish._polish_credential(None).model == "yaml/model"
+
+
+def test_a_long_recording_gets_a_longer_provider_timeout():
+    assert route.attempt_timeout(None) == 25.0
+    assert route.attempt_timeout(300_000) == 85.0
+    assert route.attempt_timeout(900_000) == 120.0
+
+
+def test_a_ten_minute_recording_fits_the_request():
+    from agent_host.models.writing_requests import DictationRequest
+
+    DictationRequest(audio_base64="AAAA", format="webm", duration_ms=600_000)
+
+
+@pytest.mark.asyncio
+async def test_the_write_up_runs_with_reasoning_off_and_continues_the_text_before(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING), _completion(POLISHED)]
+
+    await _post(app, {"context": "Kurze Frage zum Projekt:"})
+
+    chat = json.loads(provider.requests[1].content)
+    assert chat["reasoning_effort"] == "none"
+    assert "<before>\nKurze Frage zum Projekt:\n</before>" in chat["messages"][1]["content"]
+
+
+@pytest.mark.asyncio
+async def test_a_model_that_must_reason_is_asked_again_at_the_floor_and_then_without_the_setting(app, provider):
+    _polish_on(provider)
+    refused = httpx.Response(400, json={"error": {"message": "Reasoning is mandatory for this endpoint"}})
+    unsupported = httpx.Response(400, json={"error": {"message": "reasoning_effort is not supported"}})
+    provider.replies = [_ok(RAMBLING), refused, unsupported, _completion(POLISHED)]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == POLISHED
+    efforts = [json.loads(r.content).get("reasoning_effort") for r in provider.requests[1:]]
+    assert efforts == ["none", "minimal", None]
+
+
+@pytest.mark.asyncio
+async def test_a_slow_write_up_gives_way_to_the_plain_transcript(app, provider, monkeypatch):
+    _polish_on(provider)
+    monkeypatch.setattr(polish, "polish_timeout", lambda _text: 0.05)
+
+    async def slow(*_args, **_kwargs):
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(polish, "_complete", slow)
+    provider.replies = [_ok(RAMBLING)]
+
+    response = await _post(app)
+
+    assert response.json()["polished"] is False
+    assert response.json()["text"] == route.clean_transcript(RAMBLING)
+
+
+@pytest.mark.asyncio
+async def test_a_slow_primary_is_overtaken_by_the_fallback(monkeypatch):
+    monkeypatch.delenv(route.MODEL_ENV, raising=False)
+    monkeypatch.delenv(route.FALLBACK_MODEL_ENV, raising=False)
+    monkeypatch.setattr(route, "hedge_after", lambda _ms: 0.05)
+    started: list[str] = []
+
+    async def attempt(_cred, model, *_args):
+        started.append(model)
+        await asyncio.sleep(5 if model == route.DEFAULT_MODEL else 0.01)
+        return route.Transcription("Fallback.", model, None, None, None, None, 0, 0)
+
+    monkeypatch.setattr(route, "_attempt", attempt)
+
+    result = await asyncio.wait_for(route.transcribe(_credential(), AUDIO, "webm", "hint", 4000), timeout=2)
+
+    assert result is not None and result.model == route.DEFAULT_FALLBACK_MODEL
+    assert started == [route.DEFAULT_MODEL, route.DEFAULT_FALLBACK_MODEL]
+
+
+@pytest.mark.asyncio
+async def test_a_slow_primary_still_wins_when_the_fallback_fails(monkeypatch):
+    monkeypatch.delenv(route.MODEL_ENV, raising=False)
+    monkeypatch.delenv(route.FALLBACK_MODEL_ENV, raising=False)
+    monkeypatch.setattr(route, "hedge_after", lambda _ms: 0.05)
+
+    async def attempt(_cred, model, *_args):
+        if model == route.DEFAULT_FALLBACK_MODEL:
+            return None
+        await asyncio.sleep(0.2)
+        return route.Transcription("Primary.", model, None, None, None, None, 0, 0)
+
+    monkeypatch.setattr(route, "_attempt", attempt)
+
+    result = await route.transcribe(_credential(), AUDIO, "webm", "hint", 4000)
+
+    assert result is not None and result.text == "Primary."

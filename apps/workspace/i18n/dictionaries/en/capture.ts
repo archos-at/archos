@@ -22,7 +22,7 @@ export const capture = {
     recording: 'Recording',
     tapToInsert: 'Tap to insert',
     elapsedOfLimit: '{elapsed} of {limit}',
-    transcribing: 'Turning speech into text …',
+    transcribing: 'Writing it up …',
     dismiss: 'Dismiss',
   },
 }
