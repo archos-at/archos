@@ -125,13 +125,12 @@ export function HtmlView({
       )}
       {status === 'ready' && overflowing && layout === 'inline' && (
         <div
-          className="from-card/0 to-card absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-b pt-10 pb-3"
+          className="border-hairline flex justify-center border-t py-2"
           data-testid="html-view-overflow"
         >
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
-            className="shadow-sm"
             data-testid="html-view-expand"
             onClick={() => setExpanded(true)}
           >

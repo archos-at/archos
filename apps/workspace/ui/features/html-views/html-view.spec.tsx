@@ -33,6 +33,7 @@ describe('HtmlView', () => {
     expect(screen.queryByTestId('html-view-expand')).toBeNull()
 
     act(() => (frame.props?.onOverflow as (o: boolean) => void)(true))
+    expect(screen.getByTestId('html-view-overflow').className).not.toMatch(/absolute/)
     await user.click(screen.getByTestId('html-view-expand'))
     expect(screen.getByTestId('html-view-dialog')).toBeInTheDocument()
   })
