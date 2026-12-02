@@ -96,6 +96,7 @@ class GenerateConversationTitleResponse(BaseModel):
 
 MAX_DICTATION_AUDIO_BYTES = 16 * 1024 * 1024
 MAX_DICTATION_DURATION_MS = 900_000
+MAX_DICTATION_PREVIOUS_CHARS = 40_000
 
 DictationAudioFormat = Literal["webm", "ogg", "m4a"]
 
@@ -127,16 +128,32 @@ class DictationRequest(BaseModel):
         max_length=4000,
         description=(
             "Text that comes before the dictation: the end of the draft before the caret, masked by the "
-            "composer's screening, and the parts of this dictation already written. The write-up continues it"
+            "composer's screening. The write-up continues it"
         ),
+    )
+    previous: str | None = Field(
+        default=None,
+        max_length=MAX_DICTATION_PREVIOUS_CHARS,
+        description=(
+            "The plain transcript of this dictation's earlier parts, transcribed while the member spoke. "
+            "The write-up covers it and this recording as one message"
+        ),
+    )
+    polish: bool = Field(
+        default=True,
+        description="False for an earlier part of a long dictation: transcribe only; the last part writes it all up",
     )
 
 
 class DictationResponse(BaseModel):
-    text: str = Field(default="", description="Cleaned transcript; empty for silence or on failure")
+    text: str = Field(
+        default="",
+        description="The message: the earlier parts and this recording, written up; empty for silence or on failure",
+    )
+    transcript: str = Field(default="", description="This recording's own plain transcript, filler sounds removed")
     polished: bool = Field(
         default=False,
-        description="True when the small model rewrote the transcript; false when the deterministic cleanup stands",
+        description="True when a model wrote the transcript up; false when the plain transcript stands",
     )
     audio_seconds: float | None = Field(default=None, description="Seconds of audio transcribed")
     model: str | None = Field(default=None, description="The model that produced the transcript")

@@ -6,6 +6,7 @@ import {
   MAX_DICTATION_CONTEXT_CHARS,
   MAX_DICTATION_DURATION_MS,
   MAX_DICTATION_PARTS,
+  MAX_DICTATION_PREVIOUS_CHARS,
 } from '@/lib/dictation/contract'
 import { DICTATION_LIMIT } from '@/lib/limits'
 
@@ -18,6 +19,8 @@ const fieldsSchema = z.object({
     .nullable(),
   context: z.string().max(MAX_DICTATION_CONTEXT_CHARS).nullable(),
   part: z.coerce.number().int().min(0).max(MAX_DICTATION_PARTS).nullable(),
+  previous: z.string().max(MAX_DICTATION_PREVIOUS_CHARS).nullable(),
+  polish: z.enum(['true', 'false']).nullable(),
 })
 
 export const POST = apiRoute(
@@ -30,9 +33,12 @@ export const POST = apiRoute(
       locale: form.get('locale'),
       context: form.get('context'),
       part: form.get('part'),
+      previous: form.get('previous'),
+      polish: form.get('polish'),
     })
     if (!fields.success) throw new BadRequestError('Invalid dictation fields.')
-    return transcribeDictation(session, { audio, ...fields.data })
+    const { polish, ...rest } = fields.data
+    return transcribeDictation(session, { audio, ...rest, polish: polish !== 'false' })
   },
   {
     authz: {

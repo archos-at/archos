@@ -2,7 +2,7 @@ import type { DictationAudioFormat, DictationResult } from '@/lib/dictation/cont
 
 export type DictationFailure = 'rateLimited' | 'tooLarge' | 'notConfigured' | 'failed'
 
-export type DictationOutcome = { ok: true; text: string } | { ok: false; reason: DictationFailure }
+export type DictationOutcome = { ok: true; text: string; transcript: string } | { ok: false; reason: DictationFailure }
 
 export interface DictationRequest {
   audio: Blob
@@ -11,6 +11,8 @@ export interface DictationRequest {
   locale: string
   context?: string
   part?: number
+  previous?: string
+  polish?: boolean
 }
 
 function failureFor(status: number): DictationFailure {
@@ -27,6 +29,8 @@ export async function requestDictation(request: DictationRequest, signal?: Abort
   form.append('locale', request.locale)
   if (request.context) form.append('context', request.context)
   if (request.part !== undefined) form.append('part', String(request.part))
+  if (request.previous) form.append('previous', request.previous)
+  if (request.polish === false) form.append('polish', 'false')
   try {
     const response = await fetch('/api/dictation', {
       method: 'POST',
@@ -36,7 +40,8 @@ export async function requestDictation(request: DictationRequest, signal?: Abort
     })
     if (!response.ok) return { ok: false, reason: failureFor(response.status) }
     const data = (await response.json()) as Partial<DictationResult>
-    return { ok: true, text: typeof data.text === 'string' ? data.text : '' }
+    const text = typeof data.text === 'string' ? data.text : ''
+    return { ok: true, text, transcript: typeof data.transcript === 'string' ? data.transcript : text }
   } catch {
     return { ok: false, reason: 'failed' }
   }

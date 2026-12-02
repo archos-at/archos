@@ -69,13 +69,17 @@ unless you asked for it.
 | Shortcut | What it does |
 |---|---|
 | **Enter** or **⌘Enter** | Send the message |
-| **Shift+Enter** | New line |
+| **Shift+Enter** | New line; in a list item (`- `, `1. `) the next item, on an empty item the end of the list |
+| **Ctrl/⌘+Shift+Space** | Dictate: tap to start and stop, hold to talk |
 | **@** | Mention a colleague (where collaboration is enabled) |
 | **1**–**9** | Pick a numbered option when ARCHOS asks you to choose |
 
 While the mention picker is open it owns the navigation keys: ↑/↓ move the
 selection, Tab or Enter inserts the name, and Escape dismisses the picker without
 closing the chat around it. Enter never sends a message while the picker is open.
+
+On a phone or tablet without a keyboard, Enter starts a new line and the send
+button sends.
 
 ## In the inbox
 

@@ -43,35 +43,49 @@ and get clean, punctuated text.
 - Fillers (`äh`, `ähm`, `öhm`, `uh`, `uhm`, `erm`, `hmm`, `umm`) are removed.
   `um` is removed only where the German preposition cannot stand: opening a
   sentence before a comma ("Um, I think …") or as an aside between commas.
-- **The transcript is written up.** The organization's Small model (Platform →
-  Models, the same one that plans law look-ups and checks answers) gets the
-  cleaned transcript with a short prompt that says it is speech: it applies
-  self-corrections ("nein, ich meine …"), fixes punctuation and misheard
-  building terms, writes numbers as typed, turns a spoken enumeration into a
-  list, and keeps the language mix, the register and the meaning. It never
-  answers what was dictated. Fewer than four words skip it.
+- **The transcript is written up.** A fast model (`DICTATION_POLISH_MODEL`,
+  default `openai/gpt-oss-120b`, routed to Cerebras, Groq or SambaNova by
+  latency, zero data retention kept) gets the cleaned transcript with a short
+  prompt that says it is speech: it applies self-corrections ("nein, ich meine
+  …", a restated attempt replaces the whole abandoned one), fixes punctuation
+  and misheard building terms, writes numbers as typed, applies spoken
+  punctuation, turns a spoken enumeration into a list, and keeps the language
+  mix, the register and the meaning. It never answers what was dictated. Fewer
+  than four words skip it. The rules follow Wispr Flow's documented behaviour
+  (its prompt is not public); its budget is the target: text back within
+  700 ms of the end of speech.
+- **The Small model stands behind it.** When the fast model has not answered
+  within 1.5 s, or failed, the organization's Small model starts beside it
+  (`provider.sort: latency`) and the first usable write-up wins. On 2026-12-02
+  the Small model alone (`openai/gpt-6-luna`, whose only zero-retention
+  endpoint is Azure) ran 5.6 s into its deadline on a 41-word dictation (trace
+  `e86ddc4aa541d19c716f19a1f35fafc0`). An organization's own key writes up on
+  its own Small model only.
 - **It continues what is already there.** The write-up gets the draft before
   the caret (its last 1,500 characters), masked by the composer's own chat
   screening (`useChatScreening`) in the browser before it is sent, so an IBAN
   or a social-security number in the draft reaches no model. A dictation into
   the middle of a sentence starts in lower case and keeps the draft's
   language and register.
-- **It runs with reasoning off** (`reasoning_effort: none`), like the Small
-  group everywhere. A model that refuses that is asked at `minimal`, then
-  without the setting (an own key's model that knows no reasoning).
-- **The plain transcript always stands behind it.** When the Small model fails,
-  runs past its deadline (4 s plus 0.04 s a word, at most 15 s), is cut off, returns nothing, or changes the word count
-  beyond half to one and a quarter of the transcript (plus six words), the
-  deterministic cleanup is inserted instead (`polished: false`).
-- **A long dictation is written while it is spoken.** The recording is cut
-  into parts at a pause once a part is 30 s long (`PART_MIN_MS`; a pause is
-  350 ms under a fifth of the part's loudness), and at 90 s regardless
-  (`PART_MAX_MS`). Each part is transcribed and written up as soon as it
-  closes, with the draft and the parts before it as its context, so Stop waits
-  only for the last part. A part the meter heard nothing in is not sent. A
-  part that failed is tried once more at the end; a second failure fails the
-  dictation and inserts nothing. Parts are joined with a space, or a line
-  break around a list (`dictation-parts.ts`).
+- **Reasoning is kept low:** `reasoning: {effort: low}` on the fast model,
+  `minimal` on the Small one, excluded from the reply; a model that refuses the
+  setting is asked once more without it.
+- **The plain transcript always stands behind it.** When both models fail, run
+  past the deadline (3 s plus 0.01 s a word, at most 12 s), are cut off, return
+  nothing, or change the word count beyond half to one and a quarter of the
+  transcript (plus six words), the deterministic cleanup is inserted instead
+  (`polished: false`).
+- **A dictation is transcribed while it is spoken.** The recording is cut into
+  parts at a pause once a part is 10 s long (`PART_MIN_MS`; a pause is 350 ms
+  under a fifth of the part's loudness), and at 25 s regardless
+  (`PART_MAX_MS`). Each part is only transcribed (`polish: false`) as soon as it
+  closes, all of them in parallel. On Stop the last part goes up with the plain
+  transcript of the earlier ones (`previous`) and the masked draft
+  (`context`), and the whole dictation is written up once, so a list spoken
+  across parts is still one list and Stop waits only for the last few seconds.
+  A part the meter heard nothing in is not sent. A part that failed is tried
+  once more at the end; a second failure fails the dictation and inserts
+  nothing (`dictation-parts.ts`).
 - **The transcription is hedged.** When the primary model has not answered
   after 2.5 s plus a tenth of the audio's length, the fallback starts beside it
   and the first transcript wins; a primary that fails starts the fallback at
@@ -108,7 +122,7 @@ POST /api/dictation (multipart) ──▶  session, DICTATION_LIMIT,
                                                                           limiter slot; primary, then
                                                                           fallback only on failure ──────────▶  /audio/transcriptions
                                                                           clean_transcript (fillers, silence)
-                                                                          polish_transcript: Small model ─────▶  /chat/completions
+                                                                          polish_transcript: fast, then Small ▶  /chat/completions
                                                                           ledger: activity=dictation, audio_seconds
                                       ◀── { text } or error code ◀───────
 insertTranscript at caret ◀──────────
@@ -127,8 +141,8 @@ insertTranscript at caret ◀──────────
 | The BFF route and service | `apps/workspace/app/api/dictation/route.ts`, `apps/workspace/bff/dictation/service.ts` |
 | The provider call, models, fallback, ledger row | `apps/agent-host/src/agent_host/routes/dictation.py` |
 | Filler removal and silence phrases | `apps/agent-host/src/agent_host/routes/_dictation_text.py` |
-| The write-up: prompt, Small model, reasoning, deadline, plausibility check | `apps/agent-host/src/agent_host/routes/_dictation_polish.py` |
-| Parts of a long recording: where one ends, their order, context and retry | `apps/workspace/ui/features/dictation/lib/dictation-parts.ts` |
+| The write-up: prompt, fast model and Small fallback, reasoning, deadline, plausibility check | `apps/agent-host/src/agent_host/routes/_dictation_polish.py` |
+| Parts of a recording: where one ends, the transcript before the last one, context and retry | `apps/workspace/ui/features/dictation/lib/dictation-parts.ts` |
 | The keyboard shortcut | `apps/workspace/ui/features/dictation/lib/shortcut.ts` |
 | The draft as context, masked | `readDictationContext` in `apps/workspace/ui/features/layout/components/input-area/use-input-area-controller.tsx` |
 | The composer's side | `apps/workspace/ui/features/layout/components/InputArea.tsx` (`handleTranscript`) |
@@ -153,7 +167,7 @@ Two ways were on the table:
 **A is built, followed by a text-only write-up.** Filler removal stays
 deterministic (`clean_transcript`), so it never depends on a prompt. What it
 cannot do, self-corrections, punctuation, lists and misheard terms, is done by
-the Small model on the *text*, not the audio: the transcription stays the
+a fast model on the *text*, not the audio: the transcription stays the
 documented endpoint with its duration and cost, and the write-up is bounded by
 a word-count check and falls back to the plain transcript. That is B's benefit
 without its risks.

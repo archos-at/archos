@@ -139,7 +139,10 @@ describe('DictationButton', () => {
   })
 
   test(`stops by itself after ${MAX_DICTATION_SECONDS} seconds`, async () => {
-    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ text: 'Lang.' })))
+    fetchMock.mockImplementation(async (_url, init) => {
+      const previous = (init?.body as FormData).get('previous')
+      return new Response(JSON.stringify({ text: previous ? `${previous} Lang.` : 'Lang.', transcript: 'Lang.' }))
+    })
     const { onTranscript } = renderButton()
 
     await recordFor(MAX_DICTATION_SECONDS * 1000 + 50)
@@ -150,10 +153,11 @@ describe('DictationButton', () => {
     expect(FakeRecorder.last?.state).toBe('inactive')
   })
 
-  test('a long recording sends its first part while the member is still talking, after the draft', async () => {
+  test('a long recording is transcribed while the member talks, and written up once, after the draft', async () => {
     fetchMock.mockImplementation(async (_url, init) => {
-      const part = (init?.body as FormData).get('part')
-      return new Response(JSON.stringify({ text: part === '0' ? 'Erster Teil.' : 'Zweiter Teil.' }))
+      const form = init?.body as FormData
+      if (form.get('polish') === 'false') return new Response(JSON.stringify({ text: 'erster teil', transcript: 'erster teil' }))
+      return new Response(JSON.stringify({ text: 'Erster Teil, zweiter Teil.', transcript: 'zweiter teil' }))
     })
     const onTranscript = vi.fn()
     render(
@@ -165,14 +169,17 @@ describe('DictationButton', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     expect(screen.getByTestId('dictation-recording')).toBeInTheDocument()
     const first = fetchMock.mock.calls[0][1]?.body as FormData
-    expect(first.get('context')).toBe('Kurz vorweg:')
+    expect(first.get('polish')).toBe('false')
+    expect(first.get('context')).toBeNull()
 
     fireEvent.click(screen.getByTestId('dictation-recording'))
 
-    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Erster Teil. Zweiter Teil.'))
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Erster Teil, zweiter Teil.'))
     const second = fetchMock.mock.calls[1][1]?.body as FormData
     expect(second.get('part')).toBe('1')
-    expect(second.get('context')).toBe('Kurz vorweg: Erster Teil.')
+    expect(second.get('polish')).toBeNull()
+    expect(second.get('previous')).toBe('erster teil')
+    expect(second.get('context')).toBe('Kurz vorweg:')
   })
 
   test('a silent recording is never sent and inserts nothing', async () => {

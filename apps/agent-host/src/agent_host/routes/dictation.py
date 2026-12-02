@@ -28,6 +28,7 @@ from agent.common.credential_resolution import resolve_llm_credential
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import limited_async_http_client
 from agent.common.openrouter import targets_openrouter
+from agent.observability.direct_trace import observed_span
 
 from ..models.writing_requests import MAX_DICTATION_AUDIO_BYTES
 from ..models.writing_requests import DictationRequest
@@ -258,6 +259,11 @@ def record_dictation_cost(
     tracker.flush(wait=False)
 
 
+def join_transcripts(previous: str | None, transcript: str) -> str:
+    earlier = (previous or "").strip()
+    return f"{earlier} {transcript}".strip() if earlier else transcript
+
+
 def _decode_audio(audio_base64: str) -> bytes | str:
     try:
         audio = base64.b64decode(audio_base64, validate=True)
@@ -277,7 +283,8 @@ def add_dictation_routes(router: APIRouter) -> None:
         summary="Transcribe one dictated utterance for the chat composer",
         description=(
             "Transcribes recorded audio without fixing its language, removes filler sounds, and has the "
-            "organization's small model polish it into the message the speaker would have typed."
+            "a fast model write it, with the plain transcript of the dictation's earlier parts, up as the "
+            "message the speaker would have typed."
         ),
     )
     async def dictation(
@@ -296,16 +303,41 @@ def add_dictation_routes(router: APIRouter) -> None:
         if not cred.api_key:
             return DictationResponse(error="transcription_not_configured")
 
-        result = await transcribe(cred, audio, request.format, wording_hint(request.locale), request.duration_ms)
-        if result is None:
-            return DictationResponse(error="transcription_failed")
+        with observed_span("dictation", metadata={"duration_ms": request.duration_ms or 0}) as span:
+            response, timings = await _dictate(request, cred, audio, organization_id, x_grid_user_id)
+            span.finish(
+                {**timings, "polished": response.polished, "model": response.model or "", "error": response.error or ""}
+            )
+        return response
 
-        cleaned = clean_transcript(result.text)
-        polished = await polish_transcript(cleaned, request.locale, organization_id, request.context)
-        record_dictation_cost(organization_id, x_grid_user_id, result, request.duration_ms, polished)
-        return DictationResponse(
-            text=polished.text if polished else cleaned,
-            polished=polished is not None,
-            audio_seconds=result.audio_seconds,
-            model=result.model,
-        )
+
+async def _dictate(
+    request: DictationRequest, cred: ResolvedCredential, audio: bytes, organization_id: str | None, user_id: str | None
+) -> tuple[DictationResponse, dict[str, Any]]:
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    result = await transcribe(cred, audio, request.format, wording_hint(request.locale), request.duration_ms)
+    transcribed = loop.time()
+    timings: dict[str, Any] = {
+        "transcribe_ms": round((transcribed - started) * 1000),
+        "polish_requested": request.polish,
+    }
+    if result is None:
+        return DictationResponse(error="transcription_failed"), timings
+
+    cleaned = clean_transcript(result.text)
+    whole = join_transcripts(request.previous, cleaned)
+    polished = (
+        await polish_transcript(whole, request.locale, organization_id, request.context) if request.polish else None
+    )
+    timings["polish_ms"] = round((loop.time() - transcribed) * 1000)
+    timings["words"] = len(whole.split())
+    record_dictation_cost(organization_id, user_id, result, request.duration_ms, polished)
+    response = DictationResponse(
+        text=polished.text if polished else whole,
+        transcript=cleaned,
+        polished=polished is not None,
+        audio_seconds=result.audio_seconds,
+        model=result.model,
+    )
+    return response, timings

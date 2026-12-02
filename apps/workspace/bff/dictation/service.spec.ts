@@ -63,16 +63,28 @@ describe('transcribeDictation', () => {
       locale: 'de',
       context: 'Kurz vorweg:',
       part: 1,
+      previous: 'erstens die Fenster',
     })
 
-    expect(result).toEqual({ text: 'Prüf das Stiegenhaus, the fire rating.' })
+    expect(result).toEqual({
+      text: 'Prüf das Stiegenhaus, the fire rating.',
+      transcript: 'Prüf das Stiegenhaus, the fire rating.',
+      polished: false,
+    })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('http://backend:8000/v1/dictation')
     const headers = init?.headers as Record<string, string>
     expect(headers['x-organization-id']).toBe('org_1')
     expect(headers['x-user-id']).toBe('user_1')
     const body = JSON.parse(String(init?.body))
-    expect(body).toMatchObject({ format: 'webm', duration_ms: 4200, locale: 'de', context: 'Kurz vorweg:' })
+    expect(body).toMatchObject({
+      format: 'webm',
+      duration_ms: 4200,
+      locale: 'de',
+      context: 'Kurz vorweg:',
+      previous: 'erstens die Fenster',
+      polish: true,
+    })
     expect(body).not.toHaveProperty('language')
     expect(Buffer.from(body.audio_base64, 'base64')).toHaveLength(16)
   })
@@ -81,6 +93,8 @@ describe('transcribeDictation', () => {
     fetchMock.mockResolvedValue(backendReply({ text: '', error: null }))
     await expect(transcribeDictation(session, { audio: webm(), durationMs: 900, locale: null })).resolves.toEqual({
       text: '',
+      transcript: '',
+      polished: false,
     })
   })
 
@@ -148,7 +162,7 @@ describe('dictation_used', () => {
       event: 'dictation_used',
       distinctId: 'user_1',
       organizationId: 'org_1',
-      properties: { seconds_bucket: '10to60', empty: false, polished: true, part: 0 },
+      properties: { seconds_bucket: '10to60', empty: false, polished: true, part: 0, last: true },
     })
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Stiegenhaus')
   })
@@ -158,7 +172,7 @@ describe('dictation_used', () => {
 
     await transcribeDictation(session, { audio: webm(), durationMs: null, locale: null })
 
-    expect(captureServer.mock.calls[0][0].properties).toEqual({ seconds_bucket: undefined, empty: true, polished: false, part: 0 })
+    expect(captureServer.mock.calls[0][0].properties).toEqual({ seconds_bucket: undefined, empty: true, polished: false, part: 0, last: true })
   })
 
   test('is not sent when the transcription failed', async () => {
