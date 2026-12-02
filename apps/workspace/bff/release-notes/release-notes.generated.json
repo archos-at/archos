@@ -569,6 +569,14 @@
         },
         {
           "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "{productName} now places a chart or drawing right where the answer talks about it, with a sentence before it and the takeaway after it, and uses one only when it shows what words cannot. Views keep the app's colours in light and dark mode, and a copied or exported answer names each view where it stood.",
+            "de": "{productName} platziert ein Diagramm oder eine Zeichnung genau dort, wo die Antwort darauf eingeht, mit einem Satz davor und der Schlussfolgerung danach, und verwendet es nur, wenn es etwas zeigt, das sich mit Worten nicht ausdrücken lässt. Ansichten behalten in hellem und dunklem Modus die Farben der App, und eine kopierte oder exportierte Antwort nennt jede Ansicht an der Stelle, an der sie stand."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "bim",
           "text": {
             "en": "Questions that walk through a model step by step, such as every window, its wall and the light it gets, or each storey in turn, are now worked through in one calculation instead of many single queries, so the answer comes faster and the check covers every element.",

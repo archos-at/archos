@@ -6880,6 +6880,10 @@
     "de": "{productName} kann jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien erstellen und exakt berechnen, sodass Summen und Verhältnisse berechnet statt geschätzt werden. Auf Ihre Anfrage legt es sie als Entwürfe im Projekt ab, gekennzeichnet als von KI erstellt, damit Sie sie prüfen und zur Prüfung weiterleiten können."
   },
   {
+    "en": "{productName} now places a chart or drawing right where the answer talks about it, with a sentence before it and the takeaway after it, and uses one only when it shows what words cannot. Views keep the app's colours in light and dark mode, and a copied or exported answer names each view where it stood.",
+    "de": "{productName} platziert ein Diagramm oder eine Zeichnung genau dort, wo die Antwort darauf eingeht, mit einem Satz davor und der Schlussfolgerung danach, und verwendet es nur, wenn es etwas zeigt, das sich mit Worten nicht ausdrücken lässt. Ansichten behalten in hellem und dunklem Modus die Farben der App, und eine kopierte oder exportierte Antwort nennt jede Ansicht an der Stelle, an der sie stand."
+  },
+  {
     "en": "{productName} now shows charts and interactive views more often, right in the answer and without a file card around them, drawn in the app's colours in light and dark mode.",
     "de": "{productName} zeigt Diagramme und interaktive Ansichten jetzt häufiger direkt in der Antwort und ohne Dateikarte darum herum, in den App-Farben und im hellen wie dunklen Modus."
   },
