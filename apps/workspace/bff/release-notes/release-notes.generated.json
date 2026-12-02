@@ -713,6 +713,14 @@
         },
         {
           "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "An interactive view further down a long answer sometimes showed that it could not be loaded; {productName} now loads it and sizes it once you scroll to it.",
+            "de": "Eine interaktive Ansicht weiter unten in einer langen Antwort zeigte manchmal an, dass sie nicht geladen werden konnte; {productName} lädt sie jetzt und passt ihre Größe an, sobald Sie dorthin scrollen."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "documents",
           "text": {
             "en": "Before you upload a folder, the preview now counts the files that will be skipped, such as an unsupported file type or a file over the size limit, and lists them by name. They no longer count as new documents, and no folder is created that would hold only them.",

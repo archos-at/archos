@@ -1600,6 +1600,10 @@
     "de": "Beim Import eines Outlook-Archivs wird der Text jeder E-Mail nun im Mail-Thread des Projekts abgelegt, neben der E-Mail an die Projektadresse, statt als eigene Notiz. Antworten werden dem jeweiligen Gespräch zugeordnet, und bereits im Projekt vorhandene E-Mails werden nicht doppelt abgelegt."
   },
   {
+    "en": "An interactive view further down a long answer sometimes showed that it could not be loaded; {productName} now loads it and sizes it once you scroll to it.",
+    "de": "Eine interaktive Ansicht weiter unten in einer langen Antwort zeigte manchmal an, dass sie nicht geladen werden konnte; {productName} lädt sie jetzt und passt ihre Größe an, sobald Sie dorthin scrollen."
+  },
+  {
     "en": "An office's base knowledge entry keeps who proposed it after it is confirmed, and names who confirmed it.",
     "de": "Ein Eintrag in der Wissensbasis eines Büros zeigt auch nach der Bestätigung, wer ihn vorgeschlagen hat, und nennt die bestätigende Person."
   },
