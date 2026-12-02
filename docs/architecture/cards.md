@@ -259,6 +259,11 @@ returns is a `flowchart TD` with the Fristen on its edges. Anything measured
 stays with the schematic cards, where the renderer draws to scale
 ([diagrams.md](diagrams.md)).
 
+A ```` ```html ```` fence in an agent answer gets a Source / View toggle and previews in a
+sandboxed frame; in any other Markdown it stays source. A view the agent wants shown
+with the answer is `show_view`, a `document_draft` card
+([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)).
+
 The rest of what the retired cards carried is Markdown the model declares with
 a small directive dialect, taught in `chat_static_deep.md` <formatting> (RICH
 BLOCKS) and drawn by the frontend: `:::check` around a check table (a value
