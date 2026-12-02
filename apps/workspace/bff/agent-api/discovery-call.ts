@@ -72,7 +72,7 @@ export function unknownOperation(ctx: McpCallContext, name: string): CallToolRes
   return problemFailure(`Unknown operation "${name}".${hint} Use search-operations to find the right name.`, 404, 'UNKNOWN_OPERATION')
 }
 
-function refusalStatusOf(result: CallToolResult): number {
+export function refusalStatusOf(result: CallToolResult): number {
   const problem = isRecord(result.structuredContent) ? result.structuredContent.problem : undefined
   return isRecord(problem) && typeof problem.status === 'number' ? problem.status : 404
 }
