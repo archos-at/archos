@@ -12,6 +12,7 @@ describe('the libraries a view may load from our host', () => {
     expect(viewLibraryUrl('chart.js', 'chart.umd.min.js')).toMatch(/^\/view-libs\/chart\.js@\d+\.\d+\.\d+\/chart\.umd\.min\.js$/)
     expect(() => viewLibraryUrl('chart.js', 'chart.js')).toThrow(/No view library/)
     expect(() => viewLibraryUrl('jquery', 'jquery.js')).toThrow(/No view library/)
+    expect(viewLibraryUrl('lucide', 'lucide.min.js')).toBe(`${viewLibraryBase('lucide')}lucide.min.js`)
     expect(viewLibraryUrl('three', 'addons/controls/OrbitControls.js')).toBe(
       `${viewLibraryBase('three')}addons/controls/OrbitControls.js`
     )

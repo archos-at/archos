@@ -12,6 +12,11 @@
       "files": { "d3.min.js": "dist/d3.min.js" }
     },
     {
+      "package": "lucide",
+      "version": "1.75.0",
+      "files": { "lucide.min.js": "dist/umd/lucide.min.js" }
+    },
+    {
       "package": "three",
       "version": "0.187.0",
       "files": {

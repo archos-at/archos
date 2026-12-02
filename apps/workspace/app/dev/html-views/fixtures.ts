@@ -11,9 +11,9 @@ export const ROOM_SCHEDULE_VIEW = `<!doctype html>
 <body>
 <div class="stack">
   <div class="grid">
-    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px">Nutzfläche</div><div style="font-size:1.5rem;font-weight:600">84,6 m²</div></div>
+    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px"><i data-lucide="ruler"></i> Nutzfläche</div><div style="font-size:1.5rem;font-weight:600">84,6 m²</div></div>
     <div class="panel"><div style="color:var(--muted-foreground);font-size:12px">Räume</div><div style="font-size:1.5rem;font-weight:600">5</div></div>
-    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px">Belichtung</div><span class="badge success">erfüllt</span> <span class="badge warning">Bad prüfen</span></div>
+    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px"><i data-lucide="sun"></i> Belichtung</div><span class="badge success">erfüllt</span> <span class="badge warning">Bad prüfen</span></div>
   </div>
   <div class="panel">
     <div style="height:240px"><canvas id="rooms" role="img" aria-label="Fläche je Raum"></canvas></div>
@@ -32,7 +32,9 @@ export const ROOM_SCHEDULE_VIEW = `<!doctype html>
   </form>
 </div>
 <script src="${viewLibraryUrl('chart.js', 'chart.umd.min.js')}"></script>
+<script src="${viewLibraryUrl('lucide', 'lucide.min.js')}"></script>
 <script>
+  lucide.createIcons();
   const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   new Chart(document.getElementById('rooms'), {
     type: 'bar',

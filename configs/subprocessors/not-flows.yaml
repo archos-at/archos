@@ -294,6 +294,7 @@ packages:
   'served from our own host to sandboxed HTML views (scripts/copy-view-libs.mjs, public/view-libs); opens no flow':
     - 'js:chart.js'
     - 'js:d3'
+    - 'js:lucide'
     - 'js:three'
   'a client that connects only to the address we give it: a service in the cluster (in-cluster.yaml), our own routes, or a host a row names':
     - 'js:@payloadcms/db-postgres'

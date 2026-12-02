@@ -54,7 +54,8 @@ How it is held (`apps/workspace/bff/html-views/`):
   included: a CDN request carries the reader's address to a processor the data-flow register
   (ADR-0161) does not name.
 * **Libraries from our host.** An `agent` view's `script-src` adds `'self'`, so it can load the pinned
-  set in `bff/html-views/view-libraries.json` (Chart.js, d3, three.js with OrbitControls) from
+  set in `bff/html-views/view-libraries.json` (Chart.js, d3, three.js with OrbitControls, and Lucide, the workspace's icon set, which the base sheet
+  sizes inline as `svg.lucide`; `show_view` asks for these icons and no emoji) from
   `/view-libs/<package>@<version>/`. `scripts/copy-view-libs.mjs` stages them on install, dev and build
   and fails when a version differs from the installed package; `show_view`'s description names the same
   paths, and `test_show_view.py` fails when they drift. A sandboxed frame has an opaque origin, so a

@@ -1,0 +1,8 @@
+---
+# area: answers
+improvements:
+  - >
+    Interactive views in the chat use the same icons as the rest of ARCHOS
+    instead of emoji. ARCHOS now writes its answer first and opens a view only
+    when there is something to try out, such as a calculation, a filter or a
+    3D model.
