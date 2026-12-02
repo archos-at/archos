@@ -6856,6 +6856,10 @@
     "de": "{productName} kann jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien erstellen und exakt berechnen, sodass Summen und Verhältnisse berechnet statt geschätzt werden. Auf Ihre Anfrage legt es sie als Entwürfe im Projekt ab, gekennzeichnet als von KI erstellt, damit Sie sie prüfen und zur Prüfung weiterleiten können."
   },
   {
+    "en": "{productName} now shows charts and interactive views more often, right in the answer and without a file card around them, drawn in the app's colours in light and dark mode.",
+    "de": "{productName} zeigt Diagramme und interaktive Ansichten jetzt häufiger direkt in der Antwort und ohne Dateikarte darum herum, in den App-Farben und im hellen wie dunklen Modus."
+  },
+  {
     "en": "{productName} now shows more of its answers visually: a table, a requirements check or a diagram where it makes the topic easier to grasp, and plain text only when the answer is a single value.",
     "de": "{productName} stellt Antworten jetzt häufiger visuell dar: als Tabelle, Anforderungsprüfung oder Diagramm, wenn sich das Thema so leichter erfassen lässt, und nur als reinen Text, wenn die Antwort aus einem einzelnen Wert besteht."
   },
