@@ -357,7 +357,15 @@ lies now:
 | `gone` (Not on the new sheet) | the place left the newer sheet; or the decision model says what the mark points at is gone | No / Jev |
 | `changed` (Changed — check) | the place changed and no decision said more, or the decision was unsure | Jev or none |
 | `fixed` (Looks fixed) | the decision model, at 0.5 or more, sees the place changed the way the note asked | Jev |
-| `null` | not two PDF drawings, a page one file lacks, sheets that cannot be laid on one another, marks on more than 12 pages | No |
+| `null` | not two PDF drawings, a page one file lacks, sheets that cannot be laid on one another and the decision model did not find the place, marks on more than 12 pages | No |
+
+Where geometry loses a place (the sheets cannot be laid on one another, or the
+place maps off the newer sheet), the decision model is first asked to find it
+again: one choice whose options are up to 24 crops of the newer page, each an
+image inside the option (the changed places, then tiles around where the place
+is expected), and "none of them". A sure pick becomes `placed`
+(`method: "decision"`) and the verdict is asked on it; anything else keeps the
+geometry's answer (`revision_place.py`, at most 12 marks per recheck).
 
 The list in the compare view ("Open marks from …") shows each mark's number,
 text and verdict; "Show" frames its place on the older sheet and where it lies

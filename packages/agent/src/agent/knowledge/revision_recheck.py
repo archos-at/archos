@@ -12,6 +12,7 @@ from agent.common import decisions
 from agent.drawings.sheet_types import inert
 from agent.knowledge import revision_crops as crops
 from agent.knowledge import revision_geometry
+from agent.knowledge import revision_place
 from agent.knowledge.revision_crops import Share
 
 logger = logging.getLogger(__name__)
@@ -149,6 +150,46 @@ def _where(found: dict[str, Any]) -> Share:
     return p["x"], p["y"], p["x"] + p["w"], p["y"] + p["h"]
 
 
+def _regions(pages: dict[int, revision_geometry.GeometricChanges], page: int) -> Sequence[dict[str, Any]]:
+    return pages[page].regions if page in pages else ()
+
+
+def _lost(found: dict[str, Any]) -> bool:
+    return found["placed"] is None and (found["reason"] == "not_aligned" or found["verdict"] == "gone")
+
+
+def search_for(found: Mark, changes: revision_geometry.GeometricChanges | None) -> revision_place.Search:
+    x0, y0, x1, y1 = found.box if changes is None else crops.mapped(changes.matrix, found.box)
+    center = (min(1.0, max(0.0, (x0 + x1) / 2)), min(1.0, max(0.0, (y0 + y1) / 2)))
+    drawn = tuple(crops.bounds(region) for region in changes_at((0.0, 0.0, 1.0, 1.0), _regions_of(changes)))
+    return revision_place.Search(found.page, found.box, found.text, center, drawn)
+
+
+def _regions_of(changes: revision_geometry.GeometricChanges | None) -> Sequence[dict[str, Any]]:
+    return () if changes is None else changes.regions
+
+
+async def _placed(
+    pdfs: tuple[bytes, bytes],
+    marks: Sequence[Mark],
+    answers: list[dict[str, Any]],
+    pages: dict[int, revision_geometry.GeometricChanges],
+) -> list[dict[str, Any]]:
+    lost = [index for index, found in enumerate(answers) if _lost(found)]
+    if not lost:
+        return answers
+    searches = [search_for(marks[index], pages.get(marks[index].page)) for index in lost]
+    found = await revision_place.place(*pdfs, searches)
+    out = list(answers)
+    for index, where in zip(lost, found, strict=True):
+        if where is not None:
+            out[index] = {
+                **answer(marks[index], placed=where[0], changed=True, verdict="changed"),
+                "method": "decision",
+            }
+    return out
+
+
 async def _looked(
     pdfs: tuple[bytes, bytes],
     marks: Sequence[Mark],
@@ -163,7 +204,7 @@ async def _looked(
     order: list[int] = []
     for page, indices in asked.items():
         entries = [
-            (marks[i], _where(answers[i]), [r["label"] for r in changes_at(_where(answers[i]), pages[page].regions)])
+            (marks[i], _where(answers[i]), [r["label"] for r in changes_at(_where(answers[i]), _regions(pages, page))])
             for i in indices
         ]
         shown.extend(await asyncio.to_thread(page_states, *pdfs, page, entries))
@@ -219,6 +260,10 @@ async def recheck(older_pdf: bytes, newer_pdf: bytes, marks: Sequence[Mark], *, 
     answers = [_first(found, read, last, pages) for found in marks]
     if not look:
         return answers
+    try:
+        answers = await _placed((older_pdf, newer_pdf), marks, answers, pages)
+    except Exception:  # noqa: BLE001 - a mark the model could not find again keeps what geometry said
+        logger.info("The decision model did not place the marks geometry lost", exc_info=True)
     try:
         return await _looked((older_pdf, newer_pdf), marks, answers, pages)
     except Exception:  # noqa: BLE001 - a place the model did not look at stays "changed, check it"

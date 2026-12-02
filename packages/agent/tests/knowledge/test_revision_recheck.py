@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from agent.common.decisions import Decision
+from agent.knowledge import revision_place
 from agent.knowledge import revision_recheck as recheck
 from agent.knowledge.revision_geometry import GeometricChanges
 
@@ -205,3 +206,117 @@ def recheck_page(older: bytes, newer: bytes) -> GeometricChanges:
     found = compare_pages(older, newer, 1)
     assert found is not None
     return found
+
+
+class TestFindingALostPlace:
+    def _search(self, **over) -> revision_place.Search:
+        fields = {"page": 1, "box": (0.4, 0.4, 0.45, 0.45), "note": "Tür?", "center": (0.425, 0.425)}
+        return revision_place.Search(**{**fields, **over})
+
+    def test_the_candidates_start_where_the_place_is_expected_and_stay_on_the_sheet(self):
+        found = revision_place.candidates(self._search())
+
+        assert found[0] == pytest.approx((0.4, 0.4, 0.45, 0.45))
+        assert len(found) == revision_place.MAX_CANDIDATES
+        assert all(0 <= (b[0] + b[2]) / 2 <= 1 and 0 <= (b[1] + b[3]) / 2 <= 1 for b in found)
+
+    def test_changed_places_come_first(self):
+        changed = (0.7, 0.1, 0.8, 0.2)
+
+        assert revision_place.candidates(self._search(changed=(changed,)))[0] == changed
+
+    def test_every_option_shows_its_crop_and_none_is_one_of_them(self):
+        from PIL import Image
+
+        newer = Image.new("L", (1000, 700), 255)
+
+        criteria = revision_place.question(newer, [(0.1, 0.1, 0.2, 0.2), (0.5, 0.5, 0.6, 0.6)])["place"]["criteria"]
+
+        assert set(criteria) == {"c0", "c1", "none"}
+        assert [part["type"] for part in criteria["c1"]] == ["text", "image_url"]
+        assert criteria["c1"][1]["image_url"]["url"].startswith("data:image/png;base64,")
+        assert isinstance(criteria["none"], str)
+
+    @pytest.mark.parametrize(
+        ("pick", "sure", "expected"),
+        [("c1", 0.8, ((0.5, 0.5, 0.6, 0.6), 0.8)), ("none", 0.9, None), ("c1", 0.3, None), ("c7", 0.9, None)],
+    )
+    def test_the_choice_is_taken_only_when_sure_and_real(self, pick, sure, expected):
+        decision = Decision(answers={"place": {"type": "choice", "choice": pick, "probabilities": {pick: sure}}})
+
+        assert revision_place.chosen(decision, [(0.1, 0.1, 0.2, 0.2), (0.5, 0.5, 0.6, 0.6)]) == expected
+
+    def test_a_place_off_the_moved_sheet_is_searched_near_where_it_went_and_among_the_changes(self):
+        found = recheck.mark("a", 1, 0.95, 0.5, 0.04, 0.04, "")
+
+        search = recheck.search_for(found, _changes([_region(0.6, 0.6, 0.1, 0.1)], matrix=SHIFTED))
+
+        assert search.center == (1.0, pytest.approx(0.57))
+        assert search.changed == ((0.6, 0.6, pytest.approx(0.7), pytest.approx(0.7)),)
+
+
+@pytest.fixture
+def by_slot(monkeypatch):
+    calls: dict = {"place": [], "verdict": [], "answers": {}}
+
+    async def decide_many(states, questions, **kwargs):
+        slot = kwargs["slot"]
+        calls["place" if slot == revision_place.SLOT else "verdict"].append((states, questions))
+        return [calls["answers"].get(slot)] * len(states)
+
+    monkeypatch.setattr(recheck.decisions, "decide_many", decide_many)
+    return calls
+
+
+def _choice(key: str, pick: str, sure: float) -> Decision:
+    return Decision(answers={key: {"type": "choice", "choice": pick, "probabilities": {pick: sure}}})
+
+
+class TestSheetsThatCannotBeLaid:
+    @pytest.fixture
+    def unaligned(self) -> bytes:
+        from knowledge_layer_testing.sheet_fixtures import SheetPage
+        from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+
+        return build_sheet_pdf([SheetPage()])
+
+    async def test_the_model_finds_the_place_among_image_options_then_says_what_became_of_it(self, unaligned, by_slot):
+        by_slot["answers"][revision_place.SLOT] = _choice("place", "c0", 0.9)
+        by_slot["answers"][recheck.SLOT] = _said("still", {"still": 0.7})
+        marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "Tür?")]
+
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True)
+
+        ((states, questions),) = by_slot["place"]
+        assert [part["type"] for part in states[0]] == ["text", "image_url"]
+        options = questions["place"]["criteria"]
+        assert len(options) == revision_place.MAX_CANDIDATES + 1
+        shown = [value[1]["type"] for key, value in options.items() if key != revision_place.NONE]
+        assert shown == ["image_url"] * revision_place.MAX_CANDIDATES
+        assert said["placed"] == {"page": 1, "x": 0.4, "y": 0.4, "w": 0.05, "h": 0.05}
+        assert (said["verdict"], said["method"], said["reason"]) == ("still", "decision", None)
+        assert len(by_slot["verdict"]) == 1
+
+    async def test_none_of_them_leaves_the_mark_without_a_verdict(self, unaligned, by_slot):
+        by_slot["answers"][revision_place.SLOT] = _choice("place", "none", 0.9)
+        marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "")]
+
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True)
+
+        assert (said["verdict"], said["reason"], said["placed"]) == (None, "not_aligned", None)
+        assert by_slot["verdict"] == []
+
+    async def test_without_leave_to_look_nothing_is_searched(self, unaligned, by_slot):
+        marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "")]
+
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=False)
+
+        assert by_slot["place"] == [] and said["reason"] == "not_aligned"
+
+    async def test_a_placed_mark_whose_verdict_did_not_come_stays_changed(self, unaligned, by_slot):
+        by_slot["answers"][revision_place.SLOT] = _choice("place", "c3", 0.8)
+        marks = [recheck.mark("a", 1, 0.4, 0.4, 0.05, 0.05, "")]
+
+        (said,) = await recheck.recheck(unaligned, unaligned, marks, look=True)
+
+        assert (said["verdict"], said["method"]) == ("changed", "decision") and said["placed"] is not None
