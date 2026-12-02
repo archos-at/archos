@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
-import { unknownOperation } from './discovery-call'
+import { refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import { annotationsOf } from './operation'
@@ -42,14 +42,12 @@ export function describeOperation(ctx: McpCallContext, args: unknown): CallToolR
     })
   }
   const op = findVisibleOperation(ctx.principal, parsed.data.name)
-  recordOperationCalled(ctx, {
-    operation: 'describe-operation',
-    domain: op?.domain ?? null,
-    decision: op ? 'run' : 'refused',
-    status: op ? 200 : 404,
-    startedAt,
-  })
-  if (!op) return unknownOperation(ctx, parsed.data.name)
+  if (!op) {
+    const refusal = unknownOperation(ctx, parsed.data.name)
+    recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
+    return refusal
+  }
+  recordOperationCalled(ctx, { operation: 'describe-operation', domain: op.domain, decision: 'run', status: 200, startedAt })
   const view = schemaView(op.name, inputSchemaOf(op), field)
   if ('refusal' in view) return view.refusal
   return success({
