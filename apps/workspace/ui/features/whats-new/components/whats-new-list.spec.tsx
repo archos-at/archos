@@ -89,7 +89,7 @@ describe('WhatsNewList', () => {
 
   it('titles a week by its dates in the reader’s language, a version by itself', () => {
     const week = WHATS_NEW_FIXTURE.weeks[1]
-    expect(weekTitle(week, 'de', 'x').replace(/\s/g, ' ')).toBe('26. Oktober – 1. November 2026')
+    expect(weekTitle(week, 'de', 'x')).toBe('26. Oktober – 1. November 2026')
     expect(weekTitle({ ...week, kind: 'version', version: '1.2.0' }, 'en', 'x')).toBe('1.2.0')
     expect(whatsNewHref('/app/whats-new', null)).toBe('/app/whats-new')
     expect(whatsNewHref('/dev/whats-new', 'search', null, { data: 'real' })).toBe('/dev/whats-new?data=real&area=search')
