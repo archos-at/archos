@@ -233,6 +233,14 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "\"Im Dokument zeigen\" on the marks the agent proposes now opens the document beside your personal chat too, at the mark, instead of saying the document could not be opened.",
+            "de": "Wenn Sie bei den Markierungen, die der Agent jetzt vorschlägt, auf „Im Dokument zeigen“ klicken, wird das Dokument jetzt auch neben Ihrem persönlichen Chat an der entsprechenden Stelle geöffnet, statt anzuzeigen, dass es nicht geöffnet werden konnte."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "answers",
           "text": {
             "en": "„Neuer Chat“ now always opens an empty chat. Before, it could reopen your last chat instead, and after that pressing it again did nothing.",

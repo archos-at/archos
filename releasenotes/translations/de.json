@@ -8,6 +8,10 @@
     "de": "„Für Sie“ im Review zeigt jetzt genau die Anmerkungen an, für die Sie zuständig sind – dieselben, die auch der Zähler unter „Dateien“ ausweist. Außerdem lassen sich alle Anmerkungen jetzt viel schneller in die aktuelle Revision übernehmen."
   },
   {
+    "en": "\"Im Dokument zeigen\" on the marks the agent proposes now opens the document beside your personal chat too, at the mark, instead of saying the document could not be opened.",
+    "de": "Wenn Sie bei den Markierungen, die der Agent jetzt vorschlägt, auf „Im Dokument zeigen“ klicken, wird das Dokument jetzt auch neben Ihrem persönlichen Chat an der entsprechenden Stelle geöffnet, statt anzuzeigen, dass es nicht geöffnet werden konnte."
+  },
+  {
     "en": "\"Mehr\" in the bottom bar now opens a sheet with only what the bar does not already show, such as Automatisierung, the Büroablage and your account.",
     "de": "„Mehr“ in der unteren Leiste öffnet jetzt ein Sheet mit ausschließlich den Inhalten, die die Leiste nicht bereits anzeigt, etwa Automatisierung, die Büroablage und Ihr Konto."
   },
