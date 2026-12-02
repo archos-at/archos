@@ -43,7 +43,8 @@ one, updates its card. A filed draft counts as presented. A run may call
 `present_draft` for a file it writes; `CodeTools` holds that call until the
 run's files are kept, so "write it and show it" is one run. `show_view`
 (`documents/views.py`) writes an HTML page to `/drafts/<slug>.html` and presents it,
-and its card renders the page live in a sandboxed frame
+and its card carries `view: true` (from the stored `made_by: view`), so the chat renders the page
+itself, live in a sandboxed frame, with no file chrome; an HTML file written with `write_file` keeps the file card
 ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)). Once
 `file_draft` has run it also names the project document, and its two controls,
 „Im Projekt öffnen“ and „Zur Freigabe einreichen“, go through the routes the

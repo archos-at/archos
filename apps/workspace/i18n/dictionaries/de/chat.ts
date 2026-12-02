@@ -564,6 +564,10 @@ export const chat: typeof en.chat = {
         open: 'In Meine Ablage öffnen',
       },
     },
+    viewDraft: {
+      revised: 'Diese Ansicht wurde weiter unten überarbeitet.',
+      removed: 'Ansicht gelöscht',
+    },
     fileDraft: {
       revisedFiledNumbered: 'Liegt als Fassung {number} von „{name}“ im Projekt',
       removedFiled: 'Was davon im Projekt liegt, bleibt dort.',

@@ -27,6 +27,7 @@ export interface HtmlViewDialogProps {
   appearance?: HtmlViewAppearance
   loadSource?: () => Promise<string>
   download?: { href: string; name: string }
+  initialMode?: 'view' | 'source'
 }
 
 type SourceText = { state: 'idle' | 'loading' | 'failed' } | { state: 'loaded'; text: string }
@@ -40,10 +41,11 @@ export function HtmlViewDialog({
   appearance,
   loadSource,
   download,
+  initialMode = 'view',
 }: HtmlViewDialogProps) {
   const t = useTranslations(commonCopy)
   const [zoom, setZoom] = useState(1)
-  const [mode, setMode] = useState<'view' | 'source'>('view')
+  const [mode, setMode] = useState<'view' | 'source'>(initialMode)
   const inline = 'html' in source ? source.html : null
   const [text, setText] = useState<SourceText>({ state: 'idle' })
   const sourceKey = 'html' in source ? source.html : source.src

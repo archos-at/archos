@@ -8,8 +8,9 @@ const SANDBOXED_FILE_POLICY =
 export function GET(request: Request): Response {
   if (process.env.NODE_ENV !== 'development') return new Response(null, { status: 404 })
   const url = new URL(request.url)
+  const requested = url.searchParams.get('fixture')
   const fixture =
-    DEV_HTML_VIEW_FIXTURES[url.searchParams.get('fixture') === 'mail' ? 'mail' : 'rooms']
+    DEV_HTML_VIEW_FIXTURES[requested === 'mail' || requested === 'routes' ? requested : 'rooms']
   if (url.searchParams.get('download') === '1') {
     return new Response(fixture.html, {
       status: 200,

@@ -37,7 +37,7 @@ Chosen option: one primitive, `HtmlView`, an iframe with a locked policy, shown 
 
 | Surface | Source | Trust |
 |---|---|---|
-| The agent's `show_view` tool | writes `/drafts/<slug>.html` and presents it; the `document_draft` card renders it live inline | `agent`: inline scripts and styles |
+| The agent's `show_view` tool | writes `/drafts/<slug>.html` and presents it; the `document_draft` card carries `view: true` and is the bare view above the reply, no file chrome (fullscreen and source with download on hover) | `agent`: inline scripts and styles |
 | An HTML draft in the working directory | the same view route | `agent` |
 | An uploaded or mailed `.html` in the document pane | `GET /api/documents/[id]/view` | `foreign`: only the bootstrap script, which carries a per-response nonce |
 | A ```` ```html ```` fence in an answer | `srcdoc`, shown as the view; the source sits behind a small corner button, and a placeholder stands in while the fence streams | `agent`; only inside agent-authored Markdown (`AgentAuthoredMarkdown`), never in a document or a colleague's message |
@@ -77,10 +77,15 @@ How it is held (`apps/workspace/bff/html-views/`):
   follows its content, up to 640 px inline; full screen reflows at the larger width.
 * **Theme.** The first theme rides the URL fragment so the first paint is right; changes arrive as
   `host-context-changed`. Variables use shadcn names (`--background`, `--card`, `--border`, `--chart-1`..),
-  a small base sheet sets text and font, and optional classes (`.stack .grid .panel .table .badge .chart`)
-  cover the common shapes. They copy the answer blocks beside them: a `.panel` is a `:::metrics` tile, a
+  a small base sheet sets text and font and styles form controls and buttons, and optional classes
+  (`.stack .row .grid .panel .table .badge .tabs .chart`, `button.primary`) cover the common shapes; `show_view`'s
+  description names every variable and class, and `test_show_view.py` fails when one is missing. They copy the answer blocks beside them: a `.panel` is a `:::metrics` tile, a
   `.table` the answer's table, a `.badge` the app's `Chip` on its status tint (`--success-subtle` and
-  siblings, read from the app's feedback tints), text at the app's 440 weight, headings at 500.
+  siblings, read from the app's feedback tints), `.tabs` the app's segmented `Tabs` (the selected one on `--card`),
+  text at the app's 440 weight, headings at 500.
+* **When.** The chat prompt's `<formatting>` asks for a view beside the written answer whenever numbers have a
+  trend, comparison or distribution, the person can explore, switch, filter or calculate, or asks for something
+  visual; blocks and mermaid stay for static content. The tool result tells the model not to describe the view.
 * **`show_view`** rejects viewport-height units (`vh`, `dvh`, `height: 100%` on the root): the frame grows with its
   content, so they never settle. That is its one hard rejection.
 

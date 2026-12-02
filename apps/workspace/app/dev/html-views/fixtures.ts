@@ -51,6 +51,87 @@ export const ROOM_SCHEDULE_VIEW = `<!doctype html>
 </body>
 </html>`
 
+export const ESCAPE_ROUTE_VIEW = `<!doctype html>
+<html lang="de">
+<head>
+<title>Fluchtwege 2. OG</title>
+<style>
+  .plan { display:block; width:100%; height:260px; }
+  .plan .room { fill: var(--card); stroke: var(--border); stroke-width: 1.5; }
+  .plan .stair { fill: var(--success-subtle); stroke: var(--success); stroke-width: 1.5; }
+  .plan .long { fill: var(--warning-subtle); stroke: var(--warning); stroke-width: 1.5; }
+  .plan .route { fill: none; stroke: var(--chart-1); stroke-width: 3; stroke-dasharray: 6 5; stroke-linecap: round; }
+  .plan text { fill: var(--foreground); font: 500 12px var(--font-sans); }
+  .plan .dim { fill: var(--muted-foreground); font-weight: 440; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div class="row">
+    <div class="tabs" role="tablist" aria-label="Darstellung">
+      <button role="tab" aria-selected="true" aria-controls="p-plan" id="t-plan">Grundriss</button>
+      <button role="tab" aria-selected="false" aria-controls="p-table" id="t-table">Tabelle</button>
+    </div>
+    <span class="badge warning"><i data-lucide="triangle-alert"></i> 1 Weg zu lang</span>
+  </div>
+  <section id="p-plan" role="tabpanel" aria-labelledby="t-plan">
+    <svg class="plan" viewBox="0 0 640 260" role="img" aria-label="Fluchtwege im 2. Obergeschoss">
+      <rect class="room" x="10" y="10" width="200" height="110" rx="4"/>
+      <rect class="room" x="10" y="130" width="200" height="120" rx="4"/>
+      <rect class="long" x="430" y="10" width="200" height="110" rx="4"/>
+      <rect class="room" x="430" y="130" width="200" height="120" rx="4"/>
+      <rect class="stair" x="220" y="80" width="80" height="100" rx="4"/>
+      <rect class="room" x="310" y="80" width="110" height="100" rx="4"/>
+      <path class="route" d="M120 95 L260 165"/>
+      <path class="route" d="M120 215 L260 165"/>
+      <path class="route" d="M540 95 L365 165 L260 165"/>
+      <path class="route" d="M540 215 L365 165"/>
+      <text x="22" y="32">Büro 2.01</text><text class="dim" x="22" y="50">18 m</text>
+      <text x="22" y="152">Büro 2.02</text><text class="dim" x="22" y="170">21 m</text>
+      <text x="442" y="32">Büro 2.03</text><text class="dim" x="442" y="50">43 m</text>
+      <text x="442" y="152">Büro 2.04</text><text class="dim" x="442" y="170">34 m</text>
+      <text x="232" y="102">Treppe</text><text class="dim" x="232" y="120">TH 1</text>
+      <text x="322" y="102">Flur</text>
+    </svg>
+  </section>
+  <section id="p-table" role="tabpanel" aria-labelledby="t-table" hidden>
+    <table class="table">
+      <thead><tr><th>Raum</th><th>Weglänge</th><th>Grenze</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Büro 2.01</td><td>18 m</td><td>40 m</td><td><span class="badge success">erfüllt</span></td></tr>
+        <tr><td>Büro 2.02</td><td>21 m</td><td>40 m</td><td><span class="badge success">erfüllt</span></td></tr>
+        <tr><td>Büro 2.03</td><td>43 m</td><td>40 m</td><td><span class="badge destructive">nicht erfüllt</span></td></tr>
+        <tr><td>Büro 2.04</td><td>34 m</td><td>40 m</td><td><span class="badge success">erfüllt</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <div class="row">
+    <label>Grenze <select id="limit"><option value="35">35 m</option><option value="40" selected>40 m</option></select></label>
+    <button class="primary" id="check" type="button">Neu prüfen</button>
+    <small id="result">1 von 4 Räumen über der Grenze</small>
+  </div>
+</div>
+<script src="${viewLibraryUrl('lucide', 'lucide.min.js')}"></script>
+<script>
+  lucide.createIcons();
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  for (const tab of tabs) tab.addEventListener('click', () => {
+    for (const other of tabs) {
+      other.setAttribute('aria-selected', String(other === tab));
+      document.getElementById(other.getAttribute('aria-controls')).hidden = other !== tab;
+    }
+  });
+  const lengths = [18, 21, 43, 34];
+  document.getElementById('check').addEventListener('click', () => {
+    const limit = Number(document.getElementById('limit').value);
+    const over = lengths.filter((value) => value > limit).length;
+    document.getElementById('result').textContent = over + ' von 4 Räumen über der Grenze';
+  });
+</script>
+</body>
+</html>`
+
 export const INBOUND_MAIL_HTML = `<html>
 <head>
 <meta http-equiv="refresh" content="0;url=https://example.invalid/phish">
@@ -120,5 +201,6 @@ Und der Baukörper zum Drehen:
 
 export const DEV_HTML_VIEW_FIXTURES = {
   rooms: { html: ROOM_SCHEDULE_VIEW, trust: 'agent', filename: 'raumprogramm.html' },
+  routes: { html: ESCAPE_ROUTE_VIEW, trust: 'agent', filename: 'fluchtwege-2-og.html' },
   mail: { html: INBOUND_MAIL_HTML, trust: 'foreign', filename: 'angebot.html' },
 } as const

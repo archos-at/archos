@@ -150,6 +150,7 @@ def show_draft(file_path: str, value: dict, *, removed: bool = False) -> bool:
         filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
         derived_from=derived_from_value(value),
         removed=removed,
+        view=value.get(MADE_BY_KEY) == MADE_BY_VIEW,
     )
 
 

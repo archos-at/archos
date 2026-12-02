@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HTML_VIEW_BOOTSTRAP_SCRIPT, THEME_STYLE_ID } from './bootstrap'
-import { HTML_VIEW_BADGE_TONES, HTML_VIEW_BASE_CSS, HTML_VIEW_KIT_CSS } from './kit'
+import { HTML_VIEW_BADGE_TONES, HTML_VIEW_BASE_CSS, HTML_VIEW_KIT_CLASSES, HTML_VIEW_KIT_CSS } from './kit'
 import { HTML_VIEW_ROUTES } from './routes'
 import {
   contrastRatio,
@@ -29,6 +29,16 @@ describe('bootstrap script', () => {
 })
 
 describe('kit and theme', () => {
+  it('styles every class the kit names, so show_view can promise it', () => {
+    for (const name of HTML_VIEW_KIT_CLASSES) expect(HTML_VIEW_KIT_CSS).toMatch(new RegExp(`\\.${name}(?![\\w-])`))
+  })
+
+  it('marks the selected tab and the primary button from the theme alone', () => {
+    expect(HTML_VIEW_KIT_CSS).toContain('[aria-selected=true]')
+    expect(HTML_VIEW_KIT_CSS).toContain('background:var(--primary);color:var(--primary-foreground)')
+    expect(HTML_VIEW_KIT_CSS).not.toMatch(/#[0-9a-f]{3,6}\b/i)
+  })
+
   it('styles every badge tone from the theme', () => {
     for (const tone of HTML_VIEW_BADGE_TONES) expect(HTML_VIEW_KIT_CSS).toContain(`.badge.${tone}`)
     expect(HTML_VIEW_BASE_CSS).toContain('var(--foreground)')

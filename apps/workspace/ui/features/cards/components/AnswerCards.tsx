@@ -25,6 +25,7 @@ import { FireAccessPlanCard } from '../schematics/FireAccessPlanCard'
 import { DocumentAnswerCard } from './DocumentAnswerCard'
 import { DocumentDraftCard } from './DocumentDraftCard'
 import { FileDraftCard } from './FileDraftCard'
+import { ViewDraftCard } from './ViewDraftCard'
 import { isMarkdownDraft } from '@/lib/conversations/draft-media'
 import { TaskCreatedCard } from './TaskCreatedCard'
 import { IfcViewerCard } from './IfcViewerCard'
@@ -255,6 +256,14 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
           search={card.search ?? null}
           projectId={projectId}
         />
+      </FadeIn>
+    )
+  }
+
+  if (card.type === 'document_draft' && card.view) {
+    return (
+      <FadeIn distance={6}>
+        <ViewDraftCard title={card.title} path={card.path} version={card.version} removed={card.removed} />
       </FadeIn>
     )
   }

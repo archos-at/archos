@@ -43,21 +43,28 @@ _LUCIDE = f"{_VIEW_LIBS}/lucide@1.75.0/lucide.min.js"
 _THREE = f"{_VIEW_LIBS}/three@0.187.0/"
 
 _SHOW_VIEW_DESCRIPTION = (
-    "Shows a small interactive HTML page live in the chat above your reply. Answer in the reply first: its "
-    "blocks (:::compare, :::metrics, :::procedure, :::cases, :::details, tables, ```mermaid diagrams, "
-    "```excalidraw sketches) cite, export and read well, so static content goes there; a section, flow or "
-    "process is a mermaid or excalidraw job. Use a view only when the person should act on it (calculate, "
-    "filter, toggle, explore in 3D); it never replaces the written answer or its sources. "
-    "In your reply speak of the view and what it shows, never of HTML, code, libraries or file names. `html`: "
+    "Shows a small interactive HTML page live in the chat above your reply. Show one whenever it makes the "
+    "answer clearer: numbers with a trend, comparison or distribution as a chart; anything the person can "
+    "explore, switch, filter or calculate; any visual or interactive thing they ask for. The reply still gives "
+    "the written answer and its sources; a static table, check, procedure or flow stays a block or ```mermaid. "
+    "Never use a view to hand over a file. Never mention HTML, code, libraries or file names. `html`: "
     "everything inline, nothing from another host; images data: or blob:. Libraries: "
     f'<script src="{_CHART_JS}">, {_D3}; three.js via importmap '
     f'{{"three":"{_THREE}three.module.js","three/addons/":"{_THREE}addons/"}} (only '
     f'controls/OrbitControls.js). No emoji; icons: <script src="{_LUCIDE}">, <i data-lucide="flame"></i> '
-    "(Lucide names), then lucide.createIcons(). Theme: --foreground text, --muted-foreground secondary text "
-    "(--muted is a background), --border --accent --chart-1..6 --radius --font-sans; classes .stack .grid "
-    ".panel .table .badge .chart. The chat card frames it: no page padding, background or outer card. Body "
-    "text 14px or more. Content sets the height: fixed pixels, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) "
-    "defaults from `title`."
+    "(Lucide names), then lucide.createIcons(). Colours: only the theme variables on :root, never fixed "
+    "colours, also in SVG fill/stroke (canvas: read them with getComputedStyle); they follow light and dark "
+    "mode. --background --foreground --card --popover --secondary --muted --primary --accent --destructive "
+    "--warning --success --info, each with a -foreground for text on it (--muted-foreground is secondary "
+    "text); --success-subtle --warning-subtle --info-subtle --destructive-subtle tint a status area; --border "
+    "--input --ring; --chart-1 to --chart-6 for series; --radius --font-sans --font-mono. The base sheet sets "
+    "text and font and styles button, input, select, textarea, checkbox and range. Classes: .stack column, "
+    ".row wrapping row of controls, .grid tiles, .panel muted tile, .table bordered table, .badge status chip "
+    "(.success .warning .destructive .info), .tabs segmented switch of <button role=tab aria-selected> (you "
+    "set aria-selected), button.primary the one main action, .chart 240px chart box. Leave html, body and the "
+    "outer element without background, outer card, border, banner title or side padding; a box with its own "
+    "background gets 16px padding and var(--radius) corners. Text 14px or more. Charts get fixed pixel "
+    "heights; content sets the height, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults from `title`."
 )
 
 _NO_CONVERSATION = (
@@ -152,8 +159,8 @@ async def run_show_view(title: str, html: str, path: str | None = None) -> str:
     if refusal is not None:
         return f"Error: {refusal} Nothing was shown."
     return (
-        f"Shown to the person above your reply as {title} ({view_path}). Do not restate it. "
-        "To change it, call show_view again with the same path."
+        f"Shown to the reader above your reply as {title} ({view_path}). Don't mention or describe the view; "
+        "reply with only what it doesn't already say. To change it, call show_view again with the same path."
     )
 
 

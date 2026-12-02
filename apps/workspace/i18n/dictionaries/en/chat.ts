@@ -557,6 +557,10 @@ export const chat = {
         open: 'Open in Meine Ablage',
       },
     },
+    viewDraft: {
+      revised: 'This view was revised further down.',
+      removed: 'View deleted',
+    },
     fileDraft: {
       revisedFiledNumbered: 'In the project as revision {number} of “{name}”',
       removedFiled: 'What was filed from it stays in the project.',
