@@ -5396,6 +5396,10 @@
     "de": "Die Seite behält den hellen Hintergrund der Marke, weiße Dokumente und Ordner heben sich durch eine feine Kontur und einen weichen Schatten davon ab. Buttons, der ausgewählte Tab und Ordner unterscheiden sich jetzt optisch: Ein Ordner zeigt einen Pfeil zum Öffnen."
   },
   {
+    "en": "The page of what is new in the product no longer draws itself twice when it opens: its week dates now come out the same on the server and in your browser.",
+    "de": "Die Seite mit den Produktneuigkeiten wird beim Öffnen nicht mehr doppelt gerendert: Die Wochenangaben sind jetzt auf dem Server und in Ihrem Browser identisch."
+  },
+  {
     "en": "The page stays smooth while an answer is arriving, even in a long conversation; it used to stutter and react late to typing.",
     "de": "Die Seite bleibt flüssig, während eine Antwort erscheint, auch in einem langen Verlauf; bisher stockte sie und reagierte verzögert auf Eingaben."
   },

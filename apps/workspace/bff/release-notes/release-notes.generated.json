@@ -777,6 +777,14 @@
         },
         {
           "section": "fixes",
+          "area": "general",
+          "text": {
+            "en": "The page of what is new in the product no longer draws itself twice when it opens: its week dates now come out the same on the server and in your browser.",
+            "de": "Die Seite mit den Produktneuigkeiten wird beim Öffnen nicht mehr doppelt gerendert: Die Wochenangaben sind jetzt auf dem Server und in Ihrem Browser identisch."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "answers",
           "text": {
             "en": "A page {productName} opens while answering now always shows up as a numbered source. Before, a citation to such a page could lead nowhere.",
