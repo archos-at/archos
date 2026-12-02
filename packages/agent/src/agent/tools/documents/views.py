@@ -38,7 +38,8 @@ _GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae",
 
 _SHOW_VIEW_DESCRIPTION = (
     "Shows a small interactive HTML page live in the chat, above your reply: a chart, a comparison, a "
-    "schedule, a calculator. `html`: a self-contained document or fragment (at most 256 KB) with its scripts and "
+    "schedule, a calculator. Use it freely whenever seeing or trying something beats reading about it. "
+    "`html`: a self-contained document or fragment (at most 256 KB) with its scripts and "
     "styles inline: nothing loads from another host (no CDN, no fetch, XHR or WebSocket) and images are data: "
     "or blob: only, so put the data and any code in the page. Theme variables on :root: --background, "
     "--foreground, --muted, "
