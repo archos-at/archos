@@ -19,9 +19,14 @@ export function ComposerField({ controller }: { controller: InputAreaController 
         className="max-h-52 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base"
         value={controller.message}
         onChange={(e) => controller.handleValueChange(e.target.value, e.target.selectionStart)}
-        onKeyDown={controller.handleKeyDown}
+        onKeyDown={(e) => {
+          if (!controller.dictationShortcut.onKeyDown(e)) controller.handleKeyDown(e)
+        }}
         onFocus={controller.noteSendIntent}
-        onKeyUp={(e) => controller.syncMentionQueryFromElement(e.currentTarget)}
+        onKeyUp={(e) => {
+          controller.dictationShortcut.onKeyUp(e)
+          controller.syncMentionQueryFromElement(e.currentTarget)
+        }}
         onClick={(e) => controller.syncMentionQueryFromElement(e.currentTarget)}
         onPaste={controller.handlePaste}
         onSelect={controller.rememberDictationCaret}

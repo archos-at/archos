@@ -102,7 +102,7 @@ export const chat: typeof en.chat = {
   dictation: {
     start: 'Diktieren',
     startHint:
-      'Sprechen Sie frei, {productName} schreibt es als Ihre Nachricht. Klicken zum Starten und Beenden, oder gedrückt halten, solange Sie sprechen. Bis zu {minutes} Minuten.',
+      'Sprechen Sie frei, {productName} schreibt es als Ihre Nachricht. Klicken zum Starten und Beenden, oder gedrückt halten, solange Sie sprechen (auch Strg/⌘ + Umschalt + Leertaste im Nachrichtenfeld). Bis zu {minutes} Minuten.',
     starting: 'Wartet auf das Mikrofon. Erneut drücken bricht ab.',
     stop: 'Beenden und einfügen',
     stopHint: 'Beenden und einfügen. Esc verwirft die Aufnahme.',

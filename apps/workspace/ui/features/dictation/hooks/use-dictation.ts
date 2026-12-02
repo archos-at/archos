@@ -5,7 +5,9 @@ import { useMachine } from '@xstate/react'
 import { fromCallback, fromPromise } from 'xstate'
 import { DICTATION_AUDIO_BITS_PER_SECOND } from '@/lib/dictation/contract'
 import { requestDictation, type DictationOutcome } from '../lib/client'
+import { isPartBoundary, isQuiet, startDictationParts, type DictationParts } from '../lib/dictation-parts'
 import {
+  SILENCE_RMS,
   dictationMachine,
   dictationStateOf,
   type CaptureCommand,
@@ -36,7 +38,10 @@ export interface UseDictationOptions {
   locale: string
   onTranscript: (text: string) => void
   onError: (key: DictationErrorKey) => void
+  readContext?: () => string
 }
+
+type PartClosed = (audio: Blob, durationMs: number, heardSpeech: boolean) => void
 
 interface LevelMeter {
   context: AudioContext
@@ -49,6 +54,9 @@ interface RecordingSession {
   meter: LevelMeter | null
   chunks: Blob[]
   startedAt: number
+  partStartedAt: number
+  partPeak: number
+  quietSince: number | null
   ticker: ReturnType<typeof setInterval> | null
   cancelled: boolean
 }
@@ -114,6 +122,7 @@ async function checkSupport(): Promise<RecordingSupport> {
 function captureMicrophone(
   mimeType: string,
   sendBack: (event: CaptureEvent) => void,
+  onPartClosed: PartClosed,
 ): { stop: () => void; finish: () => void; cancel: () => void } {
   const session: RecordingSession = {
     stream: null,
@@ -121,6 +130,9 @@ function captureMicrophone(
     meter: null,
     chunks: [],
     startedAt: Date.now(),
+    partStartedAt: Date.now(),
+    partPeak: 0,
+    quietSince: null,
     ticker: null,
     cancelled: false,
   }
@@ -135,21 +147,52 @@ function captureMicrophone(
     sendBack({ type: 'recording.finished', audio, durationMs, meterTrusted })
   }
 
-  const record = (stream: MediaStream) => {
+  const startPart = (stream: MediaStream) => {
     const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: DICTATION_AUDIO_BITS_PER_SECOND })
-    session.recorder = recorder
+    const chunks: Blob[] = []
     recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) session.chunks.push(event.data)
+      if (event.data.size > 0) chunks.push(event.data)
     }
     recorder.onstop = finish
     if (sliced(mimeType)) recorder.start(RECORDER_TIMESLICE_MS)
     else recorder.start()
+    session.recorder = recorder
+    session.chunks = chunks
+    session.partStartedAt = Date.now()
+    session.partPeak = 0
+    session.quietSince = null
+  }
+
+  const closePart = (stream: MediaStream) => {
+    const recorder = session.recorder
+    if (!recorder) return
+    const chunks = session.chunks
+    const durationMs = Date.now() - session.partStartedAt
+    const heard = session.meter?.context.state !== 'running' || session.partPeak >= SILENCE_RMS
+    recorder.onstop = () => onPartClosed(new Blob(chunks, { type: recorder.mimeType || mimeType }), durationMs, heard)
+    startPart(stream)
+    recorder.stop()
+  }
+
+  const sample = (stream: MediaStream) => {
+    const now = Date.now()
+    const level = session.meter?.read() ?? 0
+    session.partPeak = Math.max(session.partPeak, level)
+    if (!isQuiet(level, session.partPeak, SILENCE_RMS)) session.quietSince = null
+    else session.quietSince ??= now
+    sendBack({ type: 'level.sampled', level, elapsedSeconds: Math.floor((now - session.startedAt) / 1000) })
+    const boundary = isPartBoundary({
+      partMs: now - session.partStartedAt,
+      quietMs: session.quietSince === null ? 0 : now - session.quietSince,
+      meterTrusted: session.meter?.context.state === 'running',
+    })
+    if (boundary) closePart(stream)
+  }
+
+  const record = (stream: MediaStream) => {
+    startPart(stream)
     session.startedAt = Date.now()
-    session.ticker = setInterval(() => {
-      const level = session.meter?.read() ?? 0
-      const elapsedSeconds = Math.floor((Date.now() - session.startedAt) / 1000)
-      sendBack({ type: 'level.sampled', level, elapsedSeconds })
-    }, LEVEL_SAMPLE_MS)
+    session.ticker = setInterval(() => sample(stream), LEVEL_SAMPLE_MS)
     sendBack({ type: 'microphone.opened' })
   }
 
@@ -185,28 +228,42 @@ function captureMicrophone(
   }
 }
 
-export function useDictation({ locale, onTranscript, onError }: UseDictationOptions) {
-  const callbacks = useRef({ locale, onTranscript, onError })
+export function useDictation({ locale, onTranscript, onError, readContext }: UseDictationOptions) {
+  const callbacks = useRef({ locale, onTranscript, onError, readContext })
   useEffect(() => {
-    callbacks.current = { locale, onTranscript, onError }
-  }, [locale, onTranscript, onError])
+    callbacks.current = { locale, onTranscript, onError, readContext }
+  }, [locale, onTranscript, onError, readContext])
+  const parts = useRef<DictationParts | null>(null)
 
   const [machine] = useState(() =>
     dictationMachine.provide({
       actors: {
         checkSupport: fromPromise<RecordingSupport>(checkSupport),
         capture: fromCallback<CaptureCommand, CaptureInput>(({ input, sendBack, receive }) => {
-          const capture = captureMicrophone(input.mimeType, sendBack)
+          parts.current?.abort()
+          const current = startDictationParts(
+            (part, signal) =>
+              requestDictation({ ...part, format: input.format, locale: callbacks.current.locale }, signal),
+            () => callbacks.current.readContext?.() ?? '',
+          )
+          parts.current = current
+          const capture = captureMicrophone(input.mimeType, sendBack, current.add)
           receive((command) => (command.type === 'stop' ? capture.stop() : capture.finish()))
           return capture.cancel
         }),
-        transcribe: fromPromise<DictationOutcome, TranscriptionInput>(({ input, signal }) =>
-          requestDictation({ ...input, locale: callbacks.current.locale }, signal),
-        ),
+        transcribe: fromPromise<DictationOutcome, TranscriptionInput>(({ input, signal }) => {
+          const current = parts.current
+          if (!current) return Promise.resolve({ ok: false, reason: 'failed' })
+          return current.finish(input.audio, input.durationMs, signal)
+        }),
       },
       actions: {
         notifyTranscript: (_, { text }) => callbacks.current.onTranscript(text),
         notifyError: (_, { key }) => callbacks.current.onError(key),
+        discardParts: () => {
+          parts.current?.abort()
+          parts.current = null
+        },
       },
     }),
   )

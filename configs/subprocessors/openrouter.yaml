@@ -74,8 +74,8 @@ copy:
     de: KI-Gateway für alle Sprachmodell-, Embedding-, Bildmodell- und Transkriptionsanfragen
     en: AI gateway for all language-model, embedding, vision-model and transcription requests
   data:
-    de: Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den das kleine Modell ausformuliert
-    en: Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which the small model writes up
+    de: Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den das kleine Modell ausformuliert, mit dem maskierten Entwurf davor
+    en: Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which the small model writes up with the masked draft before it
   location:
     de: USA (Gateway); vorgelagerter Modellanbieter variiert — siehe Hinweis unten
     en: USA (gateway); upstream model provider varies — see notice below

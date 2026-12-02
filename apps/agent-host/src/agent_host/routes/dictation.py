@@ -52,6 +52,13 @@ _MIN_ATTEMPT_TIMEOUT_SECONDS = 25.0
 _MAX_ATTEMPT_TIMEOUT_SECONDS = 120.0
 
 
+_MIN_HEDGE_SECONDS = 2.5
+
+
+def hedge_after(duration_ms: int | None) -> float:
+    return _MIN_HEDGE_SECONDS + (duration_ms or 0) / 1000 / 10
+
+
 def attempt_timeout(duration_ms: int | None) -> float:
     seconds = (duration_ms or 0) / 1000
     return min(_MAX_ATTEMPT_TIMEOUT_SECONDS, _MIN_ATTEMPT_TIMEOUT_SECONDS + seconds / 5)
@@ -168,10 +175,46 @@ async def _attempt(
 async def transcribe(
     cred: ResolvedCredential, audio: bytes, audio_format: str, hint: str, duration_ms: int | None = None
 ) -> Transcription | None:
+    pending: set[asyncio.Task[Transcription | None]] = set()
+    try:
+        return await _race(cred, audio, audio_format, hint, duration_ms, pending)
+    finally:
+        for task in pending:
+            task.cancel()
+
+
+async def _race(
+    cred: ResolvedCredential,
+    audio: bytes,
+    audio_format: str,
+    hint: str,
+    duration_ms: int | None,
+    pending: set[asyncio.Task[Transcription | None]],
+) -> Transcription | None:
     timeout = attempt_timeout(duration_ms)
     for model in dictation_models(cred.base_url):
-        result = await _attempt(cred, model, audio, audio_format, hint, timeout)
+        pending.add(asyncio.create_task(_attempt(cred, model, audio, audio_format, hint, timeout)))
+        result = await _first_result(pending, hedge_after(duration_ms))
         if result is not None:
+            return result
+    return await _first_result(pending, None)
+
+
+def _first_success(
+    done: set[asyncio.Task[Transcription | None]], pending: set[asyncio.Task[Transcription | None]]
+) -> Transcription | None:
+    pending.difference_update(done)
+    return next((task.result() for task in done if task.result() is not None), None)
+
+
+async def _first_result(pending: set[asyncio.Task[Transcription | None]], within: float | None) -> Transcription | None:
+    loop = asyncio.get_running_loop()
+    deadline = None if within is None else loop.time() + within
+    while pending:
+        wait = None if deadline is None else max(0.0, deadline - loop.time())
+        done, _ = await asyncio.wait(pending, timeout=wait, return_when=asyncio.FIRST_COMPLETED)
+        result = _first_success(done, pending) if done else None
+        if result is not None or deadline is not None:
             return result
     return None
 
@@ -258,7 +301,7 @@ def add_dictation_routes(router: APIRouter) -> None:
             return DictationResponse(error="transcription_failed")
 
         cleaned = clean_transcript(result.text)
-        polished = await polish_transcript(cleaned, request.locale, organization_id)
+        polished = await polish_transcript(cleaned, request.locale, organization_id, request.context)
         record_dictation_cost(organization_id, x_grid_user_id, result, request.duration_ms, polished)
         return DictationResponse(
             text=polished.text if polished else cleaned,

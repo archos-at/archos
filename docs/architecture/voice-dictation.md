@@ -50,10 +50,34 @@ and get clean, punctuated text.
   building terms, writes numbers as typed, turns a spoken enumeration into a
   list, and keeps the language mix, the register and the meaning. It never
   answers what was dictated. Fewer than four words skip it.
+- **It continues what is already there.** The write-up gets the draft before
+  the caret (its last 1,500 characters), masked by the composer's own chat
+  screening (`useChatScreening`) in the browser before it is sent, so an IBAN
+  or a social-security number in the draft reaches no model. A dictation into
+  the middle of a sentence starts in lower case and keeps the draft's
+  language and register.
+- **It runs with reasoning off** (`reasoning_effort: none`), like the Small
+  group everywhere. A model that refuses that is asked at `minimal`, then
+  without the setting (an own key's model that knows no reasoning).
 - **The plain transcript always stands behind it.** When the Small model fails,
-  times out (20 s), is cut off, returns nothing, or changes the word count
+  runs past its deadline (4 s plus 0.04 s a word, at most 15 s), is cut off, returns nothing, or changes the word count
   beyond half to one and a quarter of the transcript (plus six words), the
   deterministic cleanup is inserted instead (`polished: false`).
+- **A long dictation is written while it is spoken.** The recording is cut
+  into parts at a pause once a part is 30 s long (`PART_MIN_MS`; a pause is
+  350 ms under a fifth of the part's loudness), and at 90 s regardless
+  (`PART_MAX_MS`). Each part is transcribed and written up as soon as it
+  closes, with the draft and the parts before it as its context, so Stop waits
+  only for the last part. A part the meter heard nothing in is not sent. A
+  part that failed is tried once more at the end; a second failure fails the
+  dictation and inserts nothing. Parts are joined with a space, or a line
+  break around a list (`dictation-parts.ts`).
+- **The transcription is hedged.** When the primary model has not answered
+  after 2.5 s plus a tenth of the audio's length, the fallback starts beside it
+  and the first transcript wins; a primary that fails starts the fallback at
+  once.
+- **Keyboard:** Ctrl/⌘ + Shift + Space in the message field works like the
+  button: a tap toggles, a hold is push-to-talk.
 - Silence inserts nothing.
 - Every failure is the composer's usual inline error. The message is never
   cleared, and the chat is never affected.
@@ -67,7 +91,8 @@ and get clean, punctuated text.
   the provider's own policy for an office on its own key), so dictation is one
   of the doors the
   [ADR-0086 chat amendment](../adr/0086-uploads-are-screened-locally-and-matches-wait-in-quarantine.md#amendment-2026-10-02-chat-messages-are-screened-too)
-  lists under "Neutral", outside chat screening.
+  lists under "Neutral", outside chat screening. The draft it is given as
+  context is masked first, so the write-up adds no unscreened door.
 
 ## How a recording travels
 
@@ -92,7 +117,7 @@ insertTranscript at caret ◀──────────
 | Concern | Owning code |
 |---|---|
 | The button and its states | `apps/workspace/ui/features/dictation/components/DictationButton.tsx` (`DictationButton`, presentational `DictationControl`) |
-| The phases and every move between them, the ten-minute stop, hold to talk, Escape, the silence gate | `apps/workspace/ui/features/dictation/lib/dictation-machine.ts` (an XState machine, ADR-0179) |
+| The phases and every move between them, the ten-minute stop, hold to talk, Escape, the silence gate, discarding parts | `apps/workspace/ui/features/dictation/lib/dictation-machine.ts` (an XState machine, ADR-0179) |
 | The microphone, the recorder and the request the machine drives | `apps/workspace/ui/features/dictation/hooks/use-dictation.ts` |
 | The bounds that keep the button from getting stuck: two minutes for a microphone that does not answer (a second press cancels sooner), two seconds for a recorder that does not report its stop, one second for a permission query that does not answer | `MICROPHONE_ANSWER_LIMIT_MS` and `STOP_LIMIT_MS` in `apps/workspace/ui/features/dictation/lib/dictation-machine.ts`; `PERMISSION_QUERY_LIMIT_MS` in `apps/workspace/ui/features/dictation/lib/recording-support.ts` |
 | A recorder that hangs: a WebM recording is taken in one-second slices so a forced finish still holds what was said (MP4 is not sliced: Safari's slices have not been through the transcription); a forced finish with no audio on a recording the meter heard speech in says it could not be saved (`dictation.errors.notSaved`) | `RECORDER_TIMESLICE_MS` and `sliced` in `apps/workspace/ui/features/dictation/hooks/use-dictation.ts`; the `forced` state and `heardSpeech` in `apps/workspace/ui/features/dictation/lib/dictation-machine.ts` |
@@ -102,7 +127,10 @@ insertTranscript at caret ◀──────────
 | The BFF route and service | `apps/workspace/app/api/dictation/route.ts`, `apps/workspace/bff/dictation/service.ts` |
 | The provider call, models, fallback, ledger row | `apps/agent-host/src/agent_host/routes/dictation.py` |
 | Filler removal and silence phrases | `apps/agent-host/src/agent_host/routes/_dictation_text.py` |
-| The write-up: prompt, Small model, plausibility check | `apps/agent-host/src/agent_host/routes/_dictation_polish.py` |
+| The write-up: prompt, Small model, reasoning, deadline, plausibility check | `apps/agent-host/src/agent_host/routes/_dictation_polish.py` |
+| Parts of a long recording: where one ends, their order, context and retry | `apps/workspace/ui/features/dictation/lib/dictation-parts.ts` |
+| The keyboard shortcut | `apps/workspace/ui/features/dictation/lib/shortcut.ts` |
+| The draft as context, masked | `readDictationContext` in `apps/workspace/ui/features/layout/components/input-area/use-input-area-controller.tsx` |
 | The composer's side | `apps/workspace/ui/features/layout/components/InputArea.tsx` (`handleTranscript`) |
 | Preview | `/dev/dictation` |
 
@@ -135,7 +163,7 @@ without its risks.
 | Variable | Default | |
 |---|---|---|
 | `DICTATION_MODEL` | `elevenlabs/scribe-v2` | Primary model |
-| `DICTATION_FALLBACK_MODEL` | `openai/whisper-large-v3-turbo` | Tried only when the primary failed; empty switches it off |
+| `DICTATION_FALLBACK_MODEL` | `openai/whisper-large-v3-turbo` | Started when the primary failed or is slow (`hedge_after`); empty switches it off |
 
 These are environment variables, like `SUMMARY_LLM_MODEL`, because dictation
 is not an agent group: Platform → Models validates a group's model against chat

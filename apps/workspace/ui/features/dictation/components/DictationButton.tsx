@@ -12,6 +12,7 @@ import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import { formatDurationElapsed } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useDictation, type DictationErrorKey, type DictationState } from '../hooks/use-dictation'
+import { DICTATION_SHORTCUT } from '../lib/shortcut'
 
 export interface DictationButtonProps {
   locale: string
@@ -19,12 +20,14 @@ export interface DictationButtonProps {
   onTranscript: (text: string) => void
   onError: (message: string) => void
   onExplain?: (reason: string) => void
+  readContext?: () => string
   channel?: DictationChannel
 }
 
 export interface DictationSnapshot {
   state: DictationState
   toggle: () => void
+  release: (heldMs: number) => void
 }
 
 export interface DictationChannel {
@@ -34,7 +37,7 @@ export interface DictationChannel {
 }
 
 export function createDictationChannel(): DictationChannel {
-  let snapshot: DictationSnapshot = { state: { phase: 'checking' }, toggle: () => {} }
+  let snapshot: DictationSnapshot = { state: { phase: 'checking' }, toggle: () => {}, release: () => {} }
   const listeners = new Set<() => void>()
   return {
     get: () => snapshot,
@@ -57,6 +60,7 @@ export function DictationButton({
   onTranscript,
   onError,
   onExplain,
+  readContext,
   channel,
 }: DictationButtonProps) {
   const t = useTranslations(chatCopy)
@@ -64,10 +68,12 @@ export function DictationButton({
     locale,
     onTranscript,
     onError: (key: DictationErrorKey) => onError(t(`dictation.errors.${key}`)),
+    readContext,
   })
   useEffect(() => {
-    channel?.publish({ state, toggle })
-  }, [channel, state, toggle])
+    const idle = () => {}
+    channel?.publish(disabled ? { state, toggle: idle, release: idle } : { state, toggle, release })
+  }, [channel, disabled, state, toggle, release])
   return (
     <DictationControl
       state={state}
@@ -198,6 +204,7 @@ export function DictationControl({
             : t('dictation.start')
       }
       aria-busy={busy}
+      aria-keyshortcuts={DICTATION_SHORTCUT}
       title={
         state.phase === 'transcribing'
           ? t('dictation.transcribing')

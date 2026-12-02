@@ -6,6 +6,10 @@ export const DICTATION_AUDIO_BITS_PER_SECOND = 32_000
 
 export const MAX_DICTATION_DURATION_MS = 900_000
 
+export const MAX_DICTATION_CONTEXT_CHARS = 4000
+
+export const MAX_DICTATION_PARTS = 100
+
 export type DictationAudioFormat = 'webm' | 'ogg' | 'm4a'
 
 export const DICTATION_RECORDING_TYPES: ReadonlyArray<{ mimeType: string; format: DictationAudioFormat }> = [

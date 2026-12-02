@@ -31,6 +31,8 @@ export interface DictationInput {
   audio: Blob
   durationMs: number | null
   locale: string | null
+  context?: string | null
+  part?: number | null
 }
 
 interface BackendDictationResponse {
@@ -95,6 +97,7 @@ export async function transcribeDictation(
     format,
     duration_ms: durationMs,
     locale: input.locale,
+    context: input.context || null,
   })
   if (!response.ok) {
     console.error('[Dictation] Backend error:', response.status, await response.text().catch(() => ''))
@@ -112,7 +115,12 @@ export async function transcribeDictation(
     event: 'dictation_used',
     distinctId: session.userId,
     organizationId: session.organizationId,
-    properties: { seconds_bucket: dictationSecondsBucket(durationMs), empty: text.trim() === '', polished },
+    properties: {
+      seconds_bucket: dictationSecondsBucket(durationMs),
+      empty: text.trim() === '',
+      polished,
+      part: input.part ?? 0,
+    },
   })
   return { text }
 }

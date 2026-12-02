@@ -53,6 +53,7 @@ function harness() {
   const transcribe = { inputs: [] as TranscriptionInput[], signal: null as AbortSignal | null }
   const onTranscript = vi.fn<(text: string) => void>()
   const onError = vi.fn<(key: string) => void>()
+  const discardParts = vi.fn()
 
   const actor = createActor(
     dictationMachine.provide({
@@ -75,6 +76,7 @@ function harness() {
       actions: {
         notifyTranscript: (_, { text }) => onTranscript(text),
         notifyError: (_, { key }) => onError(key),
+        discardParts,
       },
     }),
   )
@@ -101,7 +103,7 @@ function harness() {
     await toRecording()
     capture.report({ type: 'recording.finished', audio: AUDIO, durationMs: 2000, meterTrusted: false })
   }
-  return { actor, check, transcription, capture, transcribe, onTranscript, onError, phase, settle, toIdle, toStarting, toRecording, toTranscribing }
+  return { actor, check, transcription, capture, transcribe, onTranscript, onError, discardParts, phase, settle, toIdle, toStarting, toRecording, toTranscribing }
 }
 
 const EVERY_EVENT: DictationEvent[] = [
@@ -174,7 +176,7 @@ describe('idle', () => {
     const { actor, toIdle, phase, capture } = harness()
     await toIdle()
     actor.send({ type: 'toggle' })
-    expect(capture.inputs).toEqual([{ mimeType: 'audio/webm' }])
+    expect(capture.inputs).toEqual([{ mimeType: 'audio/webm', format: 'webm' }])
     expect(phase()).toBe('starting')
   })
 })
@@ -599,4 +601,24 @@ describe('cancel', () => {
 
 test('the limit allows a long dictation', () => {
   expect(MAX_DICTATION_SECONDS).toBeGreaterThanOrEqual(300)
+})
+
+describe('parts already sent', () => {
+  test('are discarded when the recording is cancelled', async () => {
+    const { actor, toRecording, discardParts } = harness()
+    await toRecording()
+    actor.send({ type: 'cancel' })
+    expect(discardParts).toHaveBeenCalledTimes(1)
+  })
+
+  test('are discarded when the recording turns out silent, and kept for the transcription otherwise', async () => {
+    const silent = harness()
+    await silent.toRecording()
+    silent.capture.report({ type: 'recording.finished', audio: AUDIO, durationMs: MIN_RECORDING_MS - 1, meterTrusted: false })
+    expect(silent.discardParts).toHaveBeenCalledTimes(1)
+
+    const spoken = harness()
+    await spoken.toTranscribing()
+    expect(spoken.discardParts).not.toHaveBeenCalled()
+  })
 })

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 
@@ -393,3 +394,85 @@ def test_a_ten_minute_recording_fits_the_request():
     from agent_host.models.writing_requests import DictationRequest
 
     DictationRequest(audio_base64="AAAA", format="webm", duration_ms=600_000)
+
+
+@pytest.mark.asyncio
+async def test_the_write_up_runs_with_reasoning_off_and_continues_the_text_before(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING), _completion(POLISHED)]
+
+    await _post(app, {"context": "Kurze Frage zum Projekt:"})
+
+    chat = json.loads(provider.requests[1].content)
+    assert chat["reasoning_effort"] == "none"
+    assert "<before>\nKurze Frage zum Projekt:\n</before>" in chat["messages"][1]["content"]
+
+
+@pytest.mark.asyncio
+async def test_a_model_that_must_reason_is_asked_again_at_the_floor_and_then_without_the_setting(app, provider):
+    _polish_on(provider)
+    refused = httpx.Response(400, json={"error": {"message": "Reasoning is mandatory for this endpoint"}})
+    unsupported = httpx.Response(400, json={"error": {"message": "reasoning_effort is not supported"}})
+    provider.replies = [_ok(RAMBLING), refused, unsupported, _completion(POLISHED)]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == POLISHED
+    efforts = [json.loads(r.content).get("reasoning_effort") for r in provider.requests[1:]]
+    assert efforts == ["none", "minimal", None]
+
+
+@pytest.mark.asyncio
+async def test_a_slow_write_up_gives_way_to_the_plain_transcript(app, provider, monkeypatch):
+    _polish_on(provider)
+    monkeypatch.setattr(polish, "polish_timeout", lambda _text: 0.05)
+
+    async def slow(*_args, **_kwargs):
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(polish, "_complete", slow)
+    provider.replies = [_ok(RAMBLING)]
+
+    response = await _post(app)
+
+    assert response.json()["polished"] is False
+    assert response.json()["text"] == route.clean_transcript(RAMBLING)
+
+
+@pytest.mark.asyncio
+async def test_a_slow_primary_is_overtaken_by_the_fallback(monkeypatch):
+    monkeypatch.delenv(route.MODEL_ENV, raising=False)
+    monkeypatch.delenv(route.FALLBACK_MODEL_ENV, raising=False)
+    monkeypatch.setattr(route, "hedge_after", lambda _ms: 0.05)
+    started: list[str] = []
+
+    async def attempt(_cred, model, *_args):
+        started.append(model)
+        await asyncio.sleep(5 if model == route.DEFAULT_MODEL else 0.01)
+        return route.Transcription("Fallback.", model, None, None, None, None, 0, 0)
+
+    monkeypatch.setattr(route, "_attempt", attempt)
+
+    result = await asyncio.wait_for(route.transcribe(_credential(), AUDIO, "webm", "hint", 4000), timeout=2)
+
+    assert result is not None and result.model == route.DEFAULT_FALLBACK_MODEL
+    assert started == [route.DEFAULT_MODEL, route.DEFAULT_FALLBACK_MODEL]
+
+
+@pytest.mark.asyncio
+async def test_a_slow_primary_still_wins_when_the_fallback_fails(monkeypatch):
+    monkeypatch.delenv(route.MODEL_ENV, raising=False)
+    monkeypatch.delenv(route.FALLBACK_MODEL_ENV, raising=False)
+    monkeypatch.setattr(route, "hedge_after", lambda _ms: 0.05)
+
+    async def attempt(_cred, model, *_args):
+        if model == route.DEFAULT_FALLBACK_MODEL:
+            return None
+        await asyncio.sleep(0.2)
+        return route.Transcription("Primary.", model, None, None, None, None, 0, 0)
+
+    monkeypatch.setattr(route, "_attempt", attempt)
+
+    result = await route.transcribe(_credential(), AUDIO, "webm", "hint", 4000)
+
+    assert result is not None and result.text == "Primary."

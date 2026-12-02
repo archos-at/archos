@@ -122,6 +122,14 @@ class DictationRequest(BaseModel):
             "transcription language, because a German sentence with English terms must stay mixed"
         ),
     )
+    context: str | None = Field(
+        default=None,
+        max_length=4000,
+        description=(
+            "Text that comes before the dictation: the end of the draft before the caret, masked by the "
+            "composer's screening, and the parts of this dictation already written. The write-up continues it"
+        ),
+    )
 
 
 class DictationResponse(BaseModel):

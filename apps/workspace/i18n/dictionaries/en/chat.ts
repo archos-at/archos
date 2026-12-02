@@ -100,7 +100,7 @@ export const chat = {
   dictation: {
     start: 'Dictate',
     startHint:
-      'Speak naturally, and {productName} writes it up as your message. Click to start and stop, or hold while you talk. Up to {minutes} minutes.',
+      'Speak naturally, and {productName} writes it up as your message. Click to start and stop, or hold while you talk (also Ctrl/⌘ + Shift + Space in the message field). Up to {minutes} minutes.',
     starting: 'Waiting for the microphone. Press again to cancel.',
     stop: 'Stop and insert',
     stopHint: 'Stop and insert. Esc discards the recording.',

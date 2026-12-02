@@ -9,6 +9,8 @@ export interface DictationRequest {
   format: DictationAudioFormat
   durationMs: number
   locale: string
+  context?: string
+  part?: number
 }
 
 function failureFor(status: number): DictationFailure {
@@ -23,6 +25,8 @@ export async function requestDictation(request: DictationRequest, signal?: Abort
   form.append('audio', request.audio, `dictation.${request.format}`)
   form.append('durationMs', String(Math.round(request.durationMs)))
   form.append('locale', request.locale)
+  if (request.context) form.append('context', request.context)
+  if (request.part !== undefined) form.append('part', String(request.part))
   try {
     const response = await fetch('/api/dictation', {
       method: 'POST',
