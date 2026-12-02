@@ -192,12 +192,12 @@ GAZETTE = SourceHosts(
 
 
 def test_a_passage_at_a_legal_database_names_the_database_its_link_opens(monkeypatch):
-    monkeypatch.setattr(web_sources, "configured_sources", lambda: (GAZETTE,))
+    monkeypatch.setattr(web_sources, "_repository_sources", lambda: (GAZETTE,))
     assert source_entry_to_wire(_at_the_gazette())["site_name"] == "Gazette"
 
 
 def test_a_page_on_a_host_no_record_names_carries_no_site_name(monkeypatch):
-    monkeypatch.setattr(web_sources, "configured_sources", lambda: (GAZETTE,))
+    monkeypatch.setattr(web_sources, "_repository_sources", lambda: (GAZETTE,))
     web = SourceEntry(title="Building rules explained", source_type="web_search", url="https://guide.example.com/rules")
     assert "site_name" not in source_entry_to_wire(web)
 

@@ -143,7 +143,12 @@ def source_name_at(url: str | None) -> str | None:
     from public_sources.source import url_on_hosts
 
     return next(
-        (source.name for source in configured_sources() if source.name and url_on_hosts(url, source.hosts)), None
+        (
+            source.name
+            for source in _turn_sources() + _repository_sources()
+            if source.name and url_on_hosts(url, source.hosts)
+        ),
+        None,
     )
 
 

@@ -412,3 +412,25 @@ def test_a_hit_whose_url_does_not_parse_is_screened_not_raised(invented_source):
         [{"url": "https://[::1/x", "title": "x"}, {"url": "https://www.example.org/a", "title": "a"}]
     )
     assert all(hit["url"] != "https://[::1/x" for hit in kept)
+
+
+def test_a_released_record_names_its_links_over_its_repository_fallback(monkeypatch):
+    from agent_testing.law_lookup_parity import released_record
+
+    from agent.common.knowledge_context import LawSource
+
+    record = released_record()
+    record["lookup"]["wording"]["source"] = "Gazette-as-released"
+    host = record["hosts"][0]
+    fallback = web_sources.SourceHosts(
+        title="fallback", country="XR", hosts=(host,), copy_hosts=(), name="Gazette-fallback"
+    )
+    monkeypatch.setattr(web_sources, "_repository_sources", lambda: (fallback,))
+    released = LawSource(key=record["id"], revision_id="r1", country="XR", config=record)
+    set_turn_knowledge_context(
+        KnowledgeContext(gate="core", site_country="XR", sources=(released,), retrieval_countries=frozenset({"XR"}))
+    )
+    try:
+        assert web_sources.source_name_at(f"https://{host}/x") == "Gazette-as-released"
+    finally:
+        set_turn_knowledge_context(None)
