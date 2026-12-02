@@ -309,6 +309,12 @@ export const chat = {
     openCurrentRevisionAria: 'Open the current revision: {name}',
     currentRevisionUnavailable: 'The current revision cannot be opened.',
   },
+  viewAsk: {
+    replaceTitle: 'Replace your draft?',
+    replaceDescription: 'The view proposes this question: "{text}". Your message box already holds a draft.',
+    replace: 'Replace draft',
+    keep: 'Keep draft',
+  },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
     renameAria: 'Rename session — click to edit the title',

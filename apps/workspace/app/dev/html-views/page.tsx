@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { PluggableList } from 'unified'
 import { FileDraftCard } from '@/features/cards/components/FileDraftCard'
 import { ViewDraftCard } from '@/features/cards/components/ViewDraftCard'
@@ -13,6 +13,7 @@ import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { AgentAuthoredMarkdown } from '@/shared/components/MarkdownRenderer/agent-authored-context'
 import { MarkdownSlotProvider } from '@/shared/components/MarkdownRenderer/slot-context'
 import { remarkCardMarkers, unplacedCardIndices } from '@/features/cards/card-markers'
+import { AskPreview } from './ask-preview'
 import { CHAT_ANSWER, PLACED_VIEWS_ANSWER, ROOM_SCHEDULE_VIEW } from './fixtures'
 
 const FRAME = '/dev/html-views/frame'
@@ -62,12 +63,15 @@ function PlacedViewsAnswer() {
   )
 }
 
-function Column({ appearance }: { appearance: HtmlViewAppearance }) {
+function Column({ appearance, withComposer }: { appearance: HtmlViewAppearance; withComposer: boolean }) {
   return (
     <div
       className={`${appearance === 'dark' ? 'dark ' : ''}bg-background text-foreground flex w-[720px] max-w-full flex-col gap-8 p-8`}
       data-testid={`html-views-${appearance}`}
     >
+      <Panel title="Ansicht schlägt eine Frage vor" note={withComposer ? 'Ein Klick auf die Frage legt sie ins Eingabefeld, gesendet wird sie erst von der Person; Vollbild öffnet die Ansicht groß. Das Eingabefeld steht in einer Spalte, ?composer=dark wählt die dunkle.' : 'Das Eingabefeld für diese Ansicht steht in der anderen Spalte (?composer=light oder dark).'}>
+        {withComposer ? <AskPreview conversationId="conv-demo" frame={FRAME} /> : null}
+      </Panel>
       <Panel title="Ansichten in der Antwort platziert" note="Die Antwort setzt zwei Ansichten mit ihrer Marke zwischen die Absätze, je mit einem Satz davor und der Aussage danach; die dritte ist nicht platziert und steht nach der Antwort.">
         <PlacedViewsAnswer />
       </Panel>
@@ -122,11 +126,15 @@ export default function HtmlViewsPreview() {
     projectId: 'proj-demo',
     currentConversation: { id: 'conv-demo', messages: [] } as unknown as Conversation,
   })
+  const [composerIn, setComposerIn] = useState<HtmlViewAppearance>('light')
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('composer') === 'dark') setComposerIn('dark')
+  }, [])
   return (
     <I18nProvider initialLocale="de" fixedLocale>
       <main className="flex min-h-screen flex-wrap items-start" data-testid="html-views-preview">
-        <Column appearance="light" />
-        <Column appearance="dark" />
+        <Column appearance="light" withComposer={composerIn === 'light'} />
+        <Column appearance="dark" withComposer={composerIn === 'dark'} />
       </main>
     </I18nProvider>
   )

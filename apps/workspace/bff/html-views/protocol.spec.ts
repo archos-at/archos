@@ -3,8 +3,13 @@ import {
   clampHtmlViewHeight,
   hostContextMessage,
   htmlViewThemeFragment,
+  displayModeMessage,
+  displayModeResult,
   KEY_DOWN_METHOD,
   LOG_MESSAGE_METHOD,
+  MESSAGE_METHOD,
+  messageResult,
+  REQUEST_DISPLAY_MODE_METHOD,
   openableLink,
   OPEN_LINK_METHOD,
   parseFrameMessage,
@@ -92,6 +97,79 @@ describe('parseFrameMessage', () => {
     ['error without data', rpc(LOG_MESSAGE_METHOD, { level: 'error' })],
   ])('rejects %s', (_name, data) => {
     expect(parseFrameMessage(data)).toBeNull()
+  })
+})
+
+describe('a proposed message (ui/message)', () => {
+  const ask = (content: unknown, role = 'user', id: unknown = 'view-1') =>
+    rpc(MESSAGE_METHOD, { role, content }, { id })
+  const text = (value: string) => ({ type: 'text', text: value })
+
+  it('accepts one text block from an agent view, as the standard array or a bare block, trimmed', () => {
+    expect(parseFrameMessage(ask([text('  Was bedeutet das für das 1. OG?\n')]), 'agent')).toEqual({
+      kind: 'ask',
+      id: 'view-1',
+      text: 'Was bedeutet das für das 1. OG?',
+    })
+    expect(parseFrameMessage(ask(text('Und im 2. OG?')), 'agent')).toMatchObject({ text: 'Und im 2. OG?' })
+  })
+
+  it('flattens control and direction characters to spaces', () => {
+    expect(parseFrameMessage(ask([text('a\u202eb\u0000\tc')]), 'agent')).toMatchObject({ text: 'a b c' })
+  })
+
+  it('takes up to 500 characters and refuses more, never a cut question', () => {
+    expect(parseFrameMessage(ask([text('x'.repeat(500))]), 'agent')).toMatchObject({ kind: 'ask' })
+    expect(parseFrameMessage(ask([text('x'.repeat(501))]), 'agent')).toBeNull()
+    expect(parseFrameMessage(ask([text('x'.repeat(5000))]), 'agent')).toBeNull()
+  })
+
+  it.each([
+    ['an assistant role', ask([text('a')], 'assistant')],
+    ['a system role', ask([text('a')], 'system')],
+    ['an empty text', ask([text('   ')])],
+    ['an image block', ask([{ type: 'image', data: 'x', mimeType: 'image/png' }])],
+    ['two blocks', ask([text('a'), text('b')])],
+    ['no blocks', ask([])],
+    ['no id', rpc(MESSAGE_METHOD, { role: 'user', content: [text('a')] })],
+  ])('refuses %s', (_name, data) => {
+    expect(parseFrameMessage(data, 'agent')).toBeNull()
+  })
+
+  it('is ignored from foreign HTML, which gets no back-channel', () => {
+    expect(parseFrameMessage(ask([text('a')]), 'foreign')).toBeNull()
+    expect(parseFrameMessage(ask([text('a')]))).toBeNull()
+  })
+
+  it('answers isError when the host declined', () => {
+    expect(messageResult('view-1', true)).toEqual({ jsonrpc: '2.0', id: 'view-1', result: {} })
+    expect(messageResult(3, false)).toEqual({ jsonrpc: '2.0', id: 3, result: { isError: true } })
+  })
+})
+
+describe('a display mode request (ui/request-display-mode)', () => {
+  const request = (mode: unknown) => rpc(REQUEST_DISPLAY_MODE_METHOD, { mode }, { id: 'view-2' })
+
+  it.each(['inline', 'fullscreen', 'pip'])('reads %s from an agent view', (mode) => {
+    expect(parseFrameMessage(request(mode), 'agent')).toEqual({ kind: 'display-mode', id: 'view-2', mode })
+  })
+
+  it('refuses an unknown mode and anything from foreign HTML', () => {
+    expect(parseFrameMessage(request('maximised'), 'agent')).toBeNull()
+    expect(parseFrameMessage(request('fullscreen'), 'foreign')).toBeNull()
+  })
+
+  it('answers the mode set and tells the view through the host context', () => {
+    expect(displayModeResult('view-2', 'inline')).toEqual({
+      jsonrpc: '2.0',
+      id: 'view-2',
+      result: { mode: 'inline' },
+    })
+    expect(displayModeMessage('fullscreen')).toEqual({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/host-context-changed',
+      params: { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] },
+    })
   })
 })
 

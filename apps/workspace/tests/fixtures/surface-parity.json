@@ -301,6 +301,22 @@
     "step": null
    }
   },
+  "askFromView": {
+   "summary": "A view in an answer proposes a follow-up question; it lands in the composer, and the person sends it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [],
+   "canvas": {
+    "kind": "exempt",
+    "reason": "The canvas shows documents, whose HTML is foreign and gets no back-channel"
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/chat/view-ask.tsx",
+    "card": null,
+    "step": null
+   }
+  },
   "readSelectedRegion": {
    "summary": "ARCHOS reads what the person selected or points at when the question says \"here\"",
    "tool": "canvas__room",

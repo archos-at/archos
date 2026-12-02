@@ -4,16 +4,24 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
 import { HtmlView } from './html-view'
 import { HtmlViewDialog, nextHtmlViewZoom } from './html-view-dialog'
+import { HtmlViewAskProvider } from './view-host'
 
-const frame = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }))
+const frame = vi.hoisted(() => ({
+  props: null as null | Record<string, unknown>,
+  byLayout: {} as Record<string, Record<string, unknown>>,
+  inlineByTitle: {} as Record<string, Record<string, unknown>>,
+}))
 vi.mock('./html-view-frame', () => ({
   HtmlViewFrame: (props: {
     onStatus?: (s: string) => void
     onScriptError?: (m: string) => void
     onEscape?: () => void
     layout?: string
+    title?: string
   }) => {
     frame.props = props
+    frame.byLayout[props.layout ?? 'inline'] = props
+    if (props.layout !== 'fill') frame.inlineByTitle[String(props.title)] = props
     return <div data-testid="html-view-frame" />
   },
 }))
@@ -233,5 +241,88 @@ describe('HtmlViewDialog', () => {
     expect(screen.queryByTestId('html-view-mode-source')).toBeNull()
     ;(frame.props?.onEscape as () => void)()
     expect(onClose).toHaveBeenCalled()
+  })
+})
+
+type ModeRequest = (mode: 'inline' | 'fullscreen') => 'inline' | 'fullscreen'
+
+describe('HtmlView display modes and proposed messages', () => {
+  const inline = () => frame.byLayout.inline
+  const fill = () => frame.byLayout.fill
+
+  it('opens full screen when the view asks, answers the mode set, and reports inline again on close', async () => {
+    const user = userEvent.setup()
+    render(<HtmlView title="T" source={{ src: '/v' }} />)
+    status('ready')
+    expect(inline().displayMode).toBe('inline')
+
+    let answered: string | undefined
+    act(() => {
+      answered = (inline().onRequestDisplayMode as ModeRequest)('fullscreen')
+    })
+
+    expect(answered).toBe('fullscreen')
+    expect(screen.getByTestId('html-view-dialog')).toBeInTheDocument()
+    expect(fill().displayMode).toBe('fullscreen')
+    expect(inline().displayMode).toBe('fullscreen')
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('html-view-dialog')).toBeNull()
+    expect(inline().displayMode).toBe('inline')
+  })
+
+  it('honours only one open view dialog at a time', () => {
+    render(
+      <>
+        <HtmlView title="A" source={{ src: '/a' }} />
+        <HtmlView title="B" source={{ src: '/b' }} />
+      </>
+    )
+    const [a, b] = [frame.inlineByTitle.A, frame.inlineByTitle.B]
+    act(() => {
+      expect((a.onRequestDisplayMode as ModeRequest)('fullscreen')).toBe('fullscreen')
+    })
+    act(() => {
+      expect((frame.inlineByTitle.B.onRequestDisplayMode as ModeRequest)('fullscreen')).toBe('inline')
+    })
+    expect(b).toBeDefined()
+    expect(screen.getAllByTestId('html-view-dialog')).toHaveLength(1)
+  })
+
+  it('passes a proposed message to the chat for an agent view, never for foreign HTML', () => {
+    const ask = vi.fn(() => true)
+    const { rerender } = render(
+      <HtmlViewAskProvider value={ask}>
+        <HtmlView title="T" source={{ src: '/v' }} />
+      </HtmlViewAskProvider>
+    )
+    ;(inline().onAsk as (text: string) => boolean)('Frage')
+    expect(ask).toHaveBeenCalledWith('Frage')
+
+    rerender(
+      <HtmlViewAskProvider value={ask}>
+        <HtmlView title="T" source={{ src: '/d' }} trust="foreign" />
+      </HtmlViewAskProvider>
+    )
+    expect(inline().onAsk).toBeUndefined()
+  })
+
+  it('closes full screen once a message from it is accepted, so the person sees the composer', () => {
+    const ask = vi.fn(() => true)
+    render(
+      <HtmlViewAskProvider value={ask}>
+        <HtmlView title="T" source={{ src: '/v' }} />
+      </HtmlViewAskProvider>
+    )
+    status('ready')
+    act(() => {
+      ;(inline().onRequestDisplayMode as ModeRequest)('fullscreen')
+    })
+    expect(inline().onAsk).toBeUndefined()
+
+    act(() => {
+      expect((fill().onAsk as (text: string) => boolean)('Frage')).toBe(true)
+    })
+    expect(screen.queryByTestId('html-view-dialog')).toBeNull()
   })
 })

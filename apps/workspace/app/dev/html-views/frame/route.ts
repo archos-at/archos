@@ -11,7 +11,9 @@ export function GET(request: Request): Response {
   const requested = url.searchParams.get('fixture')
   const fixture =
     DEV_HTML_VIEW_FIXTURES[
-      requested === 'mail' || requested === 'routes' || requested === 'areas' ? requested : 'rooms'
+      requested === 'mail' || requested === 'routes' || requested === 'areas' || requested === 'asks'
+        ? requested
+        : 'rooms'
     ]
   if (url.searchParams.get('download') === '1') {
     return new Response(fixture.html, {

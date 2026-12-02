@@ -267,7 +267,7 @@ export function useInputAreaController({
     if (composerPrefill === null || isDisabledByAuth) return
     const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
     const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
-    if (composerHasText) {
+    if (composerHasText && !composerPrefill.replace) {
       consumeComposerPrefill()
       return
     }
@@ -275,6 +275,7 @@ export function useInputAreaController({
     if (prefill === null) return
     setMessage(prefill.text)
     if (prefill.mentions && prefill.mentions.length > 0) setMentions(prefill.mentions)
+    else if (prefill.replace) setMentions([])
     if (currentSessionId) setComposerDraft(currentSessionId, prefill.text)
     requestAnimationFrame(() => {
       const el = textareaRef.current

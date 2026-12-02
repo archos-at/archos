@@ -17,6 +17,13 @@ export const HOST_CONTEXT_CHANGED_METHOD = 'ui/notifications/host-context-change
 export const OPEN_LINK_METHOD = 'ui/open-link'
 export const LOG_MESSAGE_METHOD = 'notifications/message'
 export const KEY_DOWN_METHOD = 'view/notifications/keydown'
+export const MESSAGE_METHOD = 'ui/message'
+export const REQUEST_DISPLAY_MODE_METHOD = 'ui/request-display-mode'
+
+export const HTML_VIEW_DISPLAY_MODES = ['inline', 'fullscreen'] as const
+export type HtmlViewDisplayMode = (typeof HTML_VIEW_DISPLAY_MODES)[number]
+
+export const MAX_VIEW_MESSAGE_CHARS = 500
 
 export const FORWARDED_KEYS = ['Escape'] as const
 
@@ -67,6 +74,31 @@ export function linkResult(id: string | number) {
   return { jsonrpc: '2.0', id, result: {} } as const
 }
 
+export function messageResult(id: string | number, accepted: boolean) {
+  return { jsonrpc: '2.0', id, result: accepted ? {} : { isError: true } } as const
+}
+
+export function displayModeResult(id: string | number, mode: HtmlViewDisplayMode) {
+  return { jsonrpc: '2.0', id, result: { mode } } as const
+}
+
+export function displayModeMessage(mode: HtmlViewDisplayMode) {
+  return {
+    jsonrpc: '2.0',
+    method: HOST_CONTEXT_CHANGED_METHOD,
+    params: { displayMode: mode, availableDisplayModes: HTML_VIEW_DISPLAY_MODES },
+  } as const
+}
+
+const HIDDEN_CHARACTERS =
+  // eslint-disable-next-line no-control-regex -- control and bidi characters are what is removed
+  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g
+
+export function viewMessageText(text: string): string | null {
+  const clean = text.replace(HIDDEN_CHARACTERS, ' ').replace(/\s+/g, ' ').trim()
+  return clean && clean.length <= MAX_VIEW_MESSAGE_CHARS ? clean : null
+}
+
 const OPENABLE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
 export function openableLink(url: string): string | null {
@@ -102,13 +134,54 @@ const keyDown = rpc.extend({
   params: z.object({ key: z.enum(FORWARDED_KEYS) }),
 })
 
+const requestId = z.union([z.string().max(64), z.number()])
+
+const textBlock = z.object({
+  type: z.literal('text'),
+  text: z.string().max(MAX_VIEW_MESSAGE_CHARS * 4),
+})
+
+const message = rpc.extend({
+  method: z.literal(MESSAGE_METHOD),
+  id: requestId,
+  params: z.object({
+    role: z.literal('user'),
+    content: z.union([textBlock, z.tuple([textBlock])]),
+  }),
+})
+
+const requestDisplayMode = rpc.extend({
+  method: z.literal(REQUEST_DISPLAY_MODE_METHOD),
+  id: requestId,
+  params: z.object({ mode: z.enum(['inline', 'fullscreen', 'pip']) }),
+})
+
 export type HtmlViewFrameMessage =
   | { kind: 'size'; height: number }
   | { kind: 'link'; id: string | number; url: string }
   | { kind: 'error'; message: string }
   | { kind: 'key'; key: (typeof FORWARDED_KEYS)[number] }
+  | { kind: 'ask'; id: string | number; text: string }
+  | { kind: 'display-mode'; id: string | number; mode: 'inline' | 'fullscreen' | 'pip' }
 
-export function parseFrameMessage(data: unknown): HtmlViewFrameMessage | null {
+function parseAgentMessage(data: unknown): HtmlViewFrameMessage | null {
+  const ask = message.safeParse(data)
+  if (ask.success) {
+    const block = Array.isArray(ask.data.params.content)
+      ? ask.data.params.content[0]
+      : ask.data.params.content
+    const text = viewMessageText(block.text)
+    return text ? { kind: 'ask', id: ask.data.id, text } : null
+  }
+  const mode = requestDisplayMode.safeParse(data)
+  if (mode.success) return { kind: 'display-mode', id: mode.data.id, mode: mode.data.params.mode }
+  return null
+}
+
+export function parseFrameMessage(
+  data: unknown,
+  trust: HtmlViewTrust = 'foreign'
+): HtmlViewFrameMessage | null {
   const size = sizeChanged.safeParse(data)
   if (size.success) return { kind: 'size', height: size.data.params.height }
   const link = openLink.safeParse(data)
@@ -120,5 +193,5 @@ export function parseFrameMessage(data: unknown): HtmlViewFrameMessage | null {
   if (log.success) return { kind: 'error', message: log.data.params.data.slice(0, MAX_ERROR_CHARS) }
   const key = keyDown.safeParse(data)
   if (key.success) return { kind: 'key', key: key.data.params.key }
-  return null
+  return trust === 'agent' ? parseAgentMessage(data) : null
 }

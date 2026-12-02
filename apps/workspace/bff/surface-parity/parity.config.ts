@@ -145,6 +145,11 @@ export const SURFACE_CAPABILITIES = {
     canvas: { exempt: 'The canvas shows a document, not an answer; its form of this is the box drawn on a page (askAboutBox)' },
     chat: { component: 'features/chat/components/AnswerExcerptAsk.tsx' },
   },
+  askFromView: {
+    summary: 'A view in an answer proposes a follow-up question; it lands in the composer, and the person sends it',
+    canvas: { exempt: 'The canvas shows documents, whose HTML is foreign and gets no back-channel' },
+    chat: { component: 'features/chat/view-ask.tsx' },
+  },
   readSelectedRegion: {
     summary: PRODUCT_NAME + ' reads what the person selected or points at when the question says "here"',
     tool: 'canvas__room',

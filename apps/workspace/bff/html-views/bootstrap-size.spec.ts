@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HTML_VIEW_BOOTSTRAP_SCRIPT } from './bootstrap'
+import { HTML_VIEW_BOOTSTRAP_SCRIPTS } from './bootstrap'
 import { SIZE_CHANGED_METHOD } from './protocol'
 
 const framed = (width: number, height: number) => {
@@ -9,7 +9,7 @@ const framed = (width: number, height: number) => {
   vi.spyOn(document.documentElement, 'getBoundingClientRect').mockImplementation(
     () => ({ height }) as DOMRect
   )
-  new Function(HTML_VIEW_BOOTSTRAP_SCRIPT)()
+  new Function(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent)()
   const sizes = () =>
     postMessage.mock.calls
       .map(([message]) => message as { method?: string; params?: { height?: number } })

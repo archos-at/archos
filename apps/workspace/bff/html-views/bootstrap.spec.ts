@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HTML_VIEW_BOOTSTRAP_SCRIPT, THEME_STYLE_ID } from './bootstrap'
+import { HTML_VIEW_BOOTSTRAP_SCRIPTS, THEME_STYLE_ID } from './bootstrap'
 import { HTML_VIEW_BADGE_TONES, HTML_VIEW_BASE_CSS, HTML_VIEW_KIT_CLASSES, HTML_VIEW_KIT_CSS } from './kit'
 import { HTML_VIEW_ROUTES } from './routes'
 import {
@@ -11,20 +11,20 @@ import {
 } from './theme'
 
 describe('bootstrap script', () => {
-  it('parses as JavaScript and is a single line', () => {
-    expect(() => new Function(HTML_VIEW_BOOTSTRAP_SCRIPT)).not.toThrow()
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).not.toContain('\n')
+  it.each(['agent', 'foreign'] as const)('parses as JavaScript and is a single line for %s trust', (trust) => {
+    expect(() => new Function(HTML_VIEW_BOOTSTRAP_SCRIPTS[trust])).not.toThrow()
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS[trust]).not.toContain('\n')
   })
 
   it('only talks to its parent, and only forwards the keys it is allowed to', () => {
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).toContain('event.source !== window.parent')
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).toContain('["Escape"]')
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).toContain('event.isTrusted')
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent).toContain('event.source !== window.parent')
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent).toContain('["Escape"]')
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent).toContain('event.isTrusted')
   })
 
   it('refuses links other than http, https and mailto', () => {
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).toContain('(https?|mailto):')
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).toContain(THEME_STYLE_ID)
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent).toContain('(https?|mailto):')
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent).toContain(THEME_STYLE_ID)
   })
 })
 
@@ -76,7 +76,7 @@ describe('kit and theme', () => {
 
 describe('peer connections', () => {
   it('takes WebRTC away before any author script runs', () => {
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT).toContain("'RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel'")
-    expect(HTML_VIEW_BOOTSTRAP_SCRIPT.indexOf('RTCPeerConnection')).toBeLessThan(HTML_VIEW_BOOTSTRAP_SCRIPT.indexOf('applyTheme'))
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent).toContain("'RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel'")
+    expect(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent.indexOf('RTCPeerConnection')).toBeLessThan(HTML_VIEW_BOOTSTRAP_SCRIPTS.agent.indexOf('applyTheme'))
   })
 })

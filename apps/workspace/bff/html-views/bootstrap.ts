@@ -1,9 +1,13 @@
 import {
   FORWARDED_KEYS,
+  type HtmlViewTrust,
   HOST_CONTEXT_CHANGED_METHOD,
   KEY_DOWN_METHOD,
   LOG_MESSAGE_METHOD,
+  MAX_VIEW_MESSAGE_CHARS,
+  MESSAGE_METHOD,
   OPEN_LINK_METHOD,
+  REQUEST_DISPLAY_MODE_METHOD,
   SIZE_CHANGED_METHOD,
   THEME_FRAGMENT_NAME,
 } from './protocol'
@@ -115,7 +119,37 @@ window.addEventListener("keydown", function (event) {
   window.parent.postMessage({ jsonrpc: "2.0", method: ${j(KEY_DOWN_METHOD)}, params: { key: event.key } }, "*");
 });`
 
-export const HTML_VIEW_BOOTSTRAP_SCRIPT =
-  `(function(){var framed = window.parent !== window;${NO_PEER_CONNECTIONS}${APPLY_THEME}${LINKS}if (framed) {${CONTAIN_SCROLL}${SIZE}${ERRORS}${KEYS}}})();`
+const VIEW_API = `
+var requestCount = 0, displayMode = "inline";
+function request(method, params) {
+  if (!framed) return false;
+  window.parent.postMessage({ jsonrpc: "2.0", id: "view-" + (++requestCount), method: method, params: params }, "*");
+  return true;
+}
+window.addEventListener("message", function (event) {
+  var data = event.data, params = data && data.params;
+  if (event.source !== window.parent || !data || data.jsonrpc !== "2.0" || data.method !== ${j(HOST_CONTEXT_CHANGED_METHOD)} || !params) return;
+  if (params.displayMode === "inline" || params.displayMode === "fullscreen") {
+    displayMode = params.displayMode;
+    document.documentElement.setAttribute("data-display-mode", displayMode);
+  }
+});
+window.view = Object.freeze({
+  ask: function (text) {
+    text = String(text == null ? "" : text).trim();
+    if (!text || text.length > ${MAX_VIEW_MESSAGE_CHARS}) return false;
+    return request(${j(MESSAGE_METHOD)}, { role: "user", content: [{ type: "text", text: text }] });
+  },
+  fullscreen: function () { return request(${j(REQUEST_DISPLAY_MODE_METHOD)}, { mode: "fullscreen" }); },
+  get displayMode() { return displayMode; }
+});`
+
+const bootstrap = (trust: HtmlViewTrust): string =>
+  `(function(){var framed = window.parent !== window;${NO_PEER_CONNECTIONS}${APPLY_THEME}${LINKS}${trust === 'agent' ? VIEW_API : ''}if (framed) {${CONTAIN_SCROLL}${SIZE}${ERRORS}${KEYS}}})();`
     .replace(/\n\s*/g, ' ')
     .replace(/<\//g, '<\\/')
+
+export const HTML_VIEW_BOOTSTRAP_SCRIPTS: Readonly<Record<HtmlViewTrust, string>> = {
+  agent: bootstrap('agent'),
+  foreign: bootstrap('foreign'),
+}
