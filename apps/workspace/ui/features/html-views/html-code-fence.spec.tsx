@@ -26,13 +26,12 @@ describe('HtmlCodeFence', () => {
     expect(screen.queryByTestId('code')).toBeNull()
   })
 
-  it('keeps the source behind the more menu and comes back to the view', async () => {
+  it('keeps the source behind a small corner button and comes back to the view', async () => {
     const user = userEvent.setup()
     render(<HtmlCodeFence source={SOURCE} isStreaming={false} />)
     act(() => frame.onStatus?.('ready'))
 
-    await user.click(screen.getByTestId('html-view-more'))
-    await user.click(await screen.findByTestId('html-code-fence-source'))
+    await user.click(screen.getByTestId('html-code-fence-source'))
     expect(screen.getByTestId('code')).toHaveTextContent(SOURCE)
     expect(screen.queryByTestId('html-view-frame')).toBeNull()
 

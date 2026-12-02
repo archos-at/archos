@@ -50,7 +50,7 @@ function Column({ appearance }: { appearance: HtmlViewAppearance }) {
           />
         </div>
       </Panel>
-      <Panel title="Codeblock in der Antwort" note="Ein html-Codeblock in der Antwort erscheint als Ansicht; den Quelltext gibt es im ⋯-Menü.">
+      <Panel title="Codeblock in der Antwort" note="Ein html-Codeblock in der Antwort erscheint als Ansicht; den Quelltext zeigt ein kleines Symbol in der Ecke.">
         <AgentAuthoredMarkdown>
           <MarkdownRenderer content={CHAT_ANSWER} />
         </AgentAuthoredMarkdown>

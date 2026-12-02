@@ -12,10 +12,10 @@ import {
   type HtmlViewTheme,
   type HtmlViewTrust,
 } from '@/lib/html-views/protocol'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
+import { LinkConfirm } from './link-confirm'
 import { useHtmlViewTheme } from './use-html-view-theme'
 
 export type HtmlViewSource = { src: string } | { html: string }
@@ -158,33 +158,7 @@ export function HtmlViewFrame({
           }}
         />
       )}
-      {pendingLink !== null && (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => !open && setPendingLink(null)}
-          title={t('htmlView.linkTitle')}
-          description={t('htmlView.linkDescription', { host: linkHost(pendingLink) })}
-          confirmLabel={t('htmlView.linkOpen')}
-          cancelLabel={t('actions.cancel')}
-          tone="warning"
-          confirmTestId="html-view-link-open"
-          onConfirm={() => {
-            window.open(pendingLink, '_blank', 'noopener,noreferrer')
-            setPendingLink(null)
-          }}
-        >
-          <p className="text-muted-foreground font-mono text-xs break-all">{pendingLink}</p>
-        </ConfirmDialog>
-      )}
+      {pendingLink !== null && <LinkConfirm url={pendingLink} onClose={() => setPendingLink(null)} />}
     </div>
   )
-}
-
-function linkHost(url: string): string {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'mailto:' ? parsed.pathname : parsed.host
-  } catch {
-    return url
-  }
 }

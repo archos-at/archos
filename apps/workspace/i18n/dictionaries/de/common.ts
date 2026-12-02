@@ -22,7 +22,6 @@ export const common: typeof en.common = {
     linkTitle: 'Externen Link öffnen?',
     linkDescription: 'Die Ansicht möchte eine Seite auf {host} öffnen. Nur fortfahren, wenn Sie das erwartet haben.',
     linkOpen: 'Link öffnen',
-    more: 'Mehr zu „{title}“',
     showSource: 'Quelltext anzeigen',
     showView: 'Ansicht anzeigen',
     writing: 'Ansicht wird geschrieben …',

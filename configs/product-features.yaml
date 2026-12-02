@@ -100,7 +100,7 @@ features:
     capability: Chat and answers
     label: HTML-Ansichten ansehen
     agent_tools: [show_view]
-    clicks: [html-view-fullscreen, html-view-more, html-view-zoom-in, html-view-zoom-out, html-view-zoom-reset, html-view-download, html-view-link-open, html-view-mode-view, html-view-mode-source, html-code-fence-view, html-code-fence-source]
+    clicks: [html-view-fullscreen, html-view-link-cancel, html-view-zoom-in, html-view-zoom-out, html-view-zoom-reset, html-view-download, html-view-link-open, html-view-mode-view, html-view-mode-source, html-code-fence-view, html-code-fence-source]
   - id: chat.attachments
     capability: Chat and answers
     label: Dateien in den Chat legen

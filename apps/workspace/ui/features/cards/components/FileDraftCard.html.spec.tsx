@@ -27,12 +27,12 @@ vi.mock('@/features/knowledge/file-preview', () => ({
 
 type Shown = { source?: unknown; download: { href: string; name: string }; loadSource: () => Promise<string> }
 const view = vi.hoisted(() => ({ props: null as null | Shown, dialog: null as null | Shown }))
-vi.mock('@/features/html-views', () => ({
-  HtmlView: (props: Record<string, unknown>) => {
+vi.mock('@/features/html-views/lazy', () => ({
+  LazyHtmlView: (props: Record<string, unknown>) => {
     view.props = props as unknown as Shown
     return <div data-testid="html-view" />
   },
-  HtmlViewDialog: (props: { open: boolean } & Record<string, unknown>) => {
+  LazyHtmlViewDialog: (props: { open: boolean } & Record<string, unknown>) => {
     view.dialog = props as unknown as Shown
     return props.open ? <div data-testid="html-view-dialog" /> : null
   },

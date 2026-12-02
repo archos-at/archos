@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Maximize2, MoreHorizontal, TriangleAlert } from 'lucide-react'
-import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
+import { Code, Maximize2, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -19,7 +18,7 @@ export interface HtmlViewProps {
   appearance?: HtmlViewAppearance
   loadSource?: () => Promise<string>
   download?: { href: string; name: string }
-  actions?: readonly ActionMenuEntry[]
+  onShowSource?: () => void
   className?: string
 }
 
@@ -31,7 +30,7 @@ export function HtmlView({
   appearance,
   loadSource,
   download,
-  actions,
+  onShowSource,
   className,
 }: HtmlViewProps) {
   const t = useTranslations(commonCopy)
@@ -90,22 +89,17 @@ export function HtmlView({
           >
             <Maximize2 aria-hidden />
           </Button>
-          {actions && actions.length > 0 && (
-            <ActionMenu
-              mode="dropdown"
-              align="end"
-              entries={actions}
-              trigger={
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  aria-label={t('htmlView.more', { title })}
-                  data-testid="html-view-more"
-                >
-                  <MoreHorizontal aria-hidden />
-                </Button>
-              }
-            />
+          {onShowSource && (
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={t('htmlView.showSource')}
+              title={t('htmlView.showSource')}
+              data-testid="html-code-fence-source"
+              onClick={onShowSource}
+            >
+              <Code aria-hidden />
+            </Button>
           )}
         </div>
       )}

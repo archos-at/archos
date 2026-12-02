@@ -12,7 +12,7 @@ import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
 
-import { HtmlView } from '@/features/html-views'
+import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { PdfDocumentView } from '@/features/knowledge/components/pdf-document-view'
 
 import { dropFileSubject } from '../lib/open-file-peek'

@@ -260,7 +260,7 @@ stays with the schematic cards, where the renderer draws to scale
 ([diagrams.md](diagrams.md)).
 
 A ```` ```html ```` fence in an agent answer renders as a view in a sandboxed frame, with
-its source in the view's ⋯ menu; in any other Markdown it stays source. A view the agent wants shown
+its source behind a small corner button; in any other Markdown it stays source. A view the agent wants shown
 with the answer is `show_view`, a `document_draft` card
 ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)).
 

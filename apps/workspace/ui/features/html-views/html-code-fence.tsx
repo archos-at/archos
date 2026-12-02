@@ -1,7 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Code } from 'lucide-react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -11,20 +10,6 @@ import { HtmlView } from './html-view'
 export function HtmlCodeFence({ source, isStreaming }: { source: string; isStreaming: boolean }) {
   const t = useTranslations(commonCopy)
   const [showSource, setShowSource] = useState(false)
-  const actions = useMemo(
-    () => [
-      {
-        type: 'item' as const,
-        id: 'source',
-        label: t('htmlView.showSource'),
-        icon: Code,
-        onSelect: () => setShowSource(true),
-        testId: 'html-code-fence-source',
-        attr: 'html-code-fence-source',
-      },
-    ],
-    [t]
-  )
 
   if (isStreaming) {
     return (
@@ -57,7 +42,7 @@ export function HtmlCodeFence({ source, isStreaming }: { source: string; isStrea
 
   return (
     <figure className="rounded-surface my-4 border" data-testid="html-code-fence" data-mode="view">
-      <HtmlView title={t('htmlView.view')} source={{ html: source }} actions={actions} />
+      <HtmlView title={t('htmlView.view')} source={{ html: source }} onShowSource={() => setShowSource(true)} />
     </figure>
   )
 }
