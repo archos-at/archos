@@ -36,19 +36,19 @@ _FULL_HEIGHT_ROOT = re.compile(
 
 _GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
 
+_VIEW_LIBS = "/view-libs"
+_CHART_JS = f"{_VIEW_LIBS}/chart.js@4.6.2/chart.umd.min.js"
+_D3 = f"{_VIEW_LIBS}/d3@7.9.2/d3.min.js"
+_THREE = f"{_VIEW_LIBS}/three@0.187.0/"
+
 _SHOW_VIEW_DESCRIPTION = (
-    "Shows a small interactive HTML page live in the chat, above your reply: a chart, a comparison, a "
-    "schedule, a calculator. Use it freely whenever seeing or trying something beats reading about it. "
-    "`html`: a self-contained document or fragment (at most 256 KB) with its scripts and "
-    "styles inline: nothing loads from another host (no CDN, no fetch, XHR or WebSocket) and images are data: "
-    "or blob: only, so put the data and any code in the page. Theme variables on :root: --background, "
-    "--foreground, --muted, "
-    "--muted-foreground, --card, --border, --primary, --accent, --destructive, --warning, --success, --info, "
-    "--chart-1 to --chart-6, --radius, --font-sans, --font-mono; a base sheet already sets text colour and "
-    "font on a transparent background. Helper classes: .stack .grid .panel .table .badge (with .success "
-    ".warning .destructive .info) .chart. The content sets the frame's height: give a chart a fixed pixel "
-    "height, never vh units. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults to one made from `title`; the "
-    "page is also a file the person can download or keep."
+    "Shows a small interactive HTML page live in the chat above your reply. Use it freely whenever seeing or "
+    "trying something beats reading about it. `html`: everything inline, nothing from another host; images "
+    f'data: or blob:. Libraries: <script src="{_CHART_JS}">, {_D3}; three.js via importmap '
+    f'{{"three":"{_THREE}three.module.js","three/addons/":"{_THREE}addons/"}} (only '
+    "controls/OrbitControls.js). Theme: --background --foreground --muted --border --accent --chart-1..6 "
+    "--radius --font-sans; classes .stack .grid .panel .table .badge .chart. Content sets the height: fixed "
+    "pixels, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults from `title`."
 )
 
 _NO_CONVERSATION = (
