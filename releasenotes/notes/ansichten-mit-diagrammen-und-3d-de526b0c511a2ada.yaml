@@ -1,0 +1,6 @@
+---
+# area: answers
+improvements:
+  - >
+    Interactive views in the chat can now draw charts and 3D models, and they
+    still load nothing from outside ARCHOS while you look at them.
