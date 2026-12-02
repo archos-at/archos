@@ -307,6 +307,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "Select two or more plans in a project's files, or open one for review, and choose \"Check plans\" to see a check plan before anything runs: what is compared, the focus and the check points. Once you start it, ARCHOS sets its findings on the plans and lists what it could not check, and why.",
+            "de": "Wählen Sie in den Projektdateien mindestens zwei Pläne aus oder öffnen Sie einen zur Prüfung und wählen Sie „Check plans“, um vor dem Start den Prüfplan einzusehen: was verglichen wird, den Fokus und die Prüfpunkte. Sobald Sie die Prüfung starten, kennzeichnet ARCHOS seine Feststellungen in den Plänen und listet auf, was nicht geprüft werden konnte und warum."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "Comparing two revisions of a plan now says what each change is (a dimension, walls, a door or window, wording, the title block, graphics) and lists first what a checker needs to look at. Changes that probably leave the design as it was stay listed, under their own heading.",
             "de": "Der Vergleich zweier Planrevisionen zeigt jetzt, worum es sich bei jeder Änderung handelt (eine Bemaßung, Wände, eine Tür oder ein Fenster, Formulierungen, der Plankopf oder Grafiken), und listet zuerst auf, was Sie prüfen müssen. Änderungen, die den Entwurf wahrscheinlich nicht beeinflussen, bleiben unter einer eigenen Überschrift aufgeführt."
           }

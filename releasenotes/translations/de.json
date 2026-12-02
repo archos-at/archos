@@ -4476,6 +4476,10 @@
     "de": "Wählen Sie Text in einer Antwort aus und klicken Sie auf „Dazu fragen“, um genau dazu eine Frage zu stellen. Der ausgewählte Text erscheint über dem Nachrichtenfeld, bis Sie ihn senden oder entfernen. Bei einer Nachfrage müssen Sie den gemeinten Satz nicht mehr beschreiben oder erneut eingeben."
   },
   {
+    "en": "Select two or more plans in a project's files, or open one for review, and choose \"Check plans\" to see a check plan before anything runs: what is compared, the focus and the check points. Once you start it, ARCHOS sets its findings on the plans and lists what it could not check, and why.",
+    "de": "Wählen Sie in den Projektdateien mindestens zwei Pläne aus oder öffnen Sie einen zur Prüfung und wählen Sie „Check plans“, um vor dem Start den Prüfplan einzusehen: was verglichen wird, den Fokus und die Prüfpunkte. Sobald Sie die Prüfung starten, kennzeichnet ARCHOS seine Feststellungen in den Plänen und listet auf, was nicht geprüft werden konnte und warum."
+  },
+  {
     "en": "Selecting files works the way it does on your computer: Esc clears the selection, Ctrl+A (Cmd+A on a Mac) selects every file in the folder, and a click on an empty spot clears it. With a file open, Ctrl-click on a second one selects both.",
     "de": "Dateien auswählen funktioniert wie auf Ihrem Computer: Esc hebt die Auswahl auf, Strg+A (Cmd+A auf dem Mac) wählt alle Dateien im Ordner aus und ein Klick auf eine freie Stelle hebt die Auswahl auf. Bei geöffneter Datei wählen Sie mit Strg-Klick auf eine zweite Datei beide aus."
   },
