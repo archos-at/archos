@@ -1,12 +1,13 @@
 'use client'
 
 import { type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react'
-import { ExternalLink, Link2, MessagesSquare, X } from 'lucide-react'
+import { ExternalLink, Link2, MessagesSquare, TableProperties, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import { hasLiveMarks, openMarksLabel, openMarksShortLabel } from '../../open-marks-chip'
 import type { useReviewList } from '../review-list'
@@ -27,6 +28,7 @@ export function ReviewHeader({
   exportMenu,
   walkProposals,
   agentOffered,
+  onRoomSchedule,
 }: {
   review: ReviewState
   documentName: string
@@ -41,8 +43,10 @@ export function ReviewHeader({
   exportMenu: ReactNode
   walkProposals: () => void
   agentOffered: boolean
+  onRoomSchedule?: () => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const schedule = useTranslations(roomScheduleCopy)
   const { locale } = useLocale()
   const { room } = review
   const { beside: listBeside } = list
@@ -121,6 +125,21 @@ export function ReviewHeader({
               <Link2 className="size-3.5" aria-hidden />
             </Button>
           </span>
+        )}
+        {onRoomSchedule && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 pointer-coarse:h-11"
+            aria-label={schedule('action')}
+            title={schedule('action')}
+            data-testid="review-room-schedule"
+            onClick={onRoomSchedule}
+          >
+            <TableProperties className="size-3.5" aria-hidden />
+            <span className="max-md:hidden">{schedule('actionShort')}</span>
+          </Button>
         )}
         <Button
           type="button"

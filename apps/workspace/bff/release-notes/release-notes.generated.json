@@ -281,6 +281,14 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "A PDF plan's review view can now check it against the project's room schedule (xlsx, csv or a table in a PDF): every room is shown as matching, deviating, only in the plan, only in the schedule or not decidable, a click shows its stamp on the sheet, and the deviations are marked on the plan in one step.",
+            "de": "In der Prüfungsansicht eines PDF-Plans können Sie diesen jetzt mit dem Raumprogramm des Projekts (xlsx, csv oder einer Tabelle in einem PDF) abgleichen: Jeder Raum wird als übereinstimmend, abweichend, nur im Plan, nur im Raumprogramm oder nicht entscheidbar angezeigt; ein Klick zeigt seinen Stempel auf dem Planblatt, und die Abweichungen werden in einem Schritt im Plan markiert."
+          }
+        },
+        {
+          "section": "features",
           "area": "general",
           "text": {
             "en": "The search reads what you type: *.ifc or „IFC-Dateien“ lists every IFC file, EP-0* finds names like it, words in quotes are found exactly as written, a minus before a word leaves out what says it, projekt:Holzbau keeps to one project and „von Thomas“ to what Thomas uploaded. What it read stands under the field as a chip you can take away.",

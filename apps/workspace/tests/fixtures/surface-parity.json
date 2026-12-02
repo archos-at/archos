@@ -417,6 +417,26 @@
     "card": "operation_proposal",
     "step": null
    }
+  },
+  "roomScheduleCheck": {
+   "summary": "Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "project-room-schedule-compare"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/room-schedule/room-schedule-panel.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
   }
  }
 }

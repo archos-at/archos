@@ -72,6 +72,10 @@
     "de": "Eine PDF-Seite bleibt nicht mehr weiß, wenn Sie einen Plan in der Vorschau oder in der Prüfansicht öffnen oder eine Anmerkung hinzufügen. Sie müssen das Fenster nicht mehr skalieren oder die Seite erneut einpassen, damit sie angezeigt wird."
   },
   {
+    "en": "A PDF plan's review view can now check it against the project's room schedule (xlsx, csv or a table in a PDF): every room is shown as matching, deviating, only in the plan, only in the schedule or not decidable, a click shows its stamp on the sheet, and the deviations are marked on the plan in one step.",
+    "de": "In der Prüfungsansicht eines PDF-Plans können Sie diesen jetzt mit dem Raumprogramm des Projekts (xlsx, csv oder einer Tabelle in einem PDF) abgleichen: Jeder Raum wird als übereinstimmend, abweichend, nur im Plan, nur im Raumprogramm oder nicht entscheidbar angezeigt; ein Klick zeigt seinen Stempel auf dem Planblatt, und die Abweichungen werden in einem Schritt im Plan markiert."
+  },
+  {
     "en": "A PDF with a few damaged pages is now read up to its last page instead of stopping at the first damaged one. A PDF with too many damaged pages fails with a retry instead of being read with gaps.",
     "de": "Ein PDF mit einigen beschädigten Seiten wird jetzt bis zur letzten Seite gelesen, statt bei der ersten beschädigten Seite abzubrechen. Ein PDF mit zu vielen beschädigten Seiten schlägt mit der Möglichkeit zum erneuten Versuch fehl, statt lückenhaft gelesen zu werden."
   },

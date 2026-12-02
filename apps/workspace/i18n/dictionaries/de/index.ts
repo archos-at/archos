@@ -45,6 +45,7 @@ import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { roomSchedule } from './room-schedule'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
@@ -98,6 +99,7 @@ export const de: Dictionary = {
   mailThread,
   search,
   whatsNew,
+  roomSchedule,
   personalMemory,
   memoryNotes,
   memoryTopics,

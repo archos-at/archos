@@ -1488,6 +1488,15 @@
    "describe": "{\"name\":\"project-annotations-export\",\"domain\":\"review\",\"summary\":\"Export a project’s open items as a minutes file\",\"description\":\"The project’s open items as minutes: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.\",\"annotations\":{\"title\":\"Export a project’s open items as a minutes file\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"default\":\"open\",\"type\":\"string\",\"enum\":[\"open\",\"proposed\",\"all-live\"]},\"assignee\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"due\":{\"type\":\"string\",\"enum\":[\"overdue\",\"soon\"]},\"order\":{\"default\":\"document\",\"type\":\"string\",\"enum\":[\"document\",\"due\"]},\"format\":{\"default\":\"pdf\",\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"md\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "project-room-schedule-compare",
+   "domain": "review",
+   "summary": "Compare the rooms of floor plans with a room schedule",
+   "description": "Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule (xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area, and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-room-schedule-compare\",\"domain\":\"review\",\"summary\":\"Compare the rooms of floor plans with a room schedule\",\"description\":\"Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule (xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area, and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.\",\"annotations\":{\"title\":\"Compare the rooms of floor plans with a room schedule\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"plans\":{\"minItems\":1,\"maxItems\":8,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"A PDF floor plan of this project, from a project document listing.\"},\"pages\":{\"description\":\"1-based pages to read; every page when left out.\",\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}},\"required\":[\"documentId\"],\"additionalProperties\":false},\"description\":\"The plans whose room stamps are compared.\"},\"scheduleId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The room schedule or area list of this project: an xlsx, csv or a PDF that prints a table.\"}},\"required\":[\"plans\",\"scheduleId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
    "name": "answer-feedback-list",
    "domain": "conversations",
    "summary": "Read the person’s votes in a conversation",
@@ -2801,7 +2810,8 @@
    "project-annotation-list",
    "project-annotations-export",
    "document-copy-run-start",
-   "workspace-search"
+   "workspace-search",
+   "project-room-schedule-compare"
   ],
   "conversation share": [
    "conversation-create",
