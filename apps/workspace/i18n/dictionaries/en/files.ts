@@ -4,7 +4,7 @@ export const files = {
     crumb: 'Personal · Only you',
     dropToUpload: 'Drop files here to add them to Meine Ablage',
     ingestionComplete: '“{name}” is now in Meine Ablage',
-    eraseConfirm: 'Meine Ablage has no bin: the file is deleted for good and cannot be restored.',
+    binConfirm: 'The file goes to the bin of Meine Ablage. There it can be restored until it is deleted for good.',
   },
   baseKnowledge: { label: 'Standard', open: 'Open as a standard: edition, licence, last check' },
   uploadZone: {
@@ -606,6 +606,29 @@ export const files = {
     retry: 'Try again',
     document: 'Document',
     loadMore: 'Load more',
+    personal: {
+      dialogDescription: 'Deleted files and folders of Meine Ablage, seen only by you. Each row says until when it can be restored.',
+      restoredToRoot: '“{name}” is restored at the top of Meine Ablage, because its parent folder is deleted.',
+      purgeDescription:
+        'The folder, its subfolders and {documents, plural, one {# document} other {# documents}} are deleted now, with every revision and preview. This cannot be undone.',
+    },
+    selectEntry: 'Select “{name}”',
+    selectAll: 'Select all',
+    selected: '{count} selected',
+    restoreSelected: 'Restore',
+    emptyBin: 'Empty bin',
+    emptyBinTitle: 'Empty the bin?',
+    emptyBinDescription:
+      '{count, plural, one {# entry is} other {# entries are}} deleted for good, with every subfolder, document, revision and preview in {count, plural, one {it} other {them}}. This cannot be undone.',
+    emptyBinConfirm: 'Delete for good',
+    emptying: '{count, plural, one {# entry is being deleted for good …} other {# entries are being deleted for good …}}',
+    emptied: '{count, plural, one {# entry deleted for good.} other {# entries deleted for good.}}',
+    restoringMany: '{count, plural, one {# entry is being restored …} other {# entries are being restored …}}',
+    restoredMany: '{count, plural, one {# entry restored.} other {# entries restored.}} Their documents are read again.',
+    manyRefused:
+      '{count, plural, one {# entry stays} other {# entries stay}} in the bin: a legal hold applies, you lack the right, or a folder of that name already exists there.',
+    manyFailed: '{count, plural, one {# entry} other {# entries}} could not be handled. Please try again.',
+    manyError: 'The bin could not finish this. Please try again.',
     officeShelf: {
       dialogDescription: 'Deleted files and folders of the Office library. Each row says until when it can be restored.',
       restoredToRoot: '“{name}” is restored at the top of the Office library, because its parent folder is deleted.',
@@ -701,13 +724,9 @@ export const files = {
     binConfirmUndated:
       '{count, plural, one {# file goes} other {# files go}} to the bin. There {count, plural, one {it} other {they}} can be restored until {count, plural, one {it is} other {they are}} deleted for good.',
     binConfirmAction: 'Move to bin',
-    eraseConfirm:
-      'Meine Ablage has no bin: {count, plural, one {the file is} other {the # files are}} deleted for good and cannot be restored.',
-    eraseConfirmAction: 'Delete for good',
     cancel: 'Cancel',
     working: '{count, plural, one {Deleting # file …} other {Deleting # files …}}',
     binned: '{count, plural, one {# file is in the bin.} other {# files are in the bin.}} Restorable until {date}.',
-    erased: '{count, plural, one {# file deleted for good.} other {# files deleted for good.}}',
     refused:
       '{count, plural, one {You may not delete # file} other {You may not delete # files}}: you lack the right, a retention duty applies, or the file is held back. {count, plural, one {It stays} other {They stay}} where {count, plural, one {it was} other {they were}}.',
     failed: '{count, plural, one {# file could not be deleted.} other {# files could not be deleted.}} Please try again.',
@@ -725,11 +744,8 @@ export const files = {
         '{count, plural, one {# item goes} other {# items go}} to the bin, a folder with everything in it. There {count, plural, one {it} other {they}} can be restored until {date}; after that {count, plural, one {it is} other {they are}} deleted for good.',
       binConfirmUndated:
         '{count, plural, one {# item goes} other {# items go}} to the bin, a folder with everything in it. There {count, plural, one {it} other {they}} can be restored until {count, plural, one {it is} other {they are}} deleted for good.',
-      eraseConfirm:
-        'Meine Ablage has no bin: {count, plural, one {the item is} other {the # items are}} deleted for good and cannot be restored. What lies in a deleted folder moves up one level.',
       working: '{count, plural, one {Deleting # item …} other {Deleting # items …}}',
       binned: '{count, plural, one {# item is in the bin.} other {# items are in the bin.}} Restorable until {date}.',
-      erased: '{count, plural, one {# item deleted for good.} other {# items deleted for good.}}',
       refused:
         '{count, plural, one {You may not delete # item} other {You may not delete # items}}: you lack the right, a retention duty applies, or something in it is held back. {count, plural, one {It stays} other {They stay}} where {count, plural, one {it was} other {they were}}.',
       failed: '{count, plural, one {# item could not be deleted.} other {# items could not be deleted.}} Please try again.',

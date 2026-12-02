@@ -1,4 +1,4 @@
-// The audit schemas of the Papierkorb of either shelf (ADR-0088, ADR-0195), spread into
+// The audit schemas of the Papierkorb of every shelf (ADR-0088, ADR-0195), spread into
 // `AUDIT_SCHEMAS` (`./schemas.mjs`, whose header holds the rules every entry follows).
 
 export const FOLDER_BIN_AUDIT_SCHEMAS = /** @type {const} */ ({
@@ -23,6 +23,18 @@ export const FOLDER_BIN_AUDIT_SCHEMAS = /** @type {const} */ ({
     metadata: { folderId: 'string', documents: 'number', folders: 'number', restoredTo: 'string' },
   },
   'office_shelf.folder.purged': {
+    targets: [{ type: 'organization' }],
+    metadata: { folderId: 'string', documents: 'number', folders: 'number' },
+  },
+  'personal_shelf.folder.binned': {
+    targets: [{ type: 'organization' }],
+    metadata: { folderId: 'string', documents: 'number', folders: 'number', purgeAfter: 'string' },
+  },
+  'personal_shelf.folder.restored': {
+    targets: [{ type: 'organization' }],
+    metadata: { folderId: 'string', documents: 'number', folders: 'number', restoredTo: 'string' },
+  },
+  'personal_shelf.folder.purged': {
     targets: [{ type: 'organization' }],
     metadata: { folderId: 'string', documents: 'number', folders: 'number' },
   },

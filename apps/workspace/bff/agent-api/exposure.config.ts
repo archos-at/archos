@@ -95,6 +95,8 @@ export const EXPOSURE = {
 
   'deletion-list': OFFERED,
   'document-archive': OFFERED,
+  'bin-entry-run-get': OFFERED,
+  'bin-entry-run-start': OFFERED,
   'document-bin': OFFERED,
   'document-bin-run-get': OFFERED,
   'document-bin-run-restore': OFFERED,

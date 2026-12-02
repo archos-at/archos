@@ -1,9 +1,9 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { personalShelf } from '@/lib/documents/shelf'
+import { moveFolderToBin, type BinFolderResult } from '@/lib/projects/folder-bin'
 import {
   createShelfFolder,
-  deleteShelfFolder,
   ensureShelfFolderPaths,
   listShelfFolders,
   updateShelfFolder,
@@ -29,8 +29,12 @@ export function updatePersonalShelfFolder(
   return updateShelfFolder(session, ownShelf(session), input)
 }
 
-export function deletePersonalShelfFolder(session: AuthorizedSession, folderId: string) {
-  return deleteShelfFolder(session, ownShelf(session), folderId)
+export async function deletePersonalShelfFolder(
+  session: AuthorizedSession,
+  folderId: string,
+  request?: Request,
+): Promise<{ ok: true; result: BinFolderResult }> {
+  return { ok: true, result: await moveFolderToBin(session, { shelf: ownShelf(session), folderId }, request) }
 }
 
 export function ensurePersonalShelfFolderPaths(

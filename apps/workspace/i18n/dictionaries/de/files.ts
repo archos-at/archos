@@ -6,7 +6,7 @@ export const files: typeof en.files = {
     crumb: 'Persönlich · Nur Sie',
     dropToUpload: 'Dateien hier ablegen, um sie in Meine Ablage aufzunehmen',
     ingestionComplete: '„{name}“ ist jetzt in Meine Ablage',
-    eraseConfirm: 'Meine Ablage hat keinen Papierkorb: Die Datei wird endgültig gelöscht und lässt sich nicht wiederherstellen.',
+    binConfirm: 'Die Datei kommt in den Papierkorb von Meine Ablage. Dort lässt sie sich wiederherstellen, bis sie endgültig gelöscht wird.',
   },
   baseKnowledge: { label: 'Norm', open: 'Als Norm öffnen: Ausgabe, Lizenz, letzte Prüfung' },
   uploadZone: {
@@ -616,6 +616,29 @@ export const files: typeof en.files = {
     retry: 'Erneut versuchen',
     document: 'Dokument',
     loadMore: 'Weitere laden',
+    personal: {
+      dialogDescription: 'Gelöschte Dateien und Ordner aus Meine Ablage, nur für Sie sichtbar. Jede Zeile sagt, bis wann sie sich wiederherstellen lässt.',
+      restoredToRoot: '„{name}“ ist wiederhergestellt, und zwar direkt in Meine Ablage: Sein übergeordneter Ordner ist gelöscht.',
+      purgeDescription:
+        'Der Ordner, seine Unterordner und {documents, plural, one {# Dokument} other {# Dokumente}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+    },
+    selectEntry: '„{name}“ auswählen',
+    selectAll: 'Alle auswählen',
+    selected: '{count} ausgewählt',
+    restoreSelected: 'Wiederherstellen',
+    emptyBin: 'Papierkorb leeren',
+    emptyBinTitle: 'Papierkorb leeren?',
+    emptyBinDescription:
+      '{count, plural, one {# Eintrag wird} other {# Einträge werden}} endgültig gelöscht, mit allen Unterordnern, Dokumenten, Fassungen und Vorschauen darin. Das lässt sich nicht rückgängig machen.',
+    emptyBinConfirm: 'Endgültig löschen',
+    emptying: '{count, plural, one {# Eintrag wird endgültig gelöscht …} other {# Einträge werden endgültig gelöscht …}}',
+    emptied: '{count, plural, one {# Eintrag endgültig gelöscht.} other {# Einträge endgültig gelöscht.}}',
+    restoringMany: '{count, plural, one {# Eintrag wird wiederhergestellt …} other {# Einträge werden wiederhergestellt …}}',
+    restoredMany: '{count, plural, one {# Eintrag wiederhergestellt.} other {# Einträge wiederhergestellt.}} Die Dokumente werden neu eingelesen.',
+    manyRefused:
+      '{count, plural, one {# Eintrag bleibt} other {# Einträge bleiben}} im Papierkorb: Eine Aufbewahrungspflicht gilt, Ihnen fehlt das Recht, oder dort gibt es schon einen Ordner dieses Namens.',
+    manyFailed: '{count, plural, one {# Eintrag konnte} other {# Einträge konnten}} nicht bearbeitet werden. Bitte versuchen Sie es erneut.',
+    manyError: 'Der Papierkorb konnte das nicht abschließen. Bitte versuchen Sie es erneut.',
     officeShelf: {
       dialogDescription: 'Gelöschte Dateien und Ordner der Bürobibliothek. Jede Zeile sagt, bis wann sie sich wiederherstellen lässt.',
       restoredToRoot:
@@ -713,13 +736,9 @@ export const files: typeof en.files = {
     binConfirmUndated:
       '{count, plural, one {# Datei kommt} other {# Dateien kommen}} in den Papierkorb. Dort {count, plural, one {lässt sie} other {lassen sie}} sich wiederherstellen, bis {count, plural, one {sie endgültig gelöscht wird} other {sie endgültig gelöscht werden}}.',
     binConfirmAction: 'In den Papierkorb',
-    eraseConfirm:
-      'Meine Ablage hat keinen Papierkorb: {count, plural, one {Die Datei wird} other {Die # Dateien werden}} endgültig gelöscht und {count, plural, one {lässt sich} other {lassen sich}} nicht wiederherstellen.',
-    eraseConfirmAction: 'Endgültig löschen',
     cancel: 'Abbrechen',
     working: '{count, plural, one {# Datei wird gelöscht …} other {# Dateien werden gelöscht …}}',
     binned: '{count, plural, one {# Datei ist im Papierkorb.} other {# Dateien sind im Papierkorb.}} Wiederherstellbar bis {date}.',
-    erased: '{count, plural, one {# Datei endgültig gelöscht.} other {# Dateien endgültig gelöscht.}}',
     refused:
       '{count, plural, one {# Datei durften Sie nicht löschen} other {# Dateien durften Sie nicht löschen}}: Ihnen fehlt das Recht, eine Aufbewahrungspflicht gilt, oder die Datei wird zurückgehalten. {count, plural, one {Sie bleibt} other {Sie bleiben}}, wo {count, plural, one {sie war} other {sie waren}}.',
     failed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht gelöscht werden. Bitte versuchen Sie es erneut.',
@@ -737,11 +756,8 @@ export const files: typeof en.files = {
         '{count, plural, one {# Objekt kommt} other {# Objekte kommen}} in den Papierkorb, ein Ordner mit allem, was darin liegt. Dort {count, plural, one {lässt es} other {lassen sie}} sich bis {date} wiederherstellen, danach {count, plural, one {wird es} other {werden sie}} endgültig gelöscht.',
       binConfirmUndated:
         '{count, plural, one {# Objekt kommt} other {# Objekte kommen}} in den Papierkorb, ein Ordner mit allem, was darin liegt. Dort {count, plural, one {lässt es} other {lassen sie}} sich wiederherstellen, bis {count, plural, one {es endgültig gelöscht wird} other {sie endgültig gelöscht werden}}.',
-      eraseConfirm:
-        'Meine Ablage hat keinen Papierkorb: {count, plural, one {Das Objekt wird} other {Die # Objekte werden}} endgültig gelöscht und {count, plural, one {lässt sich} other {lassen sich}} nicht wiederherstellen. Was in einem gelöschten Ordner liegt, rückt eine Ebene nach oben.',
       working: '{count, plural, one {# Objekt wird gelöscht …} other {# Objekte werden gelöscht …}}',
       binned: '{count, plural, one {# Objekt ist im Papierkorb.} other {# Objekte sind im Papierkorb.}} Wiederherstellbar bis {date}.',
-      erased: '{count, plural, one {# Objekt endgültig gelöscht.} other {# Objekte endgültig gelöscht.}}',
       refused:
         '{count, plural, one {# Objekt durften Sie nicht löschen} other {# Objekte durften Sie nicht löschen}}: Ihnen fehlt das Recht, eine Aufbewahrungspflicht gilt, oder etwas darin wird zurückgehalten. {count, plural, one {Es bleibt} other {Sie bleiben}}, wo {count, plural, one {es war} other {sie waren}}.',
       failed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht gelöscht werden. Bitte versuchen Sie es erneut.',

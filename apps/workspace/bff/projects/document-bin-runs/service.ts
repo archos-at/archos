@@ -37,7 +37,6 @@ export function documentBinRunView(run: DocumentBinRun): DocumentBinRunView {
   return {
     id: run.id,
     status: run.status,
-    erases: run.scope === 'personal',
     total: run.folderIds.length + run.documentIds.length + unlisted,
     done: run.cursor + unlisted,
     binned: run.binnedIds,
@@ -62,10 +61,6 @@ async function shelfOfSelection(session: AuthorizedSession, shelves: readonly (D
   const [shelf] = shelves
   if (!shelf || shelves.some((other) => !other || shelfKey(other) !== shelfKey(shelf))) {
     throw new BadRequestError('The selected files and folders must all lie on one shelf.')
-  }
-  if (shelf.kind === 'personal') {
-    if (shelf.userId !== session.userId) throw new NotFoundError()
-    return shelf
   }
   await binPolicyOf(shelf).assertMayDelete(session)
   return shelf
@@ -132,7 +127,6 @@ export async function getDocumentBinRun(session: AuthorizedSession, runId: strin
 
 export async function restoreDocumentBinRun(session: AuthorizedSession, runId: string): Promise<DocumentBinRunView> {
   const run = await ownRun(session, runId)
-  if (run.scope === 'personal') throw new ConflictError('Files deleted from a personal shelf were deleted for good.')
   const restored = new Set([...run.restoredIds, ...run.restoredFolderIds])
   if (![...run.binnedFolderIds, ...run.binnedIds].some((id) => !restored.has(id))) throw new ConflictError('No file of this delete is in the bin.')
   const restoring = await updateDocumentBinRun(session.organizationId, run.id, DOCUMENT_BIN_RUN_LIFECYCLE.sourcesOf('restore'), {

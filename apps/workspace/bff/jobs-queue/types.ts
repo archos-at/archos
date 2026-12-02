@@ -11,6 +11,8 @@ export const BFF_JOB_KINDS = [
   'restore_folder_bin',
   'bin_documents',
   'restore_binned_documents',
+  'restore_bin_entries',
+  'purge_bin_entries',
   'move_items',
   'return_moved_items',
   'purge_binned_chunks',
@@ -88,6 +90,7 @@ export type PlacementReingestPayload = z.infer<typeof placementReingestPayloadSc
 
 export const restoreFolderBinPayloadSchema = z.object({
   projectId: z.string().min(1).nullable(),
+  ownerUserId: z.string().min(1).optional(),
   folderId: z.string().min(1),
   jobId: z.guid(),
   requester: requesterSchema,
@@ -101,6 +104,12 @@ export const documentBinRunPayloadSchema = z.object({
   requester: requesterSchema,
 })
 export type DocumentBinRunPayload = z.infer<typeof documentBinRunPayloadSchema>
+
+export const binEntryRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type BinEntryRunPayload = z.infer<typeof binEntryRunPayloadSchema>
 
 export const documentMoveRunPayloadSchema = z.object({
   runId: z.guid(),
@@ -124,6 +133,7 @@ export type RootSortPayload = z.infer<typeof rootSortPayloadSchema>
 
 export const purgeBinnedChunksPayloadSchema = z.object({
   projectId: z.string().min(1).nullable(),
+  ownerUserId: z.string().min(1).optional(),
   folderId: z.string().min(1),
   entryId: z.string().min(1),
   requester: requesterSchema,

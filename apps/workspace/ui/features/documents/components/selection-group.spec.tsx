@@ -22,7 +22,6 @@ const options = (overrides: Partial<Parameters<typeof useSelectionGroup>[0]>) =>
   dropInFolder: vi.fn(async () => undefined),
   moveItems: vi.fn(async () => 0),
   reloadSummary: vi.fn(),
-  scope: 'files' as const,
   binMany: vi.fn(async () => undefined),
   ...overrides,
 })

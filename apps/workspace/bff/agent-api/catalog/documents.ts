@@ -109,11 +109,11 @@ export const documentsOperations = [
   {
     name: 'document-bin',
     domain: 'documents',
-    summary: 'Move a project or office shelf document to the bin',
+    summary: 'Move a document to its shelf’s bin',
     description:
-      'Deletes a project or office shelf document restorably: out of every listing and every answer, in its shelf’s bin until ' +
-      '`purgeAfter`. Undo with document-restore. A person’s own shelf has no bin, a norm leaves through the base knowledge, ' +
-      'and a legal hold refuses it (each 409).',
+      'Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, ' +
+      'in its shelf’s bin until `purgeAfter`. Undo with document-restore. A norm leaves through the base knowledge, and a legal hold ' +
+      'refuses it (each 409).',
     method: 'POST',
     path: '/api/documents/[id]/bin',
     params: documentParams,
@@ -136,7 +136,7 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Read until when files deleted now stay restorable',
     description:
-      'The date (`restorableUntil`) a project or office shelf file deleted now stays in the bin; after it, the bin deletes it for good.',
+      'The date (`restorableUntil`) a file deleted now stays in the bin of its shelf; after it, the bin deletes it for good.',
     method: 'GET',
     path: '/api/documents/bin-runs',
     load: () => import('@/app/api/documents/bin-runs/route'),
@@ -147,8 +147,7 @@ export const documentsOperations = [
     summary: 'Delete several documents and folders of one shelf at once',
     description:
       'Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one ' +
-      'shelf, to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes the documents for ' +
-      'good and removes each folder as a single folder delete there does (`erases: true`). Answers at once with the run in ' +
+      'shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in ' +
       '`binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, ' +
       'never skipped silently. Undo with document-bin-run-restore.',
     method: 'POST',
@@ -176,7 +175,7 @@ export const documentsOperations = [
     summary: 'Undo a multi-document delete',
     description:
       'Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in ' +
-      '`restoring`, follow it with document-bin-run-get. Refused (409) for a run on a person’s own shelf, which deleted for good.',
+      '`restoring`, follow it with document-bin-run-get.',
     method: 'POST',
     path: '/api/documents/bin-runs/[runId]/restore',
     params: documentBinRunParamsSchema,

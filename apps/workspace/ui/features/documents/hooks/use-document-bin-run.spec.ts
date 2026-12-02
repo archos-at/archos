@@ -36,7 +36,6 @@ const file = (id: string): FileItem => ({
 const view = (patch: Partial<DocumentBinRunView>): DocumentBinRunView => ({
   id: 'run_1',
   status: 'binned',
-  erases: false,
   total: 0,
   done: 0,
   binned: [],
@@ -105,13 +104,13 @@ describe('useDocumentBinRun', () => {
     expect(errors).toEqual([expect.stringContaining('You may not delete 1 file'), expect.stringContaining('1 file could not be deleted')])
   })
 
-  it('says the files on the personal shelf are gone for good, with no undo', async () => {
-    vi.mocked(startDocumentBinRun).mockResolvedValue(view({ erases: true, total: 1, done: 1, binned: ['a'], restorableUntil: null }))
+  it('offers the undo for a delete from Meine Ablage, which now has a bin too', async () => {
+    vi.mocked(startDocumentBinRun).mockResolvedValue(view({ total: 1, done: 1, binned: ['a'] }))
     const { hook } = harness([file('a')])
     await act(() => hook.result.current.binMany(['document:a']))
     const [message, options] = vi.mocked(toast.success).mock.calls[0]
-    expect(message).toContain('deleted for good')
-    expect(options).not.toHaveProperty('action')
+    expect(message).not.toContain('deleted for good')
+    expect(options).toHaveProperty('action')
   })
 
   it('sends the selected folders with the files to one run, hides them at once, and counts them as items', async () => {

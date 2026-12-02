@@ -50,6 +50,7 @@ export async function getAccessibleDocument(
     case 'personal': {
       if (doc.ownerUserId !== session.userId) throw new NotFoundError()
       requirePersonalShelfDoor(session)
+      if (await folderIsInBin(session.organizationId, doc.folderId)) throw new NotFoundError()
       return doc
     }
     case 'project': {

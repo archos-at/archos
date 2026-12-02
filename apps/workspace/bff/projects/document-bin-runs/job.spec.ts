@@ -9,7 +9,6 @@ import type { Document } from '@/lib/db/schema/documents'
 vi.mock('./repository', () => ({ findDocumentBinRun: vi.fn(), updateDocumentBinRun: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ findDocumentForSession: vi.fn() }))
 vi.mock('@/lib/projects/document-bin', () => ({ moveDocumentToBin: vi.fn(), restoreDocumentFromBin: vi.fn() }))
-vi.mock('@/lib/personal-shelf/service', () => ({ deletePersonalShelfDocument: vi.fn() }))
 vi.mock('@/lib/projects/folder-service', () => ({ deleteProjectFolder: vi.fn() }))
 vi.mock('@/lib/personal-shelf/folder-service', () => ({ deletePersonalShelfFolder: vi.fn() }))
 vi.mock('@/lib/projects/folder-bin', () => ({ restoreFolderFromBin: vi.fn() }))
@@ -17,7 +16,7 @@ vi.mock('@/lib/projects/folder-bin', () => ({ restoreFolderFromBin: vi.fn() }))
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { findDocumentForSession } from '@/lib/documents/access'
-import { deletePersonalShelfDocument } from '@/lib/personal-shelf/service'
+import { getTenantContext } from '@/lib/db/tenant-context'
 import { moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { deleteProjectFolder } from '@/lib/projects/folder-service'
@@ -130,12 +129,21 @@ describe('runBinDocumentsSlice', () => {
     expect(patch).not.toHaveProperty('status')
   })
 
-  it('erases on the personal shelf instead of binning', async () => {
+  it('bins on the personal shelf as everywhere else, as its owner and never erases', async () => {
     vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ scope: 'personal', projectId: null, documentIds: ['mine'] }))
+    vi.mocked(findDocumentForSession).mockResolvedValue({ id: 'mine', status: 'completed' } as Document)
+    let tenant: ReturnType<typeof getTenantContext>
+    vi.mocked(moveDocumentToBin).mockImplementation(async () => {
+      tenant = getTenantContext()
+      return { documentId: 'mine', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z' }
+    })
     await runBinDocumentsSlice(session, payload)
-    expect(deletePersonalShelfDocument).toHaveBeenCalledWith(session, 'mine')
-    expect(moveDocumentToBin).not.toHaveBeenCalled()
-    expect(vi.mocked(updateDocumentBinRun).mock.calls[0][3]).toMatchObject({ binnedIds: ['mine'], purgeAfter: null })
+    expect(moveDocumentToBin).toHaveBeenCalledWith(session, 'mine')
+    expect(tenant).toMatchObject({ organizationId: 'org_1', userId: 'user_1' })
+    expect(vi.mocked(updateDocumentBinRun).mock.calls[0][3]).toMatchObject({
+      binnedIds: ['mine'],
+      purgeAfter: new Date('2026-12-16T09:00:00.000Z'),
+    })
   })
 
   it('bins each selected folder first, through the single folder delete, and keeps its refusal apart', async () => {
@@ -159,12 +167,13 @@ describe('runBinDocumentsSlice', () => {
     })
   })
 
-  it('removes a folder of the personal shelf as its single delete does there', async () => {
+  it('bins a folder of the personal shelf, as its single delete does there, with its restore-until date', async () => {
     vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ scope: 'personal', projectId: null, folderIds: ['mine'] }))
-    vi.mocked(deletePersonalShelfFolder).mockResolvedValue({ ok: true, result: { documentsMoved: 1, foldersMoved: 0 } })
+    const purgeAfter = new Date('2026-12-16T09:00:00.000Z')
+    vi.mocked(deletePersonalShelfFolder).mockResolvedValue({ ok: true, result: { documentsBinned: 1, foldersBinned: 1, purgeAfter } })
     await runBinDocumentsSlice(session, payload)
     expect(deletePersonalShelfFolder).toHaveBeenCalledWith(session, 'mine')
-    expect(vi.mocked(updateDocumentBinRun).mock.calls[0][3]).toMatchObject({ binnedFolderIds: ['mine'] })
+    expect(vi.mocked(updateDocumentBinRun).mock.calls[0][3]).toMatchObject({ binnedFolderIds: ['mine'], purgeAfter })
   })
 
   it('does nothing for a run of someone else or one no longer binning', async () => {

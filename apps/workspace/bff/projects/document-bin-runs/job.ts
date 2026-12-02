@@ -7,8 +7,9 @@ import { findDocumentForSession } from '@/lib/documents/access'
 import type { DocumentBinRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { findDocumentBinRun, updateDocumentBinRun } from './repository'
-import { OFFICE_SHELF, projectShelf, type SharedShelf } from '@/lib/documents/shelf'
-import type { DocumentBinRefusal, DocumentBinRefusalReason, DocumentBinRunScope, FolderBinRefusal } from './types'
+import { OFFICE_SHELF, personalShelf, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
+import { asBinRequester } from '@/lib/projects/bin-requester'
+import type { DocumentBinRefusal, DocumentBinRefusalReason, FolderBinRefusal } from './types'
 
 export const BIN_SLICE_DOCUMENTS = 10
 export const BIN_SLICE_BUDGET_MS = 120_000
@@ -24,13 +25,8 @@ export function refusalOf(error: unknown): DocumentBinRefusalReason {
   return 'failed'
 }
 
-async function binOne(session: AuthorizedSession, scope: DocumentBinRunScope, documentId: string): Promise<Outcome> {
+async function binOne(session: AuthorizedSession, documentId: string): Promise<Outcome> {
   try {
-    if (scope === 'personal') {
-      const { deletePersonalShelfDocument } = await import('@/lib/personal-shelf/service')
-      await deletePersonalShelfDocument(session, documentId)
-      return { purgeAfter: null }
-    }
     const doc = await findDocumentForSession(session, documentId)
     if (!doc) return { reason: 'gone' }
     if (doc.status === 'quarantined') return { reason: 'held' }
@@ -85,9 +81,9 @@ function itemsOf(folderIds: readonly string[], documentIds: readonly string[]): 
   ]
 }
 
-function sharedShelfOf(run: DocumentBinRun): SharedShelf | null {
-  if (run.scope === 'project' && run.projectId) return projectShelf(run.projectId)
-  return run.scope === 'office_shelf' ? OFFICE_SHELF : null
+export function shelfOfRun(run: Pick<DocumentBinRun, 'scope' | 'projectId' | 'requestedBy'>): DocumentShelf | null {
+  if (run.scope === 'project') return run.projectId ? projectShelf(run.projectId) : null
+  return run.scope === 'office_shelf' ? OFFICE_SHELF : personalShelf(run.requestedBy)
 }
 
 async function binFolder(session: AuthorizedSession, run: DocumentBinRun, folderId: string): Promise<Outcome> {
@@ -95,7 +91,7 @@ async function binFolder(session: AuthorizedSession, run: DocumentBinRun, folder
     if (run.scope === 'personal') {
       const { deletePersonalShelfFolder } = await import('@/lib/personal-shelf/folder-service')
       const outcome = await deletePersonalShelfFolder(session, folderId)
-      return outcome.ok ? { purgeAfter: null } : { reason: 'gone' }
+      return outcome.ok ? { purgeAfter: new Date(outcome.result.purgeAfter) } : { reason: 'gone' }
     }
     if (run.scope === 'office_shelf') {
       const { deleteOfficeShelfFolder } = await import('@/lib/office-shelf/folder-service')
@@ -115,7 +111,7 @@ async function binFolder(session: AuthorizedSession, run: DocumentBinRun, folder
 }
 
 async function restoreFolder(session: AuthorizedSession, run: DocumentBinRun, folderId: string): Promise<DocumentBinRefusalReason | null> {
-  const shelf = sharedShelfOf(run)
+  const shelf = shelfOfRun(run)
   if (!shelf) return 'gone'
   try {
     const { restoreFolderFromBin } = await import('@/lib/projects/folder-bin')
@@ -128,12 +124,38 @@ async function restoreFolder(session: AuthorizedSession, run: DocumentBinRun, fo
   }
 }
 
-export async function runBinDocumentsSlice(
+async function asRunRequester(
+  session: AuthorizedSession,
+  payload: DocumentBinRunPayload,
+  status: 'binning' | 'restoring',
+  slice: (run: DocumentBinRun) => Promise<JobSliceResult<DocumentBinRunPayload>>
+): Promise<JobSliceResult<DocumentBinRunPayload>> {
+  return asBinRequester(session, null, async () => {
+    const run = await ownWorkingRun(session, payload.runId, status)
+    if (!run) return { done: true, payload }
+    return asBinRequester(session, shelfOfRun(run), () => slice(run))
+  })
+}
+
+export function runBinDocumentsSlice(
   session: AuthorizedSession,
   payload: DocumentBinRunPayload
 ): Promise<JobSliceResult<DocumentBinRunPayload>> {
-  const run = await ownWorkingRun(session, payload.runId, 'binning')
-  if (!run) return { done: true, payload }
+  return asRunRequester(session, payload, 'binning', (run) => binSlice(session, run, payload))
+}
+
+export function runRestoreBinnedDocumentsSlice(
+  session: AuthorizedSession,
+  payload: DocumentBinRunPayload
+): Promise<JobSliceResult<DocumentBinRunPayload>> {
+  return asRunRequester(session, payload, 'restoring', (run) => restoreSlice(session, run, payload))
+}
+
+async function binSlice(
+  session: AuthorizedSession,
+  run: DocumentBinRun,
+  payload: DocumentBinRunPayload
+): Promise<JobSliceResult<DocumentBinRunPayload>> {
   const binnedIds = [...run.binnedIds]
   const binnedFolderIds = [...run.binnedFolderIds]
   const refusals: DocumentBinRefusal[] = [...run.refusals]
@@ -142,7 +164,7 @@ export async function runBinDocumentsSlice(
   const items = itemsOf(run.folderIds, run.documentIds)
   const slice = sliceOf(items, run.cursor)
   for (let item = slice.take(); item !== undefined; item = slice.take()) {
-    const outcome = item.kind === 'folder' ? await binFolder(session, run, item.id) : await binOne(session, run.scope, item.id)
+    const outcome = item.kind === 'folder' ? await binFolder(session, run, item.id) : await binOne(session, item.id)
     if ('reason' in outcome) {
       if (item.kind === 'folder') folderRefusals.push({ folderId: item.id, reason: outcome.reason })
       else refusals.push({ documentId: item.id, reason: outcome.reason })
@@ -172,12 +194,11 @@ export async function runBinDocumentsSlice(
   return { done: finished || !saved, payload }
 }
 
-export async function runRestoreBinnedDocumentsSlice(
+async function restoreSlice(
   session: AuthorizedSession,
+  run: DocumentBinRun,
   payload: DocumentBinRunPayload
 ): Promise<JobSliceResult<DocumentBinRunPayload>> {
-  const run = await ownWorkingRun(session, payload.runId, 'restoring')
-  if (!run) return { done: true, payload }
   const items = itemsOf(run.binnedFolderIds, run.binnedIds)
   const ahead = new Set(items.slice(run.cursor).map((item) => item.id))
   const restoredIds = [...run.restoredIds]

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import type { FolderBinEntry, FolderBinListing } from '@/adapters/api/folder-bin-client'
 import { FolderBinPanel } from './folder-bin-panel'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), loading: vi.fn(() => 'run-toast'), dismiss: vi.fn() } }))
 
 const entry = (overrides: Partial<FolderBinEntry> = {}): FolderBinEntry => ({
   folderId: 'f-vertraege',
@@ -25,6 +25,7 @@ const entry = (overrides: Partial<FolderBinEntry> = {}): FolderBinEntry => ({
 const listing = (entries: FolderBinEntry[], rights: Partial<FolderBinListing> = {}): FolderBinListing => ({
   entries,
   canPurge: false,
+  purgeable: 0,
   nextCursor: null,
   ...rights,
 })
@@ -131,6 +132,74 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('A folder named “Verträge” already exists there. Rename it, then restore again.')
     )
+  })
+
+  test('picks several entries and restores them together in one server run, never one request per entry', async () => {
+    const run = { id: '6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b', kind: 'restore', total: 2, done: 2, refused: [] }
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce(answer(202, { ...run, status: 'done', completed: ['f-vertraege', 'f-plaene'] }))
+      .mockResolvedValueOnce(answer(200, listing([])))
+    vi.stubGlobal('fetch', fetchSpy)
+    const entries = [entry(), entry({ folderId: 'f-plaene', name: 'Pläne' }), entry({ folderId: 'f-ro', name: 'Honorare', canRestore: false, restoreBlocked: 'folder_read_only' })]
+    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing(entries)} />)
+
+    expect(screen.queryByTestId('bin-select-f-ro')).toBeNull()
+    await userEvent.click(screen.getByTestId('bin-select-f-vertraege'))
+    await userEvent.click(screen.getByTestId('bin-select-f-plaene'))
+    expect(screen.getByTestId('bin-toolbar')).toHaveTextContent('2 selected')
+    await userEvent.click(screen.getByTestId('bin-restore-selected'))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 entries restored. Their documents are read again.', { id: 'run-toast' }))
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/documents/bin-entry-runs')
+    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toEqual({
+      scope: 'project',
+      projectId: 'p1',
+      kind: 'restore',
+      folderIds: ['f-vertraege', 'f-plaene'],
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  test('„Papierkorb leeren“ asks first, saying how many entries go for good, then empties in one server run', async () => {
+    const run = { id: '6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b', kind: 'purge', total: 3, done: 3 }
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce(answer(202, { ...run, status: 'done', completed: ['a', 'b'], refused: [{ folderId: 'c', reason: 'legal_hold' }] }))
+      .mockResolvedValueOnce(answer(200, listing([])))
+    vi.stubGlobal('fetch', fetchSpy)
+    render(<FolderBinPanel shelf={{ kind: 'personal', userId: 'u1' }} initial={listing([entry()], { canPurge: true, purgeable: 3 })} />)
+
+    await userEvent.click(screen.getByTestId('bin-empty'))
+    expect(await screen.findByText(/3 entries are deleted for good/)).toBeDefined()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('bin-empty-confirm'))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 entries deleted for good.', { id: 'run-toast' }))
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('1 entry stays in the bin'))
+    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toEqual({ scope: 'personal', kind: 'purge' })
+  })
+
+  test('offers no emptying to someone who may not purge, nor of a bin with nothing to purge', () => {
+    const { unmount } = render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([entry()], { purgeable: 4 })} />)
+    expect(screen.queryByTestId('bin-empty')).toBeNull()
+    unmount()
+    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([entry()], { canPurge: true, purgeable: 0 })} />)
+    expect(screen.queryByTestId('bin-empty')).toBeNull()
+  })
+
+  test('the bin of Meine Ablage reads from the caller’s own shelf and says where a restored folder went', async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce(answer(200, { restoredTo: 'root', folders: 1, documents: 0 }))
+      .mockResolvedValueOnce(answer(200, listing([])))
+    vi.stubGlobal('fetch', fetchSpy)
+    render(<FolderBinPanel shelf={{ kind: 'personal', userId: 'u1' }} initial={listing([entry()])} />)
+    await userEvent.click(screen.getByTestId('bin-restore-f-vertraege'))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('“Verträge” is restored at the top of Meine Ablage, because its parent folder is deleted.')
+    )
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/personal-shelf/bin/f-vertraege/restore')
   })
 
   test('a legal hold on „Endgültig löschen" is said without naming the hold, and the entry stays', async () => {

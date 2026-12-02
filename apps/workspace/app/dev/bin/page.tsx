@@ -16,6 +16,7 @@ const daysAgo = (days: number): string => new Date(FIXTURE_NOW - days * 86_400_0
 
 const LISTING: FolderBinListing = {
   canPurge: true,
+  purgeable: 3,
   nextCursor: null,
   entries: [
     {

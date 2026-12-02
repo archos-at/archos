@@ -51,7 +51,6 @@ const folderRefusalSchema = z.object({ folderId: z.string(), reason: z.enum(DOCU
 export const documentBinRunSchema = z.object({
   id: z.string(),
   status: z.enum(DOCUMENT_BIN_RUN_STATUSES),
-  erases: z.boolean(),
   total: z.number().int().nonnegative(),
   done: z.number().int().nonnegative(),
   binned: z.array(z.string()),

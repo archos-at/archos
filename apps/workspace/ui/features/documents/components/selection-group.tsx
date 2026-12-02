@@ -8,7 +8,6 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { DocumentSelectionMenuContext, type DocumentSelectionMenu } from './document-actions'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { useSelectionDelete } from './selection-delete'
-import type { DocumentScope } from './document-actions/document-scope'
 import { DocumentDragGroupContext, type DocumentDragGroup } from '../hooks/use-document-drag'
 import type { DocumentSelection } from '../hooks/use-document-selection'
 import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
@@ -32,7 +31,6 @@ interface SelectionGroupOptions {
   moveItems: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => Promise<number>
   reloadSummary: () => Promise<unknown> | void
   downloadZip?: (documentIds: readonly string[], folderIds?: readonly string[]) => void
-  scope: DocumentScope
   binMany: (keys: readonly SelectionKey[]) => Promise<void>
   mayChange?: boolean
 }
@@ -63,7 +61,6 @@ export function useSelectionGroup({
   moveItems,
   reloadSummary,
   downloadZip,
-  scope,
   binMany,
   mayChange = true,
 }: SelectionGroupOptions): SelectionGroup {
@@ -123,7 +120,7 @@ export function useSelectionGroup({
         : undefined,
     [downloadZip]
   )
-  const remove = useSelectionDelete({ selection, scope, binMany })
+  const remove = useSelectionDelete({ selection, binMany })
   const deleteEntry = mayChange ? remove.entry : null
   const selectionMenu = useMemo<DocumentSelectionMenu | null>(() => {
     const count = selection.selectedKeys.size
