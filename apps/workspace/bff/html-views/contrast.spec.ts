@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BADGE_TEXT_TONE_SHARE, BADGE_TINT_SHARE, HTML_VIEW_BADGE_TONES, HTML_VIEW_KIT_CSS, HTML_VIEW_BASE_CSS } from './kit'
+import { BADGE_TEXT_TONE_SHARE, HTML_VIEW_BADGE_TONES, HTML_VIEW_KIT_CSS, HTML_VIEW_BASE_CSS } from './kit'
 import { contrastRatio, HTML_VIEW_DEFAULT_COLORS, HTML_VIEW_DEFAULT_THEMES, readableOn } from './theme'
 
 type Rgb = [number, number, number]
@@ -8,17 +8,24 @@ const hex = (c: Rgb) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, 
 const mix = (a: Rgb, b: Rgb, share: number): Rgb => a.map((v, i) => v * share + b[i] * (1 - share)) as Rgb
 
 describe('badge label contrast', () => {
-  it.each(['light', 'dark'] as const)('reaches 4.5:1 on the tinted background in the %s palette', (appearance) => {
+  it.each(['light', 'dark'] as const)("reaches 4.5:1 on the app's status tint in the %s palette", (appearance) => {
     const colors = HTML_VIEW_DEFAULT_COLORS[appearance]
     for (const tone of HTML_VIEW_BADGE_TONES) {
-      const tint = mix(rgb(colors[tone]), rgb(colors.background), BADGE_TINT_SHARE / 100)
+      const tint = colors[`${tone}Subtle`]
       const label = mix(rgb(colors[tone]), rgb(colors.foreground), BADGE_TEXT_TONE_SHARE / 100)
-      expect(contrastRatio(hex(label), hex(tint)), `${appearance} ${tone}`).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(hex(label), tint), `${appearance} ${tone}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 
-  it('writes the label mix into the kit', () => {
+  it.each(['light', 'dark'] as const)('reaches 4.5:1 for a plain badge in the %s palette', (appearance) => {
+    const colors = HTML_VIEW_DEFAULT_COLORS[appearance]
+    expect(contrastRatio(colors.mutedForeground, colors.muted)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('writes the tint and the label mix into the kit', () => {
+    expect(HTML_VIEW_KIT_CSS).toContain('background:var(--destructive-subtle)')
     expect(HTML_VIEW_KIT_CSS).toContain(`color-mix(in srgb,var(--destructive) ${BADGE_TEXT_TONE_SHARE}%,var(--foreground))`)
+    expect(HTML_VIEW_KIT_CSS).toContain('background:var(--muted);color:var(--muted-foreground)')
   })
 })
 

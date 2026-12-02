@@ -5,14 +5,15 @@ export const ROOM_SCHEDULE_VIEW = `<!doctype html>
 <head>
 <title>Raumprogramm Top 4</title>
 <style>
-  output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  output { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .figure { font-size: 24px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <div class="stack">
   <div class="grid">
-    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px"><i data-lucide="ruler"></i> Nutzfläche</div><div style="font-size:1.5rem;font-weight:600">84,6 m²</div></div>
-    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px">Räume</div><div style="font-size:1.5rem;font-weight:600">5</div></div>
+    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px"><i data-lucide="ruler"></i> Nutzfläche</div><div class="figure">84,6 m²</div></div>
+    <div class="panel"><div style="color:var(--muted-foreground);font-size:12px">Räume</div><div class="figure">5</div></div>
     <div class="panel"><div style="color:var(--muted-foreground);font-size:12px"><i data-lucide="sun"></i> Belichtung</div><span class="badge success">erfüllt</span> <span class="badge warning">Bad prüfen</span></div>
   </div>
   <div class="panel">
@@ -65,13 +66,33 @@ export const INBOUND_MAIL_HTML = `<html>
 </body>
 </html>`
 
-export const CHAT_ANSWER = `So sieht die Gegenüberstellung als kleine Ansicht aus:
+export const CHAT_ANSWER = `Die Kennzahlen und die Varianten als Antwortblöcke:
+
+:::metrics
+- Nutzfläche: 84,6 m²
+- Räume: 5
+- Lichteintritt Bad: 8,1 % (mind. 12 %)
+:::
+
+| Variante | Bauweise | Bauzeit | Budget |
+| --- | --- | --- | --- |
+| A | Massivbau | 14 Monate | im Budget |
+| B | Holzbau | 11 Monate | + 4 % |
+
+So sieht die Gegenüberstellung als kleine Ansicht aus:
 
 \`\`\`html
 <div class="grid">
   <div class="panel"><strong>Variante A</strong><p>Massivbau, 14 Monate</p><span class="badge success">im Budget</span></div>
   <div class="panel"><strong>Variante B</strong><p>Holzbau, 11 Monate</p><span class="badge warning">+ 4 %</span></div>
 </div>
+<table class="table" style="margin-top:12px">
+  <thead><tr><th>Variante</th><th>Bauweise</th><th>Bauzeit</th><th>Budget</th></tr></thead>
+  <tbody>
+    <tr><td>A</td><td>Massivbau</td><td>14 Monate</td><td><span class="badge success">im Budget</span></td></tr>
+    <tr><td>B</td><td>Holzbau</td><td>11 Monate</td><td><span class="badge warning">+ 4 %</span></td></tr>
+  </tbody>
+</table>
 \`\`\`
 
 Und der Baukörper zum Drehen:

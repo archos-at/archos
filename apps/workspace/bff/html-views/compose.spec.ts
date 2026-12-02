@@ -7,6 +7,7 @@ import {
   htmlViewResponsePolicy,
   stripDocumentOverrides,
 } from './compose'
+import { VIEW_FONTS } from './libraries'
 import { HTML_VIEW_DEFAULT_THEMES } from './theme'
 
 const NONCE = 'AbCdEfGhIjKlMnOpQrStUvWx'
@@ -86,6 +87,22 @@ describe('trust specific script sources', () => {
     expect(embedded).not.toContain('sandbox')
     expect(embedded).not.toContain('frame-ancestors')
     expect(embedded).toContain("connect-src 'none'")
+  })
+})
+
+describe("the app's faces", () => {
+  it('lets an agent view load fonts from our host, and a foreign view none', () => {
+    for (const header of [htmlViewResponsePolicy({ trust: 'agent' }), htmlViewDocumentPolicy({ trust: 'agent' })]) {
+      expect(directives(header)).toContain("font-src data: blob: 'self'")
+    }
+    expect(directives(htmlViewResponsePolicy({ trust: 'foreign', nonce: NONCE }))).toContain('font-src data:')
+  })
+
+  it('declares General Sans and Geist Mono from the staged files in an agent view only', () => {
+    const agent = composeHtmlView('<p>a</p>', { trust: 'agent' })
+    for (const font of VIEW_FONTS) expect(agent).toContain(`@font-face{font-family:"${font.family}";src:url(${font.url})`)
+    expect(VIEW_FONTS.map((font) => font.family)).toEqual(['General Sans', 'Geist Mono'])
+    expect(composeHtmlView('<p>a</p>', { trust: 'foreign', nonce: NONCE })).not.toContain('@font-face')
   })
 })
 

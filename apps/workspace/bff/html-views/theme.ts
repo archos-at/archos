@@ -18,6 +18,10 @@ export interface HtmlViewColors {
   warning: string
   success: string
   info: string
+  successSubtle: string
+  warningSubtle: string
+  infoSubtle: string
+  destructiveSubtle: string
   chart: readonly [string, string, string, string, string]
 }
 
@@ -52,6 +56,10 @@ export const HTML_VIEW_DEFAULT_COLORS: Readonly<Record<HtmlViewAppearance, HtmlV
     warning: '#96690e',
     success: '#0f7a3d',
     info: '#1c47ab',
+    successSubtle: '#e0f1e6',
+    warningSubtle: '#f8eed6',
+    infoSubtle: '#e6edfb',
+    destructiveSubtle: '#f9e7e3',
     chart: ['#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#4a3aa7'],
   },
   dark: {
@@ -72,6 +80,10 @@ export const HTML_VIEW_DEFAULT_COLORS: Readonly<Record<HtmlViewAppearance, HtmlV
     warning: '#d9a441',
     success: '#4cb878',
     info: '#7da2f0',
+    successSubtle: '#0d2b1c',
+    warningSubtle: '#30230b',
+    infoSubtle: '#19233c',
+    destructiveSubtle: '#3a1913',
     chart: ['#d95926', '#199e70', '#c98500', '#d55181', '#9085e9'],
   },
 }
@@ -167,6 +179,10 @@ export const HTML_VIEW_THEME_VARIABLES = [
   '--success-foreground',
   '--info',
   '--info-foreground',
+  '--success-subtle',
+  '--warning-subtle',
+  '--info-subtle',
+  '--destructive-subtle',
   '--chart-1',
   '--chart-2',
   '--chart-3',
@@ -212,6 +228,10 @@ export function htmlViewTheme(
     '--success-foreground': readableOn(colors.success),
     '--info': colors.info,
     '--info-foreground': readableOn(colors.info),
+    '--success-subtle': colors.successSubtle,
+    '--warning-subtle': colors.warningSubtle,
+    '--info-subtle': colors.infoSubtle,
+    '--destructive-subtle': colors.destructiveSubtle,
     '--chart-1': accent,
     '--chart-2': graphicColorOn(colors.chart[0], colors.background),
     '--chart-3': graphicColorOn(colors.chart[1], colors.background),

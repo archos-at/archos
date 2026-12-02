@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { viewLibraryUrl } from '@/lib/html-views/libraries'
+import { VIEW_FONTS, viewLibraryUrl } from '@/lib/html-views/libraries'
 import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from '@/lib/html-views/routes'
 import { nextConfig } from './next.config'
 
@@ -61,5 +61,6 @@ describe('the view libraries, which a sandboxed view loads from our host', () =>
   it('covers every library file', () => {
     const route = new RegExp(`^${VIEW_LIBRARIES_ROUTE.replace(':path*', '.+')}$`)
     expect(route.test(viewLibraryUrl('three', 'addons/controls/OrbitControls.js'))).toBe(true)
+    for (const font of VIEW_FONTS) expect(route.test(font.url), font.family).toBe(true)
   })
 })
