@@ -17,6 +17,7 @@ The stages, and the module seam that owns each:
 |---|---|---|
 | Triage pages | `page_triage` (pure `classify_page` over signals read once per page): text, scan, garbled, drawing | everything downstream |
 | Transcribe scans and garbled pages | `transcription` (same endpoint, key and cache as the analysis; its own prompt and cache namespace) | the drawing stages; its output is ordinary page text |
+| Map pages | `page_map` and `page_map_look` (two Jev 1.14 decisions per page of a project PDF, up to 120: the page for kind, view, storey and the title block box, then the title block cropped for the number, index and scale fields; ADR-0064 use 16) and `sheet.title_block_text` (drawing number, index, scale and storey read from the text layer inside those boxes), beside the vision stage; stored per page in the BFF (`document_page_map`, migration 0288) as the project's sheet index | everything; a map that did not run changes nothing downstream |
 | Render | `processing` (pypdfium2 raster: `render_visual_pages_no_vlm` for drawings, `render_pdf_pages` for transcription) | triage, analysis, indexing |
 | Analyse | `adapter.analyze_visual` — ONE entry point for every source — over `_analyze_drawing_page_with_vlm` + `resolve_vlm_credential` (BYOK, per-org model override) | schema, prompt, vocabulary, indexing |
 | Extraction schema + JSON Schema + prompt + parsing | `visual_schema`, `visual_prompt`, `visual_analysis` (versioned: `SCHEMA_VERSION`) | VLM backend, indexing, vocabulary |
@@ -231,7 +232,9 @@ In rough order of value, each behind an existing seam:
 
 1. **View/layout detector** between render and analyse: crop each view +
    title block, analyse per crop at native resolution, inherit a bbox per
-   extraction. Fixes the resolution ceiling on dense sheets.
+   extraction. Fixes the resolution ceiling on dense sheets. The title block
+   half is built: the page map locates it on every page and reads its text
+   layer (`page_map`, 2026-12); a box per view is not.
 2. **Visual embedding channel** beside the text channel (page-image
    multi-vector retrieval), fused at query time.
 3. **Grounding check**: cross-check VLM claims against the page's extracted

@@ -284,7 +284,11 @@ same trace, with `subject` `intake_suggestion` (see [Scores](#scores)).
 Every call of the decision model (Jev, ADR-0064) is a generation named
 `decide.<slot>`, nested under whatever step is open (`observability/decision_trace.py`):
 `reference_hits`, `passages`, `rerank`,
-`document_tags`, `doc_class`, `feedback_causes`, `experience_verify`. Its input
+`document_tags`, `doc_class`, `feedback_causes`, `experience_verify`, and
+`ingest:page_map` (per 24 pages of an upload a batch for the whole pages and
+one for their title blocks, nested in the file's ingest trace) and
+`revision:sheet_match` (the new sheet beside its candidates); the images never
+reach the trace. Its input
 is the question names and how many states were asked, never a state (a state
 carries the reader's words); its output is the answers as numbers (one summary
 per state, at most 24), the served model, the latency and the provider's usage,

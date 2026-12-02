@@ -240,6 +240,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: "The permit writer resolves the document the ingest just read (service token, no person); the search serves its record only through SCREENED_ONLY.",
   },
+  'lib/sheets/repository.ts#findMappableDocument': {
+    makes: ['internal:ingest'],
+    why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
+  },
   'lib/documents/ingest-dispatch.ts#dispatchIngest': { makes: ['internal:ingest'], why: "The dispatch reads the row it sends: whose spend, which rules." },
   'lib/documents/document-dispatch.ts#dispatchDocument': { makes: ['internal:ingest'], why: 'The one funnel every ingest passes reads its row.' },
   'lib/documents/extraction-jobs.ts#jobStillOwnsRow': { makes: ['internal:ingest'], why: 'A background job asks whether the row is still its own.' },

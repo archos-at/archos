@@ -1,0 +1,12 @@
+---
+# area: documents
+features:
+  - >
+    At the top level of a project's files, a new list shows every drawing sheet in the
+    project's PDFs, whatever the files are called: drawing number, view, storey, revision
+    letter and scale, read from what is printed in each sheet's title block. {productName}
+    can list it for you in the chat too.
+  - >
+    A plan uploaded under any file name is offered as the newer revision of an earlier one
+    when its title block prints the same drawing number with a later revision letter, for
+    you to confirm.

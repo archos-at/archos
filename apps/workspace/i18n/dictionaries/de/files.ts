@@ -188,6 +188,7 @@ export const files: typeof en.files = {
       basisTitleBlock: 'Plannummer und Index im Plankopf sprechen dafür.',
       basisName: 'Index und Datum im Dateinamen sprechen dafür.',
       basisContent: '{productName} hat beide gelesen:',
+      basisSheet: 'Die beiden Blätter zeigen dieselbe Zeichnung; eine Plannummer war nicht zu lesen.',
       confirm: 'Ja, neuere Fassung',
       dismiss: 'Nein',
       askEditor: 'Bestätigen kann, wer diesen Ordner bearbeiten darf.',

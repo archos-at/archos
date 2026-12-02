@@ -161,6 +161,28 @@ class TestTheWire:
         decision = Decision(answers={"a": {"type": "noul", "noul": 1.7}, "b": {"type": "noul", "noul": True}})
         assert decision.noul("a") == 1.0 and decision.noul("b") is None
 
+    def test_a_box_is_four_shares_of_the_image_and_a_malformed_one_is_none(self):
+        decision = Decision(
+            answers={
+                "title_block": {
+                    "type": "box",
+                    "box": {"left": 0.74, "top": 0.7, "right": 0.96, "bottom": 1.2},
+                    "confidence": 0.91,
+                },
+                "inverted": {"type": "box", "box": {"left": 0.5, "top": 0.1, "right": 0.4, "bottom": 0.2}},
+                "partial": {"type": "box", "box": {"left": 0.5, "top": 0.1}},
+            }
+        )
+
+        assert decision.box("title_block") == ((0.74, 0.7, 0.96, 1.0), 0.91)
+        assert decision.box("inverted") is None and decision.box("partial") is None and decision.box("x") is None
+        assert decision.summary()["title_block"] == "0.740,0.700,0.960,1.000"
+        assert decision.summary()["title_block.p"] == 0.91
+        assert decisions.box("Where is the title block?") == {
+            "type": "box",
+            "instructions": "Where is the title block?",
+        }
+
     def test_the_question_builders_refuse_what_the_endpoint_would(self):
         with pytest.raises(ValueError):
             choice("x", {})

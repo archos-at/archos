@@ -714,6 +714,15 @@
    "describe": "{\"name\":\"project-document-findings\",\"domain\":\"documents\",\"summary\":\"List what a project’s documents say about each other\",\"description\":\"Findings read from the project's documents at ingest: `profile_contradiction` (a current document states a fact, e.g. building_class, that differs from the confirmed project profile; `profileValue` is the profile side), `contradiction` (two current documents state one fact, e.g. storeys_above_ground, with different values), `missing_document` (a document points at a document type the project does not hold), `missing_plan` (a drawing number no document matches) and `incomplete_read` (pages ARCHOS could not fully read). Each finding names its documents and pages in `sources`; open them with document-get. Pass `documentId` to also get that document’s references resolved to project documents and the documents that point at it.\",\"annotations\":{\"title\":\"List what a project’s documents say about each other\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"description\":\"A document id from document-list. With it, `document` carries that document's references resolved to the project's documents and the documents that point at it.\",\"type\":\"string\",\"format\":\"uuid\"}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "project-sheet-list",
+   "domain": "documents",
+   "summary": "List a project's sheet index",
+   "description": "One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale, storey (read from the title block text, else null), sources per value, laterIndex when another document prints the same number at a higher index. Page with nextCursor; open rows with document-get.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"project-sheet-list\",\"domain\":\"documents\",\"summary\":\"List a project's sheet index\",\"description\":\"One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale, storey (read from the title block text, else null), sources per value, laterIndex when another document prints the same number at a higher index. Page with nextCursor; open rows with document-get.\",\"annotations\":{\"title\":\"List a project's sheet index\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"kind\":{\"description\":\"Only this kind, e.g. drawing.\",\"type\":\"string\",\"enum\":[\"drawing\",\"text\",\"table\",\"photo\",\"form\"]},\"drawingNumber\":{\"description\":\"Only this drawing number, however spelled.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":60},\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "project-upload-list",
    "domain": "documents",
    "summary": "List a project’s upload history",
@@ -2640,24 +2649,24 @@
    "project-member-list",
    "project-folder-list",
    "project-memory-list",
+   "project-sheet-list",
    "project-upload-list",
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list",
-   "document-role-list"
+   "document-list"
   ],
   "Projekte auflisten": [
    "project-list",
    "project-member-list",
    "project-folder-list",
    "project-memory-list",
+   "project-sheet-list",
    "project-upload-list",
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list",
-   "document-role-list"
+   "document-list"
   ],
   "create task": [
    "project-create",
@@ -2954,12 +2963,12 @@
    "project-member-list",
    "project-folder-list",
    "project-memory-list",
+   "project-sheet-list",
    "project-upload-list",
    "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "document-list",
-   "document-role-list"
+   "document-list"
   ],
   "(a+)+$": []
  }

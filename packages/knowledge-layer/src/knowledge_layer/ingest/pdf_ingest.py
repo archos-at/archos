@@ -215,9 +215,58 @@ def _embedded_rasters(
     return images
 
 
+def _start_page_map(run: JobRun, file: FileRun, read: _PdfText) -> Any:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from agent.common import decisions
+    from agent.common.cost_tracking import submit_in_context
+    from agent.common.source_kinds import Shelf
+    from agent.common.source_kinds import legacy_shelf_for_collection_name
+    from knowledge_layer.ingest import page_map
+    from knowledge_layer.ingest.text_chunks import page_texts_for_visual_heuristic
+
+    if legacy_shelf_for_collection_name(run.collection_name) is not Shelf.PROJECT:
+        return None
+    if not run.config.get("document_id") or not run.organization_id or not decisions.enabled():
+        return None
+    pool = ThreadPoolExecutor(max_workers=1)
+    file.scope.callback(pool.shutdown, wait=False)
+    return submit_in_context(
+        pool,
+        page_map.map_pages,
+        file.source_path,
+        getattr(read.text_pages, "page_count", 0) or len(read.text_pages),
+        page_texts_for_visual_heuristic(read.text_pages),
+        organization_id=str(run.organization_id),
+    )
+
+
+def _finish_page_map(ingestor: Any, run: JobRun, file: FileRun, mapping: Any) -> None:
+    from knowledge_layer.ingest import page_map
+    from knowledge_layer.ingest.document_reading import _future_result
+
+    if mapping is None:
+        return
+    with _stage(file.stages, "page_map"):
+        file.page_map = _future_result(mapping, "Page map", file.file_name, timeout=limits.PAGE_MAP_TIMEOUT_SECONDS)
+    if file.page_map is None and file.previous is None:
+        return
+    ingestor._bounded(
+        "Page map store",
+        file.file_name,
+        limits.PAGE_MAP_STORE_TIMEOUT_SECONDS,
+        page_map.store_page_map,
+        str(run.organization_id),
+        str(run.config["document_id"]),
+        run.collection_name,
+        file.page_map,
+    )
+
+
 def _read_visuals(ingestor: Any, run: JobRun, file: FileRun, read: _PdfText) -> tuple[list[Any], list[dict]]:
     from knowledge_layer.ingest import processing as _processing
 
+    mapping = _start_page_map(run, file, read)
     drawing_pages_raw = _rendered_drawings(ingestor, run, file, read)
     images = _embedded_rasters(ingestor, run, file, read, drawing_pages_raw)
 
@@ -231,6 +280,7 @@ def _read_visuals(ingestor: Any, run: JobRun, file: FileRun, read: _PdfText) -> 
             extract_charts=run.extract_charts,
         )
 
+    _finish_page_map(ingestor, run, file, mapping)
     file.coverage = _pdf_coverage(run, read, len(drawing_pages_raw), len(drawing_pages))
     _store_page_text(ingestor, run, file, read, drawing_pages)
     _store_images(run, image_results)
