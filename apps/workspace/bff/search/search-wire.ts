@@ -2,6 +2,9 @@ import { z } from 'zod'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES } from '@/lib/documents/dossier'
 import { ALLOWED_TAGS } from '@/lib/documents/tag-vocabulary'
+import type { SearchSyntaxPart } from './query-syntax'
+
+export type { SearchSyntaxPart, SearchSyntaxPartKind } from './query-syntax'
 
 export const SEARCH_KINDS = ['document', 'annotation', 'folder', 'project', 'conversation'] as const
 export type SearchKind = (typeof SEARCH_KINDS)[number]
@@ -120,7 +123,12 @@ export const searchBodySchema = z.object({
     .trim()
     .max(500)
     .optional()
-    .describe('Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents.'),
+    .describe(
+      'Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents. ' +
+        'Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), ' +
+        '`*` inside a word (wildcard on names, e.g. `EP-0*`), `"exact phrase"`, `-word` (leave out), `projekt:Name` (project), ' +
+        '`von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.'
+    ),
   kinds: z.array(z.enum(SEARCH_KINDS)).min(1).max(SEARCH_KINDS.length).optional().describe('Default: every kind.'),
   filters: documentFiltersSchema.optional().describe('Narrow documents and their annotations; other kinds are then set aside (`setAside`).'),
   annotationFilters: annotationFiltersSchema.optional().describe('Narrow annotations; other kinds are then set aside.'),
@@ -241,6 +249,12 @@ export interface SearchSection<T extends SearchHit = SearchHit> {
   total: number
   totalIsLowerBound: boolean
   nextCursor: string | null
+  similar?: number
+}
+
+export interface SearchUnderstood {
+  parts: SearchSyntaxPart[]
+  terms: string[]
 }
 
 export interface FacetCount {
@@ -315,6 +329,7 @@ export interface SearchResponse {
   unread: number | null
   building: string[]
   contentPartial: boolean
+  understood?: SearchUnderstood
 }
 
 export const searchExportQuerySchema = searchScopeQuerySchema.extend({

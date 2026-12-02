@@ -722,18 +722,53 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(candidates.map((candidate) => candidate.id)).not.toContain(ids.A2)
     })
 
+    it('matches a name word by word, the marks between words ignored, so "EG Grundriss" finds EP-05_Grundriss_EG', async () => {
+      for (const typed of ['Grundriss EG', 'EG Grundriss', 'grundriss-eg']) {
+        const { rows } = await repo.searchDocumentPage(officeReach(), query({}, { text: typed, contentKeys: [] }), ALL)
+        expect(rows.filter((row) => row.matchedName).map((row) => keyOf[row.id]).sort(), typed).toEqual(keys('A1', 'A2'))
+      }
+    })
+
+    it('narrows to the names a wildcard matches', async () => {
+      const text = { text: 'EP 05', contentKeys: [], nameTerms: [], patterns: ['EP-05*C'] }
+      expect(await found(officeReach(), query({}, text))).toEqual(keys('A1'))
+    })
+
+    it('keeps only what holds a quoted phrase, in the name or what the reading says', async () => {
+      const text = { text: 'Brandschutzpläne zeigen', contentKeys: [], phrases: ['Brandschutzpläne zeigen'], query: '"Brandschutzpläne zeigen"' }
+      expect(await found(officeReach(), query({}, text))).toEqual(keys('A3'))
+      const reversed = { text: 'zeigen Brandschutzpläne', contentKeys: [], phrases: ['zeigen Brandschutzpläne'], query: '"zeigen Brandschutzpläne"' }
+      expect(await found(officeReach(), query({}, reversed))).toEqual([])
+    })
+
+    it('leaves out what names or says a left-out word', async () => {
+      const text = { text: 'Grundriss', contentKeys: [], excluded: ['ältere'], query: 'Grundriss -ältere' }
+      const hits = await found(officeReach(), query({}, text))
+      expect(hits).toContain('A1')
+      expect(hits).not.toContain('A2')
+    })
+
+    it('ranks a hit only near in meaning last and counts it apart', async () => {
+      const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')], similarKeys: [contentKey('A4')] }
+      const { rows, total, similar } = await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance' })
+      expect(total).toBe(4)
+      expect(similar).toBe(1)
+      expect(keyOf[rows[rows.length - 1].id]).toBe('A4')
+      expect(rows.find((row) => keyOf[row.id] === 'A4')?.similarOnly).toBe(true)
+    })
+
     it('matches a plan number by its prefix, spaces and hyphens ignored', async () => {
       expect(await found(officeReach(), query({}, { text: 'EP05', contentKeys: [] }))).toEqual(keys('A1', 'A2'))
       expect(await found(officeReach(), query({}, { text: 'ap 1', contentKeys: [] }))).toEqual(keys('A13'))
     })
 
-    it('ranks the content search first under relevance, in its order', async () => {
+    it('ranks the names that hold every word first, then the content search in its order', async () => {
       const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')] }
       const { rows, total } = await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance' })
       expect(total).toBe(4)
-      expect(rows.map((row) => keyOf[row.id]).slice(0, 2)).toEqual(['A4', 'A3'])
-      expect(rows.map((row) => keyOf[row.id]).slice(2).sort()).toEqual(keys('A1', 'A2'))
-      expect(rows[2].matchedName).toBe(true)
+      expect(rows.map((row) => keyOf[row.id]).slice(0, 2).sort()).toEqual(keys('A1', 'A2'))
+      expect(rows.map((row) => keyOf[row.id]).slice(2)).toEqual(['A4', 'A3'])
+      expect(rows[0].matchedName).toBe(true)
     })
   })
 

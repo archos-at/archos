@@ -1,0 +1,21 @@
+---
+# area: general
+features:
+  - >
+    The search reads what you type: `*.ifc` or `IFC-Dateien` lists every IFC
+    file, `EP-0*` finds names like it, „Grundriss EG“ in quotes finds exactly
+    those words, `-Entwurf` leaves out what says it, `projekt:Holzbau` keeps to
+    one project and „von Thomas“ to what Thomas uploaded. What it read stands
+    under the field as a chip you can take away.
+  - >
+    A file is found by its name when the name holds all your words, in any
+    order: „FZK Haus“ finds AC20-FZK-Haus.ifc.
+  - >
+    Hits that only say something similar now come last, under „Nur sinngemäß
+    ähnlich“, and the count names them apart. When nothing of a file type is
+    there, the search says so: „Im ganzen Büro liegt keine RVT-Datei.“
+operators:
+  - >
+    The agent reads the same syntax through workspace-search, and its documents
+    card counts the hits only near in meaning apart. search_issued carries the
+    kinds of syntax read and the match types of the first page, never the words.
