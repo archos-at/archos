@@ -180,6 +180,8 @@ describe('POST /api/internal/document-annotations', () => {
     await expect(response.json()).resolves.toEqual({
       documentId: DOC_ID,
       documentName: 'Grundriss EG.pdf',
+      documentProjectId: 'proj_1',
+      documentShelf: 'project',
       proposed: [{ id: 'ann_1', number: 4, page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.1, points: null, reading: null, kind: 'defect', body: PROPOSAL.body }],
     })
   })
@@ -343,6 +345,8 @@ describe('POST /api/internal/document-annotations', () => {
       await expect(response.json()).resolves.toEqual({
         documentId: DOC_ID,
         documentName: 'Grundriss EG.pdf',
+        documentProjectId: 'proj_1',
+        documentShelf: 'project',
         peers: [
           {
             name: 'Anna Berger',
@@ -564,6 +568,8 @@ describe('POST /api/internal/document-annotations — what the asker asks for', 
     await expect(response.json()).resolves.toEqual({
       documentId: DOC_ID,
       documentName: 'Grundriss EG.pdf',
+      documentProjectId: 'proj_1',
+      documentShelf: 'project',
       annotationId: MARK_ID,
       number: 4,
       status: 'resolved',
@@ -742,6 +748,8 @@ describe('POST /api/internal/document-annotations — what the asker asks for', 
     await expect(response.json()).resolves.toEqual({
       documentId: DOC_ID,
       documentName: 'Grundriss EG.pdf',
+      documentProjectId: 'proj_1',
+      documentShelf: 'project',
       annotationId: MARK_ID,
       number: 4,
       body: 'Laufbreite im Treppenhaus unter 1,20 m.',

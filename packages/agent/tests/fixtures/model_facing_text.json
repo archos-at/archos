@@ -1875,6 +1875,37 @@
               "minLength": 1,
               "title": "Name",
               "type": "string"
+            },
+            "project_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The document's project, on the project shelf",
+              "title": "Project Id"
+            },
+            "shelf": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "project",
+                    "office",
+                    "session"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Where the document is filed: a project, the office's Archiv, or the chat it was attached to. Absent on a card stored before the BFF named it",
+              "title": "Shelf"
             }
           },
           "required": [
@@ -6801,6 +6832,20 @@
             "description": "The file name, as the BFF returned it",
             "name": "name",
             "required": true,
+            "type": "string"
+          },
+          {
+            "constraints": [],
+            "description": "Where the document is filed: a project, the office's Archiv, or the chat it was attached to. Absent on a card stored before the BFF named it",
+            "name": "shelf",
+            "required": false,
+            "type": "\"project\" | \"office\" | \"session\""
+          },
+          {
+            "constraints": [],
+            "description": "The document's project, on the project shelf",
+            "name": "project_id",
+            "required": false,
             "type": "string"
           }
         ],
