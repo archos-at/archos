@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Slot } from '@radix-ui/react-slot'
 import { MoreHorizontal } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
@@ -12,6 +13,7 @@ import { FolderPickerSheet } from './folder-picker-sheet'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 import { DocumentSelectionMenuContext } from './document-actions'
 import { folderKey } from '../lib/selection-key'
+import { isRovingItem } from '../hooks/use-roving-focus'
 
 const TriggerContext = createContext<ReactNode>(null)
 
@@ -133,10 +135,20 @@ export function FolderObjectMenu({
     />
   )
 
+  const manySelected = (selectionMenu?.ids.size ?? 0) > 1
+  const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (readOnly || manySelected || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (!isRovingItem(event.target)) return
+    if (event.key === 'F2') onRename()
+    else if (event.key === 'Delete') onDelete()
+    else return
+    event.preventDefault()
+  }
+
   return (
     <TriggerContext.Provider value={trigger}>
       <ActionMenu mode="context" entries={contextEntries} asChild={asChild}>
-        {children}
+        {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
       {moveInSheet && onMove && (
         <FolderPickerSheet

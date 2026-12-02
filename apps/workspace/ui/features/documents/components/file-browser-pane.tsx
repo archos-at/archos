@@ -201,8 +201,8 @@ export function FileBrowserPane({
   )
 
   const picking = selection?.active === true
-  const gestures = useSelectionGestures(selection?.onReplace && writableHere && !semantic.active && query.trim() === '' ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
-  useLevelUpKeys(gestures.ref, folderNav, !semantic.active && query.trim() === '')
+  const gestures = useSelectionGestures(selection?.onReplace && !semantic.active && query.trim() === '' ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
+  useLevelUpKeys(gestures.ref, folderNav, !semantic.active && query.trim() === '', picking)
   const toggleSelected = selection?.onToggle ?? noToggle
   const moveInSheet = useMoveInSheet()
   const place = useFilePlace(folderNav, onShowInFolder)
@@ -240,14 +240,14 @@ export function FileBrowserPane({
       canAcceptFolder,
       onDropFiles: onDropFilesInFolder,
       onFileAim,
-      actions: folderNav ? (folderNav.readOnly ? <Fragment /> : <FolderActionsTrigger />) : undefined,
+      actions: folderNav ? <FolderActionsTrigger /> : undefined,
       editing: editingFolderId === folder.id,
       onEditingChange: (next: boolean) => setEditingFolderId(next ? folder.id : null),
       readOnly: folder.access === 'read',
       selection: picking && selection ? { checked: selection.selectedKeys.has(folderKey(folder.id)), onToggle: selection.onToggle } : undefined,
     }
     const tile = asRow ? <FolderRow {...props} /> : <FolderCard {...props} />
-    if (!folderNav || folderNav.readOnly) return tile
+    if (!folderNav) return tile
     return (
       <FolderObjectMenu
         folder={folder}
@@ -270,7 +270,7 @@ export function FileBrowserPane({
           folderNav.onEditFolderAccess ? () => folderNav.onEditFolderAccess?.(folder.id) : undefined
         }
         onDelete={() => void folderNav.onDeleteFolder(folder.id)}
-        readOnly={folder.access === 'read'}
+        readOnly={folderNav.readOnly === true || folder.access === 'read'}
         moveInSheet={moveInSheet}
         asChild={asRow}
       >
@@ -405,7 +405,7 @@ export function FileBrowserPane({
         >
           {/* Wherever the reader may file, at a level of folders only too (disabled, nothing to pick): a press that came
               and went moved „Ordner anlegen“ under the pointer (finding 19). */}
-          {selection?.onStart && !picking && writableHere && (
+          {selection?.onStart && !picking && (
             <Button
               type="button"
               variant="secondary"

@@ -112,14 +112,15 @@ export function useRovingArea<T extends HTMLElement>(
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent<T>) => {
-      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return
+      if (event.shiftKey && !event.key.startsWith('Arrow')) return
       const from = event.target
       if (!isRovingItem(from)) return
       const target = rovingTarget(rovingItems(ref.current), from, event.key, layout)
       if (!target) return
       event.preventDefault()
       target.focus()
-      if (target !== from) onMoved?.(from, target)
+      if (target !== from && !event.shiftKey) onMoved?.(from, target)
     },
     [layout, onMoved]
   )

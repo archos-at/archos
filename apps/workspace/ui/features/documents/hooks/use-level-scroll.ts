@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { findRovingItem, rovingKey } from './use-roving-focus'
+import { findRovingItem, ROVING_ITEM, rovingKey } from './use-roving-focus'
 import { typingInto } from './use-selection-gestures'
 
 interface TreeFolder {
@@ -10,6 +10,7 @@ interface TreeFolder {
 }
 
 const ROOT = ':root'
+const FIRST_ITEM = ':first'
 const levelOf = (folderId: string | null): string => folderId ?? ROOT
 
 export function childTowards(folders: readonly TreeFolder[], ancestor: string | null, from: string | null): string | null {
@@ -64,9 +65,11 @@ export function useLevelScroll<T extends HTMLElement>({
     level.current = levelOf(folderId)
     const child = childTowards(folders, folderId, from)
     if (child === null) {
-      pending.current = null
       if (ref.current) ref.current.scrollTop = 0
       positions.current.set(level.current, 0)
+      const active = document.activeElement
+      const inPane = active === document.body || (active instanceof Node && ref.current?.contains(active) === true)
+      pending.current = inPane ? { top: 0, focus: FIRST_ITEM, sawLoading: false } : null
       return
     }
     pending.current = { top: positions.current.get(level.current) ?? 0, focus: child, sawLoading: false }
@@ -84,7 +87,12 @@ export function useLevelScroll<T extends HTMLElement>({
     pending.current = null
     element.scrollTop = restore.top
     positions.current.set(level.current, restore.top)
-    const target = restore.focus ? findRovingItem(rovingKey('folder', restore.focus), element) : null
+    const target =
+      restore.focus === FIRST_ITEM
+        ? element.querySelector<HTMLElement>(`[${ROVING_ITEM}]`)
+        : restore.focus
+          ? findRovingItem(rovingKey('folder', restore.focus), element)
+          : null
     if (target && !typingInto(document.activeElement)) target.focus({ preventScroll: true })
   })
 

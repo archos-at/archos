@@ -28,23 +28,25 @@ const options = (overrides: Partial<Parameters<typeof useSelectionGroup>[0]>) =>
 })
 
 describe('useSelectionGroup', () => {
-  it('selects all at once when every page is in', () => {
-    const set = vi.fn()
-    const { result } = renderHook(() => useSelectionGroup(options({ selection: selection(['document:a'], set) })))
+  it('selects all at once when every page is in, and turns selection on to do it (Ctrl+A from rest)', () => {
+    const replace = vi.fn()
+    const { result } = renderHook(() => useSelectionGroup(options({ selection: { ...selection(['document:a']), replace } })))
     act(() => result.current.selectAll())
-    expect(set).toHaveBeenCalledWith(['document:a', 'folder:b'])
+    expect(replace).toHaveBeenCalledWith(['document:a', 'folder:b'])
   })
 
   it('reads the pages still out before selecting all, so „Alle“ means the whole folder', () => {
     const set = vi.fn()
     const loadMore = vi.fn()
-    const chosen = selection(['document:a'], set)
+    const replace = vi.fn()
+    const chosen = { ...selection(['document:a'], set), replace }
     const { result, rerender } = renderHook(
       ({ more, pickable }) => useSelectionGroup(options({ selection: chosen, pickable, more })),
       { initialProps: { more: { hasMore: true, isLoadingMore: false, moreError: false, loadMore }, pickable: ['document:a', 'folder:b'] as SelectionKey[] } }
     )
     act(() => result.current.selectAll())
     expect(loadMore).toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledWith(['document:a', 'folder:b'])
     expect(set).not.toHaveBeenCalled()
     expect(result.current.selectingAll).toBe(true)
 
@@ -59,16 +61,42 @@ describe('useSelectionGroup', () => {
     expect(set).toHaveBeenCalledWith(['document:a'])
   })
 
-  it('drops a mixed selection as one set of keys and ends the selection', async () => {
-    const dropInFolder = vi.fn(async () => undefined)
+  it('drops a mixed selection as one move run, and ends the selection only once something moved', async () => {
     const exit = vi.fn()
+    const moveItems = vi.fn(async () => 2)
     const chosen = { ...selection(['document:a', 'folder:b']), exit }
-    const { result } = renderHook(() => useSelectionGroup(options({ selection: chosen, dropInFolder })))
+    const { result } = renderHook(() => useSelectionGroup(options({ selection: chosen, moveItems })))
     expect(result.current.dragGroup.keysWith('folder:b')).toEqual(['document:a', 'folder:b'])
     expect(result.current.dragGroup.keysWith('document:x')).toEqual(['document:x'])
     await act(async () => result.current.dropDocumentsInFolder(['document:a', 'folder:b'], 'target'))
+    expect(moveItems).toHaveBeenCalledWith(['document:a', 'folder:b'], 'target')
     expect(exit).toHaveBeenCalled()
-    expect(dropInFolder).toHaveBeenCalledWith(['document:a', 'folder:b'], 'target')
+  })
+
+  it('keeps the selection when the move run moved nothing, so the reader can try again', async () => {
+    const exit = vi.fn()
+    const chosen = { ...selection(['document:a', 'folder:b']), exit }
+    const { result } = renderHook(() => useSelectionGroup(options({ selection: chosen, moveItems: vi.fn(async () => 0) })))
+    await act(async () => result.current.dropDocumentsInFolder(['document:a', 'folder:b'], 'target'))
+    expect(exit).not.toHaveBeenCalled()
+  })
+
+  it('offers a reader who may only read the ZIP and „clear“, never move or delete', () => {
+    const { result } = renderHook(() =>
+      useSelectionGroup(
+        options({
+          selection: selection(['document:a', 'folder:b']),
+          destinations: [{ folder: { id: 'x', name: 'x', parentId: null }, label: 'x' }] as never,
+          downloadZip: vi.fn(),
+          mayChange: false,
+        })
+      )
+    )
+    const ids = (result.current.selectionMenu?.entries ?? []).flatMap((entry) => (entry.type === 'item' ? [entry.id] : []))
+    expect(ids).toContain('selection-download-zip')
+    expect(ids).toContain('selection-clear')
+    expect(ids).not.toContain('selection-move')
+    expect(ids.some((id) => id.includes('delete'))).toBe(false)
   })
 
   it('offers no selected folder, and nothing below one, as where to move the selection', () => {

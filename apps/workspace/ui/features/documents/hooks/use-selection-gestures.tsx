@@ -17,6 +17,8 @@ export interface GestureSelection {
   selectedKeys: ReadonlySet<SelectionKey>
   onReplace: (keys: readonly SelectionKey[]) => void
   onClear?: () => void
+  onSelectAll?: () => void
+  onDelete?: () => void
 }
 
 interface Box {
@@ -72,13 +74,17 @@ function union(base: ReadonlySet<SelectionKey>, more: readonly SelectionKey[]): 
 export function useSelectionGestures(selection: GestureSelection | undefined, openId: string | null) {
   const ref = useRef<HTMLDivElement>(null)
   const anchor = useRef<SelectionKey | null>(null)
+  const keyRange = useRef<{ start: SelectionKey; base: ReadonlySet<SelectionKey> } | null>(null)
   const swallowClick = useRef(false)
   const stopDrag = useRef<(() => void) | null>(null)
   const [box, setBox] = useState<Box | null>(null)
 
   useEffect(() => () => stopDrag.current?.(), [])
   useEffect(() => {
-    if (selection && !selection.active) anchor.current = null
+    if (selection && !selection.active) {
+      anchor.current = null
+      keyRange.current = null
+    }
   }, [selection])
 
   const onMouseDownCapture = useCallback(
@@ -90,6 +96,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
 
   const onClickCapture = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
+      keyRange.current = null
       if (swallowClick.current) {
         swallowClick.current = false
         event.preventDefault()
@@ -209,17 +216,38 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       const root = ref.current
-      if (!selection || !root || event.defaultPrevented || typingInto(event.target)) return
+      if (!selection || !root || typingInto(event.target)) return
+      if (!(event.target instanceof Node) || !root.contains(event.target)) return
+      if (!event.shiftKey) keyRange.current = null
+      if (event.shiftKey && event.key.startsWith('Arrow') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const from = keyOf(event.target instanceof Element ? event.target.closest(ITEM) : null)
+        const to = keyOf(document.activeElement?.closest(ITEM))
+        if (!from || !to || from === to) return
+        if (!keyRange.current) {
+          keyRange.current = { start: from, base: new Set(selection.active ? selection.selectedKeys : []) }
+        }
+        const { start, base } = keyRange.current
+        selection.onReplace(union(base, rangeBetween(keysIn(itemsIn(root)), start, to)))
+        return
+      }
+      if (event.defaultPrevented) return
       if (event.key === 'Escape' && selection.active && selection.onClear) {
         event.preventDefault()
         selection.onClear()
+        return
+      }
+      const deleting = event.key === 'Delete' || (event.metaKey && event.key === 'Backspace')
+      if (deleting && selection.active && selection.selectedKeys.size > 1 && selection.onDelete) {
+        event.preventDefault()
+        selection.onDelete()
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
         const all = keysIn(itemsIn(root))
         if (all.length === 0) return
         event.preventDefault()
-        selection.onReplace(all)
+        if (selection.onSelectAll) selection.onSelectAll()
+        else selection.onReplace(all)
       }
     },
     [selection]

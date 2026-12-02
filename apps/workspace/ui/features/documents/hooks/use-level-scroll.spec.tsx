@@ -51,6 +51,23 @@ describe('useLevelScroll', () => {
     expect(scroller.scrollTop).toBe(0)
   })
 
+  it('focuses the first item of a folder opened from the keyboard, so the arrow keys go on working', () => {
+    const { rerender } = render(<Level folderId={null} />)
+    screen.getByText('plans').focus()
+    rerender(<Level folderId="plans" />)
+    expect(document.activeElement).toBe(screen.getByText('ground'))
+  })
+
+  it('leaves the focus where it is when it was outside the pane, as in a field', () => {
+    const field = document.createElement('input')
+    document.body.appendChild(field)
+    const { rerender } = render(<Level folderId={null} />)
+    field.focus()
+    rerender(<Level folderId="plans" />)
+    expect(document.activeElement).toBe(field)
+    field.remove()
+  })
+
   it('brings back the place one left when going back up, and focuses the folder one came from', () => {
     const { rerender } = render(<Level folderId={null} />)
     const scroller = screen.getByTestId('scroller')

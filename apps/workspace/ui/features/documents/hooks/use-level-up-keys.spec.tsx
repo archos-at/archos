@@ -69,4 +69,10 @@ describe('useLevelUpKeys', () => {
     expect(key('Backspace', { metaKey: true })).toBe(false)
     expect(key('ArrowUp', { altKey: true, shiftKey: true })).toBe(false)
   })
+
+  it('leaves Backspace alone while files are selected, since a Mac’s delete key sends it; Alt+ArrowUp still goes up', () => {
+    const none = { altKey: false, metaKey: false, ctrlKey: false, shiftKey: false }
+    expect(isLevelUpKey({ ...none, key: 'Backspace' }, true)).toBe(false)
+    expect(isLevelUpKey({ ...none, key: 'ArrowUp', altKey: true }, true)).toBe(true)
+  })
 })

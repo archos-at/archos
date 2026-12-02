@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { readDrop } from '../lib/dropped-entries'
 import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import { useDragEnd } from './use-drag-end'
-import { documentIdsOf, documentKey, folderKey, isSelectionKey, type SelectionKey } from '../lib/selection-key'
+import { documentIdsOf, documentKey, folderIdsOf, folderKey, isSelectionKey, type SelectionKey } from '../lib/selection-key'
 
 export const DOCUMENT_DRAG_TYPE = 'application/x-document-id'
 export const DOCUMENT_IDS_DRAG_TYPE = 'application/x-document-ids'
@@ -35,6 +35,7 @@ export interface InternalDragSource {
   kind: 'document' | 'folder'
   id: string
   from: string | null
+  carriedFolderIds?: readonly string[]
 }
 
 let internalDrag: InternalDragSource | null = null
@@ -115,7 +116,7 @@ export function documentDragProps(
         event.dataTransfer.setData('DownloadURL', downloadUrlOf(documentId, file, window.location.origin))
       }
       event.dataTransfer.effectAllowed = file ? 'copyMove' : 'move'
-      beginInternalDrag({ kind: 'document', id: documentId, from })
+      beginInternalDrag({ kind: 'document', id: documentId, from, carriedFolderIds: folderIdsOf(keys) })
     },
     onDragEnd: endInternalDrag,
   }
@@ -128,7 +129,18 @@ export function useFolderDragProps(folderId: string, parentId: string | null, en
 
 export function useDocumentDragProps(documentId: string, from: string | null, enabled: boolean, file: DraggedFile | null = null) {
   const group = useContext(DocumentDragGroupContext)
-  return enabled ? documentDragProps(documentId, from, group, file) : {}
+  if (enabled) return documentDragProps(documentId, from, group, file)
+  return file ? downloadOnlyDragProps(documentId, file) : {}
+}
+
+export function downloadOnlyDragProps(documentId: string, file: DraggedFile) {
+  return {
+    draggable: true,
+    onDragStart: (event: React.DragEvent) => {
+      event.dataTransfer.setData('DownloadURL', downloadUrlOf(documentId, file, window.location.origin))
+      event.dataTransfer.effectAllowed = 'copy'
+    },
+  }
 }
 
 export function draggedDocumentIds(dataTransfer: DataTransfer): string[] {
@@ -169,7 +181,7 @@ export function folderDragProps(folderId: string, parentId: string | null = null
       }
       event.dataTransfer.effectAllowed = 'move'
       event.stopPropagation()
-      beginInternalDrag({ kind: 'folder', id: folderId, from: parentId })
+      beginInternalDrag({ kind: 'folder', id: folderId, from: parentId, carriedFolderIds: folderIdsOf(keys) })
     },
     onDragEnd: endInternalDrag,
   }
@@ -245,7 +257,11 @@ export function useFolderDropTarget({
       const types = dragTypes(event.dataTransfer)
       const source = internalDragSource()
       if (onlyFromElsewhere && (!source || source.from === folderId)) return null
-      if (types.includes(DOCUMENT_DRAG_TYPE)) return 'document'
+      if (types.includes(DOCUMENT_DRAG_TYPE)) {
+        const carriedFolders = source?.carriedFolderIds ?? []
+        if (canAcceptFolder && carriedFolders.some((carriedId) => canAcceptFolder(carriedId, folderId) === false)) return null
+        return 'document'
+      }
       if (!onDropFolder || !FOLDER_DRAG_TYPES.some((folderType) => types.includes(folderType))) return null
       const dragged = draggedFolderId(event.dataTransfer)
       if (!dragged) return null

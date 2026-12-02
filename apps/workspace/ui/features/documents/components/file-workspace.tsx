@@ -208,7 +208,7 @@ function ShelfListing({
   useEffect(() => {
     exitSelection()
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
-  const mayPick = canManage && writableHere
+  const mayChange = canManage && writableHere
   const pickable = useMemo(() => pickableAt(tree.error ? [] : folders, selectedFolderId, levelFiles), [tree.error, folders, selectedFolderId, levelFiles])
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
@@ -234,7 +234,7 @@ function ShelfListing({
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({
     active: rootToolsInMenu,
-    onStartSelection: mayPick && !selection.active && !sliceOpen && !searchingNow && pickable.length > 0 ? () => startSelection() : undefined,
+    onStartSelection: !selection.active && !sliceOpen && !searchingNow && pickable.length > 0 ? () => startSelection() : undefined,
     onCreateFolder: canManage && writableHere ? (name) => tree.create(name, selectedFolderId ?? undefined) : undefined,
   })
 
@@ -298,7 +298,7 @@ function ShelfListing({
         onDeleted={handlers.onDeleted}
         onMoved={moved}
         onReingested={handlers.onReingested}
-        onSelectMode={mayPick ? () => startSelection(documentKey(file.id)) : undefined}
+        onSelectMode={!searchingNow ? () => startSelection(documentKey(file.id)) : undefined}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
         moveInSheet={moveInSheet}
         linkable
@@ -317,7 +317,7 @@ function ShelfListing({
       fileActions,
       handlers,
       moved,
-      mayPick,
+      searchingNow,
       startSelection,
       moveInSheet,
       showInFolder,
@@ -325,7 +325,7 @@ function ShelfListing({
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany, mayChange })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -472,18 +472,16 @@ function ShelfListing({
               rootToolsInMenu={rootToolsInMenu}
               onShowInFolder={tree.error ? undefined : showInFolder.open}
               searchFolderId={state.searchFolderId}
-              selection={
-                mayPick
-                  ? {
-                      active: selection.active,
-                      selectedKeys: selection.selectedKeys,
-                      onToggle: selection.toggle,
-                      onStart: sliceOpen ? undefined : () => startSelection(),
-                      onReplace: sliceOpen ? undefined : replaceSelection,
-                      onClear: exitSelection,
-                    }
-                  : undefined
-              }
+              selection={{
+                active: selection.active,
+                selectedKeys: selection.selectedKeys,
+                onToggle: selection.toggle,
+                onStart: sliceOpen ? undefined : () => startSelection(),
+                onReplace: sliceOpen ? undefined : replaceSelection,
+                onClear: exitSelection,
+                onSelectAll: group.selectAll,
+                onDelete: mayChange ? group.openDeleteDialog : undefined,
+              }}
             />
           )}
         </div>
@@ -494,11 +492,11 @@ function ShelfListing({
           count={selection.selectedKeys.size}
           total={pickable.length}
           more={group.selectingAll || (pagedView && level.hasMore)}
-          canMove={folderDestinations.length > 0}
+          canMove={mayChange && folderDestinations.length > 0}
           onSelectAll={group.selectAll}
           onMove={group.openMoveSheet}
           onDownloadZip={group.downloadSelection}
-          onDelete={group.openDeleteDialog}
+          onDelete={mayChange ? group.openDeleteDialog : undefined}
           onDone={exitSelection}
         />
       )}

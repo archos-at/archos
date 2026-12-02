@@ -501,6 +501,30 @@ describe('useFolderDropTarget — carrying a move', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
+  it('refuses a selection onto a folder it carries, or into one below it, as Finder does', () => {
+    const group = { keysWith: () => ['document:doc-1', 'folder:f1'] as const, label: (count: number) => `${count} items` }
+    documentDragProps('doc-1', null, group as never).onDragStart({
+      dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: 'all' },
+    } as unknown as React.DragEvent)
+    const tree: Record<string, string | null> = { f1: null, f2: 'f1', f3: null }
+    const inside = (dragged: string, target: string | null) => {
+      for (let at = target; at; at = tree[at] ?? null) if (at === dragged) return false
+      return true
+    }
+    const target = (folderId: string) =>
+      renderHook(() => useFolderDropTarget({ folderId, onDropDocument: vi.fn(), onDropFolder: vi.fn(), canAcceptFolder: inside })).result
+    for (const refused of ['f1', 'f2']) {
+      const over = event(docTransfer())
+      const drop = target(refused)
+      act(() => drop.current.dropProps.onDragOver(over))
+      expect(over.preventDefault).not.toHaveBeenCalled()
+    }
+    const elsewhere = event(docTransfer())
+    const drop = target('f3')
+    act(() => drop.current.dropProps.onDragOver(elsewhere))
+    expect(elsewhere.preventDefault).toHaveBeenCalled()
+  })
+
   it('opens a folder the drag is held over, and not one it only passes', () => {
     vi.useFakeTimers()
     const onSpringOpen = vi.fn()

@@ -973,7 +973,6 @@ describe('OfficeShelfWorkspace — folders', () => {
     expect(await screen.findByTestId('folder-card-f-1')).toBeInTheDocument()
 
     expect(screen.queryByRole('button', { name: /new folder/i })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-actions-f-1')).not.toBeInTheDocument()
     expect(screen.getByTestId('folder-card-f-1')).not.toHaveAttribute('draggable', 'true')
   })
 })

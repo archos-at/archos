@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import userEvent from '@testing-library/user-event'
 import { FileBrowserPane } from './file-browser-pane'
@@ -317,10 +317,16 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(screen.getByText('permit.pdf')).toBeInTheDocument()
   })
 
-  it('lifts no document out of a level the reader may only read; the server would refuse the move', () => {
+  it('lifts no document out of a level the reader may only read for a move; it still drags out to the desktop', () => {
     const readOnly = folders.map((folder) => (folder.id === 'root-2' ? { ...folder, access: 'read' as const } : folder))
     const liftingCards = (container: HTMLElement) =>
-      screen.getAllByTestId('file-card').filter((card) => card.closest('[draggable="true"]') && container.contains(card))
+      screen.getAllByTestId('file-card').filter((card) => {
+        const shell = card.closest<HTMLElement>('[draggable="true"]')
+        if (!shell || !container.contains(card)) return false
+        const types: string[] = []
+        fireEvent.dragStart(shell, { dataTransfer: { setData: (type: string) => types.push(type), setDragImage: () => undefined } })
+        return types.includes('application/x-document-id')
+      })
 
     const readOnlyLevel = renderPane({
       folderNav: { ...folderNav('root-2'), folders: readOnly },

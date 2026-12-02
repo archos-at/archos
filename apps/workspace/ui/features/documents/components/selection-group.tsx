@@ -33,6 +33,7 @@ interface SelectionGroupOptions {
   downloadZip?: (documentIds: readonly string[], folderIds?: readonly string[]) => void
   scope: DocumentScope
   binMany: (keys: readonly SelectionKey[]) => Promise<void>
+  mayChange?: boolean
 }
 
 export interface SelectionGroup {
@@ -60,6 +61,7 @@ export function useSelectionGroup({
   downloadZip,
   scope,
   binMany,
+  mayChange = true,
 }: SelectionGroupOptions): SelectionGroup {
   const t = useTranslations(filesCopy)
   const { exit } = selection
@@ -69,7 +71,7 @@ export function useSelectionGroup({
   selectionNow.current = selection
   const pickableNow = useRef(pickable)
   pickableNow.current = pickable
-  const { active, selectedKeys, set } = selection
+  const { active, selectedKeys, set, replace } = selection
   useEffect(() => {
     if (!active) return
     const shown = new Set(pickable)
@@ -92,15 +94,21 @@ export function useSelectionGroup({
 
   const dropDocumentsInFolder = useCallback(
     (items: readonly SelectionKey[], folderId: string | null) => {
-      if (items.length > 1) exit()
-      void dropInFolder(items, folderId)
+      if (items.length < 2) {
+        void dropInFolder(items, folderId)
+        return
+      }
+      void moveItems(items, folderId).then((moved) => {
+        if (moved > 0) exit()
+        void reloadSummary()
+      })
     },
-    [dropInFolder, exit]
+    [dropInFolder, moveItems, reloadSummary, exit]
   )
   const selectedNow = (): SelectionKey[] => pickableNow.current.filter((key) => selectionNow.current.selectedKeys.has(key))
   const mixed = folderIdsOf(selection.selectedKeys).length > 0
 
-  const canMove = destinations.length > 0
+  const canMove = mayChange && destinations.length > 0
   const downloadSelection = useMemo(
     () =>
       downloadZip
@@ -112,7 +120,7 @@ export function useSelectionGroup({
     [downloadZip]
   )
   const remove = useSelectionDelete({ selection, scope, binMany })
-  const deleteEntry = remove.entry
+  const deleteEntry = mayChange ? remove.entry : null
   const selectionMenu = useMemo<DocumentSelectionMenu | null>(() => {
     const count = selection.selectedKeys.size
     if (!selection.active || count < 2) return null
@@ -145,7 +153,7 @@ export function useSelectionGroup({
               },
             ]
           : []),
-        deleteEntry,
+        ...(deleteEntry ? [deleteEntry] : []),
         { type: 'separator' },
         { type: 'item', id: 'selection-clear', label: t('selection.clear'), icon: X, onSelect: exit, testId: 'selection-menu-clear' },
       ],
@@ -155,8 +163,8 @@ export function useSelectionGroup({
   const moveSelection = async (folderId: string | null, folderName: string): Promise<void> => {
     setMoveSheetOpen(false)
     const keys = selectedNow()
-    exit()
-    await moveItems(keys, folderId, folderName)
+    const moved = await moveItems(keys, folderId, folderName)
+    if (moved > 0) exit()
     void reloadSummary()
   }
   const moveSheet = (
@@ -172,9 +180,9 @@ export function useSelectionGroup({
 
   const [selectingAll, setSelectingAll] = useState(false)
   const selectAll = useCallback(() => {
+    replace(pickable)
     if (more?.hasMore) setSelectingAll(true)
-    else set(pickable)
-  }, [more?.hasMore, pickable, set])
+  }, [more?.hasMore, pickable, replace])
   useEffect(() => {
     if (!selectingAll || !more) return
     if (more.moreError || !active) setSelectingAll(false)

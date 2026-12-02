@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createPortal } from 'react-dom'
 import { fireEvent, render, screen } from '@/test-utils'
 import { rangeBetween, useSelectionGestures, type GestureSelection } from './use-selection-gestures'
 
@@ -127,6 +128,62 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'mouse', button: 0, clientX: 150, clientY: 60 })
     fireEvent.pointerUp(window)
     expect(onClear).toHaveBeenCalledTimes(2)
+  })
+
+  it('Ctrl+A goes through the whole-folder select-all when the pane has one', () => {
+    const onSelectAll = vi.fn()
+    const onReplace = vi.fn()
+    render(<Harness selection={{ active: false, selectedKeys: new Set(), onReplace, onSelectAll }} />)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'a', ctrlKey: true })
+    expect(onSelectAll).toHaveBeenCalledTimes(1)
+    expect(onReplace).not.toHaveBeenCalled()
+  })
+
+  it('Delete, or Cmd+Backspace on a Mac, deletes a selection of two or more; one file is left to its own menu', () => {
+    const onDelete = vi.fn()
+    const { rerender } = render(
+      <Harness selection={{ active: true, selectedKeys: new Set(['document:a', 'document:b'] as const), onReplace: vi.fn(), onDelete }} />
+    )
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Delete' })
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Backspace', metaKey: true })
+    expect(onDelete).toHaveBeenCalledTimes(2)
+    rerender(<Harness selection={{ active: true, selectedKeys: new Set(['document:a'] as const), onReplace: vi.fn(), onDelete }} />)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Delete' })
+    expect(onDelete).toHaveBeenCalledTimes(2)
+  })
+
+  it('Shift+Arrow extends the selection from where it started, and shrinks it again on the way back', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={{ active: false, selectedKeys: new Set(), onReplace }} />)
+    const press = (from: string, to: string) => {
+      screen.getByText(to).focus()
+      fireEvent.keyDown(screen.getByText(from), { key: 'ArrowDown', shiftKey: true })
+    }
+    press('a', 'b')
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b'])
+    press('b', 'c')
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b', 'folder:c'])
+    press('c', 'b')
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b'])
+  })
+
+  it('ignores keys from a dialog the pane renders into a portal', () => {
+    const onReplace = vi.fn()
+    const onClear = vi.fn()
+    function WithDialog() {
+      const gestures = useSelectionGestures({ active: true, selectedKeys: new Set(['document:a'] as const), onReplace, onClear }, null)
+      return (
+        <div ref={gestures.ref} {...gestures.handlers}>
+          <button type="button" data-select-key="document:a">a</button>
+          {createPortal(<button type="button">Cancel</button>, document.body)}
+        </div>
+      )
+    }
+    render(<WithDialog />)
+    fireEvent.keyDown(screen.getByText('Cancel'), { key: 'a', ctrlKey: true })
+    fireEvent.keyDown(screen.getByText('Cancel'), { key: 'Escape' })
+    expect(onReplace).not.toHaveBeenCalled()
+    expect(onClear).not.toHaveBeenCalled()
   })
 
   it('Ctrl+A in a text field selects its text, not the files', () => {

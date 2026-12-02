@@ -41,6 +41,13 @@ export async function followMoveRun(run: DocumentMoveRunView, wait: (ms: number)
   return current
 }
 
+function isWithin(folders: readonly FolderItem[], target: string | null, folderId: string): boolean {
+  for (let at = target; at !== null; at = folders.find((folder) => folder.id === at)?.parentId ?? null) {
+    if (at === folderId) return true
+  }
+  return false
+}
+
 export type MoveItems = (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => Promise<number>
 
 interface SelectionMoveRunOptions {
@@ -151,7 +158,7 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
       const known = new Map(filesNow.current.map((file) => [file.id, file]))
       const items = keys.map(itemOf).filter((item) =>
         item.kind === 'folder'
-          ? (folders.find((folder) => folder.id === item.id)?.parentId ?? null) !== folderId
+          ? (folders.find((folder) => folder.id === item.id)?.parentId ?? null) !== folderId && !isWithin(folders, folderId, item.id)
           : (known.get(item.id)?.folderId ?? null) !== folderId
       )
       if (items.length === 0) return 0
