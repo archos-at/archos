@@ -35,7 +35,7 @@ export const chat: typeof en.chat = {
       declared_binding: 'Verbindlich erklärt',
       interpretive: 'Auslegend',
     },
-    openExternal: 'Im RIS öffnen',
+    openAtSite: 'Auf {host} öffnen',
     renditionNote: 'PDF-Vorschau des Originals',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     downloadOriginal: 'Original herunterladen',

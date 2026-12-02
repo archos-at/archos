@@ -148,6 +148,28 @@ describe('SourcePreviewChip', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  test('a web source peek names the site it links to', async () => {
+    const user = userEvent.setup()
+    render(
+      <SourcePreviewChip
+        citation={ref({
+          kind: 'web',
+          origin: 'web',
+          title: 'Eisstockschießen Wien',
+          url: 'https://topwien.at/aktivitaeten/eisstockschiessen-wien',
+          laneLabel: 'Web',
+        })}
+      />
+    )
+
+    await user.hover(screen.getByRole('button', { name: /Preview source/ }))
+
+    expect(await screen.findByRole('link', { name: /Open on topwien\.at/ })).toHaveAttribute(
+      'href',
+      'https://topwien.at/aktivitaeten/eisstockschiessen-wien'
+    )
+  })
+
   test('a RIS source peeks its bindingness and opens in the app, never as a bare link', async () => {
     const user = userEvent.setup()
     render(
@@ -171,7 +193,7 @@ describe('SourcePreviewChip', () => {
     expect(await screen.findByText('Binding effect')).toBeInTheDocument()
     expect(screen.getByText('Macht die OIB-Richtlinien in Wien verbindlich.')).toBeInTheDocument()
     expect(screen.getByText('Landesrecht')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open in RIS/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Open on ris\.bka\.gv\.at/ })).toHaveAttribute(
       'href',
       'https://www.ris.bka.gv.at/x'
     )

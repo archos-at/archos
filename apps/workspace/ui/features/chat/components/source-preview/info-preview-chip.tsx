@@ -1,7 +1,6 @@
 'use client'
 
 import type { FC, ReactNode } from 'react'
-import { ExternalLink } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -11,7 +10,7 @@ import type { CitationRef } from '../../lib/citations'
 import { SectionLabel } from '@/components/ui/section-label'
 import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 import type { SourceKind, SourceTint } from '@/lib/source-kinds'
-import { PEEK_ACTION_CLASSES, PeekDownloadButton } from '../CitationPeek'
+import { ExternalSourceLink, PeekDownloadButton } from '../CitationPeek'
 import { CopySourceCitationButton } from '../CopyCitation'
 import {
   CitationFace,
@@ -126,16 +125,7 @@ export const InfoPreviewChip: FC<{
           {onDownload ? (
             <PeekDownloadButton tint={signal} onDownload={onDownload} pending={downloadPending} />
           ) : url ? (
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={PEEK_ACTION_CLASSES}
-              style={{ color: `var(--source-${signal}-text, var(--foreground))` }}
-            >
-              {t('sourcePreview.openExternal')}
-              <ExternalLink aria-hidden="true" className="size-3" />
-            </a>
+            <ExternalSourceLink url={url} tint={signal} />
           ) : (
             <span />
           )}

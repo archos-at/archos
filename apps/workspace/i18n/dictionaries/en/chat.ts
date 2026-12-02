@@ -34,7 +34,7 @@ export const chat = {
       declared_binding: 'Verbindlich erklärt',
       interpretive: 'Auslegend',
     },
-    openExternal: 'Open in RIS',
+    openAtSite: 'Open on {host}',
     renditionNote: 'PDF preview of the original',
     renditionPending: 'Creating PDF preview…',
     downloadOriginal: 'Download original',
