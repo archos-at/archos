@@ -112,7 +112,7 @@ What the registries know about a tool is declared once, beside its code
 4. Run `task generate`: it rewrites the declaration index, the UI's `agent-tools.generated.ts`
    and the model-facing text fixture.
 5. A chat tool costs every turn its description and schema. Run
-   `pytest packages/agent/tests/core/test_static_prefix_size.py -s` (it prints each tool's cost) and raise `TOOLS_CEILING` there by
+   `pytest packages/agent/tests/core/test_static_prefix_size.py -s` (it prints each tool's cost and its description's) and raise `TOOLS_CEILING` there by
    the tool's measured cost in the same change, with the description under 900 tokens; a total that
    rises for any other reason is trimmed, not allowed.
 

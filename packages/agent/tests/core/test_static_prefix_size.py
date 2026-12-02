@@ -45,7 +45,8 @@ def test_the_system_prompt_stays_under_its_ceiling(monkeypatch):
 def test_the_tools_stay_under_their_ceiling(chat_tools):
     total = sum(chat_tools.values())
     print(f"chat tools: {len(chat_tools)}, {total} tokens (o200k)")
+    built = built_tools()
     for name, tokens in sorted(chat_tools.items(), key=lambda item: -item[1]):
-        print(f"  {name}: {tokens}")
+        print(f"  {name}: {tokens} (description {_tokens(built[name][0])})")
     assert len(chat_tools) >= 20, "the configured tool list did not resolve"
     assert total <= TOOLS_CEILING
