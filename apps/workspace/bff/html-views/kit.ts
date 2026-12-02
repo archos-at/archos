@@ -57,8 +57,8 @@ export const HTML_VIEW_KIT_CSS = [
   ':where(.table){width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--border);border-radius:calc(var(--radius) / 2);overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}',
   ':where(.table th,.table td){padding:8px 12px;border-top:1px solid var(--border);text-align:left;vertical-align:top}',
   ':where(.table>:first-child>tr:first-child>*){border-top:0}',
-  ':where(.table thead th){background:var(--muted);color:var(--muted-foreground);font-weight:500;vertical-align:bottom}',
-  ':where(.table thead+tbody>tr:first-child>*){border-top-color:color-mix(in srgb,var(--foreground) 25%,transparent)}',
+  ':where(.table thead th){background:color-mix(in srgb,var(--foreground) 8%,transparent);color:var(--foreground);font-weight:500;vertical-align:bottom}',
+  ':where(.table thead+tbody>tr:first-child>*){border-top:1px solid color-mix(in srgb,var(--foreground) 35%,transparent)}',
   ':where(.table tbody tr:nth-child(even)){background:color-mix(in srgb,var(--muted) 30%,transparent)}',
   ':where(.badge){display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:2px 10px;border-radius:999px;background:var(--muted);color:var(--muted-foreground);font-size:12px;line-height:20px;font-weight:500;white-space:nowrap;vertical-align:middle}',
   ...HTML_VIEW_BADGE_TONES.map(

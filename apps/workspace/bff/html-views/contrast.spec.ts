@@ -30,9 +30,9 @@ describe('badge label contrast', () => {
 })
 
 describe('table header row', () => {
-  it('sits on the full muted fill, apart from the 30% zebra rows, with a stronger line below it', () => {
-    expect(HTML_VIEW_KIT_CSS).toContain(':where(.table thead th){background:var(--muted);color:var(--muted-foreground)')
-    expect(HTML_VIEW_KIT_CSS).toContain(':where(.table thead+tbody>tr:first-child>*){border-top-color:')
+  it('sits on an 8% ink fill in ink, apart from the 30% muted zebra rows, with a 35% ink rule below it', () => {
+    expect(HTML_VIEW_KIT_CSS).toContain(':where(.table thead th){background:color-mix(in srgb,var(--foreground) 8%,transparent);color:var(--foreground);font-weight:500')
+    expect(HTML_VIEW_KIT_CSS).toContain(':where(.table thead+tbody>tr:first-child>*){border-top:1px solid color-mix(in srgb,var(--foreground) 35%,transparent)}')
   })
 })
 

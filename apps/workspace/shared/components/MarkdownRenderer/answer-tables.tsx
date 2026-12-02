@@ -20,7 +20,7 @@ export const tableClass = (variant: TableVariant): string =>
   )
 
 export const headerCellClass = ({ align, recommended }: { align: string; recommended: boolean }): string =>
-  cn('text-muted-foreground border-base border-b px-3 py-2 text-sm font-medium', align, recommended && 'bg-success-subtle')
+  cn('text-foreground border-foreground/35 border-b px-3 py-2 text-sm font-medium', align, recommended && 'bg-success-subtle')
 
 export const dataCellClass = ({ align, recommended }: { align?: string; recommended: boolean }): string =>
   cn('text-foreground px-3 py-2 text-sm', align, recommended && 'bg-success-subtle')
