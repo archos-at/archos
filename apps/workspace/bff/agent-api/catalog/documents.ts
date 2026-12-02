@@ -16,6 +16,11 @@ import {
   resolveDocumentMoveRunSchema,
   startDocumentMoveRunSchema,
 } from '@/lib/projects/document-move-runs/types'
+import {
+  documentCopyRunParamsSchema,
+  resolveDocumentCopyRunSchema,
+  startDocumentCopyRunSchema,
+} from '@/lib/projects/document-copy-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
 import {
@@ -235,6 +240,62 @@ export const documentsOperations = [
     path: '/api/documents/move-runs/[runId]/undo',
     params: documentMoveRunParamsSchema,
     load: () => import('@/app/api/documents/move-runs/[runId]/undo/route'),
+  },
+  {
+    name: 'document-copy-run-start',
+    domain: 'documents',
+    summary: 'Copy one or several documents of one shelf into a folder',
+    description:
+      'Starts a run that copies the given documents (`documentIds`, all of one shelf) into the folder `folderId` of the same shelf ' +
+      '(null: the shelf’s top level), one by one on the server. Each copy is a new document with its own file, read again so it can be ' +
+      'searched; versions, annotations and review state stay with the original. A copy into the folder the document already lies in ' +
+      'is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it with ' +
+      'document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A document ' +
+      'whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with document-copy-run-undo.',
+    method: 'POST',
+    path: '/api/documents/copy-runs',
+    body: startDocumentCopyRunSchema,
+    load: () => import('@/app/api/documents/copy-runs/route'),
+  },
+  {
+    name: 'document-copy-run-get',
+    domain: 'documents',
+    summary: 'Read one copy run',
+    description:
+      'The run’s `status` (copying, copied, removing, removed, failed), the documents `copied` with the id of each copy (`copyId`), ' +
+      'those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo the ' +
+      'copies `removed`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/copy-runs/[runId]',
+    params: documentCopyRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/copy-runs/[runId]/route'),
+  },
+  {
+    name: 'document-copy-run-resolve',
+    domain: 'documents',
+    summary: 'Answer the name conflicts of a copy run',
+    description:
+      'For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), ' +
+      '`keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run ' +
+      'in `copying` while the answered documents are copied; follow it with document-copy-run-get.',
+    method: 'POST',
+    path: '/api/documents/copy-runs/[runId]/resolve',
+    params: documentCopyRunParamsSchema,
+    body: resolveDocumentCopyRunSchema,
+    load: () => import('@/app/api/documents/copy-runs/[runId]/resolve/route'),
+  },
+  {
+    name: 'document-copy-run-undo',
+    domain: 'documents',
+    summary: 'Undo a copy run',
+    description:
+      'Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the ' +
+      'run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.',
+    method: 'POST',
+    path: '/api/documents/copy-runs/[runId]/undo',
+    params: documentCopyRunParamsSchema,
+    load: () => import('@/app/api/documents/copy-runs/[runId]/undo/route'),
   },
   {
     name: 'document-move',

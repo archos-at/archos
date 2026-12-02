@@ -408,6 +408,42 @@
    "describe": "{\"name\":\"document-by-name-resolve\",\"domain\":\"documents\",\"summary\":\"Find documents by file name\",\"description\":\"Resolves exact file names (case-insensitive) to listing rows on a project (`projectId`) or the office shelf (`scope: office_shelf`). Use it when you know the file name but not the id; names without a match are absent. Read-only.\",\"annotations\":{\"title\":\"Find documents by file name\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"scope\":{\"description\":\"Default `project` + `projectId`.\",\"type\":\"string\",\"enum\":[\"project\",\"office_shelf\",\"personal\"]},\"projectId\":{\"type\":\"string\",\"minLength\":1},\"names\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024}}},\"required\":[\"names\"]}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
   },
   {
+   "name": "document-copy-run-get",
+   "domain": "documents",
+   "summary": "Read one copy run",
+   "description": "The run’s `status` (copying, copied, removing, removed, failed), the documents `copied` with the id of each copy (`copyId`), those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo the copies `removed`. Only its starter reads it.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-copy-run-get\",\"domain\":\"documents\",\"summary\":\"Read one copy run\",\"description\":\"The run’s `status` (copying, copied, removing, removed, failed), the documents `copied` with the id of each copy (`copyId`), those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo the copies `removed`. Only its starter reads it.\",\"annotations\":{\"title\":\"Read one copy run\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "document-copy-run-resolve",
+   "domain": "documents",
+   "summary": "Answer the name conflicts of a copy run",
+   "description": "For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), `keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run in `copying` while the answered documents are copied; follow it with document-copy-run-get.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-copy-run-resolve\",\"domain\":\"documents\",\"summary\":\"Answer the name conflicts of a copy run\",\"description\":\"For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), `keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run in `copying` while the answered documents are copied; follow it with document-copy-run-get.\",\"annotations\":{\"title\":\"Answer the name conflicts of a copy run\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"choices\":{\"minItems\":1,\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\"},\"choice\":{\"type\":\"string\",\"enum\":[\"replace\",\"keep_both\",\"skip\"]}},\"required\":[\"documentId\",\"choice\"]}}},\"required\":[\"choices\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "document-copy-run-start",
+   "domain": "documents",
+   "summary": "Copy one or several documents of one shelf into a folder",
+   "description": "Starts a run that copies the given documents (`documentIds`, all of one shelf) into the folder `folderId` of the same shelf (null: the shelf’s top level), one by one on the server. Each copy is a new document with its own file, read again so it can be searched; versions, annotations and review state stay with the original. A copy into the folder the document already lies in is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it with document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A document whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with document-copy-run-undo.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-copy-run-start\",\"domain\":\"documents\",\"summary\":\"Copy one or several documents of one shelf into a folder\",\"description\":\"Starts a run that copies the given documents (`documentIds`, all of one shelf) into the folder `folderId` of the same shelf (null: the shelf’s top level), one by one on the server. Each copy is a new document with its own file, read again so it can be searched; versions, annotations and review state stay with the original. A copy into the folder the document already lies in is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it with document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A document whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with document-copy-run-undo.\",\"annotations\":{\"title\":\"Copy one or several documents of one shelf into a folder\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"documentIds\":{\"minItems\":1,\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"folderId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]}},\"required\":[\"documentIds\",\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
+  },
+  {
+   "name": "document-copy-run-undo",
+   "domain": "documents",
+   "summary": "Undo a copy run",
+   "description": "Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-copy-run-undo\",\"domain\":\"documents\",\"summary\":\"Undo a copy run\",\"description\":\"Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.\",\"annotations\":{\"title\":\"Undo a copy run\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "document-delete",
    "domain": "documents",
    "summary": "Permanently delete a project document",
@@ -2627,8 +2663,8 @@
    "document-version-reject"
   ],
   "Fassungen eines Dokuments": [
-   "document-version-list",
    "document-revision-link-set",
+   "document-version-list",
    "document-revision-candidates",
    "document-revision-compare",
    "document-version-approve",
@@ -2736,7 +2772,7 @@
    "project-annotations-export",
    "feedback-thread-reply",
    "feedback-thread-get",
-   "workspace-search"
+   "document-copy-run-start"
   ],
   "Anmerkung beantworten": [
    "annotation-get",
@@ -2746,6 +2782,7 @@
    "annotation-reply-update",
    "project-annotation-list",
    "project-annotations-export",
+   "document-copy-run-start",
    "workspace-search"
   ],
   "conversation share": [

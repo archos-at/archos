@@ -164,7 +164,7 @@ export async function assertMoveKeepsOutOfStandards(
 export async function uploadOfficeShelfDocument(
   session: AuthorizedSession,
   file: File,
-  request: Request,
+  request: Request | undefined,
   { folderId = null, originPath = null, screeningRelease, uploadBatchId, revisionOf, beforeDispatch, originConversationId, onConflict }: OfficeShelfUploadInput,
 ): Promise<UploadOfficeShelfDocumentResult> {
   const named = await standardsAwareFile(session, file, { folderId, revisionOf, onConflict })
@@ -195,7 +195,7 @@ export interface OfficeShelfRemoval {
 export async function deleteOfficeShelfDocument(
   session: AuthorizedSession,
   documentId: string,
-  request: Request,
+  request?: Request,
 ): Promise<OfficeShelfRemoval> {
   if (!canManageOfficeShelf(session)) throw new ForbiddenError()
 

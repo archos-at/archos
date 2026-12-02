@@ -412,6 +412,37 @@ Born as `moving`. Final: `returned`.
 | `returning` | `fail` | `failed` |
 | `failed` | `return` | `returning` |
 
+## document-copy-run
+
+A copy of one or several files into a folder of the same shelf, the answers to its name conflicts, and the undo that deletes the copies.
+
+Stored in `document_copy_runs.status`. Declared in [`bff/projects/document-copy-runs/types.ts`](../../apps/workspace/bff/projects/document-copy-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> copying
+  copying --> copied: finish
+  copying --> failed: fail
+  copied --> copying: resolve
+  copied --> removing: remove
+  removing --> removed: finish
+  removing --> failed: fail
+  failed --> removing: remove
+  removed --> [*]
+```
+
+Born as `copying`. Final: `removed`.
+
+| From | Move | To |
+|---|---|---|
+| `copying` | `finish` | `copied` |
+| `copying` | `fail` | `failed` |
+| `copied` | `resolve` | `copying` |
+| `copied` | `remove` | `removing` |
+| `removing` | `finish` | `removed` |
+| `removing` | `fail` | `failed` |
+| `failed` | `remove` | `removing` |
+
 ## mail-import
 
 The import of one mail archive into a project.

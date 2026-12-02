@@ -192,7 +192,7 @@ export async function eraseShelfDocument(doc: Document, organizationId: string):
 export async function deleteDocument(
   session: AuthorizedSession,
   documentId: string,
-  request: Request
+  request?: Request
 ): Promise<void> {
   const doc = await findDocumentForSession(session, documentId)
   if (doc?.scope === 'office_shelf') {
