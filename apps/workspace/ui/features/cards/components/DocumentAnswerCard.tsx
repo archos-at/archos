@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { searchHref } from '@/features/search/lib/search-hrefs'
+import { useSearchPageLink } from '@/features/search/hooks/use-search-return'
 import type { SearchScopeQuery } from '@/lib/search/search-wire'
 import { FileCard } from '@/features/documents/components/file-card'
 import { FileGrid, FileCardSkeleton } from '@/features/documents/components/file-grid'
@@ -41,6 +42,7 @@ export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: 
   const { locale } = useLocale()
   const { resolved, isLoading, error, retry } = useSurfacedDocuments(documents, projectId ?? null)
   const peekedOnce = useRef<string | null>(null)
+  const toSearchPage = useSearchPageLink()
 
   const cells = useMemo(
     () =>
@@ -110,7 +112,7 @@ export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: 
           </FileGrid>
           {search && (
             <Button asChild size="sm" variant="ghost" className="mt-2">
-              <Link href={documentAnswerSearchHref(search, projectId ?? null)} data-testid="document-answer-open-search">
+              <Link href={toSearchPage(documentAnswerSearchHref(search, projectId ?? null))} data-testid="document-answer-open-search">
                 <Search className="size-3.5" aria-hidden="true" />
                 {t('documentAnswer.openInSearch')}
               </Link>

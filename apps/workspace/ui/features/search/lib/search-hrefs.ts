@@ -1,6 +1,7 @@
 import { withDocumentLocus } from '@/features/documents/lib/document-locus'
 import { BACK_PARAM, reviewFilesHref, withBack, withReviewBack } from '@/features/documents/lib/open-review'
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
+import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { documentHref } from '@/features/uploads/lib/upload-summary'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import type {
@@ -34,9 +35,13 @@ export function documentReviewHitHref(hit: Pick<DocumentHit, 'id' | 'shelf' | 'p
   return withReviewBack(`${shelfBase(hit.shelf, null)}?doc=${encodeURIComponent(hit.id)}&review=1`, back)
 }
 
+export const SEARCH_PAGE_PATH = '/app/search'
+
+const isSearchPagePath = (pathname: string): boolean => pathname === SEARCH_PAGE_PATH
+
 export function searchReturnPath(pathname: string, search: string): string {
   const params = new URLSearchParams(search)
-  params.delete(BACK_PARAM)
+  if (!isSearchPagePath(pathname)) params.delete(BACK_PARAM)
   const query = params.toString()
   return query ? `${pathname}?${query}` : pathname
 }
@@ -85,6 +90,19 @@ export function conversationHitHref(hit: Pick<ConversationHit, 'id' | 'projectId
 export function searchPageHref(text: string, projectId: string | null = null, kinds: readonly SearchKind[] | null = null): string {
   const query = writeSearchParams({ ...EMPTY_SEARCH_STATE, text, projectId, kinds: kinds ? [...kinds] : null }).toString()
   return query ? `/app/search?${query}` : '/app/search'
+}
+
+export function searchPageBack(search: Pick<URLSearchParams, 'get'> | null | undefined): string | null {
+  const back = appReturnPath(search?.get(BACK_PARAM))
+  return back && !isSearchPagePath(back.split('?')[0]) ? back : null
+}
+
+export function withSearchOrigin(href: string, from: Pick<Location, 'pathname' | 'search'>): string {
+  if (!isSearchPagePath(href.split('?')[0])) return href
+  const origin = isSearchPagePath(from.pathname)
+    ? searchPageBack(new URLSearchParams(from.search))
+    : appReturnPath(`${from.pathname}${from.search}`)
+  return withBack(href, origin)
 }
 
 export function searchHref(scope: SearchScopeQuery, body: SearchBody): string {

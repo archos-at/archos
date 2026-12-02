@@ -25,6 +25,7 @@ import {
   paletteKindQuery,
   isPaletteHitValue,
   searchPageHref,
+  withSearchOrigin,
   usePaletteSearch,
   useRecentOpened,
   type PaletteKind,
@@ -144,7 +145,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       remember(response, href)
       opening(href)
       onOpenChange(false)
-      router.push(href)
+      router.push(withSearchOrigin(href, window.location))
     },
     [remember, response, opening, onOpenChange, router],
   )
