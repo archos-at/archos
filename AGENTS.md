@@ -81,4 +81,4 @@ and their checks fail loudly. Only review catches these:
   ([which run](docs/contributing/testing-and-verification.md#which-run-gates-a-change)).
 - A model call, check or agent step is observable in Langfuse; the tests see
   only part of it ([`langfuse.md`](docs/observability/langfuse.md)).
-- A change to behaviour a doc describes updates the doc in the same commit.
+- A change to behaviour a doc describes updates the doc in the same commit. Nothing is for the agent alone ([`headless-first.md`](docs/contributing/headless-first.md#nothing-for-the-agent-alone)).

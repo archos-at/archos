@@ -3372,6 +3372,24 @@
     "RevisionCompareCard": {
       "description": "The same page of an older and a newer Fassung, side by side, with the changes boxed on each.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``document-revision-compare``\nresult; the model cannot emit it (``SYSTEM_CARD_TYPES``). The boxes were found\non the newer page and are drawn at the same place on the older one.",
       "properties": {
+        "alignment": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "[a, b, c, d, e, f] when both Fassungen were read as drawings: a point (x, y) in shares of the older page lies at (a\u00b7x + c\u00b7y + e, b\u00b7x + d\u00b7y + f) on the newer, so the older side's boxes are drawn there",
+          "title": "Alignment"
+        },
         "changes": {
           "description": "The boxed changes; empty when none",
           "items": {

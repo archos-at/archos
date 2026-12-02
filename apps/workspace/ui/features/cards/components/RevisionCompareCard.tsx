@@ -23,6 +23,7 @@ interface RevisionCompareCardProps {
   page: RevisionCompareData['page']
   changes: RevisionCompareData['changes']
   summary: RevisionCompareData['summary']
+  alignment?: RevisionCompareData['alignment']
   eager?: boolean
 }
 
@@ -35,6 +36,30 @@ export const changeRegions = (changes: RevisionCompareData['changes']): PageRegi
     const [x, y, w, h] = region
     return [{ box: [x, y, Math.min(1, x + w), Math.min(1, y + h)] as PageRegion['box'] }]
   })
+
+const BOX_CORNERS = [
+  [0, 1],
+  [2, 1],
+  [0, 3],
+  [2, 3],
+] as const
+
+export const olderRegions = (marks: PageRegion[], alignment: readonly number[] | null | undefined): PageRegion[] => {
+  if (!alignment || alignment.length !== 6) return marks
+  const [a, b, c, d, e, f] = alignment
+  const determinant = a * d - b * c
+  if (Math.abs(determinant) < 1e-9) return marks
+  const back = (x: number, y: number): [number, number] => [
+    (d * (x - e) - c * (y - f)) / determinant,
+    (a * (y - f) - b * (x - e)) / determinant,
+  ]
+  return marks.map(({ box }) => {
+    const corners = BOX_CORNERS.map(([ix, iy]) => back(box[ix], box[iy]))
+    const xs = corners.map(([x]) => Math.min(1, Math.max(0, x)))
+    const ys = corners.map(([, y]) => Math.min(1, Math.max(0, y)))
+    return { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as PageRegion['box'] }
+  })
+}
 
 export const sidePlace = (id: string, name: string, page: number): PagePlace => ({
   document: { id, name, shelf: 'stored' },
@@ -51,10 +76,12 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
   page,
   changes,
   summary,
+  alignment,
   eager,
 }) => {
   const t = useTranslations(chatCopy)
   const marks = changeRegions(changes)
+  const before = olderRegions(marks, alignment)
   const sides = [
     { key: 'older', id: olderId, name: olderName || t('cards.revisionCompare.older') },
     { key: 'newer', id: newerId, name: newerName || t('cards.revisionCompare.newer') },
@@ -71,7 +98,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
           <li key={side.key} data-testid="revision-compare-side" data-side={side.key} className="min-w-0">
             <PagePlaceButton
               place={sidePlace(side.id, side.name, page)}
-              marks={marks}
+              marks={side.key === 'older' ? before : marks}
               color={MARK_COLOR}
               label={t('cards.revisionCompare.open', { side: side.name, page })}
               thumbnailMaxHeight={THUMBNAIL_MAX_HEIGHT}

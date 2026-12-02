@@ -1,0 +1,8 @@
+---
+# area: documents
+features:
+  - >
+    Comparing two Fassungen of a drawing now reads both files: every place where
+    lines or printed text changed is boxed exactly, a changed dimension shows
+    before and now, the overlay lays the sheets exactly on one another even
+    when cut differently, and a markup drawn over the PDF is named as one.

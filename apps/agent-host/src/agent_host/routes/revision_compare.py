@@ -32,6 +32,7 @@ from agent.common.openrouter import limited_async_http_client
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import revision_compare as compare
 from agent.knowledge import revision_diff
+from agent.knowledge import revision_geometry
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
@@ -43,6 +44,7 @@ logger = logging.getLogger(__name__)
 TRACE_NAME = "revision-visual-compare"
 
 _REQUEST_TIMEOUT_SECONDS = 90.0
+_GEOMETRY_TIMEOUT_SECONDS = 45.0
 
 _LIMITER_CLASS = {"person": provider_limiter.INTERACTIVE, "notice": provider_limiter.BULK}
 
@@ -99,10 +101,27 @@ class CompareRegionModel(BaseModel):
     label: str
 
 
+class CompareAlignmentModel(BaseModel):
+    matrix: list[float] = Field(
+        ...,
+        description="[a, b, c, d, e, f]: a point (x, y) in shares of the older page lies at "
+        "(a·x + c·y + e, b·x + d·y + f) on the newer page.",
+    )
+    anchors: int = Field(..., description="Printed texts both pages carry once and that agree on the placement.")
+
+
 class RevisionCompareResponse(BaseModel):
     regions: list[CompareRegionModel]
     summary: list[str] = Field(
         ..., description="Short German sentences; „keine sichtbare Änderung“ when there is none."
+    )
+    method: Literal["geometry", "vision"] = Field(
+        "vision",
+        description="geometry: read from both files' linework and text, exact; "
+        "vision: a model compared the two pictures.",
+    )
+    alignment: CompareAlignmentModel | None = Field(
+        None, description="With geometry: how the older page lies on the newer one."
     )
     model: str
     cached: bool = Field(..., description="True when the result came from the cache and no model was called.")
@@ -291,6 +310,47 @@ async def _changed_pages(collection: str, pair: Revisions, office: str | None) -
     )
 
 
+async def _load_pdf(collection: str, file_name: str, organization_id: str | None, document_id: str | None) -> bytes:
+    from knowledge_layer.page_image import load_stored_bytes
+
+    return await load_stored_bytes(collection, file_name, organization_id=organization_id, document_id=document_id)
+
+
+async def _geometric(
+    collection: str, pair: Revisions, page: int, organization_id: str | None
+) -> RevisionCompareResponse | None:
+    from knowledge_layer.page_image import PageImageUnavailable
+
+    if not all(row.file_name.lower().endswith(".pdf") for row in (pair.older, pair.newer)):
+        return None
+    try:
+        older_pdf, newer_pdf = await asyncio.gather(
+            *(
+                _load_pdf(collection, row.file_name, organization_id, row.document_id)
+                for row in (pair.older, pair.newer)
+            )
+        )
+    except PageImageUnavailable:
+        return None
+    try:
+        found = await asyncio.wait_for(
+            asyncio.to_thread(revision_geometry.compare_pages, older_pdf, newer_pdf, page), _GEOMETRY_TIMEOUT_SECONDS
+        )
+    except Exception:  # noqa: BLE001 - the picture comparison is the fallback for any reader fault
+        logger.info("Fassung comparison by geometry fell back to the picture", exc_info=True)
+        return None
+    if found is None:
+        return None
+    return RevisionCompareResponse(
+        regions=[CompareRegionModel(**region) for region in found.regions],
+        summary=list(found.summary),
+        method="geometry",
+        alignment=CompareAlignmentModel(matrix=found.matrix, anchors=found.anchors),
+        model="geometry",
+        cached=False,
+    )
+
+
 def add_revision_compare_routes(router: APIRouter) -> None:
 
     @router.post(
@@ -310,9 +370,13 @@ def add_revision_compare_routes(router: APIRouter) -> None:
         x_grid_organization_id: str | None = Header(default=None),
         x_grid_user_id: str | None = Header(default=None),
     ) -> RevisionCompareResponse:
+        office = x_grid_organization_id
         pair = await _ingested_or_409(collection_name, request)
+        exact = await _geometric(collection_name, pair, request.page, office)
+        if exact is not None:
+            return exact
         licence = await asyncio.to_thread(_licence_of, collection_name, pair.older, pair.newer)
-        cred = await asyncio.to_thread(_vision_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(_vision_settings, office)
         if not cred.api_key:
             raise HTTPException(status_code=503, detail="No vision model is configured")
 

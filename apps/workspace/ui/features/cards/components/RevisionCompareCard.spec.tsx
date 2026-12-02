@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { revisionCompareCardSchema } from '@/shared/cards/generated'
-import { RevisionCompareCard, changeRegions, sidePlace } from './RevisionCompareCard'
+import { RevisionCompareCard, changeRegions, olderRegions, sidePlace } from './RevisionCompareCard'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
@@ -100,5 +100,19 @@ describe('RevisionCompareCard', () => {
 
   test('the schema refuses image bytes', () => {
     expect(() => revisionCompareCardSchema.parse({ ...card, summary: ['data:image/png;base64,AAAA'] })).toThrow()
+  })
+})
+
+describe('the older side of a comparison read from the drawings', () => {
+  test('draws each box where the change lies on the older sheet', () => {
+    const marks = [{ box: [0.5, 0.5, 0.6, 0.6] as [number, number, number, number] }]
+    const [moved] = olderRegions(marks, [1, 0, 0, 1, 0.1, -0.05])
+    expect(moved.box.map((value) => Number(value.toFixed(6)))).toEqual([0.4, 0.55, 0.5, 0.65])
+  })
+
+  test('keeps the boxes where they are without a placement', () => {
+    const marks = [{ box: [0.1, 0.1, 0.2, 0.2] as [number, number, number, number] }]
+    expect(olderRegions(marks, null)).toBe(marks)
+    expect(olderRegions(marks, [0, 0, 0, 0, 0, 0])).toBe(marks)
   })
 })

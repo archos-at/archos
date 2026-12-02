@@ -27,10 +27,19 @@ const compareRegionSchema = z.object({
   label: z.string().trim().min(1).max(200),
 })
 
+export type CompareMethod = 'geometry' | 'vision'
+
+/** [a, b, c, d, e, f]: a point (x, y) in shares of the older page lies at (a·x + c·y + e, b·x + d·y + f) on the newer. */
+export type CompareAlignment = [number, number, number, number, number, number]
+
 export interface RevisionVisualChanges {
   regions: CompareRegion[]
   summary: string[]
+  method?: CompareMethod
+  alignment?: CompareAlignment | null
 }
+
+const alignmentSchema = z.object({ matrix: z.array(z.number().finite()).length(6) })
 
 const MAX_REGIONS = 12
 const MAX_SUMMARY_LINES = 8
@@ -44,5 +53,8 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
   const summary = (Array.isArray(body.summary) ? body.summary : [])
     .flatMap((line) => (typeof line === 'string' && line.trim() ? [line.trim()] : []))
     .slice(0, MAX_SUMMARY_LINES)
-  return { regions, summary: regions.length === 0 && summary.length === 0 ? [NO_VISIBLE_CHANGE] : summary }
+  const words = regions.length === 0 && summary.length === 0 ? [NO_VISIBLE_CHANGE] : summary
+  if (body.method !== 'geometry') return { regions, summary: words }
+  const placed = alignmentSchema.safeParse(body.alignment)
+  return { regions, summary: words, method: 'geometry', alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null }
 }
