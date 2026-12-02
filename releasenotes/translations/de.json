@@ -828,6 +828,10 @@
     "de": "Ein im Hochformat aufgenommenes Handyfoto erscheint jetzt aufrecht, und Piloti liest es ebenfalls aufrecht ein."
   },
   {
+    "en": "A photo from the building site, filed in a project, can now be checked against the project's open marks: {productName} says which marks it shows and whether each looks fixed, is still there, or needs a look. The photo stays with the mark as evidence, and a mark that looks fixed is resolved with one click, never on its own.",
+    "de": "Ein Foto von der Baustelle, das in einem Projekt abgelegt ist, kann jetzt mit den offenen Markierungen des Projekts abgeglichen werden: {productName} zeigt an, welche Markierungen darauf zu sehen sind und ob sie behoben wirken, noch vorhanden sind oder überprüft werden sollten. Das Foto bleibt als Nachweis bei der Markierung, und eine scheinbar behobene Markierung wird mit einem Klick erledigt – niemals automatisch."
+  },
+  {
     "en": "A photograph is now tagged as a photo beside what it shows: a photo of a floor plan is both \"Foto\" and \"Grundriss\".",
     "de": "Ein Foto wird jetzt zusätzlich zum dargestellten Inhalt als „Foto“ gekennzeichnet: Ein Foto eines Grundrisses ist sowohl „Foto“ als auch „Grundriss“."
   },

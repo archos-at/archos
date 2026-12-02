@@ -1,4 +1,4 @@
--- 0289: the storey of a mapped page is a language-neutral code, not a German
+-- 0290: the storey of a mapped page is a language-neutral code, not a German
 -- abbreviation (page map, 0288, ADR-0064 use 16). The ingest stored the short
 -- form a title block prints ('EG', '1. OG'), and the sheet index and agents
 -- over MCP read that value, so it was German in every language. The codes are

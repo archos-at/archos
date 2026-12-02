@@ -367,6 +367,27 @@ timed out or failed leaves the ingest exactly as before (nothing stored, no
 facts, the judge as before), and nothing the map says drops a page from reading
 or indexing.
 
+**Use 17 — which open marks a site photo shows, and whether each looks fixed**
+(`knowledge/site_photo_check.py`, slots `photo:which` and `photo:verdict`;
+added 2026-12-02). An architect files a photo from the building site in the
+project; the photo's side panel and the operation `site-photo-check` show it
+to Jev 1.14 with the project's open marks (at most 96, none in a restricted
+folder). First, which marks: the photo is the state, and one `choice` per
+batch of 24 marks has each mark as an option holding its note and a crop of
+its plan around it, framed in grey, plus "none of them"; a pick at 0.5 or more
+counts. Second, for each picked mark, one `verdict` choice: `fixed`, `still`,
+`unclear`, its state the note, the photo and the crop; a `fixed` or `still`
+below 0.5 is said as `unclear` ("Check it"), and so is a verdict that did not
+run. The link is stored on the mark (`mark_site_photos`, migration 0289), so
+the mark names the photo as its evidence and, where it looks fixed, offers to
+resolve it. It never resolves: a person presses the button, or the agent asks
+first and then updates the mark itself. A check whose decision did not run
+says so and forgets no earlier link, never "the photo shows none". A licensed
+copy whose office has not confirmed AI processing is not shown to it. Not yet
+measured: the threshold is the one uses 13 and 15 settled on, and no tuning
+set exists; the decisions are visible per call as `decide.photo:which` and
+`decide.photo:verdict`.
+
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as
 numbers, the served model, the latency and the usage the cost reads off; never

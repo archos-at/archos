@@ -200,7 +200,7 @@ describe.skipIf(!url)('the page map against live Postgres', () => {
     )
   })
 
-  it('stores a storey only as a language-neutral code (migration 0289)', async () => {
+  it('stores a storey only as a language-neutral code (migration 0290)', async () => {
     const storey = (value: string) =>
       inOrg(ORG, () =>
         db.execute(sql`

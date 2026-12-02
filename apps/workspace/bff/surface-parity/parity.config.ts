@@ -141,6 +141,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/revision-compare/recheck-list.tsx' },
     chat: { step: 'action' },
   },
+  sitePhotoCheck: {
+    summary: 'Say which open marks a site photo shows and whether each looks fixed, then resolve one',
+    operations: ['site-photo-check', 'site-photo-check-get'],
+    canvas: { component: 'features/documents/components/site-photo-check.tsx' },
+    chat: { step: 'action' },
+  },
   planCheck: {
     summary: 'Check plans against each other: a check plan a person starts, its findings set on the sheets',
     operations: [

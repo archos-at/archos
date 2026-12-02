@@ -1614,6 +1614,24 @@
    "describe": "{\"name\":\"project-room-schedule-compare\",\"domain\":\"review\",\"summary\":\"Compare the rooms of floor plans with a room schedule\",\"description\":\"Reads the room stamps (number, name, printed area, floor finish) of this project's PDF plans and the rows of a room schedule (`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check plans against a room schedule or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area (with `measured`: the detected room's area, deciding only at a confirmed scale), and every page or file not read. Each plan room has its page and box (page shares). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.\",\"annotations\":{\"title\":\"Compare the rooms of floor plans with a room schedule\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"plans\":{\"minItems\":1,\"maxItems\":8,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"A PDF floor plan of this project, from a project document listing.\"},\"pages\":{\"description\":\"1-based pages to read; every page when left out.\",\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}},\"required\":[\"documentId\"],\"additionalProperties\":false},\"description\":\"The plans whose room stamps are compared.\"},\"scheduleId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The room schedule or area list of this project: an xlsx, csv or a PDF that prints a table.\"}},\"required\":[\"plans\",\"scheduleId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
+   "name": "site-photo-check",
+   "domain": "review",
+   "summary": "Say which open marks a site photo shows",
+   "description": "Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. Never resolves: where `proposal` is resolve, ask the person first.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"site-photo-check\",\"domain\":\"review\",\"summary\":\"Say which open marks a site photo shows\",\"description\":\"Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. Never resolves: where `proposal` is resolve, ask the person first.\",\"annotations\":{\"title\":\"Say which open marks a site photo shows\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "site-photo-check-get",
+   "domain": "review",
+   "summary": "Read a site photo’s last check",
+   "description": "The marks the photo in `id` was found to show, with each verdict.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"site-photo-check-get\",\"domain\":\"review\",\"summary\":\"Read a site photo’s last check\",\"description\":\"The marks the photo in `id` was found to show, with each verdict.\",\"annotations\":{\"title\":\"Read a site photo’s last check\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "answer-feedback-list",
    "domain": "conversations",
    "summary": "Read the person’s votes in a conversation",
@@ -2885,6 +2903,7 @@
    "project-cleanup-propose",
    "annotation-list",
    "plan-check-create",
+   "site-photo-check",
    "conversation-message-update",
    "base-knowledge-recognize",
    "base-knowledge-update"

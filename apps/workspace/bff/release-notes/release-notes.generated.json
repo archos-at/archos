@@ -425,6 +425,14 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "A photo from the building site, filed in a project, can now be checked against the project's open marks: {productName} says which marks it shows and whether each looks fixed, is still there, or needs a look. The photo stays with the mark as evidence, and a mark that looks fixed is resolved with one click, never on its own.",
+            "de": "Ein Foto von der Baustelle, das in einem Projekt abgelegt ist, kann jetzt mit den offenen Markierungen des Projekts abgeglichen werden: {productName} zeigt an, welche Markierungen darauf zu sehen sind und ob sie behoben wirken, noch vorhanden sind oder überprüft werden sollten. Das Foto bleibt als Nachweis bei der Markierung, und eine scheinbar behobene Markierung wird mit einem Klick erledigt – niemals automatisch."
+          }
+        },
+        {
+          "section": "features",
           "area": "tasks",
           "text": {
             "en": "A skill can now be personal, for the whole office or for one project, and each stands where it belongs: yours on your profile, the office's on the Organisation page, a project's under its settings. When two share a name, the project's is used, then yours, then the office's.",

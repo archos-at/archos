@@ -1,4 +1,4 @@
--- Reverse 0289: the storey back in the short form the older build wrote and
+-- Reverse 0290: the storey back in the short form the older build wrote and
 -- shows ('EG', '1. OG'). ORDER: roll the frontend and the ingest back first; the
 -- newer build writes the codes the constraint guards.
 ALTER TABLE "document_page_map" DROP CONSTRAINT IF EXISTS "document_page_map_storey_known";

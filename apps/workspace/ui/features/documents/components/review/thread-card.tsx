@@ -28,6 +28,7 @@ import { Message } from './thread-card/message'
 import { ReplyEntry } from './thread-card/reply-entry'
 import { ResponsibilityRow } from './thread-card/responsibility-row'
 import { RevisionLines } from './thread-card/revision-lines'
+import { SitePhotoLines } from './thread-card/site-photo-lines'
 import { FindingGlyph } from './finding-look'
 import { ReviewCard, type CardPlacement } from './thread-card/review-card'
 
@@ -375,6 +376,7 @@ export function ThreadCard({
             <span className="font-mono whitespace-pre-line">{annotation.basis}</span>
           </p>
         )}
+        <SitePhotoLines annotation={annotation} busy={busy} onResolve={() => void move('resolved')} />
         {annotation.replies.map((reply) => (
           <ReplyEntry key={reply.id} review={review} annotation={annotation} reply={reply} />
         ))}

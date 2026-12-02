@@ -1,4 +1,4 @@
-// @disk-inputs: migrations/0289_page_map_storey_codes.down.sql, migrations/0289_page_map_storey_codes.sql, migrations/meta/_journal.json
+// @disk-inputs: migrations/0290_page_map_storey_codes.down.sql, migrations/0290_page_map_storey_codes.sql, migrations/meta/_journal.json
 /**
  * @vitest-environment node
  */
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { constraintClauses, readSql, type SqlStatement, type SqlToken } from '@/test-utils/sql-statements'
 import { STOREY_CODE } from '@/lib/sheets/sheet-wire'
 
-const UP = '0289_page_map_storey_codes'
+const UP = '0290_page_map_storey_codes'
 const migration = (file: string) => readSql(join(process.cwd(), 'migrations', file))
 
 const isWord = (token: SqlToken | undefined, word: string) => token?.kind === 'word' && token.text.toUpperCase() === word
@@ -35,7 +35,7 @@ const storeyCheck = (statements: SqlStatement[]) => {
   return { action: check?.action, pattern: pattern ? new RegExp(pattern.text) : null }
 }
 
-describe('the storey of a mapped page becomes a language-neutral code (migration 0289)', () => {
+describe('the storey of a mapped page becomes a language-neutral code (migration 0290)', () => {
   it('rewrites each short form the ingest stored to its code, and the way down restores it', () => {
     const up = renamed(migration(`${UP}.sql`))
     expect(up).toEqual({

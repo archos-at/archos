@@ -1,5 +1,6 @@
 import { ROOM_PEER_HEADER } from './peer-header'
 import { annotationRecheckResponseSchema, type AnnotationRecheckResponse } from './recheck-wire'
+import { sitePhotoCheckSchema, type SitePhotoCheck } from './site-photo-wire'
 import {
   projectMarksHref,
   projectMarksResponseSchema,
@@ -110,6 +111,16 @@ export function recheckMarks(
   return request(run, `${annotationsPath(newerId)}/recheck`, json('POST', { older: olderId }), (value) =>
     annotationRecheckResponseSchema.parse(value)
   )
+}
+
+const sitePhotoCheckPath = (photoId: string) => `${documentPath(photoId)}/site-photo-check`
+
+export function readSitePhotoCheck(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
+  return request(run, sitePhotoCheckPath(photoId), { method: 'GET' }, (value) => sitePhotoCheckSchema.parse(value))
+}
+
+export function checkSitePhoto(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
+  return request(run, sitePhotoCheckPath(photoId), json('POST', {}), (value) => sitePhotoCheckSchema.parse(value))
 }
 
 export const annotationBatchPath = (documentId: string) => `${annotationsPath(documentId)}/batch`
