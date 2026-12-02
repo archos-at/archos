@@ -146,9 +146,12 @@ class TestTheRoute:
         assert set(body) >= {"trace_id"}
         body.pop("trace_id")
         assert body == {
-            "regions": [{"page": 1, "x": 0.2, "y": 0.3, "w": 0.1, "h": 0.25, "label": "Wand verschoben"}],
+            "regions": [
+                {"page": 1, "x": 0.2, "y": 0.3, "w": 0.1, "h": 0.25, "label": "Wand verschoben", "change": None}
+            ],
             "summary": ["Die Wand im Norden ist um 0,5 m nach Osten gerückt."],
             "method": "vision",
+            "facts": None,
             "alignment": None,
             "model": "openai/test-vlm",
             "cached": False,
@@ -603,7 +606,15 @@ class TestTheDrawingsThemselves:
         body = response.json()
         assert body["method"] == "geometry" and body["model"] == "geometry"
         assert post.await_count == 0 and pages.asked == []
-        assert [region["label"] for region in body["regions"]] == ["„3,51“ jetzt „3,26“"]
+        assert [region["label"] for region in body["regions"]] == ['"3,51" now "3,26"']
+        assert body["regions"][0]["change"]["figures"] == [{"kind": "changed", "before": "3,51", "after": "3,26"}]
+        assert body["facts"] == {
+            "places": 1,
+            "unmarked": 0,
+            "shifted": False,
+            "anchors": body["alignment"]["anchors"],
+            "markups": 0,
+        }
         assert body["alignment"]["matrix"] == pytest.approx([1, 0, 0, 1, 0, 0], abs=1e-6)
 
     async def test_the_same_drawing_says_nothing_changed_in_words(self, pages, ingested, stored_pdfs):
@@ -612,7 +623,7 @@ class TestTheDrawingsThemselves:
         body = (await _post())[0].json()
 
         assert body["regions"] == [] and body["summary"] == [
-            "Linien und Beschriftungen sind in beiden Fassungen gleich."
+            "Linework and printed text are the same in both revisions."
         ]
 
     async def test_a_moved_sheet_is_laid_back_and_named_in_the_summary(self, pages, ingested, stored_pdfs):
@@ -622,8 +633,8 @@ class TestTheDrawingsThemselves:
         body = (await _post())[0].json()
 
         assert body["method"] == "geometry"
-        assert any("Linien geändert" in region["label"] for region in body["regions"])
-        assert any("verschoben" in line for line in body["summary"])
+        assert any(region["change"]["lines"] == "changed" for region in body["regions"])
+        assert body["facts"]["shifted"] is True
         assert body["alignment"]["matrix"][4] > 0.1
 
     async def test_files_that_are_no_drawings_go_to_the_picture_comparison(self, pages, ingested, stored_pdfs):

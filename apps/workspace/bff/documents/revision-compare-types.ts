@@ -7,6 +7,20 @@ export const revisionCompareBodySchema = z.object({
   page: z.number().int().min(1).max(2000).default(1),
 })
 
+export interface CompareFigureChange {
+  kind: 'changed' | 'added' | 'removed'
+  before: string | null
+  after: string | null
+}
+
+/** What changed at a place, as data, when both revisions were read as drawings. */
+export interface CompareChange {
+  figures: CompareFigureChange[]
+  more_figures: number
+  lines: 'changed' | 'added' | 'removed' | null
+  markup: string | null
+}
+
 export interface CompareRegion {
   page: number
   x: number
@@ -14,6 +28,15 @@ export interface CompareRegion {
   w: number
   h: number
   label: string
+  change?: CompareChange
+}
+
+export interface CompareFacts {
+  places: number
+  unmarked: number
+  shifted: boolean
+  anchors: number
+  markups: number
 }
 
 const unit = z.number().min(0).max(1)
@@ -25,6 +48,31 @@ const compareRegionSchema = z.object({
   w: unit.refine((w) => w > 0),
   h: unit.refine((h) => h > 0),
   label: z.string().trim().min(1).max(200),
+  change: z
+    .object({
+      figures: z
+        .array(
+          z.object({
+            kind: z.enum(['changed', 'added', 'removed']),
+            before: z.string().max(200).nullable(),
+            after: z.string().max(200).nullable(),
+          }),
+        )
+        .max(3),
+      more_figures: z.number().int().min(0),
+      lines: z.enum(['changed', 'added', 'removed']).nullable(),
+      markup: z.string().max(40).nullable(),
+    })
+    .nullish()
+    .transform((value) => value ?? undefined),
+})
+
+const factsSchema = z.object({
+  places: z.number().int().min(0),
+  unmarked: z.number().int().min(0),
+  shifted: z.boolean(),
+  anchors: z.number().int().min(0),
+  markups: z.number().int().min(0),
 })
 
 export type CompareMethod = 'geometry' | 'vision'
@@ -37,6 +85,7 @@ export interface RevisionVisualChanges {
   summary: string[]
   method?: CompareMethod
   alignment?: CompareAlignment | null
+  facts?: CompareFacts | null
 }
 
 const alignmentSchema = z.object({ matrix: z.array(z.number().finite()).length(6) })
@@ -56,5 +105,12 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
   const words = regions.length === 0 && summary.length === 0 ? [NO_VISIBLE_CHANGE] : summary
   if (body.method !== 'geometry') return { regions, summary: words }
   const placed = alignmentSchema.safeParse(body.alignment)
-  return { regions, summary: words, method: 'geometry', alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null }
+  const facts = factsSchema.safeParse(body.facts)
+  return {
+    regions,
+    summary: words,
+    method: 'geometry',
+    alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null,
+    facts: facts.success ? facts.data : null,
+  }
 }

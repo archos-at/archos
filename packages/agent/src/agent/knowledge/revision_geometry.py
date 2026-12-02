@@ -14,22 +14,12 @@ MAX_REGIONS = 12
 MAX_SUMMARY = 8
 MAX_LABEL = 200
 MIN_SEGMENTS = 8
+SHIFT_NOTICED_PT = 1.0
 SAME_PLACE_SHARE = 0.01
 SMALLEST_MARK_SHARE = 0.005
 DEVICE_SCALE = 1000
-MARK_SUBTYPES = {
-    "INK": "Markierung",
-    "HIGHLIGHT": "Hervorhebung",
-    "SQUARE": "Rechteck",
-    "CIRCLE": "Kreis",
-    "POLYGON": "Polygon",
-    "POLYLINE": "Linienzug",
-    "LINE": "Linie",
-    "FREETEXT": "Textfeld",
-    "TEXT": "Notiz",
-    "STAMP": "Markierung",
-}
-UNCHANGED = "Linien und Beschriftungen sind in beiden Fassungen gleich."
+MARK_SUBTYPES = ("INK", "HIGHLIGHT", "SQUARE", "CIRCLE", "POLYGON", "POLYLINE", "LINE", "FREETEXT", "TEXT", "STAMP")
+UNCHANGED = "Linework and printed text are the same in both revisions."
 
 Mark = tuple[str, tuple[float, float, float, float]]
 
@@ -40,6 +30,7 @@ class GeometricChanges:
     summary: tuple[str, ...]
     matrix: list[float]
     anchors: int
+    facts: dict[str, Any]
 
 
 def read_page(pdf: bytes, page: int) -> Sheet:
@@ -52,33 +43,51 @@ def read_page(pdf: bytes, page: int) -> Sheet:
 
 
 def _quoted(text: str | None) -> str:
-    return f"„{inert(text or '', 40)}“"
+    return f'"{inert(text or "", 40)}"'
 
 
 def _figure_words(change: sheet_diff.FigureChange) -> str:
     if change.kind == "changed":
-        return f"{_quoted(change.before)} jetzt {_quoted(change.after)}"
+        return f"{_quoted(change.before)} now {_quoted(change.after)}"
     if change.kind == "added":
-        return f"neu: {_quoted(change.after)}"
-    return f"entfallen: {_quoted(change.before)}"
+        return f"new: {_quoted(change.after)}"
+    return f"gone: {_quoted(change.before)}"
 
 
-def _line_words(change: sheet_diff.Change) -> list[str]:
+def lines_of(change: sheet_diff.Change) -> str | None:
     gone, new = change.removed_mm >= sheet_diff.MIN_CHANGE_MM, change.added_mm >= sheet_diff.MIN_CHANGE_MM
     if gone and new:
-        return ["Linien geändert"]
+        return "changed"
     if gone:
-        return ["Linien entfallen"]
-    return ["Linien neu"] if new else []
+        return "removed"
+    return "added" if new else None
 
 
 def label(change: sheet_diff.Change) -> str:
     parts = [_figure_words(figure) for figure in change.figures[:3]]
     if len(change.figures) > 3:
-        parts.append(f"{len(change.figures) - 3} weitere Beschriftungen")
-    text = ", ".join(parts + _line_words(change)) or "Änderung"
+        parts.append(f"{len(change.figures) - 3} more labels")
+    lines = lines_of(change)
+    text = ", ".join(parts + ([f"lines {lines}"] if lines else [])) or "change"
     text = text[0].upper() + text[1:]
     return text if len(text) <= MAX_LABEL else text[: MAX_LABEL - 1] + "…"
+
+
+def described(change: sheet_diff.Change) -> dict[str, Any]:
+    figures = [
+        {
+            "kind": figure.kind,
+            "before": inert(figure.before or "", 40) or None,
+            "after": inert(figure.after or "", 40) or None,
+        }
+        for figure in change.figures[:3]
+    ]
+    return {
+        "figures": figures,
+        "more_figures": max(0, len(change.figures) - 3),
+        "lines": lines_of(change),
+        "markup": None,
+    }
 
 
 def _region(sheet: Sheet, box: Box, page: int, text: str) -> dict[str, Any]:
@@ -94,27 +103,29 @@ def _region(sheet: Sheet, box: Box, page: int, text: str) -> dict[str, Any]:
     }
 
 
+def _shifted(alignment: sheet_diff.Alignment) -> bool:
+    return alignment.source == "figures" and max(abs(alignment.shift[0]), abs(alignment.shift[1])) > SHIFT_NOTICED_PT
+
+
 def _summary(result: sheet_diff.SheetDiff, alignment: sheet_diff.Alignment) -> list[str]:
     total = len(result.changes) + result.more
     if total == 0:
         return [UNCHANGED]
     changed = [figure for change in result.changes for figure in change.figures if figure.kind == "changed"]
-    lines = [
-        f"{total} {'Stelle' if total == 1 else 'Stellen'} geändert, aus den Linien und Texten der Dateien gelesen."
-    ]
-    lines.extend(f"Maß oder Text {_figure_words(figure)}." for figure in changed[:4])
-    if alignment.source == "figures" and alignment.shift != (0.0, 0.0):
-        lines.append(f"Die Fassungen liegen verschoben, ausgerichtet über {alignment.agreeing} gleiche Beschriftungen.")
+    lines = [f"{total} place{'' if total == 1 else 's'} changed, read from the files' linework and text."]
+    lines.extend(f"Dimension or text {_figure_words(figure)}." for figure in changed[:4])
+    if _shifted(alignment):
+        lines.append(f"The revisions are shifted; aligned by {alignment.agreeing} labels printed on both.")
     if total > MAX_REGIONS:
-        lines.append(f"{total - MAX_REGIONS} kleinere Stellen sind nicht einzeln markiert.")
+        lines.append(f"{total - MAX_REGIONS} smaller places are not marked one by one.")
     return lines
 
 
 def _subtype_names() -> dict[int, str]:
     from pypdfium2 import raw
 
-    named = ((getattr(raw, f"FPDF_ANNOT_{key}", None), words) for key, words in MARK_SUBTYPES.items())
-    return {subtype: words for subtype, words in named if subtype is not None}
+    named = ((getattr(raw, f"FPDF_ANNOT_{key}", None), key.lower()) for key in MARK_SUBTYPES)
+    return {subtype: name for subtype, name in named if subtype is not None}
 
 
 def _shown(raw: Any, handle: Any, x: float, y: float, size: tuple[int, int]) -> tuple[float, float]:
@@ -170,7 +181,8 @@ def new_marks(older_pdf: bytes, newer_pdf: bytes, page: int, matrix: list[float]
             "y": round(y, 5),
             "w": round(max(w, SMALLEST_MARK_SHARE), 5),
             "h": round(max(h, SMALLEST_MARK_SHARE), 5),
-            "label": f"{name} neu, nur im PDF darübergelegt, keine Planänderung",
+            "label": "Markup drawn over the PDF, not a change to the drawing",
+            "change": {"figures": [], "more_figures": 0, "lines": None, "markup": name},
         }
         for name, (x, y, w, h) in added
     ]
@@ -179,7 +191,7 @@ def new_marks(older_pdf: bytes, newer_pdf: bytes, page: int, matrix: list[float]
 def _with_marks(summary: list[str], drawn: bool, marks: int) -> list[str]:
     if not marks:
         return summary
-    words = f"Neu {'ist eine Markierung' if marks == 1 else f'sind {marks} Markierungen'}, im PDF darübergelegt."
+    words = f"{marks} new markup{'' if marks == 1 else 's'} drawn over the PDF."
     return [*(summary if drawn else [UNCHANGED]), words]
 
 
@@ -195,11 +207,20 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
         return None
     matrix = sheet_diff.share_matrix(alignment, older, newer)
     marks = new_marks(older_pdf, newer_pdf, page, matrix)
-    drawn = [_region(newer, change.box, page, label(change)) for change in result.changes]
+    drawn = [
+        {**_region(newer, change.box, page, label(change)), "change": described(change)} for change in result.changes
+    ]
     summary = _with_marks(_summary(result, alignment), bool(drawn), len(marks))
     return GeometricChanges(
         regions=tuple((marks + drawn)[:MAX_REGIONS]),
         summary=tuple(summary[:MAX_SUMMARY]),
         matrix=matrix,
         anchors=alignment.agreeing,
+        facts={
+            "places": len(result.changes) + result.more,
+            "unmarked": max(0, len(result.changes) + result.more - MAX_REGIONS),
+            "shifted": _shifted(alignment),
+            "anchors": alignment.agreeing,
+            "markups": len(marks),
+        },
     )
