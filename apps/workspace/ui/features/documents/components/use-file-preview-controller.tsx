@@ -31,6 +31,7 @@ import { showsRevisionsSection } from '@/lib/documents/revision-timeline'
 
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { useDocumentReview } from '../hooks/use-document-review'
+import type { TapeMode } from '../hooks/use-sheet-tape'
 import { usePreviewLoader } from '../hooks/use-preview-loader'
 import { useReviewLink } from '../hooks/use-review-link'
 import { useVisualDetails } from '../hooks/use-visual-details'
@@ -49,6 +50,7 @@ import { usePeekState } from './file-preview-peek-state'
 import { useMailThreadRail } from './mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from './mail-thread/mail-thread-file'
 import { type ReaderAnnotate } from './file-preview-reader'
+import { DrawingTools, drawingToolsOffered } from './drawing-tools'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 import type { FilePreviewPaneProps } from './file-preview-pane-props'
@@ -298,6 +300,15 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
         <TooltipContent side="top">{t('annotations.annotateHint')}</TooltipContent>
       </Tooltip>
     ) : undefined
+  const { setMode: setTapeMode } = review.tape
+  const openDrawingTool = useCallback(
+    (mode: TapeMode) => {
+      setTapeMode(mode)
+      openReview(undefined, 'measure')
+    },
+    [setTapeMode, openReview]
+  )
+  const drawingTools = reviewEnabled && drawingToolsOffered(review) ? <DrawingTools onOpen={openDrawingTool} /> : undefined
   const readerAnnotate: ReaderAnnotate | null =
     reviewEnabled && review.load === 'ready' && (review.canAnnotate || marked)
       ? {
@@ -379,6 +390,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     detailsLoading,
     detailsOpen,
     discussHint,
+    drawingTools,
     file,
     fileFacts: threadFacts ?? fileFacts,
     findSimilar,

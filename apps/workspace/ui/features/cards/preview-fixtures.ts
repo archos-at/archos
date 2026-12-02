@@ -163,6 +163,12 @@ const RAW_FIXTURES: CardInput[] = [
     ],
   },
   {
+    type: 'plan_check',
+    plan_check_id: '00000000-0000-4000-8000-0000000000c1',
+    project_id: '00000000-0000-4000-8000-0000000000a1',
+    title: 'Floor plans against the room schedule',
+  },
+  {
     type: 'revision_compare',
     older_id: '00000000-0000-4000-8000-0000000000d1',
     newer_id: '00000000-0000-4000-8000-0000000000d2',

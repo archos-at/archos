@@ -157,6 +157,17 @@ export const files = {
       capturedAt: 'Taken on {when}',
       location: 'Location',
     },
+    drawingTools: {
+      label: 'Tools for this drawing',
+      measure: 'Measure',
+      room: 'Room area',
+      count: 'Count',
+      hint: {
+        measure: 'Distances, paths and areas, in the drawing’s scale',
+        room: 'One click inside a room gives its outline, area and perimeter',
+        count: 'Draw a box around one symbol, such as a door: every one like it on the page is counted',
+      },
+    },
     revision: {
       unlink: 'Remove link',
       timeline: 'All revisions of this document',

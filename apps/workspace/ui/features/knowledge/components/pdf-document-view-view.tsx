@@ -24,7 +24,7 @@ import { PdfPageCanvas } from './pdf-page-canvas'
 import type { PdfDocumentViewController } from './use-pdf-document-view-controller'
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, title, toolbarLead, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, title, toolbarLead, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -155,8 +155,9 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               thing worth saying about a citation — that its passage could not
               be found. Over the document rather than in a row above it, so the
               row never steals the document's height. */}
-          {(searchOpen || passageMissing) && (
+          {(searchOpen || passageMissing || stageHead) && (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3">
+              {!searchOpen && !passageMissing && stageHead}
               {searchOpen && (
                 <PdfSearchBar
                   key={searchFocus}

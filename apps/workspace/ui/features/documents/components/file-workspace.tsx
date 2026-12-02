@@ -49,8 +49,9 @@ import { FileFilterMenu } from './file-filter-menu'
 import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
+import { PlanCheckDialog, type PlanCheckFile } from '@/features/plan-checks'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
-import { documentKey, folderKey } from '../lib/selection-key'
+import { documentIdsOf, documentKey, folderKey } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -217,6 +218,15 @@ function ShelfListing({
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
   const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, canManage })
   const { pickable, mayChange } = picking
+  const [checking, setChecking] = useState<PlanCheckFile[] | null>(null)
+  const checkFiles = useMemo<PlanCheckFile[]>(() => {
+    if (shelf.source !== 'project' || !shelf.projectId) return []
+    const byId = new Map([...levelFiles, ...filteredFiles].map((file) => [file.id, file]))
+    return documentIdsOf(selection.selectedKeys).flatMap((id) => {
+      const file = byId.get(id)
+      return file ? [{ documentId: file.id, name: file.displayName ?? file.filename, versionNumber: file.versionCount ?? null }] : []
+    })
+  }, [shelf.source, shelf.projectId, levelFiles, filteredFiles, selection.selectedKeys])
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
 
@@ -528,7 +538,16 @@ function ShelfListing({
           onCopy={group.openCopySheet}
           onDownloadZip={group.downloadSelection}
           onDelete={mayChange ? group.openDeleteDialog : undefined}
+          onCompare={checkFiles.length >= 2 ? () => setChecking(checkFiles) : undefined}
           onDone={exitSelection}
+        />
+      )}
+      {shelf.projectId && checking && (
+        <PlanCheckDialog
+          open
+          onOpenChange={(open) => !open && setChecking(null)}
+          projectId={shelf.projectId}
+          files={checking}
         />
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
