@@ -105,6 +105,30 @@
         },
         {
           "section": "features",
+          "area": "general",
+          "text": {
+            "en": "Dictation now writes up what you say as the message you would have typed: corrections such as „nein, ich meine …“ are applied, punctuation and building terms are fixed, and a spoken list becomes a list.",
+            "de": "Die Diktierfunktion erstellt jetzt aus Ihren Worten die Nachricht, die Sie getippt hätten: Korrekturen wie „nein, ich meine …“ werden übernommen, Satzzeichen und Baubegriffe korrigiert und gesprochene Aufzählungen als Listen formatiert."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
+            "en": "You can dictate for up to ten minutes instead of 45 seconds, and a long dictation is written up while you speak, so the text is there moments after you stop.",
+            "de": "Sie können bis zu zehn Minuten statt 45 Sekunden diktieren. Bei längeren Diktaten wird der Text bereits während des Sprechens transkribiert und ist kurz nach dem Ende verfügbar."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
+            "en": "Hold the microphone while you talk and let go to insert, or press Ctrl/⌘ + Shift + Space in the message field; Esc discards a recording.",
+            "de": "Halten Sie das Mikrofon beim Sprechen gedrückt und lassen Sie los, um die Aufnahme einzufügen, oder drücken Sie im Nachrichtenfeld Ctrl/⌘ + Shift + Space; mit Esc verwerfen Sie eine Aufnahme."
+          }
+        },
+        {
+          "section": "features",
           "area": "documents",
           "text": {
             "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",
@@ -565,6 +589,14 @@
           "text": {
             "en": "An e-mail someone else handled while you had it open now updates itself instead of offering a retry that could never succeed.",
             "de": "Eine E-Mail, die jemand anderes bearbeitet, während Sie sie geöffnet haben, wird jetzt automatisch aktualisiert, statt einen erneuten Versuch anzubieten, der ohnehin nicht funktionieren kann."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "Going back in the browser after starting a new chat now returns you to the chat you had open. Before, the page could break with „Etwas ist schiefgelaufen“.",
+            "de": "Wenn Sie nach dem Start eines neuen Chats im Browser zurückgehen, gelangen Sie jetzt wieder zum zuvor geöffneten Chat. Zuvor konnte dabei die Meldung „Etwas ist schiefgelaufen“ erscheinen."
           }
         },
         {
