@@ -57,6 +57,16 @@ const planRoomSchema = z.object({
   area_text: text,
   finish: text,
   lines: z.array(z.string()).max(8),
+  measured: z
+    .object({
+      value: z.number(),
+      low: z.number(),
+      high: z.number(),
+      provenance: z.enum(['vector_verified', 'vector_estimated']),
+      scale_ratio: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
 })
 export type PlanRoom = z.infer<typeof planRoomSchema>
 

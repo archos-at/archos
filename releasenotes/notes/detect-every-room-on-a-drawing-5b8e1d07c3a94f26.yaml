@@ -1,0 +1,8 @@
+---
+# area: documents
+features:
+  - >
+    On a PDF floor plan, "Detect rooms" outlines every room and lists it with
+    its area, the printed area and whether they agree, the total, a click to
+    go there, keeping all as measurements and an export. Where a stamp prints
+    no area, the room schedule check shows the measured one.

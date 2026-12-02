@@ -11,6 +11,7 @@ from typing import Literal
 
 from agent.drawings.room_schedule import ScheduleRow
 from agent.drawings.room_schedule import fold
+from agent.drawings.room_stamps import MeasuredArea
 from agent.drawings.room_stamps import PlanRoom
 from agent.drawings.room_words import ROOM_NAME_ABBREVIATIONS
 from agent.drawings.room_words import any_of
@@ -94,7 +95,18 @@ def area_tolerance(schedule_area: float) -> float:
     return max(AREA_TOLERANCE_FLOOR_M2, AREA_TOLERANCE_SHARE * abs(schedule_area))
 
 
+def _measured_check(measured: MeasuredArea, schedule_area: float) -> tuple[Check, float | None]:
+    difference = round(measured.value - schedule_area, 3)
+    tolerance = area_tolerance(schedule_area)
+    held = measured.low - tolerance <= schedule_area <= measured.high + tolerance
+    if measured.provenance != "vector_verified":
+        return "undecided", difference
+    return ("matches" if held else "differs"), difference
+
+
 def _area_check(room: PlanRoom, row: ScheduleRow) -> tuple[Check, float | None]:
+    if room.area is None and room.measured is not None and row.area is not None:
+        return _measured_check(room.measured, row.area)
     if room.area is None or row.area is None:
         return "undecided", None
     difference = round(room.area - row.area, 3)

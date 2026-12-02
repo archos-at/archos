@@ -96,11 +96,29 @@ export function deviations(t: Translate, locale: string, room: ComparedRoom): st
   if (checks.area === 'differs' && plan.area !== null && row.area !== null) {
     lines.push(t('finding.area', { plan: formatArea(locale, plan.area), schedule: formatArea(locale, row.area) }))
   }
+  if (checks.area === 'differs' && plan.area === null && plan.measured && row.area !== null) {
+    lines.push(t('finding.areaMeasured', { plan: measuredArea(locale, plan.measured), schedule: formatArea(locale, row.area) }))
+  }
   if (checks.finish === 'differs') lines.push(t('finding.finish', { plan: shown(plan.finish), schedule: shown(row.finish) }))
   return lines
 }
 
+type Measured = NonNullable<PlanRoom['measured']>
+
+export function measuredArea(locale: string, measured: Measured): string {
+  const tolerance = Math.max(measured.value - measured.low, measured.high - measured.value)
+  return `${formatArea(locale, measured.value)} ± ${formatArea(locale, tolerance)}`
+}
+
+function measuredNote(t: Translate, locale: string, room: ComparedRoom, measured: Measured): string | null {
+  const values = { area: measuredArea(locale, measured) }
+  if (room.checks.area === 'undecided') return t('room.areaMeasuredEstimated', values)
+  return room.checks.area === 'matches' ? t('room.areaMeasuredKept', values) : null
+}
+
 export function areaNote(t: Translate, locale: string, room: ComparedRoom): string | null {
+  const { measured } = room.plan
+  if (room.plan.area === null && measured && room.row.area !== null) return measuredNote(t, locale, room, measured)
   if (room.checks.area === 'undecided') return t(room.plan.area === null ? 'room.areaNotPrinted' : 'room.areaEmpty')
   if (room.checks.area === 'matches' && room.area_difference !== null && room.area_difference !== 0) {
     return t('room.areaKept', { difference: formatDifference(locale, room.area_difference) })

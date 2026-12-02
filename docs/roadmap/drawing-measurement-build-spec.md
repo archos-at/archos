@@ -950,6 +950,62 @@ agent (`drawing_measure`) and an outside agent.
     a wall cut the room; a symbol drawn at another scale, rotated by other than a
     quarter, or crossed by other lines is not counted.
 
+### Every room of a page (2026-12-02)
+
+Clicking twenty rooms one by one to fill a room list is the work the room engine was
+built to save. One operation answers every room of a page: `rooms_detected`, the same
+for the person's review view (`document-measure`, no points), the agent
+(`drawing_measure`) and an outside agent.
+
+* **As built:**
+  * *Engine* (`drawings/sheet_rooms.py`, `detect_rooms`). The page's walls are found as
+    the room engine finds them around a point, once for the whole page: the barriers
+    are polygonized by line weight, heaviest first, door openings up to 1.2 m closed
+    (`drawings/sheet_gaps.py`, now indexed by direction and line, so closing gaps on a
+    page of 40,000 lines costs tens of milliseconds and gives exactly what a search of
+    every pair gives). The first weight that yields rooms is the walls' weight. A face
+    is a room when its outline holds 0.5 m² to a fifth of the page and a circle 0.6 m
+    across fits inside (`MIN_CLEAR_WIDTH_M`: a wall's cavity is no room); a face whose
+    lines run from edge to edge in one direction (six or more: stair treads, tiles) or
+    crosswise corner to corner (a shaft's cross) is a fill, and is left out unless a
+    room stamp lies inside. Faces touching the sheet frame, or holding a scale note,
+    and every face connected to them by shared lines, are the title block, unless a
+    room stamp lies among them. The gap and the room size need a scale; the engine
+    uses each scale the page knows (a person's calibration, a stored region, a scale
+    note) for the rooms where it holds, and without any assumes 1:100 to find the
+    outlines and says so. Each room is then measured exactly as `room` measures it
+    (`measured_outline`): an area `Measurement` with interval, provenance and scale,
+    or no number where the scale is not usable, with the stamp inside, its printed
+    area and whether it agrees, and a label point inside the room (the pole of
+    inaccessibility). Two stamps in one outline are named: a wall may be missing.
+    At most 400 rooms, 250,000 lines.
+  * *Accuracy on the fixtures:* a plan of seven rooms with doors, furniture, a tiled
+    bath, a stair, a crossed duct, dimension chains, a frame and a title block: the
+    seven rooms found once, each true area inside its interval, the stair, the duct and
+    the title block left out; the FloorSheet's four rooms at its estimated scale, also
+    hatched, at 1:50 and turned; every room of every view of the ground-truth set once,
+    inside its interval.
+  * *Speed:* sixteen flats (112 rooms) with 40,000 lines of furniture on an A1 sheet:
+    0.4 s for the whole page.
+  * *The person:* Detect rooms in the review view's header and in the measure strip
+    (key R) outlines and labels every room on the sheet (name or number and area) and
+    lists them beside it: room, area ± tolerance, printed area and whether it agrees,
+    with the total of the measured rooms and their interval. A row (or ↑/↓ and Enter)
+    flies to the room. Keep all as measurements keeps every measured room as a polygon
+    measurement in one server call (`document-rooms-keep`, `POST
+    /api/documents/{id}/rooms`, which detects the page again and never trusts a
+    client's outline); Export list downloads the list as CSV. Without a scale the rooms
+    are outlined without areas, with Set scale.
+  * *The room schedule check* takes the measured area of the room a stamp sits in when
+    the stamp prints none (`drawings/room_areas.py`), shown with its interval; it
+    decides the area only at a confirmed scale, and the check reads the plan's bytes
+    without the person's calibrations, so for now it shows the area and decides
+    nothing.
+  * *Not built:* a lighter partition inside a heavier envelope is not followed (the
+    first weight that yields rooms wins, as `room` does), so a flat drawn with heavy
+    outer walls and light partitions is one room; an opening wider than 1.2 m leaves
+    the room open; the room schedule check does not yet pass the person's calibrations.
+
 ### Not in this build
 
 Computing a scale for a sheet that gives no hint; sheet facts at ingestion; layer

@@ -412,7 +412,9 @@ export const reviewOperations = [
       'Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule ' +
       '(xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check ' +
       'plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ' +
-      '±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area, ' +
+      '±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
+      '(each with `measured`, its area from the room\'s walls with interval and provenance, where the walls close it; it decides ' +
+      'the area check only at a confirmed scale), ' +
       'and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record ' +
       'each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. ' +
       'Document ids: a project document listing.',

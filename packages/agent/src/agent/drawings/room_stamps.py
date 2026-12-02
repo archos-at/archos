@@ -30,6 +30,15 @@ _NUMBER_LAST = re.compile(
 
 
 @dataclass(frozen=True)
+class MeasuredArea:
+    value: float
+    low: float
+    high: float
+    provenance: str
+    scale_ratio: float | None
+
+
+@dataclass(frozen=True)
 class PlanRoom:
     number: str | None
     name: str | None
@@ -40,6 +49,7 @@ class PlanRoom:
     box: tuple[float, float, float, float]
     lines: tuple[str, ...]
     source: str = ""
+    measured: MeasuredArea | None = None
 
 
 @dataclass

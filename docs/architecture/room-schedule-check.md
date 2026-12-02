@@ -17,6 +17,7 @@ outside agent over MCP.
 | Room stamps: number, name, printed area, floor finish, page and box | `packages/agent/src/agent/drawings/room_stamps.py` |
 | Header row and columns by their titles | `packages/agent/src/agent/drawings/room_schedule.py` |
 | Matching and comparing | `packages/agent/src/agent/drawings/room_match.py` |
+| A stamp without an area: the area of the room it sits in, measured from the walls | `packages/agent/src/agent/drawings/room_areas.py` (on `sheet_rooms.detect_rooms`) |
 | The printed words both readers recognise, German and English, as data | `packages/agent/src/agent/drawings/room_words.py` |
 | The person's view: the header action, the list picker, the result panel, the highlighted stamp, marking the deviations | `apps/workspace/ui/features/documents/components/review/room-schedule/` |
 
@@ -34,6 +35,13 @@ outside agent over MCP.
 - **Area.** Kept within ±0.5 % of the schedule's value or ±0.05 m², whichever
   is larger; outside it is a deviation. Where several columns hold an area, the
   net floor area column wins and the others are named as not compared.
+- **A stamp that prints no area** takes `measured`: the area of the room it
+  sits in, detected from the walls (`detect_rooms`), with its interval and
+  provenance. At a confirmed scale it is kept when the schedule's area lies in
+  the interval widened by the tolerance, else a deviation; at a scale read from
+  the drawing alone it stays undecided and the panel shows the measured area.
+  The backend reads the plan's bytes without the person's calibrations, so
+  today every measured area is estimated.
 - **What is not decided is said.** A stamp that prints no area, an empty area
   cell, a scan page, a page with no stamp, a file with no header row: each is in
   the answer with its file and page. A block of text with a number and a name

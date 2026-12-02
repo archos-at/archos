@@ -58,9 +58,12 @@ export const roomSchedule = {
     areaNotPrinted: 'Area not printed: cannot be decided',
     areaEmpty: 'No area in the schedule: cannot be decided',
     areaKept: 'Area kept ({difference})',
+    areaMeasuredEstimated: 'Area not printed; measured from the walls {area} at a scale read from the drawing, not confirmed: cannot be decided',
+    areaMeasuredKept: 'Area not printed; measured from the walls {area}, scale confirmed: kept',
     twice: 'Room number {number} is listed more than once: {places}',
   },
   finding: {
+    areaMeasured: 'Area measured from the walls {plan} (not printed), schedule {schedule}',
     area: 'Area plan {plan}, schedule {schedule}',
     name: 'Name plan "{plan}", schedule "{schedule}"',
     finish: 'Floor plan "{plan}", schedule "{schedule}"',

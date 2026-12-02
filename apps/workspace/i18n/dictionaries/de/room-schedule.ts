@@ -60,9 +60,12 @@ export const roomSchedule: typeof en.roomSchedule = {
     areaNotPrinted: 'Fläche nicht gedruckt: nicht entscheidbar',
     areaEmpty: 'Keine Fläche im Raumbuch: nicht entscheidbar',
     areaKept: 'Fläche eingehalten ({difference})',
+    areaMeasuredEstimated: 'Fläche nicht gedruckt; aus den Wänden gemessen {area} bei einem aus der Zeichnung gelesenen, nicht bestätigten Maßstab: nicht entscheidbar',
+    areaMeasuredKept: 'Fläche nicht gedruckt; aus den Wänden gemessen {area}, Maßstab bestätigt: eingehalten',
     twice: 'Raumnummer {number} steht mehrfach: {places}',
   },
   finding: {
+    areaMeasured: 'Fläche aus den Wänden gemessen {plan} (nicht gedruckt), Raumbuch {schedule}',
     area: 'Fläche Plan {plan}, Raumbuch {schedule}',
     name: 'Bezeichnung Plan „{plan}“, Raumbuch „{schedule}“',
     finish: 'Boden Plan „{plan}“, Raumbuch „{schedule}“',
