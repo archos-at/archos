@@ -276,6 +276,7 @@ Consequences, where a reader looks for them.
 | [0204](0204-what-the-chat-agent-is-told-is-placed-by-owner-and-by-how-often-it-changes.md) | What the chat agent is told is placed by its owner and by how often it changes | Accepted |
 | [0205](0205-a-tool-declares-what-the-registries-know-about-it-beside-its-code.md) | A tool declares what the registries know about it, beside its code | Accepted |
 | [0206](0206-every-skill-is-a-folder-in-the-database.md) | Every skill is a folder in the database, served whole and run in execute | Accepted |
+| [0207](0207-the-agent-shows-html-views-in-a-sandboxed-frame.md) | The agent shows HTML views in a sandboxed frame | Proposed |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

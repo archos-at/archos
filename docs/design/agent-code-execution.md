@@ -294,7 +294,7 @@ most 25 MB (Markdown drafts keep their own 256 KB cap, which a run's small text 
 
 **A run's file is kept unchecked.** The output check (`agent-file-check.ts`) runs at filing only, so
 the working directory may hold an HTML page, an SVG with a script, or an Office file with a macro. The
-file card reaches those bytes through two routes, and neither serves them as active content:
+file card reaches those bytes through three routes. Two never serve them as active content; the third, `/draft/view`, serves an HTML draft only to an iframe, under a sandbox and a closed network ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)):
 `/draft/download` answers an attachment with the type from the extension (HTML and XML as
 `text/plain`, anything unknown as `application/octet-stream`), `nosniff` and
 `default-src 'none'; …; sandbox` (`bff/conversations/draft-file.ts`); `/draft/rendition` answers only
@@ -400,7 +400,7 @@ an `execute.run` step and four scores ([langfuse.md](../observability/langfuse.m
 | Tool results reach a run as data: `ifc_query`, `ifc_measure` and the project-profile reads keep their structured answer per conversation (latest 20, 8 MB each) and `execute(data=[…])` puts it read-only at `/workspace/in/<tool>-<ref>.json` ([Tool results as data](#tool-results-as-data)) | Taken 2026-11-18 |
 | Renaming `/drafts/` to `/workspace/` | Open |
 | Background runs (Hatchet fan-out, a KEDA trigger on its backlog) | Open, not built |
-| Showing an HTML output beside the chat (MCP Apps, ADR-0142), sandboxed on its own origin | Open |
+| Showing an HTML output in the chat | Taken 2026-12-02 as a sandboxed frame on the app's host ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)). Open: a separate sandbox origin, and serving it to an outside host (MCP Apps, ADR-0142) |
 | A browser for runs: self-hosted `chrome-headless-shell` on the Puppeteer team's image, one process per run, its own Deployment, reached through `@cloudflare/puppeteer` and a host-module binding. Not Cloudflare's hosted Browser Rendering (documents would leave the cluster), not Gotenberg, not browserless (SSPL) | Taken 2026-11-18 |
 | The container is the browser's sandbox: Chromium runs `--no-sandbox` under `RuntimeDefault` seccomp, because dev's nodes forbid unprivileged user namespaces and `grid`'s Pod Security `baseline` refuses `Unconfined` ([Threat model](#threat-model)) | Taken 2026-11-18; revisit when the provider lets us place node AppArmor and seccomp profiles, or offers gVisor |
 

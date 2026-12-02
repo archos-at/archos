@@ -112,7 +112,7 @@ export default function SaveToProjectPreview() {
             bytes={9_412}
             version={1}
             cardKey="document_draft-save-0"
-            urls={{ rendition: AREA_SCHEDULE_PDF, download: AREA_SCHEDULE_PDF }}
+            urls={{ rendition: AREA_SCHEDULE_PDF, download: AREA_SCHEDULE_PDF, view: '/dev/html-views/frame' }}
           />
         </Panel>
 

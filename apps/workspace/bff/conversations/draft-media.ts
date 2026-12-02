@@ -1,6 +1,6 @@
-export type DraftFileFormat = 'word' | 'excel' | 'powerpoint' | 'pdf' | 'image' | 'csv' | 'markdown' | 'text'
+export type DraftFileFormat = 'word' | 'excel' | 'powerpoint' | 'pdf' | 'image' | 'csv' | 'markdown' | 'html' | 'text'
 
-export type DraftPreviewKind = 'office' | 'pdf' | 'image' | 'table' | 'text'
+export type DraftPreviewKind = 'office' | 'pdf' | 'image' | 'table' | 'html' | 'text'
 
 export type DraftFilingMode = 'file' | 'markdown' | 'refused'
 
@@ -41,7 +41,7 @@ const TYPES: readonly DraftFileType[] = [
   { extension: 'md', contentType: 'text/markdown', format: 'markdown', preview: 'text', filing: 'markdown' },
   { extension: 'txt', contentType: 'text/plain', format: 'text', preview: 'text', filing: 'markdown' },
   { extension: 'json', contentType: 'application/json', format: 'text', preview: 'text', filing: 'refused' },
-  { extension: 'html', contentType: 'text/plain', format: 'text', preview: 'text', filing: 'refused' },
+  { extension: 'html', contentType: 'text/plain', format: 'html', preview: 'html', filing: 'refused' },
   { extension: 'xml', contentType: 'text/plain', format: 'text', preview: 'text', filing: 'refused' },
 ]
 

@@ -4,6 +4,8 @@ import { UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { fetchDraftFromBackend } from './draft-backend'
+import { decodeTextBytes } from '@/lib/text/decode-text'
+import { readConversationDraftBytes } from './draft-file'
 import { draftFileType } from './draft-media'
 
 const filingSchema = z.object({
@@ -77,7 +79,7 @@ const binaryDraftSchema = z.object({
 
 export type ConversationDraftPreview =
   | { path: string; encoding: 'utf-8'; content: string; version: number; bytes: number; mediaType: string }
-  | { path: string; encoding: 'base64'; version: number; bytes: number; mediaType: string }
+  | { path: string; encoding: 'base64'; version: number; bytes: number; mediaType: string; content?: string }
 
 export async function readConversationDraft(
   session: AuthorizedSession,
@@ -91,7 +93,11 @@ export async function readConversationDraft(
   const binary = binaryDraftSchema.safeParse(body)
   if (binary.success) {
     const { path: shownPath, bytes, version } = binary.data
-    return { path: shownPath, encoding: 'base64', bytes, version, mediaType: draftFileType(shownPath).contentType }
+    const type = draftFileType(shownPath)
+    const shown = { path: shownPath, encoding: 'base64' as const, bytes, version, mediaType: type.contentType }
+    if (type.preview !== 'html') return shown
+    const draft = await readConversationDraftBytes(session, conversationId, path)
+    return { ...shown, content: decodeTextBytes(draft.bytes).text }
   }
   const text = textDraftSchema.safeParse(body)
   if (!text.success) throw new UpstreamError('Draft preview answered unexpectedly')

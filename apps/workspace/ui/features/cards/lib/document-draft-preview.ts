@@ -26,13 +26,14 @@ export class DocumentDraftPreviewError extends Error {
   }
 }
 
-function draftQuery(conversationId: string, route: '' | '/download' | '/rendition', path: string): string {
+function draftQuery(conversationId: string, route: '' | '/download' | '/rendition' | '/view', path: string): string {
   return `/api/conversations/${encodeURIComponent(conversationId)}/draft${route}?path=${encodeURIComponent(path)}`
 }
 
 export interface DraftFileUrls {
   download: string
   rendition: string
+  view: string
 }
 
 export function draftFileUrls(conversationId: string, path: string, version: number): DraftFileUrls {
@@ -40,6 +41,7 @@ export function draftFileUrls(conversationId: string, path: string, version: num
   return {
     download: `${draftQuery(conversationId, '/download', path)}${stamp}`,
     rendition: `${draftQuery(conversationId, '/rendition', path)}${stamp}`,
+    view: `${draftQuery(conversationId, '/view', path)}${stamp}`,
   }
 }
 
