@@ -15,7 +15,7 @@ export interface RevisionCompareHandle {
   openRevisionCompare: (
     older: CompareFile,
     newer: CompareFile,
-    overlays?: readonly CompareRegion[]
+    overlays?: readonly CompareRegion[],
   ) => void
   closeRevisionCompare: (older: CompareFile, newer: CompareFile) => boolean
   compareElement: JSX.Element | null
@@ -23,7 +23,7 @@ export interface RevisionCompareHandle {
 
 export function useRevisionCompare(
   loadSource?: SourceLoader,
-  options: { onOpenTextCompare?: (older: CompareFile, newer: CompareFile) => void } = {}
+  options: { onOpenTextCompare?: (older: CompareFile, newer: CompareFile) => void } = {},
 ): RevisionCompareHandle {
   const { onOpenTextCompare } = options
   const [open, setOpen] = useState<OpenState | null>(null)
@@ -34,7 +34,7 @@ export function useRevisionCompare(
       current.current = { older, newer, overlays }
       setOpen(current.current)
     },
-    []
+    [],
   )
   const close = useCallback(() => {
     current.current = null
@@ -47,7 +47,7 @@ export function useRevisionCompare(
       close()
       return true
     },
-    [close]
+    [close],
   )
 
   const compareElement = useMemo(
@@ -70,7 +70,7 @@ export function useRevisionCompare(
           }
         />
       ) : null,
-    [open, close, loadSource, onOpenTextCompare]
+    [open, close, loadSource, onOpenTextCompare],
   )
 
   return { openRevisionCompare, closeRevisionCompare, compareElement }

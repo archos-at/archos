@@ -38,7 +38,7 @@ const overflows = (frame: HTMLElement): boolean =>
 
 export function useStageGestures(
   stageRef: RefObject<HTMLElement | null>,
-  options: { enabled: boolean; zoom: number; scale: number; onZoom: (zoom: number) => void }
+  options: { enabled: boolean; zoom: number; scale: number; onZoom: (zoom: number) => void },
 ): void {
   const { enabled, zoom, scale, onZoom } = options
   const zoomRef = useRef(zoom)
@@ -62,12 +62,7 @@ export function useStageGestures(
     const node = stageRef.current
     if (!node || !enabled) return
 
-    const zoomTo = (
-      target: number,
-      clientX: number,
-      clientY: number,
-      frame: HTMLElement | null
-    ): void => {
+    const zoomTo = (target: number, clientX: number, clientY: number, frame: HTMLElement | null): void => {
       const drawn = zoomRef.current
       const next = clampZoom(target)
       if (Math.abs(next - drawn) < 1e-4) return
@@ -92,12 +87,7 @@ export function useStageGestures(
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
       const delta = Math.max(-MAX_WHEEL_DELTA, Math.min(MAX_WHEEL_DELTA, event.deltaY))
-      zoomTo(
-        zoomRef.current * Math.exp(-delta * WHEEL_SENSITIVITY),
-        event.clientX,
-        event.clientY,
-        frameOf(event.target)
-      )
+      zoomTo(zoomRef.current * Math.exp(-delta * WHEEL_SENSITIVITY), event.clientX, event.clientY, frameOf(event.target))
     }
 
     const touches = new Map<number, { x: number; y: number }>()

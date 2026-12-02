@@ -29,13 +29,7 @@ beforeEach(() => {
 })
 afterEach(() => restore())
 
-const props = {
-  olderId: card.older_id,
-  newerId: card.newer_id,
-  page: card.page,
-  changes: card.changes,
-  summary: card.summary,
-}
+const props = { olderId: card.older_id, newerId: card.newer_id, page: card.page, changes: card.changes, summary: card.summary }
 
 describe('RevisionCompareCard', () => {
   test('shows an older and a newer side, the page, and the change sentences', () => {
@@ -46,23 +40,16 @@ describe('RevisionCompareCard', () => {
     expect(sides[1]).toHaveTextContent('Newer Fassung')
     expect(screen.getByTestId('revision-compare-card')).toHaveTextContent('p. 2')
     const lines = within(screen.getByTestId('revision-compare-summary')).getAllByRole('listitem')
-    expect(lines.map((line) => line.textContent)).toEqual([
-      'Plankopf: Index B statt A',
-      'Treppe breiter',
-    ])
+    expect(lines.map((line) => line.textContent)).toEqual(['Plankopf: Index B statt A', 'Treppe breiter'])
   })
 
   test('labels each side with its file name when the comparison named it, and with its role otherwise', () => {
-    const { rerender } = render(
-      <RevisionCompareCard {...props} olderName="Grundriss_A.pdf" newerName="Grundriss_B.pdf" />
-    )
+    const { rerender } = render(<RevisionCompareCard {...props} olderName="Grundriss_A.pdf" newerName="Grundriss_B.pdf" />)
     const sides = screen.getAllByTestId('revision-compare-side')
     expect(sides[0]).toHaveTextContent('Grundriss_A.pdf')
     expect(sides[1]).toHaveTextContent('Grundriss_B.pdf')
     expect(sides[0]).not.toHaveTextContent('Older Fassung')
-    expect(
-      screen.getByRole('button', { name: 'Grundriss_A.pdf, p. 2: open with the changes' })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Grundriss_A.pdf, p. 2: open with the changes' })).toBeInTheDocument()
 
     rerender(<RevisionCompareCard {...props} olderName="Grundriss_A.pdf" />)
     const mixed = screen.getAllByTestId('revision-compare-side')
@@ -108,15 +95,11 @@ describe('RevisionCompareCard', () => {
     render(<RevisionCompareCard {...props} changes={[]} summary={['keine sichtbare Änderung']} />)
     expect(screen.getAllByTestId('revision-compare-side')).toHaveLength(2)
     expect(screen.queryByTestId('region-mark')).toBeNull()
-    expect(screen.getByTestId('revision-compare-summary')).toHaveTextContent(
-      'keine sichtbare Änderung'
-    )
+    expect(screen.getByTestId('revision-compare-summary')).toHaveTextContent('keine sichtbare Änderung')
   })
 
   test('the schema refuses image bytes', () => {
-    expect(() =>
-      revisionCompareCardSchema.parse({ ...card, summary: ['data:image/png;base64,AAAA'] })
-    ).toThrow()
+    expect(() => revisionCompareCardSchema.parse({ ...card, summary: ['data:image/png;base64,AAAA'] })).toThrow()
   })
 })
 

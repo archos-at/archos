@@ -25,11 +25,7 @@ export interface PageSource {
   render: (
     page: number,
     canvas: HTMLCanvasElement,
-    options: {
-      scale: number
-      pixelRatio: number
-      region?: { x: number; y: number; width: number; height: number }
-    }
+    options: { scale: number; pixelRatio: number; region?: { x: number; y: number; width: number; height: number } },
   ) => RenderHandle
   destroy: () => void
 }

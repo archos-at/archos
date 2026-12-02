@@ -1,4 +1,4 @@
-# Planabgleich
+# Plan checks (Planabgleich)
 
 *Written 2026-12-02 from the product owner's concept of 23.11.2026, a dogfooding
 run on dev (seven real requests through the agent door), the code, PostHog's

@@ -44,10 +44,7 @@ const BOX_CORNERS = [
   [2, 3],
 ] as const
 
-export const olderRegions = (
-  marks: PageRegion[],
-  alignment: readonly number[] | null | undefined
-): PageRegion[] => {
+export const olderRegions = (marks: PageRegion[], alignment: readonly number[] | null | undefined): PageRegion[] => {
   if (!alignment || alignment.length !== 6) return marks
   const [a, b, c, d, e, f] = alignment
   const determinant = a * d - b * c
@@ -60,14 +57,7 @@ export const olderRegions = (
     const corners = BOX_CORNERS.map(([ix, iy]) => back(box[ix], box[iy]))
     const xs = corners.map(([x]) => Math.min(1, Math.max(0, x)))
     const ys = corners.map(([, y]) => Math.min(1, Math.max(0, y)))
-    return {
-      box: [
-        Math.min(...xs),
-        Math.min(...ys),
-        Math.max(...xs),
-        Math.max(...ys),
-      ] as PageRegion['box'],
-    }
+    return { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as PageRegion['box'] }
   })
 }
 
@@ -105,12 +95,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
       </div>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {sides.map((side) => (
-          <li
-            key={side.key}
-            data-testid="revision-compare-side"
-            data-side={side.key}
-            className="min-w-0"
-          >
+          <li key={side.key} data-testid="revision-compare-side" data-side={side.key} className="min-w-0">
             <PagePlaceButton
               place={sidePlace(side.id, side.name, page)}
               marks={side.key === 'older' ? before : marks}
@@ -125,10 +110,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
           </li>
         ))}
       </ul>
-      <ul
-        data-testid="revision-compare-summary"
-        className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5"
-      >
+      <ul data-testid="revision-compare-summary" className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5">
         {summary.map((line, index) => (
           <li key={index}>{line}</li>
         ))}

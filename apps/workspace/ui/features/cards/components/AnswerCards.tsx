@@ -31,7 +31,12 @@ import { TaskCreatedCard } from './TaskCreatedCard'
 import { IfcViewerCard } from './IfcViewerCard'
 import { IfcModelPickerCard } from './IfcModelPickerCard'
 import { cardHighlightSpecs } from '@/features/bim/lib/card-highlights'
-import { IfcComplianceCard, IfcDiffCard, IfcElementCard, IfcScheduleCard } from './IfcDataCards'
+import {
+  IfcComplianceCard,
+  IfcDiffCard,
+  IfcElementCard,
+  IfcScheduleCard,
+} from './IfcDataCards'
 import type { SurfacedDocument } from '@/features/documents/hooks/use-surfaced-documents'
 import { FadeIn } from '@/components/motion'
 import { A2uiCard } from '@/features/a2ui/A2uiCard'
@@ -69,12 +74,7 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
   if (card.type === 'formula') {
     return (
       <FadeIn distance={6}>
-        <FormulaCard
-          title={card.title}
-          formula={card.formula}
-          note={card.note}
-          site_binding={card.site_binding}
-        />
+        <FormulaCard title={card.title} formula={card.formula} note={card.note} site_binding={card.site_binding} />
       </FadeIn>
     )
   }
@@ -263,12 +263,7 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
   if (card.type === 'document_draft' && card.view) {
     return (
       <FadeIn distance={6}>
-        <ViewDraftCard
-          title={card.title}
-          path={card.path}
-          version={card.version}
-          removed={card.removed}
-        />
+        <ViewDraftCard title={card.title} path={card.path} version={card.version} removed={card.removed} />
       </FadeIn>
     )
   }
@@ -510,13 +505,7 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
   return null
 }
 
-export const AnswerCardItem: FC<AnswerCardItemProps> = ({
-  card,
-  index,
-  projectId,
-  messageId,
-  decisionsMustPersist,
-}) => {
+export const AnswerCardItem: FC<AnswerCardItemProps> = ({ card, index, projectId, messageId, decisionsMustPersist }) => {
   const fallbackId = useId()
   const isSurface = card.type === 'surface'
   const render = useCallback(
@@ -581,15 +570,11 @@ function isGroupedProposal(card: AnswerCard | undefined): boolean {
   return card?.type === 'operation_proposal' && !isCalibrationProposal(card.operation)
 }
 
-export function groupProposals(
-  cards: readonly (AnswerCard | undefined)[],
-  positions: readonly number[]
-): number[][] {
+export function groupProposals(cards: readonly (AnswerCard | undefined)[], positions: readonly number[]): number[][] {
   const groups: number[][] = []
   for (const index of positions) {
     const last = groups.at(-1)
-    const joins =
-      last && last.length < APPLY_MANY_LIMIT && isGroupedProposal(cards[last[last.length - 1]])
+    const joins = last && last.length < APPLY_MANY_LIMIT && isGroupedProposal(cards[last[last.length - 1]])
     if (last && joins && isGroupedProposal(cards[index])) last.push(index)
     else groups.push([index])
   }

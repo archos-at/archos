@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   parseRevisionVisualChanges,
   type CompareAlignment,
-  type CompareMethod,
   type CompareRegion,
   type RevisionVisualChanges,
 } from '@/lib/documents/revision-compare-types'
@@ -15,22 +14,16 @@ export interface UseRevisionVisualChanges {
   state: RevisionVisualChangesState
   regions: CompareRegion[]
   summary: string[]
-  method?: CompareMethod
   alignment?: CompareAlignment | null
   errorStatus: number | null
   run: (page: number) => Promise<void>
 }
 
-const NOTHING: RevisionVisualChanges = {
-  regions: [],
-  summary: [],
-  method: 'vision',
-  alignment: null,
-}
+const NOTHING: RevisionVisualChanges = { regions: [], summary: [] }
 
 export function useRevisionVisualChanges(
   newerId: string | null | undefined,
-  olderId: string | null | undefined
+  olderId: string | null | undefined,
 ): UseRevisionVisualChanges {
   const [state, setState] = useState<RevisionVisualChangesState>('idle')
   const [changes, setChanges] = useState<RevisionVisualChanges>(NOTHING)
@@ -69,15 +62,12 @@ export function useRevisionVisualChanges(
       setState('loading')
       setErrorStatus(null)
       try {
-        const response = await fetch(
-          `/api/documents/${encodeURIComponent(newerId)}/revision-compare`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ older: olderId, page }),
-            signal: flight.signal,
-          }
-        )
+        const response = await fetch(`/api/documents/${encodeURIComponent(newerId)}/revision-compare`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ older: olderId, page }),
+          signal: flight.signal,
+        })
         if (flight.signal.aborted) return
         if (!response.ok) {
           setErrorStatus(response.status)
@@ -95,16 +85,8 @@ export function useRevisionVisualChanges(
         setState('error')
       }
     },
-    [newerId, olderId]
+    [newerId, olderId],
   )
 
-  return {
-    state,
-    regions: changes.regions,
-    summary: changes.summary,
-    method: changes.method,
-    alignment: changes.alignment,
-    errorStatus,
-    run,
-  }
+  return { state, regions: changes.regions, summary: changes.summary, alignment: changes.alignment, errorStatus, run }
 }

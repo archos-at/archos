@@ -19,10 +19,7 @@ const visual = vi.hoisted(() => ({
 }))
 
 vi.mock('../../hooks/use-revision-visual-changes', () => ({
-  useRevisionVisualChanges: (
-    newerId: string | null | undefined,
-    olderId: string | null | undefined
-  ) => {
+  useRevisionVisualChanges: (newerId: string | null | undefined, olderId: string | null | undefined) => {
     visual.ids.push([newerId, olderId])
     return visual.current
   },
@@ -77,7 +74,7 @@ const region = (over: Partial<CompareRegion> = {}): CompareRegion => ({
 
 const open = async (
   environment: Setup,
-  props: Partial<Parameters<typeof RevisionCompare>[0]> = {}
+  props: Partial<Parameters<typeof RevisionCompare>[0]> = {},
 ): Promise<void> => {
   render(
     <RevisionCompare
@@ -86,12 +83,12 @@ const open = async (
       onClose={environment.onClose}
       loadSource={environment.loader}
       {...props}
-    />
+    />,
   )
   await screen.findByTestId(
     props.initialMode === 'swipe' ? 'stage-swipe' : 'stage-side',
     undefined,
-    { timeout: 10_000 }
+    { timeout: 10_000 },
   )
 }
 
@@ -105,12 +102,7 @@ beforeEach(() => {
   screen_.wide = true
   screen_.phone = false
   window.matchMedia = ((query: string) => ({
-    matches:
-      query === '(min-width: 1024px)'
-        ? screen_.wide
-        : query.includes('40rem')
-          ? screen_.phone
-          : false,
+    matches: query === '(min-width: 1024px)' ? screen_.wide : query.includes('40rem') ? screen_.phone : false,
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -131,12 +123,8 @@ describe('RevisionCompare modes', () => {
 
   it('opens side by side, one pane per Fassung, each named', async () => {
     await open(setup(2, 2))
-    expect(
-      screen.getByRole('region', { name: /Older revision: Grundriss_B\.pdf/ })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('region', { name: /Newer revision: Grundriss_C\.pdf/ })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Older revision: Grundriss_B\.pdf/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Newer revision: Grundriss_C\.pdf/ })).toBeInTheDocument()
     expect(screen.getAllByTestId('compare-page')).toHaveLength(2)
   })
 
@@ -195,9 +183,7 @@ describe('RevisionCompare modes', () => {
     expect(screen.getByTestId('sheet-tag-left')).toHaveTextContent('Grundriss_B.pdf')
     expect(screen.getByTestId('sheet-tag-right')).toHaveTextContent('Newer')
     fireEvent.keyDown(screen.getByTestId('swipe-divider'), { key: 'End' })
-    expect(screen.getByTestId('sheet-tag-right').parentElement).toHaveStyle({
-      clipPath: 'inset(0 0 0 100%)',
-    })
+    expect(screen.getByTestId('sheet-tag-right').parentElement).toHaveStyle({ clipPath: 'inset(0 0 0 100%)' })
   })
 
   it('keeps the stage bar in every view, so switching views never moves the sheet', async () => {
@@ -299,11 +285,7 @@ describe('RevisionCompare keyboard', () => {
 
 describe('RevisionCompare overlays', () => {
   it('draws each region of the current page where regionToPixels puts it, numbered across pages', async () => {
-    const overlays = [
-      region(),
-      region({ page: 2, label: 'Treppe' }),
-      region({ x: 0.1, y: 0.1, w: 0.2, h: 0.2, label: 'Fenster' }),
-    ]
+    const overlays = [region(), region({ page: 2, label: 'Treppe' }), region({ x: 0.1, y: 0.1, w: 0.2, h: 0.2, label: 'Fenster' })]
     await open(setup(2, 2), { overlays })
     const boxes = screen.getAllByTestId('compare-region')
     expect(boxes.map((box) => box.dataset.region)).toEqual(['1', '3'])
@@ -317,12 +299,8 @@ describe('RevisionCompare overlays', () => {
 
   it('draws the boxes on the newer sheet only', async () => {
     await open(setup(1, 1), { overlays: [region()] })
-    expect(within(screen.getByTestId('pane-newer')).getAllByTestId('compare-region')).toHaveLength(
-      1
-    )
-    expect(
-      within(screen.getByTestId('pane-older')).queryAllByTestId('compare-region')
-    ).toHaveLength(0)
+    expect(within(screen.getByTestId('pane-newer')).getAllByTestId('compare-region')).toHaveLength(1)
+    expect(within(screen.getByTestId('pane-older')).queryAllByTestId('compare-region')).toHaveLength(0)
   })
 
   it('lists every label and jumps to its page', async () => {
@@ -331,10 +309,7 @@ describe('RevisionCompare overlays', () => {
     expect(within(list).getByText('Trennwand versetzt')).toBeInTheDocument()
     fireEvent.click(within(list).getByRole('button', { name: /Treppe/ }))
     expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 2 of 2')
-    expect(within(list).getByRole('button', { name: /Treppe/ })).toHaveAttribute(
-      'aria-current',
-      'true'
-    )
+    expect(within(list).getByRole('button', { name: /Treppe/ })).toHaveAttribute('aria-current', 'true')
   })
 
   it('lists nothing without overlays', async () => {
@@ -349,9 +324,7 @@ describe('RevisionCompare states', () => {
       throw new NotComparableError()
     }
     render(<RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} />)
-    const notice = await screen.findByTestId('compare-not-comparable', undefined, {
-      timeout: 10_000,
-    })
+    const notice = await screen.findByTestId('compare-not-comparable', undefined, { timeout: 10_000 })
     expect(notice).toHaveTextContent('cannot be compared visually')
     expect(notice).toHaveTextContent('text comparison')
     expect(screen.queryByTestId('mode-overlay')).not.toBeInTheDocument()
@@ -362,9 +335,7 @@ describe('RevisionCompare states', () => {
       throw new Error('boom')
     }
     render(<RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} />)
-    expect(
-      await screen.findByTestId('compare-failed', undefined, { timeout: 10_000 })
-    ).toHaveTextContent('could not be loaded')
+    expect(await screen.findByTestId('compare-failed', undefined, { timeout: 10_000 })).toHaveTextContent('could not be loaded')
   })
 
   it('shows loading while the pages are on their way', () => {
@@ -379,9 +350,7 @@ describe('RevisionCompare states', () => {
       ...source(1, [], file.id),
       destroy: () => destroyed.push(file.id),
     })
-    const { unmount } = render(
-      <RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} />
-    )
+    const { unmount } = render(<RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} />)
     await screen.findByTestId('stage-side', undefined, { timeout: 10_000 })
     unmount()
     expect(destroyed.sort()).toEqual(['newer', 'older'])
@@ -420,7 +389,7 @@ describe('RevisionCompare: the agent marks the changes', () => {
     expect(screen.getByTestId('compare-mark-loading')).toBeInTheDocument()
   })
 
-  it("draws the agent's boxes in place of the overlays, with each sentence under its box's row, once", async () => {
+  it('draws the agent\'s boxes in place of the overlays, with each sentence under its box\'s row, once', async () => {
     visual.current = idleVisual({
       state: 'done',
       regions: [region({ label: 'Wand versetzt' })],
@@ -445,17 +414,14 @@ describe('RevisionCompare: the agent marks the changes', () => {
     [502, 'not reachable right now', true],
     [0, 'comparison failed', true],
     [500, 'comparison failed', true],
-  ])(
-    'says what a %s means and offers a retry where one can help',
-    async (errorStatus, text, retryable) => {
-      await open(setup(1, 1))
-      visual.current = idleVisual({ state: 'error', errorStatus })
-      fireEvent.click(mark())
-      expect(screen.getByTestId('compare-mark-error')).toHaveTextContent(text)
-      expect(mark()).not.toBeDisabled()
-      expect(screen.queryByTestId('compare-mark-retry') !== null).toBe(retryable)
-    }
-  )
+  ])('says what a %s means and offers a retry where one can help', async (errorStatus, text, retryable) => {
+    await open(setup(1, 1))
+    visual.current = idleVisual({ state: 'error', errorStatus })
+    fireEvent.click(mark())
+    expect(screen.getByTestId('compare-mark-error')).toHaveTextContent(text)
+    expect(mark()).not.toBeDisabled()
+    expect(screen.queryByTestId('compare-mark-retry') !== null).toBe(retryable)
+  })
 
   it('leaves a refusal behind on its page when the reader turns to another', async () => {
     await open(setup(2, 2))
@@ -474,25 +440,17 @@ describe('RevisionCompare: the agent marks the changes', () => {
     expect(mark()).toHaveTextContent('Only one revision has page 2')
   })
 
-  it("keeps page 1's boxes when page 2 is marked, and lists them grouped by page", async () => {
+  it('keeps page 1\'s boxes when page 2 is marked, and lists them grouped by page', async () => {
     const answerFor = (page: number): UseRevisionVisualChanges => ({
       ...idleVisual(),
       state: 'done',
-      regions:
-        page === 1
-          ? [region({ label: 'Wand' }), region({ label: 'Tür', x: 0.1 })]
-          : [region({ page: 2, label: 'Treppe' })],
+      regions: page === 1 ? [region({ label: 'Wand' }), region({ label: 'Tür', x: 0.1 })] : [region({ page: 2, label: 'Treppe' })],
       summary: [],
       run: async (next: number) => {
         visual.current = answerFor(next)
       },
     })
-    visual.current = {
-      ...idleVisual(),
-      run: async (next: number) => {
-        visual.current = answerFor(next)
-      },
-    }
+    visual.current = { ...idleVisual(), run: async (next: number) => { visual.current = answerFor(next) } }
     await open(setup(2, 2))
     fireEvent.click(mark())
     expect(await screen.findAllByTestId('compare-region')).toHaveLength(2)
@@ -505,27 +463,17 @@ describe('RevisionCompare: the agent marks the changes', () => {
     expect(screen.getAllByTestId('compare-region').map((box) => box.dataset.region)).toEqual(['3'])
     fireEvent.keyDown(screen.getByTestId('revision-compare'), { key: 'ArrowLeft' })
     await waitFor(() =>
-      expect(screen.getAllByTestId('compare-region').map((box) => box.dataset.region)).toEqual([
-        '1',
-        '2',
-      ])
+      expect(screen.getAllByTestId('compare-region').map((box) => box.dataset.region)).toEqual(['1', '2']),
     )
     expect(mark()).toHaveTextContent('Page 1 is marked')
   })
 })
 
 describe('RevisionCompare: one active change across sheet and list', () => {
-  const overlays = [
-    region({ label: 'Wand' }),
-    region({ page: 2, label: 'Treppe' }),
-    region({ label: 'Fenster', x: 0.05, y: 0.05, w: 0.1, h: 0.1 }),
-  ]
-  const row = (name: RegExp): HTMLElement =>
-    within(screen.getByTestId('compare-changes')).getByRole('button', { name })
+  const overlays = [region({ label: 'Wand' }), region({ page: 2, label: 'Treppe' }), region({ label: 'Fenster', x: 0.05, y: 0.05, w: 0.1, h: 0.1 })]
+  const row = (name: RegExp): HTMLElement => within(screen.getByTestId('compare-changes')).getByRole('button', { name })
   const box = (number: number): HTMLElement =>
-    screen
-      .getAllByTestId('compare-region')
-      .find((candidate) => candidate.dataset.region === String(number)) as HTMLElement
+    screen.getAllByTestId('compare-region').find((candidate) => candidate.dataset.region === String(number)) as HTMLElement
 
   it('lights the box while its row is hovered or focused, and dims the others', async () => {
     await open(setup(2, 2), { overlays })
@@ -554,9 +502,7 @@ describe('RevisionCompare: one active change across sheet and list', () => {
     await open(setup(2, 2), { overlays })
     expect(screen.queryAllByRole('button', { current: true })).toHaveLength(0)
     fireEvent.click(row(/Wand/))
-    const current = within(screen.getByTestId('compare-changes'))
-      .getAllByRole('button')
-      .filter((button) => button.getAttribute('aria-current') === 'true')
+    const current = within(screen.getByTestId('compare-changes')).getAllByRole('button').filter((button) => button.getAttribute('aria-current') === 'true')
     expect(current).toHaveLength(1)
   })
 
@@ -566,7 +512,7 @@ describe('RevisionCompare: one active change across sheet and list', () => {
     expect(row(/Wand/)).toHaveAccessibleName('Change 1: Wand. Show on the page.')
   })
 
-  it("turns to the change's page and scrolls its box into the middle of the sheet's frame", async () => {
+  it('turns to the change\'s page and scrolls its box into the middle of the sheet\'s frame', async () => {
     const scrollTo = vi.fn()
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTo')
     HTMLElement.prototype.scrollTo = scrollTo as unknown as typeof HTMLElement.prototype.scrollTo
@@ -603,7 +549,7 @@ describe('RevisionCompare focus', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('mode-side')))
   })
 
-  it("reads the keys once on open, through the dialog's description", async () => {
+  it('reads the keys once on open, through the dialog\'s description', async () => {
     await open(setup(1, 1))
     const dialog = screen.getByTestId('revision-compare')
     const described = (dialog.getAttribute('aria-describedby') ?? '')
@@ -649,25 +595,13 @@ describe('RevisionCompare on a phone', () => {
   })
 
   it('opens in Wischen, where one sheet gets the whole height', async () => {
-    render(
-      <RevisionCompare
-        older={OLDER}
-        newer={NEWER}
-        onClose={vi.fn()}
-        loadSource={setup(1, 1).loader}
-      />
-    )
-    expect(
-      await screen.findByTestId('stage-swipe', undefined, { timeout: 10_000 })
-    ).toBeInTheDocument()
+    render(<RevisionCompare older={OLDER} newer={NEWER} onClose={vi.fn()} loadSource={setup(1, 1).loader} />)
+    expect(await screen.findByTestId('stage-swipe', undefined, { timeout: 10_000 })).toBeInTheDocument()
     expect(screen.getByTestId('mode-swipe')).toHaveAttribute('data-state', 'on')
   })
 
   it('keeps the change list off the stage, one tap away in a sheet with its count', async () => {
-    await open(setup(2, 2), {
-      initialMode: 'swipe',
-      overlays: [region(), region({ page: 2, label: 'Treppe' })],
-    })
+    await open(setup(2, 2), { initialMode: 'swipe', overlays: [region(), region({ page: 2, label: 'Treppe' })] })
     expect(screen.queryByTestId('compare-changes')).not.toBeInTheDocument()
     const opener = screen.getByTestId('compare-changes-open')
     expect(opener).toHaveTextContent('2')

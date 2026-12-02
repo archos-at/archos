@@ -35,15 +35,11 @@ export type CompareAlignment = [number, number, number, number, number, number]
 export interface RevisionVisualChanges {
   regions: CompareRegion[]
   summary: string[]
-  /** geometry: read from both files' linework and text, exact; vision: a model compared the two pictures. */
   method?: CompareMethod
-  /** With geometry: how the older page lies on the newer one, so the overlay lines the two up exactly. */
   alignment?: CompareAlignment | null
 }
 
-const alignmentSchema = z.object({
-  matrix: z.array(z.number().finite()).length(6),
-})
+const alignmentSchema = z.object({ matrix: z.array(z.number().finite()).length(6) })
 
 const MAX_REGIONS = 12
 const MAX_SUMMARY_LINES = 8
@@ -60,10 +56,5 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
   const words = regions.length === 0 && summary.length === 0 ? [NO_VISIBLE_CHANGE] : summary
   if (body.method !== 'geometry') return { regions, summary: words }
   const placed = alignmentSchema.safeParse(body.alignment)
-  return {
-    regions,
-    summary: words,
-    method: 'geometry',
-    alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null,
-  }
+  return { regions, summary: words, method: 'geometry', alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null }
 }

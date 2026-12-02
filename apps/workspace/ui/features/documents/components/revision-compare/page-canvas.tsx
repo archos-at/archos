@@ -3,14 +3,7 @@
 import type { CSSProperties, JSX } from 'react'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
-import {
-  detailCovers,
-  detailPlan,
-  devicePixelRatioOf,
-  maxCanvasPixels,
-  visiblePart,
-  type Box,
-} from '@/features/knowledge/lib/pdf-raster'
+import { detailCovers, detailPlan, devicePixelRatioOf, maxCanvasPixels, visiblePart, type Box } from '@/features/knowledge/lib/pdf-raster'
 import type { PageSize, PageSource } from './types'
 import { pageRaster } from './lib/page-source'
 import { tintCanvas, type Rgb } from './lib/tint'
@@ -73,8 +66,7 @@ export function PageCanvas({
         })
     }
     const painted = paintedRef.current
-    const sameDrawing =
-      painted?.source === source && painted.page === page && painted.ink === ink && canvas.width > 0
+    const sameDrawing = painted?.source === source && painted.page === page && painted.ink === ink && canvas.width > 0
     const timer = sameDrawing ? window.setTimeout(paint, REPAINT_DELAY_MS) : null
     if (!sameDrawing) paint()
     return () => {
@@ -113,11 +105,10 @@ export function PageCanvas({
       const view = frame.getBoundingClientRect()
       const visible = visiblePart(
         { x: box.left, y: box.top, width: box.width, height: box.height },
-        { x: view.left, y: view.top, width: frame.clientWidth, height: frame.clientHeight }
+        { x: view.left, y: view.top, width: frame.clientWidth, height: frame.clientHeight },
       )
       const dpr = devicePixelRatioOf(typeof window === 'undefined' ? 1 : window.devicePixelRatio)
-      const coarse =
-        typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+      const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
       const plan = detailPlan({
         page: { width, height },
         visible,
@@ -182,22 +173,22 @@ export function PageCanvas({
 
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={label}
-        data-testid="compare-page"
-        className={cn('block max-w-none', className)}
-        style={{ width: size.width * scale, height: size.height * scale, ...style }}
-      />
-      {/* Over the page's own box: its parent is positioned at the page's corner in every view. */}
-      <div
-        ref={detailRef}
-        aria-hidden
-        data-testid="compare-page-detail"
-        className="pointer-events-none absolute top-0 left-0"
-        style={{ width: size.width * scale, height: size.height * scale }}
-      />
+    <canvas
+      ref={canvasRef}
+      role="img"
+      aria-label={label}
+      data-testid="compare-page"
+      className={cn('block max-w-none', className)}
+      style={{ width: size.width * scale, height: size.height * scale, ...style }}
+    />
+    {/* Over the page's own box: its parent is positioned at the page's corner in every view. */}
+    <div
+      ref={detailRef}
+      aria-hidden
+      data-testid="compare-page-detail"
+      className="pointer-events-none absolute top-0 left-0"
+      style={{ width: size.width * scale, height: size.height * scale }}
+    />
     </>
   )
 }
