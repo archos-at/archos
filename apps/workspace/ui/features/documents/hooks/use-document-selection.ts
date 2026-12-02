@@ -32,8 +32,8 @@ export function useDocumentSelection(): DocumentSelection {
   }, [])
   const set = useCallback((keys: readonly SelectionKey[]) => setSelectedKeys(new Set(keys)), [])
   const replace = useCallback((keys: readonly SelectionKey[]) => {
-    setActive(true)
-    setSelectedKeys(new Set(keys))
+    setActive(keys.length > 0)
+    setSelectedKeys(keys.length > 0 ? new Set(keys) : NONE)
   }, [])
   const exit = useCallback(() => {
     setActive(false)

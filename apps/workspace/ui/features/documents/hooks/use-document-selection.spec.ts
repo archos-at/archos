@@ -45,6 +45,17 @@ describe('useDocumentSelection', () => {
     expect([...result.current.selectedKeys]).toEqual(['document:x', 'folder:y', 'document:z'])
   })
 
+  it('does not enter the mode when a lasso or a range catches nothing, and leaves it when one empties it', () => {
+    const { result } = renderHook(() => useDocumentSelection())
+    act(() => result.current.replace([]))
+    expect(result.current.active).toBe(false)
+    act(() => result.current.replace(['document:a']))
+    expect(result.current.active).toBe(true)
+    act(() => result.current.replace([]))
+    expect(result.current.active).toBe(false)
+    expect(result.current.selectedKeys.size).toBe(0)
+  })
+
   it('leaves the mode and forgets the picks', () => {
     const { result } = renderHook(() => useDocumentSelection())
     act(() => result.current.start('document:a'))
