@@ -41,6 +41,7 @@ export const CITATION_LINE_FIELDS = {
   language: z.string().min(2).max(35),
   text_status: token,
   public_url: publicUrl,
+  site_name: name,
   retrieved_at: day,
   revision: revisionSchema,
 } as const

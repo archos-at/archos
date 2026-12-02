@@ -92,6 +92,7 @@ backend:
   - 'apps/workspace/bff/documents/retry-policy.ts'
   - 'apps/workspace/bff/documents/semantic-search.ts'
   - 'apps/workspace/bff/documents/tag-vocabulary.ts'
+  - 'apps/workspace/bff/html-views/view-libraries.json'
   - 'apps/workspace/bff/inbound-mail/inbound-mail-vocabulary.ts'
   - 'apps/workspace/bff/jobs-queue/attempts.ts'
   - 'apps/workspace/bff/jobs-queue/task.ts'

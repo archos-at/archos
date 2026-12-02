@@ -111,6 +111,10 @@ What the registries know about a tool is declared once, beside its code
    (`thinking.turnStatus.status.action.<key>`, `thinking.stepName.<step>`).
 4. Run `task generate`: it rewrites the declaration index, the UI's `agent-tools.generated.ts`
    and the model-facing text fixture.
+5. A chat tool costs every turn its description and schema. Run
+   `pytest packages/agent/tests/core/test_static_prefix_size.py -s` (it prints each tool's cost and its description's) and raise `TOOLS_CEILING` there by
+   the tool's measured cost in the same change, with the description under 900 tokens; a total that
+   rises for any other reason is trimmed, not allowed.
 
 A tool in a new module also needs that module's `nat.plugins` entry point in its package's
 `pyproject.toml`; NAT finds plugins only there.

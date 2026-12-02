@@ -2,7 +2,8 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { APP_PAGE_POLICY, HTML_VIEW_ROUTES } from '@/lib/html-views/routes'
+import { viewLibraryUrl } from '@/lib/html-views/libraries'
+import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from '@/lib/html-views/routes'
 import { nextConfig } from './next.config'
 
 type Rule = { source: string; headers: { key: string; value: string }[] }
@@ -32,6 +33,7 @@ describe('page CSP for the app, so a view cannot be framed from outside', () => 
       '/api/documents/d/view',
       '/_next/static/a.js',
       '/dev/html-views/frame',
+      viewLibraryUrl('chart.js', 'chart.umd.min.js'),
     ]) {
       expect(matches.test(other)).toBe(false)
     }
@@ -43,5 +45,21 @@ describe('page CSP for the app, so a view cannot be framed from outside', () => 
     const viewRules = (await rules()).filter((r) => (HTML_VIEW_ROUTES as readonly string[]).includes(r.source))
     expect(viewRules).toHaveLength(HTML_VIEW_ROUTES.length)
     for (const rule of viewRules) expect(rule.headers.map((h) => h.key)).not.toContain('Content-Security-Policy')
+  })
+})
+
+describe('the view libraries, which a sandboxed view loads from our host', () => {
+  it('serves them to an opaque-origin frame as cacheable cross-origin scripts', async () => {
+    const rule = (await rules()).find((r) => r.source === VIEW_LIBRARIES_ROUTE)
+    expect(rule?.headers).toEqual([
+      { key: 'Access-Control-Allow-Origin', value: '*' },
+      { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+      { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+    ])
+  })
+
+  it('covers every library file', () => {
+    const route = new RegExp(`^${VIEW_LIBRARIES_ROUTE.replace(':path*', '.+')}$`)
+    expect(route.test(viewLibraryUrl('three', 'addons/controls/OrbitControls.js'))).toBe(true)
   })
 })

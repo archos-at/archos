@@ -1,11 +1,10 @@
+import { viewLibraryBase, viewLibraryUrl } from '@/lib/html-views/libraries'
+
 export const ROOM_SCHEDULE_VIEW = `<!doctype html>
 <html lang="de">
 <head>
 <title>Raumprogramm Top 4</title>
 <style>
-  .bar { fill: var(--chart-1); }
-  .bar.alt { fill: var(--chart-2); }
-  text { fill: var(--muted-foreground); font: 11px var(--font-sans); }
   output { font-weight: 600; font-variant-numeric: tabular-nums; }
 </style>
 </head>
@@ -17,13 +16,7 @@ export const ROOM_SCHEDULE_VIEW = `<!doctype html>
     <div class="panel"><div style="color:var(--muted-foreground);font-size:12px">Belichtung</div><span class="badge success">erfüllt</span> <span class="badge warning">Bad prüfen</span></div>
   </div>
   <div class="panel">
-    <svg class="chart" viewBox="0 0 400 240" role="img" aria-label="Fläche je Raum">
-      <rect class="bar" x="20" y="60" width="50" height="150"></rect><text x="45" y="228" text-anchor="middle">Wohnen</text>
-      <rect class="bar alt" x="95" y="120" width="50" height="90"></rect><text x="120" y="228" text-anchor="middle">Zimmer 1</text>
-      <rect class="bar" x="170" y="135" width="50" height="75"></rect><text x="195" y="228" text-anchor="middle">Zimmer 2</text>
-      <rect class="bar alt" x="245" y="150" width="50" height="60"></rect><text x="270" y="228" text-anchor="middle">Küche</text>
-      <rect class="bar" x="320" y="180" width="50" height="30"></rect><text x="345" y="228" text-anchor="middle">Bad</text>
-    </svg>
+    <div style="height:240px"><canvas id="rooms" role="img" aria-label="Fläche je Raum"></canvas></div>
   </div>
   <table class="table">
     <thead><tr><th>Raum</th><th>Fläche</th><th>Fenster</th><th>Anteil</th></tr></thead>
@@ -38,7 +31,17 @@ export const ROOM_SCHEDULE_VIEW = `<!doctype html>
     <p>Nötige Lichteintrittsfläche (12 %): <output id="need">2,16</output> m² · <a href="https://www.oib.or.at/">OIB-Richtlinie 3</a></p>
   </form>
 </div>
+<script src="${viewLibraryUrl('chart.js', 'chart.umd.min.js')}"></script>
 <script>
+  const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  new Chart(document.getElementById('rooms'), {
+    type: 'bar',
+    data: {
+      labels: ['Wohnen', 'Zimmer 1', 'Zimmer 2', 'Küche', 'Bad'],
+      datasets: [{ label: 'm²', data: [32.4, 18.0, 15.1, 12.0, 6.2], backgroundColor: [token('--chart-1'), token('--chart-2')] }],
+    },
+    options: { maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } } },
+  });
   const area = document.getElementById('area'), need = document.getElementById('need');
   area.addEventListener('input', () => { need.textContent = (Number(area.value) * 0.12).toFixed(2).replace('.', ','); });
 </script>
@@ -67,6 +70,28 @@ export const CHAT_ANSWER = `So sieht die Gegenüberstellung als kleine Ansicht a
   <div class="panel"><strong>Variante A</strong><p>Massivbau, 14 Monate</p><span class="badge success">im Budget</span></div>
   <div class="panel"><strong>Variante B</strong><p>Holzbau, 11 Monate</p><span class="badge warning">+ 4 %</span></div>
 </div>
+\`\`\`
+
+Und der Baukörper zum Drehen:
+
+\`\`\`html
+<script type="importmap">{"imports":{"three":"${viewLibraryUrl('three', 'three.module.js')}","three/addons/":"${viewLibraryBase('three')}addons/"}}</script>
+<canvas id="model" style="width:100%;height:220px;display:block"></canvas>
+<script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  const canvas = document.getElementById('model');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+  camera.position.set(14, 10, 16);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.5), new THREE.DirectionalLight(0xffffff, 2));
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(12, 9, 8), new THREE.MeshStandardMaterial({ color: 0x9aa7b8 })));
+  const controls = new OrbitControls(camera, canvas);
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  canvas.dataset.revision = THREE.REVISION;
+</script>
 \`\`\`
 `
 

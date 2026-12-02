@@ -82,6 +82,7 @@ export const UNBACKED: StoredAnswer = {
             source_type: 'knowledge_layer',
             citation_key: 'Burgenländische Bauverordnung 2008, § 43 (Fassung 2016-10-25)',
             retrieved_at: '2026-11-12',
+            site_name: 'RIS',
             binding_status: 'unknown',
           },
         ],

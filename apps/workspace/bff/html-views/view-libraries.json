@@ -1,0 +1,24 @@
+{
+  "root": "/view-libs",
+  "libraries": [
+    {
+      "package": "chart.js",
+      "version": "4.6.2",
+      "files": { "chart.umd.min.js": "dist/chart.umd.min.js" }
+    },
+    {
+      "package": "d3",
+      "version": "7.9.2",
+      "files": { "d3.min.js": "dist/d3.min.js" }
+    },
+    {
+      "package": "three",
+      "version": "0.187.0",
+      "files": {
+        "three.module.js": "build/three.module.js",
+        "three.core.js": "build/three.core.js",
+        "addons/controls/OrbitControls.js": "examples/jsm/controls/OrbitControls.js"
+      }
+    }
+  ]
+}

@@ -53,6 +53,15 @@ How it is held (`apps/workspace/bff/html-views/`):
   the bootstrap removes `RTCPeerConnection` before author script runs (Chromium does not know a `webrtc` CSP directive). Images, media and fonts are `data:` or `blob:`. Nothing loads from another host, CDNs
   included: a CDN request carries the reader's address to a processor the data-flow register
   (ADR-0161) does not name.
+* **Libraries from our host.** An `agent` view's `script-src` adds `'self'`, so it can load the pinned
+  set in `bff/html-views/view-libraries.json` (Chart.js, d3, three.js with OrbitControls) from
+  `/view-libs/<package>@<version>/`. `scripts/copy-view-libs.mjs` stages them on install, dev and build
+  and fails when a version differs from the installed package; `show_view`'s description names the same
+  paths, and `test_show_view.py` fails when they drift. A sandboxed frame has an opaque origin, so a
+  module import is a CORS request without cookies: the files are served with
+  `Access-Control-Allow-Origin: *`, immutable caching, outside the auth proxy (`proxy.ts` matcher) and
+  without the page CSP. Chromium resolves `'self'` in both a served view and a `srcdoc` fence to the app's
+  origin. A `foreign` view still runs only its nonce.
 * **No way out of the frame.** App pages send `frame-src 'self' blob:`, so a view cannot navigate its own
   frame to another site. The view routes answer only `Sec-Fetch-Dest: iframe`, `X-Frame-Options:
   SAMEORIGIN`, `no-referrer`, `no-store`. `<base>`, `http-equiv=refresh` and resource hints
@@ -72,7 +81,7 @@ Borrowed from t3code's HTML renders (`docs/user/html-renders.md`, `packages/shar
 pingdotgg/t3code): an explicit render tool, the two-layer sandbox, MCP Apps method names, the theme in the
 fragment, shadcn-named variables with a small kit, the viewport-unit rejection and full screen with a reflowing zoom.
 
-We differ in four places: the network is closed rather than open; foreign HTML runs on a nonce alone;
+We differ in four places: the network is closed rather than open (libraries come from our host); foreign HTML runs on a nonce alone;
 app pages forbid framing anything but ourselves; trust depends on who wrote the HTML.
 
 Relation to the card layers: nothing changes on the wire. A view rides the existing `CUSTOM` card event as
@@ -86,8 +95,11 @@ same views to an outside host (ADR-0142).
 * Good, because an HTML upload or a mail attachment is readable, and cannot reach the app or the network.
 * Bad, because the frame shares a host with the app. Chromium may share a process with a same-site
   frame, so a busy loop in a view can slow the tab.
-* Bad, because a view cannot pull a charting library from a CDN; the model writes plain SVG, canvas
-  or inline code. Serving a pinned set of libraries from our own host is the open follow-up.
+* Good, because a view can draw with Chart.js, d3 or three.js without a CDN: the files come from our
+  host at a versioned path, so no reader's address reaches a third party.
+* Bad, because only that set loads; any other library must be inlined within the 256 KB limit, and a
+  new one means a dependency, a catalogue entry and a description change. `'self'` also admits any
+  other script on our origin, which runs only inside the opaque-origin frame.
 * Bad, because `agent`-trust HTML is attacker-controlled under prompt injection: whatever a document
   convinced the model to write runs inside the policy above, and nowhere else.
 * Bad, because there is no self-check yet: the agent cannot see its own view for errors.

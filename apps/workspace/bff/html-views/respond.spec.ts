@@ -42,9 +42,9 @@ describe('htmlViewResponse', () => {
     expect(first.headers.get('content-security-policy')).not.toMatch(/script-src[^;]*unsafe-inline/)
   })
 
-  it('lets an agent view run inline without a nonce', async () => {
+  it('lets an agent view run inline scripts and the libraries on our host without a nonce', async () => {
     const res = htmlViewResponse('<p>a</p>', { trust: 'agent', filename: 'a.html', etag: '"v1"' })
-    expect(res.headers.get('content-security-policy')).toContain("script-src 'unsafe-inline'")
+    expect(res.headers.get('content-security-policy')).toContain("script-src 'unsafe-inline' blob: 'self'")
     expect(nonceOf(res)).toBeUndefined()
     expect(res.headers.get('etag')).toBe('"v1"')
     expect(await res.text()).not.toContain('nonce=')

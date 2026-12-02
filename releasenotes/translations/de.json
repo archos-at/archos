@@ -3076,6 +3076,10 @@
     "de": "In einem Ordner bleibt der Kopf der Ablage stehen, und eine Zeile darunter zeigt den Weg dorthin. Die Suche sagt, wo sie sucht, und zeigt ihre Treffer an Ort und Stelle, auch nach Enter, ohne ein Fenster zu öffnen."
   },
   {
+    "en": "Interactive views in the chat can now draw charts and 3D models, and they still load nothing from outside ARCHOS while you look at them.",
+    "de": "Interaktive Ansichten im Chat können jetzt Diagramme und 3D-Modelle darstellen und laden weiterhin nichts von außerhalb von ARCHOS, während Sie sie ansehen."
+  },
+  {
     "en": "Jobs and Skills now sit together in one Automation section, as two tabs instead of two places in the sidebar. Jobs comes first, since a job is the instruction this project runs on a timer, and Skills is one click away.",
     "de": "Jobs und Skills liegen jetzt gemeinsam im Bereich Automation, als zwei Tabs statt an zwei Stellen in der Seitenleiste. Jobs steht vorn, weil ein Job die Anweisung ist, die dieses Projekt zeitgesteuert ausführt, und Skills ist mit einem Klick erreichbar."
   },
@@ -5090,6 +5094,10 @@
   {
     "en": "The lines between the parts of the sidebar are gone, in the sidebar and in the tab bar on a phone.",
     "de": "Die Trennlinien zwischen den Bereichen der Seitenleiste fehlen nun sowohl in der Seitenleiste als auch in der Tab-Leiste auf dem Smartphone."
+  },
+  {
+    "en": "The link in a source's preview now names where it opens: a legal database by its name, such as the RIS, and a website by its address, such as topwien.at. Before, every link said it opened in the RIS.",
+    "de": "Der Link in der Vorschau einer Quelle sagt jetzt, wo er öffnet: eine Rechtsdatenbank mit ihrem Namen, etwa „In RIS öffnen“, und eine Website mit ihrer Adresse, etwa „Auf topwien.at öffnen“. Bisher hieß es bei jedem Link, er öffne im RIS."
   },
   {
     "en": "The list of Outlook imports shows how many mail threads an import started or added to, and how many mails the project already had.",

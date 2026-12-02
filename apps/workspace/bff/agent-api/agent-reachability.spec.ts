@@ -29,14 +29,6 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
-  'GET /api/documents/[id]/view': {
-    category: 'other',
-    reason: 'an uploaded HTML file rendered for a sandboxed frame in the browser (refuseUnframedView); an agent reads the same document through document-text-get and document-download',
-  },
-  'GET /api/conversations/[id]/draft/view': {
-    category: 'other',
-    reason: 'an HTML draft rendered for a sandboxed frame in the browser (refuseUnframedView); an agent reads the draft through conversation-draft-get and conversation-draft-download',
-  },
   'POST /api/feedback/images': {
     category: 'other',
     reason: 'the image bytes the feedback editor uploads on paste or drop into the office bucket; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
@@ -128,6 +120,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/conversations/[id]/messages/[messageId]/stopped': {
     category: 'ui-state',
     reason: 'cuts an answer to the text the Stop button had on screen; only the browser knows what it showed',
+  },
+  'GET /api/documents/[id]/view': {
+    category: 'ui-state',
+    reason: 'an uploaded HTML document rendered as a page, served only into the viewer’s sandboxed frame; an agent reads its bytes through document-file-get or hands on document-download',
+  },
+  'GET /api/conversations/[id]/draft/view': {
+    category: 'ui-state',
+    reason: 'an HTML draft rendered as a live page, served only into the chat’s sandboxed frame; an agent reads the draft through conversation-draft-get',
   },
   'GET /api/documents/[id]/snap-targets': {
     category: 'ui-state',

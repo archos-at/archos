@@ -1,0 +1,7 @@
+---
+# area: answers
+fixes:
+  - >
+    The link in a source's preview now names where it opens: a legal database
+    by its name, such as the RIS, and a website by its address, such as
+    topwien.at. Before, every link said it opened in the RIS.
