@@ -374,7 +374,7 @@ on the newer one; "Resolve" and "Carry over" are the mark's own update
 operation and the same update, its writes a proposal where the office says so.
 A carried mark keeps its place on the sheet; it is not moved to where the
 recheck found it. A licensed copy not confirmed for AI processing gets the
-geometry's answers only (ADR-0064, use 14).
+geometry's answers only (ADR-0064, use 15).
 
 ## The agent
 

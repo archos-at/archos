@@ -283,7 +283,7 @@ with TypeSafe's experimental image header, so the decision is shown as a
 suggestion and never used to drop a place. A licensed copy whose office has not
 confirmed AI processing is not shown to it.
 
-**Use 14 — what became of an open mark on the newer revision**
+**Use 15 — what became of an open mark on the newer revision**
 (`knowledge/revision_recheck.py`, slot `revision:recheck`; added 2026-12-02).
 When a plan gets a new revision, every open mark of the older one is mapped
 through the geometric alignment onto the newer sheet. Where none of the drawing
