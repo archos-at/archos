@@ -5408,6 +5408,10 @@
     "de": "Die Fundstellenliste steht jetzt immer neben dem Dokument und zeigt, welche Stelle Sie gerade lesen, und die Werkzeugleiste zeigt die aktuelle Seite."
   },
   {
+    "en": "The list of sheets in a folder names the storey of a floor plan in your language, for example \"Ground floor\" or \"1st floor\" in English and \"Erdgeschoss\" or \"1. Obergeschoss\" in German, instead of a German abbreviation such as \"EG\". Storeys printed in German or English on the drawing are still recognised.",
+    "de": "Die Blattliste in einem Ordner gibt das Geschoss eines Grundrisses in Ihrer Sprache an, zum Beispiel „Ground floor“ oder „1st floor“ auf Englisch und „Erdgeschoss“ oder „1. Obergeschoss“ auf Deutsch, statt einer deutschen Abkürzung wie „EG“. Geschosse, die auf der Zeichnung auf Deutsch oder Englisch angegeben sind, werden weiterhin erkannt."
+  },
+  {
     "en": "The list of subprocessors now names Google Workspace and Attio. They handle enquiries sent through the contact and demo forms on our website, and they receive none of your office's project data.",
     "de": "Die Liste der Unterauftragsverarbeiter führt jetzt Google Workspace und Attio auf. Sie bearbeiten Anfragen über die Kontakt- und Demoformulare auf unserer Website und erhalten keine Projektdaten Ihres Büros."
   },

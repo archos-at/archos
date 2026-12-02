@@ -1011,6 +1011,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "The list of sheets in a folder names the storey of a floor plan in your language, for example \"Ground floor\" or \"1st floor\" in English and \"Erdgeschoss\" or \"1. Obergeschoss\" in German, instead of a German abbreviation such as \"EG\". Storeys printed in German or English on the drawing are still recognised.",
+            "de": "Die Blattliste in einem Ordner gibt das Geschoss eines Grundrisses in Ihrer Sprache an, zum Beispiel „Ground floor“ oder „1st floor“ auf Englisch und „Erdgeschoss“ oder „1. Obergeschoss“ auf Deutsch, statt einer deutschen Abkürzung wie „EG“. Geschosse, die auf der Zeichnung auf Deutsch oder Englisch angegeben sind, werden weiterhin erkannt."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "When several files of an upload are skipped, the notice now names each file and why it was skipped, such as „bereits hinzugefügt“ or too large; before, it said only „2 Dateien haben Probleme“.",
             "de": "Wenn mehrere Dateien eines Uploads übersprungen werden, nennt der Hinweis jetzt jede Datei und den Grund dafür, etwa „bereits hinzugefügt“ oder „zu groß“; bisher hieß es nur „2 Dateien haben Probleme“."
           }
