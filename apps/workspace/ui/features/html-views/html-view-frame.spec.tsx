@@ -207,6 +207,22 @@ describe('HtmlViewFrame', () => {
     expect(frame().dataset.status).toBe('ready')
   })
 
+  it('stays ready when an off-screen frame reports no layout yet, and keeps its height until it has one', () => {
+    vi.useFakeTimers()
+    render(<HtmlViewFrame title="Ansicht" source={{ src: '/v' }} />)
+    const before = frame().style.height
+    send(size(0))
+    act(() => {
+      frame().dispatchEvent(new Event('load'))
+      vi.advanceTimersByTime(3000)
+    })
+    expect(frame().dataset.status).toBe('ready')
+    expect(frame().style.height).toBe(before)
+
+    send(size(250))
+    expect(frame().style.height).toBe('250px')
+  })
+
   it('treats a second load as a navigation by the view: failed, frame unmounted', () => {
     const onStatus = vi.fn()
     render(<HtmlViewFrame title="Ansicht" source={{ src: '/v' }} onStatus={onStatus} />)
