@@ -36,15 +36,20 @@ export interface TextMatch {
   query?: string
   nameTerms?: readonly string[]
   phrases?: readonly string[]
-  excluded?: readonly string[]
   patterns?: readonly string[]
   similarIds?: readonly string[]
   similarKeys?: readonly string[]
 }
 
+export interface LeaveOut {
+  words: readonly string[]
+  fileTypes: readonly string[]
+}
+
 export interface DocumentQuery {
   filters: DocumentFilters
   text: TextMatch | null
+  leaveOut?: LeaveOut
   citedBy: ReferenceTargets | null
   citing: ReferenceTargets | null
 }
@@ -110,8 +115,15 @@ function requiredWhere(text: TextMatch): SQL[] {
     ...(text.phrases ?? []).map(
       (phrase) => or(nameHolds(phrase), sql`coalesce(${SEARCH_VECTOR} @@ ${phraseQuery(phrase)}, false)`, inContent) as SQL
     ),
-    ...(text.excluded ?? []).map((word) => sql`NOT (${nameHolds(word)} OR coalesce(${SEARCH_VECTOR} @@ ${wordQuery(word)}, false))`),
     ...(text.patterns ?? []).map((pattern) => sql`${NAME_HAYSTACK} LIKE ${namePatternLike(pattern)}`),
+  ]
+}
+
+function leaveOutWhere(leaveOut: LeaveOut | undefined): SQL[] {
+  if (!leaveOut) return []
+  return [
+    ...leaveOut.words.map((word) => sql`NOT (${nameHolds(word)} OR coalesce(${SEARCH_VECTOR} @@ ${wordQuery(word)}, false))`),
+    ...leaveOut.fileTypes.map((type) => sql`lower(${documents.filename}) NOT LIKE ${`%.${type}`}`),
   ]
 }
 
@@ -245,6 +257,7 @@ export function documentSearchWhere(reach: SearchReach, query: DocumentQuery): S
     ne(documents.scope, 'session'),
     ...filtersWhere(query.filters, reach.timeZone),
     query.text ? textWhere(query.text) : undefined,
+    ...leaveOutWhere(query.leaveOut),
     query.citedBy ? targetsWhere(query.citedBy) : undefined,
     query.citing ? sql`EXISTS (SELECT 1 FROM unnest(${f.referenceTokens}) AS token WHERE
       (token LIKE 'plan:%' AND regexp_replace(substr(token, 6), '[\\s\\-_]+', '', 'g') = ANY(${pgTextArray(query.citing.planKeys)}))

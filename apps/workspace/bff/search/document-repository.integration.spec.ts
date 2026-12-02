@@ -741,11 +741,23 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await found(officeReach(), query({}, reversed))).toEqual([])
     })
 
-    it('leaves out what names or says a left-out word', async () => {
-      const text = { text: 'Grundriss', contentKeys: [], excluded: ['ältere'], query: 'Grundriss -ältere' }
-      const hits = await found(officeReach(), query({}, text))
+    it('leaves out what names or says a left-out word, with text or without', async () => {
+      const text = { text: 'Grundriss', contentKeys: [], query: 'Grundriss -ältere' }
+      const hits = await found(officeReach(), { ...query({}, text), leaveOut: { words: ['ältere'], fileTypes: [] } })
       expect(hits).toContain('A1')
       expect(hits).not.toContain('A2')
+      const all = await found(officeReach(), query())
+      const withoutOld = await found(officeReach(), { ...query(), leaveOut: { words: ['ältere'], fileTypes: [] } })
+      expect(all).toContain('A2')
+      expect(withoutOld).toEqual(all.filter((key) => key !== 'A2'))
+    })
+
+    it('leaves out a file type', async () => {
+      const all = await found(officeReach(), query())
+      const withoutPdf = await found(officeReach(), { ...query(), leaveOut: { words: [], fileTypes: ['pdf'] } })
+      expect(withoutPdf.length).toBeGreaterThan(0)
+      expect(withoutPdf.length).toBeLessThan(all.length)
+      for (const key of withoutPdf) expect(key).not.toMatch(/^A1$|^A2$|^A3$/)
     })
 
     it('ranks a hit only near in meaning last and counts it apart', async () => {

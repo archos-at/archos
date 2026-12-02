@@ -203,6 +203,19 @@ describe('runSearch', () => {
     expect(answer.understood).toEqual({ parts: [{ kind: 'fileType', token: '*.ifc', value: 'ifc' }], terms: [] })
   })
 
+  it('leaves out what an exclusion names even with no text to search, and a typed type never widens the body’s', async () => {
+    await runSearch(session, {}, { text: '*.pdf -Entwurf -*.dwg', kinds: ['document'] })
+    const [, query] = repository.searchDocumentPage.mock.calls[0]
+    expect(query.text).toBeNull()
+    expect(query.leaveOut).toEqual({ words: ['Entwurf'], fileTypes: ['dwg'] })
+    expect(query.filters.fileTypes).toEqual(['pdf'])
+
+    await runSearch(session, {}, { text: '*.ifc', kinds: ['document'], filters: { fileTypes: ['pdf'] } })
+    expect(repository.searchDocumentPage.mock.calls[1][1].filters.fileTypes).toEqual(['none-of'])
+    await runSearch(session, {}, { text: '*.pdf', kinds: ['document'], filters: { fileTypes: ['pdf', 'dwg'] } })
+    expect(repository.searchDocumentPage.mock.calls[2][1].filters.fileTypes).toEqual(['pdf'])
+  })
+
   it('reads "von" before a member as the uploader and searches the rest of the words', async () => {
     vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
     repository.listCandidateDocuments.mockResolvedValue([{ id: 'd1', filename: 'bsk.pdf' }])
@@ -241,7 +254,8 @@ describe('runSearch', () => {
     const answer = await runSearch(session, {}, { text: '"Fluchtweg Länge" -Entwurf', kinds: ['document'] })
 
     const [, query] = repository.searchDocumentPage.mock.calls[0]
-    expect(query.text).toMatchObject({ phrases: ['Fluchtweg Länge'], excluded: ['Entwurf'], contentIds: ['da'] })
+    expect(query.text).toMatchObject({ phrases: ['Fluchtweg Länge'], contentIds: ['da'] })
+    expect(query.leaveOut).toEqual({ words: ['Entwurf'], fileTypes: [] })
     expect(query.text.similarIds ?? []).toEqual([])
     expect(answer.sections.document?.similar).toBe(1)
   })

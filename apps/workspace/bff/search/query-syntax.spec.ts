@@ -43,6 +43,19 @@ describe('parseSearchText', () => {
     expect(question.words).toEqual(['wo', 'steht', 'der', 'Fluchtweg'])
   })
 
+  it('reads a question ending in ?! or ?. as punctuation, not as a wildcard', () => {
+    for (const written of ['wo ist das?!', 'Wand?.']) expect(parseSearchText(written).patterns, written).toEqual([])
+  })
+
+  it('reads -*.pdf, -.pdf and -typ:pdf as leaving that file type out, never as a pattern that keeps it', () => {
+    for (const written of ['-*.pdf', '-.pdf', '-typ:pdf']) {
+      const parsed = parseSearchText(written)
+      expect(parsed.excludedFileTypes, written).toEqual(['pdf'])
+      expect(parsed.patterns, written).toEqual([])
+      expect(parsed.fileTypes, written).toEqual([])
+    }
+  })
+
   it('leaves a plan number with a hyphen and a time with a colon as words', () => {
     expect(parseSearchText('EP-05 10:30').words).toEqual(['EP-05', '10:30'])
   })
@@ -75,6 +88,26 @@ describe('resolveSearchText', () => {
     expect(resolved.uploaderIds).toEqual(['u_thomas', 'u_juergen'])
     expect(resolved.intent?.plain).toBe('Plan')
     expect(resolved.parts).toContainEqual({ kind: 'uploader', token: 'von Thomas', value: 'Thomas Baumeister, Jürgen Thomas' })
+  })
+
+  it('keeps the uploader chip to the words it read, punctuation of a word after it included', () => {
+    const resolved = resolve('von Matthias Erdgeschoss.')
+    expect(resolved.parts).toContainEqual({ kind: 'uploader', token: 'von Matthias', value: 'Matthias Bigl' })
+    expect(resolved.intent?.plain).toBe('Erdgeschoss')
+  })
+
+  it('reads a quoted name after "von" as the uploader', () => {
+    const resolved = resolve('von „Thomas Baumeister“ Statik')
+    expect(resolved.uploaderIds).toEqual(['u_thomas'])
+    expect(resolved.intent?.plain).toBe('Statik')
+    expect(resolved.parts).toContainEqual({ kind: 'uploader', token: 'von "Thomas Baumeister"', value: 'Thomas Baumeister' })
+  })
+
+  it('keeps what an exclusion alone leaves out, though there is no text to search', () => {
+    const resolved = resolve('*.pdf -Entwurf')
+    expect(resolved.intent).toBeNull()
+    expect(resolved.excluded).toEqual(['Entwurf'])
+    expect(resolved.fileTypes).toEqual(['pdf'])
   })
 
   it('matches a first or last name, so "Thomas" is everyone called Thomas', () => {
@@ -129,5 +162,11 @@ describe('withoutToken', () => {
   it('takes one written token out of the query and tidies the spaces', () => {
     expect(withoutToken('Grundriss *.ifc EG', '*.ifc')).toBe('Grundriss EG')
     expect(withoutToken('Pläne von Thomas', 'von Thomas')).toBe('Pläne')
+  })
+
+  it('takes the token out where it stands whole, never a piece of another token', () => {
+    expect(withoutToken('typ:ifc ifc', 'ifc')).toBe('typ:ifc')
+    expect(withoutToken('*.ifc .ifc', '.ifc')).toBe('*.ifc')
+    expect(withoutToken('von „Anna Müller“ Plan', 'von "Anna Müller"')).toBe('Plan')
   })
 })

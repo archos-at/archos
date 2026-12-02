@@ -7,9 +7,14 @@ export interface SearchSyntaxPart {
   value: string
 }
 
-export interface UploaderCandidate {
+export interface UploaderReading {
+  name: string
   token: string
-  names: readonly string[]
+  rest: string[]
+}
+
+export interface UploaderCandidate {
+  readings: UploaderReading[]
 }
 
 export interface ParsedSearchText {
@@ -18,6 +23,7 @@ export interface ParsedSearchText {
   excluded: string[]
   patterns: string[]
   fileTypes: string[]
+  excludedFileTypes: string[]
   projectNames: Array<{ token: string; name: string }>
   uploaders: UploaderCandidate[]
   parts: SearchSyntaxPart[]
@@ -68,7 +74,7 @@ function tokenize(text: string): RawToken[] {
   return tokens
 }
 
-const isWildcard = (word: string): boolean => word.includes('*') || /\?(?=.)/.test(word)
+const isWildcard = (word: string): boolean => word.includes('*') || /\?(?=[\p{L}\p{N}?])/u.test(word)
 
 export function wildcardCore(pattern: string): string {
   return pattern.replace(/[*?]+/g, ' ').trim()
@@ -84,7 +90,18 @@ function fileTypeOf(value: string): string | null {
 }
 
 export function parseSearchText(text: string): ParsedSearchText {
-  const parsed: ParsedSearchText = { words: [], phrases: [], excluded: [], patterns: [], fileTypes: [], projectNames: [], uploaders: [], parts: [] }
+  const parsed: ParsedSearchText = {
+    words: [],
+    phrases: [],
+    excluded: [],
+    patterns: [],
+    fileTypes: [],
+    excludedFileTypes: [],
+    projectNames: [],
+    uploaders: [],
+    parts: [],
+  }
+  const whole = (name: string, token: string): UploaderCandidate => ({ readings: [{ name, token, rest: [] }] })
   const tokens = tokenize(text)
   const addFileType = (token: string, value: string): void => {
     if (!parsed.fileTypes.includes(value)) parsed.fileTypes.push(value)
@@ -95,7 +112,7 @@ export function parseSearchText(text: string): ParsedSearchText {
     if (token.quoted) {
       const written = `${token.negated ? '-' : ''}${token.key ? `${token.key}:` : ''}"${token.text}"`
       if (token.key && PROJECT_KEYS.has(token.key)) parsed.projectNames.push({ token: written, name: token.text })
-      else if (token.key && UPLOADER_KEYS.has(token.key)) parsed.uploaders.push({ token: written, names: [token.text] })
+      else if (token.key && UPLOADER_KEYS.has(token.key)) parsed.uploaders.push(whole(token.text, written))
       else if (token.negated) {
         parsed.excluded.push(token.text)
         parsed.parts.push({ kind: 'exclude', token: written, value: token.text })
@@ -120,9 +137,16 @@ export function parseSearchText(text: string): ParsedSearchText {
         continue
       }
       if (UPLOADER_KEYS.has(key) && value) {
-        parsed.uploaders.push({ token: raw, names: [value] })
+        parsed.uploaders.push(whole(value, raw))
         continue
       }
+    }
+    const leftOutType = raw.startsWith('-') ? (DOTTED_EXTENSION.exec(raw.slice(1)) ?? /^-(?:typ|type|dateityp|filetype|ext):\*?\.?([a-z0-9]{1,8})$/i.exec(raw)) : null
+    if (leftOutType) {
+      const value = leftOutType[1].toLowerCase()
+      if (!parsed.excludedFileTypes.includes(value)) parsed.excludedFileTypes.push(value)
+      parsed.parts.push({ kind: 'exclude', token: raw, value: `.${value}` })
+      continue
     }
     const dotted = DOTTED_EXTENSION.exec(raw)
     if (dotted) {
@@ -151,13 +175,18 @@ export function parseSearchText(text: string): ParsedSearchText {
       parsed.parts.push({ kind: 'exclude', token: raw, value: word })
       continue
     }
+    if (UPLOADER_WORDS.has(raw.toLowerCase()) && next?.quoted && !next.negated && !next.key) {
+      parsed.uploaders.push(whole(next.text, `${raw} "${next.text}"`))
+      index += 1
+      continue
+    }
     if (UPLOADER_WORDS.has(raw.toLowerCase()) && next && !next.quoted && /^\p{L}/u.test(next.text)) {
       const first = next.text.replace(TRAILING_PUNCTUATION, '')
       const second = tokens[index + 2]
       const surname = second && !second.quoted && /^\p{Lu}/u.test(second.text) ? second.text.replace(TRAILING_PUNCTUATION, '') : null
+      const firstOnly: UploaderReading = { name: first, token: `${raw} ${next.text}`, rest: surname ? [surname] : [] }
       parsed.uploaders.push({
-        token: surname ? `${raw} ${next.text} ${second.text}` : `${raw} ${next.text}`,
-        names: surname ? [`${first} ${surname}`, first] : [first],
+        readings: surname ? [{ name: `${first} ${surname}`, token: `${raw} ${next.text} ${second.text}`, rest: [] }, firstOnly] : [firstOnly],
       })
       index += surname ? 2 : 1
       continue
@@ -196,6 +225,8 @@ export interface SearchTextIntent {
 
 export interface ResolvedSearchText {
   intent: SearchTextIntent | null
+  excluded: string[]
+  excludedFileTypes: string[]
   fileTypes: string[]
   projectIds: string[] | null
   uploaderIds: string[] | null
@@ -213,17 +244,17 @@ export const foldGerman = (value: string): string =>
     .replace(/ß/g, 'ss')
     .trim()
 
-function matchPeople(names: readonly string[], people: readonly ResolvedPerson[]): { found: ResolvedPerson[]; name: string } {
-  for (const name of names) {
-    const wanted = foldGerman(name)
+function matchPeople(readings: readonly UploaderReading[], people: readonly ResolvedPerson[]): { found: ResolvedPerson[]; reading: UploaderReading | null } {
+  for (const reading of readings) {
+    const wanted = foldGerman(reading.name)
     if (wanted.length < 2) continue
     const whole = people.filter((person) => foldGerman(person.name) === wanted)
-    if (whole.length > 0) return { found: whole, name }
+    if (whole.length > 0) return { found: whole, reading }
     if (wanted.includes(' ')) continue
     const byWord = people.filter((person) => foldGerman(person.name).split(/\s+/).some((part) => part === wanted))
-    if (byWord.length > 0) return { found: byWord, name }
+    if (byWord.length > 0) return { found: byWord, reading }
   }
-  return { found: [], name: '' }
+  return { found: [], reading: null }
 }
 
 function matchProjects(name: string, projects: readonly ResolvedProject[]): ResolvedProject[] {
@@ -242,16 +273,14 @@ export function resolveSearchText(
   const parts = [...parsed.parts]
   let uploaderIds: string[] | null = null
   for (const candidate of parsed.uploaders) {
-    const { found, name } = matchPeople(candidate.names, directory.people)
-    if (found.length === 0) {
-      words.push(...candidate.names[0].split(/\s+/))
+    const { found, reading } = matchPeople(candidate.readings, directory.people)
+    if (!reading) {
+      words.push(...candidate.readings[0].name.split(/\s+/))
       continue
     }
-    const rest = candidate.names[0].split(/\s+/).slice(name.split(/\s+/).length)
-    words.push(...rest)
-    const token = rest.length > 0 ? candidate.token.slice(0, candidate.token.length - rest.join(' ').length).trim() : candidate.token
+    words.push(...reading.rest)
     uploaderIds = [...new Set([...(uploaderIds ?? []), ...found.map((person) => person.userId)])]
-    parts.push({ kind: 'uploader', token, value: found.map((person) => person.name).join(', ') })
+    parts.push({ kind: 'uploader', token: reading.token, value: found.map((person) => person.name).join(', ') })
   }
   let projectIds: string[] | null = null
   for (const candidate of parsed.projectNames) {
@@ -280,6 +309,8 @@ export function resolveSearchText(
     : null
   return {
     intent,
+    excluded: parsed.excluded,
+    excludedFileTypes: parsed.excludedFileTypes,
     fileTypes: parsed.fileTypes,
     projectIds,
     uploaderIds,
@@ -300,9 +331,12 @@ export function likeFromWildcard(pattern: string): string {
 }
 
 export function withoutToken(text: string, token: string): string {
-  const at = text.indexOf(token)
-  if (at === -1) return text
-  return `${text.slice(0, at)}${text.slice(at + token.length)}`.replace(/\s{2,}/g, ' ').trim()
+  const written = text.replace(QUOTES, '"')
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const found = new RegExp(`(^|\\s)${escaped}(?=\\s|$)`).exec(written)
+  if (!found) return text
+  const at = found.index + found[1].length
+  return `${written.slice(0, at)}${written.slice(at + token.length)}`.replace(/\s{2,}/g, ' ').trim()
 }
 
 export function nameKey(value: string): string {

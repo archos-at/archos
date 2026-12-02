@@ -62,6 +62,7 @@ const FACET_KEYS: Record<SearchFacetDimension, FacetKey> = {
 }
 
 const NO_MATCH_ID = '00000000-0000-0000-0000-000000000000'
+const NO_FILE_TYPE = 'none-of'
 
 function narrowList(given: readonly string[] | undefined, understood: readonly string[] | null, none: string): string[] | undefined {
   if (!understood) return given ? [...given] : undefined
@@ -72,12 +73,12 @@ function narrowList(given: readonly string[] | undefined, understood: readonly s
 
 export function withUnderstoodFilters(filters: DocumentFilters | undefined, resolved: ResolvedSearchText): DocumentFilters | undefined {
   if (resolved.fileTypes.length === 0 && !resolved.projectIds && !resolved.uploaderIds) return filters
-  const fileTypes = [...new Set([...(filters?.fileTypes ?? []), ...resolved.fileTypes])].slice(0, 12)
+  const fileTypes = narrowList(filters?.fileTypes, resolved.fileTypes.length > 0 ? resolved.fileTypes : null, NO_FILE_TYPE)
   const projectIds = narrowList(filters?.projectIds, resolved.projectIds, NO_MATCH_ID)
   const uploadedBy = narrowList(filters?.uploadedBy, resolved.uploaderIds, NO_MATCH_ID)
   return {
     ...filters,
-    ...(fileTypes.length > 0 ? { fileTypes } : {}),
+    ...(fileTypes ? { fileTypes } : {}),
     ...(projectIds ? { projectIds } : {}),
     ...(uploadedBy ? { uploadedBy } : {}),
   }
@@ -304,7 +305,7 @@ async function searchDocuments(
   documents: Omit<DocumentQuery, 'text'> | null,
   page: { limit: number; offset: number },
   withFacets: boolean,
-  intent: SearchTextIntent | null = null
+  resolved: ResolvedSearchText | null = null
 ): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; unread: number | null; contentPartial: boolean; contentMs: number }> {
   const unreadCount = withFacets ? countUnreadDocuments(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
   unreadCount.catch(() => undefined)
@@ -318,7 +319,12 @@ async function searchDocuments(
     }
   }
   const text = body.text?.trim() || null
-  const structured: DocumentQuery = { ...documents, text: null }
+  const intent = resolved?.intent ?? null
+  const leaveOut =
+    resolved && (resolved.excluded.length > 0 || resolved.excludedFileTypes.length > 0)
+      ? { words: resolved.excluded, fileTypes: resolved.excludedFileTypes }
+      : undefined
+  const structured: DocumentQuery = { ...documents, text: null, ...(leaveOut ? { leaveOut } : {}) }
   const content = text && text.length >= CONTENT_MIN_CHARS ? await rankedContent(reach, structured, text) : NO_CONTENT
   const found = (content.hits ?? []).filter((hit) => keepsContent(hit, intent))
   const similar = found.filter((hit) => hit.lexical === false)
@@ -343,7 +349,6 @@ async function searchDocuments(
                 query: intent.query,
                 nameTerms: intent.nameTerms,
                 phrases: intent.phrases,
-                excluded: intent.excluded,
                 patterns: intent.patterns,
               }
             : {}),
@@ -441,7 +446,7 @@ export async function runTimedSearch(
   await Promise.all(
     searched.map(async (kind) => {
       if (kind === 'document') {
-        const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved?.intent ?? null)
+        const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
         sections.document = found.section
         facets = found.facets
         unread = found.unread
@@ -499,7 +504,7 @@ export async function listSearchDocumentsForExport(
     documents,
     { limit: max + 1, offset: 0 },
     false,
-    resolved?.intent ?? null
+    resolved
   )
   if (section.hits.length > max) {
     throw new UnprocessableError(`A plan list carries at most ${max} documents; narrow the search with a filter.`, {

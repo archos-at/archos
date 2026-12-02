@@ -45,11 +45,11 @@ export function UnderstoodChips({
     <div className={cn('flex min-w-0 items-center gap-2', className)} data-testid="search-understood">
       <span className="shrink-0 text-xs text-muted-foreground">{t('understood.label')}</span>
       <ActiveFilters>
-        {parts.map((part) => {
+        {parts.map((part, index) => {
           const label = understoodLabel(t, part)
           return (
             <RemovableChip
-              key={`${part.kind}:${part.token}`}
+              key={`${index}:${part.kind}:${part.token}`}
               label={label}
               removeLabel={t('understood.remove', { token: part.token })}
               onRemove={() => onText(withoutToken(text, part.token))}
