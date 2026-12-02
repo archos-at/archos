@@ -47,6 +47,7 @@ import { CONTENT_MAX, FileBrowserSkeleton, levelTransition } from './file-browse
 import { mayWriteAt, type BriefSlice, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 import { canAcceptFolderDrop, folderDepthOf } from '../lib/folder-nesting'
 import { useSelectionGestures } from '../hooks/use-selection-gestures'
+import { useLevelUpKeys } from '../hooks/use-level-up-keys'
 export { mayWriteAt, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 
 interface FileBrowserPaneProps {
@@ -194,6 +195,7 @@ export function FileBrowserPane({
 
   const picking = selection?.active === true
   const gestures = useSelectionGestures(selection?.onReplace && writableHere && !semantic.active && query.trim() === '' ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
+  useLevelUpKeys(gestures.ref, folderNav, !semantic.active && query.trim() === '')
   const toggleSelected = selection?.onToggle ?? noToggle
   const moveInSheet = useMoveInSheet()
 

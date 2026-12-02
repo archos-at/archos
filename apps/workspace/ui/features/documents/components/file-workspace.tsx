@@ -25,6 +25,7 @@ import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortParam } from '../hooks/use-root-sort-param'
+import { useLevelScroll } from '../hooks/use-level-scroll'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
@@ -188,6 +189,7 @@ function ShelfListing({
     retryListing,
   } = useFileWorkspaceView({ shelf, state, writableHere, handlers })
   const phone = usePhoneLayout()
+  const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
   const { exit: exitSelection, set: setSelection, start: startSelection, replace: replaceSelection } = selection
@@ -396,7 +398,7 @@ function ShelfListing({
         {/* On a phone the Hochladen button floats over the foot of the list, so
             the list ends the button's height plus its 1rem offset and a 1rem gap (6rem) above the screen's edge: the last
             card is never under it. */}
-        <div
+        <div ref={levelScrollRef}
           className={cn(
             'scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto',
             inSheet && !uploadFab && 'pb-[env(safe-area-inset-bottom)]',

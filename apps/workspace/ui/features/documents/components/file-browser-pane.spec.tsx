@@ -760,3 +760,62 @@ describe('FileBrowserPane — the read state (KAN-86)', () => {
     expect(firstCard.compareDocumentPosition(readState) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
+
+describe('FileBrowserPane — a key goes up a level', () => {
+  const folders: FolderItem[] = [
+    { id: 'root-1', parentId: null, name: 'Pläne', path: '/Pläne' },
+    { id: 'child-1', parentId: 'root-1', name: 'EG', path: '/Pläne/EG' },
+  ]
+  const navAt = (currentFolderId: string | null, onNavigate = vi.fn()) => ({
+    folders,
+    currentFolderId,
+    onNavigate,
+    onCreateFolder: vi.fn(async () => true),
+    onRenameFolder: vi.fn(async () => true),
+    onDeleteFolder: vi.fn(async () => true),
+  })
+
+  it.each([
+    ['Backspace', '{Backspace}'],
+    ['Alt+ArrowUp', '{Alt>}{ArrowUp}{/Alt}'],
+    ['Cmd+ArrowUp', '{Meta>}{ArrowUp}{/Meta}'],
+  ])('%s opens the parent folder', async (_name, keys) => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [{ ...files[0], folderId: 'child-1' }], folderNav: navAt('child-1', onNavigate) })
+
+    screen.getByTestId('file-card').focus()
+    await user.keyboard(keys)
+    expect(onNavigate).toHaveBeenCalledWith('root-1')
+  })
+
+  it('goes from a top-level folder to All Files, from a page with nothing focused', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [], folderNav: navAt('root-1', onNavigate) })
+
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).toHaveBeenCalledWith(null)
+  })
+
+  it('leaves Backspace to a field the reader is typing in', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [], folderNav: navAt('child-1', onNavigate) })
+
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  it('does nothing at All Files, where there is no level above', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ folderNav: navAt(null, onNavigate) })
+
+    screen.getAllByTestId('file-card')[0]?.focus()
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+})
