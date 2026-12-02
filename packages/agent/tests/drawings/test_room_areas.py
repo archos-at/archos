@@ -55,3 +55,14 @@ def test_a_measured_area_at_a_confirmed_scale_matches_when_the_schedule_lies_in_
 
     assert pair.checks["area"] == check
     assert pair.area_difference == pytest.approx(18.0 - schedule, abs=1e-3)
+
+
+def test_an_outline_holding_two_stamps_gives_its_combined_area_to_neither() -> None:
+    drawn = FloorSheet()
+    drawn.page.text(*drawn.at(3.5, 5.2), "0.05 Hall", size=9)
+    drawn.page.text(*drawn.at(6.5, 5.2), "0.06 Store", size=9)
+    sheet = sheet_of(drawn.page)
+
+    rooms = {room.number: room for room in with_measured_areas(sheet, plan_rooms(sheet, 1), 1)}
+
+    assert rooms["0.05"].measured is None and rooms["0.06"].measured is None

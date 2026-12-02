@@ -19,13 +19,17 @@ def _centre(room: PlanRoom) -> ShapelyPoint:
     return ShapelyPoint(x + width / 2, y + height / 2)
 
 
-def _measured(found: sheet_rooms.RoomsFound, room: PlanRoom) -> MeasuredArea | None:
+def _measured(found: sheet_rooms.RoomsFound, room: PlanRoom, rooms: Sequence[PlanRoom]) -> MeasuredArea | None:
     centre = _centre(room)
     for detected in found.rooms:
         answer = detected.answer
-        if isinstance(answer, Measurement) and Polygon(detected.points).contains(centre):
-            low, high = answer.interval
-            return MeasuredArea(answer.value, low, high, answer.provenance, answer.scale.ratio)
+        outline = Polygon(detected.points)
+        if not (isinstance(answer, Measurement) and outline.contains(centre)):
+            continue
+        if detected.stamps_inside > 1 or sum(outline.contains(_centre(other)) for other in rooms) > 1:
+            return None
+        low, high = answer.interval
+        return MeasuredArea(answer.value, low, high, answer.provenance, answer.scale.ratio)
     return None
 
 
@@ -35,4 +39,4 @@ def with_measured_areas(sheet: Sheet, rooms: Sequence[PlanRoom], page: int) -> l
     found = sheet_rooms.detect_rooms(sheet, Request(page=page))
     if not isinstance(found, sheet_rooms.RoomsFound):
         return list(rooms)
-    return [room if room.area is not None else replace(room, measured=_measured(found, room)) for room in rooms]
+    return [room if room.area is not None else replace(room, measured=_measured(found, room, rooms)) for room in rooms]

@@ -35,9 +35,11 @@ outside agent over MCP.
 - **Area.** Kept within ±0.5 % of the schedule's value or ±0.05 m², whichever
   is larger; outside it is a deviation. Where several columns hold an area, the
   net floor area column wins and the others are named as not compared.
-- **A stamp that prints no area** takes `measured`: the area of the room it
-  sits in, detected from the walls (`detect_rooms`), with its interval and
-  provenance. At a confirmed scale it is kept when the schedule's area lies in
+- **A stamp that prints no area** takes `measured` when its centre lies inside
+  a room detected from the walls (`detect_rooms`): that room's area, with its
+  interval and provenance. A stamp no detected room holds, or one sharing its
+  outline with another stamp (a wall missing from the linework, so the area
+  would cover both), gets no measured area. At a confirmed scale it is kept when the schedule's area lies in
   the interval widened by the tolerance, else a deviation; at a scale read from
   the drawing alone it stays undecided and the panel shows the measured area.
   The backend reads the plan's bytes without the person's calibrations, so
