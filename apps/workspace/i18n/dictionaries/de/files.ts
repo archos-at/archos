@@ -1826,11 +1826,13 @@ export const files: typeof en.files = {
     measure: {
       label: 'Messen',
       modesLabel: 'Was messen',
-      modes: { distance: 'Strecke', path: 'Weg', area: 'Fläche' },
+      modes: { distance: 'Strecke', path: 'Weg', area: 'Fläche', room: 'Raum', count: 'Zählen' },
       modeHelp: {
         distance: 'Abstand zwischen zwei Punkten',
         path: 'Länge über mehrere Punkte, etwa einen Fluchtweg',
         area: 'Fläche aus ihren Ecken, etwa einen Raum',
+        room: 'Ein Klick in einen Raum ergibt seine Fläche, Türöffnungen werden geschlossen',
+        count: 'Kasten um ein Symbol ziehen, etwa eine Tür: alle gleichen auf der Seite werden gezählt',
       },
       hint: {
         distance: {
@@ -1846,6 +1848,11 @@ export const files: typeof en.files = {
           next: 'Die nächste Ecke anklicken, der Reihe nach',
           close:
             'Weitere Ecken anklicken, ein Klick auf die erste Ecke oder „Fertig“ schließt die Fläche',
+        },
+        room: { start: 'Klicken Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
+        count: {
+          start: 'Klicken Sie auf eine Ecke eines Kastens um ein Symbol',
+          next: 'Jetzt die gegenüberliegende Ecke anklicken',
         },
         escape: 'Esc bricht ab',
       },
@@ -1863,6 +1870,11 @@ export const files: typeof en.files = {
           next: 'Die nächste Ecke antippen, der Reihe nach',
           close: 'Weitere Ecken antippen, dann die erste Ecke oder „Fertig“',
         },
+        room: { start: 'Tippen Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
+        count: {
+          start: 'Tippen Sie auf eine Ecke eines Kastens um ein Symbol',
+          next: 'Jetzt die gegenüberliegende Ecke antippen',
+        },
         zoom: 'Zum genauen Messen mit zwei Fingern hineinzoomen',
       },
       closeArea: 'Fläche schließen',
@@ -1879,6 +1891,19 @@ export const files: typeof en.files = {
       readingLabel: 'Messung',
       withTolerance: '{value} ± {tolerance}',
       printedCheck: { true: 'Maßzahl {figure} stimmt überein', false: 'Maßzahl {figure} weicht ab, bitte prüfen', null: 'Maßzahl {figure} gedruckt, nicht verglichen' },
+      printedAreaCheck: {
+        true: 'Gedruckte Fläche {figure} stimmt überein',
+        false: 'Gedruckte Fläche {figure} weicht ab, bitte prüfen',
+        null: 'Gedruckte Fläche {figure}, nicht verglichen',
+      },
+      roomStamp: 'Raumstempel: {name}',
+      count: {
+        found: '{total, plural, one {# gefunden} other {# gefunden}}',
+        keptNamed: '{name}: {total} gezählt',
+        namePlaceholder: 'Was, z. B. Türen',
+        keep: 'Als Anmerkung behalten',
+        kept: 'Als Anmerkung behalten',
+      },
       perimeter: 'Umfang {value}',
       shape: { line: 'Strecke', path: 'Weglänge', polygon: 'Fläche' },
       basis: {
@@ -1899,6 +1924,9 @@ export const files: typeof en.files = {
         two_regions: 'Die Messung reicht über zwei Zeichnungen mit verschiedenem Maßstab.',
         scan: 'Diese Seite ist ein Scan ohne Linien. Darauf lässt sich nicht messen.',
         not_an_area: 'Diese Ecken ergeben keine Fläche. Klicken Sie der Reihe nach um die Fläche.',
+        no_room:
+          'Hier ist kein geschlossener Raum zu finden. Klicken Sie mitten in einen Raum oder messen Sie ihn mit „Fläche“.',
+        no_symbol: 'Im Kasten liegt kein ganzes Symbol. Ziehen Sie den Kasten um das ganze Symbol.',
         other: 'Das lässt sich hier nicht messen.',
       },
       measuring: 'Wird gemessen …',

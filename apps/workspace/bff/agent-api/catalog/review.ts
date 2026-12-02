@@ -465,12 +465,16 @@ export const reviewOperations = [
     name: 'document-measure',
     feature: FEATURE_FLAGS.drawingMeasure,
     domain: 'review',
-    summary: 'Measure a distance, a path or an area on a page of a PDF drawing, or snap points to its linework',
+    summary:
+      'Measure a distance, a path, an area or the room at a point on a page of a PDF drawing, count a symbol, or snap points',
     description:
       'Measures on a page of the document’s current version, from the file’s linework: `distance` (two points), `path` (two or ' +
-      'more), `area` (three or more corners in order); `snap` says where each point ties to a line end or corner. Points are ' +
-      'shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, or no number ' +
-      'with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it with annotation-create.',
+      'more), `area` (three or more corners in order), `room` (one point inside a room: its area from the walls, door openings ' +
+      'closed, the outline as `points` and the room stamp inside), `count` (two opposite corners of a box around one symbol: ' +
+      'how often it recurs, turned or mirrored, with a box each); `snap` says where each point ties to a line end or corner. ' +
+      'Points are shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, a ' +
+      'count, or no number with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it ' +
+      'with annotation-create (a room as a `polygon` on its `points`).',
     method: 'POST',
     path: '/api/documents/[id]/measure',
     params: documentParams,

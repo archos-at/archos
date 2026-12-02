@@ -1806,11 +1806,13 @@ export const files = {
     measure: {
       label: 'Measure',
       modesLabel: 'What to measure',
-      modes: { distance: 'Distance', path: 'Path', area: 'Area' },
+      modes: { distance: 'Distance', path: 'Path', area: 'Area', room: 'Room', count: 'Count' },
       modeHelp: {
         distance: 'The distance between two points',
         path: 'The length along several points, such as an escape route',
         area: 'An area from its corners, such as a room',
+        room: 'One click inside a room gives its area, door openings closed',
+        count: 'Draw a box around one symbol, such as a door: every one like it on the page is counted',
       },
       hint: {
         distance: { start: 'Click where the distance starts', next: 'Now click where it ends' },
@@ -1823,6 +1825,8 @@ export const files = {
           next: 'Click the next corner, in order',
           close: 'Click more corners; click the first corner or "Done" to close the area',
         },
+        room: { start: 'Click inside the room whose area you need', next: 'Finding the room' },
+        count: { start: 'Click one corner of a box around a symbol', next: 'Now click the opposite corner' },
         escape: 'Esc cancels',
       },
       hintTouch: {
@@ -1836,6 +1840,8 @@ export const files = {
           next: 'Tap the next corner, in order',
           close: 'Tap more corners, then the first corner or "Done"',
         },
+        room: { start: 'Tap inside the room whose area you need', next: 'Finding the room' },
+        count: { start: 'Tap one corner of a box around a symbol', next: 'Now tap the opposite corner' },
         zoom: 'Pinch to zoom in for a precise measurement',
       },
       closeArea: 'Close the area',
@@ -1852,6 +1858,19 @@ export const files = {
       readingLabel: 'Measurement',
       withTolerance: '{value} ± {tolerance}',
       printedCheck: { true: 'Printed figure {figure} agrees', false: 'Printed figure {figure} differs, please check', null: 'Printed figure {figure}, not compared' },
+      printedAreaCheck: {
+        true: 'Printed area {figure} agrees',
+        false: 'Printed area {figure} differs, please check',
+        null: 'Printed area {figure}, not compared',
+      },
+      roomStamp: 'Room stamp: {name}',
+      count: {
+        found: '{total, plural, one {# found} other {# found}}',
+        keptNamed: '{name}: {total} counted',
+        namePlaceholder: 'What, e.g. doors',
+        keep: 'Keep as annotation',
+        kept: 'Kept as annotation',
+      },
       perimeter: 'Perimeter {value}',
       shape: { line: 'Distance', path: 'Path length', polygon: 'Area' },
       basis: {
@@ -1872,6 +1891,8 @@ export const files = {
         two_regions: 'The measurement spans two drawings at different scales.',
         scan: 'This page is a scan without lines. It cannot be measured.',
         not_an_area: 'These corners do not make an area. Click around the area in order.',
+        no_room: 'No closed room is found here. Click well inside a room, or measure it with "Area".',
+        no_symbol: 'No whole symbol lies inside the box. Draw the box around the whole symbol.',
         other: 'This cannot be measured here.',
       },
       measuring: 'Measuring …',

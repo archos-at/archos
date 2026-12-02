@@ -97,6 +97,38 @@ export function measured(operation: string, points: PagePoint[]): TapeMeasuremen
   }
 }
 
+const WALLS_X = [50, 190, 330, 450, 570]
+const BANDS_Y: [number, number][] = [
+  [80, 270],
+  [270, 320],
+  [320, 500],
+]
+
+function roomAt([sx, sy]: PagePoint): PagePoint[] | null {
+  const x = sx * SHEET_WIDTH
+  const y = (1 - sy) * SHEET_HEIGHT
+  const band = BANDS_Y.find(([low, high]) => y > low && y < high)
+  if (!band || x <= WALLS_X[0] || x >= WALLS_X[WALLS_X.length - 1]) return null
+  const corridor = band[0] === 270
+  const left = corridor ? WALLS_X[0] : (WALLS_X.findLast((wall) => wall < x) ?? WALLS_X[0])
+  const right = corridor ? WALLS_X[WALLS_X.length - 1] : (WALLS_X.find((wall) => wall > x) ?? WALLS_X[0])
+  return [share(left, band[0]), share(right, band[0]), share(right, band[1]), share(left, band[1])]
+}
+
+function counted([a, b]: PagePoint[]) {
+  const box: [number, number, number, number] = [
+    Math.min(a[0], b[0]),
+    Math.min(a[1], b[1]),
+    Math.abs(b[0] - a[0]),
+    Math.abs(b[1] - a[1]),
+  ]
+  const step = 140 / SHEET_WIDTH
+  const boxes = [-2, -1, 0, 1, 2]
+    .map((offset): [number, number, number, number] => [+(box[0] + offset * step).toFixed(5), box[1], box[2], box[3]])
+    .filter(([x, , w]) => x >= 0 && x + w <= 1)
+  return { total: boxes.length, example: box, boxes }
+}
+
 const reading = ({ value, unit, low, high, provenance, scaleState, scaleRatio }: TapeMeasurement) => ({
   value,
   unit,
@@ -185,7 +217,13 @@ export const tapeFetch = (inner: typeof fetch) => {
     if (url.endsWith(`${root}/measure`) && method === 'POST') {
       const { operation, points } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[] }
       await new Promise((resolve) => setTimeout(resolve, 450))
+      if (operation === 'count') return json({ count: counted(points) })
       if (unscaled()) return json({ noNumber: NO_SCALE })
+      if (operation === 'room') {
+        const outline = roomAt(points[0])
+        if (!outline) return json({ noNumber: { ...NO_SCALE, code: 'no_room', reason: 'no closed room was found' } })
+        return json({ measurement: { ...measured('area', outline), room: ['Bedroom'] } })
+      }
       return json({ measurement: measured(operation, points) })
     }
     if (!url.includes(`${root}/annotations`)) return inner(input, init)

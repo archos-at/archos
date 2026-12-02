@@ -43,6 +43,22 @@ describe('what the engine answers', () => {
   })
 })
 
+describe('the room and the count', () => {
+  it('takes exactly one point for a room and exactly two corners for a count', () => {
+    expect(accepts({ page: 1, operation: 'room', points: [[0.5, 0.5]] })).toBe(true)
+    expect(accepts({ page: 1, operation: 'room', points: [[0.5, 0.5], [0.6, 0.6]] })).toBe(false)
+    expect(accepts({ page: 1, operation: 'count', points: [[0.1, 0.1], [0.2, 0.2]] })).toBe(true)
+    expect(accepts({ page: 1, operation: 'count', points: [[0.1, 0.1]] })).toBe(false)
+  })
+
+  it('reads a count with its boxes, and a refusal that found no room', () => {
+    const count = { total: 2, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.1, 0.1, 0.05, 0.05], [0.5, 0.5, 0.05, 0.05]] }
+    expect(measureResponseSchema.parse({ count })).toEqual({ count })
+    const noRoom = { code: 'no_room', reason: 'r', remedy: 'm', scaleState: null, candidates: [] }
+    expect(measureResponseSchema.parse({ noNumber: noRoom })).toEqual({ noNumber: noRoom })
+  })
+})
+
 describe('which document it reads', () => {
   it('reads a PDF by its file name, and addresses the route by the document’s id', () => {
     expect(isTapeDocument({ filename: 'Grundriss EG.PDF' })).toBe(true)

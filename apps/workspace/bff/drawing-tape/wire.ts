@@ -7,17 +7,21 @@ import {
   SCALE_STATES,
 } from '@/lib/annotations/measure-shapes'
 
-export const TAPE_OPERATIONS = ['distance', 'path', 'area', 'snap'] as const
+export const TAPE_OPERATIONS = ['distance', 'path', 'area', 'room', 'count', 'snap'] as const
 export type TapeOperation = (typeof TAPE_OPERATIONS)[number]
 
-const FEWEST_POINTS: Record<TapeOperation, number> = { distance: 2, path: 2, area: 3, snap: 1 }
+const FEWEST_POINTS: Record<TapeOperation, number> = { distance: 2, path: 2, area: 3, room: 1, count: 2, snap: 1 }
+const EXACT: ReadonlySet<TapeOperation> = new Set(['distance', 'room', 'count'])
 
 export const measureRequestSchema = z
   .object({
     page: z.number().int().min(1).max(100_000).describe('The page, starting at 1.'),
     operation: z
       .enum(TAPE_OPERATIONS)
-      .describe('`distance` (two points), `path` (two or more), `area` (three or more corners in order), or `snap`.'),
+      .describe(
+        '`distance` (two points), `path` (two or more), `area` (three or more corners in order), `room` (one point ' +
+          'inside a room), `count` (two opposite corners of a box around one symbol), or `snap`.'
+      ),
     points: z
       .array(pagePointSchema)
       .min(1)
@@ -27,7 +31,7 @@ export const measureRequestSchema = z
   .strict()
   .superRefine((value, context) => {
     const fewest = FEWEST_POINTS[value.operation]
-    const exact = value.operation === 'distance'
+    const exact = EXACT.has(value.operation)
     if (value.points.length < fewest || (exact && value.points.length !== fewest)) {
       context.addIssue({
         code: 'custom',
@@ -55,6 +59,7 @@ export const tapeMeasurementSchema = z.object({
   verdict: z.enum(['met', 'not_met', 'undecidable']).nullable(),
   reasons: z.array(z.string()),
   points: z.array(place),
+  room: z.array(z.string().max(200)).max(12).optional(),
 })
 export type TapeMeasurement = z.infer<typeof tapeMeasurementSchema>
 
@@ -67,6 +72,8 @@ export const TAPE_CODES = [
   'two_regions',
   'scan',
   'not_an_area',
+  'no_room',
+  'no_symbol',
   'other',
 ] as const
 export type TapeCode = (typeof TAPE_CODES)[number]
@@ -90,8 +97,18 @@ export const tapeSnapSchema = z.object({
 })
 export type TapeSnap = z.infer<typeof tapeSnapSchema>
 
+const shareBox = z.tuple([z.number(), z.number(), z.number(), z.number()])
+
+export const tapeCountSchema = z.object({
+  total: z.number().int().min(0),
+  example: shareBox,
+  boxes: z.array(shareBox).max(200),
+})
+export type TapeCount = z.infer<typeof tapeCountSchema>
+
 export const measureResponseSchema = z.union([
   z.object({ measurement: tapeMeasurementSchema }).strict(),
+  z.object({ count: tapeCountSchema }).strict(),
   z.object({ noNumber: tapeNoNumberSchema }).strict(),
   z.object({ snap: z.array(tapeSnapSchema) }).strict(),
 ])

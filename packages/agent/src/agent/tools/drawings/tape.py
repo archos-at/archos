@@ -18,6 +18,7 @@ from agent.drawings.sheet_answers import CAUSE_OF_UNSNAPPED
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Cause
 from agent.drawings.sheet_answers import Measurement
+from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_types import inert
 
 from ..look.resolve import stated_document
@@ -27,7 +28,8 @@ from .measure_register import measure
 from .sheet_source import LoadedSheet
 from .sheet_source import load_resolved_sheet
 
-TapeOperation = Literal["distance", "path", "area", "snap"]
+TapeOperation = Literal["distance", "path", "area", "room", "count", "snap"]
+EXACT_POINTS: dict[str, int] = {"distance": 2, "room": 1, "count": 2}
 MAX_POINTS = 60
 Share = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
@@ -71,6 +73,7 @@ def _measurement(answer: Measurement) -> dict[str, Any]:
         "verdict": outcome.verdict if outcome is not None else None,
         "reasons": list(outcome.reasons) if outcome is not None else [],
         "points": _pairs(answer.points),
+        "room": list(answer.room),
     }
 
 
@@ -91,7 +94,13 @@ def _no_number(
 _SCAN_READS_AS: frozenset[str] = frozenset({"uncalibrated", "none_in_reach"})
 
 
-def structured(answer: Answer, scan: bool = False) -> dict[str, Any]:
+def _count(found: Count) -> dict[str, Any]:
+    return {"total": found.total, "example": list(found.example), "boxes": [list(box) for box in found.boxes]}
+
+
+def structured(answer: Answer | Count, scan: bool = False) -> dict[str, Any]:
+    if isinstance(answer, Count):
+        return {"count": _count(answer)}
     if isinstance(answer, Measurement):
         return {"measurement": _measurement(answer)}
     state = answer.scale.state if answer.scale is not None else None
@@ -105,12 +114,19 @@ def arguments_of(request: TapeRequest) -> DrawingMeasureInput:
         return DrawingMeasureInput.model_validate(
             {"operation": "distance", "page": request.page, "from": points[0], "to": points[-1]}
         )
+    if request.operation == "room":
+        return DrawingMeasureInput.model_validate({"operation": "room", "page": request.page, "from": points[0]})
+    if request.operation == "count":
+        (ax, ay), (bx, by) = points[0], points[-1]
+        region = [min(ax, bx), min(ay, by), abs(bx - ax), abs(by - ay)]
+        return DrawingMeasureInput(operation="count", page=request.page, region=region)
     return DrawingMeasureInput(operation=request.operation, page=request.page, points=points)
 
 
 def measured(loaded: LoadedSheet, request: TapeRequest) -> dict[str, Any]:
-    if request.operation == "distance" and len(request.points) != 2:
-        return _no_number("other", "a distance needs two points", "pass exactly two")
+    exact = EXACT_POINTS.get(request.operation)
+    if exact is not None and len(request.points) != exact:
+        return _no_number("other", f"'{request.operation}' takes exactly {exact} point(s)", f"pass exactly {exact}")
     return structured(measure(loaded, arguments_of(request), as_placed=True), loaded.sheet.scan)
 
 
