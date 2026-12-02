@@ -107,6 +107,8 @@ reproduces there. These are Bombadil's, not ours:
 | `--reproduce` diverged | the database kept the first run's data; replay only on the stack directory the run started from |
 | A hydration mismatch on every load | Bombadil's default instrumentation rewrites the inline payload scripts; `explore.sh` turns instrumentation off, so this means someone turned it back on |
 | `Error: no actions available` | nothing clickable was left; the trace's last state shows the page. A session ender that got through is a gap in `ENDS_THE_SESSION` in `spec.ts` |
+| `Error: no actions available` on `about:blank`, right after a click on `Zurück` / `Back` | its tab starts at `about:blank`, and the back link goes back in the browser's history |
+| `noErrorToasts`: „Das Protokoll konnte nicht abgelegt werden“, „The upload failed.“ or another write that stores a file | the local stack runs no object storage (`SEAWEED_ENDPOINT is not set` in `logs/gateway.log`); check that line before treating the toast as a finding |
 
 ## Evidence
 
