@@ -1,0 +1,210 @@
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from agent.tools.documents import draft_store
+from agent.tools.documents import views
+from agent.tools.documents.draft_store import DRAFT_ROOT
+from agent.tools.documents.draft_store import PRESENTED_KEY
+from agent.tools.documents.draft_store import PRESENTED_TITLE_KEY
+from agent.tools.documents.draft_store import DraftBackend
+
+from .conftest import CONVERSATION
+from .conftest import _bind_context
+from .conftest import _draft_cards
+
+PAGE = "<div class='panel'><canvas class='chart' style='height:240px'></canvas></div>"
+VIEW = f"{DRAFT_ROOT}flaechenvergleich.html"
+
+
+@pytest.fixture(autouse=True)
+def _views_use_the_one_store(_one_store, monkeypatch) -> None:
+    async def _backend(conversation_id: str, dsn: str | None = None) -> DraftBackend:
+        return DraftBackend(store=_one_store, conversation_id=conversation_id)
+
+    monkeypatch.setattr(views, "get_draft_backend", _backend)
+
+
+def _stored(store, path: str = VIEW) -> dict:
+    item = store.get(draft_store.draft_namespace(CONVERSATION), path)
+    assert item is not None
+    return item.value
+
+
+class TestShowingAView:
+    async def test_it_writes_the_page_and_puts_its_card_up(self, _one_store, registry) -> None:
+        answer = await views.run_show_view("Flächenvergleich", PAGE)
+
+        assert answer == (
+            f"Shown to the person above your reply as Flächenvergleich ({VIEW}). Do not restate it. "
+            "To change it, call show_view again with the same path."
+        )
+        [card] = _draft_cards(registry)
+        assert (card["path"], card["title"], card["version"], card["media_type"]) == (
+            VIEW,
+            "Flächenvergleich",
+            1,
+            "text/html",
+        )
+        stored = _stored(_one_store)
+        assert (stored["content"], stored[PRESENTED_KEY], stored[PRESENTED_TITLE_KEY]) == (
+            PAGE,
+            True,
+            "Flächenvergleich",
+        )
+
+    async def test_the_same_path_again_updates_the_same_card(self, _one_store, registry) -> None:
+        await views.run_show_view("Flächenvergleich", PAGE)
+        await views.run_show_view("Flächenvergleich", "<p>neu</p>", VIEW)
+
+        [card] = _draft_cards(registry)
+        assert card["version"] == 2
+        assert _stored(_one_store)["content"] == "<p>neu</p>"
+
+    async def test_a_given_path_is_kept(self, _one_store, registry) -> None:
+        path = f"{DRAFT_ROOT}kosten.html"
+        answer = await views.run_show_view("Kosten", PAGE, path)
+        assert f"({path})" in answer
+        assert _draft_cards(registry)[-1]["path"] == path
+
+    async def test_the_text_is_stored_nfc(self, _one_store, registry) -> None:
+        await views.run_show_view("Flächenvergleich", "<p>Fläche</p>")
+        assert _stored(_one_store)["content"] == "<p>Fläche</p>"
+
+    async def test_an_edit_after_showing_keeps_the_card_and_its_title(self, _one_store, registry) -> None:
+        await views.run_show_view("Flächenvergleich", PAGE)
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.aedit(VIEW, "240px", "300px")).error is None
+        [card] = _draft_cards(registry)
+        assert (card["version"], card["title"]) == (2, "Flächenvergleich")
+
+
+class TestTheDefaultPath:
+    @pytest.mark.parametrize(
+        ("title", "slug"),
+        [
+            ("Flächenvergleich", "flaechenvergleich"),
+            ("Kosten 2026 – Variante B", "kosten-2026-variante-b"),
+            ("Größe & Maße", "groesse-masse"),
+            ("!!!", "view"),
+        ],
+    )
+    def test_it_is_a_slug_of_the_title(self, title: str, slug: str) -> None:
+        assert views.view_slug(title) == slug
+
+
+class TestViewportHeights:
+    @pytest.mark.parametrize(
+        ("html", "token"),
+        [
+            ("<div style='height:100vh'></div>", "100vh"),
+            ("<style>.a{min-height:calc(50dvh - 2px)}</style>", "50dvh"),
+            ("<style>.a{height:.5svh}</style>", ".5svh"),
+            ("<style>.a{height:80LVH}</style>", "80LVH"),
+            ("<style>.a{font-size:2vmax}</style>", "2vmax"),
+            ("<style>html,body{margin:0;height:100%}</style>", "height:100%"),
+            ("<style>body {\n  min-height: 100%;\n}</style>", "min-height: 100%"),
+            ("<style>:root, html { height : 100% }</style>", "height : 100%"),
+        ],
+    )
+    async def test_it_is_refused_naming_the_token(self, html: str, token: str, registry) -> None:
+        answer = await views.run_show_view("Plan", html)
+        assert answer.startswith(f"Error: The page uses `{token}`")
+        assert "Nothing was shown" in answer
+        assert _draft_cards(registry) == []
+
+    @pytest.mark.parametrize(
+        "html",
+        [
+            "<p>Die VHS-Kassette und vh in Prosa</p>",
+            "<style>.chart{height:240px;width:100%}</style>",
+            "<style>body{margin:0}.wrap{height:100%}</style>",
+            "<style>html{max-height:100%}</style>",
+            "<style>.a{width:100vw}</style>",
+            "<img src='data:image/png;base64,AAAA9vhQ=='>",
+            "<script>document.body.style.height = '100%'</script>",
+        ],
+    )
+    def test_other_heights_pass(self, html: str) -> None:
+        assert views.viewport_refusal(html) is None
+
+    def test_a_long_page_is_scanned_quickly(self) -> None:
+        html = "body " * 50_000 + "1" * 50_000
+        assert views.viewport_refusal(html) is None
+
+    def test_a_long_digit_run_without_a_unit_is_scanned_in_linear_time(self) -> None:
+        started = time.perf_counter()
+        assert views.viewport_refusal("1" * 200_000) is None
+        assert time.perf_counter() - started < 1
+
+
+class TestRefusals:
+    async def test_a_path_outside_the_working_directory_is_refused(self, registry) -> None:
+        answer = await views.run_show_view("Plan", PAGE, "/projekt/plan.html")
+        assert answer.startswith("Error: `/projekt/plan.html` is not a view path")
+        assert _draft_cards(registry) == []
+
+    async def test_a_path_that_is_not_html_is_refused(self, registry) -> None:
+        answer = await views.run_show_view("Plan", PAGE, f"{DRAFT_ROOT}plan.md")
+        assert "is not a view path" in answer
+
+    async def test_an_empty_title_is_refused(self, registry) -> None:
+        assert (await views.run_show_view("  ", PAGE)).startswith("Error: `title` is empty")
+
+    async def test_a_long_title_is_refused(self, registry) -> None:
+        assert "at most 120" in await views.run_show_view("x" * 121, PAGE)
+
+    async def test_a_page_over_256_kb_is_refused(self, registry) -> None:
+        answer = await views.run_show_view("Plan", "<p>" + "ä" * (130 * 1024) + "</p>")
+        assert "at most 256 KB" in answer
+        assert _draft_cards(registry) == []
+
+    async def test_without_a_conversation_nothing_is_shown(self, monkeypatch, registry) -> None:
+        _bind_context(monkeypatch, headers={}, conversation_id=None)
+        assert "no conversation" in await views.run_show_view("Plan", PAGE)
+        assert _draft_cards(registry) == []
+
+
+class TestAnExistingFile:
+    async def test_a_written_draft_at_the_path_is_not_overwritten(self, _one_store, registry) -> None:
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.awrite(VIEW, "<p>mein Entwurf</p>")).error is None
+
+        answer = await views.run_show_view("Flächenvergleich", PAGE, VIEW)
+
+        assert answer.startswith(f"Error: Cannot show a view at {VIEW}")
+        assert "Pick another path" in answer
+        assert answer.endswith("Nothing was shown.")
+        assert _stored(_one_store)["content"] == "<p>mein Entwurf</p>"
+        assert _draft_cards(registry) == []
+
+    async def test_a_file_a_run_made_is_not_overwritten_and_costs_no_quota(self, _one_store, registry) -> None:
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert await backend.awrite_run_file(VIEW, b"x" * 4096) is None
+
+        answer = await views.run_show_view("Flächenvergleich", PAGE, VIEW)
+
+        assert answer.startswith(f"Error: Cannot show a view at {VIEW}")
+        assert _stored(_one_store)[draft_store.MADE_BY_KEY] == draft_store.MADE_BY_RUN
+        usage = await backend.ausage(VIEW)
+        assert usage.total_bytes == 0
+
+    async def test_a_run_file_does_not_lower_the_projection_for_another_view(self, _one_store, registry) -> None:
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert await backend.awrite_run_file(f"{DRAFT_ROOT}tabelle.csv", b"x" * 4096) is None
+        room = draft_store.MAX_DRAFT_BYTES
+        assert await backend.ashow(VIEW, "y" * room, "Gross") is None
+
+    async def test_a_view_is_marked_and_keeps_updating_at_its_path(self, _one_store, registry) -> None:
+        await views.run_show_view("Flächenvergleich", PAGE)
+        assert _stored(_one_store)[draft_store.MADE_BY_KEY] == draft_store.MADE_BY_VIEW
+
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.aedit(VIEW, "240px", "300px")).error is None
+        assert _stored(_one_store)[draft_store.MADE_BY_KEY] == draft_store.MADE_BY_VIEW
+
+        await views.run_show_view("Flächenvergleich", "<p>neu</p>", VIEW)
+        assert _stored(_one_store)["content"] == "<p>neu</p>"
+        assert (await backend.ausage(VIEW)).is_binary is False

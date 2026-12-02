@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { NextConfig } from 'next'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
+import { APP_PAGE_POLICY, HTML_VIEW_ROUTES } from './bff/html-views/routes'
 import { requestBodyLimitBytes } from './shared/config/request-body-limit'
 
 const requestBodyLimitMB = Math.ceil(requestBodyLimitBytes(process.env) / (1024 * 1024))
@@ -83,6 +84,10 @@ export const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/:path((?!api/|_next/|dev/html-views/frame).*)',
+        headers: [{ key: 'Content-Security-Policy', value: APP_PAGE_POLICY }],
+      },
+      {
         source: '/sw.js',
         headers: [
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
@@ -111,6 +116,13 @@ export const nextConfig: NextConfig = {
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
         ],
       },
+      ...HTML_VIEW_ROUTES.map((source) => ({
+        source,
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      })),
     ]
   },
 }

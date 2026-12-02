@@ -248,7 +248,7 @@ describe.skipIf(!url)('a closed project against Postgres', () => {
     await run(ranBefore.id, 'succeeded', null)
     await run(ranBefore.id, 'skipped', SCHEDULE_SKIPPED_BECAUSE.paused)
     const skippedForAnotherReason = await oneShot('Ohne Freischaltung')
-    await run(skippedForAnotherReason.id, 'skipped', 'Skills feature disabled for organization')
+    await run(skippedForAnotherReason.id, 'skipped', 'Automation disabled for organization')
 
     expect(await tasks.rearmOneShotsSkippedWhileParked(projectId, ORG)).toHaveLength(1)
     const due = await inTenant(() =>

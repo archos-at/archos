@@ -146,8 +146,10 @@ card in the answer.
   organization, conversation and content hash, with an ETag. The card draws page
   one with pdf.js once it scrolls into view (`useFileThumbnailState`, shared with
   the mail attachments). Images come from the download route. CSV and other text
-  open in the text preview dialog as a table or plain text; HTML is never
-  answered as HTML.
+  open in the text preview dialog as a table or plain text. An HTML draft is a
+  live view in the card, in a sandboxed frame (`GET /api/conversations/[id]/draft/view?path=`,
+  answered only to an iframe; [ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)).
+  The download route still answers HTML as `text/plain`.
 - **Download.** `GET /api/conversations/[id]/draft/download?path=` streams the
   bytes from the agent host's `?raw=true` with the type from the extension, an
   attachment disposition, `nosniff` and a sandboxing CSP (an SVG's script never

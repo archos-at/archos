@@ -20,20 +20,24 @@ import { createAgentDoorHandler } from '../mcp-server'
 import { documentedOperations } from '../openapi'
 import { SENSITIVE_SCOPE, canSee, findVisibleOperation } from '../policy'
 import type { AgentPrincipal } from '../principal'
-import { PLATFORM_EXPOSURE, PLATFORM_PUBLIC } from './platform'
+import { PLATFORM_EXPOSURE, PLATFORM_PUBLIC, RATED_TURN } from './platform'
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const isTenantContent = (name: string) => entries[name]?.withheld?.category === 'tenant-content'
 const isRetired = (name: string) => entries[name]?.withheld?.category === 'product-config'
+const isRatedTurn = (name: string) => entries[name] === RATED_TURN
 
 const PLATFORM_OPERATIONS = AGENT_OPERATIONS.filter((op) => op.domain === 'platform')
 const TENANT_CONTENT = PLATFORM_OPERATIONS.filter((op) => isTenantContent(op.name)).map((op) => op.name)
 
-const KNOWN_TENANT_CONTENT = [
+const RATED_TURN_READS = [
   'platform-answer-feedback-digest-get',
   'platform-answer-feedback-export',
   'platform-answer-feedback-get',
   'platform-answer-feedback-options-get',
+]
+
+const KNOWN_TENANT_CONTENT = [
   'platform-citation-health-export',
   'platform-citation-health-get',
   'platform-feedback-claim',
@@ -77,9 +81,11 @@ const officeAgent: AgentPrincipal = { ...operatorAgent, door: undefined }
 const AUDIENCES: readonly Audience[] = ['external', 'agent', 'platform']
 
 describe('every console operation is classified', () => {
-  it('as platform-public, tenant content or retired, and as nothing else', () => {
-    const unclassified = PLATFORM_OPERATIONS.filter((op) => entries[op.name] !== PLATFORM_PUBLIC && !isTenantContent(op.name) && !isRetired(op.name))
-    expect(unclassified.map((op) => op.name), 'give each PLATFORM_PUBLIC, tenantContent(reason) or retired(reason)').toEqual([])
+  it('as platform-public, a rated turn, tenant content or retired, and as nothing else', () => {
+    const unclassified = PLATFORM_OPERATIONS.filter(
+      (op) => entries[op.name] !== PLATFORM_PUBLIC && !isRatedTurn(op.name) && !isTenantContent(op.name) && !isRetired(op.name),
+    )
+    expect(unclassified.map((op) => op.name), 'give each PLATFORM_PUBLIC, RATED_TURN, tenantContent(reason) or retired(reason)').toEqual([])
     expect(Object.keys(PLATFORM_EXPOSURE).sort()).toEqual(PLATFORM_OPERATIONS.map((op) => op.name).filter((n) => n in PLATFORM_EXPOSURE).sort())
   })
 
@@ -93,15 +99,41 @@ describe('every console operation is classified', () => {
   })
 
   it('treats an operation on a route that reads offices’ turns, votes, reports or lessons as tenant content', () => {
-    const misfiled = PLATFORM_OPERATIONS.filter((op) => TENANT_CONTENT_PATH.test(op.path) && !isTenantContent(op.name))
+    const misfiled = PLATFORM_OPERATIONS.filter(
+      (op) => TENANT_CONTENT_PATH.test(op.path) && !isTenantContent(op.name) && !RATED_TURN_READS.includes(op.name),
+    )
     expect(misfiled.map((op) => op.name)).toEqual([])
   })
 
   it('offers the operator’s agent the platform’s own data (positive control)', () => {
     const offered = PLATFORM_OPERATIONS.filter((op) => !isTenantContent(op.name) && !isRetired(op.name)).map((op) => op.name)
+    expect(offered).toEqual(expect.arrayContaining(RATED_TURN_READS))
     expect(offered).toContain('platform-knowledge-document-upload')
     expect(offered).toContain('platform-norm-registry-get')
     for (const name of offered) expect(isOnDoor(name, 'platform'), name).toBe(true)
+  })
+})
+
+describe('a vote opens the turn it rates (ADR-0160, amendment of 2026-12-02)', () => {
+  it('offers exactly the reads of rated turns, and only to the operator’s agent', () => {
+    expect(PLATFORM_OPERATIONS.filter((op) => isRatedTurn(op.name)).map((op) => op.name).sort()).toEqual(RATED_TURN_READS)
+    for (const name of RATED_TURN_READS) {
+      expect(isOnDoor(name, 'platform'), name).toBe(true)
+      expect(isOnDoor(name, 'office'), name).toBe(false)
+      expect(isExposedTo('agent', name), name).toBe(false)
+      expect(isExposedTo('external', name), name).toBe(false)
+      expect(findVisibleOperation(operatorAgent, name), name).toBeDefined()
+      expect(findVisibleOperation(officeAgent, name), name).toBeUndefined()
+    }
+  })
+
+  it('opens no write and nothing beyond the rated turn: conversations, lessons and project names stay shut', () => {
+    for (const name of RATED_TURN_READS) {
+      expect(AGENT_OPERATIONS.find((op) => op.name === name)?.method, name).toBe('GET')
+    }
+    for (const name of ['platform-profiler-conversation-get', 'platform-profiler-conversation-list', 'platform-lesson-list', 'platform-quality-scope-options']) {
+      expect(isTenantContent(name), name).toBe(true)
+    }
   })
 })
 
@@ -187,6 +219,17 @@ describe('the platform door, through the real MCP server', () => {
       for (const text of [described, called, direct]) expect(mentionsTenantContent(text.replaceAll(name, '')), name).toEqual([])
     }
     expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('finds and runs the read of rated turns', async () => {
+    const found = await rpc('search', 'tools/call', { name: 'search-operations', arguments: { query: 'answer feedback' } })
+    expect(found).toContain('platform-answer-feedback-get')
+    const called = await rpc('search', 'tools/call', {
+      name: 'call-operation',
+      arguments: { name: 'platform-answer-feedback-get', input: { query: { verdict: 'down' } } },
+    })
+    expect(called).not.toContain('Unknown operation')
+    expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name)).toEqual(['platform-answer-feedback-get'])
   })
 
   it('finds and runs a platform-public operation on the same paths', async () => {

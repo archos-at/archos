@@ -96,6 +96,11 @@ features:
       - event: report_exported
         where: {kind: [answer]}
     clicks: [chat-download-docx, chat-copy-with-sources, chat-copy-answer, answer-share, search-export]
+  - id: chat.views
+    capability: Chat and answers
+    label: HTML-Ansichten ansehen
+    agent_tools: [show_view]
+    clicks: [html-view-fullscreen, html-view-link-cancel, html-view-zoom-in, html-view-zoom-out, html-view-zoom-reset, html-view-download, html-view-link-open, html-view-mode-view, html-view-mode-source, html-code-fence-view, html-code-fence-source]
   - id: chat.attachments
     capability: Chat and answers
     label: Dateien in den Chat legen
@@ -460,6 +465,7 @@ not_a_use:
     - {event: document_uploaded, reason: source web_batch is the browser's copy of the server's upload event}
     - {event: agent_operation_called, reason: every door but mcp and a2a is the in-product agent's own plumbing}
     - {event: answer_finished, reason: door event or none is a turn nobody asked for (wakes, schedules)}
+    - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
   tools:
     - {tool: workspace__describe, reason: reads an operation's input before workspace__call runs it}
     - {tool: workspace__call, reason: the agent's door to every workspace operation; the operation is in its input}

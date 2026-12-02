@@ -79,7 +79,7 @@ export function CanvasActivityCard({
   const changeOf = useMemo(() => matchChanges(items, changes.changes), [items, changes.changes])
   const thumbnail = useFirstPageThumbnail(document.id, seen && setCount > 0)
   const [aspect, setAspect] = useState(DEFAULT_PAGE_ASPECT)
-  const show = useShowInDocument(document.id)
+  const show = useShowInDocument(document)
   const [showError, setShowError] = useState(false)
   const proposedItems = items.filter(isProposed)
   const storedAnswers = useChatStore((state) =>

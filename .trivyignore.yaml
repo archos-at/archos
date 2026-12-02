@@ -269,6 +269,23 @@ vulnerabilities:
       reaches it. Boxed seven days on the owner's decision (2026-12-01): move
       the pin to the first rebuild with 3.5.9-r2 and delete this entry.
 
+  - id: CVE-2026-107494
+    expired_at: 2026-12-08
+    statement: |
+      OpenSSL 3.5.9-r1 (libcrypto3) in clamav/clamav:1.5.5: denial of service
+      via unbounded QUIC frames, fixed in 3.5.10-r0. The 2026-11-30 rebuild
+      carries the same package. Not reachable: clamd speaks no QUIC. Boxed
+      seven days on the owner's decision (2026-12-02); exit as CVE-2026-124709.
+
+  - id: CVE-2026-140044
+    expired_at: 2026-12-08
+    statement: |
+      busybox and ssl_client 1.37.0-r31 in clamav/clamav:1.5.5, fixed in r32;
+      the 2026-11-30 rebuild carries the same package. clamd runs no busybox
+      applet on untrusted input; only the in-cluster scanner client reaches it.
+      Boxed seven days on the owner's decision (2026-12-02); exit as
+      CVE-2026-124709.
+
   # ── Base-image packages, the 2026-11-14 advisory wave ────────────────────
   #
   # On 2026-11-14 the trivy DB took a wave of Ubuntu and Debian advisories in the

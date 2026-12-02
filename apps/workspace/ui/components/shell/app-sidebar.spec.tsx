@@ -152,8 +152,8 @@ describe('AppSidebar - Automation nav item', () => {
     expect(screen.getAllByText('Documents').length).toBeGreaterThan(0)
   })
 
-  test('shows the Automation nav item when showSkills is true, linking to the merged section', () => {
-    render(<AppSidebar {...baseProps} showSkills />)
+  test('shows the Automation nav item when showAutomation is true, linking to the merged section', () => {
+    render(<AppSidebar {...baseProps} showAutomation />)
     const links = screen
       .getAllByText('Automation')
       .map((el) => el.closest('a'))

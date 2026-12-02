@@ -14,6 +14,7 @@ import { AnswerSourcesRow } from './AnswerSourcesRow'
 import { AnswerOutline } from './AnswerOutline'
 import { FindingsMatrix } from './FindingsMatrix'
 import { CardSlotLiveProvider } from './CardSlotArrival'
+import { AgentAuthoredMarkdown } from '@/shared/components/MarkdownRenderer/agent-authored-context'
 import { AnswerDataProvider } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
 import { LookupFoundNothingNote } from './agent-response/answer-notes'
@@ -31,6 +32,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
 
   if (controller.variant === 'inline') {
     return (
+      <AgentAuthoredMarkdown>
       <AnswerDataProvider value={controller.answerData}>
         <DiagramFilingProvider target={controller.diagramFilingTarget}>
           <NestedMarkdownPluginsProvider plugins={controller.nestedPlugins}>
@@ -126,6 +128,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
           </NestedMarkdownPluginsProvider>
         </DiagramFilingProvider>
       </AnswerDataProvider>
+      </AgentAuthoredMarkdown>
     )
   }
 
@@ -143,7 +146,8 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
   )
 
   return (
-    <AnswerDataProvider value={controller.answerData}>
+    <AgentAuthoredMarkdown>
+      <AnswerDataProvider value={controller.answerData}>
       <DiagramFilingProvider target={controller.diagramFilingTarget}>
         <NestedMarkdownPluginsProvider plugins={controller.nestedPlugins}>
           <AnswerCitations
@@ -304,6 +308,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
         </NestedMarkdownPluginsProvider>
       </DiagramFilingProvider>
     </AnswerDataProvider>
+    </AgentAuthoredMarkdown>
   )
 }
 

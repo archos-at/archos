@@ -6,6 +6,7 @@ import { resetFilePeekBinding } from './open-file-peek'
 import {
   clearReviewParams,
   hrefWithParams,
+  isPersonalChatPath,
   isProjectChatPath,
   readDocumentBack,
   readReviewParams,
@@ -70,6 +71,8 @@ describe('the review link', () => {
     expect(isProjectChatPath('/app/projects/p1/chat')).toBe(true)
     expect(isProjectChatPath('/app/projects/p1/files')).toBe(false)
     expect(isProjectChatPath('/app/platform/cards')).toBe(false)
+    expect(isPersonalChatPath('/app/personal/chat')).toBe(true)
+    expect(isPersonalChatPath('/app/personal/memory')).toBe(false)
   })
 })
 
@@ -176,6 +179,36 @@ describe('opening it', () => {
 
     await expect(
       openReviewAt({ documentId: DOC, annotationId: 'ann-7' }, { projectId: 'p1', navigate, location: CHAT })
+    ).resolves.toBe('unavailable')
+
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('opens a mark beside the personal chat, which has no project of its own', async () => {
+    answerWith(ROW)
+    const navigate = vi.fn()
+    const personal = { pathname: '/app/personal/chat', search: '?session=s1', hash: '' }
+
+    await expect(
+      openReviewAt(
+        { documentId: DOC, annotationId: 'ann-7' },
+        { projectId: null, source: 'session', navigate, location: personal }
+      )
+    ).resolves.toBe('beside')
+
+    expect(navigate).toHaveBeenCalledWith('/app/personal/chat?session=s1&review=1&mark=ann-7', 'replace')
+    expect(useFilePreviewStore.getState().file?.id).toBe(DOC)
+  })
+
+  it('is unavailable away from a chat when the document has no project to go to', async () => {
+    answerWith(ROW)
+    const navigate = vi.fn()
+
+    await expect(
+      openReviewAt(
+        { documentId: DOC, annotationId: 'ann-7' },
+        { projectId: null, source: 'session', navigate, location: { pathname: '/app/platform/cards', search: '', hash: '' } }
+      )
     ).resolves.toBe('unavailable')
 
     expect(navigate).not.toHaveBeenCalled()

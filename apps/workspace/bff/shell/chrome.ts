@@ -6,7 +6,7 @@ import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
   isIfcModelsEnabled,
   isInboundMailEnabled,
-  isSkillsEnabled,
+  isAutomationEnabled,
 } from '@/lib/authz/feature-flags'
 import { listProjects } from '@/lib/projects/service'
 import { overviewOrder } from '@/lib/projects/overview-order'
@@ -31,7 +31,7 @@ export interface ShellChrome {
   organizationName: string | null
   organizations: SwitchableOrganization[]
   navFlags: NavFlags
-  showSkills: boolean
+  showAutomation: boolean
   showModels: boolean
   inboundMail: boolean
   authRequired: boolean
@@ -58,7 +58,7 @@ function emptyChrome(): ShellChrome {
     organizationName: null,
     organizations: [],
     navFlags: EMPTY_NAV_FLAGS,
-    showSkills: false,
+    showAutomation: false,
     showModels: false,
     inboundMail: false,
     authRequired: isAuthRequired(),
@@ -138,7 +138,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     organizationName,
     organizations: await switchable,
     navFlags,
-    showSkills: isSkillsEnabled(session),
+    showAutomation: isAutomationEnabled(session),
     showModels: isIfcModelsEnabled(session),
     inboundMail: isInboundMailEnabled(session),
     authRequired,

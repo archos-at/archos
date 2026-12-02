@@ -8,6 +8,10 @@
     "de": "„Für Sie“ im Review zeigt jetzt genau die Anmerkungen an, für die Sie zuständig sind – dieselben, die auch der Zähler unter „Dateien“ ausweist. Außerdem lassen sich alle Anmerkungen jetzt viel schneller in die aktuelle Revision übernehmen."
   },
   {
+    "en": "\"Im Dokument zeigen\" on the marks the agent proposes now opens the document beside your personal chat too, at the mark, instead of saying the document could not be opened.",
+    "de": "Wenn Sie bei den Markierungen, die der Agent jetzt vorschlägt, auf „Im Dokument zeigen“ klicken, wird das Dokument jetzt auch neben Ihrem persönlichen Chat an der entsprechenden Stelle geöffnet, statt anzuzeigen, dass es nicht geöffnet werden konnte."
+  },
+  {
     "en": "\"Mehr\" in the bottom bar now opens a sheet with only what the bar does not already show, such as Automatisierung, the Büroablage and your account.",
     "de": "„Mehr“ in der unteren Leiste öffnet jetzt ein Sheet mit ausschließlich den Inhalten, die die Leiste nicht bereits anzeigt, etwa Automatisierung, die Büroablage und Ihr Konto."
   },
@@ -1222,6 +1226,10 @@
   {
     "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
     "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
+  },
+  {
+    "en": "ARCHOS can now show small interactive views, such as tables, charts and comparisons, right in the chat. HTML files and mail attachments open as a rendered preview in the document view, and nothing in them can reach your documents or the internet.",
+    "de": "ARCHOS kann jetzt kleine interaktive Ansichten wie Tabellen, Diagramme und Vergleiche direkt im Chat anzeigen. HTML-Dateien und Mail-Anhänge werden in der Dokumentansicht als gerenderte Vorschau geöffnet; nichts darin kann auf Ihre Dokumente oder das Internet zugreifen."
   },
   {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
@@ -4314,6 +4322,10 @@
   {
     "en": "Skills can now be sorted into categories, curated by Piloti or by your own organization. The Skills tab shows them in these categories, with search, counts and a detail view for every skill.",
     "de": "Skills lassen sich jetzt in Kategorien ordnen, die Piloti oder Ihre eigene Organisation pflegt. Der Reiter Skills zeigt sie nach diesen Kategorien, mit Suche, Anzahl und einer Detailansicht für jeden Skill."
+  },
+  {
+    "en": "Skills no longer come bundled with automation. Your office can use personal, office and project skills in chats with {productName} while the Automation section with its tasks and schedules stays switched off.",
+    "de": "Skills sind nicht mehr an Automatisierungen gebunden. Ihr Büro kann persönliche, Büro- und Projekt-Skills in Chats mit {productName} nutzen, während der Bereich Automation mit seinen Aufgaben und Zeitplänen deaktiviert bleibt."
   },
   {
     "en": "Skills that Piloti used to run for every organization are now offered on your Skills tab, switched off until someone switches them on. What should apply to every answer in your office now belongs under Organization → Instructions.",

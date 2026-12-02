@@ -55,7 +55,7 @@ const shell = (): JSX.Element => (
     canManagePlatform={false}
     canAccessOfficeShelf={false}
     canAccessInbox={false}
-    showSkills={false}
+    showAutomation={false}
     showModels={false}
     tours={{ welcome: false, project: false }}
     overlay={null}

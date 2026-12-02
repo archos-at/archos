@@ -38,6 +38,7 @@ export type PostHogEvent =
   | 'skill_enabled_changed'
   | 'answer_retry_thorough'
   | 'answer_feedback_submitted'
+  | 'answer_feedback_note_added'
   | 'answer_completed'
   | 'citation_opened'
   | 'document_opened'

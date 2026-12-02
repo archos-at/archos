@@ -49,6 +49,14 @@
         },
         {
           "section": "features",
+          "area": "answers",
+          "text": {
+            "en": "ARCHOS can now show small interactive views, such as tables, charts and comparisons, right in the chat. HTML files and mail attachments open as a rendered preview in the document view, and nothing in them can reach your documents or the internet.",
+            "de": "ARCHOS kann jetzt kleine interaktive Ansichten wie Tabellen, Diagramme und Vergleiche direkt im Chat anzeigen. HTML-Dateien und Mail-Anhänge werden in der Dokumentansicht als gerenderte Vorschau geöffnet; nichts darin kann auf Ihre Dokumente oder das Internet zugreifen."
+          }
+        },
+        {
+          "section": "features",
           "area": "documents",
           "text": {
             "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
@@ -77,6 +85,14 @@
           "text": {
             "en": "A skill can now be personal, for the whole office or for one project, and each stands where it belongs: yours on your profile, the office's on the Organisation page, a project's under its settings. When two share a name, the project's is used, then yours, then the office's.",
             "de": "Ein Skill kann jetzt persönlich, für das ganze Büro oder für ein einzelnes Projekt gelten. Sie finden ihn dort, wo er hingehört: Ihren im Profil, den des Büros auf der Seite „Organisation“ und den eines Projekts in dessen Einstellungen. Haben zwei Skills denselben Namen, wird zuerst der des Projekts verwendet, dann Ihr persönlicher und schließlich der des Büros."
+          }
+        },
+        {
+          "section": "features",
+          "area": "tasks",
+          "text": {
+            "en": "Skills no longer come bundled with automation. Your office can use personal, office and project skills in chats with {productName} while the Automation section with its tasks and schedules stays switched off.",
+            "de": "Skills sind nicht mehr an Automatisierungen gebunden. Ihr Büro kann persönliche, Büro- und Projekt-Skills in Chats mit {productName} nutzen, während der Bereich Automation mit seinen Aufgaben und Zeitplänen deaktiviert bleibt."
           }
         },
         {
@@ -221,6 +237,14 @@
           "text": {
             "en": "A file ARCHOS made opens when you click anywhere on its card, and „Im Projekt öffnen“ takes you to the project's Ablage when the file is already open beside the chat.",
             "de": "Eine von ARCHOS erstellte Datei öffnet sich, wenn Sie auf eine beliebige Stelle ihrer Karte klicken, und „Im Projekt öffnen“ führt Sie zur Ablage des Projekts, wenn die Datei bereits neben dem Chat geöffnet ist."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "\"Im Dokument zeigen\" on the marks the agent proposes now opens the document beside your personal chat too, at the mark, instead of saying the document could not be opened.",
+            "de": "Wenn Sie bei den Markierungen, die der Agent jetzt vorschlägt, auf „Im Dokument zeigen“ klicken, wird das Dokument jetzt auch neben Ihrem persönlichen Chat an der entsprechenden Stelle geöffnet, statt anzuzeigen, dass es nicht geöffnet werden konnte."
           }
         },
         {

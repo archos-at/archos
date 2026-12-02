@@ -68,6 +68,7 @@ research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)
 | `write_file`, `edit_file` | Draft working directory (DeepAgents stock), `/drafts/` only, write-once | 160 / 176 (o200k, 2026-10-27) | `packages/agent/src/agent/tools/documents/tools.py` |
 | `file_draft` | Files a draft; `submit=True` sends it for review | 190 | `packages/agent/src/agent/tools/documents/register.py` |
 | `present_draft` | Shows one working-directory file to the person as its `document_draft` card; nothing written is shown before. Callable from an `execute` run, held until the run's files are kept | not measured | `packages/agent/src/agent/tools/documents/register.py` |
+| `show_view` | Writes a self-contained HTML page to `/drafts/<slug>.html` and presents it as a live view in the chat, in a sandboxed frame with no network; refuses viewport-height units | not measured | `packages/agent/src/agent/tools/documents/views.py` |
 | web search, advanced web search | Tavily | ~400 together | `packages/tavily-web-search/src/tavily_web_search/register.py` |
 
 The `ifc_*` pair is 8.65k of the 17.3k (the turns audit measured ~8.2k).

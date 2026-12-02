@@ -68,8 +68,16 @@ describe('GET /api/projects/[id]/tasks', () => {
     expect(mockList).not.toHaveBeenCalled()
   })
 
-  it('lists tasks as a page when the skills flag is on', async () => {
+  it('refuses tasks where the organization has skills but no task automation', async () => {
     session.featureFlags = ['skills']
+    const res = await GET(req(), makeParams('proj_1'))
+    expect(res.status).toBe(403)
+    expect(await res.json()).toMatchObject({ code: 'feature_disabled', feature: 'task-automation' })
+    expect(mockList).not.toHaveBeenCalled()
+  })
+
+  it('lists tasks as a page when skills and task automation are on', async () => {
+    session.featureFlags = ['skills', 'task-automation']
     mockList.mockResolvedValue({ tasks: [asJob({ id: 'job-1', name: 'Weekly' })], nextCursor: null })
     const res = await GET(req(), makeParams('proj_1'))
     expect(res.status).toBe(200)
@@ -86,14 +94,14 @@ describe('POST /api/projects/[id]/tasks', () => {
   })
 
   it('returns 400 when the prompt is missing', async () => {
-    session.featureFlags = ['skills']
+    session.featureFlags = ['skills', 'task-automation']
     const res = await POST(req({ name: 'no prompt' }), makeParams('proj_1'))
     expect(res.status).toBe(400)
     expect(mockCreate).not.toHaveBeenCalled()
   })
 
   it('drops an output kind the caller still sends, rather than refusing it', async () => {
-    session.featureFlags = ['skills']
+    session.featureFlags = ['skills', 'task-automation']
     mockCreate.mockResolvedValue(asJob({ id: 'job-new', name: 'Weekly' }))
     const res = await POST(req({ ...validBody, output: 'report' }), makeParams('proj_1'))
     expect(res.status).toBe(201)
@@ -101,7 +109,7 @@ describe('POST /api/projects/[id]/tasks', () => {
   })
 
   it('creates a skill-less job (201) on a valid body', async () => {
-    session.featureFlags = ['skills']
+    session.featureFlags = ['skills', 'task-automation']
     mockCreate.mockResolvedValue(asJob({ id: 'job-new', name: 'Weekly' }))
     const res = await POST(req(validBody), makeParams('proj_1'))
     expect(res.status).toBe(201)
@@ -114,7 +122,7 @@ describe('POST /api/projects/[id]/tasks', () => {
   })
 
   it('passes an attached skill through when one is named', async () => {
-    session.featureFlags = ['skills']
+    session.featureFlags = ['skills', 'task-automation']
     mockCreate.mockResolvedValue(asJob({ id: 'job-new', name: 'Weekly' }))
     await POST(req({ ...validBody, skillName: 'data-table-analysis' }), makeParams('proj_1'))
     expect(mockCreate).toHaveBeenCalledWith(

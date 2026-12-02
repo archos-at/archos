@@ -29,6 +29,14 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'GET /api/documents/[id]/view': {
+    category: 'other',
+    reason: 'an uploaded HTML file rendered for a sandboxed frame in the browser (refuseUnframedView); an agent reads the same document through document-text-get and document-download',
+  },
+  'GET /api/conversations/[id]/draft/view': {
+    category: 'other',
+    reason: 'an HTML draft rendered for a sandboxed frame in the browser (refuseUnframedView); an agent reads the draft through conversation-draft-get and conversation-draft-download',
+  },
   'POST /api/feedback/images': {
     category: 'other',
     reason: 'the image bytes the feedback editor uploads on paste or drop into the office bucket; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
