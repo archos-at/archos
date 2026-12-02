@@ -44,6 +44,7 @@ MAX_ROOMS = 400
 MIN_CLEAR_WIDTH_M = 0.6
 MIN_HATCH_LINES = 6
 ASSUMED_RATIO = 100
+NOT_A_ROOM_BELOW = 0.5
 _TOUCH_PT = 0.5
 _ON_EDGE_PT = 1.0
 _LABEL_PRECISION_PT = 1.0
@@ -381,12 +382,16 @@ def _outline(room: FoundRoom) -> str:
     return " Outline: " + " -> ".join(f"[{x:.5f}, {y:.5f}]" for x, y in room.points) + "."
 
 
+def _is_room(room: FoundRoom) -> bool:
+    return room.reading is None or room.reading.room >= NOT_A_ROOM_BELOW
+
+
 def _read_as(room: FoundRoom) -> str:
     reading = room.reading
     if reading is None:
         return ""
     said = f" Looks like: {reading.use} (p {reading.sure:.2f})."
-    if reading.room < 0.5:
+    if not _is_room(room):
         said += f" Probably not a room (p {reading.room:.2f})."
     if reading.several >= 0.5:
         said += f" May hold more than one room (p {reading.several:.2f})."
@@ -407,19 +412,26 @@ def _room_line(number: int, room: FoundRoom) -> str:
 
 
 def _total_lines(found: RoomsFound) -> list[str]:
-    measured = found.measured
+    rooms = [room for room in found.rooms if _is_room(room)]
+    measured = [room.answer for room in rooms if isinstance(room.answer, Measurement)]
+    lines = []
     if not measured:
-        return [f"No area is stated: {CONFIRM_THE_SCALE}."]
-    total = sum(answer.value for answer in measured)
-    low, high = sum(answer.interval[0] for answer in measured), sum(answer.interval[1] for answer in measured)
-    estimated = any(answer.provenance == "vector_estimated" for answer in measured)
-    lines = [
-        f"Total of the {len(measured)} measured room(s): {_square_metres(total)} (interval {_square_metres(low)} to "
-        f"{_square_metres(high)})" + (", at an ESTIMATED scale: state it with that caveat." if estimated else ".")
-    ]
-    left = len(found.rooms) - len(measured)
-    if left:
+        lines.append(f"No area is stated: {CONFIRM_THE_SCALE}.")
+    else:
+        total = sum(answer.value for answer in measured)
+        low, high = sum(answer.interval[0] for answer in measured), sum(answer.interval[1] for answer in measured)
+        estimated = any(answer.provenance == "vector_estimated" for answer in measured)
+        lines.append(
+            f"Total of the {len(measured)} measured room(s): {_square_metres(total)} (interval {_square_metres(low)} "
+            f"to {_square_metres(high)})"
+            + (", at an ESTIMATED scale: state it with that caveat." if estimated else ".")
+        )
+    left = len(rooms) - len(measured)
+    if measured and left:
         lines.append(f"{left} room(s) without a number are not in the total.")
+    not_rooms = len(found.rooms) - len(rooms)
+    if not_rooms:
+        lines.append(f"{not_rooms} outline(s) the reading calls probably not a room are not in the total.")
     return lines
 
 

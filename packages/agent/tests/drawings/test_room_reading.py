@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import io
 
 import pytest
@@ -10,6 +11,7 @@ from PIL import Image
 from agent.common.decisions import Decision
 from agent.drawings import room_reading
 from agent.drawings import sheet_rooms
+from agent.drawings.sheet_answers import NoNumber
 from agent.drawings.sheet_measure import Request
 
 
@@ -80,3 +82,20 @@ class TestTheReading:
     def test_an_answer_outside_the_uses_is_no_reading(self):
         assert room_reading.verdict(_saw("ballroom")) is None
         assert room_reading.verdict(None) is None
+
+
+def test_the_total_leaves_out_what_the_reading_calls_probably_no_room_and_says_so(found):
+    _, rooms = found
+    first, second, *rest = rooms.rooms
+    not_room = dataclasses.replace(first, reading=room_reading.RoomReading("other", 0.9, 0.1, 0.0))
+    unmeasured = dataclasses.replace(
+        second, answer=NoNumber("no scale", "calibrate", rooms.page, cause="uncalibrated"), reading=None
+    )
+    read = dataclasses.replace(rooms, rooms=(not_room, unmeasured, *rest))
+
+    text = sheet_rooms.render_rooms(read)
+
+    kept = sum(room.answer.value for room in rest)
+    assert f"Total of the {len(rest)} measured room(s): {kept:.3f} m²" in text
+    assert "1 room(s) without a number are not in the total." in text
+    assert "1 outline(s) the reading calls probably not a room are not in the total." in text
