@@ -31,6 +31,8 @@ import { OpenMarksChip } from './open-marks-chip'
 import { BaseKnowledgeChip } from './base-knowledge-chip'
 import { RovingFocusContext, rovingKey, useRovingArea, useRovingItem } from '../hooks/use-roving-focus'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { documentKey, type SelectionKey } from '../lib/selection-key'
+import type { FileBrowserSelection } from '../lib/file-browser-contract'
 
 export type FileListRow = FileItem & { snippet?: string; page?: number | null; rank?: number }
 
@@ -45,7 +47,7 @@ interface FileListViewProps {
   sort?: FileSort
   onSortChange?: (next: FileSort) => void
   draggable?: boolean
-  selection?: { active: boolean; selectedIds: ReadonlySet<string>; onToggle: (id: string) => void }
+  selection?: Pick<FileBrowserSelection, 'active' | 'selectedKeys' | 'onToggle'>
   folderRows?: ReactNode
 }
 
@@ -80,7 +82,7 @@ export function FileListView({
   const onToggle = selection?.onToggle
   const activate = useCallback(
     (id: string | null) => {
-      if (picking && id !== null) onToggle?.(id)
+      if (picking && id !== null) onToggle?.(documentKey(id))
       else onSelectFile(id)
     },
     [picking, onToggle, onSelectFile]
@@ -210,7 +212,7 @@ export function FileListView({
               columns={columns}
               draggable={draggable}
               picking={picking}
-              checked={picking && selection?.selectedIds.has(file.id) === true}
+              checked={picking && selection?.selectedKeys.has(documentKey(file.id)) === true}
               onSelectFile={activate}
               onToggle={onToggle}
               onRowKeyDown={handleKeyDown}
@@ -236,7 +238,7 @@ interface FileListRowItemProps {
   draggable: boolean
   picking: boolean
   checked: boolean
-  onToggle?: (id: string) => void
+  onToggle?: (key: SelectionKey) => void
   onSelectFile: (id: string | null) => void
   onRowKeyDown: (event: KeyboardEvent<HTMLTableRowElement>, id: string) => void
   renderActions?: (file: FileItem) => ReactNode
@@ -271,6 +273,7 @@ const FileListRowItem = memo(function FileListRowItem({
     <TableRow
       data-file-row
       data-file-id={file.id}
+      data-select-key={documentKey(file.id)}
       data-testid="file-list-row"
       {...dragProps}
       data-state={isSelected || checked ? 'selected' : undefined}
@@ -292,7 +295,7 @@ const FileListRowItem = memo(function FileListRowItem({
         <TableCell className="w-11 p-0 text-center" data-row-skip onClick={(event) => event.stopPropagation()}>
           <Checkbox
             checked={checked}
-            onCheckedChange={() => onToggle?.(file.id)}
+            onCheckedChange={() => onToggle?.(documentKey(file.id))}
             aria-label={listedFileName(file)}
             data-testid="file-list-check"
           />

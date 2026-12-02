@@ -309,5 +309,9 @@ export function useFolderTree({
 
   const isFirstLoad = isLoading && !hasAnswer
 
-  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, rename, describe, move, remove, isMoving, deleteConfirm }
+  const hide = useCallback((folderIds: readonly string[]) => {
+    const gone = new Set(folderIds)
+    setFolders((prev) => prev.filter((folder) => !gone.has(folder.id)))
+  }, [])
+  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, rename, describe, move, remove, hide, isMoving, deleteConfirm }
 }

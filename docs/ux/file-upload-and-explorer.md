@@ -894,6 +894,39 @@ Three decisions worth keeping:
   enforces and not in the chat, where an archive is not a document. `.ifczip`
   stays a model: the pattern needs the dot.
 
+### Picking files and folders together
+
+The selection works as in Finder, on folders as on files: Ctrl or Cmd + click
+adds or takes out one item, Shift + click takes the range between the last
+click and this one in the order on screen, a box drawn from empty space (the
+lasso) takes every tile or row it touches, and Ctrl + A takes the whole level.
+Ctrl + click on a folder selects it and does not open it. A folder carries the
+same mark as a file: the check on its tile, the checkbox on its row; while
+picking, a press on a folder toggles it, as a press on a file does. „Alle
+auswählen“ takes the level's folders with its files. The selection holds typed
+keys (`document:<id>`, `folder:<id>`, `lib/selection-key.ts`), and every item
+on screen that can be picked carries `data-select-key`
+(`hooks/use-selection-gestures.tsx`).
+
+- **One move, one run.** „Verschieben“ in the bar, the selection's right-click
+  menu, or a drag of a selected item onto a folder or crumb starts one server
+  run (`POST /api/documents/move-runs`, jobs `move_items` and
+  `return_moved_items`, ADR-0121); the browser never loops. Each folder goes
+  through the single folder move, with everything below it, and each file
+  through the single document move. The picker offers no selected folder, nor
+  anything below one, as the destination; the server refuses a folder into
+  itself or its own subfolder all the same, and says so.
+- **Name conflicts are asked, as on a single move.** A file whose name the
+  target already holds waits in the run's `conflicts`; the browser asks once
+  for all of them in the conflict dialog (replace as a new Fassung, keep both,
+  skip) and sends the answers (`…/{runId}/resolve`). A folder whose name the
+  target holds stays where it was, and a toast says so.
+- **One toast, one undo.** The toast counts what moved („3 Objekte nach
+  „Baustelle“ verschoben.“) and its „Rückgängig“ moves every item back where
+  it came from (`…/{runId}/undo`); a file that replaced another as its new
+  Fassung stays. What could not move is counted in a second toast with its
+  reason.
+
 ### Many files out as one ZIP
 
 An architect hands plans to a contractor as one archive: „Als ZIP herunterladen“
@@ -912,7 +945,9 @@ Ablage: `useZipDownload` in `hooks/use-zip-download.ts` names the shelf, and
 - **What the reader may see, as it sits on the shelf.** Only the documents
   `documentVisibleTo` lets this reader see, active, not quarantined, outside the
   folders hidden from them. A folder keeps its subfolders, empty ones too; a
-  selection keeps the folders below the deepest one its files share. Files carry
+  selection keeps the folders below the deepest one its files share, and a
+  folder picked into the selection comes in whole, as a folder of the archive
+  (`folderIds` beside `documentIds`). Files carry
   their display names, and a clash in one folder is numbered as the shelf numbers
   one („Plan 2.pdf“).
 - **Refuse, never half-take.** Past 1 000 files or 1 GB the request is refused
@@ -950,9 +985,9 @@ handler asks it first. What holds at each stage:
 | Stage | Rule | Where |
 |---|---|---|
 | Start | A document or folder lifts only where the reader may write (ADR-0088): moving it out of a read-only level is a write the server refuses. Not while a search is in force: the folders and the path are hidden then, so a card that lifted had nowhere to go. The drag records what it carries and where from (`internalDragSource`) | `file-browser-pane.tsx` (`liftable`), `documentDragProps`, `folderDragProps` |
-| A selection | A drag that starts on a file of a selection of two or more carries every selected file (`DOCUMENT_IDS_DRAG_TYPE`), shows „3 Dateien“ as its drag image, and a drop moves them together through `moveMany` (one toast) and ends the selection. Right-clicking a selected file opens the selection's menu (move, „Als ZIP herunterladen“, „{n} Dateien löschen…“, clear) instead of that file's own. „Löschen“ beside „Verschieben“ in the selection bar (a glyph alone on a phone) asks once, in one dialog that says how many files go to the Papierkorb and until when they can be restored (on Meine Ablage: that they are deleted for good, with no undo). The files leave the listing at once; a server run (`POST /api/documents/bin-runs`, job `bin_documents`) bins them, and the browser only polls it. One toast counts them and offers „Rückgängig“ for all (`POST /api/documents/bin-runs/{runId}/restore`); files the reader may not delete come back to the listing and a second toast counts them | `selection-group.tsx` (`useSelectionGroup`), `selection-delete.tsx`, `use-document-bin-run.ts`, `useDocumentDragProps`, `draggedDocumentIds`, `DocumentSelectionMenuContext` |
+| A selection | A drag that starts on a file or a folder of a selection of two or more carries every selected item (`SELECTION_DRAG_TYPE`, the selection keys; `DOCUMENT_IDS_DRAG_TYPE` still lists the files), shows „3 Objekte“ („3 Dateien“ when only files are picked) as its drag image, and a drop on a folder, a crumb or the level moves them together as one server run (`useSelectionMoveRun`, one toast) and ends the selection. A single selected folder dragged alone is still the single folder move. Right-clicking a selected file or folder opens the selection's menu (move, „Als ZIP herunterladen“, „{n} Objekte löschen…“, clear) instead of its own. „Löschen“ beside „Verschieben“ in the selection bar (a glyph alone on a phone) asks once, in one dialog that says how many items go to the Papierkorb, a folder with everything in it, and until when they can be restored (on Meine Ablage: that they are deleted for good, with no undo, and what lay in a deleted folder moves up a level, as a single folder delete there does). The files and folders leave the listing at once; a server run (`POST /api/documents/bin-runs` with `documentIds` and `folderIds`, job `bin_documents`) bins each folder through the single folder delete and each file through the single document bin, and the browser only polls it. One toast counts them and offers „Rückgängig“ for all (`POST /api/documents/bin-runs/{runId}/restore`); what the reader may not delete comes back to the listing and a second toast counts it | `selection-group.tsx` (`useSelectionGroup`), `selection-delete.tsx`, `use-document-bin-run.ts`, `use-selection-move-run.ts`, `useDocumentDragProps`, `useFolderDragProps`, `draggedItems`, `DocumentSelectionMenuContext` |
 | Out of the browser | A single file carries a `DownloadURL` (`type:name:/api/documents/{id}/download?redirect=1`), so Chromium-based browsers save it where it is dropped, on the desktop or into a mail; the route checks and records the download as the „Herunterladen“ press does and answers `302` to the presigned URL. A selection carries no `DownloadURL` | `downloadUrlOf`, `documentDragProps` |
-| While in the air | The live shelf holds its re-reads (`isInternalDragActive`, a file drag over the workspace, and while a delete run of a selection works, so binned files do not flicker back): a re-read re-renders the card under the pointer and the browser cancels the drag | `use-file-workspace-changes.ts` (`holdWhile`) |
+| While in the air | The live shelf holds its re-reads (`isInternalDragActive`, a file drag over the workspace, and while a delete or move run of a selection works, so binned or moved items do not flicker back): a re-read re-renders the card under the pointer and the browser cancels the drag | `use-file-workspace-changes.ts` (`holdWhile`) |
 | Over a target | A folder tile, row, „Alle Dateien“, the back control and every ancestor crumb take desktop files as well as moves; the overlay names the folder the files will land in (`FileDropAim`) | `useFolderDropTarget`, `CrumbDropTarget` |
 | Held over a folder | After `SPRING_OPEN_MS` the folder opens, as in Finder, so a document, a folder or a desktop file can be carried down into a folder that is not on screen, or up through a crumb. Not for a folder over its own subtree | `useFolderDropTarget` (`onSpringOpen`) |
 | Over the level's background | The level on screen takes a document or folder that is not already in it (`onlyFromElsewhere`): where a held drag opened a folder, the release lands there. On its own level a release between two tiles is still no move | `use-file-workspace-drop.ts` (`levelDrop`) |

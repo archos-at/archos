@@ -28,7 +28,9 @@ import { FolderPlaceInHeader, folderPath } from './folder-trail'
 import { FolderName } from './file-name'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { folderDragProps, useFolderDropTarget, type FileDropAim } from '../hooks/use-document-drag'
+import { useFolderDragProps, useFolderDropTarget, type FileDropAim } from '../hooks/use-document-drag'
+import { folderKey, type SelectionKey } from '../lib/selection-key'
+import { SelectionMark } from './selection-mark'
 import { cn } from '@/lib/utils'
 import { FOLDER_SHEET, FOLDER_WELL, FolderCardFrame } from './folder-card-frame'
 import { FileTileBody, TileShell } from './file-tile'
@@ -73,7 +75,7 @@ export function FolderBreadcrumbRow({
   children?: ReactNode
   rootToolsElsewhere?: boolean
   readOnly?: boolean
-  onDropDocument?: (documentIds: readonly string[], folderId: string | null) => void
+  onDropDocument?: (items: readonly SelectionKey[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   onDropFiles?: DropFilesInFolder
@@ -252,12 +254,13 @@ export interface FolderTileProps {
   actions?: ReactNode
   editing?: boolean
   onEditingChange?: (editing: boolean) => void
-  onDropDocument?: (documentIds: readonly string[], folderId: string | null) => void
+  onDropDocument?: (items: readonly SelectionKey[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   readOnly?: boolean
   onDropFiles?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void
+  selection?: { checked: boolean; onToggle: (key: SelectionKey) => void }
 }
 
 export type DropFilesInFolder = (
@@ -287,7 +290,7 @@ function CrumbDropTarget({
   label: string
   onSpringOpen?: () => void
   writable: boolean
-  onDropDocument?: (documentIds: readonly string[], folderId: string | null) => void
+  onDropDocument?: (items: readonly SelectionKey[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   onDropFiles?: DropFilesInFolder
@@ -404,6 +407,7 @@ export function FolderCard({
   readOnly = false,
   onDropFiles,
   onFileAim,
+  selection,
 }: FolderTileProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const { openLabel, lockLabel } = useFolderLabels(folder)
@@ -421,17 +425,21 @@ export function FolderCard({
     onFileAim,
     onSpringOpen: () => onOpen(folder.id),
   })
+  const dragProps = useFolderDragProps(folder.id, folder.parentId ?? null, Boolean(onDropFolder) && !readOnly && !editing)
+  const open = selection ? () => selection.onToggle(folderKey(folder.id)) : () => onOpen(folder.id)
 
   return (
     <TileShell
       interactive
       data-folder-tile=""
-      className={cn('group [contain-intrinsic-block-size:auto_64px]', dropRing(drop))}
+      className={cn('group [contain-intrinsic-block-size:auto_64px]', selection?.checked && 'bg-selected', dropRing(drop))}
       data-testid={`folder-card-${folder.id}`}
+      data-select-key={folderKey(folder.id)}
       data-drop-over={drop.isOver ? '' : undefined}
-      {...(onDropFolder && !readOnly && !editing ? folderDragProps(folder.id, folder.parentId ?? null) : {})}
+      {...dragProps}
       {...drop.dropProps}
     >
+      {selection && <SelectionMark checked={selection.checked} testId="folder-card-check" className="right-3.5 top-1/2 -translate-y-1/2" />}
       {/* Its ⋯ left of the chevron under the pointer; on a phone, which has no pointer and no chevron, always, at the
           sheet's end (a 44px target): the long press alone hid every folder's menu (review of 2026-11-10, finding 19). */}
       <div
@@ -439,9 +447,9 @@ export function FolderCard({
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        {actions ?? (
+        {selection ? null : (actions ?? (
           <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />
-        )}
+        ))}
       </div>
       {/*
         THE NAME FIELD IS NEVER INSIDE THE OPEN BUTTON.
@@ -455,8 +463,9 @@ export function FolderCard({
       <FolderCardFrame
         folderId={folder.id}
         editing={editing}
-        onOpen={() => onOpen(folder.id)}
+        onOpen={open}
         openLabel={openLabel}
+        pressed={selection?.checked}
       >
         {/* 56px, 48px on a phone where it stands one to a row, radius 10, elevation 1, a chevron at its end (the ⋯ comes
             in left of it): a sheet that opens, not a press. One line for the name, cut at its end with the whole name as its title: a name of three
@@ -490,7 +499,7 @@ export function FolderCard({
               </p>
             )}
           </div>
-          {!editing && <ChevronRight className="text-muted-foreground ml-7 size-4 shrink-0 phone:hidden" aria-hidden data-slot="folder-opens" />}
+          {!editing && !selection && <ChevronRight className="text-muted-foreground ml-7 size-4 shrink-0 phone:hidden" aria-hidden data-slot="folder-opens" />}
         </FileTileBody>
       </FolderCardFrame>
     </TileShell>

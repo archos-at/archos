@@ -2,7 +2,7 @@ import { startBrowserDownload } from '@/lib/browser-download'
 import type { ZipDownloadState, ZipRefusal, ZipStarted } from '@/lib/documents/zip-archive/zip-request'
 import type { FileShelf } from './file-shelf'
 
-export type ZipTarget = { documentIds: readonly string[]; name: string } | { folderId: string }
+export type ZipTarget = { documentIds: readonly string[]; folderIds?: readonly string[]; name: string } | { folderId: string }
 
 export interface ZipToast {
   preparing(files: number): void
@@ -21,7 +21,12 @@ export function zipRequestBody(shelf: Pick<FileShelf, 'source' | 'projectId'>, t
       : { scope: shelf.source === 'office' ? 'office_shelf' : 'personal' }
   return 'folderId' in target
     ? { ...place, folderId: target.folderId }
-    : { ...place, documentIds: [...target.documentIds], name: target.name }
+    : {
+        ...place,
+        documentIds: [...target.documentIds],
+        ...(target.folderIds && target.folderIds.length > 0 ? { folderIds: [...target.folderIds] } : {}),
+        name: target.name,
+      }
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

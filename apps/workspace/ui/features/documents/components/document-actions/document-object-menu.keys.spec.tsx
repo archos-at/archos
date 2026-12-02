@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { SelectionKey } from '../../lib/selection-key'
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { DocumentActionsTrigger, DocumentObjectMenu, DocumentSelectionMenuContext } from './document-object-menu'
@@ -34,7 +35,7 @@ const FILES: FileItem[] = [
   fileItem('doc-2', 'Schnitt_AA.pdf', '2026-06-02T09:00:00Z'),
 ]
 
-function MenuList({ actions, picked }: { actions?: readonly DocumentActionKind[]; picked?: ReadonlySet<string> }) {
+function MenuList({ actions, picked }: { actions?: readonly DocumentActionKind[]; picked?: ReadonlySet<SelectionKey> }) {
   const list = (
     <FileListView
       files={FILES}
@@ -131,7 +132,7 @@ describe('DocumentObjectMenu — F2 and Delete on a focused row', () => {
 
   it('leaves two or more picked documents to the selection', async () => {
     const user = userEvent.setup()
-    render(<MenuList picked={new Set(['doc-1', 'doc-2'])} />)
+    render(<MenuList picked={new Set<SelectionKey>(['document:doc-1', 'document:doc-2'])} />)
 
     rowOf('doc-1').focus()
     await user.keyboard('{Delete}{F2}')

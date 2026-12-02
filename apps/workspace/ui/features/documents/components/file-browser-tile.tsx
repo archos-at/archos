@@ -4,6 +4,7 @@ import { memo, useCallback, type ReactNode } from 'react'
 import type { FileItem } from '../file-types'
 import { FileCard, type FileCardProps } from './file-card'
 import { AssignmentFaces } from './assignment-faces'
+import { documentKey, type SelectionKey } from '../lib/selection-key'
 
 export type FileCardRenderer = (
   file: FileItem,
@@ -23,7 +24,7 @@ interface FileTileProps {
   where?: string
   selecting: boolean
   checked: boolean
-  onToggle: (documentId: string) => void
+  onToggle: (key: SelectionKey) => void
 }
 
 export const FileTile = memo(function FileTile({
@@ -42,7 +43,7 @@ export const FileTile = memo(function FileTile({
   where,
 }: FileTileProps): ReactNode {
   const onSelect = useCallback(
-    () => (selecting ? onToggle(file.id) : onSelectFile(file.id)),
+    () => (selecting ? onToggle(documentKey(file.id)) : onSelectFile(file.id)),
     [selecting, onToggle, onSelectFile, file.id]
   )
   const card = (

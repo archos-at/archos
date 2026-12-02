@@ -265,9 +265,9 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(screen.getByTestId('file-card-where')).toHaveTextContent('Bescheide')
   })
 
-  it('keeps „Select“ in place where the level holds only folders, disabled, so nothing moves under the pointer', () => {
-    renderPane({ files: [], searchFiles: files, folderNav: folderNav(null), selection: { active: false, selectedIds: new Set(), onToggle: vi.fn(), onStart: vi.fn() } })
-    expect(screen.getByTestId('selection-start')).toBeDisabled()
+  it('offers „Select“ where the level holds only folders: a folder is picked like a file', () => {
+    renderPane({ files: [], searchFiles: files, folderNav: folderNav(null), selection: { active: false, selectedKeys: new Set(), onToggle: vi.fn(), onStart: vi.fn() } })
+    expect(screen.getByTestId('selection-start')).toBeEnabled()
   })
 
   it('marks an empty level so its own Hochladen is the pane’s one ink press', () => {

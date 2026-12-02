@@ -9,6 +9,8 @@ import { folderActionEntries } from './folder-action-entries'
 import { useZipDownloadContext } from '../hooks/use-zip-download'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
+import { DocumentSelectionMenuContext } from './document-actions'
+import { folderKey } from '../lib/selection-key'
 
 const TriggerContext = createContext<ReactNode>(null)
 
@@ -104,6 +106,10 @@ export function FolderObjectMenu({
     ],
   )
 
+  const selectionMenu = useContext(DocumentSelectionMenuContext)
+  const contextEntries =
+    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(folderKey(folder.id)) ? selectionMenu.entries : entries
+
   const trigger = (
     <ActionMenu
       mode="dropdown"
@@ -124,7 +130,7 @@ export function FolderObjectMenu({
 
   return (
     <TriggerContext.Provider value={trigger}>
-      <ActionMenu mode="context" entries={entries} asChild={asChild}>
+      <ActionMenu mode="context" entries={contextEntries} asChild={asChild}>
         {children}
       </ActionMenu>
       {moveInSheet && onMove && (

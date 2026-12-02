@@ -16,11 +16,12 @@ import { MoreHorizontal } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
 import { Button } from '@/components/ui/button'
 import { isRovingItem } from '../../hooks/use-roving-focus'
+import { documentKey, type SelectionKey } from '../../lib/selection-key'
 
 const TriggerContext = createContext<ReactNode>(null)
 
 export interface DocumentSelectionMenu {
-  ids: ReadonlySet<string>
+  ids: ReadonlySet<SelectionKey>
   entries: readonly ActionMenuEntry[]
 }
 
@@ -63,7 +64,7 @@ export function DocumentObjectMenu({
     setLive(true)
   }
   const contextEntries =
-    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(props.document.id) ? selectionMenu.entries : entries
+    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(documentKey(props.document.id)) ? selectionMenu.entries : entries
 
   const openDropdown = useCallback(() => {
     setLive(true)

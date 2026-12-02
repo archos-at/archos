@@ -667,7 +667,7 @@ export const files: typeof en.files = {
   },
   selection: {
     start: 'Auswählen',
-    nothingToPick: 'Hier liegt keine Datei zum Auswählen',
+    nothingToPick: 'Hier liegt nichts zum Auswählen',
     done: 'Fertig',
     all: 'Alle auswählen',
     move: 'Verschieben',
@@ -679,6 +679,22 @@ export const files: typeof en.files = {
     moveFailedReadOnly: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden: Einen der beiden Ordner dürfen Sie nur lesen.',
     moveFailedGone: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden: Den Ordner gibt es nicht mehr.',
     moveFailed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden. Bitte versuchen Sie es erneut.',
+    moving: '{count, plural, one {# Objekt wird verschoben …} other {# Objekte werden verschoben …}}',
+    moveError: 'Die Auswahl konnte nicht verschoben werden. Bitte versuchen Sie es erneut.',
+    moveRefusedIntoItself: 'Ein Ordner lässt sich nicht in sich selbst oder in einen seiner Unterordner verschieben. Er bleibt, wo er war.',
+    moveRefusedNameTaken:
+      '{count, plural, one {# Ordner bleibt, wo er war} other {# Ordner bleiben, wo sie waren}}: Am Ziel gibt es schon einen Ordner dieses Namens.',
+    returning: '{count, plural, one {# Objekt wird zurückverschoben …} other {# Objekte werden zurückverschoben …}}',
+    returned: '{count, plural, one {# Objekt ist wieder an seinem alten Platz.} other {# Objekte sind wieder an ihrem alten Platz.}}',
+    returnFailed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht zurückverschoben werden und {count, plural, one {bleibt} other {bleiben}} am neuen Platz.',
+    returnError: 'Die Auswahl konnte nicht zurückverschoben werden. Bitte versuchen Sie es erneut.',
+    mixed: {
+      dragCount: '{count, plural, one {# Objekt} other {# Objekte}}',
+      moved: '{count, plural, one {# Objekt nach „{folder}“ verschoben.} other {# Objekte nach „{folder}“ verschoben.}}',
+      moveFailedReadOnly: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht verschoben werden: Einen der beiden Ordner dürfen Sie nur lesen.',
+      moveFailedGone: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht verschoben werden: Es gibt {count, plural, one {es} other {sie}} oder den Zielordner nicht mehr.',
+      moveFailed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht verschoben werden. Bitte versuchen Sie es erneut.',
+    },
   },
   bulkDelete: {
     action: 'Löschen',
@@ -706,10 +722,32 @@ export const files: typeof en.files = {
     restoreFailed:
       '{count, plural, one {# Datei konnte nicht wiederhergestellt werden und bleibt} other {# Dateien konnten nicht wiederhergestellt werden und bleiben}} im Papierkorb.',
     restoreError: 'Die Dateien konnten nicht wiederhergestellt werden. Sie liegen weiter im Papierkorb.',
+    mixed: {
+      menuItem: '{count, plural, one {# Objekt löschen…} other {# Objekte löschen…}}',
+      title: '{count, plural, one {# Objekt löschen?} other {# Objekte löschen?}}',
+      binConfirm:
+        '{count, plural, one {# Objekt kommt} other {# Objekte kommen}} in den Papierkorb, ein Ordner mit allem, was darin liegt. Dort {count, plural, one {lässt es} other {lassen sie}} sich bis {date} wiederherstellen, danach {count, plural, one {wird es} other {werden sie}} endgültig gelöscht.',
+      binConfirmUndated:
+        '{count, plural, one {# Objekt kommt} other {# Objekte kommen}} in den Papierkorb, ein Ordner mit allem, was darin liegt. Dort {count, plural, one {lässt es} other {lassen sie}} sich wiederherstellen, bis {count, plural, one {es endgültig gelöscht wird} other {sie endgültig gelöscht werden}}.',
+      eraseConfirm:
+        'Meine Ablage hat keinen Papierkorb: {count, plural, one {Das Objekt wird} other {Die # Objekte werden}} endgültig gelöscht und {count, plural, one {lässt sich} other {lassen sich}} nicht wiederherstellen. Was in einem gelöschten Ordner liegt, rückt eine Ebene nach oben.',
+      working: '{count, plural, one {# Objekt wird gelöscht …} other {# Objekte werden gelöscht …}}',
+      binned: '{count, plural, one {# Objekt ist im Papierkorb.} other {# Objekte sind im Papierkorb.}} Wiederherstellbar bis {date}.',
+      erased: '{count, plural, one {# Objekt endgültig gelöscht.} other {# Objekte endgültig gelöscht.}}',
+      refused:
+        '{count, plural, one {# Objekt durften Sie nicht löschen} other {# Objekte durften Sie nicht löschen}}: Ihnen fehlt das Recht, eine Aufbewahrungspflicht gilt, oder etwas darin wird zurückgehalten. {count, plural, one {Es bleibt} other {Sie bleiben}}, wo {count, plural, one {es war} other {sie waren}}.',
+      failed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+      error: 'Die Auswahl konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+      restoring: '{count, plural, one {# Objekt wird wiederhergestellt …} other {# Objekte werden wiederhergestellt …}}',
+      restored: '{count, plural, one {# Objekt wiederhergestellt.} other {# Objekte wiederhergestellt.}}',
+      restoreFailed:
+        '{count, plural, one {# Objekt konnte nicht wiederhergestellt werden und bleibt} other {# Objekte konnten nicht wiederhergestellt werden und bleiben}} im Papierkorb.',
+    },
   },
   picker: {
     titleOne: '„{name}“ verschieben nach …',
     titleMany: '{count, plural, one {# Datei verschieben nach …} other {# Dateien verschieben nach …}}',
+    titleManyMixed: '{count, plural, one {# Objekt verschieben nach …} other {# Objekte verschieben nach …}}',
     description: 'Wählen Sie den Ordner, in den die Dateien verschoben werden.',
     search: 'Ordner suchen',
     list: 'Ordner',

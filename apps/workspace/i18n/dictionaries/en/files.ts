@@ -655,7 +655,7 @@ export const files = {
   },
   selection: {
     start: 'Select',
-    nothingToPick: 'No file here to select',
+    nothingToPick: 'Nothing here to select',
     done: 'Done',
     all: 'Select all',
     move: 'Move',
@@ -667,6 +667,22 @@ export const files = {
     moveFailedReadOnly: '{count, plural, one {# file could not be moved} other {# files could not be moved}}: you may only read one of the two folders.',
     moveFailedGone: '{count, plural, one {# file could not be moved} other {# files could not be moved}}: the folder no longer exists.',
     moveFailed: '{count, plural, one {# file could not be moved.} other {# files could not be moved.}} Please try again.',
+    moving: '{count, plural, one {Moving # item …} other {Moving # items …}}',
+    moveError: 'The selection could not be moved. Please try again.',
+    moveRefusedIntoItself: 'A folder cannot be moved into itself or one of its subfolders. It stays where it was.',
+    moveRefusedNameTaken:
+      '{count, plural, one {# folder stays where it was} other {# folders stay where they were}}: the target already holds a folder of that name.',
+    returning: '{count, plural, one {Moving # item back …} other {Moving # items back …}}',
+    returned: '{count, plural, one {# item is back where it was.} other {# items are back where they were.}}',
+    returnFailed: '{count, plural, one {# item could not be moved back and stays} other {# items could not be moved back and stay}} where they were moved.',
+    returnError: 'The selection could not be moved back. Please try again.',
+    mixed: {
+      dragCount: '{count, plural, one {# item} other {# items}}',
+      moved: '{count, plural, one {# item moved to “{folder}”.} other {# items moved to “{folder}”.}}',
+      moveFailedReadOnly: '{count, plural, one {# item could not be moved} other {# items could not be moved}}: you may only read one of the two folders.',
+      moveFailedGone: '{count, plural, one {# item could not be moved} other {# items could not be moved}}: it or the target folder no longer exists.',
+      moveFailed: '{count, plural, one {# item could not be moved.} other {# items could not be moved.}} Please try again.',
+    },
   },
   bulkDelete: {
     action: 'Delete',
@@ -694,10 +710,32 @@ export const files = {
     restoreFailed:
       '{count, plural, one {# file could not be restored; it stays} other {# files could not be restored; they stay}} in the bin.',
     restoreError: 'The files could not be restored. They stay in the bin.',
+    mixed: {
+      menuItem: '{count, plural, one {Delete # item…} other {Delete # items…}}',
+      title: '{count, plural, one {Delete # item?} other {Delete # items?}}',
+      binConfirm:
+        '{count, plural, one {# item goes} other {# items go}} to the bin, a folder with everything in it. There {count, plural, one {it} other {they}} can be restored until {date}; after that {count, plural, one {it is} other {they are}} deleted for good.',
+      binConfirmUndated:
+        '{count, plural, one {# item goes} other {# items go}} to the bin, a folder with everything in it. There {count, plural, one {it} other {they}} can be restored until {count, plural, one {it is} other {they are}} deleted for good.',
+      eraseConfirm:
+        'Meine Ablage has no bin: {count, plural, one {the item is} other {the # items are}} deleted for good and cannot be restored. What lies in a deleted folder moves up one level.',
+      working: '{count, plural, one {Deleting # item …} other {Deleting # items …}}',
+      binned: '{count, plural, one {# item is in the bin.} other {# items are in the bin.}} Restorable until {date}.',
+      erased: '{count, plural, one {# item deleted for good.} other {# items deleted for good.}}',
+      refused:
+        '{count, plural, one {You may not delete # item} other {You may not delete # items}}: you lack the right, a retention duty applies, or something in it is held back. {count, plural, one {It stays} other {They stay}} where {count, plural, one {it was} other {they were}}.',
+      failed: '{count, plural, one {# item could not be deleted.} other {# items could not be deleted.}} Please try again.',
+      error: 'The selection could not be deleted. Please try again.',
+      restoring: '{count, plural, one {Restoring # item …} other {Restoring # items …}}',
+      restored: '{count, plural, one {# item restored.} other {# items restored.}}',
+      restoreFailed:
+        '{count, plural, one {# item could not be restored; it stays} other {# items could not be restored; they stay}} in the bin.',
+    },
   },
   picker: {
     titleOne: 'Move “{name}” to …',
     titleMany: '{count, plural, one {Move # file to …} other {Move # files to …}}',
+    titleManyMixed: '{count, plural, one {Move # item to …} other {Move # items to …}}',
     description: 'Choose the folder the files are moved to.',
     search: 'Search folders',
     list: 'Folders',

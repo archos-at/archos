@@ -10,11 +10,12 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import { documentKey, isSelectionKey, type SelectionKey } from '../lib/selection-key'
 
 export interface GestureSelection {
   active: boolean
-  selectedIds: ReadonlySet<string>
-  onReplace: (documentIds: readonly string[]) => void
+  selectedKeys: ReadonlySet<SelectionKey>
+  onReplace: (keys: readonly SelectionKey[]) => void
   onClear?: () => void
 }
 
@@ -25,7 +26,7 @@ interface Box {
   height: number
 }
 
-const ITEM = '[data-file-id]'
+const ITEM = '[data-select-key]'
 const NOT_A_START = `${ITEM}, button, a, input, textarea, select, label, [role="menuitem"], [role="radio"], [draggable="true"]`
 const LASSO_THRESHOLD_PX = 5
 const LASSO_RADIUS_PX = 6
@@ -36,8 +37,13 @@ function itemsIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(ITEM))
 }
 
-function idOf(element: Element): string | null {
-  return element.closest<HTMLElement>(ITEM)?.dataset.fileId ?? null
+function keyOf(element: Element | null | undefined): SelectionKey | null {
+  const key = element?.closest<HTMLElement>(ITEM)?.dataset.selectKey
+  return isSelectionKey(key) ? key : null
+}
+
+function keysIn(items: readonly HTMLElement[]): SelectionKey[] {
+  return items.map((item) => keyOf(item)).filter((key): key is SelectionKey => key !== null)
 }
 
 function scrollParentOf(element: HTMLElement): HTMLElement | null {
@@ -48,7 +54,7 @@ function scrollParentOf(element: HTMLElement): HTMLElement | null {
   return null
 }
 
-export function rangeBetween(ordered: readonly string[], from: string, to: string): string[] {
+export function rangeBetween<T extends string>(ordered: readonly T[], from: T, to: T): T[] {
   const a = ordered.indexOf(from)
   const b = ordered.indexOf(to)
   if (a === -1 || b === -1) return [to]
@@ -59,13 +65,13 @@ export function typingInto(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 
-function union(base: ReadonlySet<string>, more: readonly string[]): string[] {
+function union(base: ReadonlySet<SelectionKey>, more: readonly SelectionKey[]): SelectionKey[] {
   return [...new Set([...base, ...more])]
 }
 
 export function useSelectionGestures(selection: GestureSelection | undefined, openId: string | null) {
   const ref = useRef<HTMLDivElement>(null)
-  const anchor = useRef<string | null>(null)
+  const anchor = useRef<SelectionKey | null>(null)
   const swallowClick = useRef(false)
   const stopDrag = useRef<(() => void) | null>(null)
   const [box, setBox] = useState<Box | null>(null)
@@ -77,7 +83,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
 
   const onMouseDownCapture = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
-      if (selection && event.shiftKey && event.target instanceof Element && idOf(event.target)) event.preventDefault()
+      if (selection && event.shiftKey && event.target instanceof Element && keyOf(event.target)) event.preventDefault()
     },
     [selection]
   )
@@ -92,7 +98,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       }
       const root = ref.current
       if (!selection || !root || !(event.target instanceof Element)) return
-      const id = idOf(event.target)
+      const id = keyOf(event.target)
       if (!id) return
       const additive = event.metaKey || event.ctrlKey
       if (!event.shiftKey && !additive) {
@@ -101,10 +107,11 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       }
       event.preventDefault()
       event.stopPropagation()
-      const base = selection.active ? selection.selectedIds : new Set<string>(openId && openId !== id ? [openId] : [])
+      const opened = openId ? documentKey(openId) : null
+      const base = selection.active ? selection.selectedKeys : new Set<SelectionKey>(opened && opened !== id ? [opened] : [])
       if (event.shiftKey) {
-        const from = anchor.current ?? openId
-        const ordered = itemsIn(root).map((item) => item.dataset.fileId ?? '')
+        const from = anchor.current ?? opened
+        const ordered = keysIn(itemsIn(root))
         selection.onReplace(union(base, from ? rangeBetween(ordered, from, id) : [id]))
       } else {
         const next = new Set(base)
@@ -122,7 +129,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       if (!selection || !root || event.pointerType !== 'mouse' || event.button !== 0) return
       if (!(event.target instanceof Element) || event.target.closest(NOT_A_START)) return
       const scroller = scrollParentOf(root)
-      const base = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selection.selectedIds) : new Set<string>()
+      const base = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selection.selectedKeys) : new Set<SelectionKey>()
       const startX = event.clientX
       const startY = event.clientY + (scroller?.scrollTop ?? 0)
       let pointer = { x: event.clientX, y: event.clientY }
@@ -139,12 +146,12 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
           height: Math.abs(pointer.y - (startY - scrollTop)),
         }
         setBox(next)
-        const hits = itemsIn(root)
-          .filter((item) => {
+        const hits = keysIn(
+          itemsIn(root).filter((item) => {
             const r = item.getBoundingClientRect()
             return r.right >= next.left && r.left <= next.left + next.width && r.bottom >= next.top && r.top <= next.top + next.height
           })
-          .map((item) => item.dataset.fileId ?? '')
+        )
         selection.onReplace(union(base, hits))
       }
 
@@ -209,7 +216,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
-        const all = itemsIn(root).map((item) => item.dataset.fileId ?? '').filter(Boolean)
+        const all = keysIn(itemsIn(root))
         if (all.length === 0) return
         event.preventDefault()
         selection.onReplace(all)
