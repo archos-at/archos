@@ -10,7 +10,7 @@ import type { DetectedRoom, TapeRooms } from '@/lib/drawing-tape/wire'
 import { cn } from '@/lib/utils'
 import type { DetectedRooms } from '../../../hooks/use-detected-rooms'
 import { reviewToast } from '../review-toaster'
-import { downloadText, readingText, roomName, roomsCsv, roomsTotal } from '../../../lib/detected-rooms'
+import { downloadText, isRoom, maybeSeveral, readingText, roomName, roomsCsv, roomsTotal } from '../../../lib/detected-rooms'
 
 type Translate = ReturnType<typeof useTranslations>
 
@@ -43,6 +43,19 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>): void {
   if (!next) return
   event.preventDefault()
   next.focus()
+}
+
+function RoomRead({ room }: { room: DetectedRoom }): JSX.Element | null {
+  const t = useTranslations(filesCopy)
+  if (!room.reading) return null
+  return (
+    <span className="text-meta block" data-testid="detected-room-use">
+      <span className="text-muted-foreground block truncate">
+        {isRoom(room) ? t(`${roomKey}.use.${room.reading.use}`) : t(`${roomKey}.notARoom`)}
+      </span>
+      {maybeSeveral(room) && <span className="text-attention block">{t(`${roomKey}.maybeSeveral`)}</span>}
+    </span>
+  )
 }
 
 function RoomRows({
@@ -85,6 +98,7 @@ function RoomRows({
             >
               {names[index]}
             </button>
+            <RoomRead room={room} />
           </td>
           <td className="py-2 pr-2 text-right tabular-nums whitespace-nowrap">
             {room.measurement ? (
@@ -119,13 +133,16 @@ function Totals({ found }: { found: TapeRooms }): JSX.Element | null {
         <p className="text-meta text-muted-foreground">{t(`${roomKey}.notCounted`, { count: total.unmeasured })}</p>
       )}
       {total.estimated && <p className="text-meta text-muted-foreground">{t(`${roomKey}.estimated`)}</p>}
+      {total.notRooms > 0 && (
+        <p className="text-meta text-muted-foreground">{t(`${roomKey}.notRooms`, { count: total.notRooms })}</p>
+      )}
     </div>
   )
 }
 
 function FoundActions({ rooms, found, names }: { rooms: DetectedRooms; found: TapeRooms; names: string[] }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const measured = found.rooms.flatMap((room, index) => (room.measurement ? [{ index, body: names[index] }] : []))
+  const measured = found.rooms.flatMap((room, index) => (room.measurement && isRoom(room) ? [{ index, body: names[index] }] : []))
   const keepAll = async () => {
     try {
       const kept = await rooms.keep(measured)
@@ -136,9 +153,10 @@ function FoundActions({ rooms, found, names }: { rooms: DetectedRooms; found: Ta
   }
   const exportList = () => {
     const csv = (key: string) => t(`${roomKey}.csv.${key}` as `${typeof roomKey}.csv.room`)
-    const head = { room: csv('room'), area: csv('area'), low: csv('low'), high: csv('high'), basis: csv('basis'), printed: csv('printed'), agrees: csv('agrees') }
+    const head = { room: csv('room'), use: csv('use'), area: csv('area'), low: csv('low'), high: csv('high'), basis: csv('basis'), printed: csv('printed'), agrees: csv('agrees') }
     const copy = { head, yes: csv('yes'), no: csv('no'), measuredConfirmed: csv('measuredConfirmed'), measuredEstimated: csv('measuredEstimated'), notMeasured: csv('notMeasured') }
-    downloadText(roomsCsv(found, names, copy), t(`${roomKey}.fileName`, { page: rooms.page ?? 1 }))
+    const uses = found.rooms.map((room) => (room.reading ? (isRoom(room) ? t(`${roomKey}.use.${room.reading.use}`) : t(`${roomKey}.notARoom`)) : ''))
+    downloadText(roomsCsv(found, names, copy, uses), t(`${roomKey}.fileName`, { page: rooms.page ?? 1 }))
   }
   return (
     <div className="flex flex-wrap gap-2 border-t px-3 py-2">
@@ -173,7 +191,16 @@ function Found({
   onSetScale?: () => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const [names] = useState(() => found.rooms.map((room, index) => roomName(room, index, (number) => t(`${roomKey}.unnamed`, { number }))))
+  const [names] = useState(() =>
+    found.rooms.map((room, index) =>
+      roomName(
+        room,
+        index,
+        (number) => t(`${roomKey}.unnamed`, { number }),
+        (use, number) => `${t(`${roomKey}.use.${use}`)} ${number}`,
+      ),
+    ),
+  )
   if (found.rooms.length === 0)
     return (
       <div className="space-y-1 px-3 py-3" role="status" data-testid="detected-rooms-empty">

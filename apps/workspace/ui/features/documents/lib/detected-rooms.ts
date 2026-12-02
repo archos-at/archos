@@ -5,19 +5,35 @@ export interface RoomsTotal {
   reading: ReadingNumbers | null
   measured: number
   unmeasured: number
+  notRooms: number
   estimated: boolean
 }
 
-export const roomName = (room: DetectedRoom, index: number, unnamed: (number: number) => string): string =>
-  room.stamp.length > 0 ? room.stamp.join(' ') : unnamed(index + 1)
+export const NOT_A_ROOM_BELOW = 0.5
+export const SEVERAL_FROM = 0.5
+
+export const isRoom = (room: DetectedRoom): boolean => !room.reading || room.reading.room >= NOT_A_ROOM_BELOW
+export const maybeSeveral = (room: DetectedRoom): boolean => (room.reading?.several ?? 0) >= SEVERAL_FROM
+
+export const roomName = (
+  room: DetectedRoom,
+  index: number,
+  unnamed: (number: number) => string,
+  used?: (use: NonNullable<DetectedRoom['reading']>['use'], number: number) => string,
+): string => {
+  if (room.stamp.length > 0) return room.stamp.join(' ')
+  return room.reading && used && isRoom(room) ? used(room.reading.use, index + 1) : unnamed(index + 1)
+}
 
 export function roomsTotal(found: TapeRooms): RoomsTotal {
-  const measured = found.rooms.flatMap((room) => (room.measurement ? [room.measurement] : []))
+  const rooms = found.rooms.filter(isRoom)
+  const measured = rooms.flatMap((room) => (room.measurement ? [room.measurement] : []))
   const sum = (pick: (reading: (typeof measured)[number]) => number) => measured.reduce((total, reading) => total + pick(reading), 0)
   return {
     reading: measured.length > 0 ? { value: sum((r) => r.value), low: sum((r) => r.low), high: sum((r) => r.high), unit: 'm2' } : null,
     measured: measured.length,
-    unmeasured: found.rooms.length - measured.length,
+    unmeasured: rooms.length - measured.length,
+    notRooms: found.rooms.length - rooms.length,
     estimated: measured.some((reading) => reading.provenance === 'vector_estimated'),
   }
 }
@@ -26,7 +42,7 @@ export const readingText = (reading: ReadingNumbers, locale: string, withToleran
   withTolerance(formatRounded(reading, locale), formatTolerance(reading, locale))
 
 export interface RoomsCsvCopy {
-  head: { room: string; area: string; low: string; high: string; basis: string; printed: string; agrees: string }
+  head: { room: string; use: string; area: string; low: string; high: string; basis: string; printed: string; agrees: string }
   yes: string
   no: string
   measuredConfirmed: string
@@ -47,10 +63,11 @@ function agreesOf(room: DetectedRoom, copy: RoomsCsvCopy): string {
   return agrees === true ? copy.yes : agrees === false ? copy.no : ''
 }
 
-export function roomsCsv(found: TapeRooms, names: readonly string[], copy: RoomsCsvCopy): string {
+export function roomsCsv(found: TapeRooms, names: readonly string[], copy: RoomsCsvCopy, uses: readonly string[] = []): string {
   const { head } = copy
   const rows = found.rooms.map((room, index) => [
     names[index] ?? '',
+    uses[index] ?? '',
     room.measurement ? metres(room.measurement.value) : '',
     room.measurement ? metres(room.measurement.low) : '',
     room.measurement ? metres(room.measurement.high) : '',
@@ -58,7 +75,7 @@ export function roomsCsv(found: TapeRooms, names: readonly string[], copy: Rooms
     room.printedArea ?? '',
     agreesOf(room, copy),
   ])
-  const lines = [[head.room, head.area, head.low, head.high, head.basis, head.printed, head.agrees], ...rows]
+  const lines = [[head.room, head.use, head.area, head.low, head.high, head.basis, head.printed, head.agrees], ...rows]
   return `\uFEFF${lines.map((line) => line.map(cell).join(',')).join('\r\n')}\r\n`
 }
 

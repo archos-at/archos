@@ -115,12 +115,18 @@ export const tapeCountSchema = z.object({
 })
 export type TapeCount = z.infer<typeof tapeCountSchema>
 
+export const ROOM_USES = ['living', 'bedroom', 'kitchen', 'dining', 'bathroom', 'wc', 'hall', 'corridor', 'stair', 'lift', 'storage', 'wardrobe', 'utility', 'technical', 'shaft', 'office', 'meeting', 'classroom', 'shop', 'garage', 'balcony', 'terrace', 'outside', 'other'] as const
+
 export const detectedRoomSchema = z.object({
   points: z.array(place).min(3).max(MAX_MEASURE_POINTS),
   labelAt: place,
   stamp: z.array(z.string().max(200)).max(12),
   printedArea: z.string().max(200).nullable(),
   stampsInside: z.number().int().min(0),
+  reading: z
+    .object({ use: z.enum(ROOM_USES), sure: z.number().min(0).max(1), room: z.number().min(0).max(1), several: z.number().min(0).max(1) })
+    .nullish()
+    .catch(null),
   measurement: tapeMeasurementSchema.optional(),
   noNumber: tapeNoNumberSchema.optional(),
 })

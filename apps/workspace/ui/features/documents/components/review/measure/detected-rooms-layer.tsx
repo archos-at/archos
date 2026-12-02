@@ -25,6 +25,7 @@ export function DetectedRoomsLayer({
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const unnamed = (number: number) => t('review.measure.rooms.unnamed', { number })
+  const used = (use: string, number: number) => `${t(`review.measure.rooms.use.${use}` as 'review.measure.rooms.use.living')} ${number}`
   return (
     <>
       <svg
@@ -60,7 +61,7 @@ export function DetectedRoomsLayer({
           style={{ left: room.labelAt[0] * size.width, top: room.labelAt[1] * size.height }}
           onClick={() => onSelect(index)}
         >
-          <span className="block max-w-36 truncate">{roomName(room, index, unnamed)}</span>
+          <span className="block max-w-36 truncate">{roomName(room, index, unnamed, used)}</span>
           {room.measurement && (
             <span className="block tabular-nums">{formatRounded(room.measurement, locale)}</span>
           )}

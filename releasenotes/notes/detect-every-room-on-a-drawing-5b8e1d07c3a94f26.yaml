@@ -6,3 +6,7 @@ features:
     its area, the printed area and whether they agree, the total, a click to
     go there, keeping all as measurements and an export. Where a stamp prints
     no area, the room schedule check shows the measured one.
+  - >
+    Each detected room now says what it is used for, even without a label.
+    A space that is probably not a room, such as a shaft, stays visible but is
+    left out of the total, and an outline that may hold two rooms is flagged.

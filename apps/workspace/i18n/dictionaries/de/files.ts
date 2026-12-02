@@ -1934,6 +1934,10 @@ export const files: typeof en.files = {
         estimated: 'Maßstab aus der Zeichnung gelesen, nicht bestätigt',
         columns: { room: 'Raum', area: 'Fläche', printed: 'Gedruckt', check: 'Prüfung' },
         unnamed: 'Raum {number}',
+        use: { living: 'Wohnraum', bedroom: 'Schlafzimmer', kitchen: 'Küche', dining: 'Essraum', bathroom: 'Bad', wc: 'WC', hall: 'Vorraum', corridor: 'Gang', stair: 'Stiege', lift: 'Aufzug', storage: 'Abstellraum', wardrobe: 'Garderobe', utility: 'Hauswirtschaftsraum', technical: 'Technikraum', shaft: 'Schacht', office: 'Büro', meeting: 'Besprechungsraum', classroom: 'Klassenraum', shop: 'Geschäftslokal', garage: 'Garage', balcony: 'Balkon', terrace: 'Terrasse', outside: 'Außenbereich', other: 'Andere Nutzung' },
+        maybeSeveral: 'Vielleicht zwei Räume: eine Wand fehlt womöglich',
+        notARoom: 'Vermutlich kein Raum',
+        notRooms: '{count, plural, one {# Fläche, die vermutlich kein Raum ist, bleibt} other {# Flächen, die vermutlich keine Räume sind, bleiben}} außen vor',
         noNumber: 'keine Fläche',
         agrees: 'stimmt',
         differs: 'weicht ab',
@@ -1948,6 +1952,7 @@ export const files: typeof en.files = {
         capped: 'Die Seite hat mehr Räume, als hier aufgelistet sind.',
         show: '{room} auf dem Plan zeigen',
         csv: {
+          use: 'Nutzung',
           room: 'Raum',
           area: 'Fläche (m²)',
           low: 'Von (m²)',

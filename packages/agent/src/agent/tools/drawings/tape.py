@@ -15,6 +15,7 @@ from pydantic import model_validator
 
 from agent.common.turn_file_kinds import turn_states
 from agent.drawings import sheet_probe
+from agent.drawings.room_reading import RoomReading
 from agent.drawings.sheet_answers import CAUSE_OF_UNSNAPPED
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Cause
@@ -116,8 +117,15 @@ def _found_room(room: FoundRoom, scan: bool) -> dict[str, Any]:
         "stamp": [inert(line) for line in stamp.lines] if stamp else [],
         "printedArea": inert(stamp.area_text) if stamp and stamp.area_text else None,
         "stampsInside": room.stamps_inside,
+        "reading": _reading(room.reading),
         **structured(room.answer, scan),
     }
+
+
+def _reading(reading: RoomReading | None) -> dict[str, Any] | None:
+    if reading is None:
+        return None
+    return {"use": reading.use, "sure": reading.sure, "room": reading.room, "several": reading.several}
 
 
 def _rooms(found: RoomsFound, scan: bool) -> dict[str, Any]:

@@ -14,6 +14,7 @@ from shapely.strtree import STRtree
 
 from agent.drawings import sheet_probe
 from agent.drawings import sheet_room
+from agent.drawings.room_reading import RoomReading
 from agent.drawings.sheet_answers import CONFIRM_THE_SCALE
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
@@ -72,6 +73,7 @@ class FoundRoom:
     stamp: Stamp | None
     stamps_inside: int
     answer: Answer
+    reading: RoomReading | None = None
 
 
 @dataclass(frozen=True)
@@ -360,9 +362,21 @@ def _outline(room: FoundRoom) -> str:
     return " Outline: " + " -> ".join(f"[{x:.5f}, {y:.5f}]" for x, y in room.points) + "."
 
 
+def _read_as(room: FoundRoom) -> str:
+    reading = room.reading
+    if reading is None:
+        return ""
+    said = f" Looks like: {reading.use} (p {reading.sure:.2f})."
+    if reading.room < 0.5:
+        said += f" Probably not a room (p {reading.room:.2f})."
+    if reading.several >= 0.5:
+        said += f" May hold more than one room (p {reading.several:.2f})."
+    return said
+
+
 def _room_line(number: int, room: FoundRoom) -> str:
     answer = room.answer
-    where = f" Point inside: [{room.label_at[0]:.5f}, {room.label_at[1]:.5f}].{_outline(room)}"
+    where = f"{_read_as(room)} Point inside: [{room.label_at[0]:.5f}, {room.label_at[1]:.5f}].{_outline(room)}"
     if isinstance(answer, NoNumber):
         return f"  {number}. {_named(room)}: no number ({answer.reason}){_printed(room)}.{where}"
     low, high = answer.interval

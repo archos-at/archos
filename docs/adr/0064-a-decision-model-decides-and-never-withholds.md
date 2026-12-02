@@ -283,6 +283,17 @@ with TypeSafe's experimental image header, so the decision is shown as a
 suggestion and never used to drop a place. A licensed copy whose office has not
 confirmed AI processing is not shown to it.
 
+**Use 14 — what each detected room is** (`drawings/room_reading.py`, slot
+`rooms:reading`). Detecting every room of a page finds closed outlines; it cannot
+say what a space is for. Each outline is drawn tinted on a crop rendered from
+the page's own linework and text, with its stamp, and Jev 1.14 answers three
+questions in one call: its `use` (24 uses, from living room to shaft), whether
+it is a `room` at all, and whether it holds `several` rooms because a wall is
+missing from the drawing. A space below 0.5 on `room` stays outlined and listed
+as "probably not a room" but is left out of the total and of "Keep all"; the
+person keeps it by hand. An outline that may hold several rooms is flagged. An
+unlabelled room is named by its use. No answer leaves the room as it was.
+
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as
 numbers, the served model, the latency and the usage the cost reads off; never

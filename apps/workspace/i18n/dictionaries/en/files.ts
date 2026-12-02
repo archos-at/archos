@@ -1901,6 +1901,10 @@ export const files = {
         estimated: 'Scale read from the drawing, not confirmed',
         columns: { room: 'Room', area: 'Area', printed: 'Printed', check: 'Check' },
         unnamed: 'Room {number}',
+        use: { living: 'Living room', bedroom: 'Bedroom', kitchen: 'Kitchen', dining: 'Dining room', bathroom: 'Bathroom', wc: 'WC', hall: 'Hall', corridor: 'Corridor', stair: 'Stair', lift: 'Lift', storage: 'Storage', wardrobe: 'Wardrobe', utility: 'Utility room', technical: 'Plant room', shaft: 'Shaft', office: 'Office', meeting: 'Meeting room', classroom: 'Classroom', shop: 'Shop', garage: 'Garage', balcony: 'Balcony', terrace: 'Terrace', outside: 'Outside', other: 'Other use' },
+        maybeSeveral: 'May be two rooms: a wall may be missing',
+        notARoom: 'Probably not a room',
+        notRooms: '{count, plural, one {# space that is probably not a room is} other {# spaces that are probably not rooms are}} left out',
         noNumber: 'no area',
         agrees: 'agrees',
         differs: 'differs',
@@ -1915,6 +1919,7 @@ export const files = {
         capped: 'The page holds more rooms than are listed here.',
         show: 'Show {room} on the sheet',
         csv: {
+          use: 'Use',
           room: 'Room',
           area: 'Area (m²)',
           low: 'From (m²)',

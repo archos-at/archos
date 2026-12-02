@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@/test-utils'
 import type { DetectedRoom, TapeMeasurement, TapeRooms } from '@/lib/drawing-tape/wire'
 import type { DetectedRooms } from '../../../hooks/use-detected-rooms'
-import { roomsCsv, roomsTotal } from '../../../lib/detected-rooms'
+import { roomName, roomsCsv, roomsTotal } from '../../../lib/detected-rooms'
 import { DetectedRoomsPanel } from './detected-rooms-panel'
 
 const measurement = (value: number, agrees: boolean | null = null): TapeMeasurement => ({
@@ -149,7 +149,7 @@ describe('the room list as numbers', () => {
 
   it('writes a CSV a spreadsheet opens, quoting what needs it', () => {
     const copy = {
-      head: { room: 'Room', area: 'Area', low: 'From', high: 'To', basis: 'Basis', printed: 'Printed', agrees: 'Agrees' },
+      head: { room: 'Room', use: 'Use', area: 'Area', low: 'From', high: 'To', basis: 'Basis', printed: 'Printed', agrees: 'Agrees' },
       yes: 'yes',
       no: 'no',
       measuredConfirmed: 'confirmed',
@@ -160,9 +160,54 @@ describe('the room list as numbers', () => {
     const csv = roomsCsv(FOUND, ['0.01 Living', 'Kitchen, north', 'Room 3'], copy)
 
     const lines = csv.replace('\uFEFF', '').trim().split('\r\n')
-    expect(lines[0]).toBe('Room,Area,From,To,Basis,Printed,Agrees')
-    expect(lines[1]).toBe('0.01 Living,12.000,11.750,12.250,confirmed,"12,00 m2",yes')
-    expect(lines[2]).toBe('"Kitchen, north",20.400,20.150,20.650,confirmed,"20,00 m2",no')
-    expect(lines[3]).toBe('Room 3,17.150,16.900,17.400,confirmed,,')
+    expect(lines[0]).toBe('Room,Use,Area,From,To,Basis,Printed,Agrees')
+    expect(lines[1]).toBe('0.01 Living,,12.000,11.750,12.250,confirmed,"12,00 m2",yes')
+    expect(lines[2]).toBe('"Kitchen, north",,20.400,20.150,20.650,confirmed,"20,00 m2",no')
+    expect(lines[3]).toBe('Room 3,,17.150,16.900,17.400,confirmed,,')
+  })
+})
+
+describe('what each space was read as', () => {
+  const read = (base: DetectedRoom, use: NonNullable<DetectedRoom['reading']>['use'], isRoom = 0.9, several = 0.1): DetectedRoom => ({
+    ...base,
+    reading: { use, sure: 0.8, room: isRoom, several },
+  })
+  const READ: TapeRooms = {
+    ...FOUND,
+    rooms: [
+      read(FOUND.rooms[0], 'living'),
+      read(FOUND.rooms[1], 'kitchen', 0.9, 0.8),
+      read(FOUND.rooms[2], 'shaft', 0.1),
+    ],
+  }
+
+  it('leaves a space that is probably not a room out of the total and says so', () => {
+    const total = roomsTotal(READ)
+
+    expect(total.measured).toBe(2)
+    expect(total.notRooms).toBe(1)
+    expect(total.reading?.value).toBeCloseTo(32.4)
+  })
+
+  it('names an unlabelled room by what it was read as', () => {
+    const named = roomName(read(room([], measurement(9)), 'bathroom'), 3, (n) => `Room ${n}`, (use, n) => `${use} ${n}`)
+
+    expect(named).toBe('bathroom 4')
+    expect(roomName(room(['1.01', 'Bath'], measurement(9)), 0, (n) => `Room ${n}`, (use, n) => `${use} ${n}`)).toBe('1.01 Bath')
+  })
+
+  it('shows the use, warns of a missing wall and keeps only the rooms', async () => {
+    const keep = vi.fn(async () => ({ kept: 2, annotationIds: ["a", "b"], skipped: [] }))
+    render(<DetectedRoomsPanel rooms={rooms({ found: READ, keep })} />)
+
+    const uses = screen.getAllByTestId('detected-room-use')
+    expect(uses).toHaveLength(3)
+    expect(uses[1]).toHaveTextContent(/two rooms/i)
+    expect(uses[2]).toHaveTextContent(/not a room/i)
+    await userEvent.click(screen.getByTestId('detected-rooms-keep'))
+    expect(keep).toHaveBeenCalledWith([
+      { index: 0, body: '0.01 Living' },
+      { index: 1, body: '0.02 Kitchen' },
+    ])
   })
 })

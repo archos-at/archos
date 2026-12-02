@@ -23,6 +23,7 @@ from agent.common.tool_declaration import declare
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
+from agent.drawings import room_reading
 from agent.drawings import sheet_count
 from agent.drawings import sheet_listing
 from agent.drawings import sheet_measure
@@ -172,7 +173,8 @@ def measure(
     )
     sheet = loaded.sheet
     if arguments.operation == "rooms_detected":
-        return sheet_rooms.detect_rooms(sheet, request)
+        found = sheet_rooms.detect_rooms(sheet, request)
+        return room_reading.with_readings(sheet, found) if isinstance(found, RoomsFound) else found
     if arguments.operation == "count":
         if arguments.region is None:
             return NoNumber("'count' needs a box", "pass `region` as [x, y, w, h] around one symbol", loaded.page)
