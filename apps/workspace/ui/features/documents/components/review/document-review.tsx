@@ -48,6 +48,11 @@ import { CalibrationPageLayer } from './calibration-page-layer'
 import { useReviewCalibration } from '../../hooks/use-review-calibration'
 import { pageWideRatio } from '../../lib/sheet-snap'
 import { measureKey, tapeInHand } from './measure/measure-keys'
+import { useRoomScheduleCheck } from '../../hooks/use-room-schedule-check'
+import type { Finding } from '../../lib/room-schedule-findings'
+import { RoomSchedulePanel, panelShown } from './room-schedule/room-schedule-panel'
+import { SchedulePicker } from './room-schedule/schedule-picker'
+import { StampHighlight } from './room-schedule/stamp-highlight'
 
 export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
 export { walkPosition } from '../../lib/proposal-walk'
@@ -71,6 +76,7 @@ export function DocumentReviewMode({
   onPage,
   protocolFiling = null,
   planCheck = null,
+  projectId = null,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -85,6 +91,7 @@ export function DocumentReviewMode({
   protocolFiling?: ProtocolFilingTarget | null
   /** The file as a plan check starts from it; null where no check can be made (outside a project). */
   planCheck?: { projectId: string; file: PlanCheckFile } | null
+  projectId?: string | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const calibration = useReviewCalibration(review)
@@ -125,6 +132,13 @@ export function DocumentReviewMode({
     setFocus({ page, y, key: `jump:${state.peer.peerId}:${Date.now()}` })
   }, [])
   const openAsk = agent.asks.find((ask) => ask.id === agent.openId) ?? null
+  const roomCheck = useRoomScheduleCheck({ projectId: projectId ?? '', documentId: review.documentId })
+  const stampShown = roomCheck.items.find((item) => item.key === roomCheck.activeKey) ?? null
+  const { setActiveKey } = roomCheck
+  const showStamp = useCallback((finding: Finding) => {
+    setActiveKey(finding.key)
+    if (finding.plan) setFocus({ page: finding.plan.page, y: finding.plan.box[1] + finding.plan.box[3] / 2, key: `stamp:${finding.key}:${Date.now()}` })
+  }, [setActiveKey])
   const list = useReviewList(review)
   const { beside: listBeside, sheetOpen: listOpen, setSheetOpen: setListOpen } = list
   const docked = useMediaQuery(DOCKED_CARDS)
@@ -323,6 +337,7 @@ export function DocumentReviewMode({
     else if (tool === 'measure' && selectedId) select(null)
     else if (tool !== 'select') setTool('select')
     else if (selectedId) select(null)
+    else if (panelShown(roomCheck)) roomCheck.close()
     else close()
   }
 
@@ -490,10 +505,11 @@ export function DocumentReviewMode({
           planCheckAction={planCheck ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
           walkProposals={walkProposals}
           agentOffered={agent.available && review.canAnnotate}
+          onRoomSchedule={projectId ? roomCheck.open : undefined}
         />
 
         <ReviewStageContext.Provider value={stage}>
-          <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 flex-1">
             <div
               ref={canvasRef}
               className="relative min-w-0 flex-1"
@@ -574,6 +590,7 @@ export function DocumentReviewMode({
                 pageOverlay={(page) => (
                   <>
                   <CalibrationPageLayer page={page} calibration={calibration} />
+                  <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
                   <ReviewPageLayer
                     page={page}
                     review={review}
@@ -596,7 +613,8 @@ export function DocumentReviewMode({
               />
               <ReviewToaster foot={foot} />
             </div>
-            <div hidden={!list.columnOpen} className="flex shrink-0" data-testid="review-list-column">
+            {panelShown(roomCheck) && <RoomSchedulePanel check={roomCheck} review={review} onShow={showStamp} />}
+            <div hidden={!list.columnOpen || panelShown(roomCheck)} className="flex shrink-0" data-testid="review-list-column">
               <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} />
             </div>
           </div>
@@ -624,6 +642,7 @@ export function DocumentReviewMode({
           />
         )}
         <ReviewAnnouncer review={review} />
+        {projectId && <SchedulePicker check={roomCheck} />}
       </DialogContent>
     </Dialog>
   )

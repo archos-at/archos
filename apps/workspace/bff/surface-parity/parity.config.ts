@@ -198,6 +198,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/review/measure/scale-control.tsx' },
     chat: { card: 'operation_proposal', component: 'features/cards/components/CalibrationProposalPreview.tsx' },
   },
+  roomScheduleCheck: {
+    summary: 'Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations',
+    operations: ['project-room-schedule-compare'],
+    canvas: { component: `${REVIEW}/room-schedule/room-schedule-panel.tsx` },
+    chat: { step: 'action' },
+  },
 } as const satisfies Readonly<Record<string, SurfaceCapability>>
 
 export type SurfaceCapabilityName = keyof typeof SURFACE_CAPABILITIES
@@ -207,6 +213,7 @@ export const CANVAS_RELATED_OPERATIONS = [
   'document-revision-compare',
   'document-revision-candidates',
   'document-revision-link-set',
+  'project-room-schedule-compare',
 ] as const
 
 export function isCanvasOperation(name: string): boolean {

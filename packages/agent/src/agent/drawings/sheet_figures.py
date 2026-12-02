@@ -129,7 +129,7 @@ def _stacked(above: Figure, below: Figure) -> bool:
     return 0 < gap <= _STAMP_LEADING * max(above.height, below.height) and overlap > 0
 
 
-def _blocks(figures: Sequence[Figure]) -> list[list[int]]:
+def text_blocks(figures: Sequence[Figure]) -> list[list[int]]:
     order = sorted(range(len(figures)), key=lambda index: (figures[index].centre[1], figures[index].centre[0]))
     blocks: list[list[int]] = []
     open_blocks: list[list[int]] = []
@@ -147,4 +147,4 @@ def _blocks(figures: Sequence[Figure]) -> list[list[int]]:
 
 
 def room_stamps(figures: Sequence[Figure]) -> list[list[int]]:
-    return [block for block in _blocks(figures) if any(is_area(figures[index]) for index in block)]
+    return [block for block in text_blocks(figures) if any(is_area(figures[index]) for index in block)]

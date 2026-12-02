@@ -71,6 +71,7 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
             popoutHref={popoutHref}
             initialTool={reviewTool ?? undefined}
             onPage={onReviewPage}
+            projectId={projectId && scope !== 'officeShelf' ? projectId : null}
             protocolFiling={
               projectId && scope !== 'officeShelf' && !closedProjectName ? { projectId, folderId: file.folderId } : null
             }

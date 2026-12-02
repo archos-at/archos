@@ -228,6 +228,7 @@ export const EXPOSURE = {
   'document-revision-candidates': OFFERED,
   'document-review-list': OFFERED,
   'document-revision-compare': OFFERED,
+  'project-room-schedule-compare': OFFERED,
   'document-revision-link-set': OFFERED,
   'document-thread-ensure': OFFERED,
   'document-version-approve': OFFERED,
