@@ -84,60 +84,78 @@ export function SelectionBar({
         </Button>
       )}
       {onDownloadZip && (
-        <>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="gap-2 max-md:hidden"
-            onClick={onDownloadZip}
-            disabled={count === 0}
-            data-testid="selection-download-zip"
-            data-attr="document-zip-download"
-          >
-            <Download className="size-4" aria-hidden />
-            {t('zipDownload.action')}
-          </Button>
-          <div className="md:hidden">
-            <ActionMenu
-              mode="dropdown"
-              side="top"
-              entries={[
-                {
-                  type: 'item',
-                  id: 'selection-download-zip',
-                  label: t('zipDownload.action'),
-                  icon: Download,
-                  disabled: count === 0,
-                  onSelect: onDownloadZip,
-                  testId: 'selection-more-download-zip',
-                  attr: 'document-zip-download',
-                },
-              ]}
-              trigger={
-                <Button type="button" variant="ghost" size="icon" aria-label={t('zipDownload.more')} data-testid="selection-more">
-                  <MoreHorizontal aria-hidden />
-                </Button>
-              }
-            />
-          </div>
-        </>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="gap-2 max-md:hidden"
+          onClick={onDownloadZip}
+          disabled={count === 0}
+          data-testid="selection-download-zip"
+          data-attr="document-zip-download"
+        >
+          <Download className="size-4" aria-hidden />
+          {t('zipDownload.action')}
+        </Button>
       )}
       {onDelete && (
         <Button
           type="button"
           size="sm"
           variant="destructive"
-          className="gap-2"
+          className="gap-2 max-md:hidden"
           onClick={onDelete}
           disabled={count === 0}
-          aria-label={t('bulkDelete.action')}
           data-testid="selection-delete"
           data-attr="files-selection-delete"
         >
           <Trash2 className="size-4" aria-hidden />
-          <span className="phone:sr-only">{t('bulkDelete.action')}</span>
+          {t('bulkDelete.action')}
         </Button>
+      )}
+      {(onDownloadZip || onDelete) && (
+        <div className="md:hidden">
+          <ActionMenu
+            mode="dropdown"
+            side="top"
+            entries={[
+              ...(onDownloadZip
+                ? [
+                    {
+                      type: 'item' as const,
+                      id: 'selection-download-zip',
+                      label: t('zipDownload.action'),
+                      icon: Download,
+                      disabled: count === 0,
+                      onSelect: onDownloadZip,
+                      testId: 'selection-more-download-zip',
+                      attr: 'document-zip-download',
+                    },
+                  ]
+                : []),
+              ...(onDelete
+                ? [
+                    {
+                      type: 'item' as const,
+                      id: 'selection-delete',
+                      label: t('bulkDelete.action'),
+                      icon: Trash2,
+                      variant: 'destructive' as const,
+                      disabled: count === 0,
+                      onSelect: onDelete,
+                      testId: 'selection-more-delete',
+                      attr: 'files-selection-delete',
+                    },
+                  ]
+                : []),
+            ]}
+            trigger={
+              <Button type="button" variant="ghost" size="icon" aria-label={t('zipDownload.more')} data-testid="selection-more">
+                <MoreHorizontal aria-hidden />
+              </Button>
+            }
+          />
+        </div>
       )}
       </div>
     </div>
