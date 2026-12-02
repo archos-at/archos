@@ -2,16 +2,18 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { RotateCw } from 'lucide-react'
+import { PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isMinor } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
 import { ChangeBadge } from './compare-atoms'
+import { Hinted } from './compare-toolbar'
 import type { ChangeGroup, ChangeRow } from './lib/regions'
 import type { ActiveRegion } from './use-active-region'
 
@@ -25,7 +27,53 @@ export interface ChangeListProps {
   onRetry: () => void
   action?: ReactNode
   recheck?: ReactNode
+  onFold?: () => void
+  id?: string
   className?: string
+}
+
+/** The change list folded beside the stage: one press opens it again, its count under it; the markers stay on the sheet. */
+export function ChangesRail({
+  count,
+  busy,
+  controls,
+  onUnfold,
+}: {
+  count: number
+  busy: boolean
+  controls: string
+  onUnfold: () => void
+}): JSX.Element {
+  const t = useTranslations(filesCopy)
+  return (
+    <div className="flex w-12 shrink-0 flex-col items-center gap-1.5 border-l py-3" data-testid="compare-changes-rail">
+      <Hinted hint={t('compare.changesUnfold')} keys="L">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t('compare.changesUnfold')}
+          aria-expanded={false}
+          aria-controls={controls}
+          aria-keyshortcuts="L"
+          data-testid="compare-changes-unfold"
+          data-attr="revision-compare-changes-unfold"
+          onClick={onUnfold}
+        >
+          {busy ? <Spinner size="xs" aria-hidden /> : <PanelRightOpen aria-hidden />}
+        </Button>
+      </Hinted>
+      {count > 0 && (
+        <span
+          aria-hidden
+          className="bg-foreground text-background rounded-full px-1.5 text-[11px] leading-4 font-semibold tabular-nums"
+          data-testid="compare-changes-rail-count"
+        >
+          {count}
+        </span>
+      )}
+    </div>
+  )
 }
 
 export function ChangeList({
@@ -38,6 +86,8 @@ export function ChangeList({
   onRetry,
   action,
   recheck,
+  onFold,
+  id,
   className,
 }: ChangeListProps): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -57,13 +107,39 @@ export function ChangeList({
   }, [pinned])
 
   const pagesShown = new Set(groups.map((group) => group.page))
+  const listsChanges = count > 0 || groups.length > 0 || loadingPage !== null
+  const heading = (
+    <SectionLabel as="h2" id="compare-changes-heading">
+      {t('compare.changesHeading', { count })}
+    </SectionLabel>
+  )
   return (
     <aside
       ref={listRef}
+      id={id}
       aria-label={t('compare.changesRegion')}
       className={cn('relative flex flex-col gap-4 overflow-y-auto p-4 *:shrink-0', className)}
       data-testid="compare-changes"
     >
+      {onFold && (
+        <div className="-my-1.5 -mr-2 flex items-center justify-between gap-2">
+          {listsChanges ? heading : <span />}
+          <Hinted hint={t('compare.changesFold')} keys="L">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('compare.changesFold')}
+              aria-keyshortcuts="L"
+              data-testid="compare-changes-fold"
+              data-attr="revision-compare-changes-fold"
+              onClick={onFold}
+            >
+              <PanelRightClose aria-hidden />
+            </Button>
+          </Hinted>
+        </div>
+      )}
       {action}
       {error && (
         <Alert variant="destructive" data-testid="compare-mark-error">
@@ -79,11 +155,9 @@ export function ChangeList({
         </Alert>
       )}
 
-      {(count > 0 || groups.length > 0 || loadingPage !== null) && (
+      {listsChanges && (
         <section className="space-y-3" aria-labelledby="compare-changes-heading">
-          <SectionLabel as="h2" id="compare-changes-heading">
-            {t('compare.changesHeading', { count })}
-          </SectionLabel>
+          {!onFold && heading}
           {groups.map((group) => (
             <PageGroup
               key={group.page}

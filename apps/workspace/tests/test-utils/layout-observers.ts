@@ -1,5 +1,6 @@
 export interface LayoutObserverOptions {
   frameWidth?: number
+  frameHeight?: number
   intersecting?: boolean | ((target: Element) => boolean)
 }
 
@@ -7,8 +8,10 @@ const DEFAULT_FRAME_WIDTH = 1024
 
 export const installLayoutObservers = ({
   frameWidth = DEFAULT_FRAME_WIDTH,
+  frameHeight,
   intersecting = true,
 }: LayoutObserverOptions = {}): (() => void) => {
+  const contentRect = frameHeight === undefined ? { width: frameWidth } : { width: frameWidth, height: frameHeight }
   const originalResize = globalThis.ResizeObserver
   const originalIntersection = globalThis.IntersectionObserver
 
@@ -16,7 +19,7 @@ export const installLayoutObservers = ({
     constructor(private readonly callback: ResizeObserverCallback) {}
     observe(): void {
       this.callback(
-        [{ contentRect: { width: frameWidth } } as unknown as ResizeObserverEntry],
+        [{ contentRect } as unknown as ResizeObserverEntry],
         this as unknown as ResizeObserver,
       )
     }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { JSX } from 'react'
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@/test-utils'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@/test-utils'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import type { UseRevisionVisualChanges } from '../../hooks/use-revision-visual-changes'
 import { RevisionCompare } from './revision-compare'
@@ -108,6 +108,7 @@ const screen_ = { wide: true, phone: false }
 
 let restoreObservers: () => void
 beforeEach(() => {
+  window.localStorage.clear()
   visual.current = idleVisual()
   visual.ids = []
   restoreObservers = installLayoutObservers({ frameWidth: 1000 })
@@ -350,6 +351,67 @@ describe('RevisionCompare overlays', () => {
   it('lists nothing without overlays', async () => {
     await open(setup(1, 1))
     expect(screen.queryAllByTestId('compare-change')).toHaveLength(0)
+  })
+})
+
+describe('RevisionCompare: the change list folds to a rail', () => {
+  const overlays = [region(), region({ page: 2, label: 'Treppe' })]
+
+  it('folds to a rail with its count and opens again with one click, the markers staying on the sheet', async () => {
+    await open(setup(2, 2), { overlays })
+    fireEvent.click(screen.getByTestId('compare-changes-fold'))
+    expect(screen.queryByTestId('compare-changes')).not.toBeInTheDocument()
+    expect(screen.getByTestId('compare-changes-rail-count')).toHaveTextContent('2')
+    expect(screen.getAllByTestId('compare-region')).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('compare-changes-unfold'))
+    expect(screen.getByTestId('compare-changes')).toBeInTheDocument()
+  })
+
+  it('folds and opens with L, but not while the page field has the keys', async () => {
+    await open(setup(2, 2), { overlays })
+    const dialog = screen.getByTestId('revision-compare')
+    fireEvent.keyDown(dialog, { key: 'l' })
+    expect(screen.getByTestId('compare-changes-rail')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByTestId('compare-page-input'), { key: 'l' })
+    expect(screen.getByTestId('compare-changes-rail')).toBeInTheDocument()
+    fireEvent.keyDown(dialog, { key: 'L' })
+    expect(screen.getByTestId('compare-changes')).toBeInTheDocument()
+  })
+
+  it('remembers the folded list for the next comparison', async () => {
+    await open(setup(2, 2), { overlays })
+    fireEvent.click(screen.getByTestId('compare-changes-fold'))
+    cleanup()
+    await open(setup(2, 2), { overlays })
+    expect(screen.getByTestId('compare-changes-rail')).toBeInTheDocument()
+    expect(screen.queryByTestId('compare-changes')).not.toBeInTheDocument()
+  })
+})
+
+describe('RevisionCompare opens in the view that shows the drawing largest', () => {
+  beforeEach(() => {
+    restoreObservers()
+    restoreObservers = installLayoutObservers({ frameWidth: 1360, frameHeight: 722 })
+  })
+
+  it('overlays a landscape sheet, where one sheet stands half again as large as two side by side', async () => {
+    render(<RevisionCompare older={OLDER} newer={NEWER} onClose={vi.fn()} loadSource={setup(1, 1).loader} />)
+    expect(await screen.findByTestId('stage-overlay', undefined, { timeout: 10_000 })).toBeInTheDocument()
+    expect(screen.getByTestId('mode-overlay')).toHaveAttribute('data-state', 'on')
+    await waitFor(() =>
+      expect(capture.mock.calls.filter(([event]) => event === 'revision_compared')).toEqual([
+        ['revision_compared', { mode: 'overlay', file_type: 'pdf' }],
+      ]),
+    )
+  })
+
+  it('keeps the view the person last chose by hand', async () => {
+    render(<RevisionCompare older={OLDER} newer={NEWER} onClose={vi.fn()} loadSource={setup(1, 1).loader} />)
+    await screen.findByTestId('stage-overlay', undefined, { timeout: 10_000 })
+    fireEvent.click(screen.getByTestId('mode-side'))
+    cleanup()
+    render(<RevisionCompare older={OLDER} newer={NEWER} onClose={vi.fn()} loadSource={setup(1, 1).loader} />)
+    expect(await screen.findByTestId('stage-side', undefined, { timeout: 10_000 })).toBeInTheDocument()
   })
 })
 
@@ -629,7 +691,15 @@ describe('RevisionCompare on a phone', () => {
     screen_.phone = true
   })
 
-  it('opens in Wischen, where one sheet gets the whole height', async () => {
+  it('stacks a landscape plan side by side, where both sheets stand nearly as wide as one', async () => {
+    restoreObservers()
+    restoreObservers = installLayoutObservers({ frameWidth: 390, frameHeight: 678 })
+    render(<RevisionCompare older={OLDER} newer={NEWER} onClose={vi.fn()} loadSource={setup(1, 1).loader} />)
+    const stage = await screen.findByTestId('stage-side', undefined, { timeout: 10_000 })
+    expect(stage).toHaveAttribute('data-arrangement', 'rows')
+  })
+
+  it('falls back to Wischen while the stage has not been measured', async () => {
     render(<RevisionCompare older={OLDER} newer={NEWER} onClose={vi.fn()} loadSource={setup(1, 1).loader} />)
     expect(await screen.findByTestId('stage-swipe', undefined, { timeout: 10_000 })).toBeInTheDocument()
     expect(screen.getByTestId('mode-swipe')).toHaveAttribute('data-state', 'on')

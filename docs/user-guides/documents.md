@@ -641,8 +641,14 @@ vergleichen** (what changed line by line), **Vergleichen** (beside the current
 Fassung: side by side, overlaid or swiped) and **Verknüpfung lösen** (for people
 who may edit the folder; only for the document this one replaces directly).
 
-**Vergleichen** opens both Fassungen at once, each sheet as large as the screen
-allows. The list beside them starts with the changes that matter, numbered as on
+**Vergleichen** opens both Fassungen at once, in the view that shows the drawing
+largest for its format: a landscape plan on a wide screen opens **Überlagert**,
+a portrait sheet **Nebeneinander**, and on a phone the two sheets stand one
+above the other. Once you choose a view yourself, the comparison opens in it
+from then on. The list beside them can be folded away with the button at its
+top or the key **L**; the numbered markers stay on the plan, a slim strip with
+the count opens the list again, and the comparison remembers whether you
+folded it. The list starts with the changes that matter, numbered as on
 the sheet; title-block changes and the like sit under „Vermutlich keine
 Planänderung“. Open marks of the older Fassung follow the changes. When ARCHOS
 shows a comparison in the chat, the card names the plan and the page, lists the

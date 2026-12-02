@@ -81,14 +81,17 @@ export function paintFixtureSheet(
   page: number,
   scale: number,
   pixelRatio: number,
+  size: PageSize = FIXTURE_SIZE,
 ): void {
-  canvas.width = Math.max(1, Math.floor(FIXTURE_SIZE.width * scale * pixelRatio))
-  canvas.height = Math.max(1, Math.floor(FIXTURE_SIZE.height * scale * pixelRatio))
+  canvas.width = Math.max(1, Math.floor(size.width * scale * pixelRatio))
+  canvas.height = Math.max(1, Math.floor(size.height * scale * pixelRatio))
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.setTransform(scale * pixelRatio, 0, 0, scale * pixelRatio, 0, 0)
+  const fit = Math.min(size.width / FIXTURE_SIZE.width, size.height / FIXTURE_SIZE.height)
+  const ink = scale * pixelRatio * fit
+  ctx.setTransform(ink, 0, 0, ink, 0, ((size.height - FIXTURE_SIZE.height * fit) / 2) * scale * pixelRatio)
   ctx.strokeStyle = INK
   ctx.fillStyle = INK
   ctx.lineCap = 'square'
@@ -97,12 +100,15 @@ export function paintFixtureSheet(
   titleBlock(ctx, revision, page)
 }
 
-export function fixtureSource(revision: Revision, pageCount: number): PageSource {
+/** A portrait sheet (a schedule, a section): side by side shows it nearly as large as one sheet. */
+export const FIXTURE_PORTRAIT_SIZE: PageSize = { width: 594, height: 840 }
+
+export function fixtureSource(revision: Revision, pageCount: number, size: PageSize = FIXTURE_SIZE): PageSource {
   return {
     pageCount,
-    pageSize: async () => FIXTURE_SIZE,
+    pageSize: async () => size,
     render: (page, canvas, { scale, pixelRatio }): RenderHandle => {
-      paintFixtureSheet(canvas, revision, page, scale, pixelRatio)
+      paintFixtureSheet(canvas, revision, page, scale, pixelRatio, size)
       return { promise: Promise.resolve(), cancel: () => {} }
     },
     destroy: () => {},
@@ -115,7 +121,7 @@ export const fixtureLoader: SourceLoader = async (file: CompareFile) => {
   if (name.startsWith('fail')) throw new Error('fixture failure')
   const revision: Revision = name.includes('_c') || name.includes('neu') ? 'newer' : 'older'
   const pages = name.includes('-kurz') ? 1 : name.includes('-mehr') ? 3 : 2
-  return fixtureSource(revision, pages)
+  return fixtureSource(revision, pages, name.includes('hochformat') ? FIXTURE_PORTRAIT_SIZE : FIXTURE_SIZE)
 }
 
 /** In the order a reader found them, not by importance: the compare view puts what matters first. */

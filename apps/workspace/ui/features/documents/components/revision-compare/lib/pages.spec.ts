@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPage, clampZoom, commonStage, fitScale, hasPage, isFitZoom, MAX_ZOOM, MIN_ZOOM, nextZoom, pageSpan, sideArrangement } from './pages'
+import { clampPage, clampZoom, commonStage, fitScale, hasPage, isFitZoom, largestView, MAX_ZOOM, MIN_ZOOM, nextZoom, pageSpan, SIDE_BY_SIDE_SHARE, sideArrangement } from './pages'
 
 describe('page arithmetic', () => {
   it('holds a page inside 1..count', () => {
@@ -86,5 +86,38 @@ describe('sideArrangement', () => {
   it('has nothing to fit before the area or the page is known', () => {
     expect(sideArrangement({ width: 0, height: 0 }, { width: 840, height: 594 }, chrome).scale).toBe(0)
     expect(sideArrangement({ width: 800, height: 600 }, null, chrome).scale).toBe(0)
+  })
+})
+
+describe('largestView', () => {
+  const chrome = { gap: 8, label: 28, padding: 8 }
+  const a3 = { width: 1191, height: 842 }
+
+  it('opens a landscape A3 overlaid on a desk, where one sheet is half again as large as two side by side', () => {
+    const choice = largestView({ width: 1359, height: 722 }, a3, chrome, 'overlay')
+    expect(choice?.mode).toBe('overlay')
+    expect(choice?.side.direction).toBe('columns')
+    expect(choice!.side.scale / choice!.single).toBeLessThan(SIDE_BY_SIDE_SHARE)
+  })
+
+  it('opens a portrait sheet side by side, where both stand nearly as large as one', () => {
+    const choice = largestView({ width: 1359, height: 722 }, { width: 842, height: 1191 }, chrome, 'overlay')
+    expect(choice?.mode).toBe('side')
+    expect(choice?.side.direction).toBe('columns')
+  })
+
+  it('stacks a long strip and opens it side by side when the rows keep it nearly as large', () => {
+    const choice = largestView({ width: 1359, height: 722 }, { width: 2400, height: 400 }, chrome, 'overlay')
+    expect(choice?.mode).toBe('side')
+    expect(choice?.side.direction).toBe('rows')
+  })
+
+  it('opens the single view the caller names when one sheet wins', () => {
+    expect(largestView({ width: 1359, height: 722 }, a3, chrome, 'swipe')?.mode).toBe('swipe')
+  })
+
+  it('decides nothing before the area has both sides and the page is known', () => {
+    expect(largestView({ width: 1000, height: 0 }, a3, chrome, 'overlay')).toBeNull()
+    expect(largestView({ width: 1000, height: 700 }, null, chrome, 'overlay')).toBeNull()
   })
 })
