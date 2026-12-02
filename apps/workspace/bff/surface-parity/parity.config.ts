@@ -135,6 +135,22 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/document-revisions.tsx' },
     chat: { card: 'revision_compare', component: 'features/cards/components/RevisionCompareCard.tsx' },
   },
+  planCheck: {
+    summary: 'Check plans against each other: a check plan a person starts, its findings set on the sheets',
+    operations: [
+      'plan-check-create',
+      'plan-check-get',
+      'plan-check-list',
+      'plan-check-update',
+      'plan-check-start',
+      'plan-check-point-record',
+      'plan-check-finding-add',
+      'plan-check-finish',
+      'plan-check-cancel',
+    ],
+    canvas: { component: 'features/documents/components/review/plan-check-action.tsx' },
+    chat: { card: 'plan_check', component: 'features/plan-checks/components/plan-check-card.tsx' },
+  },
   askAboutBox: {
     summary: 'Draw a box on a page and ask about it; ' + PRODUCT_NAME + ' answers in context of that box',
     canvas: { component: 'features/documents/hooks/use-canvas-ask.ts' },

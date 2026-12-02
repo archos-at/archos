@@ -4079,7 +4079,8 @@
             "thread_reply",
             "assigned",
             "agent_consult",
-            "new_document"
+            "new_document",
+            "plan_check"
           ],
           "title": "Kind",
           "type": "string"
