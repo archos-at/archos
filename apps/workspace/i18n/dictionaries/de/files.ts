@@ -1309,6 +1309,8 @@ export const files: typeof en.files = {
   },
   compare: {
     title: 'Fassungen vergleichen',
+    titleNamed: '{name}: was sich geändert hat',
+    names: 'Ältere Fassung {older}, neuere Fassung {newer}',
     olderLabel: 'Älter',
     newerLabel: 'Neuer',
     close: 'Schließen',

@@ -1291,6 +1291,8 @@ export const files = {
   },
   compare: {
     title: 'Compare revisions',
+    titleNamed: '{name}: what changed',
+    names: 'Older revision {older}, newer revision {newer}',
     olderLabel: 'Older',
     newerLabel: 'Newer',
     close: 'Close',

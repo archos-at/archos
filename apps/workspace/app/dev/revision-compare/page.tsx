@@ -21,6 +21,7 @@ interface Story {
   newer: { id: string; filename: string }
   overlays: typeof FIXTURE_OVERLAYS | readonly []
   autoplay?: Autoplay
+  page?: number
 }
 
 const STORIES: readonly Story[] = [
@@ -67,6 +68,21 @@ const STORIES: readonly Story[] = [
     overlays: FIXTURE_OVERLAYS,
   },
   {
+    id: 'recheck-failed',
+    label: 'Anmerkungen nicht nachprüfbar',
+    older: { id: 'older-marked', filename: 'Grundriss_1OG_B.pdf' },
+    newer: { id: 'newer-recheck-503', filename: 'Grundriss_1OG_C.pdf' },
+    overlays: FIXTURE_OVERLAYS,
+  },
+  {
+    id: 'page-two',
+    label: 'Auf Seite 2 geöffnet',
+    older: { id: 'older', filename: 'Grundriss_1OG_B.pdf' },
+    newer: { id: 'newer', filename: 'Grundriss_1OG_C.pdf' },
+    overlays: FIXTURE_OVERLAYS,
+    page: 2,
+  },
+  {
     id: 'error',
     label: PRODUCT_NAME + ' nicht erreichbar',
     older: { id: 'older', filename: 'Grundriss_1OG_B.pdf' },
@@ -84,10 +100,12 @@ const STORIES: readonly Story[] = [
   },
 ]
 
+/** One sentence per box, in the order the boxes came: the view pairs them before it orders by importance. */
 const SUMMARIES: Record<number, string[]> = {
   1: [
-    'Die Trennwand zwischen Büro 1 und Besprechung ist um etwa 60 cm nach rechts versetzt.',
+    'Im Plankopf steht Index C statt B.',
     'Der Türanschlag im Flur ist gedreht.',
+    'Die Trennwand zwischen Büro 1 und Besprechung ist um etwa 60 cm nach rechts versetzt.',
     'Im Norden ist ein drittes Fenster dazugekommen.',
   ],
   2: ['Die Treppe hat eine Steigung mehr, neun statt acht.'],
@@ -98,6 +116,12 @@ function useStubbedChangeRoute(): void {
     const real = window.fetch
     window.fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.endsWith('/annotations/recheck')) {
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        if (url.includes('/newer-recheck-503/')) return new Response(null, { status: 503 })
+        return Response.json({ olderId: 'older', olderName: 'Grundriss_1OG_B.pdf', newerId: 'newer', marks: [], withheld: false })
+      }
+      if (url.endsWith('/older-marked/annotations')) return new Response(null, { status: 503 })
       if (!url.endsWith('/revision-compare')) return real(input, init)
       await new Promise((resolve) => setTimeout(resolve, 900))
       if (url.includes('/newer-503/')) return new Response(null, { status: 503 })
@@ -158,10 +182,6 @@ function Preview(): JSX.Element {
   return (
     <main className="bg-background mx-auto max-w-3xl space-y-4 p-6" data-testid="revision-compare-preview">
       <h1 className="text-foreground text-base font-medium">Fassungen vergleichen</h1>
-      <p className="text-muted-foreground text-sm">
-        Tasten im geöffneten Vergleich: ← → blättern, Pos1 und Ende springen, 1 2 3 wechseln die Ansicht, Esc
-        schließt. Strg + Mausrad zoomt, Ziehen verschiebt.
-      </p>
       <div className="flex flex-wrap gap-2">
         {STORIES.map((story) => (
           <Button
@@ -169,7 +189,7 @@ function Preview(): JSX.Element {
             variant="secondary"
             data-testid={`open-${story.id}`}
             onClick={() => {
-              openRevisionCompare(story.older, story.newer, story.overlays)
+              openRevisionCompare(story.older, story.newer, story.overlays, { page: story.page })
               setPlayed((last) => ({ autoplay: story.autoplay, run: last.run + 1 }))
             }}
           >

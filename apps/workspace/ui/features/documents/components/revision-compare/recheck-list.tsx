@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react'
 import { RotateCw } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -38,17 +37,22 @@ export function RecheckList({ recheck, shown, onShow }: RecheckListProps): JSX.E
       </div>
     )
   }
+  if (state.status === 'none') return null
   if (state.status === 'error') {
     return (
-      <Alert variant="destructive" data-testid="recheck-error">
-        <AlertDescription className="text-error">
-          <p>{t('compare.recheck.failed')}</p>
-          <Button variant="secondary" size="sm" className="mt-1" onClick={retry} data-testid="recheck-retry" data-attr="recheck-retry">
-            <RotateCw aria-hidden />
-            {t('compare.retry')}
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-testid="recheck-error">
+        {t('compare.recheck.failed')}
+        <button
+          type="button"
+          onClick={retry}
+          data-testid="recheck-retry"
+          data-attr="recheck-retry"
+          className="text-foreground touch-target inline-flex items-center gap-1 rounded-control font-medium underline-offset-2 hover:underline focus-visible:underline"
+        >
+          <RotateCw aria-hidden className="size-3" />
+          {t('compare.retry')}
+        </button>
+      </p>
     )
   }
   const { result } = state

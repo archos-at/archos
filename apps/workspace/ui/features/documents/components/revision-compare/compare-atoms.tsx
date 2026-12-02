@@ -72,7 +72,7 @@ export const PaperSheet = forwardRef<HTMLDivElement, { width: number; height: nu
 
 export function PaneCaption({ caption, name, tail }: { caption: string; name: string; tail?: number }): JSX.Element {
   return (
-    <div className="flex h-7 min-w-0 items-center gap-2 px-4">
+    <div className="flex h-7 min-w-0 items-center gap-2 px-2">
       <SectionLabel className="shrink-0">{caption}</SectionLabel>
       <MiddleTruncate text={name} tail={tail} className="text-foreground text-xs" />
     </div>

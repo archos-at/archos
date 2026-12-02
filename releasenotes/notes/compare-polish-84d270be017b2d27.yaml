@@ -1,0 +1,8 @@
+---
+# area: documents
+improvements:
+  - >
+    Comparing two Fassungen now names the plan once, shows each sheet larger and
+    lists the changes that matter first, with title-block changes at the end. In
+    the chat, a comparison card leads with what matters, counts the minor
+    changes in one line and opens the comparison at that page with one click.

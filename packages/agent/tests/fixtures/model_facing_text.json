@@ -5881,6 +5881,18 @@
               "minItems": 4,
               "title": "Region",
               "type": "array"
+            },
+            "triage": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RevisionCompareTriage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The triage of the change; absent when the decision model did not answer"
             }
           },
           "required": [
@@ -5888,6 +5900,46 @@
             "label"
           ],
           "title": "RevisionCompareChange",
+          "type": "object"
+        },
+        "RevisionCompareTriage": {
+          "description": "What the decision model saw at a change: its kind and whether it matters.",
+          "properties": {
+            "kind": {
+              "description": "Which kind of change it is",
+              "enum": [
+                "dimension",
+                "layout",
+                "opening",
+                "label",
+                "equipment",
+                "sheet",
+                "graphics"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "matters": {
+              "description": "How likely an architect checking the revision needs to look here; under 0.5 the card folds it",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Matters",
+              "type": "number"
+            },
+            "sure": {
+              "description": "How sure the decision model is of the kind",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Sure",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sure",
+            "matters"
+          ],
+          "title": "RevisionCompareTriage",
           "type": "object"
         }
       },
@@ -7629,6 +7681,40 @@
             "name": "label",
             "required": true,
             "type": "string"
+          },
+          {
+            "constraints": [],
+            "description": "The triage of the change; absent when the decision model did not answer",
+            "name": "triage",
+            "required": false,
+            "type": "RevisionCompareTriage"
+          }
+        ],
+        "RevisionCompareTriage": [
+          {
+            "constraints": [],
+            "description": "Which kind of change it is",
+            "name": "kind",
+            "required": true,
+            "type": "\"dimension\" | \"layout\" | \"opening\" | \"label\" | \"equipment\" | \"sheet\" | \"graphics\""
+          },
+          {
+            "constraints": [
+              ">= 0"
+            ],
+            "description": "How sure the decision model is of the kind",
+            "name": "sure",
+            "required": true,
+            "type": "number"
+          },
+          {
+            "constraints": [
+              ">= 0"
+            ],
+            "description": "How likely an architect checking the revision needs to look here; under 0.5 the card folds it",
+            "name": "matters",
+            "required": true,
+            "type": "number"
           }
         ],
         "SectionMarker": [

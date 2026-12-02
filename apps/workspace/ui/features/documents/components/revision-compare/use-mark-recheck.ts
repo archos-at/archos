@@ -1,12 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { recheckMarks, updateAnnotation } from '@/lib/annotations/client'
+import { listAnnotations, recheckMarks, updateAnnotation } from '@/lib/annotations/client'
+import { isMeasureShape } from '@/lib/annotations/measure-shapes'
 import type { AnnotationRecheckResponse, RecheckedMark } from '@/lib/annotations/recheck-wire'
 
 export type RecheckState =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'none' }
   | { status: 'done'; result: AnnotationRecheckResponse }
 
 export type RecheckAction = 'resolve' | 'carry'
@@ -33,7 +35,10 @@ export function useMarkRecheck(newerId: string, olderId: string): MarkRecheck {
     let live = true
     recheckMarks(newerId, olderId).then(
       (result) => live && setState({ status: 'done', result }),
-      () => live && setState({ status: 'error' }),
+      async () => {
+        const open = await hasOpenMarks(olderId)
+        if (live) setState({ status: open ? 'error' : 'none' })
+      },
     )
     return () => {
       live = false
@@ -61,4 +66,13 @@ export function useMarkRecheck(newerId: string, olderId: string): MarkRecheck {
   }, [])
 
   return { state, outcomes, act, retry }
+}
+
+async function hasOpenMarks(documentId: string): Promise<boolean> {
+  try {
+    const { annotations } = await listAnnotations(documentId)
+    return annotations.some((annotation) => annotation.status === 'open' && !isMeasureShape(annotation.shape))
+  } catch {
+    return true
+  }
 }

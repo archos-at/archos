@@ -9,6 +9,7 @@ interface OpenState {
   older: CompareFile
   newer: CompareFile
   overlays: readonly CompareRegion[]
+  page: number
 }
 
 export interface RevisionCompareHandle {
@@ -16,6 +17,7 @@ export interface RevisionCompareHandle {
     older: CompareFile,
     newer: CompareFile,
     overlays?: readonly CompareRegion[],
+    at?: { page?: number },
   ) => void
   closeRevisionCompare: (older: CompareFile, newer: CompareFile) => boolean
   compareElement: JSX.Element | null
@@ -30,8 +32,8 @@ export function useRevisionCompare(
   const current = useRef<OpenState | null>(null)
 
   const openRevisionCompare = useCallback<RevisionCompareHandle['openRevisionCompare']>(
-    (older, newer, overlays = []) => {
-      current.current = { older, newer, overlays }
+    (older, newer, overlays = [], at = {}) => {
+      current.current = { older, newer, overlays, page: at.page ?? 1 }
       setOpen(current.current)
     },
     [],
@@ -58,6 +60,7 @@ export function useRevisionCompare(
           older={open.older}
           newer={open.newer}
           overlays={open.overlays}
+          initialPage={open.page}
           loadSource={loadSource}
           onClose={close}
           onOpenTextCompare={

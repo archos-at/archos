@@ -9,13 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ListChecks } from 'lucide-react'
-import { distinguishingTailLength } from '@/lib/text/middle-truncate'
-import { PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY, useIsMobile } from '@/hooks/use-is-mobile'
+import { sharedSheetName } from '@/lib/documents/sheet-name'
+import { PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useRevisionVisualChanges } from '../../hooks/use-revision-visual-changes'
@@ -37,6 +36,7 @@ import {
   clampPage,
   commonStage,
   fitScale,
+  sideArrangement,
   hasPage,
   isFitZoom,
   nextZoom,
@@ -65,12 +65,13 @@ export interface RevisionCompareProps {
   overlays?: readonly CompareRegion[]
   loadSource?: SourceLoader
   initialMode?: CompareMode
+  initialPage?: number
   onOpenTextCompare?: () => void
 }
 
 const PANE_LABEL = 28
-const PANE_GAP = 12
-const FRAME_PADDING = 16
+const PANE_GAP = 8
+const FRAME_PADDING = 8
 const WIDE_QUERY = '(min-width: 1024px)'
 
 export function RevisionCompare({
@@ -80,10 +81,10 @@ export function RevisionCompare({
   overlays = [],
   loadSource = openPageSource,
   initialMode,
+  initialPage = 1,
   onOpenTextCompare,
 }: RevisionCompareProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const stacked = useIsMobile()
   const wide = useMediaQuery(WIDE_QUERY)
   const phone = useMediaQuery(PHONE_QUERY)
   const sideways = useMediaQuery(PHONE_ON_ITS_SIDE_QUERY)
@@ -109,7 +110,7 @@ export function RevisionCompare({
 
   const [mode, setMode] = useState<CompareMode>(() => initialMode ?? (phone ? 'swipe' : 'side'))
   const [changesOpen, setChangesOpen] = useState(false)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(initialPage)
   const [zoom, setZoom] = useState(FIT_ZOOM)
   const [opacity, setOpacity] = useState(100)
   const [divider, setDivider] = useState(50)
@@ -200,13 +201,12 @@ export function RevisionCompare({
     captureRevisionCompared(mode, newer.filename)
   }, [blocked, mode, newer.filename])
 
-  const sideBySide = mode === 'side' && !stacked
-  const paneWidth = sideBySide ? (area.width - PANE_GAP) / 2 : area.width
-  const paneHeight =
-    mode !== 'side' ? area.height : stacked ? (area.height - PANE_GAP) / 2 - PANE_LABEL : area.height - PANE_LABEL
-  const scale = stage
-    ? fitScale({ width: paneWidth - FRAME_PADDING * 2, height: paneHeight - FRAME_PADDING * 2 }, stage, zoom)
-    : 0
+  const arrangement = sideArrangement(area, stage, { gap: PANE_GAP, label: PANE_LABEL, padding: FRAME_PADDING })
+  const scale = !stage
+    ? 0
+    : mode === 'side'
+      ? arrangement.scale * zoom
+      : fitScale({ width: area.width - FRAME_PADDING * 2, height: area.height - FRAME_PADDING * 2 }, stage, zoom)
 
   useStageGestures(areaRef, { enabled: !blocked, zoom, scale, onZoom: setZoom })
 
@@ -297,6 +297,17 @@ export function RevisionCompare({
   const panelOpen =
     wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null || rechecking)
   const recheckList = <RecheckList recheck={recheck} shown={shownMark?.annotationId ?? null} onShow={showMark} />
+  const sheetName = sharedSheetName(older.filename, newer.filename)
+  const changesButton = (
+    <ChangesButton
+      label={t('compare.changesRegion')}
+      count={changeCount}
+      busy={loadingPage !== null}
+      open={changesOpen}
+      onOpen={() => setChangesOpen(true)}
+      className={phone ? 'w-full justify-center' : undefined}
+    />
+  )
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -330,10 +341,11 @@ export function RevisionCompare({
             sideways && 'py-2',
           )}
         >
-          <DialogTitle className={cn('text-base', sideways && 'sr-only')}>{t('compare.title')}</DialogTitle>
-          <DialogDescription id={descriptionId} className="flex min-w-0 flex-col gap-x-5 gap-y-0.5 sm:flex-row" data-testid="compare-names">
-            <FileName label={t('compare.olderLabel')} name={older.filename} tail={distinguishingTailLength(older.filename, newer.filename)} />
-            <FileName label={t('compare.newerLabel')} name={newer.filename} tail={distinguishingTailLength(newer.filename, older.filename)} />
+          <DialogTitle className={cn('text-base truncate', sideways && 'sr-only')} data-testid="compare-title">
+            {sheetName ? t('compare.titleNamed', { name: sheetName }) : t('compare.title')}
+          </DialogTitle>
+          <DialogDescription id={descriptionId} className="sr-only" data-testid="compare-names">
+            {t('compare.names', { older: older.filename, newer: newer.filename })}
           </DialogDescription>
           <p id={keysId} className="sr-only">
             {t('compare.keysHint')}
@@ -348,17 +360,8 @@ export function RevisionCompare({
             data-testid="compare-toolbar"
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
+              <div className="flex items-center gap-2 max-sm:w-full">
                 <ModeSwitch mode={mode} onMode={setMode} />
-                {!wide && phone && !blocked && (
-                  <ChangesButton
-                    label={t('compare.changesRegion')}
-                    count={changeCount}
-                    busy={loadingPage !== null}
-                    open={changesOpen}
-                    onOpen={() => setChangesOpen(true)}
-                  />
-                )}
               </div>
               <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">
                 {!blocked && span.count > 1 && <PageNav current={current} count={span.count} onPage={goToPage} />}
@@ -370,17 +373,7 @@ export function RevisionCompare({
                 />
               </div>
               {wide && !blocked && <div className="ml-auto">{markButton}</div>}
-              {!wide && !phone && !blocked && (
-                <div className="ml-auto">
-                  <ChangesButton
-                    label={t('compare.changesRegion')}
-                    count={changeCount}
-                    busy={loadingPage !== null}
-                    open={changesOpen}
-                    onOpen={() => setChangesOpen(true)}
-                  />
-                </div>
-              )}
+              {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
             </div>
             {!blocked && span.differs && (
               <p className="text-warning text-xs" role="status" data-testid="compare-page-count-note">
@@ -417,6 +410,7 @@ export function RevisionCompare({
               ) : (
                 <Stage
                   mode={mode}
+                  arrangement={arrangement.direction}
                   sides={sides}
                   page={current}
                   stage={stage}
@@ -472,6 +466,11 @@ export function RevisionCompare({
                 )}
               </StageBar>
             )}
+            {!wide && phone && !blocked && (
+              <div className="border-t px-4 py-2 phone:pr-[max(1rem,env(safe-area-inset-right))] phone:pl-[max(1rem,env(safe-area-inset-left))]">
+                {changesButton}
+              </div>
+            )}
           </div>
           {!finalNotice && !blocked && panelOpen && (
             <ChangeList
@@ -492,6 +491,7 @@ export function RevisionCompare({
                 side="bottom"
                 closeLabel={t('compare.close')}
                 data-testid="compare-changes-sheet"
+                style={paperVariables() as CSSProperties}
                 className="max-h-[70dvh] gap-0 rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)] sm:mx-auto sm:max-w-xl"
               >
                 <SheetHeader className="px-4 pt-4 pb-0">
@@ -516,15 +516,6 @@ export function RevisionCompare({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function FileName({ label, name, tail }: { label: string; name: string; tail: number }): JSX.Element {
-  return (
-    <span className="flex min-w-0 items-baseline gap-1.5">
-      <span className="text-muted-foreground shrink-0 text-xs">{label}</span>
-      <MiddleTruncate text={name} tail={tail} className="text-foreground text-sm" />
-    </span>
   )
 }
 

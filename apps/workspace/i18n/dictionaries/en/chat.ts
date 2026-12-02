@@ -636,10 +636,15 @@ export const chat = {
     },
     revisionCompare: {
       eyebrow: 'Fassungen compared',
-      page: 'p. {page}',
+      title: '{sheet}, page {page}',
+      page: 'Page {page}',
       older: 'Older Fassung',
       newer: 'Newer Fassung',
-      open: '{side}, p. {page}: open with the changes',
+      side: '{side}, page {page}',
+      open: '{side}, page {page}: open with the changes',
+      minor: '{count, plural, one {and # minor change} other {and # minor changes}}',
+      openCompare: 'Open in the comparison',
+      openCompareLabel: '{title}: open in the comparison',
     },
     taskCreated: {
       eyebrow: 'Task',

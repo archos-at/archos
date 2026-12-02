@@ -53,28 +53,48 @@ describe('regionToPixels', () => {
 describe('numberRegions / regionsOnPage', () => {
   const all = numberRegions([region({ page: 1 }), region({ page: 2 }), region({ page: 1 })])
 
-  it('numbers across every page in the order given', () => {
-    expect(all.map((entry) => entry.number)).toEqual([1, 2, 3])
+  it('numbers page by page, in the order given where nothing was triaged', () => {
+    expect(all.map((entry) => [entry.number, entry.region.page, entry.index])).toEqual([
+      [1, 1, 0],
+      [2, 1, 2],
+      [3, 2, 1],
+    ])
   })
 
   it('keeps a region\'s number when only its page is shown', () => {
-    expect(regionsOnPage(all, 1).map((entry) => entry.number)).toEqual([1, 3])
-    expect(regionsOnPage(all, 2).map((entry) => entry.number)).toEqual([2])
+    expect(regionsOnPage(all, 1).map((entry) => entry.number)).toEqual([1, 2])
+    expect(regionsOnPage(all, 2).map((entry) => entry.number)).toEqual([3])
     expect(regionsOnPage(all, 3)).toEqual([])
+  })
+
+  it('numbers what matters most first on a page, an untriaged change counted as mattering', () => {
+    const triage = (matters: number) => ({ kind: 'sheet' as const, sure: 0.9, matters })
+    const ranked = numberRegions([
+      region({ label: 'Plankopf', triage: triage(0.1) }),
+      region({ label: 'Tür', triage: triage(0.7) }),
+      region({ label: 'Wand' }),
+      region({ label: 'Maß', triage: triage(0.95) }),
+    ])
+    expect(ranked.map(({ number, region: r }) => [number, r.label])).toEqual([
+      [1, 'Wand'],
+      [2, 'Maß'],
+      [3, 'Tür'],
+      [4, 'Plankopf'],
+    ])
   })
 })
 
 describe('mergeAnswers: marking a second page keeps the first', () => {
-  it('adds page 2 to page 1 instead of replacing it, numbered in the order asked', () => {
+  it('adds page 2 to page 1 instead of replacing it, numbered in page order whatever was asked first', () => {
     const answers = new Map([
       [2, { regions: [region({ page: 2, label: 'Treppe' })], summary: [] }],
       [1, { regions: [region({ label: 'Wand' }), region({ label: 'Tür' })], summary: [] }],
     ])
     const merged = numberRegions(mergeAnswers(answers))
     expect(merged.map(({ number, region: r }) => [number, r.page, r.label])).toEqual([
-      [1, 2, 'Treppe'],
-      [2, 1, 'Wand'],
-      [3, 1, 'Tür'],
+      [1, 1, 'Wand'],
+      [2, 1, 'Tür'],
+      [3, 2, 'Treppe'],
     ])
   })
 
@@ -94,8 +114,20 @@ describe('groupByPage', () => {
   it('groups by page in page order and keeps the numbers', () => {
     const groups = groupByPage(numbered)
     expect(groups.map((group) => [group.page, group.rows.map((row) => row.number)])).toEqual([
-      [1, [1, 3]],
-      [2, [2]],
+      [1, [1, 2]],
+      [2, [3]],
+    ])
+  })
+
+  it('pairs each sentence with the box it was said of when importance reorders the boxes', () => {
+    const ranked = numberRegions([
+      region({ label: 'Plankopf', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } }),
+      region({ label: 'Wand', triage: { kind: 'layout', sure: 0.9, matters: 0.9 } }),
+    ])
+    const groups = groupByPage(ranked, new Map([[1, ['Index C statt B.', 'Die Wand ist versetzt.']]]))
+    expect(groups[0]?.rows.map((row) => [row.number, row.region.label, row.sentence])).toEqual([
+      [1, 'Wand', 'Die Wand ist versetzt.'],
+      [2, 'Plankopf', 'Index C statt B.'],
     ])
   })
 

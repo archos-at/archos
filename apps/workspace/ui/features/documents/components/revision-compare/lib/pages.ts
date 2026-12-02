@@ -60,3 +60,18 @@ export function fitScale(
       : Number.POSITIVE_INFINITY
   return Math.min(byWidth, byHeight) * zoom
 }
+
+export type PaneDirection = 'columns' | 'rows'
+
+export function sideArrangement(
+  area: { width: number; height: number },
+  stage: PageSize | null,
+  chrome: { gap: number; label: number; padding: number },
+): { direction: PaneDirection; scale: number } {
+  if (!stage || area.width <= 0) return { direction: 'columns', scale: 0 }
+  const fit = (width: number, height: number): number =>
+    fitScale({ width: width - chrome.padding * 2, height: height - chrome.label - chrome.padding * 2 }, stage, FIT_ZOOM)
+  const columns = fit((area.width - chrome.gap) / 2, area.height)
+  const rows = fit(area.width, (area.height - chrome.gap) / 2)
+  return rows > columns ? { direction: 'rows', scale: rows } : { direction: 'columns', scale: columns }
+}

@@ -79,8 +79,6 @@ export function ChangeList({
         </Alert>
       )}
 
-      {recheck}
-
       {(count > 0 || groups.length > 0 || loadingPage !== null) && (
         <section className="space-y-3" aria-labelledby="compare-changes-heading">
           <SectionLabel as="h2" id="compare-changes-heading">
@@ -108,6 +106,8 @@ export function ChangeList({
           {count > 0 && <p className="text-muted-foreground text-xs">{t('compare.caveat')}</p>}
         </section>
       )}
+
+      {recheck}
     </aside>
   )
 }
