@@ -37,6 +37,7 @@ vi.mock('@/lib/inbox/service', () => ({
   resolveInboxItemsAnchoredOn: vi.fn().mockResolvedValue(1),
   markInboxItemsInertAnchoredOn: vi.fn().mockResolvedValue(1),
 }))
+vi.mock('@/lib/annotations/carry-place', () => ({ placeOnReplacement: vi.fn(async () => null) }))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},
@@ -61,6 +62,7 @@ import {
   type AnnotationRecord,
 } from '@/lib/annotations/repository'
 import { NotFoundError } from '@/lib/api/errors'
+import { placeOnReplacement } from '@/lib/annotations/carry-place'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import type { Document } from '@/lib/db/schema/documents'
@@ -275,6 +277,7 @@ describe('carrying a mark of a document another one replaced', () => {
       source: ON_B,
       target: { documentId: 'doc_c', versionId: 'doc_c_ver_2' },
       values: { mentions: [], assigneeUserId: 'user_anna' },
+      place: null,
       closedBy: 'user_me',
     })
     expect(annotation).toMatchObject({
@@ -298,6 +301,16 @@ describe('carrying a mark of a document another one replaced', () => {
     expect(resolveInboxItemsAnchoredOn).toHaveBeenCalledWith(
       expect.objectContaining({ anchorId: 'ann_b', types: expect.arrayContaining(['annotation.assigned_to_you']) })
     )
+  })
+
+  it('lands where the recheck found it on the replacing sheet, and keeps its old place when nothing was found', async () => {
+    const found = { page: 2, x: 0.3, y: 0.4, w: 0.1, h: 0.05 }
+    vi.mocked(placeOnReplacement).mockResolvedValueOnce(found)
+
+    await carry('doc_b', 'ann_b')
+
+    expect(placeOnReplacement).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'doc_b' }), expect.objectContaining({ id: 'doc_c' }), ON_B)
+    expect(vi.mocked(carryAnnotationToDocument).mock.calls[0][0]).toMatchObject({ place: found })
   })
 
   it('follows the chain to its end, and drops a Zuständige who could not answer on the new document', async () => {
