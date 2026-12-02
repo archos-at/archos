@@ -176,9 +176,10 @@ export async function judgeWorkspaceRead(
   })
 }
 
-function namesPersonalScope(input: TargetInput): boolean {
+export function namesPersonalScope(input: TargetInput): boolean {
   const body = input.body !== null && typeof input.body === 'object' ? (input.body as Record<string, unknown>) : {}
-  return input.query?.scope === 'personal' || body.scope === 'personal'
+  const target = body.target !== null && typeof body.target === 'object' ? (body.target as Record<string, unknown>) : {}
+  return input.query?.scope === 'personal' || body.scope === 'personal' || target.scope === 'personal'
 }
 
 export type ShelfUseSinceJudged = { refusal: string } | { ownerShelf: true } | null
