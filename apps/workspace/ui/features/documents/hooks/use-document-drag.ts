@@ -5,10 +5,12 @@ import { toast } from 'sonner'
 import { readDrop } from '../lib/dropped-entries'
 import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import { useDragEnd } from './use-drag-end'
+import { documentIdsOf, documentKey, folderKey, isSelectionKey, type SelectionKey } from '../lib/selection-key'
 
 export const DOCUMENT_DRAG_TYPE = 'application/x-document-id'
 export const DOCUMENT_IDS_DRAG_TYPE = 'application/x-document-ids'
 export const FOLDER_DRAG_TYPE = 'application/x-folder-id'
+export const SELECTION_DRAG_TYPE = 'application/x-selection-keys'
 
 const FOLDER_DRAG_TYPES = [FOLDER_DRAG_TYPE, LEGACY_FOLDER_DRAG_TYPE]
 
@@ -66,7 +68,7 @@ export function internalDragSource(): InternalDragSource | null {
 }
 
 export interface DocumentDragGroup {
-  idsWith: (documentId: string) => readonly string[]
+  keysWith: (key: SelectionKey) => readonly SelectionKey[]
   label: (count: number) => string
 }
 
@@ -102,11 +104,13 @@ export function documentDragProps(
   return {
     draggable: true,
     onDragStart: (event: React.DragEvent) => {
-      const ids = group?.idsWith(documentId) ?? [documentId]
+      const keys = group?.keysWith(documentKey(documentId)) ?? [documentKey(documentId)]
+      const ids = documentIdsOf(keys)
       event.dataTransfer.setData(DOCUMENT_DRAG_TYPE, documentId)
-      if (ids.length > 1) {
-        event.dataTransfer.setData(DOCUMENT_IDS_DRAG_TYPE, JSON.stringify(ids))
-        if (group) showCountAsDragImage(event, group.label(ids.length))
+      if (ids.length > 1) event.dataTransfer.setData(DOCUMENT_IDS_DRAG_TYPE, JSON.stringify(ids))
+      if (keys.length > 1) {
+        event.dataTransfer.setData(SELECTION_DRAG_TYPE, JSON.stringify(keys))
+        if (group) showCountAsDragImage(event, group.label(keys.length))
       } else if (file) {
         event.dataTransfer.setData('DownloadURL', downloadUrlOf(documentId, file, window.location.origin))
       }
@@ -115,6 +119,11 @@ export function documentDragProps(
     },
     onDragEnd: endInternalDrag,
   }
+}
+
+export function useFolderDragProps(folderId: string, parentId: string | null, enabled: boolean) {
+  const group = useContext(DocumentDragGroupContext)
+  return enabled ? folderDragProps(folderId, parentId, group) : {}
 }
 
 export function useDocumentDragProps(documentId: string, from: string | null, enabled: boolean, file: DraggedFile | null = null) {
@@ -134,12 +143,30 @@ export function draggedDocumentIds(dataTransfer: DataTransfer): string[] {
   return one ? [one] : []
 }
 
-export function folderDragProps(folderId: string, parentId: string | null = null) {
+export function draggedItems(dataTransfer: DataTransfer): SelectionKey[] {
+  const many = dataTransfer.getData(SELECTION_DRAG_TYPE)
+  if (many) {
+    try {
+      const parsed: unknown = JSON.parse(many)
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((key) => isSelectionKey(key))) return parsed
+    } catch {}
+  }
+  return draggedDocumentIds(dataTransfer).map(documentKey)
+}
+
+export function folderDragProps(folderId: string, parentId: string | null = null, group: DocumentDragGroup | null = null) {
   return {
     draggable: true,
     onDragStart: (event: React.DragEvent) => {
-      event.dataTransfer.setData(FOLDER_DRAG_TYPE, folderId)
-      event.dataTransfer.setData(`${FOLDER_DRAG_TYPE}:${folderId}`, '')
+      const keys = group?.keysWith(folderKey(folderId)) ?? [folderKey(folderId)]
+      if (group && keys.length > 1) {
+        event.dataTransfer.setData(DOCUMENT_DRAG_TYPE, '')
+        event.dataTransfer.setData(SELECTION_DRAG_TYPE, JSON.stringify(keys))
+        showCountAsDragImage(event, group.label(keys.length))
+      } else {
+        event.dataTransfer.setData(FOLDER_DRAG_TYPE, folderId)
+        event.dataTransfer.setData(`${FOLDER_DRAG_TYPE}:${folderId}`, '')
+      }
       event.dataTransfer.effectAllowed = 'move'
       event.stopPropagation()
       beginInternalDrag({ kind: 'folder', id: folderId, from: parentId })
@@ -156,7 +183,7 @@ export interface FileDropAim {
 export const SPRING_OPEN_MS = 800
 
 interface UseFolderDropTargetOptions {
-  onDropDocument: (documentIds: readonly string[], folderId: string | null) => void
+  onDropDocument: (items: readonly SelectionKey[], folderId: string | null) => void
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   folderId: string | null
@@ -284,8 +311,8 @@ export function useFolderDropTarget({
           return
         }
         if (kind === 'document') {
-          const documentIds = draggedDocumentIds(event.dataTransfer)
-          if (documentIds.length > 0) onDropDocument(documentIds, folderId)
+          const items = draggedItems(event.dataTransfer)
+          if (items.length > 0) onDropDocument(items, folderId)
           return
         }
         const dragged =

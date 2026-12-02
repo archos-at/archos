@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { SelectionKey } from '../lib/selection-key'
 import userEvent from '@testing-library/user-event'
 import { render, renderHook, screen } from '@/test-utils'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
@@ -70,7 +71,7 @@ describe('the selection bar', () => {
 describe('the selection’s right-click menu', () => {
   const selection: DocumentSelection = {
     active: true,
-    selectedIds: new Set(['b', 'a']),
+    selectedKeys: new Set(['document:b', 'folder:f', 'document:a']),
     start: vi.fn(),
     toggle: vi.fn(),
     set: vi.fn(),
@@ -79,24 +80,24 @@ describe('the selection’s right-click menu', () => {
   }
   const options = {
     selection,
-    pickable: ['a', 'b', 'c'],
+    pickable: ['folder:f', 'document:a', 'document:b', 'document:c'] as SelectionKey[],
     destinations: [],
     currentFolderId: null,
     dropInFolder: vi.fn(async () => undefined),
-    moveMany: vi.fn(async () => 0),
+    moveItems: vi.fn(async () => 0),
     reloadSummary: vi.fn(),
     scope: 'files' as const,
     binMany: vi.fn(async () => undefined),
   }
 
-  it('offers „Als ZIP herunterladen“ for the picked files, in the order they are listed', () => {
+  it('offers „Als ZIP herunterladen“ for the picked files and folders, in the order they are listed', () => {
     const downloadZip = vi.fn()
     const { result } = renderHook(() => useSelectionGroup({ ...options, downloadZip }))
     const entry = item(result.current.selectionMenu?.entries ?? [], 'selection-download-zip')
     expect(entry).toMatchObject({ label: 'Download as ZIP', attr: 'document-zip-download' })
     entry?.onSelect?.()
     result.current.downloadSelection?.()
-    expect(downloadZip.mock.calls).toEqual([[['a', 'b']], [['a', 'b']]])
+    expect(downloadZip.mock.calls).toEqual([[['a', 'b'], ['f']], [['a', 'b'], ['f']]])
   })
 
   it('leaves it out where the shelf gives no ZIP', () => {

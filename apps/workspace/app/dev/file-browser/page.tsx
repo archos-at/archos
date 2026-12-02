@@ -1,5 +1,6 @@
 'use client'
 
+import { documentKey, type SelectionKey } from '@/features/documents/lib/selection-key'
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
@@ -48,7 +49,7 @@ export default function FileBrowserDevPage(): JSX.Element {
 function SelectionFixture({ view, sheetOpen = false }: { view: 'cards' | 'list'; sheetOpen?: boolean }): JSX.Element {
   const folderNav = useFixtureFolderNav()
   const search = useFileSearch(projectSearchScope('proj-demo'))
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(['p3', 'p4']))
+  const [picked, setPicked] = useState<ReadonlySet<SelectionKey>>(new Set([documentKey('p3'), documentKey('p4')]))
   const [sheet, setSheet] = useState(sheetOpen)
   const levelFiles = FILES.filter((f) => (f.folderId ?? null) === folderNav.currentFolderId)
   return (
@@ -67,7 +68,7 @@ function SelectionFixture({ view, sheetOpen = false }: { view: 'cards' | 'list';
             folderNav={folderNav}
             selection={{
               active: true,
-              selectedIds: picked,
+              selectedKeys: picked,
               onToggle: (id) =>
                 setPicked((current) => {
                   const next = new Set(current)
@@ -82,7 +83,7 @@ function SelectionFixture({ view, sheetOpen = false }: { view: 'cards' | 'list';
           count={picked.size}
           total={levelFiles.length}
           canMove
-          onSelectAll={() => setPicked(new Set(levelFiles.map((file) => file.id)))}
+          onSelectAll={() => setPicked(new Set(levelFiles.map((file) => documentKey(file.id))))}
           onMove={() => setSheet(true)}
           onDone={() => setPicked(new Set())}
         />

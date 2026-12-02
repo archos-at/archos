@@ -383,11 +383,11 @@
   {
    "name": "document-bin-run-start",
    "domain": "documents",
-   "summary": "Delete several documents of one shelf at once",
-   "description": "Starts a run that moves the given documents (`documentIds`, all of one shelf) to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes them for good (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.",
+   "summary": "Delete several documents and folders of one shelf at once",
+   "description": "Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one shelf, to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes the documents for good and removes each folder as a single folder delete there does (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"document-bin-run-start\",\"domain\":\"documents\",\"summary\":\"Delete several documents of one shelf at once\",\"description\":\"Starts a run that moves the given documents (`documentIds`, all of one shelf) to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes them for good (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.\",\"annotations\":{\"title\":\"Delete several documents of one shelf at once\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"documentIds\":{\"minItems\":1,\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}}},\"required\":[\"documentIds\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
+   "describe": "{\"name\":\"document-bin-run-start\",\"domain\":\"documents\",\"summary\":\"Delete several documents and folders of one shelf at once\",\"description\":\"Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one shelf, to that shelf’s bin, one by one on the server; on a person’s own shelf, which has no bin, it deletes the documents for good and removes each folder as a single folder delete there does (`erases: true`). Answers at once with the run in `binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with document-bin-run-restore.\",\"annotations\":{\"title\":\"Delete several documents and folders of one shelf at once\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"documentIds\":{\"default\":[],\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"folderIds\":{\"default\":[],\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
   },
   {
    "name": "document-bin-terms-get",
@@ -423,7 +423,7 @@
    "description": "Mints a presigned URL for the document’s current file and answers `{ downloadUrl, filename, contentType, fileSize }`. With `format=pdf`, the link is to the PDF rendered from an office document or a DXF drawing (at a standard scale), for a person who wants it printed or attached. The link expires in minutes and is minted for this person: hand it on at once; call again for a fresh one. The bytes are not sent here; for a PDF use document-file-get. Records the access.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"document-download\",\"domain\":\"documents\",\"summary\":\"Get a time-limited download link for a document\",\"description\":\"Mints a presigned URL for the document’s current file and answers `{ downloadUrl, filename, contentType, fileSize }`. With `format=pdf`, the link is to the PDF rendered from an office document or a DXF drawing (at a standard scale), for a person who wants it printed or attached. The link expires in minutes and is minted for this person: hand it on at once; call again for a fresh one. The bytes are not sent here; for a PDF use document-file-get. Records the access.\",\"annotations\":{\"title\":\"Get a time-limited download link for a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"format\":{\"description\":\"pdf: the PDF the product renders from an office document or a DXF drawing (a DXF at a standard scale), instead of the original file. A stored PDF is itself. 415 for any other file.\",\"type\":\"string\",\"enum\":[\"pdf\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-download\",\"domain\":\"documents\",\"summary\":\"Get a time-limited download link for a document\",\"description\":\"Mints a presigned URL for the document’s current file and answers `{ downloadUrl, filename, contentType, fileSize }`. With `format=pdf`, the link is to the PDF rendered from an office document or a DXF drawing (at a standard scale), for a person who wants it printed or attached. The link expires in minutes and is minted for this person: hand it on at once; call again for a fresh one. The bytes are not sent here; for a PDF use document-file-get. Records the access.\",\"annotations\":{\"title\":\"Get a time-limited download link for a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"format\":{\"description\":\"pdf: the PDF the product renders from an office document or a DXF drawing (a DXF at a standard scale), instead of the original file. A stored PDF is itself. 415 for any other file.\",\"type\":\"string\",\"enum\":[\"pdf\"]},\"redirect\":{\"description\":\"1: answer with a redirect to the presigned URL instead of JSON, for a file dragged out of the browser.\",\"const\":\"1\"}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-file-get",
@@ -478,6 +478,42 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"document-move\",\"domain\":\"documents\",\"summary\":\"Move a document to another folder\",\"description\":\"File a document in a folder (`folderId`, from folder-list) or at its shelf’s root with `folderId: null`. Needs write access on the document and on the target folder.\",\"annotations\":{\"title\":\"Move a document to another folder\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"onConflict\":{\"type\":\"string\",\"enum\":[\"replace\",\"keep_both\",\"skip\"]}},\"required\":[\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "document-move-run-get",
+   "domain": "documents",
+   "summary": "Read one multi-item move run",
+   "description": "The run’s `status` (moving, moved, returning, returned, failed), the items `moved`, those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo what was `returned`. Only its starter reads it.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-move-run-get\",\"domain\":\"documents\",\"summary\":\"Read one multi-item move run\",\"description\":\"The run’s `status` (moving, moved, returning, returned, failed), the items `moved`, those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo what was `returned`. Only its starter reads it.\",\"annotations\":{\"title\":\"Read one multi-item move run\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "document-move-run-resolve",
+   "domain": "documents",
+   "summary": "Answer the name conflicts of a multi-item move",
+   "description": "For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), `keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in `moving` while answered documents move; follow it with document-move-run-get.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-move-run-resolve\",\"domain\":\"documents\",\"summary\":\"Answer the name conflicts of a multi-item move\",\"description\":\"For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), `keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in `moving` while answered documents move; follow it with document-move-run-get.\",\"annotations\":{\"title\":\"Answer the name conflicts of a multi-item move\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"choices\":{\"minItems\":1,\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\"},\"choice\":{\"type\":\"string\",\"enum\":[\"replace\",\"keep_both\",\"skip\"]}},\"required\":[\"documentId\",\"choice\"]}}},\"required\":[\"choices\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "document-move-run-start",
+   "domain": "documents",
+   "summary": "Move several documents and folders of one shelf at once",
+   "description": "Starts a run that moves the given `items` (each `{ kind: document | folder, id }`, all of one shelf) into the folder `folderId` (null: the shelf’s top level), one by one on the server: a folder with everything below it, a document as document-move does. Answers at once with the run in `moving`; follow it with document-move-run-get. A folder into itself or its own subfolder, and whatever the caller may not move, is listed in `refused` with its reason. A document whose name the target already holds is listed in `conflicts` and waits for document-move-run-resolve. Undo with document-move-run-undo.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-move-run-start\",\"domain\":\"documents\",\"summary\":\"Move several documents and folders of one shelf at once\",\"description\":\"Starts a run that moves the given `items` (each `{ kind: document | folder, id }`, all of one shelf) into the folder `folderId` (null: the shelf’s top level), one by one on the server: a folder with everything below it, a document as document-move does. Answers at once with the run in `moving`; follow it with document-move-run-get. A folder into itself or its own subfolder, and whatever the caller may not move, is listed in `refused` with its reason. A document whose name the target already holds is listed in `conflicts` and waits for document-move-run-resolve. Undo with document-move-run-undo.\",\"annotations\":{\"title\":\"Move several documents and folders of one shelf at once\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"items\":{\"minItems\":1,\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"document\",\"folder\"]},\"id\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"kind\",\"id\"]}},\"folderId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]}},\"required\":[\"items\",\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
+  },
+  {
+   "name": "document-move-run-undo",
+   "domain": "documents",
+   "summary": "Undo a multi-item move",
+   "description": "Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-move-run-undo\",\"domain\":\"documents\",\"summary\":\"Undo a multi-item move\",\"description\":\"Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.\",\"annotations\":{\"title\":\"Undo a multi-item move\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"runId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-name-match",
@@ -2531,28 +2567,28 @@
    "document-archive"
   ],
   "move document folder": [
+   "document-move-run-start",
    "document-move",
    "office-shelf-folder-delete",
    "project-folder-delete",
+   "document-move-run-undo",
+   "document-bin-run-start",
+   "document-move-run-get",
+   "document-move-run-resolve",
    "project-folder-update",
-   "document-bin-run-restore",
-   "office-shelf-folder-update",
-   "base-knowledge-bulk",
-   "document-bin",
-   "office-shelf-folder-bin-list",
-   "project-folder-bin-list"
+   "document-bin-run-restore"
   ],
   "Datei in Ordner verschieben": [
+   "document-move-run-start",
    "document-move",
    "office-shelf-folder-delete",
    "project-folder-delete",
+   "document-move-run-undo",
    "office-shelf-folder-norms-list",
+   "document-bin-run-start",
    "office-shelf-root-sort-start",
    "project-root-sort-start",
-   "project-folder-update",
-   "document-bin-run-restore",
-   "root-sort-run-undo",
-   "base-knowledge-bulk"
+   "document-move-run-get"
   ],
   "create folder": [
    "office-shelf-folder-create",

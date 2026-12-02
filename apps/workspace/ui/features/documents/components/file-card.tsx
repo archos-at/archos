@@ -28,7 +28,8 @@ import { useIngestFailureText } from './ingest-failure-notice'
 import { FileTileBody, FileTileFooter, FileTileMedia, TileShell } from './file-tile'
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { HIGHLIGHT_OUTLINE } from '@/components/ui/highlight'
-import { Check } from 'lucide-react'
+import { SelectionMark } from './selection-mark'
+import { documentKey } from '../lib/selection-key'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileName } from './file-name'
 import { OpenMarksChip } from './open-marks-chip'
@@ -174,22 +175,6 @@ export interface FileCardProps {
   onWhere?: () => void
 }
 
-function SelectionMark({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'pointer-events-none absolute right-3.5 top-3.5 z-[1] flex size-5 items-center justify-center rounded-inline border transition-colors duration-quick ease-out motion-reduce:transition-none',
-        checked ? 'border-primary bg-primary text-primary-foreground' : 'border-(--ds-line-strong) bg-background'
-      )}
-      data-testid="file-card-check"
-      data-checked={checked ? '' : undefined}
-    >
-      {checked && <Check className="size-3.5" strokeWidth={3} />}
-    </span>
-  )
-}
-
 export const FileCard = memo(function FileCard({
   file,
   isSelected,
@@ -238,6 +223,7 @@ export const FileCard = memo(function FileCard({
       )}
       {...dragProps}
       data-file-id={file.id}
+      data-select-key={documentKey(file.id)}
     >
       {selection && <SelectionMark checked={selection.checked} />}
       {/* What is open on the pages, on the sheet beside what is in progress, as the list puts both after the name:

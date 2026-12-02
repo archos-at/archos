@@ -10,11 +10,12 @@ import { formatCalendarDate } from '@/lib/format'
 import { fetchDocumentBinTerms } from '@/lib/projects/document-bin-runs/client'
 import { scopeHasBin, type DocumentScope } from './document-actions/document-scope'
 import type { DocumentSelection } from '../hooks/use-document-selection'
+import { folderIdsOf, type SelectionKey } from '../lib/selection-key'
 
 export interface SelectionDeleteOptions {
-  selection: Pick<DocumentSelection, 'selectedIds' | 'exit'>
+  selection: Pick<DocumentSelection, 'selectedKeys' | 'exit'>
   scope: DocumentScope
-  binMany: (documentIds: readonly string[]) => Promise<void>
+  binMany: (keys: readonly SelectionKey[]) => Promise<void>
 }
 
 export interface SelectionDelete {
@@ -46,35 +47,36 @@ export function useSelectionDelete({ selection, scope, binMany }: SelectionDelet
   const [open, setOpen] = useState(false)
   const erases = !scopeHasBin(scope)
   const until = useRestorableUntil(open && !erases)
-  const count = selection.selectedIds.size
+  const count = selection.selectedKeys.size
   const openDialog = useCallback(() => setOpen(true), [])
-  const { exit, selectedIds } = selection
+  const { exit, selectedKeys } = selection
+  const copy = folderIdsOf(selectedKeys).length > 0 ? 'bulkDelete.mixed' : 'bulkDelete'
 
   const confirm = useCallback(() => {
-    const ids = [...selectedIds]
+    const keys = [...selectedKeys]
     setOpen(false)
     exit()
-    void binMany(ids)
-  }, [selectedIds, exit, binMany])
+    void binMany(keys)
+  }, [selectedKeys, exit, binMany])
 
   const description = erases
-    ? t('bulkDelete.eraseConfirm', { count })
+    ? t(`${copy}.eraseConfirm`, { count })
     : until
-      ? t('bulkDelete.binConfirm', { count, date: formatCalendarDate(until, locale) })
-      : t('bulkDelete.binConfirmUndated', { count })
+      ? t(`${copy}.binConfirm`, { count, date: formatCalendarDate(until, locale) })
+      : t(`${copy}.binConfirmUndated`, { count })
 
   const entry = useMemo<ActionMenuItemEntry>(
     () => ({
       type: 'item',
       id: 'selection-delete',
-      label: t('bulkDelete.menuItem', { count }),
+      label: t(`${copy}.menuItem`, { count }),
       icon: Trash2,
       variant: 'destructive',
       onSelect: openDialog,
       testId: 'selection-menu-delete',
       attr: 'files-selection-delete',
     }),
-    [t, count, openDialog]
+    [t, copy, count, openDialog]
   )
 
   return {
@@ -84,7 +86,7 @@ export function useSelectionDelete({ selection, scope, binMany }: SelectionDelet
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={t('bulkDelete.title', { count })}
+        title={t(`${copy}.title`, { count })}
         description={description}
         confirmLabel={t(erases ? 'bulkDelete.eraseConfirmAction' : 'bulkDelete.binConfirmAction')}
         cancelLabel={t('bulkDelete.cancel')}

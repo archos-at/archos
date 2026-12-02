@@ -6,6 +6,8 @@ import type { LiveShelf } from '@/lib/documents/shelf-live-events'
 import type { FileShelf } from '../lib/file-shelf'
 import { useDocumentMoves } from './use-document-moves'
 import { useDocumentBinRun } from './use-document-bin-run'
+import { useSelectionMoveRun } from './use-selection-move-run'
+import { itemOf, type SelectionKey } from '../lib/selection-key'
 import { isInternalDragActive } from './use-document-drag'
 import { useShelfUpload } from './use-shelf-upload'
 import { useFolderAccess } from './use-folder-access'
@@ -35,13 +37,23 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   const { handleUpload, conflictPrompt } = shelfUpload
 
   const moves = useDocumentMoves(files, setFiles, folders, conflictPrompt.ask)
-  const { moved: moveRow, dropInFolder: dropRowInFolder, moveMany, isMoving } = moves
+  const { moved: moveRow, dropInFolder: dropRowInFolder, isMoving } = moves
 
-  const binSettled = useCallback(() => {
+  const { load: loadTree, hide: hideFolders } = tree
+  const runSettled = useCallback(() => {
     reloadQuietly()
+    void loadTree()
     void reloadSummary()
-  }, [reloadQuietly, reloadSummary])
-  const { binMany, isWorking: isBinning } = useDocumentBinRun(files, setFiles, binSettled)
+  }, [reloadQuietly, loadTree, reloadSummary])
+  const { binMany, isWorking: isBinning } = useDocumentBinRun(files, setFiles, runSettled, hideFolders)
+  const { moveItems, isWorking: isMovingMany } = useSelectionMoveRun({
+    files,
+    setFiles,
+    folders,
+    moved: moveRow,
+    askConflicts: conflictPrompt.ask,
+    onSettled: runSettled,
+  })
 
   const liveShelf = useMemo<LiveShelf>(
     () => (shelf.projectId ? { kind: 'project', projectId: shelf.projectId } : { kind: 'office_shelf' }),
@@ -58,8 +70,8 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   const fileDraggingRef = useRef(false)
   const folderMoving = tree.isMoving
   const holdLive = useCallback(
-    () => isMoving() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
-    [isMoving, isBinning, folderMoving]
+    () => isMoving() || isMovingMany() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
+    [isMoving, isMovingMany, isBinning, folderMoving]
   )
   useShelfLive(liveShelf, onShelfChanged, { holdWhile: holdLive })
   const moved = useCallback(
@@ -69,14 +81,17 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     },
     [moveRow, reloadSummary]
   )
+  const { move: moveFolder } = tree
   const dropInFolder = useCallback(
-    async (documentIds: readonly string[], folderId: string | null) => {
-      const [only, ...more] = documentIds
-      if (only !== undefined && more.length === 0) await dropRowInFolder(only, folderId)
-      else await moveMany(documentIds, folderId)
+    async (items: readonly SelectionKey[], folderId: string | null) => {
+      const [only, ...more] = items.map(itemOf)
+      if (only === undefined) return
+      if (more.length > 0) await moveItems(items, folderId)
+      else if (only.kind === 'folder') await moveFolder(only.id, folderId)
+      else await dropRowInFolder(only.id, folderId)
       void reloadSummary()
     },
-    [dropRowInFolder, moveMany, reloadSummary]
+    [dropRowInFolder, moveItems, moveFolder, reloadSummary]
   )
   const access = useFolderAccess(shelf, folders, tree.rootAccess)
   const writableHere = access.mayWriteAt(selectedFolderId)
@@ -84,7 +99,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     upload,
     isUploading,
     error,
-    moveMany,
+    moveItems,
     binMany,
     moved,
     dropInFolder,

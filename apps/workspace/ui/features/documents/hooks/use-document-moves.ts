@@ -6,7 +6,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { FileItem, FolderItem } from '../file-types'
-import { refusalOf, shelfRefusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
+import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 import {
   moveConflictRow,
@@ -30,13 +30,6 @@ const storedFilename = async (response: Response, conflict: NameConflict): Promi
   const filename = body && typeof body === 'object' ? (body as { filename?: unknown }).filename : undefined
   return typeof filename === 'string' && filename ? filename : conflict.suggestedName
 }
-
-type MoveMany = (
-  documentIds: readonly string[],
-  folderId: string | null,
-  folderName?: string,
-  options?: { undoable?: boolean }
-) => Promise<number>
 
 interface HeldName {
   file: FileItem
@@ -178,104 +171,5 @@ export function useDocumentMoves(
   )
   undo.current = (documentId, folderId) => dropInFolder(documentId, folderId, { undoable: false })
 
-  const moveManyNow = useRef<MoveMany>(async () => 0)
-  const moveMany = useCallback<MoveMany>(
-    async (documentIds, folderId, folderName = folderLabel(folderId), { undoable = true } = {}) => {
-      const targets = documentIds
-        .map((id) => files.find((file) => file.id === id) ?? seen.current.get(id))
-        .filter((file): file is FileItem => file !== undefined && (file.folderId ?? null) !== folderId)
-      if (targets.length === 0) return 0
-      const previous = new Map(targets.map((file) => [file.id, file.folderId ?? null]))
-      for (const file of targets) moved(file.id, folderId)
-
-      const outcome = { moved: 0, skipped: 0 }
-      const refusals = new Map<ShelfRefusal | null, number>()
-      const refused = (reason: ShelfRefusal | null): void => {
-        refusals.set(reason, (refusals.get(reason) ?? 0) + 1)
-      }
-      const movedIds: string[] = []
-      let held: HeldName[] = []
-      const narrowed: HeldName[] = []
-      const send = async (batch: readonly FileItem[], choices?: ReadonlyMap<string, SentConflictChoice>): Promise<void> => {
-        const queue = [...batch]
-        const worker = async (): Promise<void> => {
-          for (let file = queue.shift(); file; file = queue.shift()) {
-            const restore = (): void => moved(file.id, previous.get(file.id) ?? null)
-            const choice = choices?.get(file.id)
-            try {
-              const response = await patchFolder(file.id, folderId, choice)
-              if (response.ok) {
-                outcome.moved += 1
-                movedIds.push(file.id)
-                const resolved = choice ? held.find((entry) => entry.file.id === file.id) : undefined
-                if (choice && resolved) settleResolved(file, folderId, choice, await storedFilename(response, resolved.conflict))
-                continue
-              }
-              restore()
-              const asked = choice ? held.find((entry) => entry.file.id === file.id) : undefined
-              const offered = asked ? await replaceUnavailableOfResponse(response) : null
-              const conflict = askConflicts && !choice ? await nameConflictOfResponse(response) : null
-              if (asked && offered) narrowed.push({ file, conflict: { ...asked.conflict, choices: offered } })
-              else if (conflict) held.push({ file, conflict })
-              else refused(await shelfRefusalOf(response))
-            } catch {
-              restore()
-              refused(null)
-            }
-          }
-        }
-        await Promise.all(Array.from({ length: Math.min(MOVE_CONCURRENCY, batch.length) }, worker))
-      }
-      inFlight.current += 1
-      try {
-        await send(targets)
-        while (held.length > 0) {
-          const chosen = await askAbout(held, folderId)
-          outcome.skipped += held.length - chosen.size
-          const resend = held.map((entry) => entry.file).filter((file) => chosen.has(file.id))
-          for (const file of resend) moved(file.id, folderId)
-          narrowed.length = 0
-          await send(resend, chosen)
-          held = [...narrowed]
-        }
-      } finally {
-        inFlight.current -= 1
-      }
-
-      if (outcome.moved > 0) {
-        const undo = (): void => {
-          const back = new Map<string | null, string[]>()
-          for (const id of movedIds) {
-            const from = previous.get(id) ?? null
-            back.set(from, [...(back.get(from) ?? []), id])
-          }
-          for (const [from, ids] of back) void moveManyNow.current(ids, from, undefined, { undoable: false })
-        }
-        toast.success(
-          t('selection.moved', { count: outcome.moved, folder: folderName }),
-          undoable ? { action: { label: t('folders.moveUndo'), onClick: undo } } : undefined
-        )
-      }
-      const failed = targets.length - outcome.moved - outcome.skipped
-      if (failed > 0) {
-        const [only] = refusals.size === 1 ? [...refusals.keys()] : [null]
-        toast.error(
-          only === 'ifcRestricted'
-            ? t('folders.access.ifcRefused')
-            : only === 'readOnly'
-              ? t('selection.moveFailedReadOnly', { count: failed })
-              : only === 'gone'
-                ? t('selection.moveFailedGone', { count: failed })
-                : t('selection.moveFailed', { count: failed })
-        )
-      }
-      return outcome.moved
-    },
-    [files, moved, askConflicts, askAbout, settleResolved, folderLabel, t]
-  )
-  moveManyNow.current = moveMany
-
-  return { moved, dropInFolder, moveMany, isMoving }
+  return { moved, dropInFolder, isMoving }
 }
-
-const MOVE_CONCURRENCY = 4

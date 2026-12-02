@@ -8,6 +8,7 @@ import { BIM_MODEL_LIFECYCLE } from '@/lib/bim/types'
 import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { ROOT_SORT_LIFECYCLE } from '@/lib/filing/root-sort-types'
 import { DOCUMENT_BIN_RUN_LIFECYCLE } from '@/lib/projects/document-bin-runs/types'
+import { DOCUMENT_MOVE_RUN_LIFECYCLE } from '@/lib/projects/document-move-runs/types'
 import { RUN_LEDGER_LIFECYCLE } from '@/lib/runs/run-ledger-types'
 import { TASK_RUN_LIFECYCLE } from '@/lib/tasks/task-vocabulary'
 import { PROJECT_LIFECYCLE } from '@/lib/projects/project-status'
@@ -72,9 +73,15 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
   },
   {
     lifecycle: DOCUMENT_BIN_RUN_LIFECYCLE,
-    what: 'A delete of several selected files at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.',
+    what: 'A delete of several selected files and folders at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.',
     where: 'bff/projects/document-bin-runs/types.ts',
     column: 'document_bin_runs.status',
+  },
+  {
+    lifecycle: DOCUMENT_MOVE_RUN_LIFECYCLE,
+    what: 'A move of several selected files and folders at once, the answers to its name conflicts, and the undo that moves them back.',
+    where: 'bff/projects/document-move-runs/types.ts',
+    column: 'document_move_runs.status',
   },
   {
     lifecycle: MAIL_IMPORT_LIFECYCLE,

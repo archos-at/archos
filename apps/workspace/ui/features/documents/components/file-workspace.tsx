@@ -46,6 +46,7 @@ import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
+import { documentKey, pickableAt } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -148,7 +149,7 @@ function ShelfListing({
     upload,
     isUploading,
     error,
-    moveMany,
+    moveItems,
     moved,
     dropInFolder,
     shelfUpload,
@@ -208,7 +209,7 @@ function ShelfListing({
     exitSelection()
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
   const mayPick = canManage && writableHere
-  const pickable = useMemo(() => levelFiles.map((file) => file.id), [levelFiles])
+  const pickable = useMemo(() => pickableAt(tree.error ? [] : folders, selectedFolderId, levelFiles), [tree.error, folders, selectedFolderId, levelFiles])
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
 
@@ -233,7 +234,7 @@ function ShelfListing({
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({
     active: rootToolsInMenu,
-    onStartSelection: mayPick && !selection.active && !sliceOpen && !searchingNow && levelFiles.length > 0 ? () => startSelection() : undefined,
+    onStartSelection: mayPick && !selection.active && !sliceOpen && !searchingNow && pickable.length > 0 ? () => startSelection() : undefined,
     onCreateFolder: canManage && writableHere ? (name) => tree.create(name, selectedFolderId ?? undefined) : undefined,
   })
 
@@ -297,7 +298,7 @@ function ShelfListing({
         onDeleted={handlers.onDeleted}
         onMoved={moved}
         onReingested={handlers.onReingested}
-        onSelectMode={mayPick ? () => startSelection(file.id) : undefined}
+        onSelectMode={mayPick ? () => startSelection(documentKey(file.id)) : undefined}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
         moveInSheet={moveInSheet}
         linkable
@@ -324,7 +325,7 @@ function ShelfListing({
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, reloadSummary, downloadZip: zip.downloadDocuments, scope: documentScope, binMany: changes.binMany })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -475,7 +476,7 @@ function ShelfListing({
                 mayPick
                   ? {
                       active: selection.active,
-                      selectedIds: selection.selectedIds,
+                      selectedKeys: selection.selectedKeys,
                       onToggle: selection.toggle,
                       onStart: sliceOpen ? undefined : () => startSelection(),
                       onReplace: sliceOpen ? undefined : replaceSelection,
@@ -490,7 +491,7 @@ function ShelfListing({
 
       {selection.active && (
         <SelectionBar
-          count={selection.selectedIds.size}
+          count={selection.selectedKeys.size}
           total={pickable.length}
           more={group.selectingAll || (pagedView && level.hasMore)}
           canMove={folderDestinations.length > 0}

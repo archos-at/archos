@@ -49,6 +49,7 @@ import { canAcceptFolderDrop, folderDepthOf } from '../lib/folder-nesting'
 import { useSelectionGestures } from '../hooks/use-selection-gestures'
 import { useLevelUpKeys } from '../hooks/use-level-up-keys'
 import { useFilePlace } from '../hooks/use-file-place'
+import { documentKey, folderKey, type SelectionKey } from '../lib/selection-key'
 export { mayWriteAt, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 
 interface FileBrowserPaneProps {
@@ -59,7 +60,7 @@ interface FileBrowserPaneProps {
   onSelectFile: (id: string | null) => void
   isLoading: boolean
   filterEmptyNotice?: { title: string; description: string; onClear: () => void } | null
-  onDropDocumentInFolder?: (documentIds: readonly string[], folderId: string | null) => void
+  onDropDocumentInFolder?: (items: readonly SelectionKey[], folderId: string | null) => void
   onDropFolderInFolder?: (draggedFolderId: string, parentId: string | null) => void
   onDropFilesInFolder?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void
@@ -218,7 +219,7 @@ export function FileBrowserPane({
       wrapFile={wrapFile}
       draggable={liftable}
       selecting={picking && !extra.match}
-      checked={selection?.selectedIds.has(file.id) === true}
+      checked={selection?.selectedKeys.has(documentKey(file.id)) === true}
       onToggle={toggleSelected}
       where={extra.where}
       onShowInFolder={place?.open}
@@ -243,6 +244,7 @@ export function FileBrowserPane({
       editing: editingFolderId === folder.id,
       onEditingChange: (next: boolean) => setEditingFolderId(next ? folder.id : null),
       readOnly: folder.access === 'read',
+      selection: picking && selection ? { checked: selection.selectedKeys.has(folderKey(folder.id)), onToggle: selection.onToggle } : undefined,
     }
     const tile = asRow ? <FolderRow {...props} /> : <FolderCard {...props} />
     if (!folderNav || folderNav.readOnly) return tile
@@ -410,8 +412,8 @@ export function FileBrowserPane({
               size="sm"
               className="gap-1.5"
               onClick={selection.onStart}
-              disabled={orderedFiles.length === 0}
-              title={orderedFiles.length === 0 ? t('selection.nothingToPick') : t('selection.start')}
+              disabled={orderedFiles.length === 0 && childFolders.length === 0}
+              title={orderedFiles.length === 0 && childFolders.length === 0 ? t('selection.nothingToPick') : t('selection.start')}
               data-testid="selection-start"
             >
               <CheckSquare className="size-4" aria-hidden />

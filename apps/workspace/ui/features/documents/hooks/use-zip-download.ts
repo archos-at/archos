@@ -9,7 +9,7 @@ import type { FileShelf } from '../lib/file-shelf'
 import { downloadAsZip, zipRequestBody, type ZipTarget, type ZipToast } from '../lib/zip-download'
 
 export interface ZipDownload {
-  downloadDocuments: (documentIds: readonly string[]) => void
+  downloadDocuments: (documentIds: readonly string[], folderIds?: readonly string[]) => void
   downloadFolder: (folderId: string) => void
 }
 
@@ -44,7 +44,7 @@ export function useZipDownload(shelf: Pick<FileShelf, 'source' | 'projectId'>): 
       void downloadAsZip(zipRequestBody({ source, projectId }, target), notify)
     }
     return {
-      downloadDocuments: (documentIds) => run({ documentIds, name: t('zipDownload.selectionName') }),
+      downloadDocuments: (documentIds, folderIds = []) => run({ documentIds, folderIds, name: t('zipDownload.selectionName') }),
       downloadFolder: (folderId) => run({ folderId }),
     }
   }, [source, projectId, t])

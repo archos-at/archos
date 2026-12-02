@@ -9,6 +9,7 @@ import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { fetchDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
 import { isBinRunWorking, type DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import type { FileItem } from '../file-types'
+import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
 
 export const BIN_RUN_POLL_MS = 1500
 const READ_FAILURES_TOLERATED = 5
@@ -32,14 +33,19 @@ export async function followBinRun(run: DocumentBinRunView, wait: (ms: number) =
 }
 
 export interface DocumentBinRunActions {
-  binMany: (documentIds: readonly string[]) => Promise<void>
+  binMany: (keys: readonly SelectionKey[]) => Promise<void>
   isWorking: () => boolean
 }
+
+const binnedCount = (run: DocumentBinRunView) => run.binned.length + run.folders.binned.length
+const restoredCount = (run: DocumentBinRunView) => run.restored.length + run.folders.restored.length
+const refusedOf = (run: DocumentBinRunView) => [...run.refused, ...run.folders.refused]
 
 export function useDocumentBinRun(
   files: readonly FileItem[],
   setFiles: Dispatch<SetStateAction<FileItem[]>>,
-  onSettled: () => void
+  onSettled: () => void,
+  hideFolders: (folderIds: readonly string[]) => void = () => undefined
 ): DocumentBinRunActions {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -74,16 +80,18 @@ export function useDocumentBinRun(
   }, [onSettled])
 
   const undo = useCallback(
-    async (run: DocumentBinRunView) => {
+    async (run: DocumentBinRunView, mixed: boolean) => {
+      const copy = mixed ? 'bulkDelete.mixed' : 'bulkDelete'
       working.current += 1
-      const toastId = toast.loading(t('bulkDelete.restoring', { count: run.binned.length }))
+      const toastId = toast.loading(t(`${copy}.restoring`, { count: binnedCount(run) }))
       try {
         const done = await followBinRun(await restoreDocumentBinRun(run.id))
         putBack(done.restored)
-        if (done.restored.length > 0) toast.success(t('bulkDelete.restored', { count: done.restored.length }), { id: toastId })
+        const restored = restoredCount(done)
+        if (restored > 0) toast.success(t(`${copy}.restored`, { count: restored }), { id: toastId })
         else toast.dismiss(toastId)
-        const failed = done.binned.length - done.restored.length
-        if (failed > 0) toast.error(t('bulkDelete.restoreFailed', { count: failed }))
+        const failed = binnedCount(done) - restored
+        if (failed > 0) toast.error(t(`${copy}.restoreFailed`, { count: failed }))
       } catch {
         toast.error(t('bulkDelete.restoreError'), { id: toastId })
       } finally {
@@ -94,44 +102,48 @@ export function useDocumentBinRun(
   )
 
   const report = useCallback(
-    (run: DocumentBinRunView, toastId: string | number) => {
-      const count = run.binned.length
+    (run: DocumentBinRunView, toastId: string | number, mixed: boolean) => {
+      const copy = mixed ? 'bulkDelete.mixed' : 'bulkDelete'
+      const count = binnedCount(run)
       if (count === 0) toast.dismiss(toastId)
-      else if (run.erases || !run.restorableUntil) toast.success(t('bulkDelete.erased', { count }), { id: toastId })
+      else if (run.erases || !run.restorableUntil) toast.success(t(`${copy}.erased`, { count }), { id: toastId })
       else {
-        toast.success(t('bulkDelete.binned', { count, date: formatCalendarDate(run.restorableUntil, locale) }), {
+        toast.success(t(`${copy}.binned`, { count, date: formatCalendarDate(run.restorableUntil, locale) }), {
           id: toastId,
-          action: { label: t('bulkDelete.undo'), onClick: () => void undo(run) },
+          action: { label: t('bulkDelete.undo'), onClick: () => void undo(run, mixed) },
         })
       }
-      const refused = run.refused.filter((refusal) => refusal.reason !== 'failed').length
+      const refused = refusedOf(run).filter((refusal) => refusal.reason !== 'failed').length
       const failed = run.total - count - refused
-      if (refused > 0) toast.error(t('bulkDelete.refused', { count: refused }))
-      if (failed > 0) toast.error(t('bulkDelete.failed', { count: failed }))
+      if (refused > 0) toast.error(t(`${copy}.refused`, { count: refused }))
+      if (failed > 0) toast.error(t(`${copy}.failed`, { count: failed }))
     },
     [t, locale, undo]
   )
 
   const binMany = useCallback(
-    async (documentIds: readonly string[]) => {
-      const ids = new Set(documentIds)
+    async (keys: readonly SelectionKey[]) => {
+      const ids = new Set(documentIdsOf(keys))
+      const folderIds = folderIdsOf(keys)
+      const mixed = folderIds.length > 0
       for (const file of filesNow.current) if (ids.has(file.id)) taken.current.set(file.id, file)
       setFiles((prev) => prev.filter((file) => !ids.has(file.id)))
+      if (mixed) hideFolders(folderIds)
       working.current += 1
-      const toastId = toast.loading(t('bulkDelete.working', { count: ids.size }))
+      const toastId = toast.loading(t(mixed ? 'bulkDelete.mixed.working' : 'bulkDelete.working', { count: ids.size + folderIds.length }))
       try {
-        const run = await followBinRun(await startDocumentBinRun([...ids]))
+        const run = await followBinRun(await startDocumentBinRun([...ids], folderIds))
         const binned = new Set(run.binned)
         putBack([...ids].filter((id) => !binned.has(id)))
-        report(run, toastId)
+        report(run, toastId, mixed)
       } catch {
         putBack([...ids])
-        toast.error(t('bulkDelete.error'), { id: toastId })
+        toast.error(t(mixed ? 'bulkDelete.mixed.error' : 'bulkDelete.error'), { id: toastId })
       } finally {
         settle()
       }
     },
-    [setFiles, t, putBack, report, settle]
+    [setFiles, hideFolders, t, putBack, report, settle]
   )
 
   return { binMany, isWorking }

@@ -22,11 +22,11 @@ export function fetchDocumentBinTerms(): Promise<DocumentBinTerms> {
   return requestAs(documentBinTermsSchema, DOCUMENT_BIN_RUNS_PATH)
 }
 
-export function startDocumentBinRun(documentIds: readonly string[]): Promise<DocumentBinRunView> {
+export function startDocumentBinRun(documentIds: readonly string[], folderIds: readonly string[] = []): Promise<DocumentBinRunView> {
   return requestAs(documentBinRunSchema, DOCUMENT_BIN_RUNS_PATH, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ documentIds }),
+    body: JSON.stringify(folderIds.length > 0 ? { documentIds, folderIds } : { documentIds }),
   })
 }
 

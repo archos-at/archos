@@ -1,5 +1,5 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import type { DocumentBinRefusal, DocumentBinRunScope, DocumentBinRunStatus } from '@/lib/projects/document-bin-runs/types'
+import type { DocumentBinRefusal, DocumentBinRunScope, DocumentBinRunStatus, FolderBinRefusal } from '@/lib/projects/document-bin-runs/types'
 
 export const documentBinRuns = pgTable(
   'document_bin_runs',
@@ -16,6 +16,11 @@ export const documentBinRuns = pgTable(
     refusals: jsonb('refusals').$type<DocumentBinRefusal[]>().notNull().default([]),
     restoredIds: jsonb('restored_ids').$type<string[]>().notNull().default([]),
     restoreFailures: jsonb('restore_failures').$type<DocumentBinRefusal[]>().notNull().default([]),
+    folderIds: jsonb('folder_ids').$type<string[]>().notNull().default([]),
+    binnedFolderIds: jsonb('binned_folder_ids').$type<string[]>().notNull().default([]),
+    folderRefusals: jsonb('folder_refusals').$type<FolderBinRefusal[]>().notNull().default([]),
+    restoredFolderIds: jsonb('restored_folder_ids').$type<string[]>().notNull().default([]),
+    folderRestoreFailures: jsonb('folder_restore_failures').$type<FolderBinRefusal[]>().notNull().default([]),
     purgeAfter: timestamp('purge_after', { withTimezone: true }),
     jobId: uuid('job_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

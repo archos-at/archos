@@ -1,9 +1,10 @@
 import 'server-only'
-import { and, eq, inArray, lt, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
 import { documentBinRuns, type DocumentBinRun } from '@/lib/db/schema/document-bin-runs'
 import { documents } from '@/lib/db/schema/documents'
+import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
 import { DOCUMENT_BIN_RUN_LIFECYCLE, type DocumentBinRunStatus } from './types'
@@ -35,15 +36,55 @@ export async function findBinCandidates(
   )
 }
 
+export interface FolderCandidate {
+  id: string
+  scope: string
+  projectId: string | null
+  ownerUserId: string | null
+  parentId: string | null
+  path: string
+}
+
+export async function findFolderCandidates(organizationId: string, ids: readonly string[]): Promise<FolderCandidate[]> {
+  if (ids.length === 0) return []
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({
+        id: projectFolders.id,
+        scope: projectFolders.scope,
+        projectId: projectFolders.projectId,
+        ownerUserId: projectFolders.ownerUserId,
+        parentId: projectFolders.parentId,
+        path: projectFolders.path,
+      })
+      .from(projectFolders)
+      .where(
+        and(eq(projectFolders.organizationId, organizationId), inArray(projectFolders.id, [...ids]), isNull(projectFolders.deletedAt))
+      )
+  )
+}
+
 export type NewDocumentBinRun = Pick<
   typeof documentBinRuns.$inferInsert,
-  'organizationId' | 'scope' | 'projectId' | 'requestedBy' | 'status' | 'documentIds' | 'refusals' | 'jobId'
+  'organizationId' | 'scope' | 'projectId' | 'requestedBy' | 'status' | 'documentIds' | 'refusals' | 'jobId' | 'folderIds' | 'folderRefusals'
 >
 
 export type DocumentBinRunPatch = Partial<
   Pick<
     DocumentBinRun,
-    'status' | 'cursor' | 'binnedIds' | 'refusals' | 'restoredIds' | 'restoreFailures' | 'purgeAfter' | 'jobId' | 'finishedAt'
+    | 'status'
+    | 'cursor'
+    | 'binnedIds'
+    | 'refusals'
+    | 'restoredIds'
+    | 'restoreFailures'
+    | 'purgeAfter'
+    | 'jobId'
+    | 'finishedAt'
+    | 'binnedFolderIds'
+    | 'folderRefusals'
+    | 'restoredFolderIds'
+    | 'folderRestoreFailures'
   >
 >
 

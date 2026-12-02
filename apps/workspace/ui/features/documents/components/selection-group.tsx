@@ -10,6 +10,7 @@ import { useSelectionDelete } from './selection-delete'
 import type { DocumentScope } from './document-actions/document-scope'
 import { DocumentDragGroupContext, type DocumentDragGroup } from '../hooks/use-document-drag'
 import type { DocumentSelection } from '../hooks/use-document-selection'
+import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
 
 type Destinations = Parameters<typeof FolderPickerSheet>[0]['destinations']
 
@@ -22,22 +23,22 @@ interface MorePages {
 
 interface SelectionGroupOptions {
   selection: DocumentSelection
-  pickable: readonly string[]
+  pickable: readonly SelectionKey[]
   more?: MorePages
   destinations: Destinations
   currentFolderId: string | null | undefined
-  dropInFolder: (documentIds: readonly string[], folderId: string | null) => Promise<void>
-  moveMany: (documentIds: readonly string[], folderId: string | null, folderName?: string) => Promise<number>
+  dropInFolder: (items: readonly SelectionKey[], folderId: string | null) => Promise<void>
+  moveItems: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => Promise<number>
   reloadSummary: () => Promise<unknown> | void
-  downloadZip?: (documentIds: readonly string[]) => void
+  downloadZip?: (documentIds: readonly string[], folderIds?: readonly string[]) => void
   scope: DocumentScope
-  binMany: (documentIds: readonly string[]) => Promise<void>
+  binMany: (keys: readonly SelectionKey[]) => Promise<void>
 }
 
 export interface SelectionGroup {
   dragGroup: DocumentDragGroup
   selectionMenu: DocumentSelectionMenu | null
-  dropDocumentsInFolder: (documentIds: readonly string[], folderId: string | null) => void
+  dropDocumentsInFolder: (items: readonly SelectionKey[], folderId: string | null) => void
   openMoveSheet: () => void
   moveSheet: ReactNode
   selectAll: () => void
@@ -54,7 +55,7 @@ export function useSelectionGroup({
   destinations,
   currentFolderId,
   dropInFolder,
-  moveMany,
+  moveItems,
   reloadSummary,
   downloadZip,
   scope,
@@ -68,46 +69,55 @@ export function useSelectionGroup({
   selectionNow.current = selection
   const pickableNow = useRef(pickable)
   pickableNow.current = pickable
-  const { active, selectedIds, set } = selection
+  const { active, selectedKeys, set } = selection
   useEffect(() => {
     if (!active) return
     const shown = new Set(pickable)
-    const kept = [...selectedIds].filter((id) => shown.has(id))
-    if (kept.length < selectedIds.size) set(kept)
-  }, [active, selectedIds, pickable, set])
+    const kept = [...selectedKeys].filter((key) => shown.has(key))
+    if (kept.length < selectedKeys.size) set(kept)
+  }, [active, selectedKeys, pickable, set])
 
   const dragGroup = useMemo<DocumentDragGroup>(
     () => ({
-      idsWith: (documentId) => {
-        const { active, selectedIds } = selectionNow.current
-        if (!active || !selectedIds.has(documentId)) return [documentId]
-        return pickableNow.current.filter((id) => selectedIds.has(id))
+      keysWith: (key) => {
+        const { active, selectedKeys } = selectionNow.current
+        if (!active || !selectedKeys.has(key)) return [key]
+        return pickableNow.current.filter((picked) => selectedKeys.has(picked))
       },
-      label: (count) => t('selection.dragCount', { count }),
+      label: (count) =>
+        t(folderIdsOf(selectionNow.current.selectedKeys).length > 0 ? 'selection.mixed.dragCount' : 'selection.dragCount', { count }),
     }),
     [t]
   )
 
   const dropDocumentsInFolder = useCallback(
-    (documentIds: readonly string[], folderId: string | null) => {
-      if (documentIds.length > 1) exit()
-      void dropInFolder(documentIds, folderId)
+    (items: readonly SelectionKey[], folderId: string | null) => {
+      if (items.length > 1) exit()
+      void dropInFolder(items, folderId)
     },
     [dropInFolder, exit]
   )
+  const selectedNow = (): SelectionKey[] => pickableNow.current.filter((key) => selectionNow.current.selectedKeys.has(key))
+  const mixed = folderIdsOf(selection.selectedKeys).length > 0
 
   const canMove = destinations.length > 0
   const downloadSelection = useMemo(
-    () => (downloadZip ? () => downloadZip(pickableNow.current.filter((id) => selectionNow.current.selectedIds.has(id))) : undefined),
+    () =>
+      downloadZip
+        ? () => {
+            const keys = pickableNow.current.filter((key) => selectionNow.current.selectedKeys.has(key))
+            downloadZip(documentIdsOf(keys), folderIdsOf(keys))
+          }
+        : undefined,
     [downloadZip]
   )
   const remove = useSelectionDelete({ selection, scope, binMany })
   const deleteEntry = remove.entry
   const selectionMenu = useMemo<DocumentSelectionMenu | null>(() => {
-    const count = selection.selectedIds.size
+    const count = selection.selectedKeys.size
     if (!selection.active || count < 2) return null
     return {
-      ids: selection.selectedIds,
+      ids: selection.selectedKeys,
       entries: [
         { type: 'label', label: t('selection.count', { count }) },
         ...(canMove
@@ -115,7 +125,7 @@ export function useSelectionGroup({
               {
                 type: 'item' as const,
                 id: 'selection-move',
-                label: t('picker.titleMany', { count }),
+                label: t(mixed ? 'picker.titleManyMixed' : 'picker.titleMany', { count }),
                 icon: FolderInput,
                 onSelect: openMoveSheet,
                 testId: 'selection-menu-move',
@@ -140,21 +150,21 @@ export function useSelectionGroup({
         { type: 'item', id: 'selection-clear', label: t('selection.clear'), icon: X, onSelect: exit, testId: 'selection-menu-clear' },
       ],
     }
-  }, [selection.active, selection.selectedIds, canMove, openMoveSheet, downloadSelection, exit, t, deleteEntry])
+  }, [selection.active, selection.selectedKeys, canMove, mixed, openMoveSheet, downloadSelection, exit, t, deleteEntry])
 
   const moveSelection = async (folderId: string | null, folderName: string): Promise<void> => {
     setMoveSheetOpen(false)
-    const ids = [...selection.selectedIds]
+    const keys = selectedNow()
     exit()
-    await moveMany(ids, folderId, folderName)
+    await moveItems(keys, folderId, folderName)
     void reloadSummary()
   }
   const moveSheet = (
     <FolderPickerSheet
       open={moveSheetOpen}
       onOpenChange={setMoveSheetOpen}
-      title={t('picker.titleMany', { count: selection.selectedIds.size })}
-      destinations={destinations}
+      title={t(mixed ? 'picker.titleManyMixed' : 'picker.titleMany', { count: selection.selectedKeys.size })}
+      destinations={moveSheetOpen ? outsideOf(destinations, folderIdsOf(selection.selectedKeys)) : destinations}
       currentFolderId={currentFolderId}
       onPick={(folderId, folderName) => void moveSelection(folderId, folderName)}
     />
@@ -177,6 +187,19 @@ export function useSelectionGroup({
   }, [selectingAll, more, active, pickable, set])
 
   return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, selectAll, selectingAll, downloadSelection, openDeleteDialog: remove.openDialog, deleteDialog: remove.dialog }
+}
+
+export function outsideOf(destinations: Destinations, folderIds: readonly string[]): Destinations {
+  if (folderIds.length === 0) return destinations
+  const moving = new Set(folderIds)
+  const parentOf = new Map(destinations.map(({ folder }) => [folder.id, folder.parentId ?? null]))
+  const inside = (id: string | null): boolean => {
+    for (let at = id, steps = 0; at !== null && steps <= parentOf.size; at = parentOf.get(at) ?? null, steps += 1) {
+      if (moving.has(at)) return true
+    }
+    return false
+  }
+  return destinations.filter(({ folder }) => !inside(folder.id))
 }
 
 export function SelectionGroupProvider({ group, children }: { group: SelectionGroup; children: ReactNode }): ReactNode {

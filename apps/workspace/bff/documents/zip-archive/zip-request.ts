@@ -21,7 +21,16 @@ const shelfFields = {
 
 export const zipRequestSchema = z
   .union([
-    z.object({ ...shelfFields, documentIds: z.array(z.guid()).min(1).max(ZIP_MAX_FILES), name: archiveName }),
+    z
+      .object({
+        ...shelfFields,
+        documentIds: z.array(z.guid()).max(ZIP_MAX_FILES),
+        folderIds: z.array(z.guid()).max(ZIP_MAX_FILES).optional(),
+        name: archiveName,
+      })
+      .refine((request) => request.documentIds.length + (request.folderIds?.length ?? 0) > 0, {
+        message: 'Name at least one file or folder',
+      }),
     z.object({ ...shelfFields, folderId: z.guid() }),
   ])
   .refine((request) => (request.scope === 'project') === (request.projectId !== undefined), {

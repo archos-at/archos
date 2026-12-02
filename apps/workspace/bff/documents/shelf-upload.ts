@@ -102,7 +102,7 @@ function uploadStorageKey(
 async function uploadAuditEvent(
   session: AuthorizedSession,
   shelf: DocumentShelf,
-  request: Request,
+  request: Request | undefined,
   event: {
     documentId: string
     filename: string
@@ -350,7 +350,7 @@ export async function uploadToShelf(
   session: AuthorizedSession,
   shelf: DocumentShelf,
   input: ShelfUploadInput,
-  request: Request,
+  request?: Request,
 ): Promise<UploadDocumentResult> {
   const { dispatchDocument } = await import('./document-dispatch')
   const upload = await prepareUpload(session, shelf, input)

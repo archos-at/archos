@@ -111,8 +111,12 @@ export async function planZip(session: AuthorizedSession, request: ZipRequest): 
   const folders = await readFolders(session.organizationId, shelf, new Set(hiddenFolderIds))
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
   if ('documentIds' in request) {
-    const found = await readDocuments(session, shelf, hiddenFolderIds, { documentIds: request.documentIds })
-    return checkedPlan(`${zipSegment(request.name)}.zip`, selectionLayout(found, byId))
+    const roots = (request.folderIds ?? []).flatMap((folderId) => byId.get(folderId) ?? [])
+    const subtrees = [...new Map(roots.flatMap((root) => subtreeOf(root.id, folders)).map((folder) => [folder.id, folder])).values()]
+    const picked = request.documentIds.length > 0 ? await readDocuments(session, shelf, hiddenFolderIds, { documentIds: request.documentIds }) : []
+    const inside = subtrees.length > 0 ? await readDocuments(session, shelf, hiddenFolderIds, { folderIds: subtrees.map((folder) => folder.id) }) : []
+    const found = [...new Map([...picked, ...inside].map((document) => [document.id, document])).values()]
+    return checkedPlan(`${zipSegment(request.name)}.zip`, selectionLayout(found, byId, subtrees))
   }
   const root = byId.get(request.folderId)
   if (!root) throw new NotFoundError('Folder not found')

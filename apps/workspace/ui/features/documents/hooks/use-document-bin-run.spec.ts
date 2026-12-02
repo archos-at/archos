@@ -43,6 +43,7 @@ const view = (patch: Partial<DocumentBinRunView>): DocumentBinRunView => ({
   refused: [],
   restored: [],
   restoreFailed: [],
+  folders: { binned: [], refused: [], restored: [], restoreFailed: [] },
   restorableUntil: '2026-12-16T09:00:00.000Z',
   ...patch,
 })
@@ -53,8 +54,9 @@ function harness(initial: FileItem[]) {
     rows = typeof action === 'function' ? action(rows) : action
   })
   const onSettled = vi.fn()
-  const hook = renderHook(() => useDocumentBinRun(rows, setFiles, onSettled))
-  return { hook, rows: () => rows.map((row) => row.id), onSettled }
+  const hideFolders = vi.fn()
+  const hook = renderHook(() => useDocumentBinRun(rows, setFiles, onSettled, hideFolders))
+  return { hook, rows: () => rows.map((row) => row.id), onSettled, hideFolders }
 }
 
 describe('useDocumentBinRun', () => {
@@ -67,7 +69,7 @@ describe('useDocumentBinRun', () => {
 
     let running: Promise<void> = Promise.resolve()
     act(() => {
-      running = hook.result.current.binMany(['a', 'b'])
+      running = hook.result.current.binMany(['document:a', 'document:b'])
     })
     expect(rows()).toEqual(['c'])
     expect(hook.result.current.isWorking()).toBe(true)
@@ -97,7 +99,7 @@ describe('useDocumentBinRun', () => {
       view({ total: 3, done: 3, binned: ['a'], refused: [{ documentId: 'b', reason: 'forbidden' }, { documentId: 'c', reason: 'failed' }] })
     )
     const { hook, rows } = harness([file('a'), file('b'), file('c')])
-    await act(() => hook.result.current.binMany(['a', 'b', 'c']))
+    await act(() => hook.result.current.binMany(['document:a', 'document:b', 'document:c']))
     expect(rows().sort()).toEqual(['b', 'c'])
     const errors = vi.mocked(toast.error).mock.calls.map(([message]) => String(message))
     expect(errors).toEqual([expect.stringContaining('You may not delete 1 file'), expect.stringContaining('1 file could not be deleted')])
@@ -106,16 +108,28 @@ describe('useDocumentBinRun', () => {
   it('says the files on the personal shelf are gone for good, with no undo', async () => {
     vi.mocked(startDocumentBinRun).mockResolvedValue(view({ erases: true, total: 1, done: 1, binned: ['a'], restorableUntil: null }))
     const { hook } = harness([file('a')])
-    await act(() => hook.result.current.binMany(['a']))
+    await act(() => hook.result.current.binMany(['document:a']))
     const [message, options] = vi.mocked(toast.success).mock.calls[0]
     expect(message).toContain('deleted for good')
     expect(options).not.toHaveProperty('action')
   })
 
+  it('sends the selected folders with the files to one run, hides them at once, and counts them as items', async () => {
+    vi.mocked(startDocumentBinRun).mockResolvedValue(
+      view({ total: 2, done: 2, binned: ['a'], folders: { binned: ['f'], refused: [], restored: [], restoreFailed: [] } })
+    )
+    const { hook, rows, hideFolders } = harness([file('a'), file('b')])
+    await act(() => hook.result.current.binMany(['folder:f', 'document:a']))
+    expect(startDocumentBinRun).toHaveBeenCalledWith(['a'], ['f'])
+    expect(hideFolders).toHaveBeenCalledWith(['f'])
+    expect(rows()).toEqual(['b'])
+    expect(String(vi.mocked(toast.success).mock.calls[0][0])).toContain('2 items are in the bin')
+  })
+
   it('brings every file back when the run cannot start', async () => {
     vi.mocked(startDocumentBinRun).mockRejectedValue(new Error('offline'))
     const { hook, rows } = harness([file('a'), file('b')])
-    await act(() => hook.result.current.binMany(['a', 'b']))
+    await act(() => hook.result.current.binMany(['document:a', 'document:b']))
     expect(rows().sort()).toEqual(['a', 'b'])
     expect(toast.error).toHaveBeenCalled()
   })

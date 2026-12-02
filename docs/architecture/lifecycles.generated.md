@@ -354,7 +354,7 @@ Born as `judging`. Final: `undone`, `cancelled`.
 
 ## document-bin-run
 
-A delete of several selected files at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.
+A delete of several selected files and folders at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.
 
 Stored in `document_bin_runs.status`. Declared in [`bff/projects/document-bin-runs/types.ts`](../../apps/workspace/bff/projects/document-bin-runs/types.ts).
 
@@ -380,6 +380,37 @@ Born as `binning`. Final: `restored`.
 | `restoring` | `finish` | `restored` |
 | `restoring` | `fail` | `failed` |
 | `failed` | `restore` | `restoring` |
+
+## document-move-run
+
+A move of several selected files and folders at once, the answers to its name conflicts, and the undo that moves them back.
+
+Stored in `document_move_runs.status`. Declared in [`bff/projects/document-move-runs/types.ts`](../../apps/workspace/bff/projects/document-move-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> moving
+  moving --> moved: finish
+  moving --> failed: fail
+  moved --> moving: resolve
+  moved --> returning: return
+  returning --> returned: finish
+  returning --> failed: fail
+  failed --> returning: return
+  returned --> [*]
+```
+
+Born as `moving`. Final: `returned`.
+
+| From | Move | To |
+|---|---|---|
+| `moving` | `finish` | `moved` |
+| `moving` | `fail` | `failed` |
+| `moved` | `resolve` | `moving` |
+| `moved` | `return` | `returning` |
+| `returning` | `finish` | `returned` |
+| `returning` | `fail` | `failed` |
+| `failed` | `return` | `returning` |
 
 ## mail-import
 
