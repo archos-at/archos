@@ -10,7 +10,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ListChecks } from 'lucide-react'
@@ -87,7 +93,9 @@ export function RevisionCompare({
   const keysId = useId()
 
   const [opener] = useState<HTMLElement | null>(() =>
-    typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
   )
   useEffect(
     () => () => {
@@ -95,7 +103,7 @@ export function RevisionCompare({
         if (opener?.isConnected) opener.focus()
       }, 0)
     },
-    [opener],
+    [opener]
   )
 
   const [attempts, setAttempts] = useState({ older: 0, newer: 0 })
@@ -117,7 +125,9 @@ export function RevisionCompare({
 
   const olderSize = usePageSize(olderSource, current)
   const newerSize = usePageSize(newerSource, current)
-  const stage = commonStage([olderSize, newerSize].filter((size): size is PageSize => size !== null))
+  const stage = commonStage(
+    [olderSize, newerSize].filter((size): size is PageSize => size !== null)
+  )
 
   const visual = useRevisionVisualChanges(newer.id, older.id)
   const [askedPage, setAskedPage] = useState<number | null>(null)
@@ -125,14 +135,27 @@ export function RevisionCompare({
   if (visual.state === 'done' && askedPage !== null) {
     const known = answers.get(askedPage)
     if (!known || known.regions !== visual.regions || known.summary !== visual.summary) {
-      setAnswers(new Map(answers).set(askedPage, { regions: visual.regions, summary: visual.summary }))
+      setAnswers(
+        new Map(answers).set(askedPage, {
+          regions: visual.regions,
+          summary: visual.summary,
+          alignment: visual.alignment,
+        })
+      )
     }
   }
-  const shown = useMemo(() => (answers.size > 0 ? mergeAnswers(answers) : [...overlays]), [answers, overlays])
+  const shown = useMemo(
+    () => (answers.size > 0 ? mergeAnswers(answers) : [...overlays]),
+    [answers, overlays]
+  )
   const numbered = useMemo(() => numberRegions(shown), [shown])
   const groups = useMemo(
-    () => groupByPage(numbered, new Map([...answers].map(([answered, answer]) => [answered, answer.summary]))),
-    [numbered, answers],
+    () =>
+      groupByPage(
+        numbered,
+        new Map([...answers].map(([answered, answer]) => [answered, answer.summary]))
+      ),
+    [numbered, answers]
   )
   const onPage = useMemo(() => regionsOnPage(numbered, current), [numbered, current])
   const activeRegion = useActiveRegion()
@@ -145,7 +168,11 @@ export function RevisionCompare({
   const contentRef = useRef<HTMLDivElement | null>(null)
   const areaRef = useRef<HTMLDivElement | null>(null)
   const blocked = olderState.status !== 'ready' || newerState.status !== 'ready'
-  const settled = !blocked || [olderState.status, newerState.status].some((status) => status === 'failed' || status === 'not-comparable')
+  const settled =
+    !blocked ||
+    [olderState.status, newerState.status].some(
+      (status) => status === 'failed' || status === 'not-comparable'
+    )
   const finalNotice = blocked && settled
 
   useEffect(() => {
@@ -169,9 +196,17 @@ export function RevisionCompare({
   const sideBySide = mode === 'side' && !stacked
   const paneWidth = sideBySide ? (area.width - PANE_GAP) / 2 : area.width
   const paneHeight =
-    mode !== 'side' ? area.height : stacked ? (area.height - PANE_GAP) / 2 - PANE_LABEL : area.height - PANE_LABEL
+    mode !== 'side'
+      ? area.height
+      : stacked
+        ? (area.height - PANE_GAP) / 2 - PANE_LABEL
+        : area.height - PANE_LABEL
   const scale = stage
-    ? fitScale({ width: paneWidth - FRAME_PADDING * 2, height: paneHeight - FRAME_PADDING * 2 }, stage, zoom)
+    ? fitScale(
+        { width: paneWidth - FRAME_PADDING * 2, height: paneHeight - FRAME_PADDING * 2 },
+        stage,
+        zoom
+      )
     : 0
 
   useStageGestures(areaRef, { enabled: !blocked, zoom, scale, onZoom: setZoom })
@@ -207,7 +242,7 @@ export function RevisionCompare({
         scrollWidth: frame.scrollWidth,
         scrollHeight: frame.scrollHeight,
       },
-      box.getBoundingClientRect(),
+      box.getBoundingClientRect()
     )
     if (typeof frame.scrollTo === 'function') {
       frame.scrollTo({ ...target, behavior: reducedMotion ? 'auto' : 'smooth' })
@@ -217,7 +252,11 @@ export function RevisionCompare({
   useEffect(() => {
     if (!finalNotice) return
     const content = contentRef.current
-    if (!content || (content.contains(document.activeElement) && document.activeElement !== content)) return
+    if (
+      !content ||
+      (content.contains(document.activeElement) && document.activeElement !== content)
+    )
+      return
     content.querySelector<HTMLElement>('[data-compare-notice-action]')?.focus()
   }, [finalNotice])
 
@@ -236,7 +275,8 @@ export function RevisionCompare({
     newer: { file: newer, source: newerSource, size: newerSize },
   }
 
-  const canMark = hasPage(olderSource?.pageCount ?? 0, current) && hasPage(newerSource?.pageCount ?? 0, current)
+  const canMark =
+    hasPage(olderSource?.pageCount ?? 0, current) && hasPage(newerSource?.pageCount ?? 0, current)
   const markState: MarkState =
     visual.state === 'loading' && askedPage !== null
       ? { kind: 'loading', page: askedPage }
@@ -245,14 +285,21 @@ export function RevisionCompare({
         : canMark
           ? { kind: 'ready', page: current }
           : { kind: 'missing', page: current }
-  const markButton = <MarkButton state={markState} onMark={() => markPage(current)} className={wide ? undefined : 'w-full'} />
+  const markButton = (
+    <MarkButton
+      state={markState}
+      onMark={() => markPage(current)}
+      className={wide ? undefined : 'w-full'}
+    />
+  )
   const changeCount = numbered.length
   const markError =
     visual.state === 'error' && askedPage === current
       ? { message: t(markErrorKey(visual.errorStatus)), retryable: visual.errorStatus !== 409 }
       : null
   const loadingPage = visual.state === 'loading' ? askedPage : null
-  const panelOpen = wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null)
+  const panelOpen =
+    wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null)
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -277,19 +324,33 @@ export function RevisionCompare({
           if (opener?.isConnected) opener.focus()
         }}
         mobilePresentation="fullscreen"
-        className="top-0 left-0 h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 max-sm:rounded-none max-sm:border-0 sm:top-4 sm:left-4 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-none sm:translate-x-0 sm:translate-y-0 phone:inset-0 phone:h-dvh phone:max-h-dvh phone:w-screen phone:rounded-none phone:border-0"
+        className="phone:inset-0 phone:h-dvh phone:max-h-dvh phone:w-screen phone:rounded-none phone:border-0 top-0 left-0 h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 max-sm:rounded-none max-sm:border-0 sm:top-4 sm:left-4 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-none sm:translate-x-0 sm:translate-y-0"
       >
         <DialogHeader
           className={cn(
             'gap-1 border-b px-4 py-3 pr-14 text-left',
             'phone:pt-[max(0.75rem,env(safe-area-inset-top))] phone:pr-[calc(env(safe-area-inset-right)+3.75rem)] phone:pl-[max(1rem,env(safe-area-inset-left))]',
-            sideways && 'py-2',
+            sideways && 'py-2'
           )}
         >
-          <DialogTitle className={cn('text-base', sideways && 'sr-only')}>{t('compare.title')}</DialogTitle>
-          <DialogDescription id={descriptionId} className="flex min-w-0 flex-col gap-x-5 gap-y-0.5 sm:flex-row" data-testid="compare-names">
-            <FileName label={t('compare.olderLabel')} name={older.filename} tail={distinguishingTailLength(older.filename, newer.filename)} />
-            <FileName label={t('compare.newerLabel')} name={newer.filename} tail={distinguishingTailLength(newer.filename, older.filename)} />
+          <DialogTitle className={cn('text-base', sideways && 'sr-only')}>
+            {t('compare.title')}
+          </DialogTitle>
+          <DialogDescription
+            id={descriptionId}
+            className="flex min-w-0 flex-col gap-x-5 gap-y-0.5 sm:flex-row"
+            data-testid="compare-names"
+          >
+            <FileName
+              label={t('compare.olderLabel')}
+              name={older.filename}
+              tail={distinguishingTailLength(older.filename, newer.filename)}
+            />
+            <FileName
+              label={t('compare.newerLabel')}
+              name={newer.filename}
+              tail={distinguishingTailLength(newer.filename, older.filename)}
+            />
           </DialogDescription>
           <p id={keysId} className="sr-only">
             {t('compare.keysHint')}
@@ -300,7 +361,7 @@ export function RevisionCompare({
           <div />
         ) : (
           <div
-            className="space-y-1.5 border-b px-4 py-2 phone:pr-[max(1rem,env(safe-area-inset-right))] phone:pl-[max(1rem,env(safe-area-inset-left))]"
+            className="phone:pr-[max(1rem,env(safe-area-inset-right))] phone:pl-[max(1rem,env(safe-area-inset-left))] space-y-1.5 border-b px-4 py-2"
             data-testid="compare-toolbar"
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -317,7 +378,9 @@ export function RevisionCompare({
                 )}
               </div>
               <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">
-                {!blocked && span.count > 1 && <PageNav current={current} count={span.count} onPage={goToPage} />}
+                {!blocked && span.count > 1 && (
+                  <PageNav current={current} count={span.count} onPage={goToPage} />
+                )}
                 <ZoomControl
                   zoom={zoom}
                   disabled={blocked}
@@ -339,7 +402,11 @@ export function RevisionCompare({
               )}
             </div>
             {!blocked && span.differs && (
-              <p className="text-warning text-xs" role="status" data-testid="compare-page-count-note">
+              <p
+                className="text-warning text-xs"
+                role="status"
+                data-testid="compare-page-count-note"
+              >
                 {t('compare.pageCountDiffers', {
                   older: olderSource?.pageCount ?? 0,
                   newer: newerSource?.pageCount ?? 0,
@@ -351,7 +418,7 @@ export function RevisionCompare({
 
         <div className="flex min-h-0 flex-col lg:flex-row">
           <div
-            className="flex min-h-0 min-w-0 flex-1 flex-col phone:pb-[env(safe-area-inset-bottom)]"
+            className="phone:pb-[env(safe-area-inset-bottom)] flex min-h-0 min-w-0 flex-1 flex-col"
             data-testid="compare-area"
           >
             <div ref={areaRef} className="min-h-0 flex-1">
@@ -381,6 +448,7 @@ export function RevisionCompare({
                   divider={divider}
                   onDividerChange={setDivider}
                   regions={onPage}
+                  alignment={answers.get(current)?.alignment ?? null}
                   activeRegion={activeRegion}
                   pannable={!isFitZoom(zoom) && zoom > FIT_ZOOM}
                 />
@@ -390,7 +458,11 @@ export function RevisionCompare({
               <StageBar className={cn(mode !== 'overlay' && 'max-md:hidden')}>
                 {mode === 'overlay' && (
                   <>
-                    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label={t('compare.legendLabel')} data-testid="compare-legend">
+                    <ul
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1"
+                      aria-label={t('compare.legendLabel')}
+                      data-testid="compare-legend"
+                    >
                       <SwatchLabel ink={OLDER_INK} title={older.filename}>
                         {t('compare.legendOlder')}
                       </SwatchLabel>
@@ -401,7 +473,9 @@ export function RevisionCompare({
                     </ul>
                     <label className="flex items-center gap-2">
                       {/* Named on screen where the bar has room for it; below that the slider keeps its name for a screen reader, and the bar stays one line. */}
-                      <span className="text-muted-foreground max-xl:sr-only max-md:not-sr-only">{t('compare.opacity')}</span>
+                      <span className="text-muted-foreground max-xl:sr-only max-md:not-sr-only">
+                        {t('compare.opacity')}
+                      </span>
                       <input
                         type="range"
                         min={0}
@@ -420,7 +494,10 @@ export function RevisionCompare({
                   </>
                 )}
                 {mode !== 'overlay' && (
-                  <span className="text-muted-foreground ml-auto hidden text-xs md:inline pointer-coarse:hidden" aria-hidden>
+                  <span
+                    className="text-muted-foreground ml-auto hidden text-xs md:inline pointer-coarse:hidden"
+                    aria-hidden
+                  >
                     {t('compare.keysHintVisible')}
                   </span>
                 )}
@@ -471,7 +548,15 @@ export function RevisionCompare({
   )
 }
 
-function FileName({ label, name, tail }: { label: string; name: string; tail: number }): JSX.Element {
+function FileName({
+  label,
+  name,
+  tail,
+}: {
+  label: string
+  name: string
+  tail: number
+}): JSX.Element {
   return (
     <span className="flex min-w-0 items-baseline gap-1.5">
       <span className="text-muted-foreground shrink-0 text-xs">{label}</span>
@@ -480,7 +565,9 @@ function FileName({ label, name, tail }: { label: string; name: string; tail: nu
   )
 }
 
-function markErrorKey(status: number | null): 'compare.markNotRead' | 'compare.markUnavailable' | 'compare.markFailed' {
+function markErrorKey(
+  status: number | null
+): 'compare.markNotRead' | 'compare.markUnavailable' | 'compare.markFailed' {
   if (status === 409) return 'compare.markNotRead'
   if (status === 502 || status === 503) return 'compare.markUnavailable'
   return 'compare.markFailed'

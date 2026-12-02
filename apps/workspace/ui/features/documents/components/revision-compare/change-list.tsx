@@ -67,7 +67,13 @@ export function ChangeList({
           <AlertDescription className="text-error">
             <p>{error.message}</p>
             {error.retryable && (
-              <Button variant="secondary" size="sm" className="mt-1" onClick={onRetry} data-testid="compare-mark-retry">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-1"
+                onClick={onRetry}
+                data-testid="compare-mark-retry"
+              >
                 <RotateCw aria-hidden />
                 {t('compare.retry')}
               </Button>
@@ -125,12 +131,19 @@ function PageGroup({
     <div className="space-y-1" data-testid="compare-page-group" data-page={group.page}>
       <h3 className="flex items-baseline gap-2 text-xs font-medium">
         {t('compare.pageGroup', { page: group.page })}
-        {shownNow && <span className="text-muted-foreground font-normal">{t('compare.pageGroupShown')}</span>}
+        {shownNow && (
+          <span className="text-muted-foreground font-normal">{t('compare.pageGroupShown')}</span>
+        )}
       </h3>
       {group.rows.length > 0 && (
         <ol className="space-y-0.5">
           {group.rows.map((row) => (
-            <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} />
+            <ChangeRowButton
+              key={row.number}
+              row={row}
+              activeRegion={activeRegion}
+              onShow={onShow}
+            />
           ))}
         </ol>
       )}
@@ -143,7 +156,7 @@ function PageGroup({
         <div className="space-y-2 px-2 pt-1" data-testid="compare-mark-loading">
           {[0, 1, 2].map((index) => (
             <div key={index} className="flex items-center gap-2">
-              <Skeleton className="size-5 rounded-surface" />
+              <Skeleton className="rounded-surface size-5" />
               <Skeleton className="h-4 flex-1" />
             </div>
           ))}
@@ -170,7 +183,8 @@ function ChangeRowButton({
   const sentenceId = `compare-change-${number}-sentence`
   return (
     <li>
-      <button data-attr="compare-change"
+      <button
+        data-attr="compare-change"
         type="button"
         data-testid="compare-change"
         data-change={number}
@@ -184,15 +198,18 @@ function ChangeRowButton({
         onBlur={() => preview(null)}
         onClick={() => onShow(number)}
         className={cn(
-          'duration-quick flex w-full items-start gap-2 rounded-control p-2 text-left text-sm transition-colors ease-out hover:bg-hover pointer-coarse:min-h-11',
-          isActive && 'bg-selected hover:bg-selected',
+          'duration-quick rounded-control hover:bg-hover flex w-full items-start gap-2 p-2 text-left text-sm transition-colors ease-out pointer-coarse:min-h-11',
+          isActive && 'bg-selected hover:bg-selected'
         )}
       >
         <ChangeBadge number={number} active={isActive} className="mt-px" />
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{region.label}</span>
           {sentence && (
-            <span id={sentenceId} className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">
+            <span
+              id={sentenceId}
+              className="text-muted-foreground mt-0.5 block text-xs leading-relaxed"
+            >
               {sentence}
             </span>
           )}

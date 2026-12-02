@@ -29,6 +29,6 @@ export function useActiveRegion(): ActiveRegion {
   const pin = useCallback((number: number | null) => dispatch({ type: 'pin', number }), [])
   return useMemo(
     () => ({ active: state.previewed ?? state.pinned, pinned: state.pinned, preview, pin }),
-    [state, preview, pin],
+    [state, preview, pin]
   )
 }

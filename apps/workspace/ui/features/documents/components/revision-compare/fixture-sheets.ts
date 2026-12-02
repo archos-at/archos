@@ -14,7 +14,14 @@ type Revision = 'older' | 'newer'
 
 const INK = '#16181d'
 
-function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, width = 2): void {
+function line(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  width = 2
+): void {
   ctx.lineWidth = width
   ctx.beginPath()
   ctx.moveTo(x1, y1)
@@ -34,7 +41,13 @@ function floorPlan(ctx: CanvasRenderingContext2D, revision: Revision): void {
   line(ctx, doorX, 270, doorX, 270 + (revision === 'older' ? 44 : -44), 2)
   ctx.beginPath()
   ctx.lineWidth = 1
-  ctx.arc(doorX, 270, 44, revision === 'older' ? 0 : -Math.PI / 2, revision === 'older' ? Math.PI / 2 : 0)
+  ctx.arc(
+    doorX,
+    270,
+    44,
+    revision === 'older' ? 0 : -Math.PI / 2,
+    revision === 'older' ? Math.PI / 2 : 0
+  )
   ctx.stroke()
   const windows = revision === 'older' ? [160, 300] : [160, 300, 620]
   for (const x of windows) {
@@ -80,7 +93,7 @@ export function paintFixtureSheet(
   revision: Revision,
   page: number,
   scale: number,
-  pixelRatio: number,
+  pixelRatio: number
 ): void {
   canvas.width = Math.max(1, Math.floor(FIXTURE_SIZE.width * scale * pixelRatio))
   canvas.height = Math.max(1, Math.floor(FIXTURE_SIZE.height * scale * pixelRatio))

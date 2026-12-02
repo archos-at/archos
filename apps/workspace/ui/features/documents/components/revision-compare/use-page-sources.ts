@@ -47,7 +47,7 @@ export function usePageSource(file: CompareFile, loadSource: SourceLoader, attem
 
 export function usePageSize(source: PageSource | null, page: number): PageSize | null {
   const [sized, setSized] = useState<{ source: PageSource; page: number; size: PageSize } | null>(
-    null,
+    null
   )
 
   useEffect(() => {

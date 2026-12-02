@@ -19,7 +19,7 @@ import type { NumberedRegion } from './lib/regions'
 import { NEWER_INK, OLDER_INK } from './lib/tint'
 import type { ActiveRegion } from './use-active-region'
 import type { SideState } from './use-page-sources'
-import type { CompareFile, CompareMode, PageSize, PageSource } from './types'
+import type { CompareAlignment, CompareFile, CompareMode, PageSize, PageSource } from './types'
 
 export interface Side {
   file: CompareFile
@@ -39,6 +39,32 @@ export interface StageProps {
   regions: NumberedRegion[]
   activeRegion: ActiveRegion
   pannable: boolean
+  /** How the older page lies on the newer one, in shares of each page; null lays them corner on corner. */
+  alignment?: CompareAlignment | null
+}
+
+/** The CSS transform that lays the older page, drawn at `older` pixels, on the newer one drawn at `newer`. */
+export function alignedTransform(
+  alignment: CompareAlignment | null | undefined,
+  older: { width: number; height: number },
+  newer: { width: number; height: number }
+): CSSProperties | undefined {
+  if (!alignment || older.width <= 0 || older.height <= 0) return undefined
+  const [a, b, c, d, e, f] = alignment
+  const values = [
+    (a * newer.width) / older.width,
+    (b * newer.height) / older.width,
+    (c * newer.width) / older.height,
+    (d * newer.height) / older.height,
+    e * newer.width,
+    f * newer.height,
+  ]
+  if (values.every((value, index) => Math.abs(value - [1, 0, 0, 1, 0, 0][index]) < 1e-4))
+    return undefined
+  return {
+    transform: `matrix(${values.map((value) => value.toFixed(6)).join(',')})`,
+    transformOrigin: '0 0',
+  }
 }
 
 const FRAME_CLASS = 'bg-surface-sunken flex min-h-0 overflow-auto p-4 touch-pan-x touch-pan-y'
@@ -61,7 +87,15 @@ const tails = (sides: { older: Side; newer: Side }): { older: number; newer: num
 const sourceHasPage = (side: Side, page: number): boolean =>
   side.source !== null && hasPage(side.source.pageCount, page)
 
-function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable }: StageProps & { stage: PageSize }): JSX.Element {
+function SideBySide({
+  sides,
+  page,
+  stage,
+  scale,
+  regions,
+  activeRegion,
+  pannable,
+}: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const olderFrame = useRef<HTMLDivElement | null>(null)
   const newerFrame = useRef<HTMLDivElement | null>(null)
@@ -75,12 +109,22 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
     to.scrollLeft = from.scrollLeft
   }
 
-  const pane = (key: 'older' | 'newer', frame: typeof olderFrame, other: typeof olderFrame): ReactNode => {
+  const pane = (
+    key: 'older' | 'newer',
+    frame: typeof olderFrame,
+    other: typeof olderFrame
+  ): ReactNode => {
     const side = sides[key]
     const caption = t(key === 'older' ? 'compare.captionOlder' : 'compare.captionNewer')
-    const named = t(key === 'older' ? 'compare.paneOlder' : 'compare.paneNewer', { name: side.file.filename })
+    const named = t(key === 'older' ? 'compare.paneOlder' : 'compare.paneNewer', {
+      name: side.file.filename,
+    })
     return (
-      <section aria-label={named} className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid={`pane-${key}`}>
+      <section
+        aria-label={named}
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+        data-testid={`pane-${key}`}
+      >
         <PaneCaption caption={caption} name={side.file.filename} tail={tails(sides)[key]} />
         <div
           ref={frame}
@@ -90,8 +134,20 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
         >
           {side.source && sourceHasPage(side, page) && side.size ? (
             <PaperSheet width={width} height={height}>
-              <PageCanvas source={side.source} page={page} size={side.size} scale={scale} label={named} />
-              {key === 'newer' && <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} />}
+              <PageCanvas
+                source={side.source}
+                page={page}
+                size={side.size}
+                scale={scale}
+                label={named}
+              />
+              {key === 'newer' && (
+                <RegionBoxes
+                  regions={regions}
+                  size={{ width, height }}
+                  activeRegion={activeRegion}
+                />
+              )}
             </PaperSheet>
           ) : (
             <p className="text-muted-foreground text-sm" data-testid={`missing-${key}`}>
@@ -123,6 +179,7 @@ function SingleSheet({
   regions,
   activeRegion,
   pannable,
+  alignment,
 }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const trackRef = useRef<HTMLDivElement | null>(null)
@@ -134,11 +191,27 @@ function SingleSheet({
   const olderClip: CSSProperties = { clipPath: `inset(0 ${100 - divider}% 0 0)` }
   const newerClip: CSSProperties = { clipPath: `inset(0 0 0 ${divider}%)` }
 
-  const sheet = (key: 'older' | 'newer', label: string, extra?: { className?: string; style?: CSSProperties }): ReactNode => {
+  const sheet = (
+    key: 'older' | 'newer',
+    label: string,
+    extra?: { className?: string; style?: CSSProperties }
+  ): ReactNode => {
     const side = sides[key]
     if (!side.source || !side.size || !sourceHasPage(side, page)) return null
+    const newerSize = sides.newer.size
+    const laid =
+      key === 'older' && newerSize
+        ? alignedTransform(
+            alignment,
+            { width: side.size.width * scale, height: side.size.height * scale },
+            { width: newerSize.width * scale, height: newerSize.height * scale }
+          )
+        : undefined
     return (
-      <div className={cn('absolute top-0 left-0', extra?.className)} style={extra?.style}>
+      <div
+        className={cn('absolute top-0 left-0', extra?.className)}
+        style={{ ...extra?.style, ...laid }}
+      >
         <PageCanvas
           source={side.source}
           page={page}
@@ -161,20 +234,40 @@ function SingleSheet({
       <PaperSheet ref={trackRef} width={width} height={height}>
         {sheet('older', olderName)}
         {overlay
-          ? sheet('newer', newerName, { className: 'mix-blend-multiply', style: { opacity: opacity / 100 } })
+          ? sheet('newer', newerName, {
+              className: 'mix-blend-multiply',
+              style: { opacity: opacity / 100 },
+            })
           : sheet('newer', newerName, { style: newerClip })}
         {!overlay && (
           <>
             <div className="pointer-events-none absolute inset-0" style={olderClip}>
-              <SheetTag side="left" label={t('compare.olderLabel')} name={sides.older.file.filename} tail={tails(sides).older} />
+              <SheetTag
+                side="left"
+                label={t('compare.olderLabel')}
+                name={sides.older.file.filename}
+                tail={tails(sides).older}
+              />
             </div>
             <div className="pointer-events-none absolute inset-0" style={newerClip}>
-              <SheetTag side="right" label={t('compare.newerLabel')} name={sides.newer.file.filename} tail={tails(sides).newer} />
+              <SheetTag
+                side="right"
+                label={t('compare.newerLabel')}
+                name={sides.newer.file.filename}
+                tail={tails(sides).newer}
+              />
             </div>
           </>
         )}
-        <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} dashed={overlay} />
-        {!overlay && <SwipeDivider value={divider} onChange={onDividerChange} trackRef={trackRef} />}
+        <RegionBoxes
+          regions={regions}
+          size={{ width, height }}
+          activeRegion={activeRegion}
+          dashed={overlay}
+        />
+        {!overlay && (
+          <SwipeDivider value={divider} onChange={onDividerChange} trackRef={trackRef} />
+        )}
       </PaperSheet>
     </div>
   )
@@ -203,7 +296,10 @@ export function StageNotice({
   const states = [older, newer]
   if (states.includes('not-comparable')) {
     return (
-      <div className="flex h-full items-center justify-center p-6" data-testid="compare-not-comparable">
+      <div
+        className="flex h-full items-center justify-center p-6"
+        data-testid="compare-not-comparable"
+      >
         <EmptyState
           icon={FileX2}
           title={t('compare.notComparableTitle')}
@@ -232,7 +328,12 @@ export function StageNotice({
           description={t('compare.failedDescription')}
           className="max-w-md"
           action={
-            <Button variant="secondary" data-compare-notice-action="" data-testid="compare-retry" onClick={onRetry}>
+            <Button
+              variant="secondary"
+              data-compare-notice-action=""
+              data-testid="compare-retry"
+              onClick={onRetry}
+            >
               <RotateCw aria-hidden />
               {t('compare.retry')}
             </Button>
@@ -242,7 +343,10 @@ export function StageNotice({
     )
   }
   return (
-    <div className="text-muted-foreground flex h-full items-center justify-center gap-2 text-sm" data-testid="compare-loading">
+    <div
+      className="text-muted-foreground flex h-full items-center justify-center gap-2 text-sm"
+      data-testid="compare-loading"
+    >
       <Spinner size="sm" aria-hidden />
       {t('compare.loading')}
     </div>

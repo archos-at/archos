@@ -3,7 +3,7 @@ export interface CompareFile {
   filename: string
 }
 
-export type { CompareRegion } from '@/lib/documents/revision-compare-types'
+export type { CompareAlignment, CompareRegion } from '@/lib/documents/revision-compare-types'
 
 export type CompareMode = 'side' | 'overlay' | 'swipe'
 
@@ -25,7 +25,11 @@ export interface PageSource {
   render: (
     page: number,
     canvas: HTMLCanvasElement,
-    options: { scale: number; pixelRatio: number; region?: { x: number; y: number; width: number; height: number } },
+    options: {
+      scale: number
+      pixelRatio: number
+      region?: { x: number; y: number; width: number; height: number }
+    }
   ) => RenderHandle
   destroy: () => void
 }

@@ -17,7 +17,12 @@ export interface RegionBoxesProps {
   dashed?: boolean
 }
 
-export function RegionBoxes({ regions, size, activeRegion, dashed = false }: RegionBoxesProps): JSX.Element | null {
+export function RegionBoxes({
+  regions,
+  size,
+  activeRegion,
+  dashed = false,
+}: RegionBoxesProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
   if (regions.length === 0) return null
   const { active, pinned, preview, pin } = activeRegion
@@ -30,7 +35,8 @@ export function RegionBoxes({ regions, size, activeRegion, dashed = false }: Reg
         return (
           <Tooltip key={number}>
             <TooltipTrigger asChild>
-              <button data-attr="compare-region"
+              <button
+                data-attr="compare-region"
                 type="button"
                 data-testid="compare-region"
                 data-region={number}
@@ -43,18 +49,21 @@ export function RegionBoxes({ regions, size, activeRegion, dashed = false }: Reg
                 onBlur={() => preview(null)}
                 onClick={() => pin(pinned === number ? null : number)}
                 className={cn(
-                  'absolute z-[2] cursor-pointer rounded-control border-2 border-[var(--compare-mark)] bg-[var(--compare-mark-fill)] shadow-[0_0_0_1px_var(--compare-paper)] outline-none',
+                  'rounded-control absolute z-[2] cursor-pointer border-2 border-[var(--compare-mark)] bg-[var(--compare-mark-fill)] shadow-[0_0_0_1px_var(--compare-paper)] outline-none',
                   'duration-quick transition-[opacity,background-color] ease-out',
                   'focus-visible:shadow-[0_0_0_1px_var(--compare-paper),0_0_0_3px_var(--compare-paper-ink)]',
                   dashed && 'border-dashed',
                   isActive && 'z-[3] border-[3px] bg-[var(--compare-mark-fill-active)]',
-                  active !== null && !isActive && 'opacity-60',
+                  active !== null && !isActive && 'opacity-60'
                 )}
                 style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
               >
                 <ChangeBadge
                   number={number}
-                  className={cn('absolute -top-0.5 -left-0.5', box.top >= 22 && '-translate-y-full')}
+                  className={cn(
+                    'absolute -top-0.5 -left-0.5',
+                    box.top >= 22 && '-translate-y-full'
+                  )}
                 />
               </button>
             </TooltipTrigger>

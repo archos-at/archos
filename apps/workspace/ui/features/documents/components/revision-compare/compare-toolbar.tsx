@@ -2,7 +2,17 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Columns2, Layers, Minus, MoveHorizontal, Plus, Sparkles } from 'lucide-react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  Layers,
+  Minus,
+  MoveHorizontal,
+  Plus,
+  Sparkles,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
@@ -20,7 +30,15 @@ const MODE_LABEL_KEYS = {
   swipe: 'compare.modeSwipe',
 } as const
 
-function Hinted({ hint, keys, children }: { hint: string; keys?: string; children: ReactNode }): JSX.Element {
+function Hinted({
+  hint,
+  keys,
+  children,
+}: {
+  hint: string
+  keys?: string
+  children: ReactNode
+}): JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -32,7 +50,13 @@ function Hinted({ hint, keys, children }: { hint: string; keys?: string; childre
   )
 }
 
-export function ModeSwitch({ mode, onMode }: { mode: CompareMode; onMode: (mode: CompareMode) => void }): JSX.Element {
+export function ModeSwitch({
+  mode,
+  onMode,
+}: {
+  mode: CompareMode
+  onMode: (mode: CompareMode) => void
+}): JSX.Element {
   const t = useTranslations(filesCopy)
   return (
     <ToggleGroup
@@ -49,10 +73,16 @@ export function ModeSwitch({ mode, onMode }: { mode: CompareMode; onMode: (mode:
       {COMPARE_MODES.map((entry, index) => {
         const Icon = MODE_ICONS[entry]
         return (
-          <ToggleGroupItem key={entry} value={entry} data-testid={`mode-${entry}`} data-attr={`revision-compare-mode-${entry}`} aria-keyshortcuts={String(index + 1)}>
+          <ToggleGroupItem
+            key={entry}
+            value={entry}
+            data-testid={`mode-${entry}`}
+            data-attr={`revision-compare-mode-${entry}`}
+            aria-keyshortcuts={String(index + 1)}
+          >
             {/* Words on a phone, on its side too, where the three icons cost
                 the toolbar its single row. */}
-            <Icon aria-hidden className="max-sm:hidden phone:hidden" />
+            <Icon aria-hidden className="phone:hidden max-sm:hidden" />
             <span className="max-sm:text-xs">{t(MODE_LABEL_KEYS[entry])}</span>
             <Kbd className="max-xl:hidden pointer-coarse:hidden" aria-hidden>
               {index + 1}
@@ -64,7 +94,15 @@ export function ModeSwitch({ mode, onMode }: { mode: CompareMode; onMode: (mode:
   )
 }
 
-export function PageNav({ current, count, onPage }: { current: number; count: number; onPage: (page: number) => void }): JSX.Element {
+export function PageNav({
+  current,
+  count,
+  onPage,
+}: {
+  current: number
+  count: number
+  onPage: (page: number) => void
+}): JSX.Element {
   const t = useTranslations(filesCopy)
   const [draft, setDraft] = useState(String(current))
   const [shown, setShown] = useState(current)
@@ -80,7 +118,13 @@ export function PageNav({ current, count, onPage }: { current: number; count: nu
   return (
     <nav className="flex items-center gap-1" aria-label={t('compare.pageNavigation')}>
       <Hinted hint={t('compare.previousPage')} keys="←">
-        <Button variant="ghost" size="icon" aria-label={t('compare.previousPage')} disabled={current <= 1} onClick={() => onPage(current - 1)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('compare.previousPage')}
+          disabled={current <= 1}
+          onClick={() => onPage(current - 1)}
+        >
           <ChevronLeft />
         </Button>
       </Hinted>
@@ -101,7 +145,7 @@ export function PageNav({ current, count, onPage }: { current: number; count: nu
               commit()
             }
           }}
-          className="h-8 w-11 rounded-control px-1 text-center tabular-nums"
+          className="rounded-control h-8 w-11 px-1 text-center tabular-nums"
         />
         <span aria-hidden>{t('compare.pageOfTotal', { m: count })}</span>
       </label>
@@ -109,7 +153,13 @@ export function PageNav({ current, count, onPage }: { current: number; count: nu
         {t('compare.pageOf', { n: current, m: count })}
       </span>
       <Hinted hint={t('compare.nextPage')} keys="→">
-        <Button variant="ghost" size="icon" aria-label={t('compare.nextPage')} disabled={current >= count} onClick={() => onPage(current + 1)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('compare.nextPage')}
+          disabled={current >= count}
+          onClick={() => onPage(current + 1)}
+        >
           <ChevronRight />
         </Button>
       </Hinted>
@@ -132,7 +182,13 @@ export function ZoomControl({
   const fit = isFitZoom(zoom)
   return (
     <div className="flex items-center gap-1" role="group" aria-label={t('compare.zoomLabel')}>
-      <Button variant="ghost" size="icon" aria-label={t('compare.zoomOut')} disabled={disabled || zoom <= MIN_ZOOM} onClick={() => onStep(-1)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('compare.zoomOut')}
+        disabled={disabled || zoom <= MIN_ZOOM}
+        onClick={() => onStep(-1)}
+      >
         <Minus />
       </Button>
       <Hinted hint={t('compare.zoomHint')}>
@@ -141,14 +197,26 @@ export function ZoomControl({
           size="sm"
           data-testid="compare-zoom"
           disabled={disabled}
-          aria-label={fit ? t('compare.zoomFitActive') : t('compare.zoomFitAction', { percent: Math.round(zoom * 100) })}
+          aria-label={
+            fit
+              ? t('compare.zoomFitActive')
+              : t('compare.zoomFitAction', { percent: Math.round(zoom * 100) })
+          }
           onClick={onFit}
           className="min-w-[5.5rem] px-2 tabular-nums"
         >
-          {fit ? t('compare.zoomFit') : t('compare.zoomPercent', { percent: Math.round(zoom * 100) })}
+          {fit
+            ? t('compare.zoomFit')
+            : t('compare.zoomPercent', { percent: Math.round(zoom * 100) })}
         </Button>
       </Hinted>
-      <Button variant="ghost" size="icon" aria-label={t('compare.zoomIn')} disabled={disabled || zoom >= MAX_ZOOM} onClick={() => onStep(1)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('compare.zoomIn')}
+        disabled={disabled || zoom >= MAX_ZOOM}
+        onClick={() => onStep(1)}
+      >
         <Plus />
       </Button>
     </div>
@@ -161,7 +229,15 @@ export type MarkState =
   | { kind: 'done'; page: number }
   | { kind: 'missing'; page: number }
 
-export function MarkButton({ state, onMark, className }: { state: MarkState; onMark: () => void; className?: string }): JSX.Element {
+export function MarkButton({
+  state,
+  onMark,
+  className,
+}: {
+  state: MarkState
+  onMark: () => void
+  className?: string
+}): JSX.Element {
   const t = useTranslations(filesCopy)
   const { page } = state
   const label =
