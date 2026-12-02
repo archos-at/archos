@@ -161,6 +161,17 @@ export const files: typeof en.files = {
       capturedAt: 'Aufgenommen am {when}',
       location: 'Standort',
     },
+    drawingTools: {
+      label: 'Werkzeuge für diese Zeichnung',
+      measure: 'Messen',
+      room: 'Raumfläche',
+      count: 'Zählen',
+      hint: {
+        measure: 'Strecken, Wege und Flächen im Maßstab der Zeichnung',
+        room: 'Ein Klick in einen Raum ergibt Umriss, Fläche und Umfang',
+        count: 'Kasten um ein Symbol ziehen, etwa eine Tür: alle gleichen auf der Seite werden gezählt',
+      },
+    },
     revision: {
       unlink: 'Verknüpfung lösen',
       timeline: 'Alle Fassungen dieses Dokuments',

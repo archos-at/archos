@@ -183,6 +183,7 @@ features:
       - event: drawing_calibration_set
       - event: drawing_calibration_withdrawn
     agent_tools: [drawing_measure]
+    clicks: [drawing-measure-open, drawing-room-open, drawing-count-open]
   - id: docs.versions
     capability: Documents and the Ablage
     label: Fassungen vergleichen und freigeben
