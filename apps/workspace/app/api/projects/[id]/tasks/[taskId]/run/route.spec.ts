@@ -15,7 +15,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 vi.mock('@/lib/authz/feature-flags', () => ({
-  requireSkillsEnabled: vi.fn().mockReturnValue(null),
+  requireAutomationEnabled: vi.fn().mockReturnValue(null),
 }))
 
 vi.mock('@/lib/jobs/service', () => ({

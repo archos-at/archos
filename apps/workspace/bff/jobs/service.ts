@@ -2,7 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { FEATURE_FLAGS, requireSkillsEnabled } from '@/lib/authz/feature-flags'
+import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -38,7 +38,7 @@ import {
 } from './types'
 
 function assertJobsFeatureOn(session: AuthorizedSession): void {
-  if (requireSkillsEnabled(session)) {
+  if (requireAutomationEnabled(session)) {
     throw new ForbiddenError('Tasks are disabled.')
   }
 }
@@ -517,11 +517,15 @@ export async function fireScheduledJob(
     })
     return { fired: false, reason: closed ? 'project-closed' : 'project-paused' }
   }
-  if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.skills, definition.organizationId))) {
+  const [skillsOn, automationOn] = await Promise.all([
+    isOrgFeatureEnabled(FEATURE_FLAGS.skills, definition.organizationId),
+    isOrgFeatureEnabled(FEATURE_FLAGS.taskAutomation, definition.organizationId),
+  ])
+  if (!skillsOn || !automationOn) {
     await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
       status: 'skipped',
       backendJobId: null,
-      error: 'Skills feature disabled for organization',
+      error: 'Automation disabled for organization',
       conversationId: null,
     })
     return { fired: false, reason: 'feature-disabled' }

@@ -40,7 +40,7 @@ export interface AppShellChromeProps {
   canAccessOfficeShelf: boolean
   canAccessOfficeStandards?: boolean
   canAccessInbox: boolean
-  showSkills: boolean
+  showAutomation: boolean
   showModels: boolean
   inboundMail?: boolean
   tours: TourEligibility
@@ -111,7 +111,7 @@ export function AppShellChrome({
         canAccessOfficeShelf={chrome.canAccessOfficeShelf}
         canAccessOfficeStandards={chrome.canAccessOfficeStandards}
         canAccessInbox={chrome.canAccessInbox}
-        showSkills={chrome.showSkills}
+        showAutomation={chrome.showAutomation}
         showModels={chrome.showModels}
         inboundMailEnabled={chrome.inboundMail}
         phoneMenuMark={chrome.phoneMenuMark}

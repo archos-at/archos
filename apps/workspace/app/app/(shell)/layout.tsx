@@ -44,7 +44,7 @@ export default async function AppShellLayout({
       canAccessOfficeShelf={chrome.navFlags.canAccessOfficeShelf}
       canAccessOfficeStandards={chrome.navFlags.canAccessOfficeStandards}
       canAccessInbox={chrome.navFlags.canAccessInbox}
-      showSkills={chrome.showSkills}
+      showAutomation={chrome.showAutomation}
       showModels={chrome.showModels}
       inboundMail={chrome.inboundMail}
       tours={chrome.tours}
