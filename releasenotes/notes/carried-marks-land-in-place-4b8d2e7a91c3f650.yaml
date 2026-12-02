@@ -1,0 +1,7 @@
+---
+# area: documents
+fixes:
+  - >
+    A mark carried over to the next revision of a plan now lands where it
+    belongs on the new sheet, even when the sheet was cut or shifted, instead
+    of at its old position.

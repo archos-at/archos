@@ -372,8 +372,9 @@ text and verdict; "Show" frames its place on the older sheet and where it lies
 on the newer one; "Resolve" and "Carry over" are the mark's own update
 (`status: resolved`, `carryToCurrent`), so the agent does the same through the
 operation and the same update, its writes a proposal where the office says so.
-A carried mark keeps its place on the sheet; it is not moved to where the
-recheck found it. A licensed copy not confirmed for AI processing gets the
+A mark carried to a replacing document lands where the recheck finds it on the
+newer sheet (`carry-place.ts`; a pin at the centre of that place); where nothing
+is found it keeps its old place. A licensed copy not confirmed for AI processing gets the
 geometry's answers only (ADR-0064, use 15).
 
 ## The agent
