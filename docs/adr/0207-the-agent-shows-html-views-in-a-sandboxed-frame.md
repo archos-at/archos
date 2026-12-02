@@ -74,7 +74,7 @@ How it is held (`apps/workspace/bff/html-views/`):
 * **Links.** A click posts `ui/open-link` to the host, which asks first and shows the host name.
 * **Talking to the host** speaks MCP Apps method names over `postMessage` (`ui/notifications/size-changed`,
   `ui/notifications/host-context-changed`, `ui/open-link`), checked by a zod schema. The frame's height
-  follows its content, up to 640 px inline; full screen reflows at the larger width.
+  follows its content, up to 640 px inline (a frame without width reports nothing, so a zero-width reflow never sticks); full screen reflows at the larger width.
 * **Theme.** The first theme rides the URL fragment so the first paint is right; changes arrive as
   `host-context-changed`. Variables use shadcn names (`--background`, `--card`, `--border`, `--chart-1`..),
   a small base sheet sets text and font and styles form controls and buttons, and optional classes
