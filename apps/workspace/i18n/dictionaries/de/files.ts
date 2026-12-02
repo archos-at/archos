@@ -671,6 +671,33 @@ export const files: typeof en.files = {
     moved: '{count, plural, one {# Datei nach „{folder}“ verschoben.} other {# Dateien nach „{folder}“ verschoben.}}',
     moveFailed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden. Bitte versuchen Sie es erneut.',
   },
+  bulkDelete: {
+    action: 'Löschen',
+    menuItem: '{count, plural, one {# Datei löschen…} other {# Dateien löschen…}}',
+    title: '{count, plural, one {# Datei löschen?} other {# Dateien löschen?}}',
+    binConfirm:
+      '{count, plural, one {# Datei kommt} other {# Dateien kommen}} in den Papierkorb. Dort {count, plural, one {lässt sie} other {lassen sie}} sich bis {date} wiederherstellen, danach {count, plural, one {wird sie} other {werden sie}} endgültig gelöscht.',
+    binConfirmUndated:
+      '{count, plural, one {# Datei kommt} other {# Dateien kommen}} in den Papierkorb. Dort {count, plural, one {lässt sie} other {lassen sie}} sich wiederherstellen, bis {count, plural, one {sie endgültig gelöscht wird} other {sie endgültig gelöscht werden}}.',
+    binConfirmAction: 'In den Papierkorb',
+    eraseConfirm:
+      'Meine Ablage hat keinen Papierkorb: {count, plural, one {Die Datei wird} other {Die # Dateien werden}} endgültig gelöscht und {count, plural, one {lässt sich} other {lassen sich}} nicht wiederherstellen.',
+    eraseConfirmAction: 'Endgültig löschen',
+    cancel: 'Abbrechen',
+    working: '{count, plural, one {# Datei wird gelöscht …} other {# Dateien werden gelöscht …}}',
+    binned: '{count, plural, one {# Datei ist im Papierkorb.} other {# Dateien sind im Papierkorb.}} Wiederherstellbar bis {date}.',
+    erased: '{count, plural, one {# Datei endgültig gelöscht.} other {# Dateien endgültig gelöscht.}}',
+    refused:
+      '{count, plural, one {# Datei durften Sie nicht löschen} other {# Dateien durften Sie nicht löschen}}: Ihnen fehlt das Recht, eine Aufbewahrungspflicht gilt, oder die Datei wird zurückgehalten. {count, plural, one {Sie bleibt} other {Sie bleiben}}, wo {count, plural, one {sie war} other {sie waren}}.',
+    failed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+    error: 'Die Dateien konnten nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+    undo: 'Rückgängig',
+    restoring: '{count, plural, one {# Datei wird wiederhergestellt …} other {# Dateien werden wiederhergestellt …}}',
+    restored: '{count, plural, one {# Datei wiederhergestellt.} other {# Dateien wiederhergestellt.}}',
+    restoreFailed:
+      '{count, plural, one {# Datei konnte nicht wiederhergestellt werden und bleibt} other {# Dateien konnten nicht wiederhergestellt werden und bleiben}} im Papierkorb.',
+    restoreError: 'Die Dateien konnten nicht wiederhergestellt werden. Sie liegen weiter im Papierkorb.',
+  },
   picker: {
     titleOne: '„{name}“ verschieben nach …',
     titleMany: '{count, plural, one {# Datei verschieben nach …} other {# Dateien verschieben nach …}}',

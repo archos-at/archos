@@ -8,6 +8,8 @@ export const BFF_JOB_KINDS = [
   'reingest_failed',
   'placement_reingest',
   'restore_folder_bin',
+  'bin_documents',
+  'restore_binned_documents',
   'purge_binned_chunks',
   'bim_extract',
   'office_rendition',
@@ -89,6 +91,12 @@ export const restoreFolderBinPayloadSchema = z.object({
   counts: countsSchema,
 })
 export type RestoreFolderBinPayload = z.infer<typeof restoreFolderBinPayloadSchema>
+
+export const documentBinRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type DocumentBinRunPayload = z.infer<typeof documentBinRunPayloadSchema>
 
 export const eraseConversationsPayloadSchema = z.object({
   markedAt: z.iso.datetime(),

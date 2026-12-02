@@ -325,7 +325,7 @@ function ShelfListing({
       moveInSheet,
     ]
   )
-  const group = useSelectionGroup({ selection, pickable, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary })
+  const group = useSelectionGroup({ selection, pickable, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary, scope: documentScope, binMany: changes.binMany })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -491,12 +491,14 @@ function ShelfListing({
           canMove={folderDestinations.length > 0}
           onSelectAll={() => setSelection(pickable)}
           onMove={group.openMoveSheet}
+          onDelete={group.openDeleteDialog}
           onDone={exitSelection}
         />
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       {rootTools.dialog}
       {group.moveSheet}
+      {group.deleteDialog}
       <FolderDeleteConfirmDialog ask={tree.deleteConfirm} />
 
       {/* „Wollen Sie aktualisieren?" — the plan a dropped folder opens, before

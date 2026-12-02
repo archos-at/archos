@@ -6,6 +6,8 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { DocumentSelectionMenuContext, type DocumentSelectionMenu } from './document-actions'
 import { FolderPickerSheet } from './folder-picker-sheet'
+import { useSelectionDelete } from './selection-delete'
+import type { DocumentScope } from './document-actions/document-scope'
 import { DocumentDragGroupContext, type DocumentDragGroup } from '../hooks/use-document-drag'
 import type { DocumentSelection } from '../hooks/use-document-selection'
 
@@ -19,6 +21,8 @@ interface SelectionGroupOptions {
   dropInFolder: (documentIds: readonly string[], folderId: string | null) => Promise<void>
   moveMany: (documentIds: readonly string[], folderId: string | null, folderName?: string) => Promise<number>
   reloadSummary: () => Promise<unknown> | void
+  scope: DocumentScope
+  binMany: (documentIds: readonly string[]) => Promise<void>
 }
 
 export interface SelectionGroup {
@@ -27,6 +31,8 @@ export interface SelectionGroup {
   dropDocumentsInFolder: (documentIds: readonly string[], folderId: string | null) => void
   openMoveSheet: () => void
   moveSheet: ReactNode
+  openDeleteDialog: () => void
+  deleteDialog: ReactNode
 }
 
 export function useSelectionGroup({
@@ -37,6 +43,8 @@ export function useSelectionGroup({
   dropInFolder,
   moveMany,
   reloadSummary,
+  scope,
+  binMany,
 }: SelectionGroupOptions): SelectionGroup {
   const t = useTranslations(filesCopy)
   const { exit } = selection
@@ -75,6 +83,8 @@ export function useSelectionGroup({
   )
 
   const canMove = destinations.length > 0
+  const remove = useSelectionDelete({ selection, scope, binMany })
+  const deleteEntry = remove.entry
   const selectionMenu = useMemo<DocumentSelectionMenu | null>(() => {
     const count = selection.selectedIds.size
     if (!selection.active || count < 2) return null
@@ -94,11 +104,12 @@ export function useSelectionGroup({
               },
             ]
           : []),
+        deleteEntry,
         { type: 'separator' },
         { type: 'item', id: 'selection-clear', label: t('selection.clear'), icon: X, onSelect: exit, testId: 'selection-menu-clear' },
       ],
     }
-  }, [selection.active, selection.selectedIds, canMove, openMoveSheet, exit, t])
+  }, [selection.active, selection.selectedIds, canMove, openMoveSheet, exit, t, deleteEntry])
 
   const moveSelection = async (folderId: string | null, folderName: string): Promise<void> => {
     setMoveSheetOpen(false)
@@ -118,7 +129,7 @@ export function useSelectionGroup({
     />
   )
 
-  return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet }
+  return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, openDeleteDialog: remove.openDialog, deleteDialog: remove.dialog }
 }
 
 export function SelectionGroupProvider({ group, children }: { group: SelectionGroup; children: ReactNode }): ReactNode {

@@ -136,7 +136,7 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
-    clicks: [files-select, project-upload-trigger, folder-upload-confirm]
+    clicks: [files-select, files-selection-delete, project-upload-trigger, folder-upload-confirm]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek

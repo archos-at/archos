@@ -7,6 +7,7 @@ import { DOCUMENT_VERSION_LIFECYCLE } from '@/lib/documents/version-lifecycle'
 import { BIM_MODEL_LIFECYCLE } from '@/lib/bim/types'
 import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { ROOT_SORT_LIFECYCLE } from '@/lib/filing/root-sort-types'
+import { DOCUMENT_BIN_RUN_LIFECYCLE } from '@/lib/projects/document-bin-runs/types'
 import { RUN_LEDGER_LIFECYCLE } from '@/lib/runs/run-ledger-types'
 import { TASK_RUN_LIFECYCLE } from '@/lib/tasks/task-vocabulary'
 import { PROJECT_LIFECYCLE } from '@/lib/projects/project-status'
@@ -68,6 +69,12 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
     what: 'A run that sorts the loose files at the root of a shelf into folders, for a person to review, apply and undo.',
     where: 'bff/filing/root-sort-types.ts',
     column: 'root_sort_runs.status',
+  },
+  {
+    lifecycle: DOCUMENT_BIN_RUN_LIFECYCLE,
+    what: 'A delete of several selected files at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.',
+    where: 'bff/projects/document-bin-runs/types.ts',
+    column: 'document_bin_runs.status',
   },
   {
     lifecycle: MAIL_IMPORT_LIFECYCLE,
