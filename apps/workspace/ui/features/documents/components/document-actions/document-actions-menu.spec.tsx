@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -391,7 +391,19 @@ describe('DocumentActionsMenu — moving between folders', () => {
     render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} />)
     await openMove(user)
 
-    expect(await screen.findByRole('menuitem', { name: /Brandschutz \/ Fluchtwege/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Brandschutz \/ Fluchtwege/ })).toBeInTheDocument()
+  })
+
+  it('opens the searchable picker, not a submenu, and narrows it to what is typed', async () => {
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} />)
+    await openMove(user)
+
+    const picker = await screen.findByTestId('folder-picker')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await user.type(within(picker).getByRole('textbox', { name: 'Search folders' }), 'flucht')
+    expect(within(picker).getByTestId('folder-picker-f-flucht')).toBeInTheDocument()
+    expect(within(picker).queryByTestId('folder-picker-f-statik')).not.toBeInTheDocument()
   })
 
   it('offers the project root, and disables whichever folder it is already in', async () => {
@@ -406,11 +418,8 @@ describe('DocumentActionsMenu — moving between folders', () => {
     )
     await openMove(user)
 
-    expect(await screen.findByRole('menuitem', { name: /^Statik$/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
-    expect(screen.getByTestId('document-move-root')).not.toHaveAttribute('aria-disabled', 'true')
+    expect(await screen.findByTestId('folder-picker-f-statik')).toBeDisabled()
+    expect(screen.getByTestId('folder-picker-root')).toBeEnabled()
   })
 
   it('asks what to do with a name the target folder holds, and moves under the answer', async () => {
@@ -446,7 +455,7 @@ describe('DocumentActionsMenu — moving between folders', () => {
       </NameConflictAskContext.Provider>
     )
     await openMove(user)
-    const target = await screen.findByRole('menuitem', { name: /^Statik$/ })
+    const target = await screen.findByTestId('folder-picker-f-statik')
     target.focus()
     await user.keyboard('{Enter}')
 

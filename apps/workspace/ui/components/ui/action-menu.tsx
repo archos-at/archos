@@ -10,9 +10,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -23,9 +20,6 @@ import {
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 
@@ -48,16 +42,6 @@ export type ActionMenuSeparatorEntry = { type: 'separator' }
 
 export type ActionMenuLabelEntry = { type: 'label'; label: string }
 
-export type ActionMenuSubEntry = {
-  type: 'sub'
-  id: string
-  label: string
-  icon?: LucideIcon
-  disabled?: boolean
-  testId?: string
-  items: ActionMenuEntry[]
-}
-
 export type ActionMenuRadioEntry = {
   type: 'radio-group'
   value: string
@@ -69,43 +53,30 @@ export type ActionMenuEntry =
   | ActionMenuItemEntry
   | ActionMenuSeparatorEntry
   | ActionMenuLabelEntry
-  | ActionMenuSubEntry
   | ActionMenuRadioEntry
 
 type MenuParts = {
   Item: typeof DropdownMenuItem
   Label: typeof DropdownMenuLabel
   Separator: typeof DropdownMenuSeparator
-  Sub: typeof DropdownMenuSub
-  SubTrigger: typeof DropdownMenuSubTrigger
-  SubContent: typeof DropdownMenuSubContent
   RadioGroup: typeof DropdownMenuRadioGroup
   RadioItem: typeof DropdownMenuRadioItem
-  subContentClassName: string
 }
 
 const DROPDOWN_PARTS: MenuParts = {
   Item: DropdownMenuItem,
   Label: DropdownMenuLabel,
   Separator: DropdownMenuSeparator,
-  Sub: DropdownMenuSub,
-  SubTrigger: DropdownMenuSubTrigger,
-  SubContent: DropdownMenuSubContent,
   RadioGroup: DropdownMenuRadioGroup,
   RadioItem: DropdownMenuRadioItem,
-  subContentClassName: 'w-64 max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))]',
 }
 
 const CONTEXT_PARTS: MenuParts = {
   Item: ContextMenuItem,
   Label: ContextMenuLabel,
   Separator: ContextMenuSeparator,
-  Sub: ContextMenuSub,
-  SubTrigger: ContextMenuSubTrigger,
-  SubContent: ContextMenuSubContent,
   RadioGroup: ContextMenuRadioGroup,
   RadioItem: ContextMenuRadioItem,
-  subContentClassName: 'w-64 max-h-[min(18rem,var(--radix-context-menu-content-available-height))]',
 }
 
 function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): ReactNode {
@@ -159,20 +130,6 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
           >
             {content}
           </parts.Item>
-        )
-      }
-      case 'sub': {
-        const Icon = entry.icon
-        return (
-          <parts.Sub key={entry.id}>
-            <parts.SubTrigger disabled={entry.disabled} data-testid={entry.testId}>
-              {Icon ? <Icon className="size-4" aria-hidden /> : null}
-              {entry.label}
-            </parts.SubTrigger>
-            <parts.SubContent className={parts.subContentClassName}>
-              {renderEntries(entry.items, parts)}
-            </parts.SubContent>
-          </parts.Sub>
         )
       }
       case 'radio-group':

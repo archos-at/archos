@@ -782,6 +782,10 @@ export const files: typeof en.files = {
     here: 'Hier',
     chosen: 'Gewählt',
     close: 'Schließen',
+    newFolder: 'Neuer Ordner',
+    newFolderIn: 'Neuer Ordner in „{parent}“',
+    create: 'Anlegen',
+    cancel: 'Abbrechen',
   },
   copyRun: {
     copyWord: 'Kopie',

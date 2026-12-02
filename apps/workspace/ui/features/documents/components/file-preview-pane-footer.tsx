@@ -11,7 +11,7 @@ import { ReaderActions } from './file-preview-reader'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewFooter({ controller }: { controller: FilePreviewController }) {
-  const { actions, canCollaborate, canManage, closedProjectName, detailsOpen, discussHint, file, handleDeleted, inChat, moveInSheet, onRenamed, onReviewOpenChange, onReviewPage, pdfInWell, popoutHref, projectId, reader, readerAnnotate, review, reviewFocus, reviewOpen, reviewTool, scope, setDetailsOpen, sideways, t } = controller
+  const { actions, canCollaborate, canManage, closedProjectName, detailsOpen, discussHint, file, handleDeleted, inChat, onRenamed, onReviewOpenChange, onReviewPage, pdfInWell, popoutHref, projectId, reader, readerAnnotate, review, reviewFocus, reviewOpen, reviewTool, scope, setDetailsOpen, sideways, t } = controller
   return (
     <>
         {reader && !sideways && (
@@ -42,7 +42,6 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
                 actions={['download', 'downloadPdf', 'rename', 'delete']}
                 canManage={canManage}
                 surface="toolbar"
-                moveInSheet={moveInSheet}
                 side="top"
                 onRenamed={onRenamed}
                 onDeleted={handleDeleted}

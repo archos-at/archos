@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
@@ -44,12 +43,6 @@ const DEFAULT_ACTIONS: readonly DocumentActionKind[] = [
 
 export type MoveTargetFolder = PathFolder
 
-const SHEET_MOVE_QUERY = '(pointer: coarse), (max-width: 639px)'
-
-export function useMoveInSheet(): boolean {
-  return useMediaQuery(SHEET_MOVE_QUERY)
-}
-
 export interface DocumentActionsMenuProps {
   document: ActionableDocument & { originPath?: string | null; tags?: readonly string[] | null }
   scope: DocumentScope
@@ -69,7 +62,6 @@ export interface DocumentActionsMenuProps {
   onSelectMode?: () => void
   onShowInFolder?: () => void
   extraEntries?: readonly ActionMenuEntry[]
-  moveInSheet?: boolean
   linkable?: boolean
   trigger?: ReactNode
   surface?: 'floating' | 'toolbar'
@@ -95,7 +87,6 @@ export function useDocumentActionMenu({
   onSelectMode,
   onShowInFolder,
   extraEntries = NO_ENTRIES,
-  moveInSheet = false,
   linkable = false,
   onTagsUpdated,
   live = true,
@@ -114,7 +105,7 @@ export function useDocumentActionMenu({
   const [copyOpen, setCopyOpen] = useState(false)
   const focusAnchors = useRef<HTMLElement[]>([])
   const remember = (): void => {
-    focusAnchors.current = returnsFocusToObject ? objectAnchors(document.id) : []
+    focusAnchors.current = returnsFocusToObject ? objectAnchors('file', document.id) : []
   }
   const returnFocus = (event: Event): void => {
     const target = focusAnchors.current.find((element) => element.isConnected)
@@ -183,7 +174,6 @@ export function useDocumentActionMenu({
       reingesting: t('actions.reingesting'),
       cancel: t('actions.cancel'),
       cancelling: t('actions.cancelling'),
-      allFiles: filesT('folders.allFiles'),
     },
     actions,
     canManage,
@@ -197,9 +187,17 @@ export function useDocumentActionMenu({
     onAsk,
     onSelect: onSelectMode,
     onShowInFolder,
-    onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
+    onPickMoveTarget: () => {
+      remember()
+      setMoveOpen(true)
+    },
     onDuplicate: onCopy ? () => void onCopy([documentKey(document.id)], document.folderId ?? null) : undefined,
-    onPickCopyTarget: onCopy ? () => setCopyOpen(true) : undefined,
+    onPickCopyTarget: onCopy
+      ? () => {
+          remember()
+          setCopyOpen(true)
+        }
+      : undefined,
     onDownload: () => void documentActions.download(),
     onDownloadPdf: () => void documentActions.downloadPdf(),
     onRename: () => {
@@ -216,7 +214,6 @@ export function useDocumentActionMenu({
       else void documentActions.reingest()
     },
     onCancel: () => void documentActions.cancel(),
-    onMove: (folderId, folderName) => void documentActions.move(folderId, folderName),
     onCopyOriginPath: document.originPath ? copyOriginPath : undefined,
     onCopyLink: linkable ? copyLink : undefined,
     onEditTags: onTagsUpdated
@@ -243,7 +240,7 @@ export function useDocumentActionMenu({
           onCloseAutoFocus={returnFocus}
         />
       )}
-      {moveInSheet && entries.some((entry) => entry.type === 'item' && entry.id === 'move') && (
+      {entries.some((entry) => entry.type === 'item' && entry.id === 'move') && (
         <FolderPickerSheet
           open={moveOpen}
           onOpenChange={setMoveOpen}
@@ -251,6 +248,7 @@ export function useDocumentActionMenu({
           destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
           currentFolderId={document.folderId ?? null}
           pending={documentActions.isMoving}
+          onCloseAutoFocus={returnFocus}
           onPick={(folderId, folderName) => {
             setMoveOpen(false)
             void documentActions.move(folderId, folderName)
@@ -264,6 +262,7 @@ export function useDocumentActionMenu({
           title={filesT('copyRun.titleOne', { name: documentActions.name })}
           description={filesT('copyRun.description')}
           destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
+          onCloseAutoFocus={returnFocus}
           onPick={(folderId, folderName) => {
             setCopyOpen(false)
             void onCopy([documentKey(document.id)], folderId, folderName)
@@ -316,8 +315,8 @@ export function useDocumentActionMenu({
   return { entries, dialogs, name: documentActions.name, openByKey }
 }
 
-function objectAnchors(documentId: string): HTMLElement[] {
-  const self = findRovingItem(rovingKey('file', documentId))
+export function objectAnchors(kind: 'file' | 'folder', id: string): HTMLElement[] {
+  const self = findRovingItem(rovingKey(kind, id))
   if (!self) return []
   const area = self.parentElement?.closest('[data-testid="roving-grid"], tbody') ?? self.ownerDocument
   const items = rovingItems(area)

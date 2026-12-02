@@ -97,6 +97,35 @@ describe('DocumentObjectMenu — focus comes back to the row', () => {
   })
 })
 
+describe('DocumentObjectMenu — moving one file through the folder picker', () => {
+  it('opens the searchable picker from the ⋯ and gives focus back to the row on Escape', async () => {
+    const user = userEvent.setup()
+    render(
+      <FileListView
+        files={FILES}
+        selectedFileId={null}
+        onSelectFile={() => undefined}
+        renderActions={() => <DocumentActionsTrigger />}
+        wrapRow={(file, row) => (
+          <DocumentObjectMenu asChild document={file} scope="files" folders={[{ id: 'f1', name: 'Statik', parentId: null }]}>
+            {row}
+          </DocumentObjectMenu>
+        )}
+      />
+    )
+
+    within(rowOf('doc-2')).getByTestId('document-actions-trigger').focus()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('menuitem', { name: /move/i }, { timeout: 5000 }))
+    expect(await screen.findByTestId('folder-picker')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Search folders' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(rowOf('doc-2')).toHaveFocus())
+  })
+})
+
 describe('DocumentObjectMenu — F2 and Delete on a focused row', () => {
   it('F2 opens the row’s rename dialog', async () => {
     const user = userEvent.setup()

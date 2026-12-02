@@ -770,6 +770,10 @@ export const files = {
     here: 'Here',
     chosen: 'Chosen',
     close: 'Close',
+    newFolder: 'New folder',
+    newFolderIn: 'New folder in “{parent}”',
+    create: 'Create',
+    cancel: 'Cancel',
   },
   copyRun: {
     copyWord: 'copy',

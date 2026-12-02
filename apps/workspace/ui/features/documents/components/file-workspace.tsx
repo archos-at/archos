@@ -36,9 +36,9 @@ import { SearchWithinSwitch } from './search-within-switch'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
-  useMoveInSheet,
 } from './document-actions'
 import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
+import { FolderCreateContext, type FolderCreate } from './folder-picker-create'
 import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
 import { PreviewStepsProvider, usePreviewSteps } from './preview-steps'
 import { FileBrowserPane } from './file-browser-pane'
@@ -201,7 +201,6 @@ function ShelfListing({
   const phone = usePhoneLayout()
   useUndoShortcut()
   const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
-  const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
   const { exit: exitSelection, start: startSelection, replace: replaceSelection } = selection
   const searchingNow = search.query.trim() !== '' || search.semantic.active
@@ -304,7 +303,6 @@ function ShelfListing({
         onReingested={handlers.onReingested}
         onSelectMode={search.semantic.active ? undefined : () => startSelection(documentKey(file.id))}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
-        moveInSheet={moveInSheet}
         linkable
         onTagsUpdated={handlers.onTagsUpdated}
       >
@@ -324,7 +322,6 @@ function ShelfListing({
       copyItems,
       search.semantic.active,
       startSelection,
-      moveInSheet,
       showInFolder,
     ]
   )
@@ -332,6 +329,11 @@ function ShelfListing({
   const zip = useZipDownload(shelf)
   const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: canManage })
   usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
+  const { createFolder } = tree
+  const folderCreate = useMemo<FolderCreate | null>(
+    () => (canManage && !tree.error ? { create: (name, parentId) => createFolder(name, parentId ?? undefined), mayCreateIn: access.mayWriteAt } : null),
+    [canManage, tree.error, createFolder, access.mayWriteAt]
+  )
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -347,6 +349,7 @@ function ShelfListing({
       folderPathOf={folderPathOf}
     >
     <NameConflictAskContext.Provider value={changes.conflictPrompt.ask}>
+    <FolderCreateContext.Provider value={folderCreate}>
     <div className="relative flex h-full flex-col" {...(canManage ? surfaceDragHandlers : {})} data-testid="workspace-dropzone">
       <FileDropOverlay
         show={canManage && isDragging}
@@ -604,6 +607,7 @@ function ShelfListing({
 
       {compareElement}
     </div>
+    </FolderCreateContext.Provider>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
     </UploadIntoContext.Provider>

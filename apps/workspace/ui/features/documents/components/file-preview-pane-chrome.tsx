@@ -34,7 +34,7 @@ import { usePreviewStepsFor } from './preview-steps'
 
 export function FilePreviewChrome({ controller }: { controller: FilePreviewController }) {
   const steps = usePreviewStepsFor(controller.file.id)
-  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, moveInSheet, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
+  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
   return (
     <>
         {/* Peek chrome lives on the host — this header is the modal/expanded one,
@@ -110,7 +110,6 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                       actions={['download', 'downloadPdf', 'rename', 'delete']}
                       canManage={canManage}
                       surface="toolbar"
-                      moveInSheet={moveInSheet}
                       onRenamed={onRenamed}
                       onDeleted={handleDeleted}
                     />
@@ -272,7 +271,6 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
               actions={['downloadPdf', 'rename', 'delete']}
               canManage={canManage}
               surface="toolbar"
-              moveInSheet={moveInSheet}
               onRenamed={onRenamed}
               onDeleted={handleDeleted}
             />

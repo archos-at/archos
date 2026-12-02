@@ -22,7 +22,6 @@ const LABELS: DocumentActionLabels = {
   reingesting: 'Retrying…',
   cancel: 'Stop reading',
   cancelling: 'Stopping…',
-  allFiles: 'All Files',
 }
 
 const DOCUMENT = { id: 'doc-1', filename: 'Einreichplan_EG.pdf', displayName: null }
@@ -33,7 +32,7 @@ const handlers = {
   onDelete: vi.fn(),
   onReingest: vi.fn(),
   onCancel: vi.fn(),
-  onMove: vi.fn(),
+  onPickMoveTarget: vi.fn(),
 }
 
 function ids(document: Parameters<typeof documentActionEntries>[0]['document'], extra: Partial<Parameters<typeof documentActionEntries>[0]> = {}) {
@@ -43,7 +42,7 @@ function ids(document: Parameters<typeof documentActionEntries>[0]['document'], 
     ...handlers,
     ...extra,
   })
-    .filter((entry) => entry.type === 'item' || entry.type === 'sub')
+    .filter((entry) => entry.type === 'item')
     .map((entry) => entry.id)
 }
 
@@ -65,7 +64,7 @@ describe('documentActionEntries', () => {
       labels: LABELS,
       ...handlers,
     })
-    const itemIds = entries.filter((e) => e.type === 'item' || e.type === 'sub').map((e) => e.id)
+    const itemIds = entries.filter((e) => e.type === 'item').map((e) => e.id)
     expect(itemIds).toEqual(['download', 'rename', 'delete'])
     const del = entries.find((e) => e.type === 'item' && e.id === 'delete')
     expect(del?.type === 'item' && del.variant).toBe('destructive')
@@ -172,26 +171,17 @@ describe('documentActionEntries', () => {
     )
   })
 
-  it('lists the destinations a listing sorted once, in that order, marking where the file is', () => {
+  it('offers a move only with a destination a listing sorted, and holds it while a move runs', () => {
     const fireSafety = { id: 'f1', name: 'Brandschutz', parentId: null }
-    const fluchtwege = { id: 'f2', name: 'Fluchtwege', parentId: 'f1' }
     const entries = documentActionEntries({
-      document: { ...DOCUMENT, folderId: 'f2' },
+      document: DOCUMENT,
       labels: LABELS,
       ...handlers,
-      destinations: [
-        { folder: fireSafety, label: 'Brandschutz' },
-        { folder: fluchtwege, label: 'Brandschutz / Fluchtwege' },
-      ],
+      destinations: [{ folder: fireSafety, label: 'Brandschutz' }],
+      isMoving: true,
     })
-    const move = entries.find((entry) => entry.type === 'sub' && entry.id === 'move')
-    expect(move?.type).toBe('sub')
-    if (move?.type !== 'sub') return
-    expect(move.items.map((item) => (item.type === 'item' ? [item.label, item.disabled] : null))).toEqual([
-      ['All Files', false],
-      ['Brandschutz', false],
-      ['Brandschutz / Fluchtwege', true],
-    ])
+    const move = entries.find((entry) => entry.type === 'item' && entry.id === 'move')
+    expect(move?.type === 'item' && move.disabled).toBe(true)
     expect(ids(DOCUMENT, { destinations: [] })).not.toContain('move')
   })
 
@@ -315,12 +305,7 @@ describe('documentActionEntries — picking several, and moving on a phone', () 
     expect(onSelect).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the move SUBMENU on a desk', () => {
-    const entries = documentActionEntries({ document: DOCUMENT, labels: LABELS, ...handlers, folders })
-    expect(entries.find((e) => (e.type === 'item' || e.type === 'sub') && e.id === 'move')?.type).toBe('sub')
-  })
-
-  it('makes „Verschieben" one item that opens the folder sheet where a submenu has no room', () => {
+  it('makes „Verschieben" one item that opens the searchable folder picker on every pointer, never a submenu', () => {
     const onPickMoveTarget = vi.fn()
     const entries = documentActionEntries({
       document: DOCUMENT,
@@ -329,11 +314,14 @@ describe('documentActionEntries — picking several, and moving on a phone', () 
       folders,
       onPickMoveTarget,
     })
-    const move = entries.find((e) => (e.type === 'item' || e.type === 'sub') && e.id === 'move')
+    const move = entries.find((e) => e.type === 'item' && e.id === 'move')
     expect(move?.type).toBe('item')
     if (move?.type === 'item') move.onSelect?.()
     expect(onPickMoveTarget).toHaveBeenCalledTimes(1)
-    expect(handlers.onMove).not.toHaveBeenCalled()
+  })
+
+  it('offers no move where nothing can open the picker', () => {
+    expect(ids(DOCUMENT, { folders, onPickMoveTarget: undefined })).not.toContain('move')
   })
 
   it('offers no move at all without a folder to move to, sheet or not', () => {

@@ -95,8 +95,8 @@ export function useFolderTree({
     [folders, t]
   )
 
-  const create = useCallback(
-    async (name: string, parentId?: string) => {
+  const createFolder = useCallback(
+    async (name: string, parentId?: string): Promise<FolderItem | null> => {
       const response = await fetch(foldersUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -108,13 +108,17 @@ export function useFolderTree({
             ? t('folders.nameTaken', { name, parent: parentName(parentId ?? null) })
             : t('workspace.createFolderError')
         )
-        return false
+        return null
       }
-      const data = await response.json()
+      const data: { folder: FolderItem } = await response.json()
       setFolders((prev) => [...prev, data.folder])
-      return true
+      return data.folder
     },
     [foldersUrl, parentName, t]
+  )
+  const create = useCallback(
+    async (name: string, parentId?: string) => (await createFolder(name, parentId)) !== null,
+    [createFolder]
   )
 
   const renameNow = useRef<(folderId: string, name: string, options?: { undoable?: boolean }) => Promise<boolean>>(
@@ -315,5 +319,5 @@ export function useFolderTree({
     const gone = new Set(folderIds)
     setFolders((prev) => prev.filter((folder) => !gone.has(folder.id)))
   }, [])
-  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, rename, describe, move, remove, hide, isMoving, deleteConfirm }
+  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, createFolder, rename, describe, move, remove, hide, isMoving, deleteConfirm }
 }
