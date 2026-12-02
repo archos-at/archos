@@ -95,6 +95,7 @@ import { recordAuditEvent, type AuditEventInput } from '@/lib/audit/service'
 import { expectRegistered } from '@/test-utils/audit'
 import type { AgentChangeRow } from '@/lib/db/schema/piloti-changes'
 import { isAgentKind } from '@/lib/agent-kind'
+import { findingLinkGroupId } from '@/lib/annotations/mark-values'
 import { POST } from './route'
 
 const SECRET = 'test-internal-token-annotations'
@@ -170,6 +171,19 @@ describe('POST /api/internal/document-annotations', () => {
     expect(listAnnotationsForAgent).toHaveBeenCalledWith(SESSION, DOC_ID)
     expect(findDocumentInOrg).toHaveBeenCalledWith(DOC_ID, 'org_1', expect.anything())
     await expect(response.json()).resolves.toMatchObject({ documentName: 'Grundriss EG.pdf' })
+  })
+
+  it('joins findings the agent links with one label into one group of this conversation, and passes a plain mark as it came', async () => {
+    const response = await post({
+      op: 'propose',
+      proposals: [{ ...PROPOSAL, finding: 'deviation', link: 'balcony-east' }, PROPOSAL],
+    })
+
+    expect(response.status).toBe(200)
+    expect(proposeAnnotations).toHaveBeenCalledWith(SESSION, DOC_ID, [
+      { ...PROPOSAL, finding: 'deviation', findingGroupId: findingLinkGroupId('org_1', 'conv_1', 'balcony-east') },
+      PROPOSAL,
+    ])
   })
 
   it('proposes on the subject, as the agent for the asker, and says which numbers it took', async () => {
@@ -438,6 +452,8 @@ const record = (patch: Partial<AnnotationRecord> = {}): AnnotationRecord => ({
   kind: 'defect',
   body: 'Laufbreite im Treppenhaus unter 1,20 m.',
   basis: null,
+  finding: null,
+  findingGroupId: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,

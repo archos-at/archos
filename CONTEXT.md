@@ -216,6 +216,22 @@ with the room stamps of the plans and names every room that matches, deviates,
 stands on one side only or cannot be decided.
 _Avoid_: room book, room list for the file itself.
 
+**Befund** (finding):
+An annotation that is the result of a check or a comparison (two plans, a plan
+and the room schedule, a plan and a clause), in one of four states:
+`deviation` (the plan says something other than it should), `undecidable`
+(the check could not decide), `met` (checked and in order; hidden unless asked
+for) or `not_read` (a region the check could not read). Its evidence is what a
+person checks against the sheet (measured 1.18 m +/- 0.02 m, required
+1.20 m). The same finding marked on several documents (a balcony in the floor
+plan and the elevation) is linked, and each mark says "also in ...".
+Everything else is the annotation's: a number, a thread, an assignee, the
+project's open points, the protocol, the carry to the next version, and
+ARCHOS's findings are proposals until a person accepts them. Each state reads
+without colour: its own line and its own glyph.
+_Avoid_: "error" or "hit" for a finding; "result" for one mark (the result is
+the check's, a finding is one place).
+
 **Zurückgehalten** (held back):
 An upload the content check (*Inhaltsprüfung*) keeps from every model until
 someone with the right *prüft* it and lets it through (*zulassen*, “allow”) or

@@ -7,7 +7,7 @@ import { ArrowRight, Building2, FileText, Folder, MessageSquare, MessageSquareWa
 
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { cn } from '@/lib/utils'
 import { SEARCH_KINDS, type SearchHit, type SearchKind, type SearchResponse, type SearchScopeQuery } from '@/lib/search/search-wire'
@@ -27,6 +27,7 @@ import {
 } from './palette-atoms'
 import { ResultRowFrameProvider, type ResultRowFrameProps } from './search-atoms'
 import { HitRow, HitScopeProvider } from './search-result-list'
+import { understoodNone } from './understood-chips'
 
 export const PALETTE_SEARCH_VALUE_PREFIX = 'search:'
 export const PALETTE_ALL_RESULTS_VALUE = `${PALETTE_SEARCH_VALUE_PREFIX}all`
@@ -92,8 +93,10 @@ export function PaletteSearchResults({
   itemClassName,
 }: PaletteSearchResultsProps): JSX.Element {
   const t = useTranslations(searchCopy)
+  const { locale } = useLocale()
   const words = text.trim()
   const stale = answered !== words
+  const highlight = response?.understood ? response.understood.terms.join(' ') : answered
   const shown = paletteHits(response, perKind)
   const anyHits = shown.length > 0
   const busy = !failed && (loading || stale)
@@ -101,8 +104,10 @@ export function PaletteSearchResults({
   const tCount = (kind: (typeof SEARCH_KINDS)[number]): string | null => {
     const section = response?.sections[kind]
     const shownHere = Math.min(section?.hits.length ?? 0, perKind)
-    if (!section || (section.total <= shownHere && !section.totalIsLowerBound)) return null
-    const total = section.totalIsLowerBound ? t('totalAtLeast', { count: section.total }) : String(section.total)
+    const matching = section ? section.total - (section.similar ?? 0) : 0
+    const counted = section && matching > shownHere ? matching : (section?.total ?? 0)
+    if (!section || (counted <= shownHere && !section.totalIsLowerBound)) return null
+    const total = section.totalIsLowerBound ? t('totalAtLeast', { count: counted }) : String(counted)
     return t('palette.ofTotal', { shown: shownHere, total })
   }
   const status = failed ? t('error') : busy ? t('loading') : response && !anyHits ? t('palette.noHits') : null
@@ -134,7 +139,7 @@ export function PaletteSearchResults({
               data-testid={`palette-group-${kind}`}
             >
               {hits.map((hit) => (
-                <HitRow key={`${hit.kind}:${hit.id}`} hit={hit} text={answered} />
+                <HitRow key={`${hit.kind}:${hit.id}`} hit={hit} text={highlight} />
               ))}
             </CommandGroup>
           )
@@ -153,7 +158,13 @@ export function PaletteSearchResults({
           {empty ? (
             <PaletteEmpty
               title={failed ? t('error') : t('palette.noHitsFor', { text: words })}
-              hint={failed ? (onRetry ? t('palette.retryHint') : undefined) : t('palette.noHitsHint')}
+              hint={
+                failed
+                  ? onRetry
+                    ? t('palette.retryHint')
+                    : undefined
+                  : (understoodNone(t, response?.understood, scope.scope !== undefined && scope.scope !== 'office', locale) ?? t('palette.noHitsHint'))
+              }
               testId="palette-search-status"
             />
           ) : (

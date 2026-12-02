@@ -433,3 +433,48 @@ describe('the tape on a page without a scale, and taking a discarded measurement
     expect(t.placed.at(-1)).toMatchObject({ page: 2, shape: 'polygon' })
   })
 })
+
+describe('the room at a point and counting by example', () => {
+  const outline: [number, number][] = [
+    [0.1, 0.1],
+    [0.4, 0.1],
+    [0.4, 0.3],
+    [0.1, 0.3],
+  ]
+
+  it('asks for the room at one click, unsnapped, and keeps the outline the engine found as a polygon draft', async () => {
+    const t = setup({
+      measure: vi.fn<TapeMeasure>(async () => ({ measurement: reading({ unit: 'm2', points: outline, room: ['Bathroom'] }) })),
+    })
+    await t.loadPage()
+    act(() => t.tape().setMode('room'))
+    t.click([0.505, 0.505])
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(t.measure).toHaveBeenCalledWith('doc_1', { page: 1, operation: 'room', points: [[0.505, 0.505]] })
+    expect(t.tape().points).toEqual(outline)
+    expect(t.placed.at(-1)).toMatchObject({ page: 1, shape: 'polygon', x: 0.1, y: 0.1, points: outline })
+    expect(t.tape().provisional).toBeNull()
+    expect(t.tape().canFinish).toBe(false)
+  })
+
+  it('counts at the second corner of the box and places no draft', async () => {
+    const count = { total: 3, example: [0.1, 0.1, 0.1, 0.1] as [number, number, number, number], boxes: [] }
+    const t = setup({ measure: vi.fn<TapeMeasure>(async () => ({ count })) })
+    await t.loadPage()
+    act(() => t.tape().setMode('count'))
+    t.click([0.1, 0.1])
+    expect(t.tape().phase).toBe('placing')
+    t.click([0.2, 0.2])
+    await waitFor(() => expect(t.tape().phase).toBe('measured'))
+    expect(t.measure).toHaveBeenCalledWith('doc_1', {
+      page: 1,
+      operation: 'count',
+      points: [
+        [0.1, 0.1],
+        [0.2, 0.2],
+      ],
+    })
+    expect(t.tape().count).toEqual(count)
+    expect(t.placed.filter(Boolean)).toEqual([])
+  })
+})

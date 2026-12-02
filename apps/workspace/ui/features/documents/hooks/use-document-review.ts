@@ -10,6 +10,7 @@ import {
   replyToAnnotation,
   updateAnnotation,
 } from '@/lib/annotations/client'
+import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
   isForReader,
   isGhostMark,
@@ -80,6 +81,7 @@ export function useDocumentReview(
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [filter, setFilter] = useState<ReviewFilter>('open')
   const [mine, setMine] = useState(false)
+  const [findingFilter, setFindingFilter] = useState<FindingFilter>('all')
   const [notice, setNotice] = useState<'conflict' | null>(null)
   const { carried, fetchCarried, retryCarried } = useCarriedAnnotations({ enabled, documentId, revision, canvas })
 
@@ -159,6 +161,7 @@ export function useDocumentReview(
         mentions?: MarkMention[]
         assigneeUserId?: string | null
         dueOn?: string | null
+        finding?: FindingState | null
       },
       place: ReviewDraft | null = draft
     ) => {
@@ -407,9 +410,10 @@ export function useDocumentReview(
         (annotation) =>
           !isMeasurement(annotation) &&
           (filter === 'open' ? isLive(annotation) : !isLive(annotation)) &&
-          (!mine || isForReader(annotation, me))
+          (!mine || isForReader(annotation, me)) &&
+          showsUnderFindingFilter(annotation, findingFilter)
       ),
-    [annotations, filter, mine, me]
+    [annotations, filter, mine, me, findingFilter]
   )
 
   const step = useCallback(
@@ -468,6 +472,8 @@ export function useDocumentReview(
       setFilter,
       mine,
       setMine,
+      findingFilter,
+      setFindingFilter,
       notice,
       dismissNotice,
       create,
@@ -510,6 +516,7 @@ export function useDocumentReview(
       hoveredId,
       filter,
       mine,
+      findingFilter,
       notice,
       dismissNotice,
       create,

@@ -13,6 +13,7 @@ import { MarkBody } from './mark-body'
 import { useAgentByline } from './agent-attribution'
 import { markInk, pinLabel } from './review-page-layer'
 import { isAgentKind } from '@/lib/agent-kind'
+import { FindingGlyph } from './finding-look'
 
 export const markRowClassName = (selected = false): string =>
   cn(
@@ -66,6 +67,13 @@ export function MarkRowContent({
       {measured ? t('annotations.measurement') : t(`annotations.kinds.${annotation.kind}`)}
     </span>
   )
+  const finding = annotation.finding ? (
+    <span className="text-foreground inline-flex items-center gap-0.5 font-medium whitespace-nowrap" data-testid="mark-row-finding">
+      <FindingGlyph finding={annotation.finding} />
+      {t(`review.finding.states.${annotation.finding}`)}
+    </span>
+  ) : null
+  const alsoIn = annotation.alsoIn ?? []
   const reading = annotation.reading ? (
     <span className="text-foreground font-medium whitespace-nowrap tabular-nums" data-testid="mark-row-measure">
       {formatRounded(annotation.reading, locale)}
@@ -114,12 +122,28 @@ export function MarkRowContent({
             </>
           )}
         </span>
+        {annotation.finding && annotation.basis && (
+          <span className="text-muted-foreground line-clamp-2 text-xs leading-4 whitespace-pre-line" data-testid="mark-row-evidence">
+            <span className="sr-only">{t('review.finding.evidence')}: </span>
+            {annotation.basis}
+          </span>
+        )}
+        {alsoIn.length > 0 && (
+          <span className="text-muted-foreground line-clamp-1 text-xs leading-4" data-testid="mark-row-also-in">
+            {t('review.finding.alsoIn', {
+              places: alsoIn
+                .map((link) => t('review.finding.alsoInPlace', { name: link.documentName, number: link.number, page: link.page }))
+                .join('; '),
+            })}
+          </span>
+        )}
         {/* Items apart by „·“ as every meta line of the surface (the tile's, the mail row's), the dot after an item
             so a wrapped line never starts with one; each item keeps to one line. 4px each side: a glyph clause's own
             2px gap counts toward its dot's margin. In columns (Offene Punkte) the line does not wrap at all: who has
             it and by when stand in their own column at desk width, and a phone has a line of its own (below), so a
             line never ends on a dot (round 3: „Bernd Huber ·“ at a line's end, four-line rows). */}
         <span className={cn(META_LINE, columns ? 'flex-nowrap overflow-hidden max-sm:hidden' : 'flex-wrap gap-y-0.5')} data-testid="review-row-meta">
+          {finding}
           {(measured || !reading) && kind}
           {page}
           {setBy}
@@ -132,6 +156,7 @@ export function MarkRowContent({
             has it); the replies and the author are in the review. */}
         {columns && (
           <span className={cn(META_LINE, 'flex-nowrap overflow-hidden sm:hidden')} data-testid="review-row-meta-phone">
+            {finding}
             {(measured || !reading) && kind}
             {page}
             {who || due ? null : setBy}

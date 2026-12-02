@@ -11,7 +11,7 @@ import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { formatRounded, formatScaleRatio, formatTolerance } from '../../../lib/tape-format'
 
 export type ShownReading = Pick<TapeMeasurement, 'value' | 'unit' | 'low' | 'high' | 'provenance'> &
-  Partial<Pick<TapeMeasurement, 'scaleRatio' | 'printed' | 'printedCheck' | 'perimeter'>>
+  Partial<Pick<TapeMeasurement, 'scaleRatio' | 'printed' | 'printedCheck' | 'perimeter' | 'room'>>
 
 export function useReadingValue(): (
   reading: Pick<ShownReading, 'value' | 'unit' | 'low' | 'high'>
@@ -80,13 +80,18 @@ export function MeasureReadingLines({
           </>
         )}
       </p>
+      {reading.room && reading.room.length > 0 && (
+        <p className="text-meta text-muted-foreground" data-testid="measure-reading-room">
+          {t('review.measure.roomStamp', { name: reading.room.join(' · ') })}
+        </p>
+      )}
       {reading.printedCheck && (
         <p
           className={reading.printedCheck.agrees === false ? 'text-meta text-warning' : 'text-meta text-muted-foreground'}
           data-testid="measure-reading-printed"
           data-agrees={String(reading.printedCheck.agrees)}
         >
-          {t(`review.measure.printedCheck.${String(reading.printedCheck.agrees)}`, { figure: reading.printedCheck.text })}
+          {t(`review.measure.${reading.unit === 'm2' ? 'printedAreaCheck' : 'printedCheck'}.${String(reading.printedCheck.agrees)}`, { figure: reading.printedCheck.text })}
         </p>
       )}
       {reading.perimeter != null && (

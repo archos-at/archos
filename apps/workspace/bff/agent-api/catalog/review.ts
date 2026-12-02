@@ -220,7 +220,7 @@ export const reviewOperations = [
     summary: 'List the annotations on a document',
     description:
       'Every annotation on the document with its place, status, assignee and replies, including ' + PRODUCT_NAME + '’s open proposals. ' +
-      'The ids feed annotation-get.',
+      'A finding of a check carries `finding` and `alsoIn`, the same finding marked on other documents. The ids feed annotation-get.',
     method: 'GET',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -232,7 +232,8 @@ export const reviewOperations = [
     summary: 'Place an annotation on a document',
     description:
       'Sets an annotation at a place on the document (page position or text range) with a kind and a body. ' +
-      'Returns it with its number. Colleagues in `mentions` are told.',
+      'The result of a check is a finding: `finding` (deviation, undecidable, met, not_read on a region), its evidence in `basis`, ' +
+      'and the `findingGroupId` of the same finding on another document to link them. Returns it with its number. Colleagues in `mentions` are told.',
     method: 'POST',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -260,7 +261,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Change, resolve or reassign an annotation',
     description:
-      'Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation; send at least one field. ' +
+      'Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation, or changes its `finding` ' +
+      '(null: an ordinary annotation) or `findingGroupId`; send at least one field. ' +
       '`expectedStatus` guards against overwriting a colleague’s change; `carryToCurrent` carries it onto the current revision.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
@@ -485,12 +487,16 @@ export const reviewOperations = [
     name: 'document-measure',
     feature: FEATURE_FLAGS.drawingMeasure,
     domain: 'review',
-    summary: 'Measure a distance, a path or an area on a page of a PDF drawing, or snap points to its linework',
+    summary:
+      'Measure a distance, a path, an area or the room at a point on a page of a PDF drawing, count a symbol, or snap points',
     description:
       'Measures on a page of the document’s current version, from the file’s linework: `distance` (two points), `path` (two or ' +
-      'more), `area` (three or more corners in order); `snap` says where each point ties to a line end or corner. Points are ' +
-      'shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, or no number ' +
-      'with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it with annotation-create.',
+      'more), `area` (three or more corners in order), `room` (one point inside a room: its area from the walls, door openings ' +
+      'closed, the outline as `points` and the room stamp inside), `count` (two opposite corners of a box around one symbol: ' +
+      'how often it recurs, turned or mirrored, with a box each); `snap` says where each point ties to a line end or corner. ' +
+      'Points are shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, a ' +
+      'count, or no number with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it ' +
+      'with annotation-create (a room as a `polygon` on its `points`).',
     method: 'POST',
     path: '/api/documents/[id]/measure',
     params: documentParams,

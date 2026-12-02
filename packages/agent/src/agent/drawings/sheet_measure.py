@@ -52,7 +52,7 @@ def _on_page(shares: Sequence[Sequence[float]]) -> bool:
     return all(len(share) == 2 and 0 <= share[0] <= 1 and 0 <= share[1] <= 1 for share in shares)
 
 
-def _off_page(request: Request) -> NoNumber:
+def off_page(request: Request) -> NoNumber:
     return NoNumber("a point is not on the page", "give every point as [x, y] shares of the page, 0 to 1", request.page)
 
 
@@ -131,9 +131,7 @@ def _named(reading: ScaleReading) -> str:
     return name if reading.ratio is None else f"{name}, 1:{reading.ratio:.1f}"
 
 
-def _one_scale(
-    sheet: Sheet, points: Sequence[Point], request: Request, closed: bool = False
-) -> ScaleReading | NoNumber:
+def one_scale(sheet: Sheet, points: Sequence[Point], request: Request, closed: bool = False) -> ScaleReading | NoNumber:
     readings = [scale_at(sheet, place, request.calibrations) for place in _along(points, closed)]
     apart = next((reading for reading in readings[1:] if not same_region(readings[0], reading)), None)
     if apart is None:
@@ -167,7 +165,7 @@ def _printed_answer(
     return replace(answer, outcome=outcome)
 
 
-def _unscaled(sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request, span: bool) -> Answer:
+def unscaled(sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request, span: bool) -> Answer:
     found = figure_on_span(sheet, points[0], points[-1], scale.box) if span else None
     if found is not None and found.metres is not None:
         return _printed_answer(found, sheet, points, scale, request)
@@ -191,12 +189,12 @@ def _length_answer(
     request: Request,
     notes: tuple[str, ...] = (),
 ) -> Answer:
-    scale = _one_scale(sheet, points, request)
+    scale = one_scale(sheet, points, request)
     if isinstance(scale, NoNumber):
         return scale
     span = len(points) == 2
     if scale.metres_per_point is None:
-        return _unscaled(sheet, points, scale, request, span)
+        return unscaled(sheet, points, scale, request, span)
     value = sheet_probe.polyline_length(points) * scale.metres_per_point
     tolerance = max(max(stroke_pt, sheet_probe.MERGE_PT) * scale.metres_per_point, value * scale.relative_error)
     answer = Measurement(
@@ -221,7 +219,7 @@ def clearance(
     sheet: Sheet, start: Sequence[float], end: Sequence[float], request: Request, between: Sequence[int] | None = None
 ) -> Answer:
     if not _on_page((start, end)):
-        return _off_page(request)
+        return off_page(request)
     found = sheet_probe.clearance(sheet, sheet.point(start), sheet.point(end), between)
     if isinstance(found, sheet_probe.Undecided):
         more = len(found.crossings) - MAX_CROSSINGS_LISTED
@@ -280,7 +278,7 @@ def path(sheet: Sheet, shares: Sequence[Sequence[float]], request: Request, quan
     if len(shares) < 2:
         return NoNumber("a path needs two points", "pass at least two", request.page)
     if not _on_page(shares):
-        return _off_page(request)
+        return off_page(request)
     snapped = _snapped(sheet, shares, request)
     if isinstance(snapped, NoNumber):
         return snapped
@@ -302,7 +300,7 @@ def area(sheet: Sheet, shares: Sequence[Sequence[float]], request: Request) -> A
     if len(shares) < 3:
         return NoNumber("an area needs three points", "pass the corners in order", request.page)
     if not _on_page(shares):
-        return _off_page(request)
+        return off_page(request)
     snapped = _snapped(sheet, shares, request)
     if isinstance(snapped, NoNumber):
         return snapped
@@ -314,11 +312,11 @@ def area(sheet: Sheet, shares: Sequence[Sequence[float]], request: Request) -> A
             request.page,
             cause="not_an_area",
         )
-    scale = _one_scale(sheet, points, request, closed=True)
+    scale = one_scale(sheet, points, request, closed=True)
     if isinstance(scale, NoNumber):
         return scale
     if scale.metres_per_point is None:
-        return _unscaled(sheet, points, scale, request, span=False)
+        return unscaled(sheet, points, scale, request, span=False)
     metres = scale.metres_per_point
     value = sheet_probe.polygon_area(points) * metres * metres
     outline = sheet_probe.polyline_length([*points, points[0]]) * metres

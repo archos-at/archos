@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   parseRevisionVisualChanges,
   type CompareAlignment,
+  type CompareFacts,
   type CompareRegion,
   type RevisionVisualChanges,
 } from '@/lib/documents/revision-compare-types'
@@ -15,6 +16,7 @@ export interface UseRevisionVisualChanges {
   regions: CompareRegion[]
   summary: string[]
   alignment?: CompareAlignment | null
+  facts?: CompareFacts | null
   errorStatus: number | null
   run: (page: number) => Promise<void>
 }
@@ -88,5 +90,5 @@ export function useRevisionVisualChanges(
     [newerId, olderId],
   )
 
-  return { state, regions: changes.regions, summary: changes.summary, alignment: changes.alignment, errorStatus, run }
+  return { state, regions: changes.regions, summary: changes.summary, alignment: changes.alignment, facts: changes.facts, errorStatus, run }
 }

@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { FloatingNote } from '@/components/ui/floating-toolbar'
+import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import type { TapeCount } from '@/lib/drawing-tape/wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { MeasureModeStrip } from './measure-mode-strip'
 
@@ -22,7 +24,7 @@ export function MeasureStack({
   onSetScale,
   settingScale = false,
 }: {
-  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'>
+  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'> & Partial<Pick<DocumentReview, 'create'>>
   page: number
   touch: boolean
   scale: JSX.Element
@@ -45,7 +47,8 @@ export function MeasureStack({
         where === 'start' ? t('review.measure.hintTouch.zoom') : null,
       ]
     : [t(`review.measure.hint.${tape.mode}.${where}`), t('review.measure.hint.escape')]
-  const note = tape.unscaled(shownPage)
+  const unscaled = tape.unscaled(shownPage) && tape.mode !== 'count'
+  const note = unscaled
     ? t('review.measure.noScale')
     : tape.phase === 'measuring'
       ? t('review.measure.measuring')
@@ -67,7 +70,7 @@ export function MeasureStack({
       {note && !settingScale && (
         <FloatingNote
           role={
-            tape.phase === 'failed' || tape.phase === 'refused' || tape.unscaled(shownPage)
+            tape.phase === 'failed' || tape.phase === 'refused' || unscaled
               ? 'alert'
               : 'status'
           }
@@ -81,7 +84,7 @@ export function MeasureStack({
           }
         >
           {note}
-          {tape.unscaled(shownPage) && onSetScale && (
+          {unscaled && onSetScale && (
             <Button
               size="sm"
               variant="secondary"
@@ -94,6 +97,91 @@ export function MeasureStack({
           )}
         </FloatingNote>
       )}
+      {tape.count && tape.page !== null && !settingScale && (
+        <CountResult
+          count={tape.count}
+          onKeep={(body) => {
+            const [x, y, w, h] = tape.count?.example ?? [0, 0, 0, 0]
+            const place = { page: tape.page ?? page, shape: 'region' as const, x, y, w, h, points: null }
+            return review.create ? review.create({ kind: 'hint', body }, place) : Promise.resolve(null)
+          }}
+          onDiscard={tape.clear}
+        />
+      )}
     </>
+  )
+}
+
+function CountResult({
+  count,
+  onKeep,
+  onDiscard,
+}: {
+  count: TapeCount
+  onKeep: (body: string) => Promise<unknown>
+  onDiscard: () => void
+}): JSX.Element {
+  const t = useTranslations(filesCopy)
+  const [name, setName] = useState('')
+  const [state, setState] = useState<'open' | 'busy' | 'kept' | 'failed'>('open')
+  const said = t('review.measure.count.found', { total: count.total })
+  const keep = async () => {
+    setState('busy')
+    try {
+      const label = name.trim()
+      await onKeep(label ? t('review.measure.count.keptNamed', { total: count.total, name: label }) : said)
+      setState('kept')
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <FloatingNote role="status" data-testid="measure-count" data-total={count.total} className="pointer-events-auto">
+      <span className="text-foreground font-medium tabular-nums">{said}</span>
+      {state === 'kept' ? (
+        <span>{t('review.measure.count.kept')}</span>
+      ) : (
+        <>
+          <Input
+            value={name}
+            maxLength={120}
+            placeholder={t('review.measure.count.namePlaceholder')}
+            aria-label={t('review.measure.count.namePlaceholder')}
+            data-testid="measure-count-name"
+            className="h-7 w-36 text-xs"
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void keep()
+              }
+            }}
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-7 pointer-coarse:h-11"
+            data-testid="measure-count-discard"
+            onClick={onDiscard}
+          >
+            {t('review.measure.discard')}
+          </Button>
+          <Button
+            size="sm"
+            className="h-7 pointer-coarse:h-11"
+            disabled={state === 'busy'}
+            data-testid="measure-count-keep"
+            onClick={() => void keep()}
+          >
+            {t('review.measure.count.keep')}
+          </Button>
+        </>
+      )}
+      {state === 'failed' && (
+        <span role="alert" className="text-destructive">
+          {t('review.measure.failed')}
+        </span>
+      )}
+    </FloatingNote>
   )
 }

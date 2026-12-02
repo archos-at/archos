@@ -24,7 +24,16 @@ import {
   updateAnnotationForAsker,
   type ChangeableField,
 } from './service'
-import { isOpenItem, isProposedItem, type AnnotationView, type InternalAnnotationRequest, type InternalMarkFields } from './types'
+import {
+  isOpenItem,
+  isProposedItem,
+  type AgentAnnotationProposal,
+  type AnnotationProposal,
+  type AnnotationView,
+  type InternalAnnotationRequest,
+  type InternalMarkFields,
+} from './types'
+import { findingLinkGroupId } from './mark-values'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 export class NoDocumentSubjectError extends UnprocessableError {
@@ -149,7 +158,17 @@ const setMark = (annotation: AnnotationView) => ({
   reading: annotation.reading ?? null,
   kind: annotation.kind,
   body: annotation.body,
+  finding: annotation.finding,
+  findingGroupId: annotation.findingGroupId,
 })
+
+export const linkedProposals = (
+  proposals: readonly AgentAnnotationProposal[],
+  agent: Pick<AgentInRoom, 'organizationId' | 'conversationId'>
+): AnnotationProposal[] =>
+  proposals.map(({ link, ...proposal }) =>
+    link ? { ...proposal, findingGroupId: findingLinkGroupId(agent.organizationId, agent.conversationId, link) } : proposal
+  )
 
 const movedFields = (view: AnnotationView, changed: readonly ChangeableField[]): InternalMarkFields => ({
   ...(changed.includes('status') && { status: view.status }),
@@ -326,12 +345,12 @@ export async function runAgentAnnotationRequest(
     case 'list':
       return { ...(await listAnnotationsForAgent(session, documentId)), ...named(document) }
     case 'propose': {
-      const { annotations } = await proposeAnnotations(session, documentId, request.proposals)
+      const { annotations } = await proposeAnnotations(session, documentId, linkedProposals(request.proposals, agent))
       await afterSet(turn, annotations)
       return { ...named(document), proposed: annotations.map(setMark) }
     }
     case 'create': {
-      const { annotations } = await setAnnotationsForAsker(session, documentId, request.marks)
+      const { annotations } = await setAnnotationsForAsker(session, documentId, linkedProposals(request.marks, agent))
       await afterSet(turn, annotations)
       return { ...named(document), created: annotations.map(setMark) }
     }

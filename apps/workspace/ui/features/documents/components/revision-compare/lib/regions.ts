@@ -1,3 +1,4 @@
+import type { CompareFacts } from '@/lib/documents/revision-compare-types'
 import type { CompareAlignment, CompareRegion, PageSize } from '../types'
 
 export interface PixelBox {
@@ -42,6 +43,7 @@ export interface PageAnswer {
   regions: readonly CompareRegion[]
   summary: readonly string[]
   alignment?: CompareAlignment | null
+  facts?: CompareFacts | null
 }
 
 export function mergeAnswers(answers: ReadonlyMap<number, PageAnswer>): CompareRegion[] {

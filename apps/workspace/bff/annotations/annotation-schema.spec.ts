@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import { documentAnnotationsJsonSchema } from './annotation-schema'
-import { ANNOTATION_WIRE_SCHEMAS } from './types'
+import { ANNOTATION_WIRE_SCHEMAS } from './annotation-schema'
 
 const FIXTURE = join(process.cwd(), 'tests/fixtures/document-annotations.schema.json')
 

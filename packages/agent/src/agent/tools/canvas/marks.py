@@ -33,6 +33,9 @@ def _normalized(value: object) -> object:
 Kind = Annotated[Literal["hint", "question", "defect"], BeforeValidator(_normalized)]
 Shape = Annotated[Literal["point", "region", "line", "path", "polygon"], BeforeValidator(_normalized)]
 
+Finding = Annotated[Literal["deviation", "undecidable", "met", "not_read"], BeforeValidator(_normalized)]
+MAX_FINDING_LINK = 80
+
 
 class AnnotationProposal(BaseModel):
     page: int
@@ -45,6 +48,8 @@ class AnnotationProposal(BaseModel):
     kind: Kind
     body: str
     basis: str | None = None
+    finding: Finding | None = None
+    link: str | None = None
 
 
 _PROPOSED = (
@@ -60,6 +65,12 @@ _STATUS_LABELS = {
     "open": "open",
     "resolved": "resolved",
     "dismissed": "dismissed",
+}
+_FINDING_LABELS = {
+    "deviation": "finding: deviation",
+    "undecidable": "finding: undecidable",
+    "met": "finding: met",
+    "not_read": "finding: area not read",
 }
 _LIVE = ("proposed", "open")
 
@@ -127,10 +138,18 @@ def _reply_lines(replies: list[Any]) -> list[str]:
 def _annotation_lines(item: dict[str, Any]) -> list[str]:
     kind = _KIND_LABELS.get(str(item.get("kind")), _text(item.get("kind")))
     status = _STATUS_LABELS.get(str(item.get("status")), _text(item.get("status")))
-    head = f"No. {item.get('number')} · p. {item.get('page')} · {kind} · {status} · by {_author(item)}"
+    finding = _FINDING_LABELS.get(str(item.get("finding")))
+    what = f"{kind} · {finding}" if finding else kind
+    head = f"No. {item.get('number')} · p. {item.get('page')} · {what} · {status} · by {_author(item)}"
     lines = [head, f"  {_clipped(item.get('body'), MAX_LISTED_BODY)}"]
     if basis := _text(item.get("basis")):
-        lines.append(f"  Basis: {basis}")
+        lines.append(f"  {'Evidence' if finding else 'Basis'}: {basis}")
+    also = [entry for entry in item.get("alsoIn") or [] if isinstance(entry, dict)]
+    if also:
+        places = "; ".join(
+            f'"{_text(entry.get("documentName"))}" no. {entry.get("number")}, p. {entry.get("page")}' for entry in also
+        )
+        lines.append(f"  Same finding also in: {places}")
     if assignee := _text(item.get("assigneeName")):
         lines.append(f"  Assignee: {assignee}" + (f", due {_text(item.get('dueOn'))}" if item.get("dueOn") else ""))
     elif item.get("dueOn"):
@@ -226,6 +245,19 @@ def _proposal_payload(proposal: AnnotationProposal, index: int) -> dict[str, Any
         payload["points"] = points
     if basis := _text(proposal.basis):
         payload["basis"] = basis[:MAX_BASIS]
+    link = _text(proposal.link)
+    if proposal.finding:
+        if proposal.shape in MEASURE_SHAPES:
+            raise Refused(
+                f"Error: Proposal {index}: a `finding` sits on a `point` or a `region`, not on a measurement."
+            )
+        if proposal.finding == "not_read" and proposal.shape != "region":
+            raise Refused(f"Error: Proposal {index}: `not_read` marks an area: use a `region`.")
+        payload["finding"] = proposal.finding
+        if link:
+            payload["link"] = link[:MAX_FINDING_LINK]
+    elif link:
+        raise Refused(f"Error: Proposal {index}: `link` joins findings; give the proposal a `finding`.")
     return payload
 
 

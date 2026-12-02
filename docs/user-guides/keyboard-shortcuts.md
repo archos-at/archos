@@ -117,6 +117,30 @@ narrowed to the chosen kind (⌘↵ from any row, and from an empty field the pa
 as it is); that page has no entry in the sidebar any more. The window no longer lists projects or the sections of the
 current project: projects are found by typing, sections by their `g` jumps.
 
+### What you can type
+
+Every word counts: a file is found by its name only when the name holds all of
+them, in any order, with `-`, `_` and `.` between them read as spaces
+(„FZK Haus“ finds `AC20-FZK-Haus.ifc`). The window, the search page and the
+agent also read a few marks, show what they read as chips under the field
+(„Gelesen als: Dateityp IFC ×“), and take a chip's mark out of the field when you
+click its ×:
+
+| Typed | Read as |
+|---|---|
+| `*.ifc`, `.ifc`, `typ:ifc`, `IFC-Dateien` | only files of that type; alone, every such file, newest first |
+| `EP-0*`, `AC20*` | names like it: `*` is any run of letters, `?` inside a word one letter |
+| `"Grundriss EG"` (also „…“) | exactly these words in this order, in the name, the summary or the passage shown |
+| `-Entwurf` | nothing whose name or summary says it, nor a passage that does |
+| `-*.pdf`, `-typ:pdf` | no files of that type |
+| `projekt:Holzbau` | only that project (part of its name is enough) |
+| `von Thomas` | uploaded by everyone in the office called Thomas; a name nobody has stays a word |
+
+When nothing matches only a file type, the window says so plainly („Im ganzen
+Büro liegt keine IFC-Datei.“). Hits that hold none of the words but say
+something similar come last, under „Nur sinngemäß ähnlich“, and the count
+names them apart („3 Treffer · 52 sinngemäß ähnlich“).
+
 ## For maintainers
 
 The bindings and the cheatsheet share one source of truth,

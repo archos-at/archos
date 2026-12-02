@@ -45,7 +45,7 @@ export function useMarkDeviations(review: DocumentReview, check: RoomScheduleChe
       if (!plan) continue
       const [x, y, w, h] = plan.box
       const place = { page: plan.page, shape: 'region' as const, x, y, w: Math.min(Math.max(w, 0.005), 1 - x), h: Math.min(Math.max(h, 0.005), 1 - y) }
-      const created = await review.create({ kind: 'defect', body, basis }, place).catch(() => null)
+      const created = await review.create({ kind: 'defect', body, basis, finding: 'deviation' }, place).catch(() => null)
       if (!created) {
         setState({ phase: 'failed' })
         return

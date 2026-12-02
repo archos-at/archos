@@ -152,6 +152,8 @@ async def test_a_refusal_carries_a_code_the_interface_words_and_the_text_a_model
         ("two_regions", False, "two_regions"),
         ("too_flat", False, "too_flat"),
         ("too_dense", False, "too_dense"),
+        ("no_room", False, "no_room"),
+        ("no_symbol", False, "no_symbol"),
         ("other", False, "other"),
     ],
 )
@@ -226,3 +228,32 @@ async def test_a_drawing_the_bff_names_by_id_is_read_by_that_id(looked_up) -> No
         await tape.run_tape(request)
 
     assert looked_up[0]["query"]["documentId"] == document_id
+
+
+async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_polygon_takes(looked_up) -> None:
+    loaded = await _loaded()
+    request = _request("room", [FLOOR.share(2.0, 1.0)])
+
+    data = tape.measured(loaded, request)["measurement"]
+    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+
+    assert answered and f"area: {data['value']:.3f} m²" in text
+    assert data["value"] == pytest.approx(12.0, abs=1e-3) and data["unit"] == "m2"
+    assert len(data["points"]) == 4 and data["room"] == ["Wohnen"]
+    assert data["printedCheck"] == {"text": "12,00 m2", "agrees": True}
+    assert measure_register.shape_of(measured).quantity == "area"
+
+
+async def test_a_count_takes_two_corners_and_answers_a_box_for_each(looked_up) -> None:
+    loaded = await _loaded()
+
+    found = tape.measured(loaded, _request("count", [FLOOR.share(7.4, 1.9), FLOOR.share(5.9, 0.7)]))["count"]
+
+    assert found["total"] == 1 and len(found["boxes"]) == 1 and len(found["example"]) == 4
+
+
+@pytest.mark.parametrize(("operation", "points"), [("room", 2), ("count", 1), ("count", 3)])
+async def test_a_room_takes_one_point_and_a_count_two(looked_up, operation, points) -> None:
+    loaded = await _loaded()
+
+    assert "noNumber" in tape.measured(loaded, _request(operation, CORNERS[:1] * points))

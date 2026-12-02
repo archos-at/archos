@@ -257,6 +257,30 @@
         },
         {
           "section": "features",
+          "area": "general",
+          "text": {
+            "en": "The search reads what you type: *.ifc or „IFC-Dateien“ lists every IFC file, EP-0* finds names like it, words in quotes are found exactly as written, a minus before a word leaves out what says it, projekt:Holzbau keeps to one project and „von Thomas“ to what Thomas uploaded. What it read stands under the field as a chip you can take away.",
+            "de": "Die Suche erkennt Ihre Eingabe: *.ifc oder „IFC-Dateien“ listet alle IFC-Dateien auf, EP-0* findet ähnliche Namen, Wörter in Anführungszeichen werden exakt so gefunden, ein Minus vor einem Wort schließt Treffer mit diesem Wort aus, projekt:Holzbau beschränkt die Suche auf ein Projekt und „von Thomas“ auf Dateien, die Thomas hochgeladen hat. Was die Suche erkannt hat, erscheint unter dem Feld als Chip, den Sie entfernen können."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
+            "en": "A file is found by its name when the name holds all your words, in any order, so „FZK Haus“ finds AC20-FZK-Haus.ifc.",
+            "de": "Eine Datei wird über ihren Namen gefunden, wenn dieser alle Ihre Suchbegriffe in beliebiger Reihenfolge enthält. So finden Sie mit „FZK Haus“ die Datei AC20-FZK-Haus.ifc."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
+            "en": "Hits that only say something similar now come last, under „Nur sinngemäß ähnlich“, and the count names them apart. When there is no file of a type, the search says so in plain words.",
+            "de": "Treffer, die nur etwas Ähnliches aussagen, erscheinen jetzt zuletzt unter „Nur sinngemäß ähnlich“, und die Anzahl weist sie separat aus. Wenn keine Datei eines bestimmten Typs vorhanden ist, weist die Suche in klaren Worten darauf hin."
+          }
+        },
+        {
+          "section": "features",
           "area": "tasks",
           "text": {
             "en": "A skill can now be personal, for the whole office or for one project, and each stands where it belongs: yours on your profile, the office's on the Organisation page, a project's under its settings. When two share a name, the project's is used, then yours, then the office's.",

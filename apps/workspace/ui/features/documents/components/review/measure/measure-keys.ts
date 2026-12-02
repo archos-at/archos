@@ -1,7 +1,7 @@
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { TapeMode } from '../../../hooks/use-sheet-tape'
 
-const MODE_BY_KEY: Record<string, TapeMode> = { d: 'distance', w: 'path', f: 'area' }
+const MODE_BY_KEY: Record<string, TapeMode> = { d: 'distance', w: 'path', f: 'area', a: 'room', z: 'count' }
 
 export function measureKey(
   key: string,
