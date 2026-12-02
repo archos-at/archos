@@ -267,6 +267,26 @@
     "step": null
    }
   },
+  "recheckMarks": {
+   "summary": "Say what became of each open mark of an older revision on the newer one, then resolve or carry it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-recheck"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/revision-compare/recheck-list.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  },
   "planCheck": {
    "summary": "Check plans against each other: a check plan a person starts, its findings set on the sheets",
    "tool": null,

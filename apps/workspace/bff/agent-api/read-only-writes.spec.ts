@@ -20,6 +20,7 @@ const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
   'project-cleanup-propose': 'proposeCleanup returns a list of candidates (rules and a model call); deletes and stores nothing.',
   'project-consistency-check': 'checkProjectConsistency asks the model about the fields sent; the profile is not saved.',
   'document-measure': 'measureOnDocument asks the engine about points on a page of the stored file; the POST carries the points. It stores nothing.',
+  'annotation-recheck': 'recheckAnnotations reads the older revision’s marks and asks the backend where each lies now; stores no result.',
   'document-revision-compare': 'compareRevisionVisually compares two Fassungen in the backend; stores no result.',
   'project-room-schedule-compare': 'compareRoomSchedule reads the stored plans and the schedule in the backend; stores no result.',
   'document-revision-candidates': 'probeProjectRevisionCandidates / probeOfficeShelfRevisionCandidates list earlier revisions by name.',

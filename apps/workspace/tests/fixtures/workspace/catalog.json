@@ -1254,6 +1254,15 @@
    "describe": "{\"name\":\"annotation-list\",\"domain\":\"review\",\"summary\":\"List the annotations on a document\",\"description\":\"Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).\",\"annotations\":{\"title\":\"List the annotations on a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "annotation-recheck",
+   "domain": "review",
+   "summary": "Recheck an older revision’s open marks here",
+   "description": "What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-recheck\",\"domain\":\"review\",\"summary\":\"Recheck an older revision’s open marks here\",\"description\":\"What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.\",\"annotations\":{\"title\":\"Recheck an older revision’s open marks here\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"older\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The document id of the older revision whose open marks are rechecked on this one.\"}},\"required\":[\"older\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"],\"examples\":[{\"params\":{\"id\":\"5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e\"},\"body\":{\"older\":\"2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11\"}}]}}"
+  },
+  {
    "name": "annotation-reply-delete",
    "domain": "review",
    "summary": "Take back one of your own replies",
@@ -2890,7 +2899,7 @@
    "project-annotation-list",
    "project-annotations-export",
    "feedback-thread-reply",
-   "plan-check-finding-add"
+   "annotation-recheck"
   ],
   "Anmerkung beantworten": [
    "annotation-get",
@@ -2901,8 +2910,8 @@
    "annotation-reply-update",
    "project-annotation-list",
    "project-annotations-export",
-   "plan-check-finding-add",
-   "document-copy-run-start"
+   "annotation-recheck",
+   "plan-check-finding-add"
   ],
   "conversation share": [
    "conversation-create",

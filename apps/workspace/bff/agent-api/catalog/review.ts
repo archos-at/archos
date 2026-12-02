@@ -26,6 +26,7 @@ import {
   ANNOTATION_EXPORT_SCOPES,
 } from '@/lib/annotations/export-request'
 import { projectProtocolQuerySchema } from '@/lib/annotations/project-types'
+import { annotationRecheckBodySchema } from '@/lib/annotations/recheck-wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wire'
@@ -281,6 +282,22 @@ export const reviewOperations = [
     params: annotationParams,
     body: updateAnnotationRequestSchema,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/route'),
+  },
+  {
+    name: 'annotation-recheck',
+    domain: 'review',
+    summary: 'Recheck an older revision’s open marks here',
+    description:
+      'What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; ' +
+      'null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the ' +
+      'person’s yes, resolve the older mark or carry it where `canCarry`.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/recheck',
+    params: documentParams,
+    body: annotationRecheckBodySchema,
+    readOnly: true,
+    examples: [{ params: { id: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e' }, body: { older: '2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11' } }],
+    load: () => import('@/app/api/documents/[id]/annotations/recheck/route'),
   },
   {
     name: 'annotation-delete',
