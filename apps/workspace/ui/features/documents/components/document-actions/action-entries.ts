@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Link2,
   Lock,
+  Tag,
 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { isRenditionSource } from '@/lib/documents/preview-types'
@@ -34,6 +35,7 @@ export type DocumentActionKind =
   | 'copyOriginPath'
   | 'copyLink'
   | 'openNewTab'
+  | 'tags'
   | 'delete'
   | 'reingest'
   | 'cancel'
@@ -47,6 +49,7 @@ export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'downloadPdf',
   'rename',
   'move',
+  'tags',
   'copyLink',
   'copyOriginPath',
   'delete',
@@ -77,6 +80,7 @@ export interface DocumentActionLabels {
   copyOriginPath: string
   copyLink?: string
   openNewTab?: string
+  tags?: string
   delete: string
   reingest: string
   reingesting: string
@@ -110,6 +114,7 @@ export interface DocumentActionEntriesInput {
   onCopyOriginPath?: () => void
   onCopyLink?: () => void
   onOpenNewTab?: () => void
+  onEditTags?: () => void
 }
 
 export type ReingestOffer = 'retry' | 'reread'
@@ -161,6 +166,7 @@ export function documentActionEntries({
   onCopyOriginPath,
   onCopyLink,
   onOpenNewTab,
+  onEditTags,
 }: DocumentActionEntriesInput): ActionMenuEntry[] {
   const destinations = sortedDestinations ?? (folders ? sortedFolderDestinations(folders) : undefined)
   const offers = (kind: DocumentActionKind): boolean => {
@@ -169,6 +175,7 @@ export function documentActionEntries({
     if (kind === 'readOnly') return Boolean(labels.readOnly)
     if (kind === 'downloadPdf') return Boolean(onDownloadPdf) && isRenditionSource(document)
     if (kind === 'open') return Boolean(onOpen)
+    if (kind === 'tags') return canManage && Boolean(onEditTags && labels.tags)
     if (kind === 'copyLink') return Boolean(onCopyLink && labels.copyLink)
     if (kind === 'openNewTab') return Boolean(onOpenNewTab && labels.openNewTab)
     if (kind === 'ask') return Boolean(onAsk)
@@ -272,7 +279,7 @@ export function documentActionEntries({
     })
   }
 
-  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('copyLink') || offers('copyOriginPath')) {
+  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
     pushSep()
   }
 
@@ -349,6 +356,16 @@ export function documentActionEntries({
           }
         }),
       ],
+    })
+  }
+  if (offers('tags') && onEditTags && labels.tags) {
+    entries.push({
+      type: 'item',
+      id: 'tags',
+      label: labels.tags,
+      icon: Tag,
+      onSelect: onEditTags,
+      testId: 'document-action-tags',
     })
   }
   if (offers('copyLink') && onCopyLink && labels.copyLink) {

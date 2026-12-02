@@ -760,6 +760,7 @@ export const files: typeof en.files = {
     open: 'Öffnen',
     ask: 'Danach fragen',
     select: 'Auswählen',
+    editTags: 'Schlagwörter …',
     copyLink: 'Link kopieren',
     openNewTab: 'In neuem Tab öffnen',
     copyOriginPath: 'Herkunftspfad kopieren',

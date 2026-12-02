@@ -292,6 +292,7 @@ function ShelfListing({
         onSelectMode={mayPick ? () => startSelection(file.id) : undefined}
         moveInSheet={moveInSheet}
         linkable
+        onTagsUpdated={handlers.onTagsUpdated}
       >
         {node}
       </DocumentObjectMenu>

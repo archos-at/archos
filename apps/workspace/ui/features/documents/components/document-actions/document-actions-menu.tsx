@@ -1,5 +1,6 @@
 'use client'
 
+import { DocumentTagsDialog } from './document-tags-dialog'
 import { useRef, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
@@ -46,8 +47,9 @@ export function useMoveInSheet(): boolean {
 }
 
 export interface DocumentActionsMenuProps {
-  document: ActionableDocument & { originPath?: string | null }
+  document: ActionableDocument & { originPath?: string | null; tags?: readonly string[] | null }
   scope: DocumentScope
+  onTagsUpdated?: (documentId: string, tags: string[]) => void
   actions?: readonly DocumentActionKind[]
   canManage?: boolean
   onRenamed?: (documentId: string, displayName: string | null) => void
@@ -87,6 +89,7 @@ export function useDocumentActionMenu({
   extraEntries = NO_ENTRIES,
   moveInSheet = false,
   linkable = false,
+  onTagsUpdated,
   live = true,
   returnsFocusToObject = false,
 }: Omit<DocumentActionsMenuProps, 'trigger' | 'align' | 'side'> & {
@@ -96,6 +99,7 @@ export function useDocumentActionMenu({
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const filesT = useTranslations(filesCopy)
   const [renameOpen, setRenameOpen] = useState(false)
+  const [tagsOpen, setTagsOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [rereadOpen, setRereadOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
@@ -165,6 +169,7 @@ export function useDocumentActionMenu({
       move: t('actions.move'),
       copyOriginPath: t('actions.copyOriginPath'),
       copyLink: t('actions.copyLink'),
+      tags: filesT('actions.editTags'),
       openNewTab: t('actions.openNewTab'),
       delete: t('actions.delete'),
       reingest: t('actions.reingest'),
@@ -204,6 +209,12 @@ export function useDocumentActionMenu({
     onMove: (folderId, folderName) => void documentActions.move(folderId, folderName),
     onCopyOriginPath: document.originPath ? copyOriginPath : undefined,
     onCopyLink: linkable ? copyLink : undefined,
+    onEditTags: onTagsUpdated
+      ? () => {
+          remember()
+          setTagsOpen(true)
+        }
+      : undefined,
     onOpenNewTab: linkable ? () => window.open(documentLink(), '_blank', 'noopener') : undefined,
   })
   const entries: readonly ActionMenuEntry[] =
@@ -211,6 +222,17 @@ export function useDocumentActionMenu({
 
   const dialogs = (
     <>
+      {entries.some((entry) => entry.type === 'item' && entry.id === 'tags') && (
+        <DocumentTagsDialog
+          open={tagsOpen}
+          onOpenChange={setTagsOpen}
+          documentId={document.id}
+          name={documentActions.name}
+          tags={document.tags ?? []}
+          onTagsUpdated={onTagsUpdated}
+          onCloseAutoFocus={returnFocus}
+        />
+      )}
       {moveInSheet && entries.some((entry) => entry.type === 'item' && entry.id === 'move') && (
         <FolderPickerSheet
           open={moveOpen}

@@ -746,6 +746,7 @@ export const files = {
     open: 'Open',
     ask: 'Ask about this',
     select: 'Select',
+    editTags: 'Tags …',
     copyLink: 'Copy link',
     openNewTab: 'Open in new tab',
     copyOriginPath: 'Copy origin path',

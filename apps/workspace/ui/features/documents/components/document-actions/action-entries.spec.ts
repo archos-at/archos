@@ -73,6 +73,12 @@ describe('documentActionEntries', () => {
     expect(ids(DOCUMENT, { onOpen: vi.fn() })).not.toContain('copy-link')
   })
 
+  it('offers „Schlagwörter …“ to whoever may change the file, and to no reader who may only read', () => {
+    const tagged = { labels: { ...LABELS, tags: 'Tags …' }, onEditTags: vi.fn() }
+    expect(ids(DOCUMENT, tagged)).toEqual(['download', 'rename', 'tags', 'delete'])
+    expect(ids(DOCUMENT, { ...tagged, canManage: false })).not.toContain('tags')
+  })
+
   it('offers the PDF form of a file that is read through one, beside the original (ADR-0152)', () => {
     const onDownloadPdf = vi.fn()
     expect(ids({ id: 'd', filename: 'Katasterauszug.dxf', displayName: null }, { onDownloadPdf })).toEqual([
