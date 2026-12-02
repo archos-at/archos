@@ -133,12 +133,12 @@ def _completion_body(
 
 
 async def _first_accepted(
-    client: httpx.AsyncClient, cred: ResolvedCredential, messages: list[dict[str, str]], max_tokens: int
+    client: httpx.AsyncClient, url: str, cred: ResolvedCredential, messages: list[dict[str, str]], max_tokens: int
 ) -> dict[str, Any]:
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
     for effort in REASONING_EFFORTS:
         body = _completion_body(cred, messages, max_tokens, effort)
-        response = await client.post(f"{cred.base_url}/chat/completions", json=body, headers=headers)
+        response = await client.post(url, json=body, headers=headers)
         if effort is None or not _reasoning_refused(response):
             response.raise_for_status()
             return response.json()
@@ -150,7 +150,7 @@ async def _complete(cred: ResolvedCredential, messages: list[dict[str, str]], ma
         observed_generation("dictation-polish", model=cred.model, messages=messages) as generation,
         limited_async_http_client(cls=provider_limiter.INTERACTIVE, timeout=timeout) as client,
     ):
-        data = await _first_accepted(client, cred, messages, max_tokens)
+        data = await _first_accepted(client, f"{cred.base_url}/chat/completions", cred, messages, max_tokens)
         generation.finish(data)
         return data
 
