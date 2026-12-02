@@ -92,6 +92,19 @@ class RevisionPagesResponse(BaseModel):
     )
 
 
+class CompareFigureModel(BaseModel):
+    kind: Literal["changed", "added", "removed"]
+    before: str | None
+    after: str | None
+
+
+class CompareChangeModel(BaseModel):
+    figures: list[CompareFigureModel]
+    more_figures: int = 0
+    lines: Literal["changed", "added", "removed"] | None = None
+    markup: str | None = Field(None, description="The kind of a markup drawn over the PDF (ink, stamp, ...)")
+
+
 class CompareRegionModel(BaseModel):
     page: int
     x: float
@@ -99,6 +112,15 @@ class CompareRegionModel(BaseModel):
     w: float
     h: float
     label: str
+    change: CompareChangeModel | None = Field(None, description="With geometry: what changed there, as data.")
+
+
+class CompareFactsModel(BaseModel):
+    places: int
+    unmarked: int
+    shifted: bool
+    anchors: int
+    markups: int
 
 
 class CompareAlignmentModel(BaseModel):
@@ -120,6 +142,7 @@ class RevisionCompareResponse(BaseModel):
         description="geometry: read from both files' linework and text, exact; "
         "vision: a model compared the two pictures.",
     )
+    facts: CompareFactsModel | None = Field(None, description="With geometry: the counts the summary words.")
     alignment: CompareAlignmentModel | None = Field(
         None, description="With geometry: how the older page lies on the newer one."
     )
@@ -346,6 +369,7 @@ async def _geometric(
         summary=list(found.summary),
         method="geometry",
         alignment=CompareAlignmentModel(matrix=found.matrix, anchors=found.anchors),
+        facts=CompareFactsModel(**found.facts),
         model="geometry",
         cached=False,
     )

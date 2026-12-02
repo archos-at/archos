@@ -48,6 +48,7 @@ import {
   type PageAnswer,
 } from './lib/regions'
 import { NEWER_INK, OLDER_INK, UNCHANGED_INK, paperVariables } from './lib/tint'
+import { factsWords, wordedRegions } from './lib/change-words'
 import { useActiveRegion } from './use-active-region'
 import { usePageSize, usePageSource } from './use-page-sources'
 import { useStageGestures } from './use-stage-gestures'
@@ -125,14 +126,24 @@ export function RevisionCompare({
   if (visual.state === 'done' && askedPage !== null) {
     const known = answers.get(askedPage)
     if (!known || known.regions !== visual.regions || known.summary !== visual.summary) {
-      setAnswers(new Map(answers).set(askedPage, { regions: visual.regions, summary: visual.summary, alignment: visual.alignment }))
+      setAnswers(
+        new Map(answers).set(askedPage, {
+          regions: visual.regions,
+          summary: visual.summary,
+          alignment: visual.alignment,
+          facts: visual.facts,
+        }),
+      )
     }
   }
-  const shown = useMemo(() => (answers.size > 0 ? mergeAnswers(answers) : [...overlays]), [answers, overlays])
+  const shown = useMemo(
+    () => (answers.size > 0 ? wordedRegions(t, mergeAnswers(answers)) : [...overlays]),
+    [answers, overlays, t],
+  )
   const numbered = useMemo(() => numberRegions(shown), [shown])
   const groups = useMemo(
-    () => groupByPage(numbered, new Map([...answers].map(([answered, answer]) => [answered, answer.summary]))),
-    [numbered, answers],
+    () => groupByPage(numbered, new Map([...answers].map(([answered, answer]) => [answered, answer.facts ? factsWords(t, answer.facts) : answer.summary]))),
+    [numbered, answers, t],
   )
   const onPage = useMemo(() => regionsOnPage(numbered, current), [numbered, current])
   const activeRegion = useActiveRegion()
