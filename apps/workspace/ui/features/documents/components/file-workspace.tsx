@@ -26,6 +26,7 @@ import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortEntry } from '../hooks/use-root-sort-entry'
 import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
+import { UploadIntoContext } from '../hooks/use-upload-into'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
@@ -193,7 +194,7 @@ function ShelfListing({
   const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
-  const { exit: exitSelection, set: setSelection, start: startSelection, replace: replaceSelection } = selection
+  const { exit: exitSelection, start: startSelection, replace: replaceSelection } = selection
   const searchingNow = search.query.trim() !== '' || search.semantic.active
   const sliceOpen = briefSurface.slice !== undefined
   useEffect(() => {
@@ -204,7 +205,8 @@ function ShelfListing({
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
 
-  const pickFilesRef = useRef<(() => void) | null>(null)
+  const pickFilesRef = useRef<((folderId?: string | null) => void) | null>(null)
+  const uploadInto = useCallback((folderId: string) => pickFilesRef.current?.(folderId), [])
   const pickFolderRef = useRef<(() => void) | null>(null)
   const uploader = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]>) =>
     canManage && writableHere ? (
@@ -319,6 +321,7 @@ function ShelfListing({
     <PreviewStepsProvider steps={steps}>
     <SelectionGroupProvider group={group}>
     <ZipDownloadContext.Provider value={zip}>
+    <UploadIntoContext.Provider value={canManage ? uploadInto : null}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -581,6 +584,7 @@ function ShelfListing({
     </div>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
+    </UploadIntoContext.Provider>
     </ZipDownloadContext.Provider>
     </SelectionGroupProvider>
     </PreviewStepsProvider>

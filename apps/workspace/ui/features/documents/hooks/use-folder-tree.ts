@@ -304,7 +304,7 @@ export function useFolderTree({
       )
       return true
     },
-    [foldersUrl, binHref, t, locale, router, folders, files, documentCountIn, selectedFolderId, onSelectFolder, load, reloadFiles]
+    [foldersUrl, binHref, t, locale, router, folders, files, documentCountIn, selectedFolderId, onSelectFolder, load, reloadFiles, restoreBinned]
   )
 
   const isFirstLoad = isLoading && !hasAnswer

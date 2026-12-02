@@ -465,6 +465,7 @@ export const files = {
     allFiles: 'All Files',
     backTo: 'Back to {name}',
     newFolder: 'Create folder',
+    uploadInto: 'Upload here …',
     newInside: 'Create folder inside',
     open: 'Open',
     move: 'Move to folder',

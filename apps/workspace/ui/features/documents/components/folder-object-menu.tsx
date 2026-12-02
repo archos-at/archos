@@ -7,6 +7,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { folderActionEntries } from './folder-action-entries'
 import { useZipDownloadContext } from '../hooks/use-zip-download'
+import { useUploadInto } from '../hooks/use-upload-into'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 
@@ -52,6 +53,7 @@ export function FolderObjectMenu({
   const t = useTranslations(filesCopy)
   const [moveOpen, setMoveOpen] = useState(false)
   const zip = useZipDownloadContext()
+  const uploadInto = useUploadInto()
   const pickerDestinations = useMemo(
     () =>
       moveOpen ? sortedFolderDestinations(folders).filter(({ folder: dest }) => dest.id !== folder.id) : [],
@@ -72,6 +74,7 @@ export function FolderObjectMenu({
           describe: t('folders.describe'),
           readOnly: t('folders.access.readOnlyMenu'),
           downloadZip: t('zipDownload.action'),
+          uploadInto: t('folders.uploadInto'),
         },
         folders,
         canAcceptMove,
@@ -84,10 +87,12 @@ export function FolderObjectMenu({
         onAccess,
         onDelete,
         onDownloadZip: zip ? () => zip.downloadFolder(folder.id) : undefined,
+        onUploadInto: uploadInto ? () => uploadInto(folder.id) : undefined,
         readOnly,
       }),
     [
       zip,
+      uploadInto,
       moveInSheet,
       readOnly,
       folder,

@@ -474,6 +474,7 @@ export const files: typeof en.files = {
     allFiles: 'Alle Dateien',
     backTo: 'Zurück zu {name}',
     newFolder: 'Ordner anlegen',
+    uploadInto: 'Hierher hochladen …',
     newInside: 'Ordner darin anlegen',
     open: 'Öffnen',
     move: 'In Ordner verschieben',
