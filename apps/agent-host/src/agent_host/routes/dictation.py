@@ -20,6 +20,8 @@ from agent.common.cost_tracking import USAGE_ACTIVITY_DICTATION
 from agent.common.cost_tracking import USAGE_ROLE_DICTATION
 from agent.common.cost_tracking import CostTracker
 from agent.common.cost_tracking import UsageEvent
+from agent.common.cost_tracking import cost_tracker_var
+from agent.common.cost_tracking import record_completion_usage
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.credential_resolution import read_api_key_env
 from agent.common.credential_resolution import resolve_llm_credential
@@ -30,6 +32,8 @@ from agent.common.openrouter import targets_openrouter
 from ..models.writing_requests import MAX_DICTATION_AUDIO_BYTES
 from ..models.writing_requests import DictationRequest
 from ..models.writing_requests import DictationResponse
+from ._dictation_polish import Polished
+from ._dictation_polish import polish_transcript
 from ._dictation_text import clean_transcript
 from .internal_auth import _require_internal_token
 
@@ -44,7 +48,14 @@ OWN_KEY_MODELS = ("gpt-4o-transcribe", "whisper-1")
 _OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 _OPENAI_BASE = "https://api.openai.com/v1"
 
-_ATTEMPT_TIMEOUT_SECONDS = 25.0
+_MIN_ATTEMPT_TIMEOUT_SECONDS = 25.0
+_MAX_ATTEMPT_TIMEOUT_SECONDS = 120.0
+
+
+def attempt_timeout(duration_ms: int | None) -> float:
+    seconds = (duration_ms or 0) / 1000
+    return min(_MAX_ATTEMPT_TIMEOUT_SECONDS, _MIN_ATTEMPT_TIMEOUT_SECONDS + seconds / 5)
+
 
 _MIME_TYPES = {"webm": "audio/webm", "ogg": "audio/ogg", "m4a": "audio/mp4"}
 
@@ -133,11 +144,11 @@ def parse_transcription(data: Any, *, model: str, own_key: bool, generation_id: 
     )
 
 
-async def _attempt(cred: ResolvedCredential, model: str, audio: bytes, audio_format: str, hint: str):
+async def _attempt(
+    cred: ResolvedCredential, model: str, audio: bytes, audio_format: str, hint: str, timeout: float
+) -> Transcription | None:
     try:
-        async with limited_async_http_client(
-            cls=provider_limiter.INTERACTIVE, timeout=_ATTEMPT_TIMEOUT_SECONDS
-        ) as client:
+        async with limited_async_http_client(cls=provider_limiter.INTERACTIVE, timeout=timeout) as client:
             response = await _post_audio(client, cred, model, audio, audio_format, hint)
             response.raise_for_status()
             data = response.json()
@@ -154,16 +165,23 @@ async def _attempt(cred: ResolvedCredential, model: str, audio: bytes, audio_for
     return None
 
 
-async def transcribe(cred: ResolvedCredential, audio: bytes, audio_format: str, hint: str) -> Transcription | None:
+async def transcribe(
+    cred: ResolvedCredential, audio: bytes, audio_format: str, hint: str, duration_ms: int | None = None
+) -> Transcription | None:
+    timeout = attempt_timeout(duration_ms)
     for model in dictation_models(cred.base_url):
-        result = await _attempt(cred, model, audio, audio_format, hint)
+        result = await _attempt(cred, model, audio, audio_format, hint, timeout)
         if result is not None:
             return result
     return None
 
 
 def record_dictation_cost(
-    organization_id: str | None, user_id: str | None, result: Transcription, duration_ms: int | None
+    organization_id: str | None,
+    user_id: str | None,
+    result: Transcription,
+    duration_ms: int | None,
+    polished: Polished | None = None,
 ) -> None:
     if not organization_id:
         return
@@ -186,6 +204,14 @@ def record_dictation_cost(
             audio_seconds=round(seconds, 2),
         )
     )
+    if polished is not None:
+        token = cost_tracker_var.set(tracker)
+        try:
+            record_completion_usage(
+                polished.response, role=USAGE_ROLE_DICTATION, requested_model=polished.model, is_byok=polished.is_byok
+            )
+        finally:
+            cost_tracker_var.reset(token)
     tracker.flush(wait=False)
 
 
@@ -206,7 +232,10 @@ def add_dictation_routes(router: APIRouter) -> None:
         response_model=DictationResponse,
         tags=["conversations"],
         summary="Transcribe one dictated utterance for the chat composer",
-        description="Transcribes recorded audio without fixing its language and removes filler sounds.",
+        description=(
+            "Transcribes recorded audio without fixing its language, removes filler sounds, and has the "
+            "organization's small model polish it into the message the speaker would have typed."
+        ),
     )
     async def dictation(
         request: DictationRequest,
@@ -223,11 +252,16 @@ def add_dictation_routes(router: APIRouter) -> None:
         if not cred.api_key:
             return DictationResponse(error="transcription_not_configured")
 
-        result = await transcribe(cred, audio, request.format, wording_hint(request.locale))
+        result = await transcribe(cred, audio, request.format, wording_hint(request.locale), request.duration_ms)
         if result is None:
             return DictationResponse(error="transcription_failed")
 
-        record_dictation_cost(x_grid_organization_id, x_grid_user_id, result, request.duration_ms)
+        cleaned = clean_transcript(result.text)
+        polished = await polish_transcript(cleaned, request.locale, x_grid_organization_id)
+        record_dictation_cost(x_grid_organization_id, x_grid_user_id, result, request.duration_ms, polished)
         return DictationResponse(
-            text=clean_transcript(result.text), audio_seconds=result.audio_seconds, model=result.model
+            text=polished.text if polished else cleaned,
+            polished=polished is not None,
+            audio_seconds=result.audio_seconds,
+            model=result.model,
         )

@@ -17,6 +17,7 @@ import {
 import { detectRecordingSupport, isMicrophoneDenied, type RecordingSupport } from '../lib/recording-support'
 
 export {
+  HOLD_TO_TALK_MS,
   MIN_RECORDING_MS,
   SILENCE_RMS,
   WAVE_BARS,
@@ -213,6 +214,18 @@ export function useDictation({ locale, onTranscript, onError }: UseDictationOpti
 
   const state = useMemo(() => dictationStateOf(snapshot), [snapshot])
   const toggle = useCallback(() => send({ type: 'toggle' }), [send])
+  const release = useCallback((heldMs: number) => send({ type: 'release', heldMs }), [send])
+  const cancel = useCallback(() => send({ type: 'cancel' }), [send])
 
-  return { state, toggle }
+  const listening = state.phase === 'starting' || state.phase === 'recording'
+  useEffect(() => {
+    if (!listening) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) cancel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [listening, cancel])
+
+  return { state, toggle, release, cancel }
 }

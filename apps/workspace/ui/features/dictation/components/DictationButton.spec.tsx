@@ -423,3 +423,47 @@ describe('DictationButton', () => {
     expect(FakeRecorder.startedWith).toEqual([])
   })
 })
+
+describe('hold to talk and discard', () => {
+  test('holding the button records, and letting go inserts', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ text: 'Prüf das Stiegenhaus.' })))
+    const { onTranscript } = renderButton()
+
+    fireEvent.pointerDown(await screen.findByTestId('dictation-button'), { button: 0 })
+    await screen.findByTestId('dictation-recording')
+    await act(async () => {
+      vi.advanceTimersByTime(2000)
+    })
+    fireEvent.pointerUp(window)
+
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Prüf das Stiegenhaus.'))
+  })
+
+  test('a quick tap keeps recording until the next press', async () => {
+    renderButton()
+
+    const button = await screen.findByTestId('dictation-button')
+    fireEvent.pointerDown(button, { button: 0 })
+    fireEvent.pointerUp(window)
+    await screen.findByTestId('dictation-recording')
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(screen.getByTestId('dictation-recording')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('Escape discards the recording without sending it', async () => {
+    const { onTranscript, onError } = renderButton()
+
+    await recordFor(2000)
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await screen.findByTestId('dictation-button')
+    expect(track.stop).toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(onTranscript).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+  })
+})

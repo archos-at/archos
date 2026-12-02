@@ -11,20 +11,20 @@ import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import {
   MAX_DICTATION_AUDIO_BYTES,
+  MAX_DICTATION_DURATION_MS,
   dictationFormatOf,
   type DictationResult,
 } from './contract'
 
-const MAX_REPORTED_DURATION_MS = 120_000
+const BACKEND_TIMEOUT_MS = 300_000
 
-const BACKEND_TIMEOUT_MS = 60_000
-
-export type DictationSecondsBucket = 'lt10' | '10to60' | 'gt60'
+export type DictationSecondsBucket = 'lt10' | '10to60' | '60to300' | 'gt300'
 
 export const dictationSecondsBucket = (durationMs: number | null): DictationSecondsBucket | undefined => {
   if (durationMs === null) return undefined
   if (durationMs < 10_000) return 'lt10'
-  return durationMs <= 60_000 ? '10to60' : 'gt60'
+  if (durationMs <= 60_000) return '10to60'
+  return durationMs <= 300_000 ? '60to300' : 'gt300'
 }
 
 export interface DictationInput {
@@ -35,6 +35,7 @@ export interface DictationInput {
 
 interface BackendDictationResponse {
   text?: string
+  polished?: boolean
   error?: string | null
 }
 
@@ -87,7 +88,7 @@ export async function transcribeDictation(
   const format = checkedFormat(input.audio)
   const audioBase64 = Buffer.from(await input.audio.arrayBuffer()).toString('base64')
   const durationMs =
-    input.durationMs === null ? null : Math.min(Math.max(Math.round(input.durationMs), 0), MAX_REPORTED_DURATION_MS)
+    input.durationMs === null ? null : Math.min(Math.max(Math.round(input.durationMs), 0), MAX_DICTATION_DURATION_MS)
 
   const response = await postToBackend(session, {
     audio_base64: audioBase64,
@@ -106,11 +107,12 @@ export async function transcribeDictation(
     throw toApiError(data.error)
   }
   const text = typeof data.text === 'string' ? data.text : ''
+  const polished = data.polished === true
   captureServer({
     event: 'dictation_used',
     distinctId: session.userId,
     organizationId: session.organizationId,
-    properties: { seconds_bucket: dictationSecondsBucket(durationMs), empty: text.trim() === '' },
+    properties: { seconds_bucket: dictationSecondsBucket(durationMs), empty: text.trim() === '', polished },
   })
   return { text }
 }

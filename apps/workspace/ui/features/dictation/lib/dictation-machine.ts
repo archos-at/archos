@@ -7,6 +7,7 @@ export const SILENCE_RMS = 0.01
 export const MIN_RECORDING_MS = 400
 export const MICROPHONE_ANSWER_LIMIT_MS = 120_000
 export const STOP_LIMIT_MS = 2_000
+export const HOLD_TO_TALK_MS = 400
 export const WAVE_BARS = 14
 const WAVE_FULL_RMS = 0.25
 
@@ -55,7 +56,11 @@ export type CaptureEvent =
   | { type: 'level.sampled'; level: number; elapsedSeconds: number }
   | { type: 'recording.finished'; audio: Blob; durationMs: number; meterTrusted: boolean }
 
-export type DictationEvent = { type: 'toggle' } | CaptureEvent
+export type DictationEvent =
+  | { type: 'toggle' }
+  | { type: 'release'; heldMs: number }
+  | { type: 'cancel' }
+  | CaptureEvent
 
 export interface CaptureCommand {
   type: 'stop' | 'finish'
@@ -130,6 +135,7 @@ export const dictationMachine = setup({
         src: 'capture',
         input: ({ context }) => ({ mimeType: supportOf(context).mimeType }),
       },
+      on: { cancel: '#dictation.idle' },
       initial: 'starting',
       states: {
         starting: {
@@ -179,7 +185,10 @@ export const dictationMachine = setup({
           initial: 'live',
           states: {
             live: {
-              on: { toggle: 'stopping' },
+              on: {
+                toggle: 'stopping',
+                release: { guard: ({ event }) => event.heldMs >= HOLD_TO_TALK_MS, target: 'stopping' },
+              },
               after: { recordingLimit: 'stopping' },
             },
             stopping: {

@@ -3,6 +3,7 @@ import { createActor, fromCallback, fromPromise } from 'xstate'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import type { DictationOutcome } from './client'
 import {
+  HOLD_TO_TALK_MS,
   MICROPHONE_ANSWER_LIMIT_MS,
   MIN_RECORDING_MS,
   SILENCE_RMS,
@@ -105,6 +106,8 @@ function harness() {
 
 const EVERY_EVENT: DictationEvent[] = [
   { type: 'toggle' },
+  { type: 'release', heldMs: HOLD_TO_TALK_MS * 10 },
+  { type: 'cancel' },
   { type: 'microphone.opened' },
   { type: 'microphone.failed', key: 'failed' },
   { type: 'level.sampled', level: 0.2, elapsedSeconds: 3 },
@@ -544,4 +547,56 @@ describe('the silence gate', () => {
     expect(heldSpeech(MIN_RECORDING_MS, SILENCE_RMS / 2, true)).toBe(false)
     expect(heldSpeech(MIN_RECORDING_MS, 0, false)).toBe(true)
   })
+})
+
+describe('hold to talk', () => {
+  test('releasing a long press stops the recording it started', async () => {
+    const { actor, toRecording, capture } = harness()
+    await toRecording()
+    actor.send({ type: 'release', heldMs: HOLD_TO_TALK_MS })
+    expect(capture.commands).toEqual([{ type: 'stop' }])
+  })
+
+  test('releasing a tap keeps recording hands-free', async () => {
+    const { actor, toRecording, capture, phase } = harness()
+    await toRecording()
+    actor.send({ type: 'release', heldMs: HOLD_TO_TALK_MS - 1 })
+    expect(capture.commands).toEqual([])
+    expect(phase()).toBe('recording')
+  })
+
+  test('a release while the microphone is still asking for permission keeps recording hands-free', async () => {
+    const { actor, toStarting, capture, phase } = harness()
+    await toStarting()
+    actor.send({ type: 'release', heldMs: HOLD_TO_TALK_MS * 20 })
+    capture.report({ type: 'microphone.opened' })
+    expect(phase()).toBe('recording')
+    expect(capture.commands).toEqual([])
+  })
+})
+
+describe('cancel', () => {
+  test.each(['starting', 'recording'] as const)('discards a recording while %s, quietly', async (from) => {
+    const { actor, toStarting, toRecording, capture, phase, transcribe, onError, onTranscript } = harness()
+    await (from === 'starting' ? toStarting() : toRecording())
+    actor.send({ type: 'cancel' })
+    capture.report({ type: 'recording.finished', audio: AUDIO, durationMs: 5000, meterTrusted: false })
+    expect(phase()).toBe('idle')
+    expect(capture.released).toBe(1)
+    expect(transcribe.inputs).toEqual([])
+    expect(onError).not.toHaveBeenCalled()
+    expect(onTranscript).not.toHaveBeenCalled()
+  })
+
+  test('does not abandon a recording already on its way to the transcription', async () => {
+    const { actor, toTranscribing, phase, transcribe } = harness()
+    await toTranscribing()
+    actor.send({ type: 'cancel' })
+    expect(phase()).toBe('transcribing')
+    expect(transcribe.signal?.aborted).toBe(false)
+  })
+})
+
+test('the limit allows a long dictation', () => {
+  expect(MAX_DICTATION_SECONDS).toBeGreaterThanOrEqual(300)
 })

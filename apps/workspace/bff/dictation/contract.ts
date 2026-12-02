@@ -1,8 +1,10 @@
-export const MAX_DICTATION_SECONDS = 45
+export const MAX_DICTATION_SECONDS = 600
 
-export const MAX_DICTATION_AUDIO_BYTES = 4 * 1024 * 1024
+export const MAX_DICTATION_AUDIO_BYTES = 16 * 1024 * 1024
 
-export const DICTATION_AUDIO_BITS_PER_SECOND = 64_000
+export const DICTATION_AUDIO_BITS_PER_SECOND = 32_000
+
+export const MAX_DICTATION_DURATION_MS = 900_000
 
 export type DictationAudioFormat = 'webm' | 'ogg' | 'm4a'
 

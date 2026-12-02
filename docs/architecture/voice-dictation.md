@@ -1,9 +1,10 @@
 # Voice dictation
 
-A microphone button in the chat composer. The member presses it, speaks for up
-to 45 seconds, presses again (or waits), and clean text appears where the caret
-was. The aim is the feel of a dictation tool: speak naturally, get text you
-would have typed.
+A microphone button in the chat composer. The member clicks it, speaks for up
+to ten minutes and clicks again, or holds it while speaking and lets go; the
+message they would have typed appears where the caret was. The aim is the feel
+of a dictation tool: speak naturally, with false starts and self-corrections,
+and get clean, punctuated text.
 
 ## What is true when it works
 
@@ -14,8 +15,17 @@ would have typed.
   `apps/workspace/ui/components/ui/audio-wave.tsx`). On a touch screen the
   button stays a 44px Stop square, so the row never reflows, and a full-width
   strip above the row (`DictationStrip`) shows the level, the time against the
-  45-second limit and a progress line; the whole strip is the Stop target.
-- Recording stops by itself at 45 seconds (`MAX_DICTATION_SECONDS`).
+  ten-minute limit and a progress line; the whole strip is the Stop target.
+- Recording stops by itself at ten minutes (`MAX_DICTATION_SECONDS`).
+- **Two ways to talk.** A click starts a hands-free recording and the next
+  click stops it. A press held for `HOLD_TO_TALK_MS` (400 ms) or longer is
+  push-to-talk: letting go stops it. A release while the browser still asks
+  for the microphone keeps the recording hands-free, so answering the
+  permission prompt never ends it. Keyboard activation (Enter, Space) is a
+  click.
+- **Escape discards** a recording that is starting or running: no request, no
+  message, the composer untouched. Once the audio is on its way, Escape no
+  longer reaches it.
 - A browser with no microphone API, no supported container, a page that is not
   `https`, or a microphone permission the member denied gets the button
   **unavailable** (`aria-disabled`, dimmed), with the reason on hover and on
@@ -33,6 +43,17 @@ would have typed.
 - Fillers (`äh`, `ähm`, `öhm`, `uh`, `uhm`, `erm`, `hmm`, `umm`) are removed.
   `um` is removed only where the German preposition cannot stand: opening a
   sentence before a comma ("Um, I think …") or as an aside between commas.
+- **The transcript is written up.** The organization's Small model (Platform →
+  Models, the same one that plans law look-ups and checks answers) gets the
+  cleaned transcript with a short prompt that says it is speech: it applies
+  self-corrections ("nein, ich meine …"), fixes punctuation and misheard
+  building terms, writes numbers as typed, turns a spoken enumeration into a
+  list, and keeps the language mix, the register and the meaning. It never
+  answers what was dictated. Fewer than four words skip it.
+- **The plain transcript always stands behind it.** When the Small model fails,
+  times out (20 s), is cut off, returns nothing, or changes the word count
+  beyond half to one and a quarter of the transcript (plus six words), the
+  deterministic cleanup is inserted instead (`polished: false`).
 - Silence inserts nothing.
 - Every failure is the composer's usual inline error. The message is never
   cleared, and the chat is never affected.
@@ -53,15 +74,16 @@ would have typed.
 ```
 Browser (features/dictation)          BFF (lib/dictation)                 Python (agent_host/routes/dictation.py)        OpenRouter
 ───────────────────────────           ───────────────────                 ────────────────────────────────────        ──────────
-MediaRecorder, ≤45 s, 64 kbit/s
+MediaRecorder, ≤10 min, 32 kbit/s
 level meter: silent? → stop here
 POST /api/dictation (multipart) ──▶  session, DICTATION_LIMIT,
-                                      size ≤4 MB, format check
+                                      size ≤16 MB, format check
                                       POST /v1/dictation (JSON, ──────▶   internal token; org credential (BYOK
                                       internal token, org, user)          or platform, pinned ZDR); provider
                                                                           limiter slot; primary, then
                                                                           fallback only on failure ──────────▶  /audio/transcriptions
                                                                           clean_transcript (fillers, silence)
+                                                                          polish_transcript: Small model ─────▶  /chat/completions
                                                                           ledger: activity=dictation, audio_seconds
                                       ◀── { text } or error code ◀───────
 insertTranscript at caret ◀──────────
@@ -70,7 +92,7 @@ insertTranscript at caret ◀──────────
 | Concern | Owning code |
 |---|---|
 | The button and its states | `apps/workspace/ui/features/dictation/components/DictationButton.tsx` (`DictationButton`, presentational `DictationControl`) |
-| The phases and every move between them, the 45 s stop, the silence gate | `apps/workspace/ui/features/dictation/lib/dictation-machine.ts` (an XState machine, ADR-0179) |
+| The phases and every move between them, the ten-minute stop, hold to talk, Escape, the silence gate | `apps/workspace/ui/features/dictation/lib/dictation-machine.ts` (an XState machine, ADR-0179) |
 | The microphone, the recorder and the request the machine drives | `apps/workspace/ui/features/dictation/hooks/use-dictation.ts` |
 | The bounds that keep the button from getting stuck: two minutes for a microphone that does not answer (a second press cancels sooner), two seconds for a recorder that does not report its stop, one second for a permission query that does not answer | `MICROPHONE_ANSWER_LIMIT_MS` and `STOP_LIMIT_MS` in `apps/workspace/ui/features/dictation/lib/dictation-machine.ts`; `PERMISSION_QUERY_LIMIT_MS` in `apps/workspace/ui/features/dictation/lib/recording-support.ts` |
 | A recorder that hangs: a WebM recording is taken in one-second slices so a forced finish still holds what was said (MP4 is not sliced: Safari's slices have not been through the transcription); a forced finish with no audio on a recording the meter heard speech in says it could not be saved (`dictation.errors.notSaved`) | `RECORDER_TIMESLICE_MS` and `sliced` in `apps/workspace/ui/features/dictation/hooks/use-dictation.ts`; the `forced` state and `heardSpeech` in `apps/workspace/ui/features/dictation/lib/dictation-machine.ts` |
@@ -80,6 +102,7 @@ insertTranscript at caret ◀──────────
 | The BFF route and service | `apps/workspace/app/api/dictation/route.ts`, `apps/workspace/bff/dictation/service.ts` |
 | The provider call, models, fallback, ledger row | `apps/agent-host/src/agent_host/routes/dictation.py` |
 | Filler removal and silence phrases | `apps/agent-host/src/agent_host/routes/_dictation_text.py` |
+| The write-up: prompt, Small model, plausibility check | `apps/agent-host/src/agent_host/routes/_dictation_polish.py` |
 | The composer's side | `apps/workspace/ui/features/layout/components/InputArea.tsx` (`handleTranscript`) |
 | Preview | `/dev/dictation` |
 
@@ -99,10 +122,13 @@ Two ways were on the table:
   quality are unverified, and it may paraphrase or follow an instruction spoken
   into the microphone.
 
-**A is built.** The part of B that A lacks, removing fillers, does not need a
-model: `clean_transcript` removes them deterministically after any model, so the
-requirement no longer depends on whether a provider honours a prompt. B is worth
-revisiting only if a live test shows A's output needs more than filler removal.
+**A is built, followed by a text-only write-up.** Filler removal stays
+deterministic (`clean_transcript`), so it never depends on a prompt. What it
+cannot do, self-corrections, punctuation, lists and misheard terms, is done by
+the Small model on the *text*, not the audio: the transcription stays the
+documented endpoint with its duration and cost, and the write-up is bounded by
+a word-count check and falls back to the plain transcript. That is B's benefit
+without its risks.
 
 ## Models and fallback
 
@@ -153,7 +179,7 @@ What it settled:
   into the transcript. `clean_transcript` removed every one in all twenty
   outputs. The requirement rests on the cleanup, not on the model.
 - **Pricing:** both report `usage.cost` and `usage.seconds`. Scribe is about
-  $0.00003 per second of audio, so a 45-second dictation costs about $0.0014.
+  $0.00003 per second of audio, so a one-minute dictation costs about $0.002. The write-up adds one short Small-model call.
 - **Formats:** WebM/Opus and MP4/AAC (sent as `m4a`) both work on both models.
 - **Silence:** pure silence returns nothing; Scribe writes `[pause]` over room
   noise, which the cleanup now strips with any other short bracketed
@@ -200,13 +226,22 @@ Each item stays marked here until it is tested.
   provider; recording in a real Safari was not.
 - **An organization's own OpenAI key** (`OWN_KEY_MODELS`, multipart) was not
   tested against `api.openai.com`.
+- **The write-up on real dictations.** The prompt and the word-count bounds
+  are unit-tested with a stubbed model only. Still open: how the default Small
+  model handles a long, rambling German–English dictation, and whether the
+  bounds reject a legitimate heavy self-correction.
+- **Ten-minute recordings end to end.** The provider timeout grows with the
+  recording (25 s plus a fifth of its length, at most 120 s); a ten-minute
+  WebM/Opus file at 32 kbit/s is about 2.4 MB. Not yet sent to the provider.
 
 ## What fails how
 
 | Situation | Code | What the member sees |
 |---|---|---|
 | Rate limit reached | 429 | "Too many recordings in a short time …" |
-| Recording over 4 MB | 413 | "The recording is too large to transcribe." |
+| Recording over 16 MB | 413 | "The recording is too large to transcribe." |
 | No credential configured | 503 (`transcription_not_configured`) | "Voice input is not available right now." |
 | Both models failed, timeout, backend down | 502 (`transcription_failed`) | "The recording could not be transcribed. Your message is unchanged." |
 | Silence, or a hallucinated subtitle credit | 200, empty text | Nothing |
+| The write-up failed or went astray | 200, `polished: false` | The plain transcript, fillers removed |
+| Escape while recording | none, nothing is sent | Nothing; the composer is unchanged |

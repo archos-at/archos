@@ -2,10 +2,11 @@ import { z } from 'zod'
 import { BadRequestError } from '@/lib/api/errors'
 import { apiRoute, parseFormData } from '@/lib/api/handler'
 import { transcribeDictation } from '@/lib/dictation/service'
+import { MAX_DICTATION_DURATION_MS } from '@/lib/dictation/contract'
 import { DICTATION_LIMIT } from '@/lib/limits'
 
 const fieldsSchema = z.object({
-  durationMs: z.coerce.number().int().min(0).max(600_000).nullable(),
+  durationMs: z.coerce.number().int().min(0).max(MAX_DICTATION_DURATION_MS).nullable(),
   locale: z
     .string()
     .max(16)

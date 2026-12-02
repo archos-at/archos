@@ -99,11 +99,13 @@ export const chat = {
   },
   dictation: {
     start: 'Dictate',
-    startHint: 'Speak, and {productName} writes it into your message. Stops after {seconds} seconds.',
+    startHint:
+      'Speak naturally, and {productName} writes it up as your message. Click to start and stop, or hold while you talk. Up to {minutes} minutes.',
     starting: 'Waiting for the microphone. Press again to cancel.',
     stop: 'Stop and insert',
+    stopHint: 'Stop and insert. Esc discards the recording.',
     recording: 'Recording, {elapsed}',
-    transcribing: 'Transcribing …',
+    transcribing: 'Writing it up …',
     unavailable: {
       unsupported: 'This browser cannot record from a microphone.',
       insecure: 'Voice input needs a secure (https) connection.',

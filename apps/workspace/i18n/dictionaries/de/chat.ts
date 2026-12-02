@@ -102,11 +102,12 @@ export const chat: typeof en.chat = {
   dictation: {
     start: 'Diktieren',
     startHint:
-      'Sprechen Sie, {productName} schreibt es in Ihre Nachricht. Stoppt nach {seconds} Sekunden.',
+      'Sprechen Sie frei, {productName} schreibt es als Ihre Nachricht. Klicken zum Starten und Beenden, oder gedrückt halten, solange Sie sprechen. Bis zu {minutes} Minuten.',
     starting: 'Wartet auf das Mikrofon. Erneut drücken bricht ab.',
     stop: 'Beenden und einfügen',
+    stopHint: 'Beenden und einfügen. Esc verwirft die Aufnahme.',
     recording: 'Aufnahme, {elapsed}',
-    transcribing: 'Wird verschriftlicht …',
+    transcribing: 'Wird ausformuliert …',
     unavailable: {
       unsupported: 'Dieser Browser kann nicht vom Mikrofon aufnehmen.',
       insecure: 'Spracheingabe braucht eine sichere (https-)Verbindung.',
