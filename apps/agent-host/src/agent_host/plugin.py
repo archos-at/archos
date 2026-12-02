@@ -81,6 +81,7 @@ from .routes.revision_recheck import add_revision_recheck_routes
 from .routes.ris import add_ris_routes
 from .routes.room_schedule_compare import add_room_schedule_compare_routes
 from .routes.similar_passages import add_similar_passages_routes
+from .routes.site_photo_check import add_site_photo_check_routes
 from .routes.skill_review import add_skill_review_routes
 from .routes.skills import add_skill_routes
 from .startup_banner import log_boot_line
@@ -222,6 +223,7 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
         add_document_routes,
         add_revision_compare_routes,
         add_revision_recheck_routes,
+        add_site_photo_check_routes,
         add_room_schedule_compare_routes,
         add_document_search_routes,
         add_project_facts_routes,

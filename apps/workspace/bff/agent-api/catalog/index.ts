@@ -20,6 +20,7 @@ import { planCheckOperations } from './plan-checks'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
+import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
@@ -33,6 +34,7 @@ export type OperationName = (
   | typeof mailOperations
   | typeof reviewOperations
   | typeof planCheckOperations
+  | typeof sitePhotoOperations
   | typeof conversationsOperations
   | typeof consultOperations
   | typeof collaborationOperations
@@ -60,6 +62,7 @@ const unordered: readonly AgentOperation[] = [
   ...mailOperations,
   ...reviewOperations,
   ...planCheckOperations,
+  ...sitePhotoOperations,
   ...conversationsOperations,
   ...consultOperations,
   ...collaborationOperations,

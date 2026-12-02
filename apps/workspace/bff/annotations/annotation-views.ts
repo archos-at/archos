@@ -27,6 +27,8 @@ import {
 } from './types'
 import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access'
 import { isMeasureShape } from './measure-shapes'
+import { sitePhotosOfMarks } from './site-photo-evidence'
+import type { MarkSitePhotoView } from './site-photo-verdicts'
 
 type Names = ReadonlyMap<string, { name: string }>
 
@@ -190,14 +192,15 @@ function carryTargetOf(record: AnnotationRecord, doc: Document, way: CarryWay | 
 export async function viewOf(session: AuthorizedSession, doc: Document, annotationId: string): Promise<AnnotationView> {
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!record) throw new NotFoundError()
-  const [names, wakes, work, linked, carryWay] = await Promise.all([
+  const [names, wakes, work, linked, carryWay, photos] = await Promise.all([
     directoryNames(session.organizationId),
     wakeSpansFor(session.organizationId, doc.id, [record]),
     latestWakesFor(session.organizationId, doc.id, record.id),
     linkedDocuments(session, [record]),
     carryWayOf(session, doc, [record]),
+    sitePhotosOf(session, doc, [record]),
   ])
-  return toView(record, doc, session, true, names, wakes, work, linked, carryWay)
+  return withSitePhotos(toView(record, doc, session, true, names, wakes, work, linked, carryWay), photos)
 }
 
 export async function documentAnnotationViews(
@@ -206,14 +209,34 @@ export async function documentAnnotationViews(
   records: readonly AnnotationRecord[],
   { writable, names }: { writable: boolean; names?: Names }
 ): Promise<AnnotationView[]> {
-  const [directory, wakes, work, linked, carryWay] = await Promise.all([
+  const [directory, wakes, work, linked, carryWay, photos] = await Promise.all([
     names ?? directoryNames(session.organizationId),
     wakeSpansFor(session.organizationId, doc.id, records),
     latestWakesFor(session.organizationId, doc.id),
     linkedDocuments(session, records),
     writable ? carryWayOf(session, doc, records) : null,
+    sitePhotosOf(session, doc, records),
   ])
-  return records.map((record) => toView(record, doc, session, writable, directory, wakes, work, linked, carryWay))
+  return records.map((record) =>
+    withSitePhotos(toView(record, doc, session, writable, directory, wakes, work, linked, carryWay), photos)
+  )
+}
+
+type SitePhotos = ReadonlyMap<string, MarkSitePhotoView[]>
+
+const sitePhotosOf = (session: AuthorizedSession, doc: Document, records: readonly AnnotationRecord[]): Promise<SitePhotos> =>
+  sitePhotosOfMarks(
+    session,
+    doc,
+    records.map((record) => record.id)
+  ).catch((error: unknown) => {
+    console.warn('[annotations] site photos of marks could not be read:', error)
+    return new Map()
+  })
+
+const withSitePhotos = (view: AnnotationView, photos: SitePhotos): AnnotationView => {
+  const shown = photos.get(view.id)
+  return shown ? { ...view, sitePhotos: shown } : view
 }
 
 export const annotationDirectory = (organizationId: string): Promise<Names> => directoryNames(organizationId)

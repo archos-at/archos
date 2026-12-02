@@ -224,6 +224,15 @@ _Avoid_: ticket, issue, Mangel for every mark (a Mangel is one *Art*); comment,
 for the mark itself rather than an answer in its thread; „{productName} zuweisen“:
 work is assigned to people and delegated to ARCHOS.
 
+**Site photo** (Baustellenfoto):
+A photo taken on the building site and filed in the project. Checked against
+the project's open marks, it names the marks it shows, each with a verdict a
+person reads without numbers: "Looks fixed", "Still there" or "Check it". The
+photo stays on the mark as its evidence; a person resolves the mark.
+_Avoid_: "finding" for the open mark a photo shows (a finding is a check's
+result, see **Befund**); "proof" for the photo, which is evidence a person
+weighs.
+
 **Room schedule** (Raumbuch, also Raumprogramm or Flächenaufstellung):
 The project's list of rooms: number, name, area, often the floor finish, kept
 as a spreadsheet or printed as a table. The *room schedule check* compares it

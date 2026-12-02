@@ -387,6 +387,35 @@ newer sheet (`carry-place.ts`; a pin at the centre of that place); where nothing
 is found it keeps its old place. A licensed copy not confirmed for AI processing gets the
 geometry's answers only (ADR-0064, use 15).
 
+### A site photo against the open marks
+
+A photo from the building site filed in a project (an image document, not in a
+restricted folder) has an "Open marks on this photo" section in its side panel
+(`site-photo-check.tsx`). "Check photo" calls
+`POST /api/documents/[photoId]/site-photo-check`, operation `site-photo-check`;
+`GET` on the same path (`site-photo-check-get`) reads the last check back.
+`checkSitePhoto` needs write on the photo, lists the project's open marks the
+reader may see (measurements left out, at most 96, none on the photo itself or
+in a restricted folder) and forwards them to `POST /v1/site-photo-check`. The
+decision model is asked which mark the photo shows, among each mark's note and
+a crop of its plan, in batches of 24 with "none of them", and for every mark it
+picks at 0.5 or more whether it looks fixed, is still there or needs a look
+(ADR-0064, use 17):
+
+| Verdict | Said as | When |
+|---|---|---|
+| `fixed` | Looks fixed | the photo shows the note dealt with, at 0.5 or more |
+| `still` | Still there | the photo shows the problem as it was, at 0.5 or more |
+| `unclear` | Check it | the model chose it, was below 0.5 on the others, or the verdict did not run |
+
+Each mark the photo shows keeps it as evidence (`mark_site_photos`, one row per
+mark and photo; a recheck replaces the verdict and, when it ran in full, drops
+the marks it no longer found). The mark's thread names the photo and its
+verdict, and on an open mark the reader may change that looks fixed offers
+"Mark as fixed": the mark's own update (`status: resolved`). The check itself
+never resolves. A check whose decision did not run answers `failed` or
+`partly`, never "the photo shows none", and keeps the earlier links.
+
 ## The agent
 
 The agent reads the same facts the UI does, through the knowledge layer.
