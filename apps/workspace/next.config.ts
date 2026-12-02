@@ -2,7 +2,7 @@ import path from 'node:path'
 import type { NextConfig } from 'next'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
-import { APP_PAGE_POLICY, HTML_VIEW_ROUTES } from './bff/html-views/routes'
+import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
 import { requestBodyLimitBytes } from './shared/config/request-body-limit'
 
 const requestBodyLimitMB = Math.ceil(requestBodyLimitBytes(process.env) / (1024 * 1024))
@@ -84,7 +84,7 @@ export const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/:path((?!api/|_next/|dev/html-views/frame).*)',
+        source: '/:path((?!api/|_next/|dev/html-views/frame|view-libs/).*)',
         headers: [{ key: 'Content-Security-Policy', value: APP_PAGE_POLICY }],
       },
       {
@@ -114,6 +114,14 @@ export const nextConfig: NextConfig = {
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
+        source: VIEW_LIBRARIES_ROUTE,
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
         ],
       },
       ...HTML_VIEW_ROUTES.map((source) => ({

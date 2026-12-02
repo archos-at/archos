@@ -221,8 +221,8 @@ ui_up() {
   if ! running next; then
     next_lock_free
     # What `bun run dev:next` does before it starts, without its fixed port.
-    say "ui: staging pdf.js, Excalidraw and MCP app assets"
-    (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs &&
+    say "ui: staging pdf.js, Excalidraw, view libraries and MCP app assets"
+    (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
       bun run build:mcp-apps) >>"$LOG_DIR/next.log" 2>&1
   fi
   start next "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" node node_modules/next/dist/bin/next dev --turbopack \
@@ -258,8 +258,8 @@ cmd_previews() {
   claim_port previews "$LOCAL_STACK_PREVIEW_PORT"
   if ! running previews; then
     next_lock_free
-    say "previews: staging pdf.js, Excalidraw and MCP app assets"
-    (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs &&
+    say "previews: staging pdf.js, Excalidraw, view libraries and MCP app assets"
+    (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
       bun run build:mcp-apps) >>"$LOG_DIR/previews.log" 2>&1
   fi
   start previews "$LOCAL_STACK_UI_DIR" "${PREVIEW_ENV[@]}" node node_modules/next/dist/bin/next dev --turbopack \
