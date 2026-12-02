@@ -1,0 +1,6 @@
+---
+# area: answers
+fixes:
+  - >
+    A page Piloti opens while answering now always shows up as a numbered
+    source. Before, a citation to such a page could lead nowhere.
