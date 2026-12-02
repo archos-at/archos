@@ -251,6 +251,14 @@
           "section": "improvements",
           "area": "answers",
           "text": {
+            "en": "Interactive views in the chat use the same icons as the rest of ARCHOS instead of emoji. ARCHOS now writes its answer first and opens a view only when there is something to try out, such as a calculation, a filter or a 3D model.",
+            "de": "Interaktive Ansichten im Chat verwenden dieselben Icons wie der Rest von ARCHOS statt Emojis. ARCHOS schreibt jetzt zuerst seine Antwort und öffnet eine Ansicht nur dann, wenn es etwas zum Ausprobieren gibt, etwa eine Berechnung, einen Filter oder ein 3D-Modell."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "answers",
+          "text": {
             "en": "A question that needs several lookups, such as the same rule in two states, is answered in one step instead of one lookup after another, and every passage it read is cited as before.",
             "de": "Eine Frage, für die mehrere Nachschlagevorgänge nötig sind, etwa dieselbe Regelung in zwei Bundesländern, wird in einem Schritt statt mit mehreren aufeinanderfolgenden Nachschlagevorgängen beantwortet, und jede gelesene Passage wird wie bisher zitiert."
           }
