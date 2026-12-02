@@ -142,7 +142,10 @@ describe('useDocumentActions — deleting', () => {
     expect(removed).toBe(true)
     expect(permanent).not.toHaveBeenCalled()
     expect(onDeleted).toHaveBeenCalledWith('doc-1')
-    expect(success).toHaveBeenCalledWith(expect.stringMatching(/^“Einreichplan_EG\.pdf” is in the bin\. Restorable until .*2026\.$/))
+    expect(success).toHaveBeenCalledWith(
+      expect.stringMatching(/^“Einreichplan_EG\.pdf” is in the bin\. Restorable until .*2026\.$/),
+      expect.objectContaining({ action: expect.anything() })
+    )
   })
 
   it('moves an office shelf document to the Bürobibliothek’s bin and says until when (KAN-90)', async () => {
@@ -167,7 +170,7 @@ describe('useDocumentActions — deleting', () => {
 
     expect(binned).toHaveBeenCalledTimes(1)
     expect(permanent).not.toHaveBeenCalled()
-    expect(success).toHaveBeenCalledWith(expect.stringMatching(/Einreichplan_EG\.pdf.*(bin|Papierkorb)/))
+    expect(success).toHaveBeenCalledWith(expect.stringMatching(/Einreichplan_EG\.pdf.*(bin|Papierkorb)/), expect.objectContaining({ action: expect.anything() }))
   })
 
   it('deletes a held project file for good, so its name never shows in the project bin', async () => {
@@ -196,13 +199,13 @@ describe('useDocumentActions — deleting', () => {
     expect(permanent).toHaveBeenCalledTimes(1)
   })
 
-  it('deletes a file in Meine Ablage for good, because that shelf has no bin', async () => {
+  it('moves a file in Meine Ablage to that shelf’s bin, never deleting it for good', async () => {
     const binned = vi.fn()
     const permanent = vi.fn()
     server.use(
       http.post('/api/documents/doc-1/bin', () => {
         binned()
-        return HttpResponse.json({ code: 'document-has-no-bin' }, { status: 409 })
+        return HttpResponse.json({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-04T10:00:00.000Z' })
       }),
       http.delete('/api/documents/doc-1', () => {
         permanent()
@@ -212,16 +215,16 @@ describe('useDocumentActions — deleting', () => {
     const success = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
     const hook = renderHook(() => useDocumentActions({ document: DOCUMENT, scope: 'personal' }))
 
-    expect(hook.result.current.erases).toBe(true)
+    expect(hook.result.current.erases).toBe(false)
     let removed = false
     await act(async () => {
       removed = await hook.result.current.remove()
     })
 
     expect(removed).toBe(true)
-    expect(binned).not.toHaveBeenCalled()
-    expect(permanent).toHaveBeenCalledTimes(1)
-    expect(success).toHaveBeenCalledWith(expect.not.stringMatching(/bin|Papierkorb/))
+    expect(binned).toHaveBeenCalledTimes(1)
+    expect(permanent).not.toHaveBeenCalled()
+    expect(success).toHaveBeenCalledWith(expect.stringMatching(/bin/), expect.anything())
   })
 
   it('says a legal hold keeps the document, when the bin refuses for that', async () => {
@@ -240,5 +243,70 @@ describe('useDocumentActions — deleting', () => {
 
     expect(removed).toBe(false)
     expect(error).toHaveBeenCalledWith('The document is under a legal hold and cannot be deleted')
+  })
+})
+
+describe('useDocumentActions — taking it back from the toast', () => {
+  const lastAction = (spy: ReturnType<typeof vi.spyOn>) =>
+    (spy.mock.lastCall as unknown as [string, { action?: { onClick: () => void } } | undefined])[1]?.action
+
+  it('a binned document offers „Rückgängig“, which restores it from the bin', async () => {
+    const restored = vi.fn()
+    server.use(
+      http.post('/api/documents/doc-1/bin', () =>
+        HttpResponse.json({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-04T10:00:00.000Z' })
+      ),
+      http.post('/api/documents/doc-1/restore', () => {
+        restored()
+        return HttpResponse.json({ documentId: 'doc-1', folderId: null, restoredTo: 'original' })
+      })
+    )
+    const success = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
+    const hook = renderHook(() => useDocumentActions({ document: DOCUMENT, scope: 'files' }))
+    await act(async () => {
+      await hook.result.current.remove()
+    })
+
+    const action = lastAction(success)
+    expect(action).toBeDefined()
+    await act(async () => {
+      action?.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(restored).toHaveBeenCalledTimes(1)
+    expect(success).toHaveBeenLastCalledWith(expect.stringMatching(/restored/))
+  })
+
+  it('a held file is deleted for good and offers nothing to take back', async () => {
+    server.use(http.delete('/api/documents/doc-1', () => new HttpResponse(null, { status: 204 })))
+    const success = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
+    const hook = renderHook(() => useDocumentActions({ document: { ...DOCUMENT, status: 'quarantined' }, scope: 'personal' }))
+    await act(async () => {
+      await hook.result.current.remove()
+    })
+    expect(lastAction(success)).toBeUndefined()
+  })
+
+  it('a rename offers „Rückgängig“, which gives the file its previous name back', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.patch('/api/documents/doc-1', async ({ request }) => {
+        const body = (await request.json()) as { displayName: string | null }
+        sent.push(body.displayName)
+        return HttpResponse.json({ displayName: body.displayName })
+      })
+    )
+    const success = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
+    const onRenamed = vi.fn()
+    const hook = renderHook(() => useDocumentActions({ document: DOCUMENT, scope: 'files', onRenamed }))
+    await act(async () => {
+      await hook.result.current.rename('Einreichplan EG Index B')
+    })
+    await act(async () => {
+      lastAction(success)?.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(sent).toEqual(['Einreichplan EG Index B', null])
+    expect(onRenamed).toHaveBeenLastCalledWith('doc-1', null)
   })
 })

@@ -28,6 +28,7 @@ export interface ConfirmDialogProps {
   children?: ReactNode
   confirmTestId?: string
   confirmDisabled?: boolean
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export const ConfirmDialog: FC<ConfirmDialogProps> = ({
@@ -44,6 +45,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
   children,
   confirmTestId,
   confirmDisabled = false,
+  onCloseAutoFocus,
 }) => {
   const [internalPending, setInternalPending] = useState(false)
   const pending = pendingProp ?? internalPending
@@ -74,7 +76,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent aria-busy={pending || undefined}>
+      <DialogContent aria-busy={pending || undefined} onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <div className="flex items-start gap-3.5">
             {Icon && (

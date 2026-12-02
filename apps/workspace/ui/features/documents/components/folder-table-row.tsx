@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentPropsWithRef, JSX } from 'react'
+import type { ComponentPropsWithRef, JSX, KeyboardEvent } from 'react'
 import { useContext, useState } from 'react'
 import { Folder } from 'lucide-react'
 import { motion } from '@/components/motion'
@@ -10,13 +10,16 @@ import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import { folderDragProps, useFolderDropTarget } from '../hooks/use-document-drag'
+import { useFolderDragProps, useFolderDropTarget } from '../hooks/use-document-drag'
+import { Checkbox } from '@/components/ui/checkbox'
+import { folderKey } from '../lib/selection-key'
 import { FolderName } from './file-name'
 import { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { FolderAccessMark, FolderReadOnlyBadge } from './folder-access-mark'
 import { FolderActionsMenu, FolderNameEditor, dropRing, useFolderLabels, type FolderTileProps } from './folder-navigation'
 import { FolderReadState } from './folder-read-state'
+import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 
 export function FolderRow({
   folder,
@@ -35,6 +38,7 @@ export function FolderRow({
   readOnly = false,
   onDropFiles,
   onFileAim,
+  selection,
   ...rowProps
 }: FolderTileProps & Omit<ComponentPropsWithRef<typeof TableRow>, 'children'>): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -55,22 +59,48 @@ export function FolderRow({
     onFileAim,
     onSpringOpen: () => onOpen(folder.id),
   })
+  const dragProps = useFolderDragProps(folder.id, folder.parentId ?? null, Boolean(onDropFolder) && !readOnly && !editing)
+  const open = () => (selection ? selection.onToggle(folderKey(folder.id)) : onOpen(folder.id))
   const changedAt = lastModified ?? folder.createdAt ?? null
   const count = t('folders.items', { count: itemCount })
+
+  const roving = useRovingItem(rovingKey('folder', folder.id), folder.name)
+  const openOnEnter = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    rowProps.onKeyDown?.(event)
+    if (event.defaultPrevented || event.target !== event.currentTarget || editing || event.key !== 'Enter') return
+    event.preventDefault()
+    open()
+  }
 
   const empty = (className: string) => <TableCell className={cn('hidden', className, FILE_LIST_CELL)} />
 
   return (
     <TableRow
       {...rowProps}
+      {...roving}
+      onKeyDown={openOnEnter}
       data-row
       data-testid={`folder-row-${folder.id}`}
+      data-select-key={folderKey(folder.id)}
+      data-state={selection?.checked ? 'selected' : undefined}
+      aria-selected={selection ? selection.checked : undefined}
       data-drop-over={drop.isOver ? '' : undefined}
-      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] hover:bg-hover', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
-      {...(onDropFolder && !readOnly && !editing ? folderDragProps(folder.id, folder.parentId ?? null) : {})}
+      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selection?.checked ? 'bg-selected hover:bg-selected data-[state=selected]:bg-selected' : 'hover:bg-hover', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
+      {...dragProps}
       {...drop.dropProps}
     >
-      {layout.picking && <TableCell className="w-11 p-0" data-row-skip />}
+      {layout.picking && (
+        <TableCell className="w-11 p-0 text-center" data-row-skip data-testid="folder-list-check-cell" onClick={(event) => event.stopPropagation()}>
+          {selection && (
+            <Checkbox
+              checked={selection.checked}
+              onCheckedChange={() => selection.onToggle(folderKey(folder.id))}
+              aria-label={folder.name}
+              data-testid="folder-list-check"
+            />
+          )}
+        </TableCell>
+      )}
       <TableCell className={FILE_LIST_CELL} data-row-text>
         {editing ? (
           <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex min-h-8 items-center">
@@ -80,7 +110,8 @@ export function FolderRow({
           <button
             data-attr="files-open"
             type="button"
-            onClick={() => onOpen(folder.id)}
+            onClick={open}
+            tabIndex={roving ? -1 : undefined}
             aria-label={openLabel}
             className="focus-visible:ring-ring flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-control text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-12"
           >

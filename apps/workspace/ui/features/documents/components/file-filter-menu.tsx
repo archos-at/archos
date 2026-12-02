@@ -41,7 +41,7 @@ export interface FileFilterMenuProps {
   anchored?: { anchor: ReactNode; open: boolean; onOpenChange: (open: boolean) => void }
 }
 
-const SORT_KEYS: readonly FileSortKey[] = ['added', 'name', 'status', 'size']
+const SORT_KEYS: readonly FileSortKey[] = ['added', 'name', 'type', 'status', 'size']
 
 const ASSIGNMENT_FILTERS: readonly AssignmentFilter[] = ['all', 'mine', 'unassigned']
 

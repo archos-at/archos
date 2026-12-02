@@ -12,9 +12,10 @@ export interface DeleteDocumentDialogProps {
   onOpenChange: (open: boolean) => void
   scope: DocumentScope
   actions: Pick<DocumentActions, 'name' | 'isDeleting' | 'erases' | 'remove'>
+  onCloseAutoFocus?: (event: Event) => void
 }
 
-export function DeleteDocumentDialog({ open, onOpenChange, scope, actions }: DeleteDocumentDialogProps): JSX.Element {
+export function DeleteDocumentDialog({ open, onOpenChange, scope, actions, onCloseAutoFocus }: DeleteDocumentDialogProps): JSX.Element {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const tFiles = useTranslations(filesCopy)
   const heldFile = actions.erases
@@ -25,11 +26,12 @@ export function DeleteDocumentDialog({ open, onOpenChange, scope, actions }: Del
       open={open}
       onOpenChange={onOpenChange}
       title={heldFile ? tFiles('erase.title', { name: actions.name }) : t('delete.title', { name: actions.name })}
-      description={heldFile ? tFiles(scope === 'personal' ? 'personalShelf.eraseConfirm' : 'erase.confirm') : t('delete.confirm')}
+      description={heldFile ? tFiles('erase.confirm') : scope === 'personal' ? tFiles('personalShelf.binConfirm') : t('delete.confirm')}
       confirmLabel={actions.isDeleting ? busyLabel : confirmLabel}
       cancelLabel={t('delete.cancel')}
       pending={actions.isDeleting}
       confirmTestId="document-delete-confirm"
+      onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={async () => {
         if (await actions.remove()) onOpenChange(false)
       }}

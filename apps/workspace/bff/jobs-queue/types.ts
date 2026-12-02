@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BFF_JOB_PRIORITY, type BffJobPriority } from '@/lib/db/schema/bff-job-queue'
 import { requesterSchema } from './requester'
+import { ZIP_REFUSALS, zipRequestSchema } from '@/lib/documents/zip-archive/zip-request'
 
 export const BFF_JOB_KINDS = [
   'root_sort',
@@ -8,6 +9,14 @@ export const BFF_JOB_KINDS = [
   'reingest_failed',
   'placement_reingest',
   'restore_folder_bin',
+  'bin_documents',
+  'restore_binned_documents',
+  'restore_bin_entries',
+  'purge_bin_entries',
+  'move_items',
+  'return_moved_items',
+  'copy_items',
+  'remove_copied_items',
   'purge_binned_chunks',
   'bim_extract',
   'office_rendition',
@@ -29,6 +38,7 @@ export const BFF_JOB_KINDS = [
   'platform_text_index',
   'platform_text_deindex',
   'erase_conversations',
+  'documents_zip',
 ] as const
 export type BffJobKind = (typeof BFF_JOB_KINDS)[number]
 
@@ -82,6 +92,7 @@ export type PlacementReingestPayload = z.infer<typeof placementReingestPayloadSc
 
 export const restoreFolderBinPayloadSchema = z.object({
   projectId: z.string().min(1).nullable(),
+  ownerUserId: z.string().min(1).optional(),
   folderId: z.string().min(1),
   jobId: z.guid(),
   requester: requesterSchema,
@@ -89,6 +100,30 @@ export const restoreFolderBinPayloadSchema = z.object({
   counts: countsSchema,
 })
 export type RestoreFolderBinPayload = z.infer<typeof restoreFolderBinPayloadSchema>
+
+export const documentBinRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type DocumentBinRunPayload = z.infer<typeof documentBinRunPayloadSchema>
+
+export const binEntryRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type BinEntryRunPayload = z.infer<typeof binEntryRunPayloadSchema>
+
+export const documentMoveRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type DocumentMoveRunPayload = z.infer<typeof documentMoveRunPayloadSchema>
+
+export const documentCopyRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type DocumentCopyRunPayload = z.infer<typeof documentCopyRunPayloadSchema>
 
 export const eraseConversationsPayloadSchema = z.object({
   markedAt: z.iso.datetime(),
@@ -106,6 +141,7 @@ export type RootSortPayload = z.infer<typeof rootSortPayloadSchema>
 
 export const purgeBinnedChunksPayloadSchema = z.object({
   projectId: z.string().min(1).nullable(),
+  ownerUserId: z.string().min(1).optional(),
   folderId: z.string().min(1),
   entryId: z.string().min(1),
   requester: requesterSchema,
@@ -296,3 +332,17 @@ export const searchFacetsSyncPayloadSchema = z.object({
   written: z.number().int().nonnegative(),
 })
 export type SearchFacetsSyncPayload = z.infer<typeof searchFacetsSyncPayloadSchema>
+
+export const documentsZipPayloadSchema = z.object({
+  zipId: z.guid(),
+  request: zipRequestSchema,
+  requester: requesterSchema,
+  phase: z.enum(['build', 'ready', 'failed']),
+  filename: z.string().min(1).nullable(),
+  bucket: z.string().min(1).nullable(),
+  key: z.string().min(1).nullable(),
+  files: z.number().int().nonnegative(),
+  expiresAt: z.iso.datetime().nullable(),
+  reason: z.enum(ZIP_REFUSALS).nullable(),
+})
+export type DocumentsZipPayload = z.infer<typeof documentsZipPayloadSchema>

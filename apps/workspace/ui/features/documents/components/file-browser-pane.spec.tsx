@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import userEvent from '@testing-library/user-event'
 import { FileBrowserPane } from './file-browser-pane'
@@ -238,7 +238,7 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(row.tagName).toBe('TR')
     const table = row.closest('table')
     expect(table).toBe(screen.getByTestId('file-list-view'))
-    expect(table?.querySelector('tbody > tr')).toBe(row)
+    expect(table?.querySelector('tbody > tr')?.getAttribute('data-testid')).toMatch(/^folder-row-/)
     expect(row.className).not.toMatch(/\brounded|\bshadow/)
   })
 
@@ -265,9 +265,39 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(screen.getByTestId('file-card-where')).toHaveTextContent('Bescheide')
   })
 
-  it('keeps „Select“ in place where the level holds only folders, disabled, so nothing moves under the pointer', () => {
-    renderPane({ files: [], searchFiles: files, folderNav: folderNav(null), selection: { active: false, selectedIds: new Set(), onToggle: vi.fn(), onStart: vi.fn() } })
-    expect(screen.getByTestId('selection-start')).toBeDisabled()
+  it('makes a found card’s place a press that shows the file in its folder, never opening it here', async () => {
+    const user = userEvent.setup()
+    const onShowInFolder = vi.fn()
+    const onSelectFile = vi.fn()
+    const found = { ...files[1], folderId: 'child-1' }
+    renderPane({ files: [], searchFiles: [found], folderNav: folderNav(null), onShowInFolder, onSelectFile })
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'permit')
+    const place = screen.getByTestId('file-card-where')
+    expect(place).toHaveTextContent('Pläne / EG')
+    expect(place).toHaveAttribute('title', 'Pläne / EG')
+    await user.click(place)
+    expect(onShowInFolder).toHaveBeenCalledWith(found)
+    expect(onSelectFile).not.toHaveBeenCalled()
+  })
+
+  it('gives the list a „Location“ column only while a search is in force, each cell a press to the folder', async () => {
+    const user = userEvent.setup()
+    const onShowInFolder = vi.fn()
+    const found = { ...files[1], folderId: 'root-2' }
+    renderPane({ view: 'list', files: [found], searchFiles: [found], folderNav: folderNav(null), onShowInFolder })
+    expect(screen.queryByText('Location')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('file-list-place')).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'permit')
+    expect(screen.getByRole('columnheader', { name: 'Location' })).toBeInTheDocument()
+    const cell = screen.getByTestId('file-list-place')
+    expect(cell).toHaveTextContent('Bescheide')
+    await user.click(cell)
+    expect(onShowInFolder).toHaveBeenCalledWith(found)
+  })
+
+  it('offers „Select“ where the level holds only folders: a folder is picked like a file', () => {
+    renderPane({ files: [], searchFiles: files, folderNav: folderNav(null), selection: { active: false, selectedKeys: new Set(), onToggle: vi.fn(), onStart: vi.fn() } })
+    expect(screen.getByTestId('selection-start')).toBeEnabled()
   })
 
   it('marks an empty level so its own Hochladen is the pane’s one ink press', () => {
@@ -287,10 +317,16 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(screen.getByText('permit.pdf')).toBeInTheDocument()
   })
 
-  it('lifts no document out of a level the reader may only read; the server would refuse the move', () => {
+  it('lifts no document out of a level the reader may only read for a move; it still drags out to the desktop', () => {
     const readOnly = folders.map((folder) => (folder.id === 'root-2' ? { ...folder, access: 'read' as const } : folder))
     const liftingCards = (container: HTMLElement) =>
-      screen.getAllByTestId('file-card').filter((card) => card.closest('[draggable="true"]') && container.contains(card))
+      screen.getAllByTestId('file-card').filter((card) => {
+        const shell = card.closest<HTMLElement>('[draggable="true"]')
+        if (!shell || !container.contains(card)) return false
+        const types: string[] = []
+        fireEvent.dragStart(shell, { dataTransfer: { setData: (type: string) => types.push(type), setDragImage: () => undefined } })
+        return types.includes('application/x-document-id')
+      })
 
     const readOnlyLevel = renderPane({
       folderNav: { ...folderNav('root-2'), folders: readOnly },
@@ -758,5 +794,64 @@ describe('FileBrowserPane — the read state (KAN-86)', () => {
     const firstCard = screen.getAllByTestId('file-card')[0]!
     expect(hint.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(firstCard.compareDocumentPosition(readState) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('FileBrowserPane — a key goes up a level', () => {
+  const folders: FolderItem[] = [
+    { id: 'root-1', parentId: null, name: 'Pläne', path: '/Pläne' },
+    { id: 'child-1', parentId: 'root-1', name: 'EG', path: '/Pläne/EG' },
+  ]
+  const navAt = (currentFolderId: string | null, onNavigate = vi.fn()) => ({
+    folders,
+    currentFolderId,
+    onNavigate,
+    onCreateFolder: vi.fn(async () => true),
+    onRenameFolder: vi.fn(async () => true),
+    onDeleteFolder: vi.fn(async () => true),
+  })
+
+  it.each([
+    ['Backspace', '{Backspace}'],
+    ['Alt+ArrowUp', '{Alt>}{ArrowUp}{/Alt}'],
+    ['Cmd+ArrowUp', '{Meta>}{ArrowUp}{/Meta}'],
+  ])('%s opens the parent folder', async (_name, keys) => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [{ ...files[0], folderId: 'child-1' }], folderNav: navAt('child-1', onNavigate) })
+
+    screen.getByTestId('file-card').focus()
+    await user.keyboard(keys)
+    expect(onNavigate).toHaveBeenCalledWith('root-1')
+  })
+
+  it('goes from a top-level folder to All Files, from a page with nothing focused', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [], folderNav: navAt('root-1', onNavigate) })
+
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).toHaveBeenCalledWith(null)
+  })
+
+  it('leaves Backspace to a field the reader is typing in', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ files: [], folderNav: navAt('child-1', onNavigate) })
+
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  it('does nothing at All Files, where there is no level above', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderPane({ folderNav: navAt(null, onNavigate) })
+
+    screen.getAllByTestId('file-card')[0]?.focus()
+    await user.keyboard('{Backspace}')
+    expect(onNavigate).not.toHaveBeenCalled()
   })
 })

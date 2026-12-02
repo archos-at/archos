@@ -141,7 +141,7 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
-    clicks: [files-select, project-upload-trigger, folder-upload-confirm]
+    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, project-upload-trigger, folder-upload-confirm]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek
@@ -204,7 +204,7 @@ features:
         where: {kind: [plan_list]}
     visits: [/app/search]
     agent_tools: [knowledge_search, workspace__search]
-    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add]
+    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder]
   - id: docs.filing
     capability: Documents and the Ablage
     label: Ablagevorschläge
@@ -216,14 +216,14 @@ features:
     capability: Documents and the Ablage
     label: Papierkorb
     visits: ['/app/projects/[id]/files/bin']
-    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm]
+    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm, bin-entry-select, bin-entries-select-all, bin-entries-restore, bin-entries-empty]
   - id: docs.download
     capability: Documents and the Ablage
     label: Herunterladen
     uses:
       - event: document_downloaded
         where: {access: [download]}
-    clicks: [document-download, document-download-pdf, document-version-download]
+    clicks: [document-download, document-download-pdf, document-version-download, document-zip-download, folder-zip-download]
   - id: docs.agent_authored
     capability: Documents and the Ablage
     label: Entwürfe des Agenten

@@ -1,4 +1,5 @@
 import type { FileItem, FolderItem } from '../file-types'
+import type { SelectionKey } from './selection-key'
 
 export interface FolderNavigation {
   folders: FolderItem[]
@@ -10,6 +11,7 @@ export interface FolderNavigation {
   readOnly?: boolean
   onEditFolderAccess?: (folderId: string) => void
   onDescribeFolder?: (folderId: string) => void
+  onCopyFolder?: (folderId: string, parentId: string | null, parentName?: string) => void
   rootAccess?: 'read' | 'write'
 }
 
@@ -21,10 +23,15 @@ export function mayWriteAt(folderNav: FolderNavigation | undefined, folderId: st
 
 export interface FileBrowserSelection {
   active: boolean
-  selectedIds: ReadonlySet<string>
-  onToggle: (documentId: string) => void
+  selectedKeys: ReadonlySet<SelectionKey>
+  onToggle: (key: SelectionKey) => void
   onStart?: () => void
-  onReplace?: (documentIds: readonly string[]) => void
+  onReplace?: (keys: readonly SelectionKey[]) => void
+  onClear?: () => void
+  onSelectAll?: () => void
+  onDelete?: () => void
+  onCut?: (keys: readonly SelectionKey[]) => void
+  onCopy?: (keys: readonly SelectionKey[]) => void
 }
 
 export interface BriefSlice {

@@ -331,6 +331,7 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'skill-category-list': 'the skill categories',
   'personal-memory-list':
     'notes about the person themself (how they want answers, their role), kept on no project and read by that person alone; the same notes already open every turn of theirs',
+  'document-bin-terms-get': 'a date computed from the office’s bin retention; it reads no document and no project',
   'saved-search-list':
     'search questions the person saved or the office shared, never a result: a scope may name a project by id, none of its content',
 }

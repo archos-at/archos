@@ -8,7 +8,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { findDocumentForSession } from '@/lib/documents/access'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
-import { documentShelf, type SharedShelf } from '@/lib/documents/shelf'
+import { documentShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { binPolicyOf } from './bin-shelf'
@@ -27,19 +27,19 @@ export const DOCUMENT_NOT_IN_BIN_REASON = 'document-not-in-bin'
 
 const HOLDER_NAME_MAX = 110
 
-async function shelfDocumentFor(session: AuthorizedSession, documentId: string): Promise<{ doc: Document; shelf: SharedShelf }> {
+async function shelfDocumentFor(session: AuthorizedSession, documentId: string): Promise<{ doc: Document; shelf: DocumentShelf }> {
   const doc = await findDocumentForSession(session, documentId)
   if (!doc) throw new NotFoundError('Document not found')
   const shelf = documentShelf(doc)
-  if (!shelf || shelf.kind === 'personal') {
-    throw new ConflictError('Only a project or office shelf document can go to the bin; this one is deleted permanently.', {
+  if (!shelf) {
+    throw new ConflictError('Only a document on a shelf can go to the bin; this one is deleted permanently.', {
       reason: DOCUMENT_HAS_NO_BIN_REASON,
     })
   }
   return { doc, shelf }
 }
 
-async function folderOf(organizationId: string, shelf: SharedShelf, folderId: string | null) {
+async function folderOf(organizationId: string, shelf: DocumentShelf, folderId: string | null) {
   if (!folderId) return null
   return withTenant({ organizationId }, () => findFolderInOrg(getDb(), shelf, organizationId, folderId))
 }
@@ -51,7 +51,7 @@ function holderName(documentName: string, attempt: number): string {
   return checked.ok && checked.name ? checked.name : `${attempt}`
 }
 
-async function makeHolder(session: AuthorizedSession, shelf: SharedShelf, parentId: string | null, documentName: string) {
+async function makeHolder(session: AuthorizedSession, shelf: DocumentShelf, parentId: string | null, documentName: string) {
   const policy = binPolicyOf(shelf)
   for (let attempt = 1; attempt <= 20; attempt++) {
     const created = await policy.createHolder(session, parentId, holderName(documentName, attempt))
@@ -64,7 +64,7 @@ async function makeHolder(session: AuthorizedSession, shelf: SharedShelf, parent
 export async function assertMayBinDocument(
   session: AuthorizedSession,
   documentId: string
-): Promise<{ doc: Document; shelf: SharedShelf }> {
+): Promise<{ doc: Document; shelf: DocumentShelf }> {
   const { doc, shelf } = await shelfDocumentFor(session, documentId)
   await binPolicyOf(shelf).assertMayBinDocument(session, doc)
   await assertNoActiveHold(session.organizationId, 'document', documentId)
@@ -99,7 +99,7 @@ export async function moveDocumentToBin(
 
 async function undoBin(
   session: AuthorizedSession,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   documentId: string,
   folderId: string | null,
   holderId: string,

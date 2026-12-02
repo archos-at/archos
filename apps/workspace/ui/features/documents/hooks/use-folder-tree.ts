@@ -1,5 +1,6 @@
 'use client'
 
+import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -23,6 +24,12 @@ export interface FolderTreeOptions {
   binHref?: string
 }
 
+export interface FolderDeleteConfirm {
+  question: string
+  toBin: boolean
+  answer: (ok: boolean) => void
+}
+
 export function useFolderTree({
   foldersUrl,
   initialFolders,
@@ -42,6 +49,7 @@ export function useFolderTree({
   const [hasAnswer, setHasAnswer] = useState(initialFolders !== undefined)
   const [error, setError] = useState(false)
   const [rootAccess, setRootAccess] = useState<FolderAccessLevel>(initialRootAccess)
+  const [deleteConfirm, setDeleteConfirm] = useState<FolderDeleteConfirm | null>(null)
 
   const generation = useRef(0)
   const answered = useRef(initialFolders !== undefined)
@@ -109,8 +117,11 @@ export function useFolderTree({
     [foldersUrl, parentName, t]
   )
 
+  const renameNow = useRef<(folderId: string, name: string, options?: { undoable?: boolean }) => Promise<boolean>>(
+    async () => false
+  )
   const rename = useCallback(
-    async (folderId: string, name: string) => {
+    async (folderId: string, name: string, { undoable = true }: { undoable?: boolean } = {}) => {
       const response = await fetch(`${foldersUrl}/${folderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -128,10 +139,18 @@ export function useFolderTree({
       const data = await response.json()
       await load()
       setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, ...data.folder } : f)))
+      const before = folders.find((folder) => folder.id === folderId)?.name
+      if (undoable && before && before !== name) {
+        toast.success(t('folders.renamed', { name }), {
+          action: undoAction(t('folders.moveUndo'), () => renameNow.current(folderId, before, { undoable: false })),
+        })
+      }
       return true
     },
     [foldersUrl, folders, parentName, t, load]
   )
+
+  renameNow.current = rename
 
   const describe = useCallback(
     async (folderId: string, description: string | null) => {
@@ -182,7 +201,7 @@ export function useFolderTree({
           return
         }
         toast.success(t('folders.movedFolder', done), {
-          action: { label: t('folders.moveUndo'), onClick: () => void undo.current(draggedFolderId, previousParentId) },
+          action: undoAction(t('folders.moveUndo'), () => undo.current(draggedFolderId, previousParentId)),
         })
       } catch (error) {
         setParent(previousParentId)
@@ -207,6 +226,21 @@ export function useFolderTree({
   )
   undo.current = (folderId, parentId) => move(folderId, parentId, { undoable: false })
 
+  const restoreBinned = useCallback(
+    async (folder: FolderItem): Promise<void> => {
+      try {
+        const binPath = foldersUrl.replace(/\/folders$/, '/bin')
+        const restored = await fetch(`${binPath}/${encodeURIComponent(folder.id)}/restore`, { method: 'POST' })
+        if (!restored.ok) throw new Error(`Restore failed (${restored.status})`)
+        await Promise.all([load(), reloadFiles(true)])
+        toast.success(t('workspace.restoreUndone', { name: folder.name }))
+      } catch {
+        toast.error(t('workspace.restoreUndoFailed', { name: folder.name }))
+      }
+    },
+    [foldersUrl, load, reloadFiles, t]
+  )
+
   const remove = useCallback(
     async (folderId: string) => {
       const folder = folders.find((f) => f.id === folderId)
@@ -226,7 +260,13 @@ export function useFolderTree({
               parent,
             })
           : t('workspace.deleteFolderConfirm', { name: folder.name })
-      if (!window.confirm(question)) return false
+      const confirmed = await new Promise<boolean>((resolve) =>
+        setDeleteConfirm({ question, toBin: Boolean(binHref), answer: (ok) => {
+          setDeleteConfirm(null)
+          resolve(ok)
+        } })
+      )
+      if (!confirmed) return false
 
       const response = await fetch(`${foldersUrl}/${folderId}`, { method: 'DELETE' })
       if (!response.ok) {
@@ -252,7 +292,10 @@ export function useFolderTree({
             name: folder.name,
             date: answer.purgeAfter ? formatCalendarDate(answer.purgeAfter, locale) : '—',
           }),
-          { action: { label: t('workspace.openBin'), onClick: () => router.push(binHref) } }
+          {
+            action: undoAction(t('folders.moveUndo'), () => restoreBinned(folder)),
+            cancel: { label: t('workspace.openBin'), onClick: () => router.push(binHref) },
+          }
         )
         return true
       }
@@ -263,10 +306,14 @@ export function useFolderTree({
       )
       return true
     },
-    [foldersUrl, binHref, t, locale, router, folders, files, documentCountIn, selectedFolderId, onSelectFolder, load, reloadFiles]
+    [foldersUrl, binHref, t, locale, router, folders, files, documentCountIn, selectedFolderId, onSelectFolder, load, reloadFiles, restoreBinned]
   )
 
   const isFirstLoad = isLoading && !hasAnswer
 
-  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, rename, describe, move, remove, isMoving }
+  const hide = useCallback((folderIds: readonly string[]) => {
+    const gone = new Set(folderIds)
+    setFolders((prev) => prev.filter((folder) => !gone.has(folder.id)))
+  }, [])
+  return { folders, rootAccess, isLoading, isFirstLoad, error, load, create, rename, describe, move, remove, hide, isMoving, deleteConfirm }
 }

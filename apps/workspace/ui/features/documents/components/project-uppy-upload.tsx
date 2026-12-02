@@ -29,14 +29,14 @@ import { documentsOnlyAccept, photoIntake, prepareSitePhotos } from '../lib/site
 interface ProjectUppyUploadProps {
   projectId?: string
   folderId?: string | null
-  onUpload: (files: File[]) => void
+  onUpload: (files: File[], target?: { folderId: string | null }) => void
   isUploading: boolean
   variant?: 'default' | 'secondary'
   size?: 'sm' | 'default'
   label?: string
   glyphOnly?: boolean
   allowFolders?: boolean
-  pickFilesRef?: MutableRefObject<(() => void) | null>
+  pickFilesRef?: MutableRefObject<((folderId?: string | null) => void) | null>
   pickFolderRef?: MutableRefObject<(() => void) | null>
   onSendByMail?: () => void
   onImportMailArchive?: () => void
@@ -61,12 +61,21 @@ export function ProjectUppyUpload({
   const tCapture = useTranslations(captureCopy)
   const { locale } = useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
+  const pickedInto = useRef<string | null | undefined>(undefined)
+  const pickFiles = (folderId: string | null | undefined): void => {
+    pickedInto.current = folderId
+    inputRef.current?.click()
+  }
   const folderInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const libraryInputRef = useRef<HTMLInputElement>(null)
   const touch = useCoarsePointer()
   useEffect(() => {
-    if (pickFilesRef) pickFilesRef.current = () => inputRef.current?.click()
+    if (pickFilesRef)
+      pickFilesRef.current = (folderId) => {
+        pickedInto.current = folderId
+        inputRef.current?.click()
+      }
     if (pickFolderRef) pickFolderRef.current = () => folderInputRef.current?.click()
     return () => {
       if (pickFilesRef) pickFilesRef.current = null
@@ -93,6 +102,8 @@ export function ProjectUppyUpload({
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const selected = Array.from(e.target.files ?? [])
       e.target.value = ''
+      const into = e.target === inputRef.current ? pickedInto.current : undefined
+      pickedInto.current = undefined
       if (selected.length === 0) return
       void prepareSitePhotos(selected, {
         source,
@@ -100,7 +111,7 @@ export function ProjectUppyUpload({
         imagesAccepted: photos.available,
       }).then(({ files, unconvertibleHeic }) => {
         const rest = selected.filter((file) => unconvertibleHeic.includes(file.name))
-        if (files.length + rest.length > 0) onUpload([...files, ...rest])
+        if (files.length + rest.length > 0) onUpload([...files, ...rest], into === undefined ? undefined : { folderId: into })
       })
     }
 
@@ -160,7 +171,7 @@ export function ProjectUppyUpload({
   const trigger = (
     <Button
       type="button"
-      onClick={allowFolders ? undefined : () => inputRef.current?.click()}
+      onClick={allowFolders ? undefined : () => pickFiles(undefined)}
       disabled={isUploading}
       size={size}
       variant={headerInstance ? 'secondary' : variant}
@@ -233,7 +244,7 @@ export function ProjectUppyUpload({
             </>
           )}
           <DropdownMenuItem
-            onSelect={() => inputRef.current?.click()}
+            onSelect={() => pickFiles(undefined)}
             data-testid="project-upload-files-item"
           >
             <Upload className="size-4" aria-hidden />

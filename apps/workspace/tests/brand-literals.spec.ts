@@ -931,7 +931,7 @@ describe('a folder row in the table’s columns', () => {
 
   it('the folders are the table’s first rows, in the size and date columns’ own cells', () => {
     const body = nodesOf(list(), ts.isJsxElement).find(
-      (element) => tagOf(element.openingElement) === 'TableBody' && shapeOfAttribute(element.openingElement, 'ref') === 'bodyRef',
+      (element) => tagOf(element.openingElement) === 'TableBody',
     )
     const expressions = body ? childShapes(body) : []
     expect(expressions[0]).toBe('folderRows')

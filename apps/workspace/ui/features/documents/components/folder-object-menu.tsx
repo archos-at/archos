@@ -1,13 +1,20 @@
 'use client'
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Slot } from '@radix-ui/react-slot'
 import { MoreHorizontal } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { folderActionEntries } from './folder-action-entries'
+import { useZipDownloadContext } from '../hooks/use-zip-download'
+import { useUploadInto } from '../hooks/use-upload-into'
 import { FolderPickerSheet } from './folder-picker-sheet'
+import { outsideOf } from './selection-group'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
+import { DocumentSelectionMenuContext } from './document-actions'
+import { folderKey } from '../lib/selection-key'
+import { isRovingItem } from '../hooks/use-roving-focus'
 
 const TriggerContext = createContext<ReactNode>(null)
 
@@ -27,6 +34,7 @@ export interface FolderObjectMenuProps {
   onMove?: (parentId: string | null, parentName: string) => void
   onAccess?: () => void
   onDelete: () => void
+  onCopy?: (parentId: string | null, parentName?: string) => void
   readOnly?: boolean
   moveInSheet?: boolean
   children: ReactNode
@@ -43,6 +51,7 @@ export function FolderObjectMenu({
   onMove,
   onAccess,
   onDelete,
+  onCopy,
   readOnly = false,
   moveInSheet = false,
   asChild = false,
@@ -50,10 +59,17 @@ export function FolderObjectMenu({
 }: FolderObjectMenuProps): ReactNode {
   const t = useTranslations(filesCopy)
   const [moveOpen, setMoveOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
+  const zip = useZipDownloadContext()
+  const uploadInto = useUploadInto()
   const pickerDestinations = useMemo(
     () =>
       moveOpen ? sortedFolderDestinations(folders).filter(({ folder: dest }) => dest.id !== folder.id) : [],
     [moveOpen, folders, folder.id]
+  )
+  const copyDestinations = useMemo(
+    () => (copyOpen ? outsideOf(sortedFolderDestinations(folders), [folder.id]) : []),
+    [copyOpen, folders, folder.id]
   )
   const entries = useMemo(
     () =>
@@ -69,6 +85,10 @@ export function FolderObjectMenu({
           access: t('folders.access.menu'),
           describe: t('folders.describe'),
           readOnly: t('folders.access.readOnlyMenu'),
+          downloadZip: t('zipDownload.action'),
+          uploadInto: t('folders.uploadInto'),
+          duplicate: t('actions.duplicate'),
+          copyTo: t('actions.copyTo'),
         },
         folders,
         canAcceptMove,
@@ -80,9 +100,15 @@ export function FolderObjectMenu({
         onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
         onAccess,
         onDelete,
+        onDownloadZip: zip ? () => zip.downloadFolder(folder.id) : undefined,
+        onUploadInto: uploadInto ? () => uploadInto(folder.id) : undefined,
+        onDuplicate: onCopy ? () => onCopy(folder.parentId ?? null) : undefined,
+        onPickCopyTarget: onCopy ? () => setCopyOpen(true) : undefined,
         readOnly,
       }),
     [
+      zip,
+      uploadInto,
       moveInSheet,
       readOnly,
       folder,
@@ -95,9 +121,14 @@ export function FolderObjectMenu({
       onMove,
       onAccess,
       onDelete,
+      onCopy,
       t,
     ],
   )
+
+  const selectionMenu = useContext(DocumentSelectionMenuContext)
+  const contextEntries =
+    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(folderKey(folder.id)) ? selectionMenu.entries : entries
 
   const trigger = (
     <ActionMenu
@@ -117,10 +148,20 @@ export function FolderObjectMenu({
     />
   )
 
+  const manySelected = (selectionMenu?.ids.size ?? 0) > 1
+  const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (readOnly || manySelected || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (!isRovingItem(event.target)) return
+    if (event.key === 'F2') onRename()
+    else if (event.key === 'Delete') onDelete()
+    else return
+    event.preventDefault()
+  }
+
   return (
     <TriggerContext.Provider value={trigger}>
-      <ActionMenu mode="context" entries={entries} asChild={asChild}>
-        {children}
+      <ActionMenu mode="context" entries={contextEntries} asChild={asChild}>
+        {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
       {moveInSheet && onMove && (
         <FolderPickerSheet
@@ -133,6 +174,19 @@ export function FolderObjectMenu({
           onPick={(parentId, parentName) => {
             setMoveOpen(false)
             onMove?.(parentId, parentName)
+          }}
+        />
+      )}
+      {onCopy && (
+        <FolderPickerSheet
+          open={copyOpen}
+          onOpenChange={setCopyOpen}
+          title={t('copyRun.titleOne', { name: folder.name })}
+          description={t('copyRun.description')}
+          destinations={copyDestinations}
+          onPick={(parentId, parentName) => {
+            setCopyOpen(false)
+            onCopy(parentId, parentName)
           }}
         />
       )}

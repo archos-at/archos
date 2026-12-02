@@ -7,6 +7,10 @@ import { DOCUMENT_VERSION_LIFECYCLE } from '@/lib/documents/version-lifecycle'
 import { BIM_MODEL_LIFECYCLE } from '@/lib/bim/types'
 import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { ROOT_SORT_LIFECYCLE } from '@/lib/filing/root-sort-types'
+import { DOCUMENT_BIN_RUN_LIFECYCLE } from '@/lib/projects/document-bin-runs/types'
+import { DOCUMENT_MOVE_RUN_LIFECYCLE } from '@/lib/projects/document-move-runs/types'
+import { DOCUMENT_COPY_RUN_LIFECYCLE } from '@/lib/projects/document-copy-runs/types'
+import { BIN_ENTRY_RUN_LIFECYCLE } from '@/lib/projects/bin-entry-runs/types'
 import { RUN_LEDGER_LIFECYCLE } from '@/lib/runs/run-ledger-types'
 import { TASK_RUN_LIFECYCLE } from '@/lib/tasks/task-vocabulary'
 import { PROJECT_LIFECYCLE } from '@/lib/projects/project-status'
@@ -68,6 +72,30 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
     what: 'A run that sorts the loose files at the root of a shelf into folders, for a person to review, apply and undo.',
     where: 'bff/filing/root-sort-types.ts',
     column: 'root_sort_runs.status',
+  },
+  {
+    lifecycle: DOCUMENT_BIN_RUN_LIFECYCLE,
+    what: 'A delete of several selected files and folders at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.',
+    where: 'bff/projects/document-bin-runs/types.ts',
+    column: 'document_bin_runs.status',
+  },
+  {
+    lifecycle: DOCUMENT_MOVE_RUN_LIFECYCLE,
+    what: 'A move of several selected files and folders at once, the answers to its name conflicts, and the undo that moves them back.',
+    where: 'bff/projects/document-move-runs/types.ts',
+    column: 'document_move_runs.status',
+  },
+  {
+    lifecycle: DOCUMENT_COPY_RUN_LIFECYCLE,
+    what: 'A copy of one or several files into a folder of the same shelf, the answers to its name conflicts, and the undo that deletes the copies.',
+    where: 'bff/projects/document-copy-runs/types.ts',
+    column: 'document_copy_runs.status',
+  },
+  {
+    lifecycle: BIN_ENTRY_RUN_LIFECYCLE,
+    what: 'A restore of several entries of one Papierkorb, or emptying it, worked entry by entry on the server.',
+    where: 'bff/projects/bin-entry-runs/types.ts',
+    column: 'bin_entry_runs.status',
   },
   {
     lifecycle: MAIL_IMPORT_LIFECYCLE,

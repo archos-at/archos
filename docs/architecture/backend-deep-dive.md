@@ -599,7 +599,7 @@ load-bearing:
   keeps its WorkOS folder resource, ADR-0097). Migration 0115's triggers refuse
   filing anything into a deleted folder, and its CHECK refuses a deleted Archiv
   folder. `folder-bin.integration.spec.ts` pins it against Postgres. An Archiv
-  folder has no bin: `deleteShelfFolder` re-files its documents and child
+  folder, and a Thema of Normen & Richtlinien, have no bin: `deleteShelfFolder` re-files its documents and child
   folders into its parent inside the transaction, then removes the row
   (`shelf-folders.spec.ts`, `shelf-folders.integration.spec.ts`).
 

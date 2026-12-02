@@ -12,7 +12,6 @@ import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
 import { SearchWorkspace, ShelfSearchBack, useShelfSearchMode, type SearchSurface } from '@/features/search'
-import type { RootSortShelf } from '@/lib/filing/root-sort-types'
 import { activeFilterCount } from '../lib/file-filters'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
 import { useFileWorkspaceListing } from '../hooks/use-file-workspace-listing'
@@ -24,17 +23,32 @@ import { useFileWorkspaceView } from '../hooks/use-file-workspace-view'
 import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentSelection } from '../hooks/use-document-selection'
-import { useRootSortParam } from '../hooks/use-root-sort-param'
-import { DocumentActionsTrigger, DocumentObjectMenu, useMoveInSheet } from './document-actions'
+import { useRootSortEntry } from '../hooks/use-root-sort-entry'
+import { useLevelScroll } from '../hooks/use-level-scroll'
+import { useUndoShortcut } from '../hooks/use-undo-shortcut'
+import { usePasteShortcut } from '../hooks/use-paste-shortcut'
+import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
+import { UploadIntoContext } from '../hooks/use-upload-into'
+import { useShowInFolder } from '../hooks/use-show-in-folder'
+import { useSearchWithin } from '../hooks/use-search-within'
+import { SearchWithinSwitch } from './search-within-switch'
+import {
+  DocumentActionsTrigger,
+  DocumentObjectMenu,
+  useMoveInSheet,
+} from './document-actions'
+import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
+import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
+import { PreviewStepsProvider, usePreviewSteps } from './preview-steps'
 import { FileBrowserPane } from './file-browser-pane'
 import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
 import { FileFilterMenu } from './file-filter-menu'
 import { FilePreviewDialog } from './file-preview-dialog'
-import { FolderPickerSheet } from './folder-picker-sheet'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
+import { documentKey, folderKey, pickableAt } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -87,13 +101,15 @@ function searchSurface(shelf: FileShelf, folderId: string | null): SearchSurface
 
 export function FileWorkspace(props: FileWorkspaceProps) {
   const search = useShelfSearchMode()
+  const within = useSearchWithin()
   if (!search.active) return <ShelfListing {...props} />
   const { shelf, renderHeader } = props
+  const leading = within.offered ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="shelf-search">
       {renderHeader(<ShelfSearchBack onClose={search.close} label={SEARCH_BACK[shelf.source]} />, { count: null })}
       <div className="min-h-0 flex-1">
-        <SearchWorkspace surface={searchSurface(shelf, search.folderId)} currentUserId={shelf.currentUserId} inset autoFocus />
+        <SearchWorkspace surface={searchSurface(shelf, search.folderId)} leading={leading} currentUserId={shelf.currentUserId} inset autoFocus />
       </div>
     </div>
   )
@@ -135,7 +151,8 @@ function ShelfListing({
     upload,
     isUploading,
     error,
-    moveMany,
+    moveItems,
+    copyItems,
     moved,
     dropInFolder,
     shelfUpload,
@@ -183,29 +200,25 @@ function ShelfListing({
     retryListing,
   } = useFileWorkspaceView({ shelf, state, writableHere, handlers })
   const phone = usePhoneLayout()
+  useUndoShortcut()
+  const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()
-  const { exit: exitSelection, set: setSelection, start: startSelection, replace: replaceSelection } = selection
-  const [moveSheetOpen, setMoveSheetOpen] = useState(false)
-  const [rootSortOpen, setRootSortOpen] = useState(false)
+  const { exit: exitSelection, start: startSelection, replace: replaceSelection } = selection
   const searchingNow = search.query.trim() !== '' || search.semantic.active
   const sliceOpen = briefSurface.slice !== undefined
+  const showInFolder = useShowInFolder({ searching: searchingNow, currentFolderId: selectedFolderId, foldersKnown: !tree.error, clearSearch: search.clear })
+  const { within } = state
   useEffect(() => {
     exitSelection()
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
-  const mayPick = canManage && writableHere
-  const pickable = useMemo(() => levelFiles.map((file) => file.id), [levelFiles])
+  const mayChange = canManage && writableHere
+  const pickable = useMemo(() => pickableAt(tree.error ? [] : folders, selectedFolderId, levelFiles), [tree.error, folders, selectedFolderId, levelFiles])
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
-  const moveSelection = async (folderId: string | null, folderName: string): Promise<void> => {
-    setMoveSheetOpen(false)
-    const ids = [...selection.selectedIds]
-    exitSelection()
-    await moveMany(ids, folderId, folderName)
-    void reloadSummary()
-  }
 
-  const pickFilesRef = useRef<(() => void) | null>(null)
+  const pickFilesRef = useRef<((folderId?: string | null) => void) | null>(null)
+  const uploadInto = useCallback((folderId: string) => pickFilesRef.current?.(folderId), [])
   const pickFolderRef = useRef<(() => void) | null>(null)
   const uploader = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]>) =>
     canManage && writableHere ? (
@@ -220,30 +233,12 @@ function ShelfListing({
       />
     ) : undefined
 
-  const mayRootSort = canManage && access.mayWriteAt(null)
-  const rootSortShelf = useMemo<RootSortShelf>(
-    () => (shelf.projectId ? { kind: 'project', projectId: shelf.projectId } : { kind: 'office_shelf' }),
-    [shelf.projectId]
-  )
-  const openRootSort = useCallback(() => setRootSortOpen(true), [])
-  useRootSortParam(mayRootSort, openRootSort)
-  const advancedEntries: ActionMenuEntry[] | undefined = mayRootSort
-    ? [
-        { type: 'label', label: t('rootSort.advanced') },
-        {
-          type: 'item',
-          id: 'root-sort',
-          label: t('rootSort.menuItem'),
-          onSelect: () => setRootSortOpen(true),
-          testId: 'root-sort-trigger',
-        },
-      ]
-    : undefined
+  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null))
 
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({
     active: rootToolsInMenu,
-    onStartSelection: mayPick && !selection.active && !sliceOpen && !searchingNow && levelFiles.length > 0 ? () => startSelection() : undefined,
+    onStartSelection: !selection.active && !sliceOpen && !searchingNow && pickable.length > 0 ? () => startSelection() : undefined,
     onCreateFolder: canManage && writableHere ? (name) => tree.create(name, selectedFolderId ?? undefined) : undefined,
   })
 
@@ -275,6 +270,7 @@ function ShelfListing({
         onSubmit: search.run,
         onClear: search.clear,
         placeholder: t(SEARCH_PLACEHOLDER[shelf.source]),
+        within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
       upload={phone ? undefined : uploader({ allowFolders: true, pickFilesRef, pickFolderRef })}
       moreEntries={moreEntries}
@@ -305,9 +301,13 @@ function ShelfListing({
         onRenamed={handlers.onRenamed}
         onDeleted={handlers.onDeleted}
         onMoved={moved}
+        onCopy={canManage ? copyItems : undefined}
         onReingested={handlers.onReingested}
-        onSelectMode={mayPick ? () => startSelection(file.id) : undefined}
+        onSelectMode={!searchingNow ? () => startSelection(documentKey(file.id)) : undefined}
+        onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
         moveInSheet={moveInSheet}
+        linkable
+        onTagsUpdated={handlers.onTagsUpdated}
       >
         {node}
       </DocumentObjectMenu>
@@ -322,15 +322,25 @@ function ShelfListing({
       fileActions,
       handlers,
       moved,
-      mayPick,
+      copyItems,
+      searchingNow,
       startSelection,
       moveInSheet,
+      showInFolder,
     ]
   )
+  const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
+  const zip = useZipDownload(shelf)
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: changes.binMany, mayWriteFolder: access.mayWriteAt, mayChange, mayCopy: canManage })
+  usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
   return (
+    <PreviewStepsProvider steps={steps}>
+    <SelectionGroupProvider group={group}>
+    <ZipDownloadContext.Provider value={zip}>
+    <UploadIntoContext.Provider value={canManage ? uploadInto : null}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -396,7 +406,7 @@ function ShelfListing({
         {/* On a phone the Hochladen button floats over the foot of the list, so
             the list ends the button's height plus its 1rem offset and a 1rem gap (6rem) above the screen's edge: the last
             card is never under it. */}
-        <div
+        <div ref={levelScrollRef}
           className={cn(
             'scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto',
             inSheet && !uploadFab && 'pb-[env(safe-area-inset-bottom)]',
@@ -434,7 +444,7 @@ function ShelfListing({
               onSortChange={setSort}
               showAssignment={canCollaborate}
               filterEmptyNotice={filterEmptyNotice}
-              onDropDocumentInFolder={canManage ? dropInFolder : undefined}
+              onDropDocumentInFolder={canManage ? group.dropDocumentsInFolder : undefined}
               onDropFolderInFolder={canManage ? tree.move : undefined}
               onDropFilesInFolder={canManage ? dropFilesInFolder : undefined}
               onFileAim={setFileAim}
@@ -455,6 +465,7 @@ function ShelfListing({
                       onDeleteFolder: tree.remove,
                       readOnly: !canManage,
                       onDescribeFolder: canManage ? setDescribingFolderId : undefined,
+                      onCopyFolder: canManage ? (id, parentId, parentName) => void copyItems([folderKey(id)], parentId, parentName) : undefined,
                       ...access.folderNav,
                     },
                   })}
@@ -467,17 +478,20 @@ function ShelfListing({
               unreadHint={briefSurface.unreadHint}
               slice={briefSurface.slice}
               rootToolsInMenu={rootToolsInMenu}
-              selection={
-                mayPick
-                  ? {
-                      active: selection.active,
-                      selectedIds: selection.selectedIds,
-                      onToggle: selection.toggle,
-                      onStart: sliceOpen ? undefined : () => startSelection(),
-                      onReplace: sliceOpen ? undefined : replaceSelection,
-                    }
-                  : undefined
-              }
+              onShowInFolder={tree.error ? undefined : showInFolder.open}
+              searchFolderId={state.searchFolderId}
+              selection={{
+                active: selection.active,
+                selectedKeys: selection.selectedKeys,
+                onToggle: selection.toggle,
+                onStart: sliceOpen ? undefined : () => startSelection(),
+                onReplace: sliceOpen ? undefined : replaceSelection,
+                onClear: exitSelection,
+                onSelectAll: group.selectAll,
+                onDelete: mayChange ? group.openDeleteDialog : undefined,
+                onCut: mayChange ? group.cut : undefined,
+                onCopy: canManage ? group.copy : undefined,
+              }}
             />
           )}
         </div>
@@ -485,24 +499,23 @@ function ShelfListing({
 
       {selection.active && (
         <SelectionBar
-          count={selection.selectedIds.size}
+          count={selection.selectedKeys.size}
           total={pickable.length}
-          canMove={folderDestinations.length > 0}
-          onSelectAll={() => setSelection(pickable)}
-          onMove={() => setMoveSheetOpen(true)}
+          more={group.selectingAll || (pagedView && level.hasMore)}
+          canMove={mayChange && folderDestinations.length > 0}
+          onSelectAll={group.selectAll}
+          onMove={group.openMoveSheet}
+          onCopy={group.openCopySheet}
+          onDownloadZip={group.downloadSelection}
+          onDelete={mayChange ? group.openDeleteDialog : undefined}
           onDone={exitSelection}
         />
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       {rootTools.dialog}
-      <FolderPickerSheet
-        open={moveSheetOpen}
-        onOpenChange={setMoveSheetOpen}
-        title={t('picker.titleMany', { count: selection.selectedIds.size })}
-        destinations={folderDestinations}
-        currentFolderId={tree.error ? undefined : selectedFolderId}
-        onPick={(folderId, folderName) => void moveSelection(folderId, folderName)}
-      />
+      {group.moveSheet}
+      {group.deleteDialog}
+      <FolderDeleteConfirmDialog ask={tree.deleteConfirm} />
 
       {/* „Wollen Sie aktualisieren?" — the plan a dropped folder opens, before
           anything moves. Rendered unconditionally so its own exit transition
@@ -594,6 +607,10 @@ function ShelfListing({
     </div>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
+    </UploadIntoContext.Provider>
+    </ZipDownloadContext.Provider>
+    </SelectionGroupProvider>
+    </PreviewStepsProvider>
   )
 }
 

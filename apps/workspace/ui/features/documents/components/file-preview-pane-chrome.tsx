@@ -1,6 +1,6 @@
 
 
-import { Download, Maximize2, RotateCcw, ScanEye, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Maximize2, RotateCcw, ScanEye, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,8 +30,10 @@ import { ReaderActions, ReaderHeader } from './file-preview-reader'
 
 import type { FilePreviewController } from './use-file-preview-controller'
 import { MailProvenanceRow } from './mail-thread'
+import { usePreviewStepsFor } from './preview-steps'
 
 export function FilePreviewChrome({ controller }: { controller: FilePreviewController }) {
+  const steps = usePreviewStepsFor(controller.file.id)
   const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, moveInSheet, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
   return (
     <>
@@ -309,6 +311,34 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 <Maximize2 className="size-4" />
               </Button>
             )}
+            {steps.previous !== undefined || steps.next !== undefined ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  onClick={steps.previous}
+                  disabled={!steps.previous}
+                  aria-label={t('preview.previousFile')}
+                  title={t('preview.previousFile')}
+                  data-testid="preview-previous-file"
+                >
+                  <ChevronUp className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  onClick={steps.next}
+                  disabled={!steps.next}
+                  aria-label={t('preview.nextFile')}
+                  title={t('preview.nextFile')}
+                  data-testid="preview-next-file"
+                >
+                  <ChevronDown className="size-4" />
+                </Button>
+              </>
+            ) : null}
             {onClose && (
               <Button
                 variant="ghost"

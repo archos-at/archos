@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { DocumentTagsDialog } from './document-tags-dialog'
+import { useRef, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -12,8 +13,10 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { DeleteDocumentDialog } from './delete-document-dialog'
 import { RenameDocumentDialog } from './rename-document-dialog'
+import { findRovingItem, rovingItems, rovingKey } from '../../hooks/use-roving-focus'
 import {
   documentActionEntries,
+  offersKeyedAction,
   reingestOffer,
   type DocumentActionKind,
 } from './action-entries'
@@ -21,6 +24,7 @@ import { useDocumentActions, type ActionableDocument } from './use-document-acti
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
+import { documentKey, type SelectionKey } from '../../lib/selection-key'
 
 export type { DocumentActionKind }
 
@@ -31,6 +35,8 @@ const DEFAULT_ACTIONS: readonly DocumentActionKind[] = [
   'downloadPdf',
   'rename',
   'move',
+  'duplicate',
+  'copyTo',
   'delete',
   'reingest',
 ]
@@ -44,8 +50,9 @@ export function useMoveInSheet(): boolean {
 }
 
 export interface DocumentActionsMenuProps {
-  document: ActionableDocument & { originPath?: string | null }
+  document: ActionableDocument & { originPath?: string | null; tags?: readonly string[] | null }
   scope: DocumentScope
+  onTagsUpdated?: (documentId: string, tags: string[]) => void
   actions?: readonly DocumentActionKind[]
   canManage?: boolean
   onRenamed?: (documentId: string, displayName: string | null) => void
@@ -55,11 +62,14 @@ export interface DocumentActionsMenuProps {
   folders?: readonly MoveTargetFolder[]
   destinations?: readonly FolderDestination[]
   onMoved?: (documentId: string, folderId: string | null) => void
+  onCopy?: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => unknown
   onOpen?: () => void
   onAsk?: () => void
   onSelectMode?: () => void
+  onShowInFolder?: () => void
   extraEntries?: readonly ActionMenuEntry[]
   moveInSheet?: boolean
+  linkable?: boolean
   trigger?: ReactNode
   surface?: 'floating' | 'toolbar'
   align?: 'start' | 'end'
@@ -78,21 +88,46 @@ export function useDocumentActionMenu({
   folders,
   destinations,
   onMoved,
+  onCopy,
   onOpen,
   onAsk,
   onSelectMode,
+  onShowInFolder,
   extraEntries = NO_ENTRIES,
   moveInSheet = false,
+  linkable = false,
+  onTagsUpdated,
   live = true,
+  returnsFocusToObject = false,
 }: Omit<DocumentActionsMenuProps, 'trigger' | 'align' | 'side'> & {
   live?: boolean
+  returnsFocusToObject?: boolean
 }) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const filesT = useTranslations(filesCopy)
   const [renameOpen, setRenameOpen] = useState(false)
+  const [tagsOpen, setTagsOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [rereadOpen, setRereadOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
+  const focusAnchors = useRef<HTMLElement[]>([])
+  const remember = (): void => {
+    focusAnchors.current = returnsFocusToObject ? objectAnchors(document.id) : []
+  }
+  const returnFocus = (event: Event): void => {
+    const target = focusAnchors.current.find((element) => element.isConnected)
+    if (!target) return
+    event.preventDefault()
+    target.focus()
+  }
+  const openByKey = (kind: 'rename' | 'delete'): boolean => {
+    if (!offersKeyedAction(kind, actions, canManage)) return false
+    remember()
+    if (kind === 'rename') setRenameOpen(true)
+    else setDeleteOpen(true)
+    return true
+  }
   const documentActions = useDocumentActions({
     document,
     scope,
@@ -104,7 +139,7 @@ export function useDocumentActionMenu({
     folderPath: (folderId, name) => documentPathIn(folders ?? [], folderId, name),
   })
 
-  if (!live) return { entries: NO_ENTRIES, dialogs: null, name: documentActions.name }
+  if (!live) return { entries: NO_ENTRIES, dialogs: null, name: documentActions.name, openByKey }
 
   const copyOriginPath = (): void => {
     const path = document.originPath
@@ -115,9 +150,24 @@ export function useDocumentActionMenu({
       .catch(() => toast.error(filesT('preview.originPathCopyFailed')))
   }
 
+  const documentLink = (): string => {
+    const url = new URL(window.location.href)
+    url.search = ''
+    if (document.folderId) url.searchParams.set('folder', document.folderId)
+    url.searchParams.set('doc', document.id)
+    return url.toString()
+  }
+  const copyLink = (): void => {
+    void navigator.clipboard
+      ?.writeText(documentLink())
+      .then(() => toast.success(filesT('preview.linkCopied')))
+      .catch(() => toast.error(filesT('preview.linkCopyFailed')))
+  }
+
   const ownEntries = documentActionEntries({
     document,
     labels: {
+      readOnly: filesT('folders.access.readOnlyMenu'),
       open: t('actions.open'),
       ask: t('actions.ask'),
       select: t('actions.select'),
@@ -125,7 +175,13 @@ export function useDocumentActionMenu({
       downloadPdf: t('actions.downloadPdf'),
       rename: t('actions.rename'),
       move: t('actions.move'),
+      duplicate: filesT('actions.duplicate'),
+      copyTo: filesT('actions.copyTo'),
       copyOriginPath: t('actions.copyOriginPath'),
+      copyLink: t('actions.copyLink'),
+      tags: filesT('actions.editTags'),
+      openNewTab: t('actions.openNewTab'),
+      showInFolder: filesT('actions.showInFolder'),
       delete: t('actions.delete'),
       reingest: t('actions.reingest'),
       reingesting: t('actions.reingesting'),
@@ -144,24 +200,53 @@ export function useDocumentActionMenu({
     onOpen,
     onAsk,
     onSelect: onSelectMode,
+    onShowInFolder,
     onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
+    onDuplicate: onCopy ? () => void onCopy([documentKey(document.id)], document.folderId ?? null) : undefined,
+    onPickCopyTarget: onCopy ? () => setCopyOpen(true) : undefined,
     onDownload: () => void documentActions.download(),
     onDownloadPdf: () => void documentActions.downloadPdf(),
-    onRename: () => setRenameOpen(true),
-    onDelete: () => setDeleteOpen(true),
-    onReingest: () =>
-      reingestOffer(document) === 'reread'
-        ? setRereadOpen(true)
-        : void documentActions.reingest(),
+    onRename: () => {
+      remember()
+      setRenameOpen(true)
+    },
+    onDelete: () => {
+      remember()
+      setDeleteOpen(true)
+    },
+    onReingest: () => {
+      remember()
+      if (reingestOffer(document) === 'reread') setRereadOpen(true)
+      else void documentActions.reingest()
+    },
     onCancel: () => void documentActions.cancel(),
     onMove: (folderId, folderName) => void documentActions.move(folderId, folderName),
     onCopyOriginPath: document.originPath ? copyOriginPath : undefined,
+    onCopyLink: linkable ? copyLink : undefined,
+    onEditTags: onTagsUpdated
+      ? () => {
+          remember()
+          setTagsOpen(true)
+        }
+      : undefined,
+    onOpenNewTab: linkable ? () => window.open(documentLink(), '_blank', 'noopener') : undefined,
   })
   const entries: readonly ActionMenuEntry[] =
     extraEntries.length > 0 && ownEntries.length > 0 ? [...ownEntries, { type: 'separator' }, ...extraEntries] : [...ownEntries, ...extraEntries]
 
   const dialogs = (
     <>
+      {entries.some((entry) => entry.type === 'item' && entry.id === 'tags') && (
+        <DocumentTagsDialog
+          open={tagsOpen}
+          onOpenChange={setTagsOpen}
+          documentId={document.id}
+          name={documentActions.name}
+          tags={document.tags ?? []}
+          onTagsUpdated={onTagsUpdated}
+          onCloseAutoFocus={returnFocus}
+        />
+      )}
       {moveInSheet && entries.some((entry) => entry.type === 'item' && entry.id === 'move') && (
         <FolderPickerSheet
           open={moveOpen}
@@ -176,6 +261,19 @@ export function useDocumentActionMenu({
           }}
         />
       )}
+      {onCopy && entries.some((entry) => entry.type === 'item' && entry.id === 'copyTo') && (
+        <FolderPickerSheet
+          open={copyOpen}
+          onOpenChange={setCopyOpen}
+          title={filesT('copyRun.titleOne', { name: documentActions.name })}
+          description={filesT('copyRun.description')}
+          destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
+          onPick={(folderId, folderName) => {
+            setCopyOpen(false)
+            void onCopy([documentKey(document.id)], folderId, folderName)
+          }}
+        />
+      )}
       {entries.some((entry) => entry.type === 'item' && entry.id === 'rename') && (
         <RenameDocumentDialog
           open={renameOpen}
@@ -184,6 +282,7 @@ export function useDocumentActionMenu({
           scope={scope}
           onRename={documentActions.rename}
           pending={documentActions.isRenaming}
+          onCloseAutoFocus={returnFocus}
         />
       )}
       {entries.some((entry) => entry.type === 'item' && entry.id === 'delete') && (
@@ -192,6 +291,7 @@ export function useDocumentActionMenu({
           onOpenChange={setDeleteOpen}
           scope={scope}
           actions={documentActions}
+          onCloseAutoFocus={returnFocus}
         />
       )}
       {entries.some((entry) => entry.type === 'item' && entry.id === 'reingest') && (
@@ -207,6 +307,7 @@ export function useDocumentActionMenu({
           pending={documentActions.isReingesting}
           tone="default"
           confirmTestId="document-reingest-confirm"
+          onCloseAutoFocus={returnFocus}
           onConfirm={async () => {
             await documentActions.reingest()
             setRereadOpen(false)
@@ -216,7 +317,16 @@ export function useDocumentActionMenu({
     </>
   )
 
-  return { entries, dialogs, name: documentActions.name }
+  return { entries, dialogs, name: documentActions.name, openByKey }
+}
+
+function objectAnchors(documentId: string): HTMLElement[] {
+  const self = findRovingItem(rovingKey('file', documentId))
+  if (!self) return []
+  const area = self.parentElement?.closest('[data-testid="roving-grid"], tbody') ?? self.ownerDocument
+  const items = rovingItems(area)
+  const index = items.indexOf(self)
+  return [self, items[index + 1], items[index - 1]].filter((item): item is HTMLElement => item !== undefined)
 }
 
 export function DocumentActionsMenu({

@@ -6,6 +6,10 @@ import { runBimExtractJob, runOfficeRenditionJob } from '@/lib/documents/extract
 import { runReingestFailedSlice } from '@/lib/documents/ingest-recovery'
 import { runReindexSlice } from '@/lib/documents/reindex'
 import { runPurgeBinnedChunksSlice, runRestoreFolderSlice } from '@/lib/projects/folder-bin-jobs'
+import { runBinDocumentsSlice, runRestoreBinnedDocumentsSlice } from '@/lib/projects/document-bin-runs/job'
+import { runPurgeBinEntriesSlice, runRestoreBinEntriesSlice } from '@/lib/projects/bin-entry-runs/job'
+import { runMoveItemsSlice, runReturnMovedItemsSlice } from '@/lib/projects/document-move-runs/job'
+import { runCopyItemsSlice, runRemoveCopiedItemsSlice } from '@/lib/projects/document-copy-runs/job'
 import { runPlacementReingestSlice } from '@/lib/projects/collection-placement'
 import { runMailImportSlice } from '@/lib/mail-import/job'
 import { runAgentWake } from '@/lib/annotations/wake-job'
@@ -24,10 +28,15 @@ import { runInboundMailSenderFile } from '@/lib/inbound-mail/sender-file-job'
 import { runInboundMailSuggest } from '@/lib/inbound-mail/suggest-job'
 import { runSearchFacetsSyncSlice } from '@/lib/search/shelf-projection'
 import { runEraseConversationsSlice } from '@/lib/conversations/conversation-erasure'
+import { runDocumentsZipJob } from '@/lib/documents/zip-archive/job'
 import { isLastAttempt } from './attempts'
 import {
   annotationDueRemindersPayloadSchema,
   bimExtractPayloadSchema,
+  binEntryRunPayloadSchema,
+  documentBinRunPayloadSchema,
+  documentMoveRunPayloadSchema,
+  documentCopyRunPayloadSchema,
   eraseConversationsPayloadSchema,
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
@@ -131,6 +140,14 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   reingest_failed: handler(reingestFailedPayloadSchema, runReingestFailedSlice),
   placement_reingest: systemSliceHandler(placementReingestPayloadSchema, runPlacementReingestSlice),
   restore_folder_bin: handler(restoreFolderBinPayloadSchema, runRestoreFolderSlice),
+  bin_documents: handler(documentBinRunPayloadSchema, runBinDocumentsSlice),
+  restore_binned_documents: handler(documentBinRunPayloadSchema, runRestoreBinnedDocumentsSlice),
+  restore_bin_entries: handler(binEntryRunPayloadSchema, runRestoreBinEntriesSlice),
+  purge_bin_entries: handler(binEntryRunPayloadSchema, runPurgeBinEntriesSlice),
+  move_items: handler(documentMoveRunPayloadSchema, runMoveItemsSlice),
+  return_moved_items: handler(documentMoveRunPayloadSchema, runReturnMovedItemsSlice),
+  copy_items: handler(documentCopyRunPayloadSchema, runCopyItemsSlice),
+  remove_copied_items: handler(documentCopyRunPayloadSchema, runRemoveCopiedItemsSlice),
   purge_binned_chunks: systemSliceHandler(purgeBinnedChunksPayloadSchema, runPurgeBinnedChunksSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
   office_rendition: systemHandler(officeRenditionPayloadSchema, runOfficeRenditionJob),
@@ -157,4 +174,5 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   platform_text_index: systemHandler(platformTextIndexPayloadSchema, runPlatformTextIndex),
   platform_text_deindex: systemHandler(platformTextDeindexPayloadSchema, runPlatformTextDeindex),
   erase_conversations: handler(eraseConversationsPayloadSchema, runEraseConversationsSlice),
+  documents_zip: runDocumentsZipJob,
 }

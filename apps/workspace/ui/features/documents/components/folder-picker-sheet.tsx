@@ -107,12 +107,14 @@ export interface FolderPickerSheetProps extends Omit<FolderPickerListProps, 'lis
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
+  description?: string
 }
 
 export function FolderPickerSheet({
   open,
   onOpenChange,
   title,
+  description,
   ...list
 }: FolderPickerSheetProps): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -125,7 +127,7 @@ export function FolderPickerSheet({
       >
         <DialogHeader>
           <DialogTitle className="pr-10 text-base leading-snug">{title}</DialogTitle>
-          <DialogDescription className="sr-only">{t('picker.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{description ?? t('picker.description')}</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so the search starts empty every time. */}
         <FolderPickerList {...list} />

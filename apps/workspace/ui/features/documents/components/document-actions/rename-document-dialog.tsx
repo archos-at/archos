@@ -30,6 +30,7 @@ export interface RenameDocumentDialogProps {
   scope: DocumentScope
   onRename: (displayName: string | null) => Promise<RenameOutcome>
   pending?: boolean
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export function RenameDocumentDialog({
@@ -39,6 +40,7 @@ export function RenameDocumentDialog({
   scope,
   onRename,
   pending = false,
+  onCloseAutoFocus,
 }: RenameDocumentDialogProps) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const currentName = documentDisplayName(document)
@@ -93,7 +95,7 @@ export function RenameDocumentDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent className="sm:max-w-[440px]" onCloseAutoFocus={onCloseAutoFocus}>
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle className="text-base leading-snug">{t('rename.title')}</DialogTitle>

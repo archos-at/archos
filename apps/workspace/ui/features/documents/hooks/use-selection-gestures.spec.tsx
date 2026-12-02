@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createPortal } from 'react-dom'
 import { fireEvent, render, screen } from '@/test-utils'
 import { rangeBetween, useSelectionGestures, type GestureSelection } from './use-selection-gestures'
 
 const IDS = ['a', 'b', 'c', 'd', 'e']
+const KEYS = ['document:a', 'document:b', 'folder:c', 'document:d', 'document:e']
 
 function Harness({ selection, openId = null }: { selection: GestureSelection; openId?: string | null }) {
   const gestures = useSelectionGestures(selection, openId)
@@ -13,7 +15,7 @@ function Harness({ selection, openId = null }: { selection: GestureSelection; op
         <button
           key={id}
           type="button"
-          data-file-id={id}
+          data-select-key={KEYS[index]}
           ref={(node) => {
             if (node) node.getBoundingClientRect = () => ({ left: 0, right: 100, top: index * 50, bottom: index * 50 + 40, width: 100, height: 40, x: 0, y: index * 50, toJSON: () => ({}) })
           }}
@@ -25,7 +27,7 @@ function Harness({ selection, openId = null }: { selection: GestureSelection; op
   )
 }
 
-const idle = (onReplace = vi.fn()): GestureSelection => ({ active: false, selectedIds: new Set(), onReplace })
+const idle = (onReplace = vi.fn()): GestureSelection => ({ active: false, selectedKeys: new Set(), onReplace })
 
 describe('selecting files like in Finder or Explorer (useSelectionGestures)', () => {
   it('takes the range between two ids in the order on screen, either direction', () => {
@@ -43,26 +45,39 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
       </div>
     )
     fireEvent.click(screen.getByText('d'), { shiftKey: true })
-    expect(onReplace).toHaveBeenCalledWith(['b', 'c', 'd'])
+    expect(onReplace).toHaveBeenCalledWith(['document:b', 'folder:c', 'document:d'])
     expect(opened).not.toHaveBeenCalled()
   })
 
   it('Shift-click while selecting extends from the last clicked file and keeps what was picked', () => {
     const onReplace = vi.fn()
-    const { rerender } = render(<Harness selection={{ active: true, selectedIds: new Set(['e']), onReplace }} />)
+    const { rerender } = render(<Harness selection={{ active: true, selectedKeys: new Set(['document:e']), onReplace }} />)
     fireEvent.click(screen.getByText('a'))
-    rerender(<Harness selection={{ active: true, selectedIds: new Set(['a', 'e']), onReplace }} />)
+    rerender(<Harness selection={{ active: true, selectedKeys: new Set(['document:a', 'document:e']), onReplace }} />)
     fireEvent.click(screen.getByText('c'), { shiftKey: true })
-    expect(onReplace).toHaveBeenLastCalledWith(['a', 'e', 'b', 'c'])
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:e', 'document:b', 'folder:c'])
   })
 
   it('Ctrl- or Cmd-click adds a file, and a second one takes it out again', () => {
     const onReplace = vi.fn()
-    render(<Harness selection={{ active: true, selectedIds: new Set(['a']), onReplace }} />)
+    render(<Harness selection={{ active: true, selectedKeys: new Set(['document:a']), onReplace }} />)
     fireEvent.click(screen.getByText('c'), { metaKey: true })
-    expect(onReplace).toHaveBeenLastCalledWith(['a', 'c'])
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'folder:c'])
     fireEvent.click(screen.getByText('a'), { ctrlKey: true })
     expect(onReplace).toHaveBeenLastCalledWith([])
+  })
+
+  it('Ctrl-click on a folder takes it into the selection instead of opening it', () => {
+    const onReplace = vi.fn()
+    const opened = vi.fn()
+    render(
+      <div onClick={opened}>
+        <Harness selection={{ active: true, selectedKeys: new Set(['document:a']), onReplace }} />
+      </div>
+    )
+    fireEvent.click(screen.getByText('c'), { ctrlKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'folder:c'])
+    expect(opened).not.toHaveBeenCalled()
   })
 
   it('a plain click is left to the file, which opens it', () => {
@@ -78,7 +93,7 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'mouse', button: 0, clientX: 150, clientY: 60 })
     fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 50, clientY: 140 })
     expect(screen.getByTestId('selection-lasso')).toBeInTheDocument()
-    expect(onReplace).toHaveBeenLastCalledWith(['b', 'c'])
+    expect(onReplace).toHaveBeenLastCalledWith(['document:b', 'folder:c'])
     fireEvent.pointerUp(window)
     expect(screen.queryByTestId('selection-lasso')).not.toBeInTheDocument()
   })
@@ -95,12 +110,134 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     expect(onReplace).not.toHaveBeenCalled()
   })
 
+  it('Ctrl-click with a file open selects both, as in Finder', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={idle(onReplace)} openId="b" />)
+    fireEvent.click(screen.getByText('d'), { ctrlKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['document:b', 'document:d'])
+  })
+
+  it('Escape and a click on empty space clear the selection; Ctrl+A selects every file', () => {
+    const onReplace = vi.fn()
+    const onClear = vi.fn()
+    render(<Harness selection={{ active: true, selectedKeys: new Set(['document:a']), onReplace, onClear }} />)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'a', ctrlKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(KEYS)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Escape' })
+    expect(onClear).toHaveBeenCalledTimes(1)
+    fireEvent.pointerDown(screen.getByTestId('pane'), { pointerType: 'mouse', button: 0, clientX: 150, clientY: 60 })
+    fireEvent.pointerUp(window)
+    expect(onClear).toHaveBeenCalledTimes(2)
+  })
+
+  it('Ctrl+A goes through the whole-folder select-all when the pane has one', () => {
+    const onSelectAll = vi.fn()
+    const onReplace = vi.fn()
+    render(<Harness selection={{ active: false, selectedKeys: new Set(), onReplace, onSelectAll }} />)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'a', ctrlKey: true })
+    expect(onSelectAll).toHaveBeenCalledTimes(1)
+    expect(onReplace).not.toHaveBeenCalled()
+  })
+
+  it('Delete, or Cmd+Backspace on a Mac, deletes a selection of two or more; one file is left to its own menu', () => {
+    const onDelete = vi.fn()
+    const { rerender } = render(
+      <Harness selection={{ active: true, selectedKeys: new Set(['document:a', 'document:b'] as const), onReplace: vi.fn(), onDelete }} />
+    )
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Delete' })
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Backspace', metaKey: true })
+    expect(onDelete).toHaveBeenCalledTimes(2)
+    rerender(<Harness selection={{ active: true, selectedKeys: new Set(['document:a'] as const), onReplace: vi.fn(), onDelete }} />)
+    fireEvent.keyDown(screen.getByText('a'), { key: 'Delete' })
+    expect(onDelete).toHaveBeenCalledTimes(2)
+  })
+
+  it('Shift+Arrow extends the selection from where it started, and shrinks it again on the way back', () => {
+    const onReplace = vi.fn()
+    render(<Harness selection={{ active: false, selectedKeys: new Set(), onReplace }} />)
+    const press = (from: string, to: string) => {
+      screen.getByText(to).focus()
+      fireEvent.keyDown(screen.getByText(from), { key: 'ArrowDown', shiftKey: true })
+    }
+    press('a', 'b')
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b'])
+    press('b', 'c')
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b', 'folder:c'])
+    press('c', 'b')
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b'])
+  })
+
+  it('Ctrl/Cmd+X cuts the picked items in their order on screen, or the focused one when none is picked', () => {
+    const onCut = vi.fn()
+    const { rerender } = render(
+      <Harness selection={{ active: true, selectedKeys: new Set(['document:d', 'document:a'] as const), onReplace: vi.fn(), onCut }} />
+    )
+    fireEvent.keyDown(screen.getByText('b'), { key: 'x', ctrlKey: true })
+    expect(onCut).toHaveBeenLastCalledWith(['document:a', 'document:d'])
+    rerender(<Harness selection={{ active: false, selectedKeys: new Set(), onReplace: vi.fn(), onCut }} />)
+    fireEvent.keyDown(screen.getByText('c'), { key: 'x', metaKey: true })
+    expect(onCut).toHaveBeenLastCalledWith(['folder:c'])
+  })
+
+  it('Ctrl/Cmd+C copies the picked items, and leaves Ctrl+C to the page while text is selected', () => {
+    const onCopy = vi.fn()
+    const onCut = vi.fn()
+    render(
+      <Harness selection={{ active: true, selectedKeys: new Set(['document:d', 'document:a'] as const), onReplace: vi.fn(), onCut, onCopy }} />
+    )
+    fireEvent.keyDown(screen.getByText('b'), { key: 'c', metaKey: true })
+    expect(onCopy).toHaveBeenLastCalledWith(['document:a', 'document:d'])
+    expect(onCut).not.toHaveBeenCalled()
+
+    const range = document.createRange()
+    range.selectNodeContents(screen.getByText('b'))
+    window.getSelection()?.addRange(range)
+    fireEvent.keyDown(screen.getByText('b'), { key: 'c', ctrlKey: true })
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    window.getSelection()?.removeAllRanges()
+  })
+
+  it('ignores keys from a dialog the pane renders into a portal', () => {
+    const onReplace = vi.fn()
+    const onClear = vi.fn()
+    function WithDialog() {
+      const gestures = useSelectionGestures({ active: true, selectedKeys: new Set(['document:a'] as const), onReplace, onClear }, null)
+      return (
+        <div ref={gestures.ref} {...gestures.handlers}>
+          <button type="button" data-select-key="document:a">a</button>
+          {createPortal(<button type="button">Cancel</button>, document.body)}
+        </div>
+      )
+    }
+    render(<WithDialog />)
+    fireEvent.keyDown(screen.getByText('Cancel'), { key: 'a', ctrlKey: true })
+    fireEvent.keyDown(screen.getByText('Cancel'), { key: 'Escape' })
+    expect(onReplace).not.toHaveBeenCalled()
+    expect(onClear).not.toHaveBeenCalled()
+  })
+
+  it('Ctrl+A in a text field selects its text, not the files', () => {
+    const onReplace = vi.fn()
+    function WithField() {
+      const gestures = useSelectionGestures({ active: false, selectedKeys: new Set(), onReplace }, null)
+      return (
+        <div ref={gestures.ref} {...gestures.handlers}>
+          <input aria-label="name" />
+          <button type="button" data-select-key="document:a">a</button>
+        </div>
+      )
+    }
+    render(<WithField />)
+    fireEvent.keyDown(screen.getByLabelText('name'), { key: 'a', ctrlKey: true })
+    expect(onReplace).not.toHaveBeenCalled()
+  })
+
   it('does nothing where picking is not allowed', () => {
     function Off() {
       const gestures = useSelectionGestures(undefined, null)
       return (
         <div ref={gestures.ref} {...gestures.handlers}>
-          <button type="button" data-file-id="a">a</button>
+          <button type="button" data-select-key="document:a">a</button>
         </div>
       )
     }
@@ -112,9 +249,9 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
 
   it('the first Shift-click after „Auswählen“ still starts from the open file', () => {
     const onReplace = vi.fn()
-    render(<Harness selection={{ active: true, selectedIds: new Set(), onReplace }} openId="b" />)
+    render(<Harness selection={{ active: true, selectedKeys: new Set(), onReplace }} openId="b" />)
     fireEvent.click(screen.getByText('d'), { shiftKey: true })
-    expect(onReplace).toHaveBeenLastCalledWith(['b', 'c', 'd'])
+    expect(onReplace).toHaveBeenLastCalledWith(['document:b', 'folder:c', 'document:d'])
   })
 
   it('a box released outside the pane leaves the next click alone', () => {

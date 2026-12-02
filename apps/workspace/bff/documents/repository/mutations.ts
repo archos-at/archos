@@ -6,7 +6,7 @@ import { documents } from '@/lib/db/schema/documents'
 import { FILING_CHOICE_METADATA_KEY } from '../filing-choice-key'
 import { statusesAccepting, type DocumentReadingEvent } from '../reading-lifecycle'
 import { sameDispatch } from './reconcile'
-import { shelfDocumentsOf, type SharedShelf } from '../shelf'
+import { shelfDocumentsOf, type DocumentShelf } from '../shelf'
 import {
   documentNamesLockKey,
   findLiveDocumentByFilename,
@@ -36,7 +36,7 @@ export async function deleteProjectDocument(
 export async function deleteShelfDocumentRow(
   documentId: string,
   organizationId: string,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
 ): Promise<void> {
   const db = getDb()
   await withTenant({ organizationId }, () =>
