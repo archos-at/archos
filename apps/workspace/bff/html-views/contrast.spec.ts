@@ -29,6 +29,13 @@ describe('badge label contrast', () => {
   })
 })
 
+describe('table header row', () => {
+  it('sits on the full muted fill, apart from the 30% zebra rows, with a stronger line below it', () => {
+    expect(HTML_VIEW_KIT_CSS).toContain(':where(.table thead th){background:var(--muted);color:var(--muted-foreground)')
+    expect(HTML_VIEW_KIT_CSS).toContain(':where(.table thead+tbody>tr:first-child>*){border-top-color:')
+  })
+})
+
 describe('readableOn', () => {
   it.each(['light', 'dark'] as const)('gives every default %s fill a 4.5:1 foreground', (appearance) => {
     const variables = HTML_VIEW_DEFAULT_THEMES[appearance].variables

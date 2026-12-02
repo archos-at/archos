@@ -17,6 +17,15 @@ const CHECK = [
 ].join('\n')
 
 describe('an answer table', () => {
+  it('sets its header row apart from the zebra rows: the full muted fill, muted text, a rule below', () => {
+    const { container } = render(<MarkdownRenderer content={CHECK} />)
+    expect(container.querySelector('thead')?.className).toContain('bg-muted')
+    expect(container.querySelector('thead')?.className).not.toContain('bg-muted/')
+    const head = container.querySelector('th')?.className ?? ''
+    expect(head).toContain('text-muted-foreground')
+    expect(head).toContain('border-b')
+  })
+
   it('tallies a Status column above the rows', () => {
     render(<MarkdownRenderer content={CHECK} />)
     expect(screen.getByTestId('status-tally').textContent).toContain('2 erfüllt')
