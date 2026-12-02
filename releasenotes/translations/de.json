@@ -384,6 +384,10 @@
     "de": "Eine von der Inhaltsprüfung zurückgehaltene Datei ist jetzt als geprüft und zugelassen markiert, nicht als freigegeben, und lässt sich so nicht mehr mit der Freigabe einer Fassung verwechseln."
   },
   {
+    "en": "A file is found by its name when the name holds all your words, in any order, so „FZK Haus“ finds AC20-FZK-Haus.ifc.",
+    "de": "Eine Datei wird über ihren Namen gefunden, wenn dieser alle Ihre Suchbegriffe in beliebiger Reihenfolge enthält. So finden Sie mit „FZK Haus“ die Datei AC20-FZK-Haus.ifc."
+  },
+  {
     "en": "A file is found even when the answer spells its name with different capitals, or when it is an attachment uploaded in this chat.",
     "de": "Eine Datei wird auch gefunden, wenn die Antwort ihren Namen anders groß schreibt oder wenn sie als Beilage in diesem Chat hochgeladen wurde."
   },
@@ -2882,6 +2886,10 @@
   {
     "en": "Heights and other values printed on a drawing, such as a room height in a section, now reach the document's facts after upload. Before, a drawing's printed values were read but never kept, so only what the text pages said showed up there.",
     "de": "Höhen und andere Werte, die auf einer Zeichnung eingetragen sind, etwa eine Raumhöhe in einem Schnitt, werden nach dem Upload nun auch in den Dokument-Fakten berücksichtigt. Bisher wurden diese Werte zwar ausgelesen, aber nicht gespeichert, sodass dort nur Angaben aus den Textseiten aufschienen."
+  },
+  {
+    "en": "Hits that only say something similar now come last, under „Nur sinngemäß ähnlich“, and the count names them apart. When there is no file of a type, the search says so in plain words.",
+    "de": "Treffer, die nur etwas Ähnliches aussagen, erscheinen jetzt zuletzt unter „Nur sinngemäß ähnlich“, und die Anzahl weist sie separat aus. Wenn keine Datei eines bestimmten Typs vorhanden ist, weist die Suche in klaren Worten darauf hin."
   },
   {
     "en": "Hold a file or folder you are dragging over a folder for a moment and it opens, so you can move things into folders that are not on screen. Every move now offers to undo it.",
@@ -5566,6 +5574,10 @@
   {
     "en": "The search now finds the same documents whether you type Flächenwidmung or Flaechenwidmung, and \"current only\" keeps every matching document instead of dropping older uploads.",
     "de": "Die Suche findet jetzt dieselben Dokumente, egal ob Sie Flächenwidmung oder Flaechenwidmung eingeben, und die Einstellung „nur aktuelle“ berücksichtigt alle passenden Dokumente, statt ältere Uploads auszuschließen."
+  },
+  {
+    "en": "The search reads what you type: *.ifc or „IFC-Dateien“ lists every IFC file, EP-0* finds names like it, words in quotes are found exactly as written, a minus before a word leaves out what says it, projekt:Holzbau keeps to one project and „von Thomas“ to what Thomas uploaded. What it read stands under the field as a chip you can take away.",
+    "de": "Die Suche erkennt Ihre Eingabe: *.ifc oder „IFC-Dateien“ listet alle IFC-Dateien auf, EP-0* findet ähnliche Namen, Wörter in Anführungszeichen werden exakt so gefunden, ein Minus vor einem Wort schließt Treffer mit diesem Wort aus, projekt:Holzbau beschränkt die Suche auf ein Projekt und „von Thomas“ auf Dateien, die Thomas hochgeladen hat. Was die Suche erkannt hat, erscheint unter dem Feld als Chip, den Sie entfernen können."
   },
   {
     "en": "The search, the filter, the view and the buttons for the folder you are in now stand in one row under the tabs, which no longer breaks into several lines next to a long folder name. On a narrower window „Ordner anlegen“ is in the „Hochladen“ menu.",
