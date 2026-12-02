@@ -12,6 +12,8 @@ import {
   Trash2,
   Ban,
   Eye,
+  ExternalLink,
+  Link2,
 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { isRenditionSource } from '@/lib/documents/preview-types'
@@ -28,18 +30,22 @@ export type DocumentActionKind =
   | 'rename'
   | 'move'
   | 'copyOriginPath'
+  | 'copyLink'
+  | 'openNewTab'
   | 'delete'
   | 'reingest'
   | 'cancel'
 
 export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'open',
+  'openNewTab',
   'ask',
   'select',
   'download',
   'downloadPdf',
   'rename',
   'move',
+  'copyLink',
   'copyOriginPath',
   'delete',
   'reingest',
@@ -48,9 +54,11 @@ export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
 
 export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'open',
+  'openNewTab',
   'ask',
   'download',
   'downloadPdf',
+  'copyLink',
   'copyOriginPath',
 ]
 
@@ -63,6 +71,8 @@ export interface DocumentActionLabels {
   rename: string
   move: string
   copyOriginPath: string
+  copyLink?: string
+  openNewTab?: string
   delete: string
   reingest: string
   reingesting: string
@@ -94,6 +104,8 @@ export interface DocumentActionEntriesInput {
   onCancel: () => void
   onMove: (folderId: string | null, folderName: string) => void
   onCopyOriginPath?: () => void
+  onCopyLink?: () => void
+  onOpenNewTab?: () => void
 }
 
 export type ReingestOffer = 'retry' | 'reread'
@@ -135,6 +147,8 @@ export function documentActionEntries({
   onCancel,
   onMove,
   onCopyOriginPath,
+  onCopyLink,
+  onOpenNewTab,
 }: DocumentActionEntriesInput): ActionMenuEntry[] {
   const destinations = sortedDestinations ?? (folders ? sortedFolderDestinations(folders) : undefined)
   const offers = (kind: DocumentActionKind): boolean => {
@@ -142,6 +156,8 @@ export function documentActionEntries({
     if (kind === 'download') return true
     if (kind === 'downloadPdf') return Boolean(onDownloadPdf) && isRenditionSource(document)
     if (kind === 'open') return Boolean(onOpen)
+    if (kind === 'copyLink') return Boolean(onCopyLink && labels.copyLink)
+    if (kind === 'openNewTab') return Boolean(onOpenNewTab && labels.openNewTab)
     if (kind === 'ask') return Boolean(onAsk)
     if (kind === 'select') return canManage && Boolean(onSelect)
     if (kind === 'copyOriginPath') {
@@ -170,6 +186,16 @@ export function documentActionEntries({
       icon: Eye,
       onSelect: onOpen,
       testId: 'document-action-open',
+    })
+  }
+  if (offers('openNewTab') && onOpenNewTab && labels.openNewTab) {
+    entries.push({
+      type: 'item',
+      id: 'openNewTab',
+      label: labels.openNewTab,
+      icon: ExternalLink,
+      onSelect: onOpenNewTab,
+      testId: 'document-action-open-new-tab',
     })
   }
   if (offers('ask') && onAsk) {
@@ -220,7 +246,7 @@ export function documentActionEntries({
     })
   }
 
-  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('copyOriginPath')) {
+  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('copyLink') || offers('copyOriginPath')) {
     pushSep()
   }
 
@@ -297,6 +323,16 @@ export function documentActionEntries({
           }
         }),
       ],
+    })
+  }
+  if (offers('copyLink') && onCopyLink && labels.copyLink) {
+    entries.push({
+      type: 'item',
+      id: 'copy-link',
+      label: labels.copyLink,
+      icon: Link2,
+      onSelect: onCopyLink,
+      testId: 'document-action-copy-link',
     })
   }
   if (offers('copyOriginPath') && onCopyOriginPath) {

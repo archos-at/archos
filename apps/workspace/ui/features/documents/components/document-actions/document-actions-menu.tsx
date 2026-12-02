@@ -60,6 +60,7 @@ export interface DocumentActionsMenuProps {
   onSelectMode?: () => void
   extraEntries?: readonly ActionMenuEntry[]
   moveInSheet?: boolean
+  linkable?: boolean
   trigger?: ReactNode
   surface?: 'floating' | 'toolbar'
   align?: 'start' | 'end'
@@ -83,6 +84,7 @@ export function useDocumentActionMenu({
   onSelectMode,
   extraEntries = NO_ENTRIES,
   moveInSheet = false,
+  linkable = false,
   live = true,
 }: Omit<DocumentActionsMenuProps, 'trigger' | 'align' | 'side'> & {
   live?: boolean
@@ -115,6 +117,20 @@ export function useDocumentActionMenu({
       .catch(() => toast.error(filesT('preview.originPathCopyFailed')))
   }
 
+  const documentLink = (): string => {
+    const url = new URL(window.location.href)
+    url.search = ''
+    if (document.folderId) url.searchParams.set('folder', document.folderId)
+    url.searchParams.set('doc', document.id)
+    return url.toString()
+  }
+  const copyLink = (): void => {
+    void navigator.clipboard
+      ?.writeText(documentLink())
+      .then(() => toast.success(filesT('preview.linkCopied')))
+      .catch(() => toast.error(filesT('preview.linkCopyFailed')))
+  }
+
   const ownEntries = documentActionEntries({
     document,
     labels: {
@@ -126,6 +142,8 @@ export function useDocumentActionMenu({
       rename: t('actions.rename'),
       move: t('actions.move'),
       copyOriginPath: t('actions.copyOriginPath'),
+      copyLink: t('actions.copyLink'),
+      openNewTab: t('actions.openNewTab'),
       delete: t('actions.delete'),
       reingest: t('actions.reingest'),
       reingesting: t('actions.reingesting'),
@@ -156,6 +174,8 @@ export function useDocumentActionMenu({
     onCancel: () => void documentActions.cancel(),
     onMove: (folderId, folderName) => void documentActions.move(folderId, folderName),
     onCopyOriginPath: document.originPath ? copyOriginPath : undefined,
+    onCopyLink: linkable ? copyLink : undefined,
+    onOpenNewTab: linkable ? () => window.open(documentLink(), '_blank', 'noopener') : undefined,
   })
   const entries: readonly ActionMenuEntry[] =
     extraEntries.length > 0 && ownEntries.length > 0 ? [...ownEntries, { type: 'separator' }, ...extraEntries] : [...ownEntries, ...extraEntries]

@@ -305,6 +305,7 @@ function ShelfListing({
         onReingested={handlers.onReingested}
         onSelectMode={mayPick ? () => startSelection(file.id) : undefined}
         moveInSheet={moveInSheet}
+        linkable
       >
         {node}
       </DocumentObjectMenu>

@@ -59,6 +59,18 @@ describe('documentActionEntries', () => {
     expect(entries.some((e) => e.type === 'separator')).toBe(true)
   })
 
+  it('offers a link and a new tab where the shelf can be linked to, read-only readers included', () => {
+    const linkable = {
+      labels: { ...LABELS, copyLink: 'Copy link', openNewTab: 'Open in new tab' },
+      onOpen: vi.fn(),
+      onCopyLink: vi.fn(),
+      onOpenNewTab: vi.fn(),
+    }
+    expect(ids(DOCUMENT, linkable)).toEqual(['open', 'openNewTab', 'download', 'rename', 'copy-link', 'delete'])
+    expect(ids(DOCUMENT, { ...linkable, canManage: false })).toEqual(['open', 'openNewTab', 'download', 'copy-link'])
+    expect(ids(DOCUMENT, { onOpen: vi.fn() })).not.toContain('copy-link')
+  })
+
   it('offers the PDF form of a file that is read through one, beside the original (ADR-0152)', () => {
     const onDownloadPdf = vi.fn()
     expect(ids({ id: 'd', filename: 'Katasterauszug.dxf', displayName: null }, { onDownloadPdf })).toEqual([
