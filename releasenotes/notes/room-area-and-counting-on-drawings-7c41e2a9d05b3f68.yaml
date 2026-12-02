@@ -1,0 +1,9 @@
+---
+# area: documents
+features:
+  - >
+    On a PDF drawing, "Room" (A) gives a room's area from one click inside it,
+    door openings closed, and says whether the printed area agrees. "Count"
+    (Z) counts a symbol from one example: draw a box around one door, and every
+    one like it on the page is numbered; keep the count as an annotation.
+    {productName} can do both too.

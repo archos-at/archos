@@ -15,7 +15,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { TAPE_MODES, type SheetTape, type TapeMode } from '../../../hooks/use-sheet-tape'
 
-export const MODE_KEYS: Record<TapeMode, string> = { distance: 'D', path: 'W', area: 'F' }
+export const MODE_KEYS: Record<TapeMode, string> = { distance: 'D', path: 'W', area: 'F', room: 'A', count: 'Z' }
 
 export function MeasureModeStrip({
   unscaled = false,
@@ -41,7 +41,6 @@ export function MeasureModeStrip({
         segmented
         size="sm"
         value={tape.mode}
-        disabled={unscaled}
         aria-label={t('review.measure.modesLabel')}
         onValueChange={(value) => {
           if ((TAPE_MODES as readonly string[]).includes(value)) tape.setMode(value as TapeMode)
@@ -52,6 +51,7 @@ export function MeasureModeStrip({
             <TooltipTrigger asChild>
               <ToggleGroupItem
                 value={mode}
+                disabled={unscaled && mode !== 'count'}
                 aria-keyshortcuts={MODE_KEYS[mode]}
                 data-testid={`measure-mode-${mode}`}
                 className="h-7 px-2 text-xs pointer-coarse:h-11"
@@ -83,7 +83,7 @@ export function MeasureModeStrip({
           {t('review.measure.undoPoint')} <Kbd className="ml-1">⌫</Kbd>
         </TooltipContent>
       </Tooltip>
-      {tape.mode !== 'distance' && (
+      {(tape.mode === 'path' || tape.mode === 'area') && (
         <ToolbarTextButton
           disabled={!tape.canFinish}
           aria-keyshortcuts="Enter"

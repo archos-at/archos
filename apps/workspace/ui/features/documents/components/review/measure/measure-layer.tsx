@@ -14,7 +14,8 @@ import { isMeasureShape, type PagePoint } from '@/lib/annotations/measure-shapes
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { TAPE_SHAPE, type PageSize } from '../../../hooks/use-sheet-tape'
+import { isClosedMode, type PageSize } from '../../../hooks/use-sheet-tape'
+import { CountedBoxes, corners } from './counted-boxes'
 import { formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
 
@@ -154,9 +155,12 @@ export function MeasureLayer({
   const here = active && tape.page === page
   const hover = active && tape.hover?.page === page ? tape.hover : null
   const placing = tape.phase === 'placing'
-  const trail = here ? [...tape.points, ...(hover && placing ? [hover.at] : [])] : []
-  const closed = TAPE_SHAPE[tape.mode] === 'polygon' && trail.length >= 3
+  const placed = here ? [...tape.points, ...(hover && placing ? [hover.at] : [])] : []
+  const boxing = tape.mode === 'count' && placed.length === 2
+  const trail = boxing ? corners(placed[0], placed[1]) : placed
+  const closed = boxing || (isClosedMode(tape.mode) && trail.length >= 3)
   const shown = px(trail, size)
+  const counted = active && tape.count && tape.page === page ? tape.count : null
   const [lx, ly] = labelAnchor(shown, closed)
   const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
   const provisional =
@@ -217,7 +221,8 @@ export function MeasureLayer({
           passThrough={active && !blocked && tape.points.length > 0}
         />
       ))}
-      {(here || hover) && (
+      {counted && <CountedBoxes count={counted} size={size} />}
+      {(here || hover) && !counted && (
         <svg
           aria-hidden
           className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"

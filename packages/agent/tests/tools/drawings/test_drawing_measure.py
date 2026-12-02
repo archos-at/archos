@@ -631,3 +631,24 @@ async def test_a_name_the_bff_finds_twice_asks_which_one_and_reads_nothing(
     text = await _run(operation="sheet")
 
     assert "Ambiguous: more than one document here is called" in text and store.reads == 0
+
+
+async def test_a_room_is_its_area_from_one_point_inside_with_its_stamp(store: _Store) -> None:
+    text = await _run(operation="room", **{"from": FLOOR.share(2.0, 1.0)})
+
+    assert "area: 12.000 m²" in text and "Provenance: vector_estimated" in text
+    assert "Room stamp inside the outline, as printed: Wohnen." in text
+    assert "Printed area in the room stamp: 12,00 m2 (agrees)." in text
+
+
+async def test_a_room_and_a_count_without_their_place_say_what_to_pass(store: _Store) -> None:
+    assert "pass `from` as [x, y] inside the room" in await _run(operation="room")
+    assert "pass `region` as [x, y, w, h] around one symbol" in await _run(operation="count")
+
+
+async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: _Store) -> None:
+    (x0, y0), (x1, y1) = FLOOR.share(5.9, 0.7), FLOOR.share(7.4, 1.9)
+
+    text = await _run(operation="count", region=[min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)])
+
+    assert "count: 1 occurrences of the symbol" in text and "  1: [" in text

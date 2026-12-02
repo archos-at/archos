@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+import random
+import time
+
+import pytest
+from agent_testing.sheets import sheet_of
+from knowledge_layer_testing.sheet_fixtures import A1_LANDSCAPE
+from knowledge_layer_testing.sheet_fixtures import SheetPage
+
+from agent.drawings import sheet_count
+from agent.drawings.sheet_answers import NoNumber
+from agent.drawings.sheet_count import Count
+from agent.drawings.sheet_measure import Request
+
+_QUARTER = 0.5523
+LEAF_PT = 25.5
+
+
+def _door(page: SheetPage, hinge: tuple[float, float], turn: int, mirrored: bool, reach: float = LEAF_PT) -> None:
+    def at(u: float, v: float) -> tuple[float, float]:
+        u = -u if mirrored else u
+        for _ in range(turn):
+            u, v = -v, u
+        return hinge[0] + u, hinge[1] + v
+
+    page.style(width=0.25)
+    page.line(*at(0, 0), *at(-reach, 0))
+    page.curve(at(-reach, 0), at(-reach, reach * _QUARTER), at(-reach * _QUARTER, reach), at(0, reach))
+    page.style(width=0.5)
+    page.line(*at(0, 0), *at(0, -40))
+    page.line(*at(0, reach), *at(0, reach + 40))
+
+
+def _doors(page: SheetPage, places: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    for number, hinge in enumerate(places):
+        _door(page, hinge, number % 4, (number // 4) % 2 == 1)
+    return places
+
+
+def _box_around(page: SheetPage, hinge: tuple[float, float]) -> list[float]:
+    width, height = page.shown_size()
+    x, y = page.shown(*hinge)
+    reach = LEAF_PT + 3
+    return [(x - reach) / width, (y - reach) / height, 2 * reach / width, 2 * reach / height]
+
+
+def _holds(box: tuple[float, float, float, float], page: SheetPage, hinge: tuple[float, float]) -> bool:
+    x, y = page.shown_share(*hinge)
+    slack = 0.002
+    return box[0] - slack <= x <= box[0] + box[2] + slack and box[1] - slack <= y <= box[1] + box[3] + slack
+
+
+@pytest.fixture(scope="module")
+def sixteen() -> tuple[SheetPage, list[tuple[float, float]]]:
+    page = SheetPage()
+    places = _doors(page, [(100 + number * 60, 200 + (number % 3) * 150) for number in range(16)])
+    _door(page, (300, 700), 0, False, reach=36)
+    page.style(width=0.25)
+    page.rect(500, 650, LEAF_PT, LEAF_PT)
+    return page, places
+
+
+class TestCountingByExample:
+    def test_every_door_is_found_turned_by_quarters_and_mirrored_and_nothing_else(self, sixteen):
+        page, places = sixteen
+        sheet = sheet_of(page)
+
+        found = sheet_count.count(sheet, _box_around(page, places[0]), Request())
+
+        assert isinstance(found, Count) and found.total == 16 == len(found.boxes)
+        assert all(any(_holds(box, page, hinge) for box in found.boxes) for hinge in places)
+
+    def test_the_count_is_the_same_every_run_and_in_reading_order(self, sixteen):
+        page, places = sixteen
+        sheet = sheet_of(page)
+
+        first = sheet_count.count(sheet, _box_around(page, places[5]), Request())
+        second = sheet_count.count(sheet_of(page), _box_around(page, places[5]), Request())
+
+        assert first == second
+        rows = [(round(box[1], 3), box[0]) for box in first.boxes]
+        assert rows == sorted(rows)
+
+    def test_any_one_of_them_as_the_example_finds_the_same_doors(self, sixteen):
+        page, places = sixteen
+        sheet = sheet_of(page)
+
+        totals = {sheet_count.count(sheet, _box_around(page, hinge), Request()).total for hinge in places}
+
+        assert totals == {16}
+
+    def test_a_box_holding_no_whole_line_is_refused_with_its_cause(self, sixteen):
+        page, _ = sixteen
+
+        found = sheet_count.count(sheet_of(page), [0.9, 0.05, 0.05, 0.05], Request())
+
+        assert isinstance(found, NoNumber) and found.cause == "no_symbol"
+        assert "No count: no line lies wholly inside the box." in sheet_count.render_count(found)
+
+    def test_the_rendered_count_lists_a_box_for_each(self, sixteen):
+        page, places = sixteen
+
+        text = sheet_count.render_count(sheet_count.count(sheet_of(page), _box_around(page, places[0]), Request()))
+
+        assert text.startswith("count: 16 occurrences of the symbol") and "  16: [" in text
+
+
+def test_a_dense_sheet_is_counted_whole_and_fast():
+    rng = random.Random(20261202)
+    page = SheetPage(media_box=(0.0, 0.0, *A1_LANDSCAPE))
+    places = [(60 + (number % 12) * 190, 100 + (number // 12) * 300) for number in range(60)]
+    page.style(width=0.18)
+    for _ in range(30_000):
+        x, y = rng.uniform(0, 2300), rng.uniform(0, 1600)
+        if any(abs(x - hx) < 80 and abs(y - hy) < 80 for hx, hy in places):
+            continue
+        length = rng.choice([LEAF_PT, LEAF_PT, 10.0, 40.0, rng.uniform(1, 60)])
+        page.line(x, y, x + length, y) if rng.random() < 0.5 else page.line(x, y, x, y + length)
+    _doors(page, places)
+    sheet = sheet_of(page)
+
+    started = time.perf_counter()
+    found = sheet_count.count(sheet, _box_around(page, places[0]), Request())
+
+    assert time.perf_counter() - started < 3.0
+    assert found.total == 60

@@ -903,11 +903,59 @@ otherwise to state as „not verified because“ in the closing checklist.
     scale is not named (the engine's scale reading does not carry the
     calibration's creator).
 
+### The room at a point and counting by example (2026-12-02)
+
+Dogfooding on dev: without printed room stamps the agent measured no room area, and it
+measured 3 of 19 doors one by one. Both are now one operation each, the same for the
+person's tape (`POST /api/documents/{id}/measure`, operation `document-measure`), the
+agent (`drawing_measure`) and an outside agent.
+
+* **As built:**
+  * *`room`* (one point; engine `drawings/sheet_room.py`). The walls are the heaviest
+    line weight near the point (filled outlines first), lighter weights added one at a
+    time only while no closed outline is found, so furniture, door swings and hatching
+    drawn lighter neither cut the room nor close it. A door opening is closed where two
+    wall lines end facing each other on one line, at most 1.2 m apart at the sheet's
+    scale (`MAX_OPENING_M`). The lines are noded and polygonized (shapely); the face
+    holding the point is the room, its holes filled in. It is refused as `no_room`
+    rather than leaked: no closed face, a face larger than a fifth of the page (the
+    sheet's frame), or under 0.5 m². The search starts in a window of 10 m around the
+    point and widens to 25 and 60 m only while the face reaches the window's edge.
+    The answer is an area `Measurement` on the outline's points (at most 60, simplified
+    within 4 pt), its interval as for `area` plus the line weight and the
+    simplification along the perimeter, the perimeter, the room stamp whose lines lie
+    inside (`room`) and its printed area as `printed` with whether it agrees.
+  * *`count`* (a box; engine `drawings/sheet_count.py`). The example is every line
+    wholly inside the box. Each line on the page as long as the example's longest is a
+    candidate place, in each of the eight quarter turns and mirrorings; a place counts
+    where 90 % of points sampled along the example lie within 3 % of its size (at least
+    0.75 pt) of a line, and the place is not crowded (hatching). Overlapping finds are
+    one. Deterministic (sorted throughout), 60 ms for 60 doors among 30,000 lines.
+    Needs no scale, so it is offered on a page without one.
+  * *Accuracy on the fixtures:* on the ground-truth set, four clicks into each room of
+    every view (168 clicks): with a correct calibration all 168 are found and every true
+    area lies in its interval; without one, 80 are stated, each holding its true value,
+    and the other 88 are refused for the scale, as `area` is on those sheets. The FloorSheet's printed stamp area of 12,00 m2 agrees. Sixteen
+    doors in four turns, mirrored, beside a larger door and a square of the leaf's
+    size: 16 counted from any one of them.
+  * *The person:* the measure strip has Room (key A) and Count (key Z). A click
+    into a room shows its outline and area in the draft card, with the room stamp and
+    whether its printed area agrees, kept as a `polygon` like an area (the server
+    measures the kept points again). Two corners around a symbol show every find as a
+    numbered box; Keep as annotation keeps the count as one region annotation
+    over the example, named by the person ("Doors: 19 counted"). One annotation per
+    find would be a browser loop over many writes (ADR-0121): not built.
+  * *Not built:* openings wider than 1.2 m (an open kitchen) are not closed, so such a
+    room is refused; walls drawn in the same weight as furniture let furniture touching
+    a wall cut the room; a symbol drawn at another scale, rotated by other than a
+    quarter, or crossed by other lines is not counted.
+
 ### Not in this build
 
 Computing a scale for a sheet that gives no hint; sheet facts at ingestion; layer
-switching; one merged drawing tool; DWG; the room at a point; counting by example;
-area rules by standard; straightening a scan.
+switching; one merged drawing tool; DWG; area rules by standard; straightening a scan;
+keeping each counted symbol as its own annotation (a count is kept as one, see
+"The room at a point and counting by example").
 
 ## What every pull request owes
 

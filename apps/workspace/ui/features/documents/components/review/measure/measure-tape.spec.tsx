@@ -556,3 +556,92 @@ describe('the draft card for a measurement', () => {
     expect(setDraft).toHaveBeenCalledWith(null)
   })
 })
+
+describe('the room and the count', () => {
+  const render = (ui: ReactElement) =>
+    renderPlain(
+      <I18nProvider initialLocale="en" fixedLocale>
+        {ui}
+      </I18nProvider>
+    )
+  const COUNT = {
+    total: 2,
+    example: [0.1, 0.2, 0.05, 0.05] as [number, number, number, number],
+    boxes: [
+      [0.1, 0.2, 0.05, 0.05],
+      [0.6, 0.7, 0.05, 0.05],
+    ] as [number, number, number, number][],
+  }
+
+  it('offers the room and the count beside the tape, with their keys', () => {
+    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} />)
+    expect(screen.getByTestId('measure-mode-room')).toHaveTextContent('Room')
+    expect(screen.getByTestId('measure-mode-room')).toHaveAttribute('aria-keyshortcuts', 'A')
+    expect(screen.getByTestId('measure-mode-count')).toHaveTextContent('Count')
+    expect(screen.getByTestId('measure-mode-count')).toHaveAttribute('aria-keyshortcuts', 'Z')
+  })
+
+  it('takes up the room with A and the count with Z', () => {
+    const setMode = vi.fn()
+    const review = { tool: 'measure' as const, setTool: vi.fn(), tape: tapeWith({ setMode }) }
+    expect(measureKey('a', review)).toBe(true)
+    expect(measureKey('z', review)).toBe(true)
+    expect(setMode.mock.calls).toEqual([['room'], ['count']])
+  })
+
+  it('numbers every box found on the page', () => {
+    const review: MeasureLayerReview = {
+      annotations: [],
+      selectedId: null,
+      select: vi.fn(),
+      tape: tapeWith({ mode: 'count', page: 1, phase: 'measured', count: COUNT }),
+    }
+    render(<MeasureLayer review={review} page={1} focused size={SIZE} />)
+    expect(screen.getByTestId('measure-counted')).toHaveAttribute('data-total', '2')
+    expect(screen.getAllByTestId('measure-counted-number').map((label) => label.textContent)).toEqual(['1', '2'])
+  })
+
+  it('keeps a count as one annotation over the example, named as the person wants', async () => {
+    const create = vi.fn(async () => null)
+    render(
+      <MeasureStack
+        review={{
+          tool: 'measure',
+          setTool: vi.fn(),
+          create,
+          tape: tapeWith({ mode: 'count', page: 1, phase: 'measured', count: COUNT }),
+        }}
+        page={1}
+        touch={false}
+        scale={<span />}
+      />
+    )
+    expect(screen.getByTestId('measure-count')).toHaveTextContent('2 found')
+    await userEvent.type(screen.getByTestId('measure-count-name'), 'Doors')
+    await userEvent.click(screen.getByTestId('measure-count-keep'))
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        { kind: 'hint', body: 'Doors: 2 counted' },
+        { page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.05, h: 0.05, points: null }
+      )
+    )
+  })
+
+  it('names the room stamp and words the printed area as an area', () => {
+    render(
+      <MeasureReadingLines
+        reading={{
+          ...READING,
+          unit: 'm2',
+          value: 12,
+          low: 11.7,
+          high: 12.3,
+          room: ['Living'],
+          printedCheck: { text: '12,00 m2', agrees: true },
+        }}
+      />
+    )
+    expect(screen.getByTestId('measure-reading-room')).toHaveTextContent('Room stamp: Living')
+    expect(screen.getByTestId('measure-reading-printed')).toHaveTextContent('Printed area 12,00 m2 agrees')
+  })
+})
