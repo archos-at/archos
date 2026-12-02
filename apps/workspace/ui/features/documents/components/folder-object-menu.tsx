@@ -6,6 +6,7 @@ import { ActionMenu } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { folderActionEntries } from './folder-action-entries'
+import { useZipDownloadContext } from '../hooks/use-zip-download'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 
@@ -50,6 +51,7 @@ export function FolderObjectMenu({
 }: FolderObjectMenuProps): ReactNode {
   const t = useTranslations(filesCopy)
   const [moveOpen, setMoveOpen] = useState(false)
+  const zip = useZipDownloadContext()
   const pickerDestinations = useMemo(
     () =>
       moveOpen ? sortedFolderDestinations(folders).filter(({ folder: dest }) => dest.id !== folder.id) : [],
@@ -69,6 +71,7 @@ export function FolderObjectMenu({
           access: t('folders.access.menu'),
           describe: t('folders.describe'),
           readOnly: t('folders.access.readOnlyMenu'),
+          downloadZip: t('zipDownload.action'),
         },
         folders,
         canAcceptMove,
@@ -80,9 +83,11 @@ export function FolderObjectMenu({
         onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
         onAccess,
         onDelete,
+        onDownloadZip: zip ? () => zip.downloadFolder(folder.id) : undefined,
         readOnly,
       }),
     [
+      zip,
       moveInSheet,
       readOnly,
       folder,

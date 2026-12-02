@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FolderInput, X } from 'lucide-react'
+import { Download, FolderInput, X } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { DocumentSelectionMenuContext, type DocumentSelectionMenu } from './document-actions'
@@ -19,6 +19,7 @@ interface SelectionGroupOptions {
   dropInFolder: (documentIds: readonly string[], folderId: string | null) => Promise<void>
   moveMany: (documentIds: readonly string[], folderId: string | null, folderName?: string) => Promise<number>
   reloadSummary: () => Promise<unknown> | void
+  downloadZip?: (documentIds: readonly string[]) => void
 }
 
 export interface SelectionGroup {
@@ -27,6 +28,7 @@ export interface SelectionGroup {
   dropDocumentsInFolder: (documentIds: readonly string[], folderId: string | null) => void
   openMoveSheet: () => void
   moveSheet: ReactNode
+  downloadSelection?: () => void
 }
 
 export function useSelectionGroup({
@@ -37,6 +39,7 @@ export function useSelectionGroup({
   dropInFolder,
   moveMany,
   reloadSummary,
+  downloadZip,
 }: SelectionGroupOptions): SelectionGroup {
   const t = useTranslations(filesCopy)
   const { exit } = selection
@@ -75,6 +78,10 @@ export function useSelectionGroup({
   )
 
   const canMove = destinations.length > 0
+  const downloadSelection = useMemo(
+    () => (downloadZip ? () => downloadZip(pickableNow.current.filter((id) => selectionNow.current.selectedIds.has(id))) : undefined),
+    [downloadZip]
+  )
   const selectionMenu = useMemo<DocumentSelectionMenu | null>(() => {
     const count = selection.selectedIds.size
     if (!selection.active || count < 2) return null
@@ -94,11 +101,24 @@ export function useSelectionGroup({
               },
             ]
           : []),
+        ...(downloadSelection
+          ? [
+              {
+                type: 'item' as const,
+                id: 'selection-download-zip',
+                label: t('zipDownload.action'),
+                icon: Download,
+                onSelect: downloadSelection,
+                testId: 'selection-menu-download-zip',
+                attr: 'document-zip-download',
+              },
+            ]
+          : []),
         { type: 'separator' },
         { type: 'item', id: 'selection-clear', label: t('selection.clear'), icon: X, onSelect: exit, testId: 'selection-menu-clear' },
       ],
     }
-  }, [selection.active, selection.selectedIds, canMove, openMoveSheet, exit, t])
+  }, [selection.active, selection.selectedIds, canMove, openMoveSheet, downloadSelection, exit, t])
 
   const moveSelection = async (folderId: string | null, folderName: string): Promise<void> => {
     setMoveSheetOpen(false)
@@ -118,7 +138,7 @@ export function useSelectionGroup({
     />
   )
 
-  return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet }
+  return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, downloadSelection }
 }
 
 export function SelectionGroupProvider({ group, children }: { group: SelectionGroup; children: ReactNode }): ReactNode {

@@ -25,6 +25,7 @@ import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortParam } from '../hooks/use-root-sort-param'
+import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
@@ -325,12 +326,14 @@ function ShelfListing({
       moveInSheet,
     ]
   )
-  const group = useSelectionGroup({ selection, pickable, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary })
+  const zip = useZipDownload(shelf)
+  const group = useSelectionGroup({ selection, pickable, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary, downloadZip: zip.downloadDocuments })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
   return (
     <SelectionGroupProvider group={group}>
+    <ZipDownloadContext.Provider value={zip}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -491,6 +494,7 @@ function ShelfListing({
           canMove={folderDestinations.length > 0}
           onSelectAll={() => setSelection(pickable)}
           onMove={group.openMoveSheet}
+          onDownloadZip={group.downloadSelection}
           onDone={exitSelection}
         />
       )}
@@ -589,6 +593,7 @@ function ShelfListing({
     </div>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
+    </ZipDownloadContext.Provider>
     </SelectionGroupProvider>
   )
 }

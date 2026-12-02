@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BFF_JOB_PRIORITY, type BffJobPriority } from '@/lib/db/schema/bff-job-queue'
 import { requesterSchema } from './requester'
+import { ZIP_REFUSALS, zipRequestSchema } from '@/lib/documents/zip-archive/zip-request'
 
 export const BFF_JOB_KINDS = [
   'root_sort',
@@ -29,6 +30,7 @@ export const BFF_JOB_KINDS = [
   'platform_text_index',
   'platform_text_deindex',
   'erase_conversations',
+  'documents_zip',
 ] as const
 export type BffJobKind = (typeof BFF_JOB_KINDS)[number]
 
@@ -296,3 +298,17 @@ export const searchFacetsSyncPayloadSchema = z.object({
   written: z.number().int().nonnegative(),
 })
 export type SearchFacetsSyncPayload = z.infer<typeof searchFacetsSyncPayloadSchema>
+
+export const documentsZipPayloadSchema = z.object({
+  zipId: z.guid(),
+  request: zipRequestSchema,
+  requester: requesterSchema,
+  phase: z.enum(['build', 'ready', 'failed']),
+  filename: z.string().min(1).nullable(),
+  bucket: z.string().min(1).nullable(),
+  key: z.string().min(1).nullable(),
+  files: z.number().int().nonnegative(),
+  expiresAt: z.iso.datetime().nullable(),
+  reason: z.enum(ZIP_REFUSALS).nullable(),
+})
+export type DocumentsZipPayload = z.infer<typeof documentsZipPayloadSchema>

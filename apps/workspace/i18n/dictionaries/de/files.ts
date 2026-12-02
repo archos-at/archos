@@ -2243,4 +2243,16 @@ export const files: typeof en.files = {
     open: '„{name}“ in der Bürobibliothek öffnen',
     openShort: 'Öffnen',
   },
+  zipDownload: {
+    action: 'Als ZIP herunterladen',
+    more: 'Weitere Aktionen',
+    selectionName: 'Auswahl',
+    starting: 'ZIP-Datei wird angefragt …',
+    preparing: '{count, plural, one {ZIP-Datei mit # Datei wird vorbereitet …} other {ZIP-Datei mit # Dateien wird vorbereitet …}}',
+    ready: '„{name}“ ist fertig und wird heruntergeladen.',
+    failed: 'Die ZIP-Datei konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
+    tooManyFiles: 'Zu viele Dateien für eine ZIP-Datei: höchstens {max}. Wählen Sie weniger Dateien oder einen Unterordner.',
+    tooLarge: 'Zu groß für eine ZIP-Datei: höchstens 1 GB zusammen. Wählen Sie weniger Dateien oder einen Unterordner.',
+    empty: 'Hier liegt keine Datei, die Sie herunterladen können.',
+  },
 }

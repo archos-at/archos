@@ -2216,4 +2216,16 @@ export const files = {
     open: 'Open “{name}” in the office library',
     openShort: 'Open',
   },
+  zipDownload: {
+    action: 'Download as ZIP',
+    more: 'More actions',
+    selectionName: 'Selection',
+    starting: 'Requesting the ZIP file …',
+    preparing: '{count, plural, one {Preparing a ZIP file with # file …} other {Preparing a ZIP file with # files …}}',
+    ready: '“{name}” is ready and downloading.',
+    failed: 'The ZIP file could not be created. Please try again.',
+    tooManyFiles: 'Too many files for one ZIP file: at most {max}. Pick fewer files or a subfolder.',
+    tooLarge: 'Too large for one ZIP file: at most 1 GB in total. Pick fewer files or a subfolder.',
+    empty: 'There is no file here you can download.',
+  },
 }

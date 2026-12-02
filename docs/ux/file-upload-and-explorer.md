@@ -877,6 +877,31 @@ Three decisions worth keeping:
   enforces and not in the chat, where an archive is not a document. `.ifczip`
   stays a model: the pattern needs the dot.
 
+### Many files out as one ZIP
+
+An architect hands plans to a contractor as one archive: „Als ZIP herunterladen“
+sits in every folder's ⋯ and right-click menu (`folderActionEntries`, read-only
+folders included) and in a selection's right-click menu and its bar
+(`useSelectionGroup`, `SelectionBar`; on a phone the bar holds it in a ⋯
+overflow). It works the same on the project's Dateien, the Archiv and Meine
+Ablage: `useZipDownload` in `hooks/use-zip-download.ts` names the shelf, and
+`FileWorkspace` hands it to the folder menus through `ZipDownloadContext`.
+
+- **The server packs, the browser waits.** The archive is a BFF job
+  (`documents_zip`, `bff/documents/zip-archive/`), never a loop of downloads in the
+  browser. A toast says the ZIP is being prepared and how many files it holds;
+  `lib/zip-download.ts` asks for its state until it is ready and saves the file
+  from a short-lived link.
+- **What the reader may see, as it sits on the shelf.** Only the documents
+  `documentVisibleTo` lets this reader see, active, not quarantined, outside the
+  folders hidden from them. A folder keeps its subfolders, empty ones too; a
+  selection keeps the folders below the deepest one its files share. Files carry
+  their display names, and a clash in one folder is numbered as the shelf numbers
+  one („Plan 2.pdf“).
+- **Refuse, never half-take.** Past 1 000 files or 1 GB the request is refused
+  with a sentence that says the limit, before anything is queued. The archive is
+  kept one hour, then the job that wrote it deletes it.
+
 ### An Outlook archive is uploaded like any file
 
 Where the `mail-import` flag is on and the reader may write at the project root,

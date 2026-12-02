@@ -1,4 +1,4 @@
-import { Check, Folder, FolderInput, FolderPlus, Lock, Pencil, Trash2, Eye, Text } from 'lucide-react'
+import { Check, Download, Folder, FolderInput, FolderPlus, Lock, Pencil, Trash2, Eye, Text } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 
@@ -12,6 +12,7 @@ export interface FolderActionLabels {
   access?: string
   describe?: string
   readOnly?: string
+  downloadZip?: string
 }
 
 export interface FolderActionEntriesInput {
@@ -28,6 +29,7 @@ export interface FolderActionEntriesInput {
   onPickMoveTarget?: () => void
   onAccess?: () => void
   onDelete: () => void
+  onDownloadZip?: () => void
   readOnly?: boolean
 }
 
@@ -45,6 +47,7 @@ export function folderActionEntries({
   onPickMoveTarget,
   onAccess,
   onDelete,
+  onDownloadZip,
   readOnly = false,
 }: FolderActionEntriesInput): ActionMenuEntry[] {
   const entries: ActionMenuEntry[] = [
@@ -57,6 +60,18 @@ export function folderActionEntries({
       testId: `folder-action-open-${folder.id}`,
     },
   ]
+
+  if (onDownloadZip && labels.downloadZip) {
+    entries.push({
+      type: 'item',
+      id: 'download-zip',
+      label: labels.downloadZip,
+      icon: Download,
+      onSelect: onDownloadZip,
+      testId: `folder-action-download-zip-${folder.id}`,
+      attr: 'folder-zip-download',
+    })
+  }
 
   if (readOnly) {
     entries.push({
