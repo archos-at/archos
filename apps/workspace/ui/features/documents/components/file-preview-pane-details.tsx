@@ -22,6 +22,7 @@ import { IngestFailureNotice } from './ingest-failure-notice'
 import { AssignmentFaces } from './assignment-faces'
 import { AuthorshipLine } from './authorship-line'
 import { DocumentRevisions } from './document-revisions'
+import { SitePhotoCheckSection } from './site-photo-check'
 
 import { AssignPopover } from './assign-popover'
 
@@ -38,7 +39,7 @@ import { MailThreadTab, ThreadRailViews } from './mail-thread'
 
 export function FilePreviewDetailsPanel({ controller, detailsLead }: { controller: FilePreviewController; detailsLead?: ReactNode }) {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = controller
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, detailsOpen, discussHint, file, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, inChat, indexedReady, isFailed, isHeld, isModel, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, openReview, pdfInWell, peekView, peeking, projectId, reader, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, revisionsShown, scope, setDetailsOpen, setShownFinding, setShownPage, showIndexedHeading, showInlinePdf, showMetadataPanel, showPage, shownFinding, shownType, t } = controller
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, detailsOpen, discussHint, file, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, inChat, indexedReady, isFailed, isHeld, isImage, isModel, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, openReview, pdfInWell, peekView, peeking, projectId, reader, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, revisionsShown, scope, setDetailsOpen, setShownFinding, setShownPage, showIndexedHeading, showInlinePdf, showMetadataPanel, showPage, shownFinding, shownType, t } = controller
   return (
     <>
           {/* Right: indexed-metadata panel (FB-8; off only in the peek).
@@ -274,6 +275,16 @@ export function FilePreviewDetailsPanel({ controller, detailsLead }: { controlle
                   review={review}
                   onOpenReview={openReview}
                   className={cn((showIndexedHeading || revisionsShown) && 'mt-5')}
+                />
+              )}
+
+              {isImage && projectId && !isHeld && (
+                <SitePhotoCheckSection
+                  key={file.id}
+                  photoId={file.id}
+                  projectId={projectId}
+                  canCheck={canManage}
+                  className={cn((showIndexedHeading || revisionsShown || reviewEnabled) && 'mt-5')}
                 />
               )}
 

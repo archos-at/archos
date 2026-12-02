@@ -48,6 +48,7 @@ vi.mock('@/lib/annotations/attention', () => ({
   onMarkDeleted: vi.fn(),
 }))
 vi.mock('@/lib/langfuse/decision-score', () => ({ recordDecisionScore: vi.fn() }))
+vi.mock('@/lib/annotations/site-photo-evidence', () => ({ sitePhotosOfMarks: vi.fn().mockResolvedValue(new Map()) }))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},

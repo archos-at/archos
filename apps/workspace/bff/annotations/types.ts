@@ -12,6 +12,7 @@ import {
   type PagePoint,
 } from './measure-shapes'
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
+import { markSitePhotoViewSchema } from './site-photo-verdicts'
 
 export const ANNOTATION_KINDS = ['hint', 'question', 'defect'] as const
 export type AnnotationKind = (typeof ANNOTATION_KINDS)[number]
@@ -251,6 +252,7 @@ export const annotationViewSchema = z.object({
   carriedFrom: carryLinkViewSchema.nullable().optional(),
   carriedTo: carryLinkViewSchema.nullable().optional(),
   carryTarget: carryTargetViewSchema.nullable().optional(),
+  sitePhotos: z.array(markSitePhotoViewSchema).optional(),
   canEdit: z.boolean(),
   canDelete: z.boolean(),
   deleteRefused: annotationDeleteRefusalSchema.nullable().optional(),
