@@ -12,7 +12,6 @@ import {
   type PagePoint,
 } from './measure-shapes'
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
-import { internalRoomGestureResponseSchema, internalRoomResponseSchema } from './room-types'
 
 export const ANNOTATION_KINDS = ['hint', 'question', 'defect'] as const
 export type AnnotationKind = (typeof ANNOTATION_KINDS)[number]
@@ -586,15 +585,3 @@ export const internalAnnotationReplyResponseSchema = z.object({
   number: z.number().int(),
   replies: z.number().int(),
 })
-
-export const ANNOTATION_WIRE_SCHEMAS = {
-  InternalAnnotationRequest: internalAnnotationRequestSchema,
-  InternalAnnotationListResponse: internalAnnotationListResponseSchema,
-  InternalAnnotationProposeResponse: internalAnnotationProposeResponseSchema,
-  InternalAnnotationCreateResponse: internalAnnotationCreateResponseSchema,
-  InternalAnnotationUpdateResponse: internalAnnotationUpdateResponseSchema,
-  InternalAnnotationDeleteResponse: internalAnnotationDeleteResponseSchema,
-  InternalAnnotationReplyResponse: internalAnnotationReplyResponseSchema,
-  InternalRoomResponse: internalRoomResponseSchema,
-  InternalRoomGestureResponse: internalRoomGestureResponseSchema,
-} as const
