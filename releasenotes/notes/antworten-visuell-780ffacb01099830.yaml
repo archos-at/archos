@@ -1,0 +1,7 @@
+---
+# area: answers
+improvements:
+  - >
+    {productName} now shows more of its answers visually: a table, a requirements
+    check or a diagram where it makes the topic easier to grasp, and plain
+    text only when the answer is a single value.
