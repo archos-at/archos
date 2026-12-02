@@ -563,6 +563,14 @@
           "section": "improvements",
           "area": "documents",
           "text": {
+            "en": "Comparing two Fassungen now names the plan once, shows each sheet larger and lists the changes that matter first, with title-block changes at the end. In the chat, a comparison card leads with what matters, counts the minor changes in one line and opens the comparison at that page with one click.",
+            "de": "Beim Vergleich zweier Fassungen wird der Plan jetzt nur einmal benannt, jedes Blatt größer angezeigt und die wichtigen Änderungen werden zuerst aufgelistet; Änderungen im Plankopf stehen am Ende. Im Chat zeigt eine Vergleichskarte zuerst das Wesentliche, nennt die Anzahl der kleineren Änderungen in einer Zeile und öffnet den Vergleich mit einem Klick auf der betreffenden Seite."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
             "en": "Selecting files works the way it does on your computer: Esc clears the selection, Ctrl+A (Cmd+A on a Mac) selects every file in the folder, and a click on an empty spot clears it. With a file open, Ctrl-click on a second one selects both.",
             "de": "Dateien auswählen funktioniert wie auf Ihrem Computer: Esc hebt die Auswahl auf, Strg+A (Cmd+A auf dem Mac) wählt alle Dateien im Ordner aus und ein Klick auf eine freie Stelle hebt die Auswahl auf. Bei geöffneter Datei wählen Sie mit Strg-Klick auf eine zweite Datei beide aus."
           }
