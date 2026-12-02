@@ -6,3 +6,6 @@ features:
     dimension, walls, a door or window, wording, the title block, graphics)
     and lists first what a checker needs to look at. Changes that probably
     leave the design as it was stay listed, under their own heading.
+  - >
+    A plan that replaces an earlier revision now says so right under its
+    name, with Show changes beside it.

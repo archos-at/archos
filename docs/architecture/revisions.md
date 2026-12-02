@@ -294,7 +294,10 @@ name shows as „Ersetzt“, while a same-name version shows its approval state.
 
 ## Compare
 
-Four things, in rising cost.
+Four things, in rising cost. A plan that replaces an earlier revision says so
+under its name in the preview, with „Änderungen zeigen“ beside it
+(`revision-compare-row.tsx`): the compare is one click from the plan, not only
+from the revision timeline, an inbox item or the chat.
 
 | | What | Model | Code |
 |---|---|---|---|

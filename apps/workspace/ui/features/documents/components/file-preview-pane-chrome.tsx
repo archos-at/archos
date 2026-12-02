@@ -30,6 +30,7 @@ import { ReaderActions, ReaderHeader } from './file-preview-reader'
 
 import type { FilePreviewController } from './use-file-preview-controller'
 import { MailProvenanceRow } from './mail-thread'
+import { RevisionCompareRow } from './revision-compare-row'
 import { usePreviewStepsFor } from './preview-steps'
 
 export function FilePreviewChrome({ controller }: { controller: FilePreviewController }) {
@@ -355,6 +356,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
             header, so the header keeps its one shape on every document. A thread
             document's own mails are its „E-Mails“ tab. */}
         {projectId && !mailThread && <MailProvenanceRow key={file.id} projectId={projectId} documentId={file.id} />}
+        {!mailThread && <RevisionCompareRow key={`compare-${file.id}`} file={file} />}
 
         {actions.downloadFailed && (
           <div

@@ -167,6 +167,8 @@ export const files: typeof en.files = {
       current: 'aktuell',
       open: 'Öffnen',
       compare: 'Vergleichen',
+      replacesRow: 'Ersetzt {name}',
+      showChanges: 'Änderungen zeigen',
       changedSince: 'Was sich gegenüber {name} geändert hat:',
       changedSincePrevious: 'Was sich gegenüber der vorigen Fassung geändert hat:',
       changeHint:
