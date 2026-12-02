@@ -1,0 +1,28 @@
+---
+# area: documents
+features:
+  - >
+    Drag a file out of the browser onto your desktop or into an e-mail, and it
+    is saved there (Chrome and Edge).
+  - >
+    A folder's menu has „Hierher hochladen …“: upload files straight into that
+    folder without opening it first.
+  - >
+    The open file has „Vorherige Datei“ and „Nächste Datei“ in its header, so
+    you can go through a folder's plans one after the other.
+  - >
+    Files can be sorted by type, so drawings, models and PDFs stand together.
+improvements:
+  - >
+    After you delete or rename a file or a folder, the message offers
+    „Rückgängig“.
+  - >
+    „Alle auswählen“ now selects every file in the folder, also those further
+    down that were not shown yet.
+  - >
+    When many files finish reading, one message counts them instead of one
+    message per file.
+  - >
+    If you drop something where it cannot go, for example into a folder you
+    may only read or onto a folder that already has a folder of that name, you
+    are told why. When some files of a move fail, the message says why.
