@@ -93,7 +93,7 @@ const fakeReview = (overrides: Partial<DocumentReview> = {}) =>
     documentId: PLAN,
     canAnnotate: true,
     annotations: [],
-    create: vi.fn().mockResolvedValue({ id: 'mark-1' }),
+    createBatch: vi.fn().mockResolvedValue([{ id: 'mark-1' }]),
     select: vi.fn(),
     ...overrides,
   }) as unknown as DocumentReview
@@ -163,17 +163,27 @@ describe('the room schedule check in the review', () => {
     expect(onShow).toHaveBeenCalledWith(expect.objectContaining({ number: '1.02', group: 'matches' }))
   })
 
-  it('marks each deviation as a defect at its stamp with the schedule row as basis', async () => {
+  it('marks every deviation as a defect at its stamp, in one request, with the schedule row as basis', async () => {
     const { review } = await runCheck()
 
     await userEvent.click(screen.getByTestId('room-schedule-mark'))
 
     await waitFor(() => expect(screen.getByText('1 deviation marked')).toBeInTheDocument())
-    expect(review.create).toHaveBeenCalledTimes(1)
-    expect(review.create).toHaveBeenCalledWith(
-      { kind: 'defect', body: 'Area plan 12.40 m², schedule 14.20 m²', basis: 'Room schedule "Raumbuch.xlsx", row 12', finding: 'deviation' },
-      { page: 2, shape: 'region', x: 0.1, y: 0.2, w: 0.05, h: 0.03 }
-    )
+    expect(review.createBatch).toHaveBeenCalledTimes(1)
+    expect(review.createBatch).toHaveBeenCalledWith([
+      {
+        page: 2,
+        shape: 'region',
+        x: 0.1,
+        y: 0.2,
+        w: 0.05,
+        h: 0.03,
+        kind: 'defect',
+        body: 'Area plan 12.40 m², schedule 14.20 m²',
+        basis: 'Room schedule "Raumbuch.xlsx", row 12',
+        finding: 'deviation',
+      },
+    ])
   })
 
   it('does not mark a deviation twice', async () => {

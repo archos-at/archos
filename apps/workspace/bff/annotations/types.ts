@@ -54,7 +54,7 @@ const calendarDay = z
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'not a calendar day')
 
-const unit = z.number().finite().min(0).max(1)
+export const unit = z.number().finite().min(0).max(1)
 
 const text = (max: number) =>
   z
@@ -62,7 +62,7 @@ const text = (max: number) =>
     .transform((value) => value.trim())
     .pipe(z.string().min(1).max(max))
 
-const placeFields = {
+export const placeFields = {
   page: z.number().int().min(1).max(100_000),
   shape: z.enum(ANNOTATION_SHAPES),
   x: unit,
@@ -95,7 +95,7 @@ export function placeProblem(place: PlaceInput): string | null {
   return null
 }
 
-const checkPlace = (value: PlaceInput, context: z.RefinementCtx) => {
+export const checkPlace = (value: PlaceInput, context: z.RefinementCtx) => {
   const problem = placeProblem(value)
   if (problem) context.addIssue({ code: 'custom', message: problem })
 }
@@ -107,7 +107,7 @@ export type MarkMention = z.infer<typeof markMentionSchema>
 
 export const markMentionsSchema = z.array(markMentionSchema).max(MAX_MENTIONS_PER_MESSAGE)
 
-const content = {
+export const content = {
   kind: z.enum(ANNOTATION_KINDS),
   body: text(MAX_ANNOTATION_BODY),
   basis: text(MAX_ANNOTATION_BASIS).nullable().optional(),
