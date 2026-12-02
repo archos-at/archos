@@ -180,7 +180,7 @@ export function RoomSchedulePanel({
             </p>
           )}
         </div>
-        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={check.choose} disabled={check.phase === 'running'}>
+        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={check.choose} disabled={check.phase === 'running'} data-testid="room-schedule-choose-other">
           {t('panel.other')}
         </Button>
         <Button type="button" variant="ghost" size="icon" className="size-7 pointer-coarse:size-11" aria-label={t('panel.close')} onClick={check.close} data-testid="room-schedule-close">
@@ -196,7 +196,7 @@ export function RoomSchedulePanel({
       {check.phase === 'failed' && (
         <div role="alert" className="space-y-3 px-4 py-6 text-sm">
           <p className="text-foreground">{t(failure)}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={check.retry}>
+          <Button type="button" variant="secondary" size="sm" onClick={check.retry} data-testid="room-schedule-retry">
             {t('panel.retry')}
           </Button>
         </div>

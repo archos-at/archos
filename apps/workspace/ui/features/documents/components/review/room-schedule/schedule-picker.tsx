@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useMemo, useState, type JSX } from 'react'
 import { FileSpreadsheet, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -68,7 +68,7 @@ export function SchedulePicker({ check }: { check: RoomScheduleCheck }): JSX.Ele
   const [chosen, setChosen] = useState<string | null>(check.schedule?.id ?? null)
   const { candidates } = check
   const open = check.phase === 'picking'
-  const list = Array.isArray(candidates) ? candidates : []
+  const list = useMemo(() => (Array.isArray(candidates) ? candidates : []), [candidates])
   useEffect(() => {
     if (open && chosen === null && list.length > 0) setChosen(list[0].id)
   }, [open, chosen, list])
@@ -112,7 +112,7 @@ export function SchedulePicker({ check }: { check: RoomScheduleCheck }): JSX.Ele
             <Choices candidates={shown} chosen={chosen} onChoose={setChosen} />
           )}
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={check.cancelPick}>
+            <Button type="button" variant="ghost" onClick={check.cancelPick} data-testid="room-schedule-picker-cancel">
               {t('picker.cancel')}
             </Button>
             <Button type="submit" disabled={!picked} data-testid="room-schedule-compare">
