@@ -20,6 +20,10 @@ export const common = {
     linkTitle: 'Open an outside link?',
     linkDescription: 'The view wants to open a page on {host}. Only continue if you expected this.',
     linkOpen: 'Open link',
+    more: 'More for “{title}”',
+    showSource: 'Show source',
+    showView: 'Show view',
+    writing: 'Writing the view …',
   },
   actions: {
     save: 'Save',

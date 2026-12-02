@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Maximize2, TriangleAlert } from 'lucide-react'
+import { Maximize2, MoreHorizontal, TriangleAlert } from 'lucide-react'
+import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -18,6 +19,7 @@ export interface HtmlViewProps {
   appearance?: HtmlViewAppearance
   loadSource?: () => Promise<string>
   download?: { href: string; name: string }
+  actions?: readonly ActionMenuEntry[]
   className?: string
 }
 
@@ -29,6 +31,7 @@ export function HtmlView({
   appearance,
   loadSource,
   download,
+  actions,
   className,
 }: HtmlViewProps) {
   const t = useTranslations(commonCopy)
@@ -71,20 +74,40 @@ export function HtmlView({
         </span>
       )}
       {status === 'ready' && (
-        <Button
-          variant="secondary"
-          size="icon"
-          aria-label={t('htmlView.fullscreenName', { title })}
-          title={t('htmlView.fullscreen')}
-          data-testid="html-view-fullscreen"
-          onClick={() => setExpanded(true)}
+        <div
           className={cn(
-            'duration-quick absolute top-2 right-2 opacity-0 transition-opacity ease-out motion-reduce:transition-none',
+            'duration-quick absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity ease-out motion-reduce:transition-none',
             'group-focus-within/html-view:opacity-100 group-hover/html-view:opacity-100 pointer-coarse:opacity-100'
           )}
         >
-          <Maximize2 aria-hidden />
-        </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label={t('htmlView.fullscreenName', { title })}
+            title={t('htmlView.fullscreen')}
+            data-testid="html-view-fullscreen"
+            onClick={() => setExpanded(true)}
+          >
+            <Maximize2 aria-hidden />
+          </Button>
+          {actions && actions.length > 0 && (
+            <ActionMenu
+              mode="dropdown"
+              align="end"
+              entries={actions}
+              trigger={
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label={t('htmlView.more', { title })}
+                  data-testid="html-view-more"
+                >
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              }
+            />
+          )}
+        </div>
       )}
       {scriptError && status === 'ready' && trust !== 'foreign' && (
         <p

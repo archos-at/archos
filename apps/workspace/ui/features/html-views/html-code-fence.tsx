@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useMemo, useState } from 'react'
+import { Code } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { CodeBlock } from '@/shared/components/CodeBlock'
@@ -9,36 +10,54 @@ import { HtmlView } from './html-view'
 
 export function HtmlCodeFence({ source, isStreaming }: { source: string; isStreaming: boolean }) {
   const t = useTranslations(commonCopy)
-  const [mode, setMode] = useState<'source' | 'view'>('source')
-  const lineCount = source.split('\n').length
-  const shown = isStreaming ? 'source' : mode
+  const [showSource, setShowSource] = useState(false)
+  const actions = useMemo(
+    () => [
+      {
+        type: 'item' as const,
+        id: 'source',
+        label: t('htmlView.showSource'),
+        icon: Code,
+        onSelect: () => setShowSource(true),
+        testId: 'html-code-fence-source',
+        attr: 'html-code-fence-source',
+      },
+    ],
+    [t]
+  )
+
+  if (isStreaming) {
+    return (
+      <figure
+        className="rounded-surface bg-muted/40 text-muted-foreground my-4 flex min-h-20 items-center justify-center border text-sm"
+        data-testid="html-code-fence"
+        data-mode="pending"
+      >
+        <span role="status">{t('htmlView.writing')}</span>
+      </figure>
+    )
+  }
+
+  if (showSource) {
+    return (
+      <figure className="my-4 flex flex-col gap-1" data-testid="html-code-fence" data-mode="source">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-end"
+          data-testid="html-code-fence-view"
+          onClick={() => setShowSource(false)}
+        >
+          {t('htmlView.showView')}
+        </Button>
+        <CodeBlock value={source} language="html" collapsible={source.split('\n').length > 15} maxLines={15} />
+      </figure>
+    )
+  }
 
   return (
-    <figure className="my-4 flex flex-col gap-2" data-testid="html-code-fence" data-mode={shown}>
-      <ToggleGroup
-        type="single"
-        segmented
-        size="sm"
-        className="self-end"
-        value={shown}
-        disabled={isStreaming}
-        onValueChange={(value) => value && setMode(value === 'view' ? 'view' : 'source')}
-        aria-label={t('htmlView.display')}
-      >
-        <ToggleGroupItem value="source" data-testid="html-code-fence-source">
-          {t('htmlView.source')}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="view" data-testid="html-code-fence-view">
-          {t('htmlView.view')}
-        </ToggleGroupItem>
-      </ToggleGroup>
-      {shown === 'view' ? (
-        <div className="rounded-surface border">
-          <HtmlView title={t('htmlView.view')} source={{ html: source }} />
-        </div>
-      ) : (
-        <CodeBlock value={source} language="html" collapsible={lineCount > 15} maxLines={15} />
-      )}
+    <figure className="rounded-surface my-4 border" data-testid="html-code-fence" data-mode="view">
+      <HtmlView title={t('htmlView.view')} source={{ html: source }} actions={actions} />
     </figure>
   )
 }

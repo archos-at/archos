@@ -40,7 +40,7 @@ Chosen option: one primitive, `HtmlView`, an iframe with a locked policy, shown 
 | The agent's `show_view` tool | writes `/drafts/<slug>.html` and presents it; the `document_draft` card renders it live inline | `agent`: inline scripts and styles |
 | An HTML draft in the working directory | the same view route | `agent` |
 | An uploaded or mailed `.html` in the document pane | `GET /api/documents/[id]/view` | `foreign`: only the bootstrap script, which carries a per-response nonce |
-| A ```` ```html ```` fence in an answer | `srcdoc`, behind a Source / View toggle | `agent`; only inside agent-authored Markdown (`AgentAuthoredMarkdown`), never in a document or a colleague's message |
+| A ```` ```html ```` fence in an answer | `srcdoc`, shown as the view; the source sits in its ⋯ menu, and a placeholder stands in while the fence streams | `agent`; only inside agent-authored Markdown (`AgentAuthoredMarkdown`), never in a document or a colleague's message |
 
 Trust follows authorship. The fence is a preview only where the agent wrote the text.
 
