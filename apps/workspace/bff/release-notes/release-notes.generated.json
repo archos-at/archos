@@ -107,6 +107,38 @@
           "section": "features",
           "area": "general",
           "text": {
+            "en": "Dictation is fast again: what you said is transcribed while you speak, and the written-up message is there about a second after you stop.",
+            "de": "Diktieren geht wieder schnell: Was Sie sagen, wird während des Sprechens transkribiert, und die fertige Nachricht ist etwa eine Sekunde nach dem Aufhören da."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
+            "en": "A list you speak across a long dictation now comes back as one list.",
+            "de": "Wenn Sie eine Liste über eine längere Diktierung hinweg sprechen, wird sie jetzt als eine einzige Liste ausgegeben."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
+            "en": "In a list in the message field, Shift+Enter starts the next item, and on an empty item ends the list.",
+            "de": "In einer Liste im Nachrichtenfeld beginnt Shift+Enter den nächsten Eintrag und beendet bei einem leeren Eintrag die Liste."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
+            "en": "On a phone or tablet, Enter in the message field starts a new line; the send button sends.",
+            "de": "Auf einem Smartphone oder Tablet beginnt Enter im Nachrichtenfeld eine neue Zeile; über die Senden-Schaltfläche senden Sie die Nachricht."
+          }
+        },
+        {
+          "section": "features",
+          "area": "general",
+          "text": {
             "en": "Dictation now writes up what you say as the message you would have typed: corrections such as „nein, ich meine …“ are applied, punctuation and building terms are fixed, and a spoken list becomes a list.",
             "de": "Die Diktierfunktion erstellt jetzt aus Ihren Worten die Nachricht, die Sie getippt hätten: Korrekturen wie „nein, ich meine …“ werden übernommen, Satzzeichen und Baubegriffe korrigiert und gesprochene Aufzählungen als Listen formatiert."
           }
