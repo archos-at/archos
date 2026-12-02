@@ -36,6 +36,7 @@ export type RoomStatus = (typeof STATUSES)[number]
 export const UNREAD_REASONS = [
   'scan',
   'no_stamps',
+  'no_printed_areas',
   'unreadable',
   'no_header',
   'unsupported',

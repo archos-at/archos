@@ -45,8 +45,9 @@ outside agent over MCP.
   The backend reads the plan's bytes without the person's calibrations, so
   today every measured area is estimated.
 - **What is not decided is said.** A stamp that prints no area, an empty area
-  cell, a scan page, a page with no stamp, a file with no header row: each is in
-  the answer with its file and page. A block of text with a number and a name
+  cell, a scan page, a page with no stamp (`no_stamps`), a page whose stamps
+  print no area (`no_printed_areas`), a file with no header row: each is in the
+  answer with its file and page. A block of text with a number and a name
   but no area counts as a room only when the schedule lists that number.
 - **Results are codes and values**, never sentences. The UI words them through
   the `roomSchedule` i18n namespace; the marks it sets are `defect` annotations

@@ -205,12 +205,14 @@ class TestCompareFiles:
         assert result["counts"]["differs"] == 2 and result["only_in_schedule"][0]["page"] == 1
 
     def test_what_could_not_be_read_is_named(self):
-        plan = PlanFile("plan-1", build_sheet_pdf([_plan_page(), SheetPage()]), pages=(1, 2, 9))
+        unprinted = _plan_page([(100, 700, ("1.01", "Büro")), (300, 700, ("1.02", "Flur"))])
+        plan = PlanFile("plan-1", build_sheet_pdf([_plan_page(), SheetPage(), unprinted]), pages=(1, 2, 3, 9))
 
         result = compare_files([plan], ScheduleFile("list-1", "liste.xlsx", _xlsx([["a", "b"], ["1", "2"]])))
 
         reasons = {(entry["source"], entry["page"], entry["reason"]) for entry in result["unread"]}
         assert ("plan-1", 2, "no_stamps") in reasons and ("plan-1", 9, "page_missing") in reasons
+        assert ("plan-1", 3, "no_printed_areas") in reasons and ("plan-1", 3, "no_stamps") not in reasons
         assert ("list-1", None, "no_header") in reasons
         assert result["rooms"] == [] and result["only_in_plan"] == []
 

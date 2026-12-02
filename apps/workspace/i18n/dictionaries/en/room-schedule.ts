@@ -74,6 +74,7 @@ export const roomSchedule = {
     title: 'Not read',
     scan: 'page {page} is a scan: no text to read',
     no_stamps: 'page {page}: no room stamp found',
+    no_printed_areas: 'page {page}: the room stamps print no area',
     unreadable: 'could not be opened',
     no_header: 'no header row with room number, name or area found',
     unsupported: 'this file type is not read',

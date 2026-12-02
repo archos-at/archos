@@ -76,6 +76,7 @@ export const roomSchedule: typeof en.roomSchedule = {
     title: 'Nicht gelesen',
     scan: 'Seite {page} ist ein Scan: kein Text zu lesen',
     no_stamps: 'Seite {page}: kein Raumstempel gefunden',
+    no_printed_areas: 'Seite {page}: die Raumstempel drucken keine Fläche',
     unreadable: 'ließ sich nicht öffnen',
     no_header: 'keine Kopfzeile mit Raumnummer, Bezeichnung oder Fläche gefunden',
     unsupported: 'dieser Dateityp wird nicht gelesen',

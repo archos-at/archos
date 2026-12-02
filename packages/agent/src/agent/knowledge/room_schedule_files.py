@@ -72,8 +72,10 @@ def _rooms_on(plan: PlanFile, page: int) -> tuple[list[PlanRoom], list[dict[str,
     if sheet.scan:
         return [], [_unread(plan.source, "scan", page)]
     rooms = with_measured_areas(sheet, plan_rooms(sheet, page, plan.source), page)
-    if not any(room.area is not None for room in rooms):
+    if not rooms:
         return rooms, [_unread(plan.source, "no_stamps", page)]
+    if not any(room.area is not None for room in rooms):
+        return rooms, [_unread(plan.source, "no_printed_areas", page)]
     return rooms, []
 
 
