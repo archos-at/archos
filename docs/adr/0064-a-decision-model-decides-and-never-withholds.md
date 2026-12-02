@@ -283,6 +283,20 @@ with TypeSafe's experimental image header, so the decision is shown as a
 suggestion and never used to drop a place. A licensed copy whose office has not
 confirmed AI processing is not shown to it.
 
+**Use 14 — what became of an open mark on the newer revision**
+(`knowledge/revision_recheck.py`, slot `revision:recheck`; added 2026-12-02).
+When a plan gets a new revision, every open mark of the older one is mapped
+through the geometric alignment onto the newer sheet. Where none of the drawing
+changed at the place, the answer is "still there" without a decision; where the
+place left the sheet, "no longer on the sheet". Only a changed place is shown to
+Jev 1.14: the older crop around the mark, the newer crop around where it lies now,
+both framed in grey, with the mark's text. One `verdict` choice: `fixed`,
+`still`, `changed` (check it), `gone`, each criterion describing what it looks
+like. It never decides alone: a `fixed` or `gone` below 0.5 is said as `changed`,
+a decision that did not run leaves `changed`, and a person (or an agent's
+proposal) resolves or carries the mark through the mark's own update. A licensed
+copy whose office has not confirmed AI processing is not shown to it.
+
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as
 numbers, the served model, the latency and the usage the cost reads off; never

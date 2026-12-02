@@ -135,6 +135,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/document-revisions.tsx' },
     chat: { card: 'revision_compare', component: 'features/cards/components/RevisionCompareCard.tsx' },
   },
+  recheckMarks: {
+    summary: 'Say what became of each open mark of an older Fassung on the newer one, then resolve or carry it',
+    operations: ['annotation-recheck'],
+    canvas: { component: 'features/documents/components/revision-compare/recheck-list.tsx' },
+    chat: { step: 'action' },
+  },
   askAboutBox: {
     summary: 'Draw a box on a page and ask about it; ' + PRODUCT_NAME + ' answers in context of that box',
     canvas: { component: 'features/documents/hooks/use-canvas-ask.ts' },

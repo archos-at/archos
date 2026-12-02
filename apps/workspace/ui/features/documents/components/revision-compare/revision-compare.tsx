@@ -23,6 +23,9 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { ChangeList } from './change-list'
+import type { MarkPlaces } from './mark-place'
+import { RecheckList } from './recheck-list'
+import { useMarkRecheck } from './use-mark-recheck'
 import { StageBar, SwatchLabel } from './compare-atoms'
 import { Stage, StageNotice, type Side } from './compare-stage'
 import { MarkButton, ModeSwitch, PageNav, ZoomControl, type MarkState } from './compare-toolbar'
@@ -53,6 +56,7 @@ import { useActiveRegion } from './use-active-region'
 import { usePageSize, usePageSource } from './use-page-sources'
 import { useStageGestures } from './use-stage-gestures'
 import type { CompareFile, CompareMode, CompareRegion, PageSize, SourceLoader } from './types'
+import type { RecheckedMark } from '@/lib/annotations/recheck-wire'
 
 export interface RevisionCompareProps {
   older: CompareFile
@@ -148,6 +152,25 @@ export function RevisionCompare({
   const onPage = useMemo(() => regionsOnPage(numbered, current), [numbered, current])
   const activeRegion = useActiveRegion()
 
+  const recheck = useMarkRecheck(newer.id, older.id)
+  const [shownMark, setShownMark] = useState<RecheckedMark | null>(null)
+  const markPlace = useMemo<MarkPlaces | null>(
+    () =>
+      shownMark && shownMark.page === current
+        ? {
+            number: shownMark.number,
+            older: shownMark.place,
+            newer: shownMark.placed,
+            labels: {
+              older: t('compare.recheck.placeOlder', { number: shownMark.number }),
+              newer: t('compare.recheck.placeNewer', { number: shownMark.number }),
+            },
+          }
+        : null,
+    [shownMark, current, t],
+  )
+  const rechecking = recheck.state.status === 'done' && recheck.state.result.marks.length > 0
+
   const markPage = (target: number): void => {
     setAskedPage(target)
     void visual.run(target)
@@ -189,20 +212,28 @@ export function RevisionCompare({
 
   const goToPage = useCallback((next: number) => setPage(clampPage(next, span.count)), [span.count])
 
-  const reveal = useRef<number | null>(null)
+  const reveal = useRef<string | null>(null)
   const [revealRequest, setRevealRequest] = useState(0)
   const showRegion = (number: number): void => {
     const entry = numbered.find((candidate) => candidate.number === number)
     setChangesOpen(false)
     activeRegion.pin(number)
     if (entry) goToPage(entry.region.page)
-    reveal.current = number
+    reveal.current = `[data-region="${number}"]`
+    setRevealRequest((request) => request + 1)
+  }
+  const showMark = (mark: RecheckedMark): void => {
+    setChangesOpen(false)
+    activeRegion.pin(null)
+    setShownMark(mark)
+    goToPage(mark.page)
+    reveal.current = `[data-testid="compare-mark-place"][data-side="${mark.placed ? 'newer' : 'older'}"]`
     setRevealRequest((request) => request + 1)
   }
   useEffect(() => {
-    const number = reveal.current
-    if (number === null) return
-    const box = areaRef.current?.querySelector<HTMLElement>(`[data-region="${number}"]`)
+    const selector = reveal.current
+    if (selector === null) return
+    const box = areaRef.current?.querySelector<HTMLElement>(selector)
     const frame = box?.closest<HTMLElement>('[data-compare-frame]')
     if (!box || !frame) return
     reveal.current = null
@@ -223,7 +254,7 @@ export function RevisionCompare({
     if (typeof frame.scrollTo === 'function') {
       frame.scrollTo({ ...target, behavior: reducedMotion ? 'auto' : 'smooth' })
     }
-  }, [revealRequest, current, scale, mode, newerSize, reducedMotion])
+  }, [revealRequest, current, scale, mode, newerSize, reducedMotion, markPlace])
 
   useEffect(() => {
     if (!finalNotice) return
@@ -263,7 +294,9 @@ export function RevisionCompare({
       ? { message: t(markErrorKey(visual.errorStatus)), retryable: visual.errorStatus !== 409 }
       : null
   const loadingPage = visual.state === 'loading' ? askedPage : null
-  const panelOpen = wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null)
+  const panelOpen =
+    wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null || rechecking)
+  const recheckList = <RecheckList recheck={recheck} shown={shownMark?.annotationId ?? null} onShow={showMark} />
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -393,6 +426,7 @@ export function RevisionCompare({
                   onDividerChange={setDivider}
                   regions={onPage}
                   alignment={answers.get(current)?.alignment ?? null}
+                  markPlace={markPlace}
                   activeRegion={activeRegion}
                   pannable={!isFitZoom(zoom) && zoom > FIT_ZOOM}
                 />
@@ -448,6 +482,7 @@ export function RevisionCompare({
               loadingPage={loadingPage}
               error={markError}
               onRetry={() => askedPage !== null && markPage(askedPage)}
+              recheck={recheckList}
               className="lg:w-80 lg:border-l"
             />
           )}
@@ -472,6 +507,7 @@ export function RevisionCompare({
                   error={markError}
                   onRetry={() => askedPage !== null && markPage(askedPage)}
                   action={markButton}
+                  recheck={recheckList}
                   className="min-h-0"
                 />
               </SheetContent>

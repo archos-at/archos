@@ -267,6 +267,26 @@
     "step": null
    }
   },
+  "recheckMarks": {
+   "summary": "Say what became of each open mark of an older Fassung on the newer one, then resolve or carry it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-recheck"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/revision-compare/recheck-list.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  },
   "askAboutBox": {
    "summary": "Draw a box on a page and ask about it; ARCHOS answers in context of that box",
    "tool": null,

@@ -1,4 +1,5 @@
 import { ROOM_PEER_HEADER } from './peer-header'
+import { annotationRecheckResponseSchema, type AnnotationRecheckResponse } from './recheck-wire'
 import {
   projectMarksHref,
   projectMarksResponseSchema,
@@ -98,6 +99,16 @@ export function createAnnotation(
   { peerId, run = defaultFetch }: WriteOptions = {}
 ): Promise<AnnotationView> {
   return request(run, annotationsPath(documentId), json('POST', input, peerId), one)
+}
+
+export function recheckMarks(
+  newerId: string,
+  olderId: string,
+  run: AnnotationFetch = defaultFetch
+): Promise<AnnotationRecheckResponse> {
+  return request(run, `${annotationsPath(newerId)}/recheck`, json('POST', { older: olderId }), (value) =>
+    annotationRecheckResponseSchema.parse(value)
+  )
 }
 
 export function updateAnnotation(

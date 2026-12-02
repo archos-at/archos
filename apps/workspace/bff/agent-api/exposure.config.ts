@@ -198,6 +198,7 @@ export const EXPOSURE = {
   'annotation-delete': { external: true, agent: 'native:canvas__delete', reason: CANVAS },
   'annotation-get': OFFERED,
   'annotation-list': OFFERED,
+  'annotation-recheck': OFFERED,
   'annotation-reply-create': { external: true, agent: 'native:canvas__reply', reason: CANVAS },
   'annotation-reply-delete': OFFERED,
   'annotation-reply-update': OFFERED,

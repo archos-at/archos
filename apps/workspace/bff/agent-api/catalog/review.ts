@@ -25,6 +25,7 @@ import {
   ANNOTATION_EXPORT_SCOPES,
 } from '@/lib/annotations/export-request'
 import { projectProtocolQuerySchema } from '@/lib/annotations/project-types'
+import { annotationRecheckBodySchema } from '@/lib/annotations/recheck-wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wire'
@@ -269,6 +270,25 @@ export const reviewOperations = [
     params: annotationParams,
     body: updateAnnotationRequestSchema,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/route'),
+  },
+  {
+    name: 'annotation-recheck',
+    domain: 'review',
+    summary: 'Recheck the open marks of an older revision on this newer one',
+    description:
+      'For every open mark (not a measurement) on the older document (`older`, an id) says what became of it on this one: `verdict` ' +
+      '`fixed` (looks fixed), `still` (still there: nothing changed at its place), `changed` (the place changed, a person checks it) or ' +
+      '`gone` (no longer on the sheet); null with a `reason` when the place could not be read. `placed` is where it lies now (page and box ' +
+      'in shares of the page). `method` `geometry` is read from both files; `decision` is a decision model’s suggestion, with `sure`. ' +
+      'Read-only. Then, with the person’s agreement, change each mark on the older document through the annotation’s own update: ' +
+      '`status` `resolved` for one that is fixed, `carryToCurrent` for one that remains (`canCarry`). Candidates for `older`: document-revision-candidates.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/recheck',
+    params: documentParams,
+    body: annotationRecheckBodySchema,
+    readOnly: true,
+    examples: [{ params: { id: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e' }, body: { older: '2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11' } }],
+    load: () => import('@/app/api/documents/[id]/annotations/recheck/route'),
   },
   {
     name: 'annotation-delete',
