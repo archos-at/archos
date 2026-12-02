@@ -10,7 +10,6 @@ import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
 import { LEVEL_SEARCH_DEBOUNCE_MS, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
 import { NO_FILE_FILTERS, type FileFilters } from '../lib/file-filters'
-import { DEFAULT_FILE_SORT, type FileSort } from '../lib/file-sort'
 import { COMPARE_PARAM } from '../lib/revision-compare-link'
 import { mergeById } from '../lib/merge-by-id'
 import { useFileSearch } from './use-file-search'
@@ -20,6 +19,7 @@ import { useFolderTree } from './use-folder-tree'
 import { useLevelListing } from './use-level-listing'
 import { useLinkedDocuments } from './use-linked-documents'
 import { useFolderParam } from './use-folder-param'
+import { useSortPreference } from './use-sort-preference'
 import { useViewPreference } from './use-view-preference'
 import { useSearchWithin } from './use-search-within'
 
@@ -42,7 +42,7 @@ export function useFileWorkspaceListing({
   const [chosenView, selectView] = useViewPreference()
   const [selectedFolderId, selectFolder] = useFolderParam()
   const [filters, setFilters] = useState<FileFilters>(NO_FILE_FILTERS)
-  const [sort, setSort] = useState<FileSort>(DEFAULT_FILE_SORT)
+  const [sort, setSort] = useSortPreference()
   const within = useSearchWithin()
   const search = useFileSearch(shelf.endpoints, within.folderId)
   const serverQuery = useDebouncedValue(search.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
