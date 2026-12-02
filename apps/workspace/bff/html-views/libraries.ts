@@ -30,3 +30,15 @@ export function viewLibraryUrl(name: string, file: string): string {
   if (!(file in library(name).files)) throw new Error(`No view library file ${name}/${file}`)
   return `${viewLibraryBase(name)}${file}`
 }
+
+export interface ViewFont {
+  family: string
+  weight: string
+  url: string
+}
+
+export const VIEW_FONTS: readonly ViewFont[] = catalogue.fonts.map((font) => ({
+  family: font.family,
+  weight: font.weight,
+  url: `${VIEW_LIBRARIES_ROOT}/fonts/${font.sha256}/${font.source.slice(font.source.lastIndexOf('/') + 1)}`,
+}))

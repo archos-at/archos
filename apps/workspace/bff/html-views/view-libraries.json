@@ -25,5 +25,19 @@
         "addons/controls/OrbitControls.js": "examples/jsm/controls/OrbitControls.js"
       }
     }
+  ],
+  "fonts": [
+    {
+      "family": "General Sans",
+      "weight": "200 700",
+      "source": "shared/brand/fonts/GeneralSans-Variable.woff2",
+      "sha256": "49d3fbd2f1bc"
+    },
+    {
+      "family": "Geist Mono",
+      "weight": "100 900",
+      "source": "node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2",
+      "sha256": "5d93ee62680b"
+    }
   ]
 }

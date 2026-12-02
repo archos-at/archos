@@ -21,6 +21,10 @@ const ROLE_TOKENS: Readonly<Record<ColorRole, string>> = {
   warning: '--source-office-text',
   success: '--source-project-text',
   info: '--source-law-text',
+  successSubtle: '--background-color-feedback-success-subtle',
+  warningSubtle: '--background-color-feedback-warning-subtle',
+  infoSubtle: '--background-color-feedback-info-subtle',
+  destructiveSubtle: '--background-color-feedback-danger-subtle',
 }
 
 const CHART_TOKENS = ['--data-series-2', '--data-series-3', '--data-series-4', '--data-series-5', '--data-series-7'] as const

@@ -1,5 +1,5 @@
 import { HTML_VIEW_BOOTSTRAP_SCRIPT, THEME_STYLE_ID } from './bootstrap'
-import { HTML_VIEW_BASE_CSS, HTML_VIEW_KIT_CSS } from './kit'
+import { HTML_VIEW_BASE_CSS, HTML_VIEW_FONT_CSS, HTML_VIEW_KIT_CSS } from './kit'
 import { sanitizeThemeVariables, type HtmlViewTheme, type HtmlViewTrust } from './protocol'
 import { HTML_VIEW_DEFAULT_THEMES } from './theme'
 
@@ -18,7 +18,7 @@ function fetchDirectives(trust: HtmlViewTrust, nonce: string | undefined): strin
     "style-src 'unsafe-inline'",
     'img-src data: blob:',
     'media-src data: blob:',
-    agent ? 'font-src data: blob:' : 'font-src data:',
+    agent ? "font-src data: blob: 'self'" : 'font-src data:',
     agent ? 'worker-src blob: data:' : "worker-src 'none'",
     "connect-src 'none'",
     "frame-src 'none'",
@@ -118,7 +118,7 @@ export function composeHtmlView(html: string, options: ComposeHtmlViewOptions): 
       : '',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style id="${THEME_STYLE_ID}"${attribute}>${themeCss(options.theme)}</style>`,
-    `<style${attribute}>${HTML_VIEW_BASE_CSS}${HTML_VIEW_KIT_CSS}</style>`,
+    `<style${attribute}>${options.trust === 'agent' ? HTML_VIEW_FONT_CSS : ''}${HTML_VIEW_BASE_CSS}${HTML_VIEW_KIT_CSS}</style>`,
     `<script${attribute}>${HTML_VIEW_BOOTSTRAP_SCRIPT}</script>`,
   ].join('')
   return `${doctype || '<!doctype html>'}${head}${body.slice(doctype.length)}`

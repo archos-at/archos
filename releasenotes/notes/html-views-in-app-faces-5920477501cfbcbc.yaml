@@ -1,0 +1,6 @@
+---
+# area: answers
+improvements:
+  - >
+    The interactive views {productName} shows in a chat now use the same typeface,
+    tables, tiles and status badges as the answer around them, in light and dark mode.

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const UI_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -27,11 +28,24 @@ async function stageLibrary({ package: name, version, files }) {
   return `${name}@${version}`
 }
 
+async function stageFont({ family, source, sha256 }) {
+  const from = join(UI_ROOT, source)
+  const digest = createHash('sha256').update(await readFile(from)).digest('hex')
+  if (!digest.startsWith(sha256)) {
+    throw new Error(`${source} hashes to ${digest.slice(0, sha256.length)}, the catalogue names ${sha256}: update its sha256`)
+  }
+  const to = join(OUT_DIR, 'fonts', sha256, basename(source))
+  await mkdir(dirname(to), { recursive: true })
+  await copyFile(from, to)
+  return family
+}
+
 async function main() {
-  const { libraries } = JSON.parse(await readFile(CATALOGUE, 'utf8'))
+  const { libraries, fonts } = JSON.parse(await readFile(CATALOGUE, 'utf8'))
   await rm(OUT_DIR, { recursive: true, force: true })
   const staged = []
   for (const library of libraries) staged.push(await stageLibrary(library))
+  for (const font of fonts) staged.push(await stageFont(font))
   process.stdout.write(`✔ view libraries staged in public/view-libs: ${staged.join(', ')}\n`)
 }
 

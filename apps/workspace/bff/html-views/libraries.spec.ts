@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import workspacePackage from '../../package.json'
-import { VIEW_LIBRARIES, viewLibraryBase, viewLibraryUrl } from './libraries'
+import { VIEW_FONTS, VIEW_LIBRARIES, viewLibraryBase, viewLibraryUrl } from './libraries'
 
 describe('the libraries a view may load from our host', () => {
   it('names exactly the version package.json pins, so the staged directory and the URL agree', () => {
@@ -16,5 +16,9 @@ describe('the libraries a view may load from our host', () => {
     expect(viewLibraryUrl('three', 'addons/controls/OrbitControls.js')).toBe(
       `${viewLibraryBase('three')}addons/controls/OrbitControls.js`
     )
+  })
+
+  it('puts each font under the hash of its file, so the immutable cache never serves an old face', () => {
+    for (const font of VIEW_FONTS) expect(font.url).toMatch(/^\/view-libs\/fonts\/[0-9a-f]{12}\/[\w-]+\.woff2$/)
   })
 })

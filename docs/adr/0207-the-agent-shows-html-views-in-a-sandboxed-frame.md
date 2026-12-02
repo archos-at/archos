@@ -50,7 +50,7 @@ How it is held (`apps/workspace/bff/html-views/`):
   `allow-forms` for `agent`), and the iframe carries the same `sandbox` without `allow-same-origin`. The
   frame gets an opaque origin: no cookies, no storage, no access to the app.
 * **No network.** `connect-src 'none'`, `frame-src 'none'`, `form-action 'none'`, `base-uri 'none'`,
-  the bootstrap removes `RTCPeerConnection` before author script runs (Chromium does not know a `webrtc` CSP directive). Images, media and fonts are `data:` or `blob:`. Nothing loads from another host, CDNs
+  the bootstrap removes `RTCPeerConnection` before author script runs (Chromium does not know a `webrtc` CSP directive). Images and media are `data:` or `blob:`, fonts too, except that an `agent` view's `font-src` adds `'self'` for the app's own faces (below). Nothing loads from another host, CDNs
   included: a CDN request carries the reader's address to a processor the data-flow register
   (ADR-0161) does not name.
 * **Libraries from our host.** An `agent` view's `script-src` adds `'self'`, so it can load the pinned
@@ -63,6 +63,10 @@ How it is held (`apps/workspace/bff/html-views/`):
   `Access-Control-Allow-Origin: *`, immutable caching, outside the auth proxy (`proxy.ts` matcher) and
   without the page CSP. Chromium resolves `'self'` in both a served view and a `srcdoc` fence to the app's
   origin. A `foreign` view still runs only its nonce.
+* **The app's faces.** The catalogue's `fonts` (General Sans, the app's body face, and Geist Mono) are staged
+  at `/view-libs/fonts/<sha256 prefix>/<file>`; the copy script fails when a file no longer hashes to its
+  entry, so the immutable cache never serves an old face. An `agent` view's base sheet declares them with
+  `@font-face` and its `font-src` adds `'self'`; a `foreign` view gets neither and falls back to system faces.
 * **No way out of the frame.** App pages send `frame-src 'self' blob:`, so a view cannot navigate its own
   frame to another site. The view routes answer only `Sec-Fetch-Dest: iframe`, `X-Frame-Options:
   SAMEORIGIN`, `no-referrer`, `no-store`. `<base>`, `http-equiv=refresh` and resource hints
@@ -74,7 +78,9 @@ How it is held (`apps/workspace/bff/html-views/`):
 * **Theme.** The first theme rides the URL fragment so the first paint is right; changes arrive as
   `host-context-changed`. Variables use shadcn names (`--background`, `--card`, `--border`, `--chart-1`..),
   a small base sheet sets text and font, and optional classes (`.stack .grid .panel .table .badge .chart`)
-  cover the common shapes.
+  cover the common shapes. They copy the answer blocks beside them: a `.panel` is a `:::metrics` tile, a
+  `.table` the answer's table, a `.badge` the app's `Chip` on its status tint (`--success-subtle` and
+  siblings, read from the app's feedback tints), text at the app's 440 weight, headings at 500.
 * **`show_view`** rejects viewport-height units (`vh`, `dvh`, `height: 100%` on the root): the frame grows with its
   content, so they never settle. That is its one hard rejection.
 
