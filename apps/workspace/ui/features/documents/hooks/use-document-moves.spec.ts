@@ -253,6 +253,22 @@ describe('useDocumentMoves.moveMany', () => {
     expect(vi.mocked(toast.success).mock.lastCall?.[1]).toBeUndefined()
   })
 
+  it('moves files the level no longer lists, as after a held drag opened another folder', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200 })
+    const setFiles = vi.fn()
+    const { result, rerender } = renderHook(({ rows }) => useDocumentMoves(rows, setFiles, []), {
+      initialProps: { rows: [file('a', null), file('b', null)] },
+    })
+    rerender({ rows: [] })
+
+    let moved = 0
+    await act(async () => {
+      moved = await result.current.moveMany(['a', 'b'], 'site', 'Baustelle')
+    })
+    expect(moved).toBe(2)
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/documents/a/folder', '/api/documents/b/folder'])
+  })
+
   it('says why the ones that failed failed, when they share a reason', async () => {
     fetchMock.mockImplementation(async (url: string) =>
       url.includes('/b/') || url.includes('/c/')
