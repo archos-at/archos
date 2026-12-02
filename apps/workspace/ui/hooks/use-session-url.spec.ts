@@ -363,6 +363,27 @@ describe('useSessionUrl', () => {
       expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?session=session-456')
     })
 
+    test('Back to another chat leaves the URL to the page, which opens that chat (the #185 loop)', () => {
+      const a = conversation({ id: 'chat-a' })
+      const b = conversation({ id: 'chat-b' })
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.getUserConversations.mockReturnValue([a, b])
+      mockSearchParams = new URLSearchParams('session=chat-b')
+      mockChatStore.currentConversation = b
+
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      rerender()
+      replacedUrl.mockClear()
+
+      mockSearchParams = new URLSearchParams('session=chat-a')
+      rerender()
+      expect(replacedUrl).not.toHaveBeenCalled()
+
+      mockChatStore.currentConversation = a
+      rerender()
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
     test('clears URL when conversation is cleared', async () => {
       mockSearchParams = new URLSearchParams('session=session-123')
       mockChatStore.currentUserId = 'user-1'
