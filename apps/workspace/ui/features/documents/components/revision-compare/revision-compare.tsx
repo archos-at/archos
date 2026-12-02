@@ -21,7 +21,7 @@ import { useRevisionVisualChanges } from '../../hooks/use-revision-visual-change
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import { ChangeList } from './change-list'
+import { ChangeList, ChangesRail } from './change-list'
 import type { MarkPlaces } from './mark-place'
 import { RecheckList } from './recheck-list'
 import { useMarkRecheck } from './use-mark-recheck'
@@ -31,6 +31,7 @@ import { MarkButton, ModeSwitch, PageNav, ZoomControl, type MarkState } from './
 import { captureRevisionCompared } from './lib/compare-analytics'
 import { compareKeyAction, keyBelongsToTarget } from './lib/keys'
 import { openPageSource } from './lib/page-source'
+import { readChangesFolded, readChosenMode, rememberChangesFolded, rememberChosenMode } from './lib/compare-memory'
 import {
   FIT_ZOOM,
   clampPage,
@@ -39,6 +40,7 @@ import {
   sideArrangement,
   hasPage,
   isFitZoom,
+  largestView,
   nextZoom,
   pageSpan,
 } from './lib/pages'
@@ -108,8 +110,11 @@ export function RevisionCompare({
   const olderState = usePageSource(older, loadSource, attempts.older)
   const newerState = usePageSource(newer, loadSource, attempts.newer)
 
-  const [mode, setMode] = useState<CompareMode>(() => initialMode ?? (phone ? 'swipe' : 'side'))
+  const [chosenMode, setChosenMode] = useState<CompareMode | null>(() => initialMode ?? readChosenMode())
+  const [largestMode, setLargestMode] = useState<CompareMode | null>(null)
   const [changesOpen, setChangesOpen] = useState(false)
+  const [changesFolded, setChangesFolded] = useState(readChangesFolded)
+  const changesId = useId()
   const [page, setPage] = useState(initialPage)
   const [zoom, setZoom] = useState(FIT_ZOOM)
   const [opacity, setOpacity] = useState(100)
@@ -183,6 +188,25 @@ export function RevisionCompare({
   const settled = !blocked || [olderState.status, newerState.status].some((status) => status === 'failed' || status === 'not-comparable')
   const finalNotice = blocked && settled
 
+  const chrome = { gap: PANE_GAP, label: PANE_LABEL, padding: FRAME_PADDING }
+  if (chosenMode === null && largestMode === null && !blocked) {
+    const largest = largestView(area, stage, chrome, phone ? 'swipe' : 'overlay')
+    if (largest) setLargestMode(largest.mode)
+  }
+  const mode: CompareMode = chosenMode ?? largestMode ?? (phone ? 'swipe' : 'side')
+  const modeSettled = chosenMode !== null || largestMode !== null || (area.width > 0 && area.height <= 0)
+  const chooseMode = (next: CompareMode): void => {
+    setChosenMode(next)
+    rememberChosenMode(next)
+  }
+
+  useEffect(() => {
+    if (largestMode === null) return
+    const focused = document.activeElement
+    if (!(focused instanceof HTMLElement) || !focused.matches('[data-testid^="mode-"]')) return
+    contentRef.current?.querySelector<HTMLElement>(`[data-testid="mode-${largestMode}"]`)?.focus()
+  }, [largestMode])
+
   useEffect(() => {
     const node = areaRef.current
     if (!node || typeof ResizeObserver === 'undefined') return
@@ -196,12 +220,12 @@ export function RevisionCompare({
 
   const compared = useRef(false)
   useEffect(() => {
-    if (blocked || compared.current) return
+    if (blocked || !modeSettled || compared.current) return
     compared.current = true
     captureRevisionCompared(mode, newer.filename)
-  }, [blocked, mode, newer.filename])
+  }, [blocked, modeSettled, mode, newer.filename])
 
-  const arrangement = sideArrangement(area, stage, { gap: PANE_GAP, label: PANE_LABEL, padding: FRAME_PADDING })
+  const arrangement = sideArrangement(area, stage, chrome)
   const scale = !stage
     ? 0
     : mode === 'side'
@@ -268,7 +292,8 @@ export function RevisionCompare({
     const action = compareKeyAction(event)
     if (!action) return
     event.preventDefault()
-    if (action.type === 'mode') setMode(action.mode)
+    if (action.type === 'mode') chooseMode(action.mode)
+    else if (action.type === 'changes') toggleChanges()
     else if (action.type === 'edge') goToPage(action.edge === 'first' ? 1 : span.count)
     else goToPage(current + action.delta)
   }
@@ -294,8 +319,18 @@ export function RevisionCompare({
       ? { message: t(markErrorKey(visual.errorStatus)), retryable: visual.errorStatus !== 409 }
       : null
   const loadingPage = visual.state === 'loading' ? askedPage : null
-  const panelOpen =
+  const listed =
     wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null || rechecking)
+  const panelOpen = listed && !changesFolded
+  function toggleChanges(): void {
+    if (!wide) {
+      if (!blocked) setChangesOpen((open) => !open)
+      return
+    }
+    if (!listed) return
+    setChangesFolded(!changesFolded)
+    rememberChangesFolded(!changesFolded)
+  }
   const recheckList = <RecheckList recheck={recheck} shown={shownMark?.annotationId ?? null} onShow={showMark} />
   const sheetName = sharedSheetName(older.filename, newer.filename)
   const changesButton = (
@@ -361,7 +396,7 @@ export function RevisionCompare({
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex items-center gap-2 max-sm:w-full">
-                <ModeSwitch mode={mode} onMode={setMode} />
+                <ModeSwitch mode={mode} onMode={chooseMode} />
               </div>
               <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">
                 {!blocked && span.count > 1 && <PageNav current={current} count={span.count} onPage={goToPage} />}
@@ -482,8 +517,13 @@ export function RevisionCompare({
               error={markError}
               onRetry={() => askedPage !== null && markPage(askedPage)}
               recheck={recheckList}
+              onFold={toggleChanges}
+              id={changesId}
               className="lg:w-80 lg:border-l"
             />
+          )}
+          {!finalNotice && !blocked && listed && changesFolded && (
+            <ChangesRail count={changeCount} busy={loadingPage !== null} controls={changesId} onUnfold={toggleChanges} />
           )}
           {!finalNotice && !blocked && !wide && (
             <Sheet open={changesOpen} onOpenChange={setChangesOpen}>

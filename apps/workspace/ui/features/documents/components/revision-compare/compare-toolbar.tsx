@@ -20,7 +20,7 @@ const MODE_LABEL_KEYS = {
   swipe: 'compare.modeSwipe',
 } as const
 
-function Hinted({ hint, keys, children }: { hint: string; keys?: string; children: ReactNode }): JSX.Element {
+export function Hinted({ hint, keys, children }: { hint: string; keys?: string; children: ReactNode }): JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>

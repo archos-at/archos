@@ -366,8 +366,23 @@ colour key says older and newer and names the file under the pointer. „Einpass
 in both width and height, centred; side by side, the two panes stand beside each
 other or one above the other, whichever shows the sheet larger
 (`sideArrangement`: a landscape plan on a phone is stacked, a tall schedule on a
-desk is not). On a phone the changes open from a button under the sheet, so the
-three views keep the toolbar's row. Opened from a chat card, the view starts at
+desk is not). **The plans are the hero.** The view opens in the mode that shows
+the drawing largest for the page's aspect, measured once the stage and the first
+page are known (`largestView` in `revision-compare/lib/pages.ts`): side by side,
+in columns or rows, while its sheets stand at 90% or more of one sheet's scale
+(`SIDE_BY_SIDE_SHARE`: both drawings unblended, nearly as large), else overlaid
+(Wischen on a phone). At 1440×900 a landscape A3 opens overlaid (one sheet
+998×706 against two of 660×467), a portrait sheet side by side, and on a 390px
+phone a landscape plan stacked. A view the person chose by hand (a press or the
+keys 1, 2, 3) wins from then on and is remembered in their browser
+(`revisionCompare.mode`, `lib/compare-memory.ts`); one a caller passes
+(`initialMode`) wins for that opening. **The change list folds to a 48px rail**
+on a desk (the glyph press at its top, or the key L; the rail's press or L opens it again) and
+the numbered markers stay on the sheet; the fold is remembered the same way
+(`revisionCompare.changes`). Folded, each side-by-side sheet of a landscape A3
+at 1440×900 is 660×467 px against 524×371 beside the open list (+59% area). On
+a phone the changes open from a button under the sheet, so the three views keep
+the toolbar's row; L opens and closes that sheet below desk width too. Opened from a chat card, the view starts at
 the card's page with the card's changes: the card asks through `requestRevisionCompare` (`apps/workspace/bff/documents/compare-request.ts`, which imports nothing of the view) and the app's `ViewerActionHost` opens it.
 
 ### Open marks on the new revision

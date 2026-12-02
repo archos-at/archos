@@ -40,6 +40,13 @@ const STORIES: readonly Story[] = [
     overlays: FIXTURE_OVERLAYS,
   },
   {
+    id: 'portrait',
+    label: 'Hochformat',
+    older: { id: 'older', filename: 'Schnitt_A-A_Hochformat_B.pdf' },
+    newer: { id: 'newer', filename: 'Schnitt_A-A_Hochformat_C.pdf' },
+    overlays: FIXTURE_OVERLAYS,
+  },
+  {
     id: 'pages',
     label: 'Unterschiedliche Seitenzahl',
     older: { id: 'older', filename: 'Grundriss_1OG_B-kurz.pdf' },

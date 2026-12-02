@@ -195,7 +195,7 @@ features:
     uses:
       - event: document_release_changed
       - event: revision_compared
-    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send]
+    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send]
   - id: docs.search
     capability: Documents and the Ablage
     label: Suchen
