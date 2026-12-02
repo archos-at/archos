@@ -332,10 +332,11 @@ export function likeFromWildcard(pattern: string): string {
 
 export function withoutToken(text: string, token: string): string {
   const written = text.replace(QUOTES, '"')
-  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const found = new RegExp(`(^|\\s)${escaped}(?=\\s|$)`).exec(written)
-  if (!found) return text
-  const at = found.index + found[1].length
+  const standsAlone = (at: number): boolean =>
+    (at === 0 || /\s/.test(written[at - 1])) && (at + token.length === written.length || /\s/.test(written[at + token.length]))
+  let at = written.indexOf(token)
+  while (at !== -1 && !standsAlone(at)) at = written.indexOf(token, at + 1)
+  if (at === -1 || token === '') return text
   return `${written.slice(0, at)}${written.slice(at + token.length)}`.replace(/\s{2,}/g, ' ').trim()
 }
 

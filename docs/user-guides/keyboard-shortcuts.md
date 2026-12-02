@@ -132,6 +132,7 @@ click its ×:
 | `EP-0*`, `AC20*` | names like it: `*` is any run of letters, `?` inside a word one letter |
 | `"Grundriss EG"` (also „…“) | exactly these words in this order, in the name, the summary or the passage shown |
 | `-Entwurf` | nothing whose name or summary says it, nor a passage that does |
+| `-*.pdf`, `-typ:pdf` | no files of that type |
 | `projekt:Holzbau` | only that project (part of its name is enough) |
 | `von Thomas` | uploaded by everyone in the office called Thomas; a name nobody has stays a word |
 
