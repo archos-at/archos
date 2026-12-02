@@ -664,6 +664,8 @@ export const files = {
     clear: 'Clear selection',
     dragCount: '{count, plural, one {# file} other {# files}}',
     moved: '{count, plural, one {# file moved to “{folder}”.} other {# files moved to “{folder}”.}}',
+    moveFailedReadOnly: '{count, plural, one {# file could not be moved} other {# files could not be moved}}: you may only read one of the two folders.',
+    moveFailedGone: '{count, plural, one {# file could not be moved} other {# files could not be moved}}: the folder no longer exists.',
     moveFailed: '{count, plural, one {# file could not be moved.} other {# files could not be moved.}} Please try again.',
   },
   picker: {

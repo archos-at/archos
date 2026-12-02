@@ -188,7 +188,11 @@ export function useDocumentMoves(
       const previous = new Map(targets.map((file) => [file.id, file.folderId ?? null]))
       for (const file of targets) moved(file.id, folderId)
 
-      const outcome = { moved: 0, refused: 0, skipped: 0 }
+      const outcome = { moved: 0, skipped: 0 }
+      const refusals = new Map<ShelfRefusal | null, number>()
+      const refused = (reason: ShelfRefusal | null): void => {
+        refusals.set(reason, (refusals.get(reason) ?? 0) + 1)
+      }
       const movedIds: string[] = []
       let held: HeldName[] = []
       const narrowed: HeldName[] = []
@@ -213,9 +217,10 @@ export function useDocumentMoves(
               const conflict = askConflicts && !choice ? await nameConflictOfResponse(response) : null
               if (asked && offered) narrowed.push({ file, conflict: { ...asked.conflict, choices: offered } })
               else if (conflict) held.push({ file, conflict })
-              else if ((await shelfRefusalOf(response)) === 'ifcRestricted') outcome.refused += 1
+              else refused(await shelfRefusalOf(response))
             } catch {
               restore()
+              refused(null)
             }
           }
         }
@@ -253,7 +258,16 @@ export function useDocumentMoves(
       }
       const failed = targets.length - outcome.moved - outcome.skipped
       if (failed > 0) {
-        toast.error(outcome.refused === failed ? t('folders.access.ifcRefused') : t('selection.moveFailed', { count: failed }))
+        const [only] = refusals.size === 1 ? [...refusals.keys()] : [null]
+        toast.error(
+          only === 'ifcRestricted'
+            ? t('folders.access.ifcRefused')
+            : only === 'readOnly'
+              ? t('selection.moveFailedReadOnly', { count: failed })
+              : only === 'gone'
+                ? t('selection.moveFailedGone', { count: failed })
+                : t('selection.moveFailed', { count: failed })
+        )
       }
       return outcome.moved
     },

@@ -676,6 +676,8 @@ export const files: typeof en.files = {
     clear: 'Auswahl aufheben',
     dragCount: '{count, plural, one {# Datei} other {# Dateien}}',
     moved: '{count, plural, one {# Datei nach „{folder}“ verschoben.} other {# Dateien nach „{folder}“ verschoben.}}',
+    moveFailedReadOnly: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden: Einen der beiden Ordner dürfen Sie nur lesen.',
+    moveFailedGone: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden: Den Ordner gibt es nicht mehr.',
     moveFailed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden. Bitte versuchen Sie es erneut.',
   },
   picker: {

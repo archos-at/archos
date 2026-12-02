@@ -253,6 +253,20 @@ describe('useDocumentMoves.moveMany', () => {
     expect(vi.mocked(toast.success).mock.lastCall?.[1]).toBeUndefined()
   })
 
+  it('says why the ones that failed failed, when they share a reason', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('/b/') || url.includes('/c/')
+        ? new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 })
+        : { ok: true, status: 200 }
+    )
+    const { hook } = harness([file('a', null), file('b', null), file('c', null)])
+
+    await act(async () => {
+      await hook.result.current.moveMany(['a', 'b', 'c'], 'site', 'Baustelle')
+    })
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^2 files could not be moved: you may only read/))
+  })
+
   it('puts back the ones that failed, and reports them separately', async () => {
     fetchMock.mockImplementation(async (url: string) =>
       url.includes('/b/') ? { ok: false, status: 500 } : { ok: true, status: 200 }
