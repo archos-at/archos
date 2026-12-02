@@ -179,6 +179,25 @@ describe('the room list as numbers', () => {
     expect(lines[2]).toBe('"Kitchen, north",,20.400,20.150,20.650,confirmed,"20,00 m2",no')
     expect(lines[3]).toBe('Room 3,,17.150,16.900,17.400,confirmed,,')
   })
+
+  it('quotes a carriage return and keeps a stamp that starts like a formula as text, its numbers numeric', () => {
+    const copy = {
+      head: { room: 'Room', use: 'Use', area: 'Area', low: 'From', high: 'To', basis: 'Basis', printed: 'Printed', agrees: 'Agrees' },
+      yes: 'yes',
+      no: 'no',
+      measuredConfirmed: 'confirmed',
+      measuredEstimated: 'estimated',
+      notMeasured: 'not measured',
+    }
+    const stamped = { ...FOUND, rooms: [{ ...FOUND.rooms[0], printedArea: '=1+1' }, FOUND.rooms[1], FOUND.rooms[2]] }
+
+    const csv = roomsCsv(stamped, ['Office\rNorth', '@SUM(A1)', '-2'], copy)
+
+    const body = csv.replace('\uFEFF', '')
+    expect(body).toContain('"Office\rNorth",,12.000,11.750,12.250,confirmed,\'=1+1,yes\r\n')
+    expect(body).toContain("\r\n'@SUM(A1),,20.400,")
+    expect(body).toContain("\r\n'-2,,17.150,16.900,17.400,")
+  })
 })
 
 describe('what each space was read as', () => {

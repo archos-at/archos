@@ -50,7 +50,8 @@ export interface RoomsCsvCopy {
   notMeasured: string
 }
 
-const cell = (value: string): string => (/[",\n;]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value)
+const quoted = (value: string): string => (/[",\r\n;]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value)
+const textCell = (value: string): string => quoted(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value)
 const metres = (value: number): string => value.toFixed(3)
 
 function basisOf(room: DetectedRoom, copy: RoomsCsvCopy): string {
@@ -66,17 +67,17 @@ function agreesOf(room: DetectedRoom, copy: RoomsCsvCopy): string {
 export function roomsCsv(found: TapeRooms, names: readonly string[], copy: RoomsCsvCopy, uses: readonly string[] = []): string {
   const { head } = copy
   const rows = found.rooms.map((room, index) => [
-    names[index] ?? '',
-    uses[index] ?? '',
+    textCell(names[index] ?? ''),
+    textCell(uses[index] ?? ''),
     room.measurement ? metres(room.measurement.value) : '',
     room.measurement ? metres(room.measurement.low) : '',
     room.measurement ? metres(room.measurement.high) : '',
-    basisOf(room, copy),
-    room.printedArea ?? '',
-    agreesOf(room, copy),
+    textCell(basisOf(room, copy)),
+    textCell(room.printedArea ?? ''),
+    textCell(agreesOf(room, copy)),
   ])
-  const lines = [[head.room, head.use, head.area, head.low, head.high, head.basis, head.printed, head.agrees], ...rows]
-  return `\uFEFF${lines.map((line) => line.map(cell).join(',')).join('\r\n')}\r\n`
+  const heads = [head.room, head.use, head.area, head.low, head.high, head.basis, head.printed, head.agrees].map(textCell)
+  return `\uFEFF${[heads, ...rows].map((line) => line.join(',')).join('\r\n')}\r\n`
 }
 
 export function downloadText(text: string, fileName: string, type = 'text/csv;charset=utf-8'): void {
