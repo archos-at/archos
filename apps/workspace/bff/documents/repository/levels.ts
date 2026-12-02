@@ -23,7 +23,7 @@ function levelSortKey(sort: DocumentLevelSort): SQL {
     case 'added':
       return sql`${documents.createdAt}`
     case 'name':
-      return sql`lower(coalesce(${documents.displayName}, ${documents.filename}))`
+      return sql`coalesce(${documents.displayName}, ${documents.filename}) COLLATE "natural_name"`
     case 'size':
       return sql`coalesce(${documents.fileSize}, -1)`
   }
@@ -34,7 +34,7 @@ function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
     case 'added':
       return cursorCreatedAtColumn
     case 'name':
-      return sql<string>`lower(coalesce(${documents.displayName}, ${documents.filename}))`
+      return sql<string>`coalesce(${documents.displayName}, ${documents.filename})`
     case 'size':
       return sql<string>`coalesce(${documents.fileSize}, -1)::text`
   }

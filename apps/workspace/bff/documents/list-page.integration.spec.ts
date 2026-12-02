@@ -257,16 +257,16 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
   describe('a folder level', () => {
     let folderId: string
     const LEVEL_ROWS: Array<{ name: string; display: string | null; size: number | null; at: string; status: string }> = [
-      { name: 'b.pdf', display: null, size: 300, at: '2026-04-01 10:00:00.000500+00', status: 'completed' },
+      { name: 'b.pdf', display: 'Plan 2.pdf', size: 300, at: '2026-04-01 10:00:00.000500+00', status: 'completed' },
       { name: 'A.pdf', display: null, size: 300, at: '2026-04-01 10:00:00.000500+00', status: 'completed' },
       { name: 'a-failed.pdf', display: 'level-a.pdf', size: null, at: '2026-04-01 10:00:00.000100+00', status: 'failed' },
       { name: 'z.pdf', display: 'Aa Umbenannt.pdf', size: 10, at: '2026-03-01 09:00:00+00', status: 'pending' },
-      { name: 'c.pdf', display: null, size: 5000, at: '2026-02-01 08:00:00.123456+00', status: 'completed' },
+      { name: 'c.pdf', display: 'Plan 10.pdf', size: 5000, at: '2026-02-01 08:00:00.123456+00', status: 'completed' },
       { name: 'held.pdf', display: null, size: 1, at: '2026-01-15 08:00:00+00', status: 'quarantined' },
     ]
     const ORDER_BY: Record<'added' | 'name' | 'size', string> = {
       added: 'created_at',
-      name: 'lower(coalesce(display_name, filename))',
+      name: 'coalesce(display_name, filename) COLLATE "natural_name"',
       size: 'coalesce(file_size, -1)',
     }
 
@@ -378,6 +378,16 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       expect(subtree).toEqual(expect.arrayContaining(level))
       const named = await walk({ folderId, subtree: true, sort: 'name', dir: 'asc', q: 'unter' })
       expect(named).toHaveLength(1)
+    })
+
+    it('orders names as people read them, „Plan 2“ before „Plan 10“, across pages', async () => {
+      const ids = await walk({ folderId, sort: 'name', dir: 'asc' })
+      const rows = await inTenant(async () =>
+        Array.from(await db.execute<{ id: string; filename: string }>(sql`SELECT id, filename FROM documents WHERE folder_id = ${folderId}::uuid`)),
+      )
+      const nameOf = new Map(rows.map((row) => [String(row.id), row.filename]))
+      const order = ids.map((id) => nameOf.get(id))
+      expect(order.indexOf('level-b.pdf')).toBeLessThan(order.indexOf('level-c.pdf'))
     })
 
     it('shows a held row to its uploader and the reviewers only', async () => {

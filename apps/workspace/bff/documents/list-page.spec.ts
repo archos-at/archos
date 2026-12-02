@@ -348,13 +348,13 @@ describe('listDocumentLevelPage', () => {
     expect(params).toEqual(expect.arrayContaining([`${decomposed} 50%_`]))
   })
 
-  it('orders by the shown name, case-folded, and reads the cursor by the same expression', async () => {
+  it('orders by the shown name in natural order („Plan 2“ before „Plan 10“) and reads the cursor by the same name', async () => {
     await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ sort: 'name', dir: 'asc' }) })
     const { sql } = onlyQuery()
     expect(sql).toMatch(
-      /order by lower\(coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\)\) asc, (?:"documents"\.)?"id" asc/i,
+      /order by coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\) COLLATE "natural_name" asc, (?:"documents"\.)?"id" asc/i,
     )
-    expect(sql).toMatch(/select .*lower\(coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\)\) from/i)
+    expect(sql).toMatch(/select .*coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\) from/i)
   })
 
   it('orders by size with an unknown size as the smallest', async () => {
@@ -367,7 +367,7 @@ describe('listDocumentLevelPage', () => {
   it.each([
     ['added', 'desc', '2026-01-01T00:00:00.123456', /(?:"documents"\.)?"created_at" < \(\$\d+::timestamp AT TIME ZONE 'UTC'\)/],
     ['added', 'asc', '2026-01-01T00:00:00.123456', /(?:"documents"\.)?"created_at" > \(\$\d+::timestamp AT TIME ZONE 'UTC'\)/],
-    ['name', 'asc', 'plan eg.pdf', /lower\(coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\)\) > \$\d+::text/],
+    ['name', 'asc', 'Plan EG.pdf', /coalesce\((?:"documents"\.)?"display_name", (?:"documents"\.)?"filename"\) COLLATE "natural_name" > \$\d+::text/],
     ['size', 'desc', '2048', /coalesce\((?:"documents"\.)?"file_size", -1\) < \$\d+::integer/],
   ] as const)('starts strictly after a %s %s cursor, the id breaking ties ascending', async (sort, dir, value, past) => {
     const cursor: DocumentLevelCursor = { sort, dir, value, id: '00000000-0000-4000-8000-000000000009' }

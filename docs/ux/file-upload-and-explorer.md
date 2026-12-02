@@ -255,6 +255,10 @@ decorated afterwards. Where each one landed:
    file's menu is headed by a disabled „Nur lesen“ entry, as a folder's is.
    The list sorts filenames with a numeric collator so `Plan_2` precedes
    `Plan_10` — a set of drawings is numbered, and lexicographic order scatters it.
+   The server pages a level by name in the same order (the ICU collation
+   `natural_name`, migration 0284), so a page loaded later never inserts files
+   above rows already shown. Folders follow the sort by name and by date; by
+   size or status they stay A to Z.
 8. **Aesthetic and minimalist design.** A row is one line of one height in
    every live phase: queued, sending, being read and read. The file's byte
    track sits on the row's bottom edge instead of on a line of its own, and
