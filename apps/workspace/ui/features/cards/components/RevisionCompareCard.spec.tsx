@@ -9,7 +9,8 @@ import { RevisionCompareCard, changeRegions, olderRegions, rankedChanges, sidePl
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
 const compare = vi.hoisted(() => ({ open: vi.fn() }))
-vi.mock('@/features/documents/components/revision-compare', () => ({
+vi.mock('@/features/documents/components/revision-compare', async (actual) => ({
+  ...(await actual<object>()),
   useRevisionCompare: () => ({ openRevisionCompare: compare.open, closeRevisionCompare: vi.fn(), compareElement: null }),
 }))
 
