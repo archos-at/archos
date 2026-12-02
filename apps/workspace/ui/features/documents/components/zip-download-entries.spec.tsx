@@ -87,7 +87,6 @@ describe('the selection’s right-click menu', () => {
     moveItems: vi.fn(async () => 0),
     copyItems: vi.fn(async () => 0),
     reloadSummary: vi.fn(),
-    scope: 'files' as const,
     binMany: vi.fn(async () => undefined),
   }
 

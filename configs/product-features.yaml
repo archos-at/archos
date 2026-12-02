@@ -216,7 +216,7 @@ features:
     capability: Documents and the Ablage
     label: Papierkorb
     visits: ['/app/projects/[id]/files/bin']
-    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm]
+    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm, bin-entry-select, bin-entries-select-all, bin-entries-restore, bin-entries-empty]
   - id: docs.download
     capability: Documents and the Ablage
     label: Herunterladen

@@ -11,7 +11,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import type { Document } from '@/lib/db/schema/documents'
 import { computePurgeAfter, folderGraceDays } from '@/lib/deletion/policy'
 import { collectionFileRef, purgeIngestedChunks } from '@/lib/documents/collection-file-ref'
-import { shelfProjectId, type SharedShelf } from '@/lib/documents/shelf'
+import { shelfOwnerUserId, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { deleteQueuedJob } from '@/lib/jobs-queue/repository'
@@ -27,13 +27,14 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { inPool } from '@/lib/utils/in-pool'
 import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/documents/list-cursor'
-import { binEntryFor, binPolicyOf } from './bin-shelf'
+import { binEntryFor, binPayloadShelf, binPolicyOf, type ShelfBinAccess } from './bin-shelf'
 import {
   closeBinEntryRestored,
   findFolderInOrg,
   findLivingFolder,
   insertFolderBinEntry,
   listBinEntries,
+  listBinEntryRoots,
   listDocumentIdsInFolders,
   listDocumentsInFolders,
   listLivingSubtree,
@@ -43,11 +44,13 @@ import {
   rehomeFolder,
   takeBinLock,
   unbinFolders,
+  type BinEntryRoot,
   type BinFolderRow,
   type FolderBinPayload,
 } from './folder-bin-repository'
 import { FOLDER_NAME_TAKEN_REASON } from './folder-bin-codes'
-import { BIN_PAGE_SIZE, type BinListQuery, type RestoreBlocked } from './folder-bin-wire'
+import { BIN_ENTRY_RUN_MAX, BIN_PAGE_SIZE, type BinListQuery, type RestoreBlocked } from './folder-bin-wire'
+import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { buildFolderPath } from './folders'
 
 export { FOLDER_CONTENTS_PROTECTED_REASON } from './bin-shelf'
@@ -91,9 +94,12 @@ export type FolderBinAuditAction =
   | 'office_shelf.folder.binned'
   | 'office_shelf.folder.restored'
   | 'office_shelf.folder.purged'
+  | 'personal_shelf.folder.binned'
+  | 'personal_shelf.folder.restored'
+  | 'personal_shelf.folder.purged'
 
 export interface ShelfFolderRef {
-  shelf: SharedShelf
+  shelf: DocumentShelf
   folderId: string
 }
 
@@ -118,7 +124,7 @@ export async function moveFolderToBin(
   const at = new Date()
   const purgeJobId = randomUUID()
   const requester = requesterOf(session)
-  const projectId = shelfProjectId(shelf)
+  const owner = binPayloadShelf(shelf)
   const folderIds = await withTenant({ organizationId }, () =>
     db.transaction(async (tx) => {
       await takeBinLock(tx, shelf, organizationId)
@@ -139,7 +145,7 @@ export async function moveFolderToBin(
       }
       await markFoldersBinned(tx, shelf, organizationId, { folderIds: subtree, rootId: root.id, deletedBy: session.userId, at })
       const payload: FolderBinPayload = {
-        projectId,
+        ...owner,
         folderIds: subtree,
         documents: 0,
         ...(options.documentId ? { documentId: options.documentId } : {}),
@@ -149,10 +155,11 @@ export async function moveFolderToBin(
         folderId: root.id,
         displayName: root.path,
         requestedBy: session.userId,
+        ownerUserId: shelfOwnerUserId(shelf),
         purgeAfter,
         payload,
       })
-      const takeover: PurgeBinnedChunksPayload = { projectId, folderId: root.id, entryId, requester, cursor: null, documents: 0 }
+      const takeover: PurgeBinnedChunksPayload = { ...owner, folderId: root.id, entryId, requester, cursor: null, documents: 0 }
       await enqueueJob(
         {
           kind: 'purge_binned_chunks',
@@ -224,7 +231,7 @@ async function unbinEntry(
         const documents = await markDocumentsRestoring(tx, shelf, organizationId, { folderIds, jobId, at })
         if (documents > 0) {
           const payload: RestoreFolderBinPayload = {
-            projectId: shelfProjectId(shelf),
+            ...binPayloadShelf(shelf),
             folderId: root.id,
             jobId,
             requester,
@@ -251,7 +258,7 @@ async function unbinEntry(
 
 export async function returnFromBin(
   organizationId: string,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   rootId: string,
   requester: JobRequester
 ): Promise<void> {
@@ -307,18 +314,38 @@ export interface FolderBinEntry {
 export interface FolderBinListing {
   entries: FolderBinEntry[]
   canPurge: boolean
+  purgeable: number
   nextCursor: string | null
+}
+
+const PURGEABLE_STATUSES: readonly string[] = DELETION_LIFECYCLE.statesThatMayBecome('purging')
+const ENTRY_SCAN_LIMIT = BIN_ENTRY_RUN_MAX * 5
+
+export async function listReadableBinEntries(
+  organizationId: string,
+  shelf: DocumentShelf,
+  access: ShelfBinAccess,
+  statuses: readonly string[]
+): Promise<BinEntryRoot[]> {
+  const roots = await listBinEntryRoots(organizationId, shelf, ENTRY_SCAN_LIMIT)
+  return roots
+    .filter((root) => statuses.includes(root.status) && atLeast(access.levelOf(root.folderId), 'read'))
+    .slice(0, BIN_ENTRY_RUN_MAX)
+}
+
+export function listPurgeableBinEntries(organizationId: string, shelf: DocumentShelf, access: ShelfBinAccess): Promise<BinEntryRoot[]> {
+  return listReadableBinEntries(organizationId, shelf, access, PURGEABLE_STATUSES)
 }
 
 export async function listFolderBin(
   session: AuthorizedSession,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   query: BinListQuery = {}
 ): Promise<FolderBinListing> {
   const access = await binPolicyOf(shelf).access(session)
   const cursor = query.cursor ? decodeDocumentListCursor(query.cursor) : null
   const reader = await shelfReaderFor(session, { scope: shelf.kind, projectId: shelfProjectId(shelf) })
-  const [page, mayRestore, canPurge, directory] = await Promise.all([
+  const [page, mayRestore, canPurge, directory, purgeable] = await Promise.all([
     listBinEntries(session.organizationId, shelf, reader, {
       limit: query.limit ?? BIN_PAGE_SIZE,
       ...(cursor ? { cursor: { deletedAt: cursor.createdAt, folderId: cursor.id } } : {}),
@@ -326,6 +353,7 @@ export async function listFolderBin(
     access.mayRestore(),
     access.mayPurge(),
     loadOrganizationDirectory(session.organizationId),
+    access.mayPurge().then((may) => (may ? listPurgeableBinEntries(session.organizationId, shelf, access) : [])),
   ])
   const entries = page.rows.flatMap((row): FolderBinEntry[] => {
     const level = access.levelOf(row.folderId)
@@ -344,5 +372,5 @@ export async function listFolderBin(
   const nextCursor = page.nextCursor
     ? encodeDocumentListCursor({ createdAt: page.nextCursor.deletedAt, id: page.nextCursor.folderId })
     : null
-  return { entries, canPurge, nextCursor }
+  return { entries, canPurge, purgeable: purgeable.length, nextCursor }
 }

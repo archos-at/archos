@@ -1010,6 +1010,26 @@
    "withheld": null,
    "reason": null
   },
+  "bin-entry-run-get": {
+   "kind": "catalog",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "bin-entry-run-start": {
+   "kind": "catalog",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "office-shelf-folder-bin-list": {
    "kind": "catalog",
    "domain": "folders",

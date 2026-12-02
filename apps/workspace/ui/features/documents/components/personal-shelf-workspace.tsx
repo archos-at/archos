@@ -11,6 +11,11 @@ import { useFileUpload } from '../hooks/use-file-upload'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
 import { PERSONAL_SHELF_ENDPOINTS, type FileShelf } from '../lib/file-shelf'
 import { FileWorkspace } from './file-workspace'
+import { FolderBinDialog } from './folder-bin-dialog'
+import { binHrefOf } from '../lib/bin-href'
+import { useBinParam } from '../hooks/use-bin-param'
+
+const PERSONAL_SHELF_HREF = '/app/personal-shelf'
 
 export interface PersonalShelfWorkspaceProps {
   userId: string
@@ -22,6 +27,7 @@ export function PersonalShelfWorkspace({ userId, showModels = false, trailingAct
   const t = useTranslations(filesCopy)
   const probe = useMemo(() => createDocumentNameProbeClient(), [])
   const phone = usePhoneLayout()
+  const bin = useBinParam()
 
   const shelf: FileShelf = {
     source: 'personal',
@@ -41,6 +47,7 @@ export function PersonalShelfWorkspace({ userId, showModels = false, trailingAct
       ingestionComplete: (name) => t('personalShelf.ingestionComplete', { name }),
     },
     showModels,
+    bin: { href: binHrefOf(PERSONAL_SHELF_HREF) },
   }
 
 
@@ -54,6 +61,7 @@ export function PersonalShelfWorkspace({ userId, showModels = false, trailingAct
           )}
         />
       </SectionToolRowScope>
+      <FolderBinDialog shelf={{ kind: 'personal', userId }} open={bin.open} onOpenChange={bin.setOpen} />
     </SectionPlaceScope>
   )
 }

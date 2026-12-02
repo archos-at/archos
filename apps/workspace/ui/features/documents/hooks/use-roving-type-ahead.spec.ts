@@ -8,18 +8,18 @@ const item = (name: string): HTMLElement => {
 }
 
 describe('typing a name jumps to it, as in Finder', () => {
-  const items = ['Abgabe', 'Bescheide', 'Brandschutz.pdf', 'Plan 10.pdf', 'Plan 2.pdf'].map(item)
-  const [abgabe, bescheide, brandschutz, plan10] = items
+  const items = ['Archive', 'Budget', 'Brief.pdf', 'Plan 10.pdf', 'Plan 2.pdf'].map(item)
+  const [archive, budget, brief, plan10] = items
 
   it('one letter goes to the next name that starts with it, wrapping round', () => {
-    expect(typeAheadTarget(items, abgabe!, 'b')).toBe(bescheide)
-    expect(typeAheadTarget(items, bescheide!, 'b')).toBe(brandschutz)
-    expect(typeAheadTarget(items, brandschutz!, 'b')).toBe(bescheide)
+    expect(typeAheadTarget(items, archive!, 'b')).toBe(budget)
+    expect(typeAheadTarget(items, budget!, 'b')).toBe(brief)
+    expect(typeAheadTarget(items, brief!, 'b')).toBe(budget)
   })
 
   it('a typed run narrows to the name it spells, from the item in focus, case aside', () => {
-    expect(typeAheadTarget(items, abgabe!, 'BR')).toBe(brandschutz)
-    expect(typeAheadTarget(items, abgabe!, 'plan 1')).toBe(plan10)
-    expect(typeAheadTarget(items, abgabe!, 'xyz')).toBeNull()
+    expect(typeAheadTarget(items, archive!, 'BR')).toBe(brief)
+    expect(typeAheadTarget(items, archive!, 'plan 1')).toBe(plan10)
+    expect(typeAheadTarget(items, archive!, 'xyz')).toBeNull()
   })
 })

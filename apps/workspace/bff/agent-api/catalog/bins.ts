@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { binEntryRunParamsSchema, startBinEntryRunSchema } from '@/lib/projects/bin-entry-runs/types'
 import { binListQuerySchema } from '@/lib/projects/folder-bin-wire'
 import type { AgentOperation } from '../operation'
 
@@ -90,5 +91,34 @@ export const binOperations = [
     params: officeBinParams,
     destructive: true,
     load: () => import('@/app/api/office-shelf/bin/[folderId]/route'),
+  },
+  {
+    name: 'bin-entry-run-start',
+    domain: 'folders',
+    summary: 'Restore several bin entries, or empty a bin, at once',
+    description:
+      'Starts a run over one bin (`scope` project with `projectId`, office_shelf, or personal: the caller’s own shelf), worked one ' +
+      'entry at a time on the server. `kind: restore` brings back the entries named in `folderIds` (ids from the bin listing), ' +
+      'each as its single restore does; `kind: purge` empties the bin: every entry the caller may delete for good, as the single ' +
+      'purge does, which cannot be undone. Answers at once with the run in `running`; follow it with bin-entry-run-get. An entry ' +
+      'under a legal hold, or one the caller may not touch, is listed in `refused` with its reason, never skipped silently.',
+    method: 'POST',
+    path: '/api/documents/bin-entry-runs',
+    body: startBinEntryRunSchema,
+    destructive: true,
+    load: () => import('@/app/api/documents/bin-entry-runs/route'),
+  },
+  {
+    name: 'bin-entry-run-get',
+    domain: 'folders',
+    summary: 'Read one restore-many or empty-bin run',
+    description:
+      'The run’s `kind` (restore, purge), `status` (running, done, failed), `done` of `total`, the entries `completed` and those ' +
+      '`refused` with a reason (forbidden, legal_hold, name_taken, gone, failed). Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/bin-entry-runs/[runId]',
+    params: binEntryRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/bin-entry-runs/[runId]/route'),
   },
 ] as const satisfies readonly AgentOperation[]

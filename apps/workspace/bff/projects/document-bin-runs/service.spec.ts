@@ -119,7 +119,7 @@ describe('startDocumentBinRun', () => {
       expect.objectContaining({ scope: 'project', projectId: PROJECT, documentIds: [A, B], refusals: [{ documentId: HIDDEN, reason: 'gone' }] })
     )
     expect(enqueueJob).toHaveBeenCalledWith(expect.objectContaining({ kind: 'bin_documents', organizationId: 'org_1' }))
-    expect(view).toMatchObject({ status: 'binning', total: 3, done: 1, erases: false })
+    expect(view).toMatchObject({ status: 'binning', total: 3, done: 1 })
   })
 
   it('refuses files from two shelves', async () => {
@@ -135,12 +135,12 @@ describe('startDocumentBinRun', () => {
     expect(insertDocumentBinRun).not.toHaveBeenCalled()
   })
 
-  it('erases on the requester’s own shelf, which has no bin', async () => {
+  it('bins on the requester’s own shelf too, through its policy, which checks the personal shelf door', async () => {
     vi.mocked(findBinCandidates).mockResolvedValue([{ id: A, scope: 'personal', projectId: null, ownerUserId: 'user_1' }])
-    const view = await startDocumentBinRun(session, { documentIds: [A] })
-    expect(binPolicyOf).not.toHaveBeenCalled()
+    await startDocumentBinRun(session, { documentIds: [A] })
+    expect(binPolicyOf).toHaveBeenCalledWith({ kind: 'personal', userId: 'user_1' })
+    expect(assertMayDelete).toHaveBeenCalledWith(session)
     expect(insertDocumentBinRun).toHaveBeenCalledWith(expect.objectContaining({ scope: 'personal', projectId: null }))
-    expect(view.erases).toBe(true)
   })
 
   it('marks the run failed when its job cannot be queued', async () => {
@@ -174,9 +174,14 @@ describe('getDocumentBinRun and restoreDocumentBinRun', () => {
     expect(view.status).toBe('restoring')
   })
 
-  it('offers no restore for a delete on the personal shelf, nor for a run that binned nothing', async () => {
-    vi.mocked(findDocumentBinRun).mockResolvedValueOnce(runRow({ scope: 'personal', projectId: null, status: 'binned', binnedIds: [A] }))
-    await expect(restoreDocumentBinRun(session, 'run_1')).rejects.toMatchObject({ status: 409 })
+  it('undoes a delete on the personal shelf too, which now went to its bin', async () => {
+    vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ scope: 'personal', projectId: null, status: 'binned', binnedIds: [A] }))
+    vi.mocked(updateDocumentBinRun).mockResolvedValue(runRow({ scope: 'personal', projectId: null, status: 'restoring', binnedIds: [A] }))
+    expect((await restoreDocumentBinRun(session, 'run_1')).status).toBe('restoring')
+    expect(enqueueJob).toHaveBeenCalledWith(expect.objectContaining({ kind: 'restore_binned_documents' }))
+  })
+
+  it('offers no restore for a run that binned nothing', async () => {
     vi.mocked(findDocumentBinRun).mockResolvedValueOnce(runRow({ status: 'binned', binnedIds: [] }))
     await expect(restoreDocumentBinRun(session, 'run_1')).rejects.toMatchObject({ status: 409 })
     expect(enqueueJob).not.toHaveBeenCalled()

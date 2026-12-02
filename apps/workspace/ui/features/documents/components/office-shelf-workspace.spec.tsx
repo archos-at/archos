@@ -228,6 +228,7 @@ describe('OfficeShelfWorkspace — the bin', () => {
       },
     ],
     canPurge: true,
+    purgeable: 1,
     nextCursor: null,
   }
 

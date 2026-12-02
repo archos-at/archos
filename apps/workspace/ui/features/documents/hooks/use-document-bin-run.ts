@@ -107,9 +107,9 @@ export function useDocumentBinRun(
       const copy = mixed ? 'bulkDelete.mixed' : 'bulkDelete'
       const count = binnedCount(run)
       if (count === 0) toast.dismiss(toastId)
-      else if (run.erases || !run.restorableUntil) toast.success(t(`${copy}.erased`, { count }), { id: toastId })
       else {
-        toast.success(t(`${copy}.binned`, { count, date: formatCalendarDate(run.restorableUntil, locale) }), {
+        const date = run.restorableUntil ? formatCalendarDate(run.restorableUntil, locale) : '—'
+        toast.success(t(`${copy}.binned`, { count, date }), {
           id: toastId,
           action: undoAction(t('bulkDelete.undo'), () => undo(run, mixed)),
         })

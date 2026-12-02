@@ -1094,7 +1094,7 @@ handler asks it first. What holds at each stage:
 | Stage | Rule | Where |
 |---|---|---|
 | Start | A document or folder lifts only where the reader may write (ADR-0088): moving it out of a read-only level is a write the server refuses. Not while a search is in force: the folders and the path are hidden then, so a card that lifted had nowhere to go. The drag records what it carries and where from (`internalDragSource`) | `file-browser-pane.tsx` (`liftable`), `documentDragProps`, `folderDragProps` |
-| A selection | A drag that starts on a file or a folder of a selection of two or more carries every selected item (`SELECTION_DRAG_TYPE`, the selection keys; `DOCUMENT_IDS_DRAG_TYPE` still lists the files), shows „3 Objekte“ („3 Dateien“ when only files are picked) as its drag image, and a drop on a folder, a crumb or the level moves them together as one server run (`useSelectionMoveRun`, one toast) and ends the selection. A single selected folder dragged alone is still the single folder move. Right-clicking a selected file or folder opens the selection's menu (move, „Als ZIP herunterladen“, „{n} Objekte löschen…“, clear) instead of its own. „Löschen“ beside „Verschieben“ in the selection bar (a glyph alone on a phone) asks once, in one dialog that says how many items go to the Papierkorb, a folder with everything in it, and until when they can be restored (on Meine Ablage: that they are deleted for good, with no undo, and what lay in a deleted folder moves up a level, as a single folder delete there does). The files and folders leave the listing at once; a server run (`POST /api/documents/bin-runs` with `documentIds` and `folderIds`, job `bin_documents`) bins each folder through the single folder delete and each file through the single document bin, and the browser only polls it. One toast counts them and offers „Rückgängig“ for all (`POST /api/documents/bin-runs/{runId}/restore`); what the reader may not delete comes back to the listing and a second toast counts it | `selection-group.tsx` (`useSelectionGroup`), `selection-delete.tsx`, `use-document-bin-run.ts`, `use-selection-move-run.ts`, `useDocumentDragProps`, `useFolderDragProps`, `draggedItems`, `DocumentSelectionMenuContext` |
+| A selection | A drag that starts on a file or a folder of a selection of two or more carries every selected item (`SELECTION_DRAG_TYPE`, the selection keys; `DOCUMENT_IDS_DRAG_TYPE` still lists the files), shows „3 Objekte“ („3 Dateien“ when only files are picked) as its drag image, and a drop on a folder, a crumb or the level moves them together as one server run (`useSelectionMoveRun`, one toast) and ends the selection. A single selected folder dragged alone is still the single folder move. Right-clicking a selected file or folder opens the selection's menu (move, „Als ZIP herunterladen“, „{n} Objekte löschen…“, clear) instead of its own. „Löschen“ beside „Verschieben“ in the selection bar (a glyph alone on a phone) asks once, in one dialog that says how many items go to the Papierkorb, a folder with everything in it, and until when they can be restored (on Meine Ablage too, which has a Papierkorb of its own since 2026-12-02). The files and folders leave the listing at once; a server run (`POST /api/documents/bin-runs` with `documentIds` and `folderIds`, job `bin_documents`) bins each folder through the single folder delete and each file through the single document bin, and the browser only polls it. One toast counts them and offers „Rückgängig“ for all (`POST /api/documents/bin-runs/{runId}/restore`); what the reader may not delete comes back to the listing and a second toast counts it | `selection-group.tsx` (`useSelectionGroup`), `selection-delete.tsx`, `use-document-bin-run.ts`, `use-selection-move-run.ts`, `useDocumentDragProps`, `useFolderDragProps`, `draggedItems`, `DocumentSelectionMenuContext` |
 | Out of the browser | A single file carries a `DownloadURL` (`type:name:/api/documents/{id}/download?redirect=1`), so Chromium-based browsers save it where it is dropped, on the desktop or into a mail; the route checks and records the download as the „Herunterladen“ press does and answers `302` to the presigned URL. A selection carries no `DownloadURL` | `downloadUrlOf`, `documentDragProps` |
 | While in the air | The live shelf holds its re-reads (`isInternalDragActive`, a file drag over the workspace, and while a delete or move run of a selection works, so binned or moved items do not flicker back): a re-read re-renders the card under the pointer and the browser cancels the drag | `use-file-workspace-changes.ts` (`holdWhile`) |
 | Over a target | A folder tile, row, „Alle Dateien“, the back control and every ancestor crumb take desktop files as well as moves; the overlay names the folder the files will land in (`FileDropAim`) | `useFolderDropTarget`, `CrumbDropTarget` |
@@ -1275,6 +1275,40 @@ never drains the shelf for the default view.
 Still open: a virtualised grid and list, and the kind/tag filters and the
 brief's content facts on the server once the backend's tags are mirrored into
 Postgres.
+
+### The Papierkorb of every shelf
+
+**Date:** 2026-12-02 · **Surfaces:** project Dateien, the Bürobibliothek, Meine Ablage
+
+Meine Ablage erased a deleted file at once and re-filed what a deleted folder held
+into its parent, so the one shelf only its owner sees was the one where a slip of
+the hand could not be taken back. It now has the bin every other shelf has, and
+every bin restores and empties many entries at once.
+
+- **Meine Ablage's bin.** A file or a folder deleted there goes to its own
+  Papierkorb with a restore-until date (the same `FOLDER_PURGE_GRACE_DAYS`), the
+  toast offers „Rückgängig“ (`undoAction`), a selection's delete is undone as on
+  the other shelves, and the bin glyph opens the window (`?bin=1`) over
+  `GET /api/personal-shelf/bin`. Only the owner reads it: the folders and documents
+  were owner-only already (migration 0263), and the entry in `deletion_queue`
+  carries `owner_user_id` under the same clause (migration 0283). A file the
+  content check holds back is still deleted for good. The copy names the shelf:
+  „Die Datei kommt in den Papierkorb von Meine Ablage …“.
+- **Several at once.** Each restorable row has a checkbox; the toolbar over the
+  list selects all, says how many are picked and restores them with one press.
+  „Papierkorb leeren“, shown to whoever may delete for good there and only while
+  something can be, asks first in a dialog that names the count
+  („3 Einträge werden endgültig gelöscht …“). Both are one server run
+  (`POST /api/documents/bin-entry-runs`, the BFF jobs `restore_bin_entries` and
+  `purge_bin_entries`), each entry through the single restore or purge, so a legal
+  hold, a missing right and a taken folder name are counted in a second toast and
+  the entry stays; the browser only polls the run.
+
+| Part | Where |
+|---|---|
+| Selection toolbar, the empty-bin confirm | `folder-bin-toolbar.tsx` |
+| The run, its toasts | `use-bin-entry-runs.ts`, `lib/projects/bin-entry-runs/` |
+| The personal shelf's bin policy | `binPolicyOf` in `lib/projects/bin-shelf.ts` |
 
 ## Parts to reuse
 

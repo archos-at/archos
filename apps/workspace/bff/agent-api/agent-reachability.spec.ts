@@ -73,6 +73,18 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
   },
+  'GET /api/personal-shelf/bin': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+  },
+  'POST /api/personal-shelf/bin/[folderId]/restore': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+  },
+  'DELETE /api/personal-shelf/bin/[folderId]': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+  },
   'GET /api/ris/document': {
     category: 'external-service',
     reason: 'the RIS text dialog proxies the public legal text service; an agent reads a RIS document by number or URL through law-lookup (`instrument`)',

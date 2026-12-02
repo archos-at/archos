@@ -199,13 +199,13 @@ describe('useDocumentActions — deleting', () => {
     expect(permanent).toHaveBeenCalledTimes(1)
   })
 
-  it('deletes a file in Meine Ablage for good, because that shelf has no bin', async () => {
+  it('moves a file in Meine Ablage to that shelf’s bin, never deleting it for good', async () => {
     const binned = vi.fn()
     const permanent = vi.fn()
     server.use(
       http.post('/api/documents/doc-1/bin', () => {
         binned()
-        return HttpResponse.json({ code: 'document-has-no-bin' }, { status: 409 })
+        return HttpResponse.json({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-04T10:00:00.000Z' })
       }),
       http.delete('/api/documents/doc-1', () => {
         permanent()
@@ -215,16 +215,16 @@ describe('useDocumentActions — deleting', () => {
     const success = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
     const hook = renderHook(() => useDocumentActions({ document: DOCUMENT, scope: 'personal' }))
 
-    expect(hook.result.current.erases).toBe(true)
+    expect(hook.result.current.erases).toBe(false)
     let removed = false
     await act(async () => {
       removed = await hook.result.current.remove()
     })
 
     expect(removed).toBe(true)
-    expect(binned).not.toHaveBeenCalled()
-    expect(permanent).toHaveBeenCalledTimes(1)
-    expect(success).toHaveBeenCalledWith(expect.not.stringMatching(/bin|Papierkorb/))
+    expect(binned).toHaveBeenCalledTimes(1)
+    expect(permanent).not.toHaveBeenCalled()
+    expect(success).toHaveBeenCalledWith(expect.stringMatching(/bin/), expect.anything())
   })
 
   it('says a legal hold keeps the document, when the bin refuses for that', async () => {
@@ -277,10 +277,10 @@ describe('useDocumentActions — taking it back from the toast', () => {
     expect(success).toHaveBeenLastCalledWith(expect.stringMatching(/restored/))
   })
 
-  it('a file deleted for good offers nothing to take back', async () => {
+  it('a held file is deleted for good and offers nothing to take back', async () => {
     server.use(http.delete('/api/documents/doc-1', () => new HttpResponse(null, { status: 204 })))
     const success = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
-    const hook = renderHook(() => useDocumentActions({ document: DOCUMENT, scope: 'personal' }))
+    const hook = renderHook(() => useDocumentActions({ document: { ...DOCUMENT, status: 'quarantined' }, scope: 'personal' }))
     await act(async () => {
       await hook.result.current.remove()
     })
