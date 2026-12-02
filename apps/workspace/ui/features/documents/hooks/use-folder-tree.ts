@@ -1,6 +1,5 @@
 'use client'
 
-import { restoreFolder } from '@/adapters/api/folder-bin-client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -229,7 +228,9 @@ export function useFolderTree({
   const restoreBinned = useCallback(
     async (folder: FolderItem): Promise<void> => {
       try {
-        await restoreFolder(foldersUrl.replace(/\/folders$/, '/bin'), folder.id)
+        const binPath = foldersUrl.replace(/\/folders$/, '/bin')
+        const restored = await fetch(`${binPath}/${encodeURIComponent(folder.id)}/restore`, { method: 'POST' })
+        if (!restored.ok) throw new Error(`Restore failed (${restored.status})`)
         await Promise.all([load(), reloadFiles(true)])
         toast.success(t('workspace.restoreUndone', { name: folder.name }))
       } catch {

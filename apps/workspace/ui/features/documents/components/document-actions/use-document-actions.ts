@@ -1,6 +1,5 @@
 'use client'
 
-import { restoreDocument } from '@/adapters/api/folder-bin-client'
 import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -176,7 +175,8 @@ export function useDocumentActions({
       notifyDocumentsChanged()
       const restore = async (): Promise<void> => {
         try {
-          await restoreDocument(document.id)
+          const restored = await fetch(`/api/documents/${encodeURIComponent(document.id)}/restore`, { method: 'POST' })
+          if (!restored.ok) throw new Error(`Restore failed (${restored.status})`)
           notifyDocumentsChanged()
           toast.success(tFiles('workspace.restoreUndone', { name }))
         } catch {
