@@ -1252,6 +1252,10 @@
     "de": "Eine Fassung lässt sich zur Freigabe einreichen: Die prüfende Person bekommt einen Eintrag im Posteingang und kann freigeben, Änderungen anfordern oder ablehnen, die beiden Letzteren mit Begründung. Wer eingereicht hat, kann nicht selbst freigeben."
   },
   {
+    "en": "A view {productName} draws in an answer can offer the natural next question, such as what a chosen storey means, and a click puts it into your message box for you to send, never sending on its own; a view that needs room, like a 3D model or a wide table, can open itself in full screen.",
+    "de": "Eine Ansicht, die {productName} in einer Antwort darstellt, kann die naheliegende nächste Frage vorschlagen, etwa was ein ausgewähltes Geschoss bedeutet. Ein Klick fügt sie in Ihr Nachrichtenfeld ein, damit Sie sie senden können; sie wird niemals automatisch gesendet. Eine Ansicht, die mehr Platz benötigt, etwa ein 3D-Modell oder eine breite Tabelle, kann im Vollbild geöffnet werden."
+  },
+  {
     "en": "A wide view shows every page down its left edge, so a page in a long document is found by how it looks rather than by its number.",
     "de": "In der Breitansicht sehen Sie alle Seiten am linken Rand, sodass Sie eine Seite in einem langen Dokument anhand ihres Aussehens statt anhand ihrer Nummer finden."
   },

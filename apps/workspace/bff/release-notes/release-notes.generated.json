@@ -345,6 +345,14 @@
         },
         {
           "section": "features",
+          "area": "answers",
+          "text": {
+            "en": "A view {productName} draws in an answer can offer the natural next question, such as what a chosen storey means, and a click puts it into your message box for you to send, never sending on its own; a view that needs room, like a 3D model or a wide table, can open itself in full screen.",
+            "de": "Eine Ansicht, die {productName} in einer Antwort darstellt, kann die naheliegende nächste Frage vorschlagen, etwa was ein ausgewähltes Geschoss bedeutet. Ein Klick fügt sie in Ihr Nachrichtenfeld ein, damit Sie sie senden können; sie wird niemals automatisch gesendet. Eine Ansicht, die mehr Platz benötigt, etwa ein 3D-Modell oder eine breite Tabelle, kann im Vollbild geöffnet werden."
+          }
+        },
+        {
+          "section": "features",
           "area": "documents",
           "text": {
             "en": "You can now download several selected files, or a whole folder with its subfolders, as one ZIP from a project's files, the Archiv or Meine Ablage: choose „Als ZIP herunterladen“ and the file arrives once it is prepared, with your folders and file names as you see them.",
