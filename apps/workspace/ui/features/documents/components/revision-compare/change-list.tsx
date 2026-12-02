@@ -9,6 +9,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { isMinor } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
 import { ChangeBadge } from './compare-atoms'
 import type { ChangeGroup, ChangeRow } from './lib/regions'
@@ -121,18 +122,30 @@ function PageGroup({
   loading: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const minor = group.rows.filter((row) => isMinor(row.region))
+  const worth = group.rows.filter((row) => !isMinor(row.region))
   return (
     <div className="space-y-1" data-testid="compare-page-group" data-page={group.page}>
       <h3 className="flex items-baseline gap-2 text-xs font-medium">
         {t('compare.pageGroup', { page: group.page })}
         {shownNow && <span className="text-muted-foreground font-normal">{t('compare.pageGroupShown')}</span>}
       </h3>
-      {group.rows.length > 0 && (
+      {worth.length > 0 && (
         <ol className="space-y-0.5">
-          {group.rows.map((row) => (
+          {worth.map((row) => (
             <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} />
           ))}
         </ol>
+      )}
+      {minor.length > 0 && (
+        <div className="space-y-0.5 pt-1" data-testid="compare-minor">
+          <h4 className="text-muted-foreground px-2 text-xs">{t('compare.minorHeading')}</h4>
+          <ol className="space-y-0.5">
+            {minor.map((row) => (
+              <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} />
+            ))}
+          </ol>
+        </div>
       )}
       {group.notes.map((note) => (
         <p key={note} className="text-muted-foreground px-2 text-sm">
@@ -176,7 +189,7 @@ function ChangeRowButton({
         data-change={number}
         data-active={isActive || undefined}
         aria-current={pinned === number ? 'true' : undefined}
-        aria-label={t('compare.changeShow', { number, label: region.label })}
+        aria-label={t('compare.changeShow', { number, label: region.triage ? `${t(`compare.kind.${region.triage.kind}`)}: ${region.label}` : region.label })}
         aria-describedby={sentence ? sentenceId : undefined}
         onPointerEnter={() => preview(number)}
         onPointerLeave={() => preview(null)}
@@ -190,6 +203,11 @@ function ChangeRowButton({
       >
         <ChangeBadge number={number} active={isActive} className="mt-px" />
         <span className="min-w-0 flex-1">
+          {region.triage && (
+            <span className="text-muted-foreground block text-xs" data-testid="compare-change-kind">
+              {t(`compare.kind.${region.triage.kind}`)}
+            </span>
+          )}
           <span className="block font-medium">{region.label}</span>
           {sentence && (
             <span id={sentenceId} className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">

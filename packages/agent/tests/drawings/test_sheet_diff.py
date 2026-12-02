@@ -143,6 +143,12 @@ class TestCompare:
         changed = [f for c in diff.changes for f in c.figures if f.kind == "changed"]
         assert [(f.before, f.after) for f in changed] == [("3,51", "3,26")]
 
+    def test_a_changed_label_is_boxed_over_its_whole_text(self):
+        older, newer = _sheets(Plan(title="Index B").page(), Plan(title="Index C, rooms renamed").page())
+        (change,) = [c for c in _diff(older, newer).changes if c.figures]
+        label = next(figure.box for figure in newer.figures if figure.text.startswith("Index C"))
+        assert change.box[0] <= label[0] and change.box[2] >= label[2]
+
     def test_a_door_that_went_is_a_change_where_the_door_was(self):
         older, newer = _sheets(Plan().page(), Plan(door_in_wall=False).page())
         diff = _diff(older, newer)

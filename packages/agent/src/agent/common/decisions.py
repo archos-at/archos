@@ -29,6 +29,9 @@ URL_ENV = "DECISIONS_URL"
 DEDICATED_ENV = "DECISIONS_API_KEY"  # pragma: allowlist secret
 
 DEFAULT_MODEL = "typesafe/jev-1.13"
+IMAGE_MODEL_ENV = "DECISIONS_IMAGE_MODEL"
+DEFAULT_IMAGE_MODEL = "typesafe/jev-1.14"
+IMAGE_HEADER = {"TypeSafe-Danger-Zone-Images": "true"}
 DEFAULT_PATH = "/api/alpha/decisions"
 _FALLBACK_KEY_ENV = "OPENROUTER_API_KEY"
 _DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
@@ -69,6 +72,22 @@ def score(instructions: str, levels: Sequence[str]) -> dict[str, Any]:
     if not 2 <= len(levels) <= 10:
         raise ValueError("a score needs between 2 and 10 levels")
     return {"type": "score", "instructions": instructions, "criteria": list(levels)}
+
+
+def text_part(text: str) -> dict[str, Any]:
+    return {"type": "text", "text": text}
+
+
+def image_part(png: bytes) -> dict[str, Any]:
+    import base64
+
+    return {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}}
+
+
+def _shows_images(state: Any) -> bool:
+    return isinstance(state, list) and any(
+        isinstance(part, Mapping) and part.get("type") == "image_url" for part in state
+    )
 
 
 @dataclass(frozen=True)
@@ -260,14 +279,14 @@ async def _post(
 ) -> _Outcome:
     import httpx
 
-    body = PLATFORM_FIXED.apply({"model": endpoint.model, "state": state, "questions": dict(questions)})
+    images = _shows_images(state)
+    model = (os.environ.get(IMAGE_MODEL_ENV, "").strip() or DEFAULT_IMAGE_MODEL) if images else endpoint.model
+    body = PLATFORM_FIXED.apply({"model": model, "state": state, "questions": dict(questions)})
+    headers = {"Authorization": f"Bearer {endpoint.api_key}", "Content-Type": "application/json"}
     started = time.monotonic()
     try:
         response = await client.post(
-            endpoint.url,
-            json=body,
-            timeout=timeout,
-            headers={"Authorization": f"Bearer {endpoint.api_key}", "Content-Type": "application/json"},
+            endpoint.url, json=body, timeout=timeout, headers={**headers, **(IMAGE_HEADER if images else {})}
         )
     except httpx.TimeoutException:
         _record_failure()
@@ -294,7 +313,7 @@ async def _post(
     cost = usage.get("cost")
     decision = Decision(
         answers=answers,
-        model=str(payload.get("model") or endpoint.model),
+        model=str(payload.get("model") or model),
         latency_ms=latency_ms,
         input_tokens=int(usage.get("input_tokens") or 0),
         output_tokens=int(usage.get("output_tokens") or 0),

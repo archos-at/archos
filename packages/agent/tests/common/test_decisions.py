@@ -132,6 +132,25 @@ class TestTheWire:
         assert slot == "turn" and values["needs_evidence"] == 0.93
         assert (values["corpus"], values["corpus.p"]) == ("baurecht", 0.8)
 
+    async def test_a_state_that_shows_images_goes_to_the_image_model_with_its_header(self, records, monkeypatch):
+        monkeypatch.delenv(decisions.IMAGE_MODEL_ENV, raising=False)
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return _ok(request)
+
+        state = [decisions.text_part("Older first"), decisions.image_part(b"png")]
+        await decide(state, QUESTIONS, slot="look", transport=_transport(handler))
+        await decide({"message": "words"}, QUESTIONS, slot="read", transport=_transport(handler))
+
+        looked, read = (json.loads(request.content) for request in seen)
+        assert looked["model"] == decisions.DEFAULT_IMAGE_MODEL
+        assert looked["state"][1]["image_url"]["url"] == "data:image/png;base64,cG5n"
+        assert seen[0].headers["typesafe-danger-zone-images"] == "true"
+        assert read["model"] == "typesafe/jev-1.13"
+        assert "typesafe-danger-zone-images" not in seen[1].headers
+
     async def test_an_unanswered_question_is_none_not_a_guess(self):
         decision = await decide("s", QUESTIONS, slot="t", transport=_transport(_ok))
         assert decision is not None

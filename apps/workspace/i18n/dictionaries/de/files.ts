@@ -167,6 +167,8 @@ export const files: typeof en.files = {
       current: 'aktuell',
       open: 'Öffnen',
       compare: 'Vergleichen',
+      replacesRow: 'Ersetzt {name}',
+      showChanges: 'Änderungen zeigen',
       changedSince: 'Was sich gegenüber {name} geändert hat:',
       changedSincePrevious: 'Was sich gegenüber der vorigen Fassung geändert hat:',
       changeHint:
@@ -1348,6 +1350,8 @@ export const files: typeof en.files = {
     figureRemoved: 'entfallen: „{before}“',
     moreFigures: '{count, plural, one {# weitere Beschriftung} other {# weitere Beschriftungen}}',
     lines: { changed: 'Linien geändert', added: 'Linien neu', removed: 'Linien entfallen' },
+    kind: { dimension: 'Maß', layout: 'Wände', opening: 'Tür oder Fenster', label: 'Beschriftung', equipment: 'Ausstattung', sheet: 'Plankopf', graphics: 'Grafik' },
+    minorHeading: 'Vermutlich keine Planänderung',
     someChange: 'eine Änderung',
     markupAdded: 'Markierung über dem PDF, keine Planänderung',
     factsSame: 'Linien und Beschriftungen sind in beiden Fassungen gleich.',

@@ -294,14 +294,17 @@ name shows as „Ersetzt“, while a same-name version shows its approval state.
 
 ## Compare
 
-Four things, in rising cost.
+Four things, in rising cost. A plan that replaces an earlier revision says so
+under its name in the preview, with „Änderungen zeigen“ beside it
+(`revision-compare-row.tsx`): the compare is one click from the plan, not only
+from the revision timeline, an inbox item or the chat.
 
 | | What | Model | Code |
 |---|---|---|---|
 | **Look** | Two Fassungen side by side, overlaid (older cyan, newer orange) or swiped, page by page, through the preview's pdf.js runtime | No | `features/documents/components/revision-compare/` |
 | **Pages and values** | For the agent: which pages changed, the values that moved in the printed text, the quantities and dimension strings that changed in the drawing reading, and the Plankopf. Read from the index, so nothing is read again | No | `packages/agent/src/agent/knowledge/revision_diff.py`, `list_files(compare_to=…)` |
 | **Rows** | For the agent: tables and lists (xlsx, csv, tables in a PDF) row by row. Rows are matched by the column that identifies a row in both files, else in their order; a deviating row names its column, both values and its place in both files. A list that runs over several pages is one table, whatever the page breaks, and each row keeps its page. A sheet is its own table, whatever its name, and is paired with the sheet of the same name and header before any other of that header. The same number written two ways (`12,50`, `12.5`) is no deviation; a trailing zero is ignored only beside a unit or another decimal mark, so `1.1` and `1.10` differ, and a code with a leading zero (`01`) and a dot before exactly three digits (`1.250`) are compared as text | No | `packages/agent/src/agent/knowledge/table_diff.py`, in the same `list_files(compare_to=…)` report |
-| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the newer page's changes are boxed and said in words. Two vector PDFs are compared from their files: laid on one another by the texts both print once (a different Blattschnitt or scale lines up), linework and printed text that differ become places, a changed dimension reads „3,51“ jetzt „3,26“, and markups drawn over the PDF are named as such. Anything else goes to the vision model | Geometry: none. Otherwise one vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_geometry.py` on `packages/agent/src/agent/drawings/sheet_diff.py`, else `packages/agent/src/agent/knowledge/revision_compare.py` |
+| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the newer page's changes are boxed and said in words. Two vector PDFs are compared from their files: laid on one another by the texts both print once (a different Blattschnitt or scale lines up), linework and printed text that differ become places, a changed dimension reads „3,51“ jetzt „3,26“, and markups drawn over the PDF are named as such. Anything else goes to the vision model | Geometry: the decision model, one call per place. Otherwise one vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_geometry.py` on `packages/agent/src/agent/drawings/sheet_diff.py`, else `packages/agent/src/agent/knowledge/revision_compare.py` |
 | **Words** | The change summary: what differs between two descriptions | Summary model, at ingest or at confirmation | `document_revisions.py`, `summarize_change` |
 
 `POST /api/documents/[id]/revision-compare` takes `{ older, page }`.
@@ -311,8 +314,13 @@ forwards to `POST /v1/collections/{c}/revision-compare`, which first reads both
 stored originals as drawings when both are PDFs (`revision_geometry.compare_pages`):
 with linework on both pages and a placement found from shared printed texts, it
 answers `method: "geometry"` with the places, the sentences and `alignment.matrix`,
-which the overlay uses to lay the older page exactly on the newer one. No model is
-called and nothing is cached: reading is faster than a cache round trip. A scan, a
+which the overlay uses to lay the older page exactly on the newer one. The
+decision model then looks at each place, older and newer crop side by side, and
+adds `triage` (`kind`, `sure`, `matters`); the places come back ordered by
+`matters`, and the change list shows the ones below 0.5 under "probably no design
+change" (ADR-0064, use 13). A place without an answer (a markup, a licensed
+copy not confirmed for AI processing, a decision that did not run) carries no
+`triage` and is listed with the places that matter, never under the minor ones. Nothing is cached: reading is faster than a cache round trip. A scan, a
 page without enough linework, two sheets that share no texts and differ in size,
 or two drawings that differ in more than a third of their linework fall through to
 the picture comparison, which

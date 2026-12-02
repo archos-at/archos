@@ -91,6 +91,20 @@ def stored_pdfs(monkeypatch):
     return stored
 
 
+@pytest.fixture(autouse=True)
+def looked(monkeypatch):
+    """What the decision model answers per crop; nothing by default, as when it is off."""
+    answers: list = []
+    seen: list = []
+
+    async def decide_many(states, questions, **kwargs):
+        seen.append(states)
+        return answers[: len(states)] or [None] * len(states)
+
+    monkeypatch.setattr("agent.knowledge.revision_triage.decisions.decide_many", decide_many)
+    return {"answers": answers, "seen": seen}
+
+
 @pytest.fixture
 def pages(monkeypatch):
     unavailable: set[str] = set()
@@ -147,7 +161,16 @@ class TestTheRoute:
         body.pop("trace_id")
         assert body == {
             "regions": [
-                {"page": 1, "x": 0.2, "y": 0.3, "w": 0.1, "h": 0.25, "label": "Wand verschoben", "change": None}
+                {
+                    "page": 1,
+                    "x": 0.2,
+                    "y": 0.3,
+                    "w": 0.1,
+                    "h": 0.25,
+                    "label": "Wand verschoben",
+                    "change": None,
+                    "triage": None,
+                }
             ],
             "summary": ["Die Wand im Norden ist um 0,5 m nach Osten gerückt."],
             "method": "vision",
@@ -616,6 +639,46 @@ class TestTheDrawingsThemselves:
             "markups": 0,
         }
         assert body["alignment"]["matrix"] == pytest.approx([1, 0, 0, 1, 0, 0], abs=1e-6)
+
+    async def test_the_decision_model_ranks_what_it_saw_and_drops_nothing(self, pages, ingested, stored_pdfs, looked):
+        from agent.common.decisions import Decision
+
+        def saw(kind: str, matters: float) -> Decision:
+            return Decision(
+                answers={
+                    "kind": {"type": "choice", "choice": kind, "probabilities": {kind: 0.9}},
+                    "matters": {"type": "noul", "noul": matters},
+                }
+            )
+
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26", wall_at=4.5)
+        looked["answers"].extend([saw("graphics", 0.1), saw("dimension", 0.95), saw("layout", 0.9)])
+
+        body = (await _post())[0].json()
+
+        (states,) = looked["seen"]
+        assert [part["type"] for part in states[0]] == ["text", "image_url", "image_url"]
+        regions = body["regions"]
+        assert len(regions) == len(states)
+        triaged = [region["triage"] for region in regions if region["triage"]]
+        assert [t["matters"] for t in triaged] == sorted((t["matters"] for t in triaged), reverse=True)
+        assert triaged[0] == {"kind": "dimension", "sure": 0.9, "matters": 0.95}
+
+    async def test_a_licensed_copy_not_confirmed_for_ai_is_compared_but_not_shown_to_a_model(
+        self, pages, ingested, stored_pdfs, looked, licence
+    ):
+        from agent.common.licensed_text import LicenceTerms
+
+        licence["value"] = LicenceTerms(licence_class="licensed", ai_processing=False)
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26")
+
+        response, _ = await _post()
+
+        assert response.status_code == 200
+        assert response.json()["method"] == "geometry" and response.json()["regions"][0]["triage"] is None
+        assert looked["seen"] == []
 
     async def test_the_same_drawing_says_nothing_changed_in_words(self, pages, ingested, stored_pdfs):
         stored_pdfs[OLDER] = stored_pdfs[NEWER] = _floor_plan()

@@ -80,7 +80,7 @@ export const PageMarks = memo(function PageMarks({
                 data-testid="review-finding-tag"
                 aria-hidden
                 className={cn(
-                  'absolute z-10 flex size-4 items-center justify-center rounded-full border bg-white text-neutral-900',
+                  'absolute z-10 flex size-4 items-center justify-center rounded-full border bg-sheet text-foreground',
                   annotation.shape === 'region' ? '-translate-x-1/2 -translate-y-1/2' : 'translate-x-2.5 -translate-y-[200%]',
                   done && 'opacity-60'
                 )}
