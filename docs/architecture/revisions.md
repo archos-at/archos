@@ -311,8 +311,12 @@ forwards to `POST /v1/collections/{c}/revision-compare`, which first reads both
 stored originals as drawings when both are PDFs (`revision_geometry.compare_pages`):
 with linework on both pages and a placement found from shared printed texts, it
 answers `method: "geometry"` with the places, the sentences and `alignment.matrix`,
-which the overlay uses to lay the older page exactly on the newer one. No model is
-called and nothing is cached: reading is faster than a cache round trip. A scan, a
+which the overlay uses to lay the older page exactly on the newer one. The
+decision model then looks at each place, older and newer crop side by side, and
+adds `triage` (`kind`, `sure`, `matters`); the places come back ordered by
+`matters`, and the change list shows the ones below 0.5 under "probably no design
+change" (ADR-0064, use 13). Without an answer a place keeps no `triage` and its
+order. Nothing is cached: reading is faster than a cache round trip. A scan, a
 page without enough linework, two sheets that share no texts and differ in size,
 or two drawings that differ in more than a third of their linework fall through to
 the picture comparison, which

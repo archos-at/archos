@@ -33,6 +33,7 @@ from agent.knowledge import get_available_documents_async
 from agent.knowledge import revision_compare as compare
 from agent.knowledge import revision_diff
 from agent.knowledge import revision_geometry
+from agent.knowledge import revision_triage
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
@@ -105,6 +106,14 @@ class CompareChangeModel(BaseModel):
     markup: str | None = Field(None, description="The kind of a markup drawn over the PDF (ink, stamp, ...)")
 
 
+class CompareTriageModel(BaseModel):
+    kind: revision_triage.Kind
+    sure: float = Field(..., ge=0, le=1, description="How sure the decision model is of the kind.")
+    matters: float = Field(
+        ..., ge=0, le=1, description="How likely an architect checking the revision needs to look here."
+    )
+
+
 class CompareRegionModel(BaseModel):
     page: int
     x: float
@@ -113,6 +122,9 @@ class CompareRegionModel(BaseModel):
     h: float
     label: str
     change: CompareChangeModel | None = Field(None, description="With geometry: what changed there, as data.")
+    triage: CompareTriageModel | None = Field(
+        None, description="What the decision model saw in the two crops; absent when it did not answer."
+    )
 
 
 class CompareFactsModel(BaseModel):
@@ -364,8 +376,9 @@ async def _geometric(
         return None
     if found is None:
         return None
+    regions = await _triaged(older_pdf, newer_pdf, page, found)
     return RevisionCompareResponse(
-        regions=[CompareRegionModel(**region) for region in found.regions],
+        regions=[CompareRegionModel(**region) for region in regions],
         summary=list(found.summary),
         method="geometry",
         alignment=CompareAlignmentModel(matrix=found.matrix, anchors=found.anchors),
@@ -373,6 +386,18 @@ async def _geometric(
         model="geometry",
         cached=False,
     )
+
+
+async def _triaged(
+    older_pdf: bytes, newer_pdf: bytes, page: int, found: revision_geometry.GeometricChanges
+) -> list[dict[str, Any]]:
+    regions = list(found.regions)
+    try:
+        verdicts = await revision_triage.triage(older_pdf, newer_pdf, page, regions, found.matrix)
+    except Exception:  # noqa: BLE001 - a change the model did not look at is still marked
+        logger.info("Revision triage did not run", exc_info=True)
+        return regions
+    return revision_triage.ranked(regions, verdicts)
 
 
 def add_revision_compare_routes(router: APIRouter) -> None:

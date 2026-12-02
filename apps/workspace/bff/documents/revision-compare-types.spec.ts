@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { NO_VISIBLE_CHANGE, revisionCompareBodySchema, parseRevisionVisualChanges } from './revision-compare-types'
+import { isMinor, NO_VISIBLE_CHANGE, revisionCompareBodySchema, parseRevisionVisualChanges } from './revision-compare-types'
 
 const REGION = { page: 1, x: 0.2, y: 0.3, w: 0.1, h: 0.25, label: 'Wand verschoben' }
 
@@ -29,6 +29,24 @@ describe('parseRevisionVisualChanges', () => {
     ['a missing field', { page: 1, x: 0.1, y: 0.1, w: 0.1, label: 'a' }],
   ])('drops a region with %s', (_name, bad) => {
     expect(parseRevisionVisualChanges({ regions: [bad, REGION], summary: ['s'] }).regions).toEqual([REGION])
+  })
+
+  it('keeps what the decision model saw, and a place it misread stays without it', () => {
+    const parsed = parseRevisionVisualChanges({
+      regions: [
+        { ...REGION, triage: { kind: 'opening', sure: 0.9, matters: 0.95 } },
+        { ...REGION, triage: { kind: 'poetry', sure: 0.9, matters: 0.2 } },
+        { ...REGION, triage: { kind: 'graphics', sure: 0.8, matters: 0.1 } },
+      ],
+      summary: ['s'],
+    })
+
+    expect(parsed.regions.map((region) => region.triage)).toEqual([
+      { kind: 'opening', sure: 0.9, matters: 0.95 },
+      undefined,
+      { kind: 'graphics', sure: 0.8, matters: 0.1 },
+    ])
+    expect(parsed.regions.map(isMinor)).toEqual([false, false, true])
   })
 
   it('bounds the boxes and the sentences', () => {

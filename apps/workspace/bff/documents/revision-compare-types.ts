@@ -21,6 +21,20 @@ export interface CompareChange {
   markup: string | null
 }
 
+export const TRIAGE_KINDS = ['dimension', 'layout', 'opening', 'label', 'equipment', 'sheet', 'graphics'] as const
+
+/** What the decision model saw in the two crops of a place: which kind of change, and whether a checker needs to look. */
+export interface CompareTriage {
+  kind: (typeof TRIAGE_KINDS)[number]
+  sure: number
+  matters: number
+}
+
+export const MINOR_BELOW = 0.5
+
+export const isMinor = (region: Pick<CompareRegion, 'triage'>): boolean =>
+  region.triage !== undefined && region.triage.matters < MINOR_BELOW
+
 export interface CompareRegion {
   page: number
   x: number
@@ -29,6 +43,7 @@ export interface CompareRegion {
   h: number
   label: string
   change?: CompareChange
+  triage?: CompareTriage
 }
 
 export interface CompareFacts {
@@ -64,6 +79,11 @@ const compareRegionSchema = z.object({
       markup: z.string().max(40).nullable(),
     })
     .nullish()
+    .transform((value) => value ?? undefined),
+  triage: z
+    .object({ kind: z.enum(TRIAGE_KINDS), sure: unit, matters: unit })
+    .nullish()
+    .catch(undefined)
     .transform((value) => value ?? undefined),
 })
 

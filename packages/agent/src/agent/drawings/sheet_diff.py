@@ -72,6 +72,7 @@ class FigureChange:
     before: str | None
     after: str | None
     at: Point
+    span: Box | None = None
 
 
 @dataclass(frozen=True)
@@ -336,12 +337,28 @@ def _figure_changes(older: Sheet, newer: Sheet, alignment: Alignment) -> list[Fi
     for figure in left:
         partner = placed.nearest(figure)
         if partner is None:
-            changes.append(FigureChange("added", None, _key(figure), figure.centre))
+            changes.append(FigureChange("added", None, _key(figure), figure.centre, figure.box))
             continue
         placed.claimed.add(partner)
-        changes.append(FigureChange("changed", _key(placed.figures[partner][0]), _key(figure), figure.centre))
+        before = placed.figures[partner][0]
+        span = _union(figure.box, _moved(before.box, alignment))
+        changes.append(FigureChange("changed", _key(before), _key(figure), figure.centre, span))
     gone = [(figure, at) for index, (figure, at) in enumerate(placed.figures) if index not in placed.claimed]
-    return changes + [FigureChange("removed", _key(figure), None, at) for figure, at in gone if _key(figure)]
+    return changes + [
+        FigureChange("removed", _key(figure), None, at, _moved(figure.box, alignment))
+        for figure, at in gone
+        if _key(figure)
+    ]
+
+
+def _moved(box: Box, alignment: Alignment) -> Box:
+    corners = [alignment.apply(p) for p in ((box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3]))]
+    xs, ys = [p[0] for p in corners], [p[1] for p in corners]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _union(a: Box, b: Box) -> Box:
+    return min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
 
 
 def _box_before(box: Box, alignment: Alignment) -> Box:
@@ -398,9 +415,10 @@ def _raster(older: Sheet, newer: Sheet, alignment: Alignment, ignored: Sequence[
 def _marked(raster: _Raster, figures: Sequence[FigureChange]) -> np.ndarray:
     marked = _grown((raster.removed_blocks + raster.added_blocks) > 0, 1)
     for change in figures:
-        row, column = int(change.at[1] // raster.block_pt), int(change.at[0] // raster.block_pt)
-        if 0 <= row < marked.shape[0] and 0 <= column < marked.shape[1]:
-            marked[row, column] = True
+        x0, y0, x1, y1 = change.span or (*change.at, *change.at)
+        rows = slice(max(0, int(y0 // raster.block_pt)), min(marked.shape[0], int(y1 // raster.block_pt) + 1))
+        columns = slice(max(0, int(x0 // raster.block_pt)), min(marked.shape[1], int(x1 // raster.block_pt) + 1))
+        marked[rows, columns] = True
     return marked
 
 

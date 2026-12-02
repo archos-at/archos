@@ -1330,6 +1330,8 @@ export const files = {
     figureRemoved: 'gone: "{before}"',
     moreFigures: '{count, plural, one {# more label} other {# more labels}}',
     lines: { changed: 'lines changed', added: 'new lines', removed: 'lines gone' },
+    kind: { dimension: 'Dimension', layout: 'Walls', opening: 'Door or window', label: 'Wording', equipment: 'Fittings', sheet: 'Sheet', graphics: 'Graphics' },
+    minorHeading: 'Probably no design change',
     someChange: 'a change',
     markupAdded: 'Markup drawn over the PDF, not a change to the drawing',
     factsSame: 'Linework and printed text are the same in both revisions.',
