@@ -14,6 +14,7 @@ import {
   Eye,
   ExternalLink,
   Link2,
+  Lock,
 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { isRenditionSource } from '@/lib/documents/preview-types'
@@ -22,6 +23,7 @@ import { sortedFolderDestinations, type FolderDestination, type PathFolder } fro
 import type { ActionableDocument } from './use-document-actions'
 
 export type DocumentActionKind =
+  | 'readOnly'
   | 'open'
   | 'ask'
   | 'select'
@@ -53,6 +55,7 @@ export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
 ]
 
 export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
+  'readOnly',
   'open',
   'openNewTab',
   'ask',
@@ -63,6 +66,7 @@ export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
 ]
 
 export interface DocumentActionLabels {
+  readOnly?: string
   open: string
   ask: string
   select: string
@@ -110,6 +114,14 @@ export interface DocumentActionEntriesInput {
 
 export type ReingestOffer = 'retry' | 'reread'
 
+export function offersKeyedAction(
+  kind: 'rename' | 'delete',
+  actions: readonly DocumentActionKind[],
+  canManage: boolean
+): boolean {
+  return canManage && actions.includes(kind)
+}
+
 export function reingestOffer(
   document: Pick<ActionableDocument, 'status' | 'authoredBy'>
 ): ReingestOffer | null {
@@ -154,6 +166,7 @@ export function documentActionEntries({
   const offers = (kind: DocumentActionKind): boolean => {
     if (!actions.includes(kind)) return false
     if (kind === 'download') return true
+    if (kind === 'readOnly') return Boolean(labels.readOnly)
     if (kind === 'downloadPdf') return Boolean(onDownloadPdf) && isRenditionSource(document)
     if (kind === 'open') return Boolean(onOpen)
     if (kind === 'copyLink') return Boolean(onCopyLink && labels.copyLink)
@@ -176,6 +189,19 @@ export function documentActionEntries({
     if (entries.length > 0 && entries[entries.length - 1]?.type !== 'separator') {
       entries.push({ type: 'separator' })
     }
+  }
+
+  if (offers('readOnly') && labels.readOnly) {
+    entries.push({
+      type: 'item',
+      id: 'read-only',
+      label: labels.readOnly,
+      icon: Lock,
+      disabled: true,
+      onSelect: () => undefined,
+      testId: 'document-action-read-only',
+    })
+    pushSep()
   }
 
   if (offers('open') && onOpen) {

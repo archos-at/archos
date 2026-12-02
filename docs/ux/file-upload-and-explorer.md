@@ -209,8 +209,25 @@ decorated afterwards. Where each one landed:
    what was in the selection. The explorer's sorted column is marked with an
    arrow *and* `aria-sort`.
 7. **Flexibility and efficiency of use.** Three views (cards / list / folders),
-   remembered per browser. The list is fully keyboard-navigable with a roving
-   tabindex, and sorts filenames with a numeric collator so `Plan_2` precedes
+   remembered per browser. The list and the card grid are each one Tab stop
+   with a roving tabindex over folders and files alike (`useRovingArea` in
+   `hooks/use-roving-focus.ts`): the list walks with ↑/↓, the grid with ←/→
+   and with ↑/↓ by the columns its layout draws (measured, not counted),
+   Home/End go to either end, Enter opens a folder or a file. A card's chips
+   (open marks, filing suggestion, Grundlagenwissen) are left out of the Tab
+   order; its ⋯ stays in it. Backspace, Alt+↑ and ⌘↑ open the parent folder
+   unless focus is in a field (`hooks/use-level-up-keys.ts`). F2 opens the
+   focused file's rename dialog and Delete its delete dialog, never from a
+   control inside the row and never while two or more files are picked, which
+   the selection's own delete handles (`DocumentObjectMenu`). Closing either
+   dialog, or the re-read confirmation, puts focus back on the row or
+   card the menu belonged to, or on its neighbour when the file is gone. The
+   one scroll container serves every level, so `hooks/use-level-scroll.ts`
+   remembers its offset per folder: a folder one opens starts at the top, and
+   going back up restores the offset once the level's first page is there and
+   focuses the folder one came from. In a folder the reader may only read, a
+   file's menu is headed by a disabled „Nur lesen“ entry, as a folder's is.
+   The list sorts filenames with a numeric collator so `Plan_2` precedes
    `Plan_10` — a set of drawings is numbered, and lexicographic order scatters it.
 8. **Aesthetic and minimalist design.** A row is one line of one height in
    every live phase: queued, sending, being read and read. The file's byte
@@ -962,7 +979,8 @@ the cost of getting there and of drawing it:
   documents sent two thousand thumbnail requests.
 - **Each row's menu is built on the first ask.** `DocumentObjectMenu` starts as
   the tile, the right-click host and a plain ⋯ button. The first right-click,
-  long-press, press or Enter/Space/ArrowDown on the ⋯ builds the entries, mounts
+  long-press, press or Enter/Space/ArrowDown on the ⋯, or F2/Delete on the
+  focused row or card, builds the entries, mounts
   the rename and confirm dialogs and the dropdown (opened by that same press),
   and the row stays live. The move targets are labelled and sorted once per
   tree in the workspace (`sortedFolderDestinations`), not once per row.
