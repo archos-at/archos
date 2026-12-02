@@ -195,6 +195,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "After counting a symbol on a plan, such as every door, Mark all as findings turns each place found into its own finding in one step: choose deviation, undecidable, met or not read, and undo it within a few seconds if you picked the wrong one. The agent can do the same for you as one proposal.",
+            "de": "Nachdem Sie ein Symbol im Plan gezählt haben, etwa alle Türen, macht „Alle als Befunde markieren“ jede Fundstelle in einem Schritt zu einem eigenen Befund: Wählen Sie Abweichung, nicht beurteilbar, erfüllt oder nicht gelesen. Falls Sie die falsche Option gewählt haben, können Sie die Aktion innerhalb weniger Sekunden rückgängig machen. Der Agent kann Ihnen dasselbe als einen einzigen Vorschlag unterbreiten."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",
             "de": "Am Computer können Sie in Files jetzt neben der Dateiliste eine Ordnerstruktur anzeigen. Aktivieren Sie sie über die Sidebar-Schaltfläche neben den Ansichtsoptionen. Sie bleibt eingeblendet, bis Sie sie wieder ausschalten. Klicken Sie in der Ordnerstruktur auf einen Ordner, um ihn zu öffnen, navigieren Sie mit den Pfeiltasten darin und legen Sie Dateien oder Ordner auf einem beliebigen Ordner ab, um sie dorthin zu verschieben oder hochzuladen."
           }

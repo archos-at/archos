@@ -1360,6 +1360,10 @@
     "de": "Nach einer Bewertung mit dem Daumen nach unten können Sie jetzt angeben, was eine gute Antwort hätte enthalten sollen, zum Beispiel den Wert und die Richtlinie, aus der er stammt. Das Feld ist optional."
   },
   {
+    "en": "After counting a symbol on a plan, such as every door, Mark all as findings turns each place found into its own finding in one step: choose deviation, undecidable, met or not read, and undo it within a few seconds if you picked the wrong one. The agent can do the same for you as one proposal.",
+    "de": "Nachdem Sie ein Symbol im Plan gezählt haben, etwa alle Türen, macht „Alle als Befunde markieren“ jede Fundstelle in einem Schritt zu einem eigenen Befund: Wählen Sie Abweichung, nicht beurteilbar, erfüllt oder nicht gelesen. Falls Sie die falsche Option gewählt haben, können Sie die Aktion innerhalb weniger Sekunden rückgängig machen. Der Agent kann Ihnen dasselbe als einen einzigen Vorschlag unterbreiten."
+  },
+  {
     "en": "After creating an organization, a short tour walks through the project overview, and after the first project a second tour shows Frag Piloti, Dateien, the Archiv and how answers show their sources. Both can be skipped and restarted from the account menu.",
     "de": "Nach dem Anlegen einer Organisation führt eine kurze Tour durch die Projektübersicht, nach dem ersten Projekt zeigt eine zweite Tour Frag Piloti, Dateien, das Archiv und wie Antworten ihre Quellen zeigen. Beide lassen sich überspringen und über das Kontomenü neu starten."
   },
