@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { revisionCompareCardSchema } from '@/shared/cards/generated'
-import { RevisionCompareCard, changeRegions, sidePlace } from './RevisionCompareCard'
+import { RevisionCompareCard, changeRegions, olderRegions, sidePlace } from './RevisionCompareCard'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
@@ -29,7 +29,13 @@ beforeEach(() => {
 })
 afterEach(() => restore())
 
-const props = { olderId: card.older_id, newerId: card.newer_id, page: card.page, changes: card.changes, summary: card.summary }
+const props = {
+  olderId: card.older_id,
+  newerId: card.newer_id,
+  page: card.page,
+  changes: card.changes,
+  summary: card.summary,
+}
 
 describe('RevisionCompareCard', () => {
   test('shows an older and a newer side, the page, and the change sentences', () => {
@@ -40,16 +46,23 @@ describe('RevisionCompareCard', () => {
     expect(sides[1]).toHaveTextContent('Newer Fassung')
     expect(screen.getByTestId('revision-compare-card')).toHaveTextContent('p. 2')
     const lines = within(screen.getByTestId('revision-compare-summary')).getAllByRole('listitem')
-    expect(lines.map((line) => line.textContent)).toEqual(['Plankopf: Index B statt A', 'Treppe breiter'])
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Plankopf: Index B statt A',
+      'Treppe breiter',
+    ])
   })
 
   test('labels each side with its file name when the comparison named it, and with its role otherwise', () => {
-    const { rerender } = render(<RevisionCompareCard {...props} olderName="Grundriss_A.pdf" newerName="Grundriss_B.pdf" />)
+    const { rerender } = render(
+      <RevisionCompareCard {...props} olderName="Grundriss_A.pdf" newerName="Grundriss_B.pdf" />
+    )
     const sides = screen.getAllByTestId('revision-compare-side')
     expect(sides[0]).toHaveTextContent('Grundriss_A.pdf')
     expect(sides[1]).toHaveTextContent('Grundriss_B.pdf')
     expect(sides[0]).not.toHaveTextContent('Older Fassung')
-    expect(screen.getByRole('button', { name: 'Grundriss_A.pdf, p. 2: open with the changes' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Grundriss_A.pdf, p. 2: open with the changes' })
+    ).toBeInTheDocument()
 
     rerender(<RevisionCompareCard {...props} olderName="Grundriss_A.pdf" />)
     const mixed = screen.getAllByTestId('revision-compare-side')
@@ -95,10 +108,28 @@ describe('RevisionCompareCard', () => {
     render(<RevisionCompareCard {...props} changes={[]} summary={['keine sichtbare Änderung']} />)
     expect(screen.getAllByTestId('revision-compare-side')).toHaveLength(2)
     expect(screen.queryByTestId('region-mark')).toBeNull()
-    expect(screen.getByTestId('revision-compare-summary')).toHaveTextContent('keine sichtbare Änderung')
+    expect(screen.getByTestId('revision-compare-summary')).toHaveTextContent(
+      'keine sichtbare Änderung'
+    )
   })
 
   test('the schema refuses image bytes', () => {
-    expect(() => revisionCompareCardSchema.parse({ ...card, summary: ['data:image/png;base64,AAAA'] })).toThrow()
+    expect(() =>
+      revisionCompareCardSchema.parse({ ...card, summary: ['data:image/png;base64,AAAA'] })
+    ).toThrow()
+  })
+})
+
+describe('the older side of a comparison read from the drawings', () => {
+  test('draws each box where the change lies on the older sheet', () => {
+    const marks = [{ box: [0.5, 0.5, 0.6, 0.6] as [number, number, number, number] }]
+    const [moved] = olderRegions(marks, [1, 0, 0, 1, 0.1, -0.05])
+    expect(moved.box.map((value) => Number(value.toFixed(6)))).toEqual([0.4, 0.55, 0.5, 0.65])
+  })
+
+  test('keeps the boxes where they are without a placement', () => {
+    const marks = [{ box: [0.1, 0.1, 0.2, 0.2] as [number, number, number, number] }]
+    expect(olderRegions(marks, null)).toBe(marks)
+    expect(olderRegions(marks, [0, 0, 0, 0, 0, 0])).toBe(marks)
   })
 })

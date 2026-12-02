@@ -91,6 +91,14 @@ def _compare_name(structured: dict[str, Any], key: str) -> str | None:
     return name or None
 
 
+def _compare_alignment(structured: dict[str, Any]) -> list[float] | None:
+    value = structured.get("alignment")
+    matrix = value.get("matrix") if isinstance(value, dict) else value
+    if not isinstance(matrix, list) or len(matrix) != 6:
+        return None
+    return matrix if all(isinstance(number, int | float) for number in matrix) else None
+
+
 def emit_revision_compare_card(structured: object, call_input: dict[str, Any] | None) -> int | None:
     registry = get_card_registry()
     if registry is None or not isinstance(structured, dict) or not isinstance(call_input, dict):
@@ -116,6 +124,7 @@ def emit_revision_compare_card(structured: object, call_input: dict[str, Any] | 
                 "page": page,
                 "changes": _compare_changes(structured, page),
                 "summary": summary,
+                "alignment": _compare_alignment(structured),
             }
         ).model_dump(exclude_none=True)
     except ValidationError:
