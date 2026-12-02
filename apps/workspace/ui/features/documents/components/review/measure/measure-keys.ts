@@ -5,7 +5,7 @@ const MODE_BY_KEY: Record<string, TapeMode> = { d: 'distance', w: 'path', f: 'ar
 
 export function measureKey(
   key: string,
-  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'>
+  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'> & Partial<Pick<DocumentReview, 'rooms'>>
 ): boolean {
   const { tape } = review
   if (key === 'm') {
@@ -14,6 +14,10 @@ export function measureKey(
     return true
   }
   if (review.tool !== 'measure') return false
+  if (key === 'r' && review.rooms?.available) {
+    review.rooms.request()
+    return true
+  }
   const mode = MODE_BY_KEY[key]
   if (mode) {
     tape.setMode(mode)

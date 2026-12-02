@@ -185,6 +185,12 @@ def decode_region(sheet: Sheet, region: StoredRegion) -> Hint | str:
 
 
 def note_hint(sheet: Sheet) -> Hint | str:
+    if "note_hint" not in sheet.memo:
+        sheet.memo["note_hint"] = _note_hint(sheet)
+    return sheet.memo["note_hint"]
+
+
+def _note_hint(sheet: Sheet) -> Hint | str:
     ratios = sorted({ratio for figure in sheet.figures for ratio in scale_ratios(figure)})
     if not ratios:
         return "the page stores no scale and prints no scale note"

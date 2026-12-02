@@ -1776,6 +1776,16 @@
    "withheld": null,
    "reason": null
   },
+  "document-rooms-keep": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": "keeps the rooms document-measure detected as measurements on the sheet; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet"
+  },
   "document-thread-ensure": {
    "kind": "catalog",
    "domain": "review",

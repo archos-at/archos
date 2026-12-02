@@ -36,6 +36,7 @@ import { reviewFocusOf } from '../lib/review-focus'
 import { rebased, type HeldDecision } from '../lib/held-decision'
 import type { CarriedGroup, ReviewDraft, ReviewFilter, ReviewRevision, ReviewTool } from '../lib/review-types'
 import { useSheetTape } from './use-sheet-tape'
+import { useDetectedRooms } from './use-detected-rooms'
 import { useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 import { useDocumentRoom, type RoomTransport } from './use-document-room'
 import { useAnnotationList } from './use-annotation-list'
@@ -460,6 +461,8 @@ export function useDocumentReview(
     placeDraft,
   })
 
+  const rooms = useDetectedRooms({ documentId, available: canMeasure && canAnnotate, canKeep: canAnnotate, peerId: room.peerId, afterKeep: fetchList })
+
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
   const dismissNotice = useCallback(() => setNotice(null), [])
 
@@ -476,6 +479,7 @@ export function useDocumentReview(
       canAnnotate,
       pilotiWakes,
       tape,
+      rooms,
       tool,
       setTool,
       draft,
@@ -524,6 +528,7 @@ export function useDocumentReview(
       canAnnotate,
       pilotiWakes,
       tape,
+      rooms,
       tool,
       setTool,
       draft,

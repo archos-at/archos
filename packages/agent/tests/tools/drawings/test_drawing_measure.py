@@ -652,3 +652,12 @@ async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: _Stor
     text = await _run(operation="count", region=[min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)])
 
     assert "count: 1 occurrences of the symbol" in text and "  1: [" in text
+
+
+async def test_rooms_detected_lists_every_room_with_its_area_its_stamp_and_the_total(store: _Store) -> None:
+    text = await _run(operation="rooms_detected")
+
+    assert "rooms_detected: 4 room(s) on page 1, 4 with an area." in text
+    assert "Wohnen: 12.000 m² (interval" in text and "its stamp prints 12,00 m2 (agrees)" in text
+    assert "Total of the 4 measured room(s): 58.200 m²" in text and "ESTIMATED scale" in text
+    assert text.count("Point inside: [") == 4

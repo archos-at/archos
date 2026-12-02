@@ -23,11 +23,13 @@ from agent.common.tool_declaration import declare
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
+from agent.drawings import room_reading
 from agent.drawings import sheet_count
 from agent.drawings import sheet_listing
 from agent.drawings import sheet_measure
 from agent.drawings import sheet_overlaps
 from agent.drawings import sheet_room
+from agent.drawings import sheet_rooms
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
@@ -39,6 +41,8 @@ from agent.drawings.sheet_listing import Listing
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_proposal import proposal_for
 from agent.drawings.sheet_proposal import proposal_lines
+from agent.drawings.sheet_rooms import RoomsFound
+from agent.drawings.sheet_rooms import render_rooms
 from agent.knowledge.restricted_use import may_name
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -61,9 +65,10 @@ Operation = Literal[
     "path",
     "area",
     "room",
+    "rooms_detected",
     "count",
 ]
-MEASURING: frozenset[str] = frozenset({"clearance", "distance", "path", "area", "room", "count"})
+MEASURING: frozenset[str] = frozenset({"clearance", "distance", "path", "area", "room", "rooms_detected", "count"})
 ANSWER_TIMEOUT_S = 30
 NOT_ENABLED = (
     "drawing_measure is not available in this conversation: measuring from PDF drawings is not switched on for "
@@ -92,6 +97,8 @@ TOOL_DESCRIPTION = (
     "  'distance'    - between two points, each moved to the one line end or corner within reach.\n"
     "  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n"
     "  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n"
+    "  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the "
+    "printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n"
     "  'count'       - how often the symbol boxed by `region` (ONE door, socket) recurs, turned or mirrored.\n"
     "\n"
     "`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from "
@@ -157,12 +164,17 @@ def _need_two(arguments: DrawingMeasureInput, page: int) -> NoNumber | None:
     return None
 
 
-def measure(loaded: LoadedSheet, arguments: DrawingMeasureInput, as_placed: bool = False) -> Answer | Count:
+def measure(
+    loaded: LoadedSheet, arguments: DrawingMeasureInput, as_placed: bool = False
+) -> Answer | Count | RoomsFound:
     as_placed = as_placed or not arguments.snap
     request = Request(
         loaded.page, arguments.threshold_min, arguments.threshold_max, loaded.calibrations, as_placed=as_placed
     )
     sheet = loaded.sheet
+    if arguments.operation == "rooms_detected":
+        found = sheet_rooms.detect_rooms(sheet, request)
+        return room_reading.with_readings(sheet, found) if isinstance(found, RoomsFound) else found
     if arguments.operation == "count":
         if arguments.region is None:
             return NoNumber("'count' needs a box", "pass `region` as [x, y, w, h] around one symbol", loaded.page)
@@ -202,8 +214,8 @@ def _listed(found: Listing) -> str:
     return "\n".join(parts)
 
 
-def _confirmation(loaded: LoadedSheet, result: Answer | Count) -> list[str]:
-    if not loaded.document_id or isinstance(result, Count):
+def _confirmation(loaded: LoadedSheet, result: Answer | Count | RoomsFound) -> list[str]:
+    if not loaded.document_id or isinstance(result, Count | RoomsFound):
         return []
     proposal = proposal_for(loaded.sheet, result.scale, loaded.page)
     return [] if proposal is None else proposal_lines(proposal, loaded.document_id)
@@ -232,6 +244,14 @@ def shape_of(measured: Measurement) -> MeasuredShape:
     )
 
 
+def _shown(operation: str, result: Answer | Count | RoomsFound) -> str:
+    if operation == "count":
+        return render_count(result)
+    if operation == "rooms_detected":
+        return render_rooms(result)
+    return render(result)
+
+
 def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> tuple[str, bool, Measurement | None]:
     head = f"File: {loaded.file_name}, page {loaded.page}"
     if loaded.calibrations_unread:
@@ -240,10 +260,9 @@ def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> tuple[str, bo
         )
     if arguments.operation in MEASURING:
         result = measure(loaded, arguments)
-        shown = render_count(result) if arguments.operation == "count" else render(result)
-        lines = [head, shown, *_confirmation(loaded, result)]
+        lines = [head, _shown(arguments.operation, result), *_confirmation(loaded, result)]
         measured = result if isinstance(result, Measurement) else None
-        return "\n".join(lines), measured is not None or isinstance(result, Count), measured
+        return "\n".join(lines), measured is not None or isinstance(result, Count | RoomsFound), measured
     return "\n".join([head, *(_listed(found) for found in listing(loaded, arguments))]), True, None
 
 
