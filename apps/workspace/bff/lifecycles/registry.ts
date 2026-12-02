@@ -10,6 +10,7 @@ import { ROOT_SORT_LIFECYCLE } from '@/lib/filing/root-sort-types'
 import { DOCUMENT_BIN_RUN_LIFECYCLE } from '@/lib/projects/document-bin-runs/types'
 import { DOCUMENT_MOVE_RUN_LIFECYCLE } from '@/lib/projects/document-move-runs/types'
 import { DOCUMENT_COPY_RUN_LIFECYCLE } from '@/lib/projects/document-copy-runs/types'
+import { BIN_ENTRY_RUN_LIFECYCLE } from '@/lib/projects/bin-entry-runs/types'
 import { RUN_LEDGER_LIFECYCLE } from '@/lib/runs/run-ledger-types'
 import { TASK_RUN_LIFECYCLE } from '@/lib/tasks/task-vocabulary'
 import { PROJECT_LIFECYCLE } from '@/lib/projects/project-status'
@@ -89,6 +90,12 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
     what: 'A copy of one or several files into a folder of the same shelf, the answers to its name conflicts, and the undo that deletes the copies.',
     where: 'bff/projects/document-copy-runs/types.ts',
     column: 'document_copy_runs.status',
+  },
+  {
+    lifecycle: BIN_ENTRY_RUN_LIFECYCLE,
+    what: 'A restore of several entries of one Papierkorb, or emptying it, worked entry by entry on the server.',
+    where: 'bff/projects/bin-entry-runs/types.ts',
+    column: 'bin_entry_runs.status',
   },
   {
     lifecycle: MAIL_IMPORT_LIFECYCLE,

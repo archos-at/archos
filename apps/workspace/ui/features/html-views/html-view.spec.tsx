@@ -26,6 +26,17 @@ const status = (value: string) => {
 }
 
 describe('HtmlView', () => {
+  it('says when an inline view is taller than its frame and opens the whole view', async () => {
+    const user = userEvent.setup()
+    render(<HtmlView title="T" source={{ src: '/v' }} />)
+    status('ready')
+    expect(screen.queryByTestId('html-view-expand')).toBeNull()
+
+    act(() => (frame.props?.onOverflow as (o: boolean) => void)(true))
+    await user.click(screen.getByTestId('html-view-expand'))
+    expect(screen.getByTestId('html-view-dialog')).toBeInTheDocument()
+  })
+
   it('offers fullscreen only once the frame has spoken', async () => {
     const user = userEvent.setup()
     render(<HtmlView title="T" source={{ src: '/v' }} loadSource={async () => '<p>x</p>'} />)

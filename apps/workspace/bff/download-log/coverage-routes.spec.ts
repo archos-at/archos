@@ -20,6 +20,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/preview/route.ts': { via: 'getDocumentPreview' },
   'documents/[id]/file/route.ts': { via: 'streamDocumentFile' },
   'documents/[id]/text/route.ts': { via: 'getDocumentTextPreview' },
+  'documents/[id]/view/route.ts': { via: 'viewDocumentHtml' },
   'documents/[id]/versions/[versionId]/content/route.ts': { via: 'readVersionContent' },
   'documents/[id]/versions/diff/route.ts': { via: 'readVersionContent' },
   'bim/models/[modelId]/source/route.ts': { via: 'getModelSource' },

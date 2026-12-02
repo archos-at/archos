@@ -443,6 +443,28 @@ Born as `copying`. Final: `removed`.
 | `removing` | `fail` | `failed` |
 | `failed` | `remove` | `removing` |
 
+## bin-entry-run
+
+A restore of several entries of one Papierkorb, or emptying it, worked entry by entry on the server.
+
+Stored in `bin_entry_runs.status`. Declared in [`bff/projects/bin-entry-runs/types.ts`](../../apps/workspace/bff/projects/bin-entry-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> running
+  running --> done: finish
+  running --> failed: fail
+  done --> [*]
+  failed --> [*]
+```
+
+Born as `running`. Final: `done`, `failed`.
+
+| From | Move | To |
+|---|---|---|
+| `running` | `finish` | `done` |
+| `running` | `fail` | `failed` |
+
 ## mail-import
 
 The import of one mail archive into a project.
