@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { FileShelf } from '../lib/file-shelf'
-import { documentIdsOf } from '../lib/selection-key'
 import { useWindowDragGuard } from '../components/file-drop-overlay'
 import { useFileDragDrop, type DropInfo } from './use-file-drag-drop'
 import { useFolderDropTarget, type FileDropAim } from './use-document-drag'
@@ -58,7 +57,7 @@ export function useFileWorkspaceDrop({
 
   const levelDrop = useFolderDropTarget({
     folderId: selectedFolderId,
-    onDropDocument: (items, folderId, how) => void (how === 'copy' ? copyItems(documentIdsOf(items), folderId) : dropInFolder(items, folderId)),
+    onDropDocument: (items, folderId, how) => void (how === 'copy' ? copyItems(items, folderId) : dropInFolder(items, folderId)),
     onDropFolder: (folderId, parentId) => void tree.move(folderId, parentId),
     disabled: !canManage || search.query.trim() !== '' || search.semantic.active,
     refusal: writableHere ? null : t('workspace.dropRefusedHere'),

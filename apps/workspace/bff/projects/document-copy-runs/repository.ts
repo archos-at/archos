@@ -1,10 +1,12 @@
 import 'server-only'
-import { and, eq, inArray, lt, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
 import { documentCopyRuns, type DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import { documents } from '@/lib/db/schema/documents'
+import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
+import { shelfDocumentWhere, shelfFolderWhere, type DocumentShelf } from '@/lib/documents/shelf'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
 import { DOCUMENT_COPY_RUN_LIFECYCLE, type DocumentCopyRunStatus } from './types'
 
@@ -18,6 +20,16 @@ export interface CopyCandidate {
   displayName: string | null
 }
 
+const candidateColumns = {
+  id: documents.id,
+  scope: documents.scope,
+  projectId: documents.projectId,
+  ownerUserId: documents.ownerUserId,
+  folderId: documents.folderId,
+  filename: documents.filename,
+  displayName: documents.displayName,
+}
+
 export async function findCopyCandidates(
   organizationId: string,
   userId: string,
@@ -26,21 +38,57 @@ export async function findCopyCandidates(
   if (ids.length === 0) return []
   return withTenant({ organizationId }, () =>
     getDb()
-      .select({
-        id: documents.id,
-        scope: documents.scope,
-        projectId: documents.projectId,
-        ownerUserId: documents.ownerUserId,
-        folderId: documents.folderId,
-        filename: documents.filename,
-        displayName: documents.displayName,
-      })
+      .select(candidateColumns)
       .from(documents)
       .where(
         and(
           eq(documents.organizationId, organizationId),
           inArray(documents.id, [...ids]),
           documentVisibleTo(memberReader(userId))
+        )
+      )
+  )
+}
+
+export { findFolderCandidates, type FolderCandidate } from '@/lib/projects/document-bin-runs/repository'
+
+export async function findCopyCandidatesInFolders(
+  organizationId: string,
+  userId: string,
+  shelf: DocumentShelf,
+  folderIds: readonly string[],
+  limit: number
+): Promise<CopyCandidate[]> {
+  if (folderIds.length === 0) return []
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select(candidateColumns)
+      .from(documents)
+      .where(
+        and(
+          shelfDocumentWhere(shelf, organizationId),
+          inArray(documents.folderId, [...folderIds]),
+          documentVisibleTo(memberReader(userId))
+        )
+      )
+      .orderBy(documents.folderId, documents.filename)
+      .limit(limit)
+  )
+}
+
+export async function listChildFolders(
+  organizationId: string,
+  shelf: DocumentShelf,
+  parentId: string | null
+): Promise<{ id: string; name: string }[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: projectFolders.id, name: projectFolders.name })
+      .from(projectFolders)
+      .where(
+        and(
+          shelfFolderWhere(shelf, organizationId),
+          parentId ? eq(projectFolders.parentId, parentId) : isNull(projectFolders.parentId)
         )
       )
   )

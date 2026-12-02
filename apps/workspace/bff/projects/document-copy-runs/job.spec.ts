@@ -6,7 +6,9 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import type { Document } from '@/lib/db/schema/documents'
 
-vi.mock('./repository', () => ({ findDocumentCopyRun: vi.fn(), updateDocumentCopyRun: vi.fn() }))
+vi.mock('./repository', () => ({ findDocumentCopyRun: vi.fn(), updateDocumentCopyRun: vi.fn(), listChildFolders: vi.fn() }))
+vi.mock('./folders', () => ({ createCopiedFolder: vi.fn(), readableFolders: vi.fn(), removeCopiedFolder: vi.fn() }))
+vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/documents/shelf-upload', () => ({ uploadToShelf: vi.fn() }))
 vi.mock('@/lib/documents/stored-copy', () => ({
@@ -24,8 +26,10 @@ import { uploadToShelf } from '@/lib/documents/shelf-upload'
 import { storedFileOf } from '@/lib/documents/stored-copy'
 import { assertMoveKeepsOutOfStandards, uploadOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
+import { findShelfFolder } from '@/lib/documents/shelf-folders'
+import { createCopiedFolder, readableFolders, removeCopiedFolder } from './folders'
 import { COPY_SLICE_ITEMS, runCopyItemsSlice, runRemoveCopiedItemsSlice } from './job'
-import { findDocumentCopyRun, updateDocumentCopyRun } from './repository'
+import { findDocumentCopyRun, listChildFolders, updateDocumentCopyRun } from './repository'
 
 const session = {
   userId: 'user_1',
@@ -240,5 +244,123 @@ describe('runRemoveCopiedItemsSlice', () => {
       }),
       { removeCursor: 0 }
     )
+  })
+})
+
+describe('copying folders', () => {
+  const patchOf = () => vi.mocked(updateDocumentCopyRun).mock.calls[0]?.[3]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(updateDocumentCopyRun).mockResolvedValue(runRow())
+    vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => source(id))
+    vi.mocked(listChildFolders).mockResolvedValue([])
+    vi.mocked(readableFolders).mockResolvedValue({ folders: [], readable: () => true })
+    let made = 0
+    vi.mocked(createCopiedFolder).mockImplementation(async () => ({ ok: true, folder: { id: `made_${(made += 1)}` } }))
+    vi.mocked(uploadToShelf).mockImplementation(async (_session, _shelf, input) => stored(`copy_${input.file.name}`, input.file.name))
+  })
+
+  it('recreates the folders and copies each file into the copy of its own folder, through the per-file path', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      runRow({
+        items: [
+          { kind: 'folder', id: 'plans', name: 'Pläne' },
+          { kind: 'folder', id: 'drafts', name: 'Entwürfe', into: 'plans' },
+          { id: 'a', name: 'a.pdf', into: 'plans' },
+          { id: 'c', name: 'c.pdf', into: 'drafts' },
+        ],
+      })
+    )
+    await runCopyItemsSlice(session, payload)
+
+    expect(createCopiedFolder).toHaveBeenNthCalledWith(1, session, { kind: 'project', projectId: 'p1' }, 'site', 'Pläne')
+    expect(createCopiedFolder).toHaveBeenNthCalledWith(2, session, { kind: 'project', projectId: 'p1' }, 'made_1', 'Entwürfe')
+    expect(getAccessibleDocument).toHaveBeenCalledWith(session, 'a')
+    expect(uploadToShelf).toHaveBeenCalledWith(session, expect.anything(), expect.objectContaining({ folderId: 'made_1' }))
+    expect(uploadToShelf).toHaveBeenCalledWith(session, expect.anything(), expect.objectContaining({ folderId: 'made_2' }))
+    expect(patchOf()).toMatchObject({
+      status: 'copied',
+      copied: [
+        { kind: 'folder', id: 'plans', copyId: 'made_1', filename: 'Pläne' },
+        { kind: 'folder', id: 'drafts', copyId: 'made_2', filename: 'Entwürfe' },
+        { id: 'a', copyId: 'copy_a.pdf', filename: 'a.pdf' },
+        { id: 'c', copyId: 'copy_c.pdf', filename: 'c.pdf' },
+      ],
+    })
+  })
+
+  it('numbers a duplicated folder whose „(Kopie)“ name is taken, and holds a clash elsewhere as a conflict with its subtree waiting', async () => {
+    vi.mocked(listChildFolders).mockResolvedValue([{ id: 'other', name: 'pläne (kopie)' }])
+    vi.mocked(findDocumentCopyRun).mockResolvedValueOnce(runRow({ items: [{ kind: 'folder', id: 'plans', name: 'Pläne (Kopie)', choice: 'keep_both' }] }))
+    await runCopyItemsSlice(session, payload)
+    expect(createCopiedFolder).toHaveBeenCalledWith(session, expect.anything(), 'site', 'Pläne (Kopie) 2')
+
+    vi.mocked(updateDocumentCopyRun).mockClear()
+    vi.mocked(listChildFolders).mockResolvedValue([{ id: 'other', name: 'Pläne' }])
+    vi.mocked(findDocumentCopyRun).mockResolvedValueOnce(
+      runRow({ items: [{ kind: 'folder', id: 'plans', name: 'Pläne' }, { id: 'a', name: 'a.pdf', into: 'plans' }] })
+    )
+    await runCopyItemsSlice(session, payload)
+    expect(uploadToShelf).not.toHaveBeenCalled()
+    expect(patchOf()).toMatchObject({
+      copied: [],
+      refusals: [],
+      conflicts: [
+        {
+          documentId: 'plans',
+          conflict: { name: 'Pläne', existingDocumentId: 'other', suggestedName: 'Pläne 2', choices: ['keep_both', 'skip'] },
+        },
+      ],
+    })
+  })
+
+  it('never names a folder the reader may not see as a conflict: the copy takes the next free name', async () => {
+    vi.mocked(listChildFolders).mockResolvedValue([{ id: 'hidden', name: 'Pläne' }])
+    vi.mocked(readableFolders).mockResolvedValue({ folders: [], readable: (id) => id !== 'hidden' })
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(runRow({ items: [{ kind: 'folder', id: 'plans', name: 'Pläne' }] }))
+    await runCopyItemsSlice(session, payload)
+    expect(createCopiedFolder).toHaveBeenCalledWith(session, expect.anything(), 'site', 'Pläne 2')
+    expect(patchOf()).toMatchObject({ conflicts: [] })
+  })
+
+  it('refuses a folder the target does not let the reader write into, by its reason, and copies nothing below it', async () => {
+    vi.mocked(createCopiedFolder).mockRejectedValue(new ForbiddenError())
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      runRow({ items: [{ kind: 'folder', id: 'plans', name: 'Pläne' }, { id: 'a', name: 'a.pdf', into: 'plans' }] })
+    )
+    await runCopyItemsSlice(session, payload)
+    expect(uploadToShelf).not.toHaveBeenCalled()
+    expect(patchOf()).toMatchObject({ refusals: [{ kind: 'folder', id: 'plans', reason: 'forbidden' }], copied: [] })
+  })
+
+  it('undoes files first and then the folders, deepest first, and keeps a folder someone has since filled', async () => {
+    vi.mocked(updateDocumentCopyRun).mockResolvedValue(runRow())
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      runRow({
+        status: 'removing',
+        copied: [
+          { kind: 'folder', id: 'plans', copyId: 'made_1', filename: 'Pläne' },
+          { kind: 'folder', id: 'drafts', copyId: 'made_2', filename: 'Entwürfe' },
+          { id: 'a', copyId: 'copy_a', filename: 'a.pdf' },
+        ],
+      })
+    )
+    const order: string[] = []
+    vi.mocked(deleteDocument).mockImplementation(async (_session, id) => void order.push(id))
+    vi.mocked(removeCopiedFolder).mockImplementation(async (_session, _shelf, id) => {
+      order.push(id)
+      return id === 'made_2'
+    })
+    vi.mocked(findShelfFolder).mockResolvedValue({ id: 'made_1' } as Awaited<ReturnType<typeof findShelfFolder>>)
+    await runRemoveCopiedItemsSlice(session, payload)
+
+    expect(order).toEqual(['copy_a', 'made_2', 'made_1'])
+    expect(patchOf()).toMatchObject({
+      status: 'removed',
+      removeCursor: 3,
+      removed: ['copy_a', 'made_2'],
+      removeFailures: [{ kind: 'folder', id: 'made_1', reason: 'not_empty' }],
+    })
   })
 })

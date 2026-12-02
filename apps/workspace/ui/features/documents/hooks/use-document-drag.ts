@@ -35,9 +35,8 @@ export type DropHow = 'move' | 'copy'
 
 export type DropDocuments = (items: readonly SelectionKey[], folderId: string | null, how?: DropHow) => void
 
-export function dropHowOf(event: { altKey: boolean }, source: InternalDragSource | null): DropHow | null {
-  if (!event.altKey) return 'move'
-  return (source?.carriedFolderIds ?? []).length > 0 ? null : 'copy'
+export function dropHowOf(event: { altKey: boolean }): DropHow {
+  return event.altKey ? 'copy' : 'move'
 }
 
 export interface InternalDragSource {
@@ -188,7 +187,7 @@ export function folderDragProps(folderId: string, parentId: string | null = null
         event.dataTransfer.setData(FOLDER_DRAG_TYPE, folderId)
         event.dataTransfer.setData(`${FOLDER_DRAG_TYPE}:${folderId}`, '')
       }
-      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.effectAllowed = 'copyMove'
       event.stopPropagation()
       beginInternalDrag({ kind: 'folder', id: folderId, from: parentId, carriedFolderIds: folderIdsOf(keys) })
     },
@@ -292,7 +291,8 @@ export function useFolderDropTarget({
     }, SPRING_OPEN_MS)
   }, [disarm, leave])
 
-  const refusalFor = (kind: Incoming): string | null => refusal ?? (kind === 'folder' ? carried.current : null)
+  const refusalFor = (kind: Incoming, how: DropHow): string | null =>
+    refusal ?? (kind === 'folder' && how === 'move' ? carried.current : null)
 
   return {
     isOver,
@@ -303,10 +303,10 @@ export function useFolderDropTarget({
         if (!kind) return
         event.preventDefault()
         event.stopPropagation()
-        const refused = refusalFor(kind)
-        const how = kind === 'document' ? dropHowOf(event, internalDragSource()) : 'move'
-        event.dataTransfer.dropEffect = refused || !how ? 'none' : kind === 'files' || how === 'copy' ? 'copy' : 'move'
-        if (refused !== carriedRefusal && kind === 'folder') setCarriedRefusal(carried.current)
+        const how = kind === 'files' ? 'move' : dropHowOf(event)
+        const refused = refusalFor(kind, how)
+        event.dataTransfer.dropEffect = refused ? 'none' : kind === 'files' || how === 'copy' ? 'copy' : 'move'
+        if (refused !== carriedRefusal && kind === 'folder') setCarriedRefusal(how === 'move' ? carried.current : null)
         if (insideRef.current) return
         insideRef.current = kind
         if (kind === 'files') latest.current.onFileAim?.({ folderId, refusal })
@@ -324,7 +324,8 @@ export function useFolderDropTarget({
         if (!kind) return
         event.preventDefault()
         event.stopPropagation()
-        const refused = refusalFor(kind)
+        const how = kind === 'files' ? 'move' : dropHowOf(event)
+        const refused = refusalFor(kind, how)
         leave()
         if (refused) {
           if (kind !== 'files') toast.error(refused)
@@ -338,13 +339,13 @@ export function useFolderDropTarget({
         }
         if (kind === 'document') {
           const items = draggedItems(event.dataTransfer)
-          const how = dropHowOf(event, internalDragSource())
-          if (items.length > 0 && how) onDropDocument(items, folderId, how)
+          if (items.length > 0) onDropDocument(items, folderId, how)
           return
         }
         const dragged =
           event.dataTransfer.getData(FOLDER_DRAG_TYPE) || event.dataTransfer.getData(LEGACY_FOLDER_DRAG_TYPE)
-        if (dragged) onDropFolder?.(dragged, folderId)
+        if (dragged && how === 'copy') onDropDocument([folderKey(dragged)], folderId, 'copy')
+        else if (dragged) onDropFolder?.(dragged, folderId)
       },
     },
   }

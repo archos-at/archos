@@ -7,18 +7,28 @@ import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { verdictPasses } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
+import { NAME_CONFLICT_REASON, WITHOUT_REPLACE } from '@/lib/documents/name-conflict-wire'
 import { OFFICE_SHELF, personalShelf, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { uploadToShelf, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
 import { storedFileOf } from '@/lib/documents/stored-copy'
 import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
+import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
-import { findDocumentCopyRun, updateDocumentCopyRun } from './repository'
+import { folderMatchKey } from '@/lib/projects/folders'
+import { createCopiedFolder, readableFolders, removeCopiedFolder } from './folders'
+import { nextFreeFolderName } from './naming'
+import { findDocumentCopyRun, listChildFolders, updateDocumentCopyRun } from './repository'
 import type { CopiedItem, CopyConflict, CopyItem, CopyRefusal, CopyRefusalReason } from './types'
 
 export const COPY_SLICE_ITEMS = 10
 export const COPY_SLICE_BUDGET_MS = 120_000
 
-type CopyOutcome = { copied: CopiedItem } | { conflict: CopyConflict['conflict'] } | { skipped: true } | { reason: CopyRefusalReason }
+type CopyOutcome =
+  | { copied: CopiedItem }
+  | { conflict: CopyConflict['conflict'] }
+  | { skipped: true }
+  | { deferred: true }
+  | { reason: CopyRefusalReason }
 
 export function copyRefusalOf(error: unknown): CopyRefusalReason {
   if (!isApiError(error)) return 'failed'
@@ -43,16 +53,21 @@ function isHeld(source: Pick<Document, 'status' | 'screeningOutcome'>): boolean 
 async function storeCopy(
   session: AuthorizedSession,
   run: DocumentCopyRun,
+  folderId: string | null,
   file: File,
   onConflict: UploadConflictPolicy
 ): Promise<UploadDocumentResult> {
-  const folderId = run.targetFolderId
   if (run.scope !== 'office_shelf') return uploadToShelf(session, shelfOf(run), { file, folderId, onConflict })
   const { uploadOfficeShelfDocument } = await import('@/lib/office-shelf/service')
   return uploadOfficeShelfDocument(session, file, undefined, { folderId, onConflict })
 }
 
-async function copyDocument(session: AuthorizedSession, run: DocumentCopyRun, item: CopyItem): Promise<CopyOutcome> {
+async function copyDocument(
+  session: AuthorizedSession,
+  run: DocumentCopyRun,
+  item: CopyItem,
+  folderId: string | null
+): Promise<CopyOutcome> {
   try {
     const source = await getAccessibleDocument(session, item.id)
     if (isHeld(source)) return { reason: 'held' }
@@ -61,10 +76,10 @@ async function copyDocument(session: AuthorizedSession, run: DocumentCopyRun, it
     await refuseLicensedFileForAgent(session, item.id)
     if (run.scope === 'office_shelf') {
       const { assertMoveKeepsOutOfStandards } = await import('@/lib/office-shelf/service')
-      await assertMoveKeepsOutOfStandards(session, item.id, run.targetFolderId)
+      await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
     const file = await storedFileOf(source, item.name)
-    const result = await storeCopy(session, run, file, item.choice ?? 'refuse')
+    const result = await storeCopy(session, run, folderId, file, item.choice ?? 'refuse')
     if (result.skipped || result.unchanged) return { skipped: true }
     const replaced = item.replaces !== undefined && result.documentId === item.replaces
     return { copied: { id: item.id, copyId: result.documentId, filename: result.filename, ...(replaced ? { replaced: true as const } : {}) } }
@@ -76,8 +91,71 @@ async function copyDocument(session: AuthorizedSession, run: DocumentCopyRun, it
   }
 }
 
-async function removeCopy(session: AuthorizedSession, copyId: string): Promise<CopyRefusalReason | null> {
+async function nameForFolder(
+  session: AuthorizedSession,
+  run: DocumentCopyRun,
+  item: CopyItem,
+  parentId: string | null
+): Promise<{ name: string } | { conflict: CopyConflict['conflict'] }> {
+  const siblings = await listChildFolders(session.organizationId, shelfOf(run), parentId)
+  const clash = siblings.find((sibling) => folderMatchKey(sibling.name) === folderMatchKey(item.name))
+  if (!clash) return { name: item.name }
+  const free = nextFreeFolderName(item.name, new Set(siblings.map((sibling) => folderMatchKey(sibling.name))))
+  if (item.choice === 'keep_both' || !(await readableFolders(session, shelfOf(run))).readable(clash.id)) return { name: free }
+  return {
+    conflict: {
+      reason: NAME_CONFLICT_REASON,
+      name: item.name,
+      folderId: parentId,
+      existingDocumentId: clash.id,
+      existingName: clash.name,
+      suggestedName: free,
+      choices: WITHOUT_REPLACE,
+    },
+  }
+}
+
+async function copyFolder(
+  session: AuthorizedSession,
+  run: DocumentCopyRun,
+  item: CopyItem,
+  parentId: string | null
+): Promise<CopyOutcome> {
   try {
+    const named = await nameForFolder(session, run, item, parentId)
+    if ('conflict' in named) return named
+    const created = await createCopiedFolder(session, shelfOf(run), parentId, named.name)
+    if (!created.ok) {
+      console.warn(`[copy-run] copying folder ${item.id} failed: ${created.error}`)
+      return { reason: 'failed' }
+    }
+    return { copied: { kind: 'folder', id: item.id, copyId: created.folder.id, filename: named.name } }
+  } catch (error) {
+    const reason = copyRefusalOf(error)
+    if (reason === 'failed') console.warn(`[copy-run] copying folder ${item.id} failed:`, error)
+    return { reason }
+  }
+}
+
+function copyItem(
+  session: AuthorizedSession,
+  run: DocumentCopyRun,
+  item: CopyItem,
+  folderCopies: ReadonlyMap<string, string>
+): Promise<CopyOutcome> {
+  const into = item.into ? folderCopies.get(item.into) : run.targetFolderId
+  if (into === undefined) return Promise.resolve({ deferred: true })
+  return item.kind === 'folder' ? copyFolder(session, run, item, into) : copyDocument(session, run, item, into)
+}
+
+async function removeCopy(session: AuthorizedSession, run: DocumentCopyRun, copy: CopiedItem): Promise<CopyRefusalReason | null> {
+  const copyId = copy.copyId
+  try {
+    if (copy.kind === 'folder') {
+      const shelf = shelfOf(run)
+      if (await removeCopiedFolder(session, shelf, copyId)) return null
+      return (await findShelfFolder(shelf, session.organizationId, copyId)) ? 'not_empty' : null
+    }
     const { deleteDocument } = await import('@/lib/documents/document-edits')
     await deleteDocument(session, copyId)
     return null
@@ -121,13 +199,18 @@ export async function runCopyItemsSlice(
   const refusals: CopyRefusal[] = [...run.refusals]
   const conflicts: CopyConflict[] = [...run.conflicts]
   const skippedIds = [...run.skippedIds]
+  const folderCopies = new Map(copied.filter((item) => item.kind === 'folder').map((item) => [item.id, item.copyId]))
   const slice = sliceOf(run.items, run.cursor)
   for (let item = slice.take(); item !== undefined; item = slice.take()) {
-    const outcome = await copyDocument(session, run, item)
+    const outcome = await copyItem(session, run, item, folderCopies)
+    const kind = item.kind ? { kind: item.kind } : {}
     if ('conflict' in outcome) conflicts.push({ documentId: item.id, conflict: outcome.conflict })
-    else if ('reason' in outcome) refusals.push({ id: item.id, reason: outcome.reason })
+    else if ('reason' in outcome) refusals.push({ ...kind, id: item.id, reason: outcome.reason })
     else if ('skipped' in outcome) skippedIds.push(item.id)
-    else copied.push(outcome.copied)
+    else if ('copied' in outcome) {
+      copied.push(outcome.copied)
+      if (outcome.copied.kind === 'folder') folderCopies.set(item.id, outcome.copied.copyId)
+    }
   }
   const cursor = slice.next()
   const finished = cursor >= run.items.length
@@ -141,6 +224,10 @@ export async function runCopyItemsSlice(
   return { done: finished || !saved, payload }
 }
 
+export function removalOrder(copied: readonly CopiedItem[]): CopiedItem[] {
+  return [...copied.filter((item) => item.kind !== 'folder'), ...copied.filter((item) => item.kind === 'folder').reverse()]
+}
+
 export async function runRemoveCopiedItemsSlice(
   session: AuthorizedSession,
   payload: DocumentCopyRunPayload
@@ -149,15 +236,17 @@ export async function runRemoveCopiedItemsSlice(
   if (!run) return { done: true, payload }
   const removed = [...run.removed]
   const removeFailures: CopyRefusal[] = [...run.removeFailures]
-  const slice = sliceOf(run.copied, run.removeCursor)
+  const order = removalOrder(run.copied)
+  const slice = sliceOf(order, run.removeCursor)
   for (let item = slice.take(); item !== undefined; item = slice.take()) {
     if (item.replaced) continue
-    const reason = await removeCopy(session, item.copyId)
-    if (reason) removeFailures.push({ id: item.copyId, reason })
+    const reason = await removeCopy(session, run, item)
+    const kind = item.kind ? { kind: item.kind } : {}
+    if (reason) removeFailures.push({ ...kind, id: item.copyId, reason })
     else removed.push(item.copyId)
   }
   const removeCursor = slice.next()
-  const finished = removeCursor >= run.copied.length
+  const finished = removeCursor >= order.length
   const saved = await updateDocumentCopyRun(
     session.organizationId,
     run.id,

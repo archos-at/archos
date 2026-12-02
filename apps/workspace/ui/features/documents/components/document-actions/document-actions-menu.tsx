@@ -24,6 +24,7 @@ import { useDocumentActions, type ActionableDocument } from './use-document-acti
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
+import { documentKey, type SelectionKey } from '../../lib/selection-key'
 
 export type { DocumentActionKind }
 
@@ -61,7 +62,7 @@ export interface DocumentActionsMenuProps {
   folders?: readonly MoveTargetFolder[]
   destinations?: readonly FolderDestination[]
   onMoved?: (documentId: string, folderId: string | null) => void
-  onCopy?: (documentIds: readonly string[], folderId: string | null, folderName?: string) => unknown
+  onCopy?: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => unknown
   onOpen?: () => void
   onAsk?: () => void
   onSelectMode?: () => void
@@ -201,7 +202,7 @@ export function useDocumentActionMenu({
     onSelect: onSelectMode,
     onShowInFolder,
     onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
-    onDuplicate: onCopy ? () => void onCopy([document.id], document.folderId ?? null) : undefined,
+    onDuplicate: onCopy ? () => void onCopy([documentKey(document.id)], document.folderId ?? null) : undefined,
     onPickCopyTarget: onCopy ? () => setCopyOpen(true) : undefined,
     onDownload: () => void documentActions.download(),
     onDownloadPdf: () => void documentActions.downloadPdf(),
@@ -269,7 +270,7 @@ export function useDocumentActionMenu({
           destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
           onPick={(folderId, folderName) => {
             setCopyOpen(false)
-            void onCopy([document.id], folderId, folderName)
+            void onCopy([documentKey(document.id)], folderId, folderName)
           }}
         />
       )}

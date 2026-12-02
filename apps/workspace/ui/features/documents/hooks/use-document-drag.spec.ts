@@ -198,18 +198,34 @@ describe('useFolderDropTarget', () => {
     picked.onDragEnd()
   })
 
-  it('takes no Alt drop of a selection that carries folders, which are not copied', () => {
+  it('copies on an Alt drop a selection that carries folders, folders and all', () => {
     const { result, onDropDocument } = setup()
     const props = folderDragProps('f9', null, { keysWith: () => ['folder:f9', 'document:doc-1'], label: () => '2' })
     const started = { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: 'all' }, stopPropagation: vi.fn() }
     act(() => props.onDragStart(started as unknown as React.DragEvent))
+    expect(started.dataTransfer.effectAllowed).toBe('copyMove')
     const dt = transfer([DOCUMENT_DRAG_TYPE, SELECTION_DRAG_TYPE], { [SELECTION_DRAG_TYPE]: JSON.stringify(['folder:f9', 'document:doc-1']) })
     const over = { ...dragEvent(dt), altKey: true } as React.DragEvent
     act(() => result.current.dropProps.onDragOver(over))
-    expect(over.dataTransfer.dropEffect).toBe('none')
+    expect(over.dataTransfer.dropEffect).toBe('copy')
     act(() => result.current.dropProps.onDrop({ ...dragEvent(dt), altKey: true } as React.DragEvent))
-    expect(onDropDocument).not.toHaveBeenCalled()
+    expect(onDropDocument).toHaveBeenCalledWith(['folder:f9', 'document:doc-1'], 'target', 'copy')
     props.onDragEnd()
+  })
+
+  it('copies one folder dropped with Alt through the copy run, even where a folder of its name already lies', () => {
+    const onDropDocument = vi.fn()
+    const onDropFolder = vi.fn()
+    const { result } = renderHook(() =>
+      useFolderDropTarget({ folderId: 'target', onDropDocument, onDropFolder, canAcceptFolder: () => 'name taken' })
+    )
+    const dt = transfer([FOLDER_DRAG_TYPE, `${FOLDER_DRAG_TYPE}:f9`], { [FOLDER_DRAG_TYPE]: 'f9' })
+    const over = { ...dragEvent(dt), altKey: true } as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('copy')
+    act(() => result.current.dropProps.onDrop({ ...dragEvent(dt), altKey: true } as React.DragEvent))
+    expect(onDropDocument).toHaveBeenCalledWith(['folder:f9'], 'target', 'copy')
+    expect(onDropFolder).not.toHaveBeenCalled()
   })
 
   it('refuses an upload — that drop belongs to the workspace', () => {

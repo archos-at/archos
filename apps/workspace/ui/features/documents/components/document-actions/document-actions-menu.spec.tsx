@@ -467,7 +467,7 @@ describe('DocumentActionsMenu — copying a file', () => {
     render(<DocumentActionsMenu document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
     await openMenu(user)
     await user.click(await screen.findByTestId('document-action-duplicate'))
-    expect(onCopy).toHaveBeenCalledWith(['doc-1'], 'f1')
+    expect(onCopy).toHaveBeenCalledWith(['document:doc-1'], 'f1')
   })
 
   it('opens the folder picker to copy elsewhere, the file’s own folder included', async () => {
@@ -479,7 +479,7 @@ describe('DocumentActionsMenu — copying a file', () => {
     const picker = await screen.findByTestId('folder-picker')
     expect(picker).toHaveTextContent('Einreichplan_EG.pdf')
     await user.click(screen.getByText('Pläne'))
-    expect(onCopy).toHaveBeenCalledWith(['doc-1'], 'f1', 'Pläne')
+    expect(onCopy).toHaveBeenCalledWith(['document:doc-1'], 'f1', 'Pläne')
   })
 
   it('offers no copy where the surface cannot copy', async () => {

@@ -92,9 +92,9 @@ describe('useCopyRun', () => {
     const { hook, onSettled } = harness()
     let count = 0
     await act(async () => {
-      count = await hook.result.current.copyItems(['a', 'b'], 'site')
+      count = await hook.result.current.copyItems(['document:a', 'document:b'], 'site')
     })
-    expect(startDocumentCopyRun).toHaveBeenCalledWith(['a', 'b'], 'site')
+    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: ['a', 'b'], folderIds: [] }, 'site')
     expect(count).toBe(2)
     expect(toast.success).toHaveBeenCalledTimes(1)
     const options = vi.mocked(toast.success).mock.calls[0]?.[1] as { action?: { onClick: () => void } }
@@ -114,7 +114,7 @@ describe('useCopyRun', () => {
     const ask = vi.fn<AskNameConflicts>(async () => new Map([['a', 'replace' as const]]))
     const { hook } = harness(ask)
     await act(async () => {
-      await hook.result.current.copyItems(['a'], 'site')
+      await hook.result.current.copyItems(['document:a'], 'site')
     })
     expect(ask).toHaveBeenCalledWith(expect.objectContaining({ operation: 'copy', folderName: 'Baustelle' }))
     expect(resolveDocumentCopyRun).toHaveBeenCalledWith('run_1', [{ documentId: 'a', choice: 'replace' }])
@@ -126,7 +126,7 @@ describe('useCopyRun', () => {
     vi.mocked(startDocumentCopyRun).mockResolvedValueOnce(run({ refused: [{ id: 'a', reason: 'forbidden' }] }))
     const { hook } = harness()
     await act(async () => {
-      await hook.result.current.copyItems(['a'], 'site')
+      await hook.result.current.copyItems(['document:a'], 'site')
     })
     expect(toast.dismiss).toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledTimes(1)
@@ -134,9 +134,76 @@ describe('useCopyRun', () => {
     vi.mocked(startDocumentCopyRun).mockRejectedValueOnce(new Error('down'))
     let count = -1
     await act(async () => {
-      count = await hook.result.current.copyItems(['a'], 'site')
+      count = await hook.result.current.copyItems(['document:a'], 'site')
     })
     expect(count).toBe(0)
     expect(toast.error).toHaveBeenCalledTimes(2)
+  })
+
+  it('copies a folder with what is in it, names the folder in the toast, and undo removes the copied folders and files', async () => {
+    vi.mocked(startDocumentCopyRun).mockResolvedValue(
+      run({
+        copied: [
+          { kind: 'folder', id: 'site', copyId: 'site-copy', filename: 'Baustelle (Kopie)' },
+          { id: 'a', copyId: 'ca', filename: 'a.pdf' },
+        ],
+      })
+    )
+    vi.mocked(undoDocumentCopyRun).mockResolvedValue(run({ status: 'removed', removed: ['ca', 'site-copy'] }))
+    const { hook } = harness()
+    let count = 0
+    await act(async () => {
+      count = await hook.result.current.copyItems(['folder:site'], null)
+    })
+    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: [], folderIds: ['site'] }, null)
+    expect(count).toBe(2)
+    expect(toast.loading).toHaveBeenCalledWith('Copying 1 item …')
+    expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toBe('2 folders and files copied to “All Files”.')
+    await act(async () => {
+      takeLastUndo()?.()
+      await Promise.resolve()
+    })
+    expect(undoDocumentCopyRun).toHaveBeenCalledWith('run_1')
+  })
+
+  it('says a folder cannot go into itself, that unreadable subfolders were left out, and that too much was asked at once', async () => {
+    vi.mocked(startDocumentCopyRun).mockResolvedValueOnce(
+      run({
+        refused: [
+          { kind: 'folder', id: 'site', reason: 'into_itself' },
+          { kind: 'folder', id: 'secret', reason: 'unreadable' },
+        ],
+      })
+    )
+    const { hook } = harness()
+    await act(async () => {
+      await hook.result.current.copyItems(['folder:site'], 'site')
+    })
+    const errors = vi.mocked(toast.error).mock.calls.map(([message]) => message)
+    expect(errors).toEqual([
+      '1 folder was not copied: a folder cannot be copied into itself.',
+      '1 subfolder was left out: you may not read it.',
+    ])
+    expect(errors.join(' ')).not.toContain('secret')
+
+    vi.mocked(startDocumentCopyRun).mockResolvedValueOnce(run({ refused: [{ kind: 'folder', id: 'site', reason: 'too_many' }] }))
+    await act(async () => {
+      await hook.result.current.copyItems(['folder:site'], null)
+    })
+    expect(vi.mocked(toast.error).mock.calls.at(-1)?.[0]).toContain('more than 1,000')
+  })
+
+  it('asks about a folder name the target holds with the folder’s own name, and never offers to replace a folder', async () => {
+    const folderConflict = { ...conflict, name: 'Baustelle', existingDocumentId: 'other', existingName: 'Baustelle', suggestedName: 'Baustelle 2', choices: ['keep_both', 'skip'] as const }
+    vi.mocked(startDocumentCopyRun).mockResolvedValue(run({ conflicts: [{ documentId: 'site', conflict: folderConflict }] }))
+    vi.mocked(resolveDocumentCopyRun).mockResolvedValue(run({ copied: [{ kind: 'folder', id: 'site', copyId: 'c', filename: 'Baustelle 2' }] }))
+    const ask = vi.fn<AskNameConflicts>(async () => new Map([['site', 'keep_both' as const]]))
+    const { hook } = harness(ask)
+    await act(async () => {
+      await hook.result.current.copyItems(['folder:site'], 'plans')
+    })
+    const rows = ask.mock.calls[0]?.[0].rows ?? []
+    expect(rows[0]).toMatchObject({ key: 'site', name: 'Baustelle', choices: ['keep_both', 'skip'] })
+    expect(resolveDocumentCopyRun).toHaveBeenCalledWith('run_1', [{ documentId: 'site', choice: 'keep_both' }])
   })
 })

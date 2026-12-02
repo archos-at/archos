@@ -1,4 +1,4 @@
-import { Check, Download, Folder, FolderInput, FolderPlus, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
+import { Check, Copy, CopyPlus, Download, Folder, FolderInput, FolderPlus, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 
@@ -14,6 +14,8 @@ export interface FolderActionLabels {
   readOnly?: string
   downloadZip?: string
   uploadInto?: string
+  duplicate?: string
+  copyTo?: string
 }
 
 export interface FolderActionEntriesInput {
@@ -32,6 +34,8 @@ export interface FolderActionEntriesInput {
   onDelete: () => void
   onDownloadZip?: () => void
   onUploadInto?: () => void
+  onDuplicate?: () => void
+  onPickCopyTarget?: () => void
   readOnly?: boolean
 }
 
@@ -51,6 +55,8 @@ export function folderActionEntries({
   onDelete,
   onDownloadZip,
   onUploadInto,
+  onDuplicate,
+  onPickCopyTarget,
   readOnly = false,
 }: FolderActionEntriesInput): ActionMenuEntry[] {
   const entries: ActionMenuEntry[] = [
@@ -73,6 +79,18 @@ export function folderActionEntries({
       onSelect: onDownloadZip,
       testId: `folder-action-download-zip-${folder.id}`,
       attr: 'folder-zip-download',
+    })
+  }
+
+  if (onPickCopyTarget && labels.copyTo) {
+    entries.push({
+      type: 'item',
+      id: 'copy-to',
+      label: labels.copyTo,
+      icon: Copy,
+      onSelect: onPickCopyTarget,
+      testId: `folder-action-copy-to-${folder.id}`,
+      attr: 'folder-copy-to',
     })
   }
 
@@ -120,6 +138,18 @@ export function folderActionEntries({
     onSelect: onRename,
     testId: `folder-action-rename-${folder.id}`,
   })
+
+  if (onDuplicate && labels.duplicate) {
+    entries.push({
+      type: 'item',
+      id: 'duplicate',
+      label: labels.duplicate,
+      icon: CopyPlus,
+      onSelect: onDuplicate,
+      testId: `folder-action-duplicate-${folder.id}`,
+      attr: 'folder-duplicate',
+    })
+  }
 
   if (onDescribe && labels.describe) {
     entries.push({

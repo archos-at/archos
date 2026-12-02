@@ -55,9 +55,18 @@ describe('/api/documents/copy-runs', () => {
     expect(startDocumentCopyRun).toHaveBeenCalledWith(session, body)
   })
 
+  it('POST takes folders as well, alone or beside files', async () => {
+    const body = { documentIds: [], folderIds: [TARGET], folderId: null }
+    const res = await start(post(body), { params: Promise.resolve({}) })
+    expect(res.status).toBe(202)
+    expect(startDocumentCopyRun).toHaveBeenCalledWith(session, body)
+    expect((await start(post({ documentIds: [], folderIds: ['x'], folderId: null }), { params: Promise.resolve({}) })).status).toBe(400)
+  })
+
   it('POST refuses an empty selection and ids that are not ids', async () => {
     const params = { params: Promise.resolve({}) }
     expect((await start(post({ documentIds: [], folderId: null }), params)).status).toBe(400)
+    expect((await start(post({ documentIds: [], folderIds: [], folderId: null }), params)).status).toBe(400)
     expect((await start(post({ documentIds: ['x'], folderId: null }), params)).status).toBe(400)
     expect((await start(post({ documentIds: [DOC] }), params)).status).toBe(400)
     expect(startDocumentCopyRun).not.toHaveBeenCalled()
