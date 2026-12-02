@@ -64,7 +64,7 @@ import { UPLOAD_TRAY_SHEET } from './upload-tray-sheet'
 import { UploadProblemAlert } from './upload-anyway'
 import { UploadFab } from './upload-fab'
 import { PaneLoadError } from './pane-load-error'
-import { FolderTreeColumn, FolderTreeToggle } from './folder-tree-column'
+import { FolderTreeColumn } from './folder-tree-column'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
 import type { FolderNavigation } from '../lib/file-browser-contract'
 
@@ -275,7 +275,7 @@ function ShelfListing({
         within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
       upload={phone ? undefined : uploader({ allowFolders: true, pickFilesRef, pickFolderRef })}
-      treeToggle={tree.error || folders.length === 0 ? undefined : <FolderTreeToggle shown={treeShown} onShownChange={setTreeShown} />}
+      tree={tree.error || folders.length === 0 ? undefined : { shown: treeShown, onShownChange: setTreeShown }}
       moreEntries={moreEntries}
       levelEntries={rootTools.entries}
       advancedEntries={advancedEntries}
