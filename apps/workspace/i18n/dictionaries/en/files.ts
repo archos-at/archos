@@ -688,6 +688,7 @@ export const files = {
       pages: 'Pages',
       size: 'Size',
       added: 'Added',
+      type: 'Type',
     },
   },
   actions: {

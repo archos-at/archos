@@ -162,6 +162,7 @@ export function FileBrowserPane({
           sortName: t('list.columns.name'),
           sortStatus: t('list.columns.status'),
           sortSize: t('list.columns.size'),
+          sortType: t('list.columns.type'),
           sortAdded: t('list.columns.added'),
         },
         view,

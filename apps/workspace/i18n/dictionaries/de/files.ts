@@ -700,6 +700,7 @@ export const files: typeof en.files = {
       pages: 'Seiten',
       size: 'Größe',
       added: 'Hinzugefügt',
+      type: 'Typ',
     },
   },
   actions: {
