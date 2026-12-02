@@ -621,7 +621,7 @@ describe('OfficeShelfWorkspace — file operations', () => {
     await waitFor(() => expect(screen.queryByText('fassadendetail.pdf')).not.toBeInTheDocument())
     expect(screen.getByText('brandschutz-gutachten.pdf')).toBeInTheDocument()
     expect(binned).toEqual(['doc-2'])
-    expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/fassadendetail\.pdf.*bin/))
+    expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/fassadendetail\.pdf.*bin/), expect.objectContaining({ action: expect.anything() }))
   })
 
   it('renames through the scope-aware document route and shows the new name on the card', async () => {

@@ -1,5 +1,6 @@
 'use client'
 
+import { restoreDocument } from '@/adapters/api/folder-bin-client'
 import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -133,11 +134,24 @@ export function useDocumentActions({
             : displayName
         notifyDocumentsChanged()
         onRenamed?.(document.id, stored)
-        toast.success(
-          stored === null
-            ? t('rename.restored', { name: document.filename })
-            : t('rename.success', { name: stored })
-        )
+        const before = document.displayName ?? null
+        const undo = async (): Promise<void> => {
+          const back = await fetch(`/api/documents/${document.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: before }),
+          }).catch(() => null)
+          if (!back?.ok) {
+            toast.error(t('rename.error'))
+            return
+          }
+          notifyDocumentsChanged()
+          onRenamed?.(document.id, before)
+          toast.success(tFiles('workspace.renameUndone', { name: before ?? document.filename }))
+        }
+        const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: stored })
+        if (before === stored) toast.success(said)
+        else toast.success(said, { action: { label: tFiles('folders.moveUndo'), onClick: () => void undo() } })
         return 'renamed'
       } catch {
         toast.error(t('rename.error'))
@@ -146,7 +160,7 @@ export function useDocumentActions({
         setIsRenaming(false)
       }
     },
-    [document.id, document.filename, onRenamed, t]
+    [document.id, document.filename, document.displayName, onRenamed, t, tFiles]
   )
 
   const remove = useCallback(async (): Promise<boolean> => {
@@ -160,11 +174,20 @@ export function useDocumentActions({
       if (!res.ok && res.status !== 204) throw new Error(`Delete failed (${res.status})`)
       const restorableUntil = erases ? null : await binnedUntil(res)
       notifyDocumentsChanged()
-      toast.success(
-        restorableUntil
-          ? tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) })
-          : t('delete.success', { name })
-      )
+      const restore = async (): Promise<void> => {
+        try {
+          await restoreDocument(document.id)
+          notifyDocumentsChanged()
+          toast.success(tFiles('workspace.restoreUndone', { name }))
+        } catch {
+          toast.error(tFiles('workspace.restoreUndoFailed', { name }))
+        }
+      }
+      if (restorableUntil) {
+        toast.success(tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) }), {
+          action: { label: tFiles('folders.moveUndo'), onClick: () => void restore() },
+        })
+      } else toast.success(t('delete.success', { name }))
       onDeleted?.(document.id)
       return true
     } catch {

@@ -60,6 +60,21 @@ describe.each([
 
   afterEach(() => vi.unstubAllGlobals())
 
+  it('a rename offers „Rückgängig“, which gives the folder its old name back', async () => {
+    const { result } = render()
+    await waitFor(() => expect(result.current.folders).toEqual(FOLDERS))
+    await act(async () => {
+      await result.current.rename('f-2', 'Statik 2')
+    })
+    const [, options] = toastSuccess.mock.lastCall as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(calls.map((call) => call.body)).toEqual([{ name: 'Statik 2' }, { name: 'Statik' }])
+    expect(toastSuccess).toHaveBeenCalledTimes(1)
+  })
+
   it('reads the tree from the shelf it was given', async () => {
     const { result } = render()
     await waitFor(() => expect(result.current.folders).toEqual(FOLDERS))
@@ -342,9 +357,26 @@ describe('useFolderTree over a shelf with a Papierkorb', () => {
     expect(removed).toBe(true)
     expect(question).toMatch(/Papierkorb|bin/)
     expect(question).not.toMatch(/verschoben|move to/)
-    const [message, options] = toastSuccess.mock.calls[0] as [string, { action?: { label: string } }]
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      { action?: { label: string; onClick: () => void }; cancel?: { label: string } },
+    ]
     expect(message).toMatch(/2026/)
-    expect(options.action?.label).toMatch(/Papierkorb|Bin/)
+    expect(options.cancel?.label).toMatch(/Papierkorb|Bin/)
+    expect(options.action?.label).toMatch(/Rückgängig|Undo/)
+
+    const restored = vi.fn()
+    server.use(
+      http.post(`/api/projects/proj-1/bin/f-1/restore`, () => {
+        restored()
+        return HttpResponse.json({ restoredTo: 'original', folders: 2, documents: 3 })
+      })
+    )
+    await act(async () => {
+      options.action?.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await waitFor(() => expect(restored).toHaveBeenCalled())
   })
 
   it('names a refusal for a subtree holding content the reader may not delete', async () => {
