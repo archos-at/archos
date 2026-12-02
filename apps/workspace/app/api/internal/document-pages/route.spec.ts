@@ -15,7 +15,7 @@ const floorPlan = {
   page: 1,
   kind: 'drawing',
   view: 'floor_plan',
-  storey: 'EG',
+  storey: 'ground',
   titleBlock: { x: 0.74, y: 0.73, w: 0.25, h: 0.24 },
   drawingNumber: 'EP-03',
   revisionIndex: 'C',
@@ -86,5 +86,14 @@ describe('POST /api/internal/document-pages', () => {
   it('refuses the same page twice and pages without the model that read them', async () => {
     expect((await POST(request(body({ pages: [floorPlan, floorPlan] })))).status).toBe(400)
     expect((await POST(request(body({ model: '' })))).status).toBe(400)
+  })
+
+  it('takes a storey only as a language-neutral code, never as the printed short form', async () => {
+    for (const storey of ['ground', 'upper_12', 'lower_2', 'attic', null]) {
+      expect((await POST(request(body({ pages: [{ ...floorPlan, storey }] })))).status).toBe(200)
+    }
+    for (const storey of ['EG', '1. OG', 'upper_0', 'Ground floor']) {
+      expect((await POST(request(body({ pages: [{ ...floorPlan, storey }] })))).status).toBe(400)
+    }
   })
 })

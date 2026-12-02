@@ -33,21 +33,26 @@ _SCALE = re.compile(r"(?<![\d.,])1\s*:\s*\d{1,5}(?:[.,]\d+)?(?![\d])")
 _NUMBER_VALUE = re.compile(r"^[A-Za-z0-9ÄÖÜäöü][A-Za-z0-9ÄÖÜäöü._/\-]*$")
 _INDEX_VALUE = re.compile(r"^(?:[A-Za-z]|\d{1,3})$")
 
+_ORDINAL_WORDS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+_LOWER_LEVELS = ("ug", "untergeschoss", "basement")
 _STOREY_NUMBERED = re.compile(
-    r"(?<![\w.])(\d{1,2})\s*\.?\s*(OG|UG|Obergeschoss|Untergeschoss|Stock|floor|level)\b", re.IGNORECASE
+    r"(?<![\w.])(?:(\d{1,2})\s*(?:\.|st|nd|rd|th)?|(" + "|".join(_ORDINAL_WORDS) + r"))\s*"
+    r"(OG|UG|Obergescho(?:ss|ß)|Untergescho(?:ss|ß)|Stock|floor|level|basement)\b",
+    re.IGNORECASE,
 )
 _STOREY_WORDS = {
-    "EG": ("eg", "erdgeschoss", "ground floor"),
-    "KG": ("kg", "kellergeschoss", "keller", "basement"),
-    "UG": ("ug", "untergeschoss"),
-    "OG": ("og", "obergeschoss"),
-    "DG": ("dg", "dachgeschoss", "attic"),
-    "ZG": ("zg", "zwischengeschoss", "mezzanine"),
+    "ground": ("eg", "erdgeschoss", "ground floor"),
+    "basement": ("kg", "kellergeschoss", "keller", "basement", "cellar"),
+    "lower_ground": ("ug", "untergeschoss", "lower ground floor"),
+    "upper": ("og", "obergeschoss", "upper floor"),
+    "attic": ("dg", "dachgeschoss", "attic"),
+    "mezzanine": ("zg", "zwischengeschoss", "mezzanine"),
+}
+_STOREY_SPELLINGS = {
+    spelt for words in _STOREY_WORDS.values() for word in words for spelt in (word, word.replace("ss", "ß"))
 }
 _STOREY_WORD = re.compile(
-    r"(?<![\w.])("
-    + "|".join(sorted({w for words in _STOREY_WORDS.values() for w in words}, key=len, reverse=True))
-    + r")\b",
+    r"(?<![\w.])(" + "|".join(sorted(_STOREY_SPELLINGS, key=len, reverse=True)) + r")\b",
     re.IGNORECASE,
 )
 _FLOOR_PLAN_LINE = re.compile(r"grundriss|floor\s*plan", re.IGNORECASE)
@@ -208,14 +213,15 @@ def _scale(figures: Sequence[dict[str, Any]]) -> str | None:
 def _numbered_storeys(text: str) -> set[str]:
     found = set()
     for match in _STOREY_NUMBERED.finditer(text):
-        short = "UG" if match.group(2).casefold() in ("ug", "untergeschoss") else "OG"
-        found.add(f"{int(match.group(1))}. {short}")
+        number = int(match.group(1)) if match.group(1) else _ORDINAL_WORDS.index(match.group(2).casefold()) + 1
+        level = "lower" if match.group(3).casefold() in _LOWER_LEVELS else "upper"
+        found.add(f"{level}_{number}" if number else "ground")
     return found
 
 
 def _named_storeys(text: str) -> set[str]:
     words = (match.group(1).casefold() for match in _STOREY_WORD.finditer(_STOREY_NUMBERED.sub(" ", text)))
-    return {next(key for key, names in _STOREY_WORDS.items() if word in names) for word in words}
+    return {next(code for code, names in _STOREY_WORDS.items() if word in names) for word in words}
 
 
 def storey_in(texts: Iterable[str]) -> str | None:
@@ -224,8 +230,8 @@ def storey_in(texts: Iterable[str]) -> str | None:
     for text in texts:
         numbered |= _numbered_storeys(text)
         named |= _named_storeys(text)
-    if any(item.endswith(". OG") for item in numbered):
-        named.discard("OG")
+    if any(code.startswith("upper_") for code in numbered):
+        named.discard("upper")
     found = numbered | named
     return found.pop() if len(found) == 1 else None
 

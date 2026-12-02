@@ -123,6 +123,21 @@ export const dossier = {
       site_plan: 'Site plan',
       detail: 'Detail',
     },
+    storeys: {
+      basement: 'Basement',
+      lower_ground: 'Lower ground floor',
+      lower: 'Basement level {n}',
+      ground: 'Ground floor',
+      upper: 'Upper floor',
+      upperNumbered: {
+        one: '{n}st floor',
+        two: '{n}nd floor',
+        few: '{n}rd floor',
+        other: '{n}th floor',
+      },
+      mezzanine: 'Mezzanine',
+      attic: 'Attic',
+    },
     kinds: {
       drawing: 'Drawing',
       text: 'Text',

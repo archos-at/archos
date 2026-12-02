@@ -7,6 +7,10 @@ export type PageKind = (typeof PAGE_KINDS)[number]
 export const SHEET_VIEWS = ['floor_plan', 'section', 'elevation', 'site_plan', 'detail'] as const
 export type SheetView = (typeof SHEET_VIEWS)[number]
 
+export const STOREY_CODE =
+  /^(?:basement|lower_ground|lower_[1-9]\d*|ground|upper|upper_[1-9]\d*|mezzanine|attic)$/
+const storeyCodeSchema = z.string().max(40).regex(STOREY_CODE, 'A storey is a code such as ground or upper_1.')
+
 export const PAGE_VALUE_SOURCES = ['decision', 'title_block_text', 'page_text', 'text_layer_choice'] as const
 export type PageValueSource = (typeof PAGE_VALUE_SOURCES)[number]
 
@@ -47,7 +51,7 @@ export const mappedPageSchema = z
     page: z.number().int().min(1).max(100000),
     kind: z.enum(PAGE_KINDS).nullable(),
     view: z.enum(SHEET_VIEWS).nullable(),
-    storey: printed(40),
+    storey: storeyCodeSchema.nullable(),
     titleBlock: titleBlockSchema.nullable(),
     drawingNumber: printed(60),
     revisionIndex: printed(16),

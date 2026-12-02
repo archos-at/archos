@@ -54,15 +54,15 @@ VIEWS = {
     "none": "No drawing",
 }
 STOREYS = {
-    "KG": "Cellar (KG, Kellergeschoss)",
-    "UG": "Lower floor below ground (UG, Untergeschoss)",
-    "EG": "Ground floor (EG, Erdgeschoss)",
-    "1_OG": "First floor above ground (1. OG)",
-    "2_OG": "Second floor above ground (2. OG)",
-    "3_OG": "Third floor above ground (3. OG)",
-    "4_OG": "Fourth floor above ground (4. OG)",
-    "5_OG": "Fifth floor above ground (5. OG)",
-    "DG": "Attic floor (DG, Dachgeschoss)",
+    "basement": "Cellar (KG, Kellergeschoss)",
+    "lower_ground": "Lower floor below ground (UG, Untergeschoss)",
+    "ground": "Ground floor (EG, Erdgeschoss)",
+    "upper_1": "First floor above ground (1. OG)",
+    "upper_2": "Second floor above ground (2. OG)",
+    "upper_3": "Third floor above ground (3. OG)",
+    "upper_4": "Fourth floor above ground (4. OG)",
+    "upper_5": "Fifth floor above ground (5. OG)",
+    "attic": "Attic floor (DG, Dachgeschoss)",
     "none": "Not one storey: no floor plan, several storeys, or no storey named on the sheet",
 }
 GLANCE_QUESTIONS = {
@@ -201,7 +201,7 @@ def _storey(view: str | None, read: TitleBlockText, page_text: str, glance: deci
     if headed:
         return headed, {"source": SOURCE_PAGE_TEXT}
     decided = _chosen(glance, "storey", STOREYS, READ_THRESHOLD)
-    return (decided[0].replace("_OG", ". OG"), _decided(decided)) if decided else ("", {})
+    return (decided[0], _decided(decided)) if decided else ("", {})
 
 
 def entry_of(

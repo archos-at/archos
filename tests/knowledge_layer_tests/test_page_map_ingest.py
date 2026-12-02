@@ -96,7 +96,7 @@ def test_an_upload_is_mapped_stored_and_its_title_block_becomes_the_revision_fac
     organization_id, document_id, collection, mapped = stored[0]
     assert (organization_id, document_id, collection) == ("org_1", DOCUMENT_ID, "proj_plans")
     entry = mapped.entries[0]
-    assert (entry.kind, entry.view, entry.storey) == ("drawing", "floor_plan", "EG")
+    assert (entry.kind, entry.view, entry.storey) == ("drawing", "floor_plan", "ground")
     assert (entry.drawing_number, entry.revision_index, entry.scale) == ("EP-03", "C", "1:100")
 
     from agent.knowledge import factory

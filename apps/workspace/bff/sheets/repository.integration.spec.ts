@@ -43,7 +43,7 @@ const page = (number: number, overrides: Partial<MappedPage> = {}): MappedPage =
   page: number,
   kind: 'drawing',
   view: 'floor_plan',
-  storey: 'EG',
+  storey: 'ground',
   titleBlock: { x: 0.74, y: 0.73, w: 0.25, h: 0.24 },
   drawingNumber: 'EP-03',
   revisionIndex: 'B',
@@ -198,5 +198,18 @@ describe.skipIf(!url)('the page map against live Postgres', () => {
     expect(await refusal(() => raw({ kind: 'drawing', view: null, x: 0.9, w: 0.2 }))).toBe(
       'document_page_map_title_block_on_page'
     )
+  })
+
+  it('stores a storey only as a language-neutral code (migration 0290)', async () => {
+    const storey = (value: string) =>
+      inOrg(ORG, () =>
+        db.execute(sql`
+          insert into document_page_map (organization_id, document_id, page, kind, view, storey, model)
+          values (${ORG}, ${ids.newer}::uuid, 98, 'drawing', 'floor_plan', ${value}, 'jev')
+          on conflict (document_id, page) do update set storey = excluded.storey`)
+      )
+    expect(await refusal(() => storey('upper_12'))).toBe('accepted')
+    expect(await refusal(() => storey('EG'))).toBe('document_page_map_storey_known')
+    expect(await refusal(() => storey('1. OG'))).toBe('document_page_map_storey_known')
   })
 })
