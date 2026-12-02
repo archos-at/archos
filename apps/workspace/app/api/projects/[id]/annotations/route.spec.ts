@@ -175,6 +175,7 @@ describe('GET /api/projects/[id]/annotations', () => {
       assigneeUserId: null,
       due: null,
       order: 'document',
+      planCheckId: null,
       cursor: null,
       limit: 50,
     })
