@@ -844,6 +844,10 @@
     "de": "Ein Plan, der eine frühere Revision ersetzt, weist jetzt direkt unter seinem Namen darauf hin; daneben steht „Änderungen anzeigen“."
   },
   {
+    "en": "A plan uploaded under any file name is offered as the newer revision of an earlier one when its title block prints the same drawing number with a later revision letter, for you to confirm.",
+    "de": "Ein unter beliebigem Dateinamen hochgeladener Plan wird Ihnen zur Bestätigung als neuere Revision eines früheren Plans angeboten, wenn sein Plankopf dieselbe Plannummer mit einem späteren Revisionsbuchstaben ausweist."
+  },
+  {
     "en": "A precedent from another Bundesland is now marked as decided under a different Bauordnung.",
     "de": "Ein Präzedenzfall aus einem anderen Bundesland ist jetzt als nach einer anderen Bauordnung entschieden gekennzeichnet."
   },
@@ -1954,6 +1958,10 @@
   {
     "en": "Assistants connected to Piloti can now read what a task run produced before accepting or rejecting it, and page through all of a project's tasks and runs.",
     "de": "Mit Piloti verbundene Assistenten können jetzt vor dem Annehmen oder Ablehnen die Ergebnisse eines Task-Runs lesen und alle Tasks und Runs eines Projekts durchblättern."
+  },
+  {
+    "en": "At the top level of a project's files, a new list shows every drawing sheet in the project's PDFs, whatever the files are called: drawing number, view, storey, revision letter and scale, read from what is printed in each sheet's title block. {productName} can list it for you in the chat too.",
+    "de": "Auf oberster Ebene der Projektdateien zeigt eine neue Liste alle Planblätter in den Projekt-PDFs – unabhängig von den Dateinamen: Zeichnungsnummer, Ansicht, Geschoss, Revisionsbuchstabe und Maßstab, aus dem Schriftfeld jedes Blatts ausgelesen. {productName} kann diese Liste auch im Chat anzeigen."
   },
   {
     "en": "Austrian legal texts from the RIS are now part of every task, like your project documents; only web search remains optional. Existing tasks use the RIS the next time they run.",
