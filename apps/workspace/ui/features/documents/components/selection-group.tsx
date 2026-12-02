@@ -11,9 +11,17 @@ import type { DocumentSelection } from '../hooks/use-document-selection'
 
 type Destinations = Parameters<typeof FolderPickerSheet>[0]['destinations']
 
+interface MorePages {
+  hasMore: boolean
+  isLoadingMore: boolean
+  moreError: boolean
+  loadMore: () => void
+}
+
 interface SelectionGroupOptions {
   selection: DocumentSelection
   pickable: readonly string[]
+  more?: MorePages
   destinations: Destinations
   currentFolderId: string | null | undefined
   dropInFolder: (documentIds: readonly string[], folderId: string | null) => Promise<void>
@@ -27,11 +35,14 @@ export interface SelectionGroup {
   dropDocumentsInFolder: (documentIds: readonly string[], folderId: string | null) => void
   openMoveSheet: () => void
   moveSheet: ReactNode
+  selectAll: () => void
+  selectingAll: boolean
 }
 
 export function useSelectionGroup({
   selection,
   pickable,
+  more,
   destinations,
   currentFolderId,
   dropInFolder,
@@ -118,7 +129,23 @@ export function useSelectionGroup({
     />
   )
 
-  return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet }
+  const [selectingAll, setSelectingAll] = useState(false)
+  const selectAll = useCallback(() => {
+    if (more?.hasMore) setSelectingAll(true)
+    else set(pickable)
+  }, [more?.hasMore, pickable, set])
+  useEffect(() => {
+    if (!selectingAll || !more) return
+    if (more.moreError || !active) setSelectingAll(false)
+    else if (more.hasMore) {
+      if (!more.isLoadingMore) more.loadMore()
+    } else {
+      setSelectingAll(false)
+      set(pickable)
+    }
+  }, [selectingAll, more, active, pickable, set])
+
+  return { dragGroup, selectionMenu, dropDocumentsInFolder, openMoveSheet, moveSheet, selectAll, selectingAll }
 }
 
 export function SelectionGroupProvider({ group, children }: { group: SelectionGroup; children: ReactNode }): ReactNode {

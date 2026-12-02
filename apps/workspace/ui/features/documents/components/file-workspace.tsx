@@ -327,7 +327,7 @@ function ShelfListing({
     ]
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
-  const group = useSelectionGroup({ selection, pickable, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder, moveMany, reloadSummary })
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
@@ -491,8 +491,9 @@ function ShelfListing({
         <SelectionBar
           count={selection.selectedIds.size}
           total={pickable.length}
+          more={group.selectingAll || (pagedView && level.hasMore)}
           canMove={folderDestinations.length > 0}
-          onSelectAll={() => setSelection(pickable)}
+          onSelectAll={group.selectAll}
           onMove={group.openMoveSheet}
           onDone={exitSelection}
         />

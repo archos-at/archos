@@ -9,6 +9,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 export interface SelectionBarProps {
   count: number
   total: number
+  more?: boolean
   onSelectAll: () => void
   onMove: () => void
   onDone: () => void
@@ -18,6 +19,7 @@ export interface SelectionBarProps {
 export function SelectionBar({
   count,
   total,
+  more = false,
   onSelectAll,
   onMove,
   onDone,
@@ -57,7 +59,7 @@ export function SelectionBar({
           size="sm"
           className="text-muted-foreground hover:text-foreground h-auto px-0 py-0 font-normal phone:text-xs"
           onClick={onSelectAll}
-          disabled={count >= total}
+          disabled={count >= total && !more}
           data-testid="selection-all"
         >
           {t('selection.all')}
