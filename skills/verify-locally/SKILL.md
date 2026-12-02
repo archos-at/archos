@@ -83,7 +83,9 @@ Sign-out, leaving the office and deleting the account are made inert the
 moment they render, since Bombadil clicks a point it read a moment earlier and
 a menu still opening moves them under it. Everything else is fair game,
 deletes included, which is why it runs on a throwaway office: it fills the
-office with projects, notes and chats named in random Unicode. When your change has an invariant (a count that matches a
+office with projects, notes and chats named in random Unicode, and changes
+anna's own settings, her interface language among them. Drive the journeys
+before you explore, or on a fresh `LOCAL_STACK_DIR` after. When your change has an invariant (a count that matches a
 list, a toast that names what it did), add it there as a property.
 
 The run prints each violation with the state's values, and where the trace
@@ -108,10 +110,12 @@ reproduces there. These are Bombadil's, not ours:
 
 ## Evidence
 
-Put captures under `$LOCAL_STACK_DIR/evidence/<feature>/`, never in the repository:
+Put captures under `evidence/<feature>/` in the stack directory (`task
+local:status` prints it as `data`), never in the repository:
 
 ```bash
-agent-browser screenshot "$LOCAL_STACK_DIR/evidence/memory/after-reload.png"
+EVIDENCE="$(task local:status 2>/dev/null | awk '$1 == "data" {print $2}')/evidence"
+agent-browser screenshot "$EVIDENCE/memory/after-reload.png"
 ```
 
 For each journey, capture the screen after the action and read the side effect

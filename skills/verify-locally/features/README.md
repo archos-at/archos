@@ -7,7 +7,7 @@ entry point its file lists.
 ## Baseline
 
 - The local stack is up and the doctor in `SKILL.md` passes.
-- Signed in as anna (`admin` of Büro Testwerk), interface in English.
+- Signed in as anna (`admin` of Büro Testwerk), interface in English. An exploration may have switched it to German; match both languages then, or start a fresh stack.
 - A fresh office: no projects, notes or chats. Each journey makes its own data.
 - `agent-browser` carries anna's `wos-session` cookie for `http://localhost:3000`.
 
