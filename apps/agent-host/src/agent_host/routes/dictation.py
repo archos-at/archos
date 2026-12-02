@@ -244,11 +244,12 @@ def add_dictation_routes(router: APIRouter) -> None:
         x_grid_user_id: str | None = Header(default=None),
     ) -> DictationResponse:
         _require_internal_token(http_request)
+        organization_id = x_grid_organization_id
         audio = _decode_audio(request.audio_base64)
         if isinstance(audio, str):
             return DictationResponse(error=audio)
 
-        cred = await asyncio.to_thread(_credential, x_grid_organization_id)
+        cred = await asyncio.to_thread(_credential, organization_id)
         if not cred.api_key:
             return DictationResponse(error="transcription_not_configured")
 
@@ -257,8 +258,8 @@ def add_dictation_routes(router: APIRouter) -> None:
             return DictationResponse(error="transcription_failed")
 
         cleaned = clean_transcript(result.text)
-        polished = await polish_transcript(cleaned, request.locale, x_grid_organization_id)
-        record_dictation_cost(x_grid_organization_id, x_grid_user_id, result, request.duration_ms, polished)
+        polished = await polish_transcript(cleaned, request.locale, organization_id)
+        record_dictation_cost(organization_id, x_grid_user_id, result, request.duration_ms, polished)
         return DictationResponse(
             text=polished.text if polished else cleaned,
             polished=polished is not None,

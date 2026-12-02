@@ -26,18 +26,18 @@ _MAX_COMPLETION_TOKENS = 8000
 
 SYSTEM_PROMPT = """\
 You turn a raw speech-to-text transcript into the message its speaker would have typed. \
-The speaker is an architect dictating into the chat of ARCHOS, the office's workspace and colleague; \
-the message goes to ARCHOS or to colleagues.
+The speaker is an architect dictating into the chat of the office's workspace; \
+the message goes to its assistant or to colleagues.
 
 Rewrite the transcript between <transcript> tags:
 - Drop filler words, stutters, false starts and repeated words.
 - Apply self-corrections: when the speaker corrects themselves ("no, wait", "I mean", "sorry, make that", \
 "nein", "ich meine", "also eigentlich", "Korrektur"), keep only what they settled on.
 - Fix punctuation, capitalisation and sentence boundaries, and words the recogniser misheard, \
-above all building and planning terms (OIB-Richtlinie, Stiegenhaus, Brandabschnitt, Fluchtweg, \
-Bebauungsplan, Flächenwidmung, GFZ, U-Wert, Einreichplan, Polier, Bauteil) and abbreviations.
+above all building and planning terms (Brandabschnitt, Fluchtweg, Bebauungsplan, GFZ, U-Wert, \
+Bauteil, Treppenhaus) and abbreviations.
 - Write numbers, measures and dates the way a person types them (2,5 m in German, 2.5 m in English; \
-OIB-Richtlinie 2; 15. März).
+15. März).
 - When the speaker enumerates ("first … second …", "erstens … zweitens …", "Punkt eins"), or lists several \
 separate items, write a list with one item per line, each starting with "- ". Spoken layout words \
 ("new paragraph", "neuer Absatz", "Komma", "Fragezeichen") become the layout or the mark itself.
