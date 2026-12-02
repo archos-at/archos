@@ -5,6 +5,7 @@ import {
   FileDown,
   Folder,
   FolderInput,
+  FolderOpen,
   FolderTree,
   MessageSquareText,
   Pencil,
@@ -36,6 +37,7 @@ export type DocumentActionKind =
   | 'copyLink'
   | 'openNewTab'
   | 'tags'
+  | 'showInFolder'
   | 'delete'
   | 'reingest'
   | 'cancel'
@@ -43,6 +45,7 @@ export type DocumentActionKind =
 export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'open',
   'openNewTab',
+  'showInFolder',
   'ask',
   'select',
   'download',
@@ -61,6 +64,7 @@ export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'readOnly',
   'open',
   'openNewTab',
+  'showInFolder',
   'ask',
   'download',
   'downloadPdf',
@@ -81,6 +85,7 @@ export interface DocumentActionLabels {
   copyLink?: string
   openNewTab?: string
   tags?: string
+  showInFolder?: string
   delete: string
   reingest: string
   reingesting: string
@@ -115,6 +120,7 @@ export interface DocumentActionEntriesInput {
   onCopyLink?: () => void
   onOpenNewTab?: () => void
   onEditTags?: () => void
+  onShowInFolder?: () => void
 }
 
 export type ReingestOffer = 'retry' | 'reread'
@@ -167,6 +173,7 @@ export function documentActionEntries({
   onCopyLink,
   onOpenNewTab,
   onEditTags,
+  onShowInFolder,
 }: DocumentActionEntriesInput): ActionMenuEntry[] {
   const destinations = sortedDestinations ?? (folders ? sortedFolderDestinations(folders) : undefined)
   const offers = (kind: DocumentActionKind): boolean => {
@@ -178,6 +185,7 @@ export function documentActionEntries({
     if (kind === 'tags') return canManage && Boolean(onEditTags && labels.tags)
     if (kind === 'copyLink') return Boolean(onCopyLink && labels.copyLink)
     if (kind === 'openNewTab') return Boolean(onOpenNewTab && labels.openNewTab)
+    if (kind === 'showInFolder') return Boolean(onShowInFolder && labels.showInFolder)
     if (kind === 'ask') return Boolean(onAsk)
     if (kind === 'select') return canManage && Boolean(onSelect)
     if (kind === 'copyOriginPath') {
@@ -229,6 +237,17 @@ export function documentActionEntries({
       icon: ExternalLink,
       onSelect: onOpenNewTab,
       testId: 'document-action-open-new-tab',
+    })
+  }
+  if (offers('showInFolder') && onShowInFolder && labels.showInFolder) {
+    entries.push({
+      type: 'item',
+      id: 'showInFolder',
+      label: labels.showInFolder,
+      icon: FolderOpen,
+      onSelect: onShowInFolder,
+      testId: 'document-action-show-in-folder',
+      attr: 'files-show-in-folder',
     })
   }
   if (offers('ask') && onAsk) {

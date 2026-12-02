@@ -5,23 +5,26 @@ import type { SearchWorkspaceProps } from '@/features/search'
 import type { FileShelf } from '../lib/file-shelf'
 import { FileWorkspace } from './file-workspace'
 
-const nav = vi.hoisted(() => ({ search: 'mode=search&folder=f-1', push: vi.fn() }))
+const nav = vi.hoisted(() => ({ search: 'mode=search&folder=f-1&within=folder', push: vi.fn(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: nav.push, replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: nav.push, replace: nav.replace, refresh: vi.fn() }),
   usePathname: () => '/app/shelf',
   useSearchParams: () => new URLSearchParams(nav.search),
 }))
 
 vi.mock('@/features/search', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/search')>()),
-  SearchWorkspace: ({ surface, currentUserId }: SearchWorkspaceProps) => (
-    <div data-testid="search-workspace" data-surface={JSON.stringify(surface)} data-user={currentUserId ?? ''} />
+  SearchWorkspace: ({ surface, currentUserId, leading }: SearchWorkspaceProps) => (
+    <div data-testid="search-workspace" data-surface={JSON.stringify(surface)} data-user={currentUserId ?? ''}>
+      {leading}
+    </div>
   ),
 }))
 
 beforeEach(() => {
-  nav.search = 'mode=search&folder=f-1'
+  nav.search = 'mode=search&folder=f-1&within=folder'
   nav.push.mockClear()
+  nav.replace.mockClear()
 })
 
 const shelfOf = (source: FileShelf['source']): FileShelf =>
@@ -44,7 +47,21 @@ describe('the search mode of a shelf (FileWorkspace)', () => {
       const close = within(screen.getByTestId('head')).getByTestId('shelf-search-close')
       expect(close).toHaveTextContent(back)
       await userEvent.click(close)
-      expect(nav.push).toHaveBeenCalledWith('/app/shelf?folder=f-1', { scroll: false })
+      expect(nav.push).toHaveBeenCalledWith('/app/shelf?folder=f-1&within=folder', { scroll: false })
     })
   }
+
+  it('searches the whole shelf from inside a folder until the reader chooses „Dieser Ordner“', async () => {
+    nav.search = 'mode=search&folder=f-1'
+    render(<FileWorkspace shelf={shelfOf('project')} renderHeader={head} />)
+    expect(JSON.parse(screen.getByTestId('search-workspace').dataset.surface!)).toEqual({ kind: 'project', projectId: 'p-1', folderId: null })
+    await userEvent.click(screen.getByTestId('search-within-folder'))
+    expect(nav.replace).toHaveBeenCalledWith('/app/shelf?mode=search&folder=f-1&within=folder', { scroll: false })
+  })
+
+  it('offers no choice of place at the root of the shelf', () => {
+    nav.search = 'mode=search'
+    render(<FileWorkspace shelf={shelfOf('office')} renderHeader={head} />)
+    expect(screen.queryByTestId('search-within')).not.toBeInTheDocument()
+  })
 })

@@ -31,6 +31,10 @@ import { OpenMarksChip } from './open-marks-chip'
 import { BaseKnowledgeChip } from './base-knowledge-chip'
 import { RovingFocusContext, rovingKey, useRovingArea, useRovingItem } from '../hooks/use-roving-focus'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import type { FilePlace } from '../hooks/use-file-place'
+import { FolderPlace } from './folder-place'
+
+const PLACE_WIDTH = 'w-[38%] @xl/filelist:w-[200px] @3xl/filelist:w-[240px]'
 
 export type FileListRow = FileItem & { snippet?: string; page?: number | null; rank?: number }
 
@@ -47,6 +51,7 @@ interface FileListViewProps {
   draggable?: boolean
   selection?: { active: boolean; selectedIds: ReadonlySet<string>; onToggle: (id: string) => void }
   folderRows?: ReactNode
+  place?: FilePlace
 }
 
 export function FileListView({
@@ -62,6 +67,7 @@ export function FileListView({
   draggable = false,
   selection,
   folderRows,
+  place,
 }: FileListViewProps) {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -149,6 +155,11 @@ export function FileListView({
               onSort={setSort}
               className="w-auto [&>button]:pl-[50px]" /* over the names, past the 32px format column */
             />
+            {place && (
+              <TableHead scope="col" className={cn('h-auto px-2 py-1.5', PLACE_WIDTH)}>
+                {t('list.columns.place')}
+              </TableHead>
+            )}
             {/* Only while another column orders the rows: sorted by relevance the order IS the rank, and a column of
                 „1, 2, 3“, or an empty one under its header, only repeated it. Its header is the way back. */}
             {showRank && (
@@ -216,6 +227,7 @@ export function FileListView({
               onRowKeyDown={handleKeyDown}
               renderActions={renderActions}
               wrapRow={wrapRow}
+              place={place}
             />
           ))}
         </TableBody>
@@ -241,6 +253,7 @@ interface FileListRowItemProps {
   onRowKeyDown: (event: KeyboardEvent<HTMLTableRowElement>, id: string) => void
   renderActions?: (file: FileItem) => ReactNode
   wrapRow?: (file: FileItem, row: ReactNode) => ReactNode
+  place?: FilePlace
 }
 
 const FileListRowItem = memo(function FileListRowItem({
@@ -258,6 +271,7 @@ const FileListRowItem = memo(function FileListRowItem({
   onRowKeyDown,
   renderActions,
   wrapRow,
+  place,
 }: FileListRowItemProps): ReactNode {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -349,6 +363,16 @@ const FileListRowItem = memo(function FileListRowItem({
           </span>
         </div>
       </TableCell>
+      {place && (
+        <TableCell className={cn(PLACE_WIDTH, CELL, 'text-xs text-muted-foreground')}>
+          <FolderPlace
+            place={place.of(file.folderId)}
+            onOpen={place.open && !picking ? () => place.open?.(file) : undefined}
+            tabIndex={-1}
+            testId="file-list-place"
+          />
+        </TableCell>
+      )}
       {showRank && (
         <TableCell
           className={cn(

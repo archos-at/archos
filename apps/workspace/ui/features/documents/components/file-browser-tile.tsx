@@ -21,6 +21,7 @@ interface FileTileProps {
   wrapFile?: (file: FileItem, node: ReactNode) => ReactNode
   draggable: boolean
   where?: string
+  onShowInFolder?: (file: FileItem) => void
   selecting: boolean
   checked: boolean
   onToggle: (documentId: string) => void
@@ -40,11 +41,13 @@ export const FileTile = memo(function FileTile({
   checked,
   onToggle,
   where,
+  onShowInFolder,
 }: FileTileProps): ReactNode {
   const onSelect = useCallback(
     () => (selecting ? onToggle(file.id) : onSelectFile(file.id)),
     [selecting, onToggle, onSelectFile, file.id]
   )
+  const onWhere = useCallback(() => onShowInFolder?.(file), [onShowInFolder, file])
   const card = (
     <FileCard
       file={file}
@@ -57,6 +60,7 @@ export const FileTile = memo(function FileTile({
       draggable={draggable}
       selection={selecting ? { checked } : undefined}
       where={where}
+      onWhere={onShowInFolder && !selecting ? onWhere : undefined}
     />
   )
   return wrapFile ? wrapFile(file, card) : card

@@ -46,6 +46,14 @@ describe('documentListOptions — a level read', () => {
     expect(parse({ q: '  Grundriss ' }).level).toMatchObject({ folderId: undefined, q: 'Grundriss' })
   })
 
+  it('reads a folder with its subfolders when asked, and the whole shelf for the root with its subfolders', () => {
+    expect(parse({ folderId: FOLDER, subtree: 'true', q: 'Plan' }).level).toMatchObject({ folderId: FOLDER, subtree: true, q: 'Plan' })
+    expect(parse({ folderId: FOLDER }).level).not.toHaveProperty('subtree')
+    const root = parse({ folderId: 'root', subtree: 'true' }).level
+    expect(root.folderId).toBeUndefined()
+    expect(root).not.toHaveProperty('subtree')
+  })
+
   it('drops an empty search', () => {
     expect(parse({ folderId: 'root', q: '   ' }).level).not.toHaveProperty('q')
   })

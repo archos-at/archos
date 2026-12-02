@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 import { SEARCH_PARAMS, withoutSearchParams } from '../lib/search-url'
+import { searchFolderOf } from '../lib/search-within'
 
 export const SHELF_SEARCH_MODE_PARAM = 'mode'
 export const SHELF_SEARCH_MODE = 'search'
@@ -22,7 +23,7 @@ export function useShelfSearchMode(): ShelfSearchMode {
   const query = searchParams?.toString() ?? ''
   const params = new URLSearchParams(query)
   const active = params.get(SHELF_SEARCH_MODE_PARAM) === SHELF_SEARCH_MODE
-  const folderId = params.get('folder')?.trim() || null
+  const folderId = searchFolderOf(params)
 
   const open = useCallback(
     (text?: string) => {

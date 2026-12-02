@@ -5610,6 +5610,16 @@
             }
           },
           {
+            "name": "subtree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "With a folder uuid as folderId: that folder and every folder under it, not its level alone.",
+              "const": "true"
+            },
+            "description": "With a folder uuid as folderId: that folder and every folder under it, not its level alone."
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,

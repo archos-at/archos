@@ -199,7 +199,7 @@ features:
         where: {kind: [plan_list]}
     visits: [/app/search]
     agent_tools: [knowledge_search, workspace__search]
-    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add]
+    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder]
   - id: docs.filing
     capability: Documents and the Ablage
     label: Ablagevorschläge

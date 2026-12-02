@@ -31,6 +31,7 @@ export interface FilesHeaderControlsProps {
     onSubmit: () => void
     onClear: () => void
     placeholder?: string
+    within?: ReactNode
   }
   upload?: ReactNode
   moreEntries?: readonly ActionMenuEntry[]
@@ -160,10 +161,11 @@ export function FilesHeaderControls({
       ...(advancedEntries && advancedEntries.length > 0 ? [{ type: 'separator' as const }, ...advancedEntries] : []),
     ]
     return (
-      <div className="flex min-w-0 items-center gap-2" data-testid="files-controls">
-        {searchField('flex-1')}
+      <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="files-controls">
+        {searchField('min-w-0 flex-1')}
         {renderFilter(true)}
         {moreMenu(entries, 'files-more')}
+        {search.within && <div className="basis-full">{search.within}</div>}
       </div>
     )
   }
@@ -210,6 +212,7 @@ export function FilesHeaderControls({
     return (
       <div className={cn('flex min-w-0 flex-1 items-center [&_[data-slot=button]]:text-sm', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
         {searchField(TOOL_ROW_SEARCH_CLASS)}
+        {search.within}
         <div className={cn('ml-auto flex shrink-0 items-center', narrow ? 'gap-2' : 'gap-3')}>
           <SectionLevelTools />
           {binHref && (
@@ -268,6 +271,7 @@ export function FilesHeaderControls({
       )}
       {renderFilter(false)}
       {searchField('w-full sm:w-64 lg:w-72')}
+      {search.within}
       {upload}
       {advancedEntries && advancedEntries.length > 0 && moreMenu(advancedEntries, 'files-advanced')}
     </div>

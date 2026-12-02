@@ -409,6 +409,12 @@ export const files = {
     folderEmptyDescription: 'Upload documents here, or drop them anywhere on this page.',
     folderEmptyDescriptionTouch: 'Upload documents here.',
     searchTitle: 'Search: “{query}”',
+    within: {
+      label: 'Where to search',
+      folder: 'This folder',
+      shelf: 'Everywhere',
+    },
+    showInFolderAt: 'Show in folder: {place}',
     searchCount: '{count, plural, one {# match} other {# matches}}',
     noDocumentsTitle: 'No documents yet',
     noDocumentsDescription:
@@ -717,6 +723,7 @@ export const files = {
       size: 'Size',
       added: 'Added',
       type: 'Type',
+      place: 'Location',
     },
   },
   actions: {
@@ -749,6 +756,7 @@ export const files = {
     editTags: 'Tags …',
     copyLink: 'Copy link',
     openNewTab: 'Open in new tab',
+    showInFolder: 'Show in folder',
     copyOriginPath: 'Copy origin path',
     rename: 'Rename…',
     delete: 'Delete…',

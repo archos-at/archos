@@ -1,8 +1,10 @@
 import 'server-only'
 import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
-import { type DocumentShelf } from '../shelf'
+import { projectFolders } from '@/lib/db/schema/project-folders'
+import { shelfFolderWhere, type DocumentShelf } from '../shelf'
 import { type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
@@ -77,9 +79,39 @@ export function readFamilyWhere(states: readonly DocumentReadFamily[] | undefine
   )
 }
 
-function levelWhere({ folderId, q, states, cursor }: DocumentLevelQuery): SQL[] {
+export function folderSubtreeWhere(shelf: DocumentShelf, organizationId: string, folderId: string): SQL {
+  const root = alias(projectFolders, 'subtree_root')
+  const subtree = getDb()
+    .select({ id: projectFolders.id })
+    .from(projectFolders)
+    .innerJoin(
+      root,
+      and(
+        eq(root.id, folderId),
+        eq(root.organizationId, projectFolders.organizationId),
+        eq(root.scope, projectFolders.scope),
+        sql`${root.projectId} IS NOT DISTINCT FROM ${projectFolders.projectId}`,
+        sql`${root.ownerUserId} IS NOT DISTINCT FROM ${projectFolders.ownerUserId}`,
+        isNull(root.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        shelfFolderWhere(shelf, organizationId),
+        or(eq(projectFolders.id, root.id), sql`left(${projectFolders.path}, length(${root.path}) + 1) = ${root.path} || '/'`),
+      ),
+    )
+  return inArray(documents.folderId, subtree)
+}
+
+function folderPlaceWhere(shelf: DocumentShelf, organizationId: string, folderId: string | null, subtree: boolean): SQL {
+  if (folderId === null) return isNull(documents.folderId)
+  return subtree ? folderSubtreeWhere(shelf, organizationId, folderId) : eq(documents.folderId, folderId)
+}
+
+function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, cursor }: DocumentLevelQuery): SQL[] {
   const where: SQL[] = []
-  if (folderId !== undefined) where.push(folderId === null ? isNull(documents.folderId) : eq(documents.folderId, folderId))
+  if (folderId !== undefined) where.push(folderPlaceWhere(shelf, organizationId, folderId, subtree === true))
   const named = nameContains(q)
   if (named) where.push(named)
   const family = readFamilyWhere(states)
@@ -121,7 +153,7 @@ export async function listDocumentLevelPage(
     db
       .select({ ...documentListColumns, cursorValue: levelCursorValueColumn(level.sort) })
       .from(documents)
-      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(level)))
+      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(shelf, organizationId, level)))
       .orderBy(level.dir === 'asc' ? asc(key) : desc(key), asc(documents.id))
       .limit(bounded + 1),
   )

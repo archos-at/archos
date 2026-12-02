@@ -62,6 +62,7 @@ export interface DocumentActionsMenuProps {
   onOpen?: () => void
   onAsk?: () => void
   onSelectMode?: () => void
+  onShowInFolder?: () => void
   extraEntries?: readonly ActionMenuEntry[]
   moveInSheet?: boolean
   linkable?: boolean
@@ -86,6 +87,7 @@ export function useDocumentActionMenu({
   onOpen,
   onAsk,
   onSelectMode,
+  onShowInFolder,
   extraEntries = NO_ENTRIES,
   moveInSheet = false,
   linkable = false,
@@ -171,6 +173,7 @@ export function useDocumentActionMenu({
       copyLink: t('actions.copyLink'),
       tags: filesT('actions.editTags'),
       openNewTab: t('actions.openNewTab'),
+      showInFolder: filesT('actions.showInFolder'),
       delete: t('actions.delete'),
       reingest: t('actions.reingest'),
       reingesting: t('actions.reingesting'),
@@ -189,6 +192,7 @@ export function useDocumentActionMenu({
     onOpen,
     onAsk,
     onSelect: onSelectMode,
+    onShowInFolder,
     onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
     onDownload: () => void documentActions.download(),
     onDownloadPdf: () => void documentActions.downloadPdf(),
