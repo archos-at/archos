@@ -24,7 +24,6 @@ export {
 export { useDocumentReference } from './hooks/use-document-reference'
 export { searchHref, searchPageHref, withSearchOrigin } from './lib/search-hrefs'
 export { SearchBackLink } from './components/search-back-link'
-export { useSearchPageLink } from './hooks/use-search-return'
 export { useShelfSearchMode } from './hooks/use-shelf-search-mode'
 export { searchFolderOf, searchWithinOf, withSearchWithin, type SearchWithin } from './lib/search-within'
 export type { SearchSurface } from './lib/search-surface'
