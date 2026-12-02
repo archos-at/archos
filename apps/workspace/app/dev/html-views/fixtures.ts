@@ -199,7 +199,51 @@ Und der Baukörper zum Drehen:
 \`\`\`
 `
 
+export const STOREY_AREAS_VIEW = `<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><style>
+  .bars{display:grid;grid-template-columns:56px 1fr 72px;gap:8px 12px;align-items:center}
+  .bar{height:20px;border-radius:calc(var(--radius) / 2);background:var(--chart-1)}
+  .bar.over{background:var(--destructive)}
+  .limit{border-left:2px dashed var(--muted-foreground);height:20px}
+  .value{text-align:right;font-variant-numeric:tabular-nums}
+  small{display:block;margin-top:8px}
+</style></head>
+<body>
+  <div class="bars" id="bars"></div>
+  <small>Gestrichelt: zulässige Brandabschnittsfläche 1.200 m²</small>
+  <script>
+    const rows = [['KG', 980], ['EG', 1140], ['1. OG', 1260], ['2. OG', 1050]]
+    const limit = 1200, scale = 1400
+    const root = document.getElementById('bars')
+    for (const [name, area] of rows) {
+      const track = document.createElement('div')
+      track.style.position = 'relative'
+      track.innerHTML = '<div class="bar' + (area > limit ? ' over' : '') + '" style="width:' + (area / scale * 100) + '%"></div>'
+        + '<div class="limit" style="position:absolute;top:0;left:' + (limit / scale * 100) + '%"></div>'
+      root.append(Object.assign(document.createElement('span'), { textContent: name }), track,
+        Object.assign(document.createElement('span'), { className: 'value', textContent: area.toLocaleString('de-AT') + ' m²' }))
+    }
+  </script>
+</body>
+</html>`
+
+export const PLACED_VIEWS_ANSWER = `Das 1. OG überschreitet die zulässige Brandabschnittsfläche, die übrigen Geschosse bleiben darunter.
+
+Die Flächen je Geschoss gegen die Grenze von 1.200 m²:
+
+[[card:1]]
+
+Nur das 1. OG liegt mit 1.260 m² darüber; dort braucht es eine zusätzliche Brandwand oder eine Kompensation.
+
+Wie sich das Geschoss teilen lässt, zeigen die Fluchtwege des Regelgeschosses:
+
+[[card:2]]
+
+Eine Brandwand zwischen Stiege 1 und Stiege 2 teilt das Geschoss in zwei Abschnitte, ohne einen Fluchtweg zu verlängern.`
+
 export const DEV_HTML_VIEW_FIXTURES = {
+  areas: { html: STOREY_AREAS_VIEW, trust: 'agent', filename: 'brandabschnitte.html' },
   rooms: { html: ROOM_SCHEDULE_VIEW, trust: 'agent', filename: 'raumprogramm.html' },
   routes: { html: ESCAPE_ROUTE_VIEW, trust: 'agent', filename: 'fluchtwege-2-og.html' },
   mail: { html: INBOUND_MAIL_HTML, trust: 'foreign', filename: 'angebot.html' },

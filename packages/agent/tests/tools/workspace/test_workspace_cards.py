@@ -390,3 +390,23 @@ async def test_the_other_workspace_tools_leave_no_row(server, registry, emitted)
     await workspace.run_search("list projects")
 
     assert [step for step in emitted.steps if step.kind == "action"] == []
+
+
+async def test_a_comparison_read_from_the_drawings_carries_its_placement_to_the_card(server, registry) -> None:
+    placed = {**COMPARED, "method": "geometry", "alignment": [1, 0, 0, 1, 0.1, -0.05]}
+    server.append(structured_answer(placed, "{}"))
+
+    await workspace.run_call("document-revision-compare", COMPARE_INPUT)
+
+    (card,) = registry.snapshot()
+    assert card["alignment"] == [1, 0, 0, 1, 0.1, -0.05]
+
+
+@pytest.mark.parametrize("alignment", [None, [1, 0, 0], ["a", 0, 0, 1, 0, 0], {"matrix": [1, 2]}])
+async def test_a_comparison_without_a_usable_placement_leaves_it_off_the_card(server, registry, alignment) -> None:
+    server.append(structured_answer({**COMPARED, "alignment": alignment}, "{}"))
+
+    await workspace.run_call("document-revision-compare", COMPARE_INPUT)
+
+    (card,) = registry.snapshot()
+    assert "alignment" not in card

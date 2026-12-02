@@ -1,0 +1,8 @@
+---
+# area: answers
+improvements:
+  - >
+    {productName} now places a chart or drawing right where the answer talks
+    about it, with a sentence before it and the takeaway after it, and uses one
+    only when it shows what words cannot. Views keep the app's colours in light
+    and dark mode, and a copied or exported answer names each view where it stood.

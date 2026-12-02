@@ -24,6 +24,7 @@ import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
   CALLOUT_SLOT_INDEX,
   hasPlacedCalloutMarker,
+  onceEachCardMarker,
   remarkCardMarkers,
   unplacedCardIndices,
 } from '@/features/cards/card-markers'
@@ -198,7 +199,7 @@ export function useAgentResponseController({
     body,
     entries: sourceEntries,
     numbers: splitNumbers,
-  } = useMemo(() => splitAnswerBody(drawnContent), [drawnContent])
+  } = useMemo(() => splitAnswerBody(onceEachCardMarker(drawnContent)), [drawnContent])
   const citationNumbersKey = [...new Set([...splitNumbers, ...wireCitationNumbers(citations)])]
     .sort((a, b) => a - b)
     .join(',')
@@ -349,6 +350,7 @@ export function useAgentResponseController({
           content={actionsContent}
           body={actionsBody}
           documents={actionsDocuments}
+          cards={cards}
           conversationId={conversationId}
           messageId={messageId}
           pending={inert}
@@ -359,6 +361,7 @@ export function useAgentResponseController({
       actionsContent,
       actionsBody,
       actionsDocuments,
+      cards,
       conversationId,
       messageId,
       inert,

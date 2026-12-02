@@ -81,6 +81,7 @@ const NO_PEER_CONNECTIONS = `
 const SIZE = `
 var lastHeight, observer;
 function reportSize() {
+  if (!window.innerWidth) return;
   var root = document.documentElement;
   var height = Math.ceil(root.scrollHeight > root.clientHeight ? root.scrollHeight : root.getBoundingClientRect().height);
   if (height === lastHeight) return;

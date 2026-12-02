@@ -77,6 +77,15 @@ class RevisionCompareCard(CardModel):
     summary: list[Annotated[str, Field(min_length=1, max_length=400, pattern=NOT_A_DATA_URL)]] = Field(
         min_length=1, max_length=MAX_REVISION_SUMMARY, description="What changed, in short sentences"
     )
+    alignment: list[Annotated[float, Field(allow_inf_nan=False)]] | None = Field(
+        default=None,
+        min_length=6,
+        max_length=6,
+        description=(
+            "[a, b, c, d, e, f] when both Fassungen were read as drawings: a point (x, y) in shares of the older "
+            "page lies at (a·x + c·y + e, b·x + d·y + f) on the newer, so the older side's boxes are drawn there"
+        ),
+    )
 
     @model_validator(mode="before")
     @classmethod

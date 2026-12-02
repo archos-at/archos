@@ -77,6 +77,20 @@ def licence(monkeypatch):
     return state
 
 
+@pytest.fixture(autouse=True)
+def stored_pdfs(monkeypatch):
+    """The files behind the pages; none by default, so the picture comparison answers."""
+    stored: dict[str, bytes] = {}
+
+    async def load(collection, file_name, organization_id, document_id=None):
+        if file_name not in stored:
+            raise PageImageUnavailable("not_stored")
+        return stored[file_name]
+
+    monkeypatch.setattr(route, "_load_pdf", load)
+    return stored
+
+
 @pytest.fixture
 def pages(monkeypatch):
     unavailable: set[str] = set()
@@ -134,6 +148,8 @@ class TestTheRoute:
         assert body == {
             "regions": [{"page": 1, "x": 0.2, "y": 0.3, "w": 0.1, "h": 0.25, "label": "Wand verschoben"}],
             "summary": ["Die Wand im Norden ist um 0,5 m nach Osten gerückt."],
+            "method": "vision",
+            "alignment": None,
             "model": "openai/test-vlm",
             "cached": False,
         }
@@ -549,3 +565,74 @@ class TestALicensedCopy:
 
         assert response.status_code == 200
         post.assert_awaited_once()
+
+
+def _floor_plan(width_label: str = "3,51", wall_at: float = 4.0, origin=(120.0, 120.0)) -> bytes:
+    from knowledge_layer_testing.sheet_fixtures import SheetPage
+    from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+    from knowledge_layer_testing.sheet_fixtures import dimension
+
+    page, unit = SheetPage(), 72 / 25.4 * 10
+
+    def p(x, y):
+        return origin[0] + x * unit, origin[1] + y * unit
+
+    page.style(width=0.7)
+    page.rect(*p(0, 0), 10 * unit, 6 * unit)
+    page.line(*p(wall_at, 0), *p(wall_at, 6))
+    page.line(*p(7.0, 0), *p(7.0, 6))
+    for x, name in ((-0.8, "A"), (wall_at, "B"), (7.0, "C"), (10.8, "D")):
+        page.text(*p(x, -1.0), name, size=9)
+    for x, y, name in ((1.2, 3.0, "1.01 Wohnen"), (5.0, 3.0, "1.02 Zimmer"), (8.0, 1.5, "1.03 Küche")):
+        page.text(*p(x, y), name, size=7)
+    dimension(page, p(0, -2.0), p(3.51, -2.0), width_label)
+    dimension(page, p(0, 7.0), p(10, 7.0), "10,00")
+    return build_sheet_pdf([page])
+
+
+class TestTheDrawingsThemselves:
+    async def test_two_vector_drawings_are_compared_from_their_files_without_a_model(
+        self, pages, ingested, stored_pdfs
+    ):
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26")
+
+        response, post = await _post()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["method"] == "geometry" and body["model"] == "geometry"
+        assert post.await_count == 0 and pages.asked == []
+        assert [region["label"] for region in body["regions"]] == ["„3,51“ jetzt „3,26“"]
+        assert body["alignment"]["matrix"] == pytest.approx([1, 0, 0, 1, 0, 0], abs=1e-6)
+
+    async def test_the_same_drawing_says_nothing_changed_in_words(self, pages, ingested, stored_pdfs):
+        stored_pdfs[OLDER] = stored_pdfs[NEWER] = _floor_plan()
+
+        body = (await _post())[0].json()
+
+        assert body["regions"] == [] and body["summary"] == [
+            "Linien und Beschriftungen sind in beiden Fassungen gleich."
+        ]
+
+    async def test_a_moved_sheet_is_laid_back_and_named_in_the_summary(self, pages, ingested, stored_pdfs):
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(wall_at=4.25, origin=(300.0, 160.0))
+
+        body = (await _post())[0].json()
+
+        assert body["method"] == "geometry"
+        assert any("Linien geändert" in region["label"] for region in body["regions"])
+        assert any("verschoben" in line for line in body["summary"])
+        assert body["alignment"]["matrix"][4] > 0.1
+
+    async def test_files_that_are_no_drawings_go_to_the_picture_comparison(self, pages, ingested, stored_pdfs):
+        from knowledge_layer_testing.sheet_fixtures import SheetPage
+        from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+
+        empty = build_sheet_pdf([SheetPage()])
+        stored_pdfs[OLDER] = stored_pdfs[NEWER] = empty
+
+        response, post = await _post()
+
+        assert response.json()["method"] == "vision" and post.await_count == 1

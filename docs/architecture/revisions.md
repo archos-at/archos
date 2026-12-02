@@ -301,13 +301,21 @@ Four things, in rising cost.
 | **Look** | Two Fassungen side by side, overlaid (older cyan, newer orange) or swiped, page by page, through the preview's pdf.js runtime | No | `features/documents/components/revision-compare/` |
 | **Pages and values** | For the agent: which pages changed, the values that moved in the printed text, the quantities and dimension strings that changed in the drawing reading, and the Plankopf. Read from the index, so nothing is read again | No | `packages/agent/src/agent/knowledge/revision_diff.py`, `list_files(compare_to=…)` |
 | **Rows** | For the agent: tables and lists (xlsx, csv, tables in a PDF) row by row. Rows are matched by the column that identifies a row in both files, else in their order; a deviating row names its column, both values and its place in both files. A list that runs over several pages is one table, whatever the page breaks, and each row keeps its page. A sheet is its own table, whatever its name, and is paired with the sheet of the same name and header before any other of that header. The same number written two ways (`12,50`, `12.5`) is no deviation; a trailing zero is ignored only beside a unit or another decimal mark, so `1.1` and `1.10` differ, and a code with a leading zero (`01`) and a dot before exactly three digits (`1.250`) are compared as text | No | `packages/agent/src/agent/knowledge/table_diff.py`, in the same `list_files(compare_to=…)` report |
-| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the agent boxes what changed on the newer page and says it in words | One vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_compare.py` |
+| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the newer page's changes are boxed and said in words. Two vector PDFs are compared from their files: laid on one another by the texts both print once (a different Blattschnitt or scale lines up), linework and printed text that differ become places, a changed dimension reads „3,51“ jetzt „3,26“, and markups drawn over the PDF are named as such. Anything else goes to the vision model | Geometry: none. Otherwise one vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_geometry.py` on `packages/agent/src/agent/drawings/sheet_diff.py`, else `packages/agent/src/agent/knowledge/revision_compare.py` |
 | **Words** | The change summary: what differs between two descriptions | Summary model, at ingest or at confirmation | `document_revisions.py`, `summarize_change` |
 
 `POST /api/documents/[id]/revision-compare` takes `{ older, page }`.
 `compareRevisionVisually` requires read access to both, neither held, both active,
 one collection, and refuses a restricted folder (422, `restricted_folder`). It
-forwards to `POST /v1/collections/{c}/revision-compare`, which
+forwards to `POST /v1/collections/{c}/revision-compare`, which first reads both
+stored originals as drawings when both are PDFs (`revision_geometry.compare_pages`):
+with linework on both pages and a placement found from shared printed texts, it
+answers `method: "geometry"` with the places, the sentences and `alignment.matrix`,
+which the overlay uses to lay the older page exactly on the newer one. No model is
+called and nothing is cached: reading is faster than a cache round trip. A scan, a
+page without enough linework, two sheets that share no texts and differ in size,
+or two drawings that differ in more than a third of their linework fall through to
+the picture comparison, which
 
 1. renders the same page of both stored originals,
 2. sends both pages, older first, in one call on the organization's vision
@@ -596,6 +604,11 @@ sequenceDiagram
   documents under different names compare visually.
 - **Compare is page for page.** Page `n` of the older Fassung meets page `n` of
   the newer one. A sheet added in the middle shifts every pair after it.
+- **Geometry is exact for what the file holds, not for what it shows.** A wall
+  plotted as a filled polygon is read by its edges; AutoCAD SHX text is linework,
+  so its change reads as „Linien geändert“, not as old and new text; a raster
+  image placed in the PDF is not compared. The title block is compared like the
+  drawing: a new Index or date is a change.
 - **Live vision quality is unmeasured.** Title-block reading and the change boxes
   are tested against fixtures and mocks. No set of real drawings has been scored
   for the Index and number the model reads, or for how many boxes land on the

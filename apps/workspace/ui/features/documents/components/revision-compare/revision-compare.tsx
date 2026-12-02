@@ -125,7 +125,7 @@ export function RevisionCompare({
   if (visual.state === 'done' && askedPage !== null) {
     const known = answers.get(askedPage)
     if (!known || known.regions !== visual.regions || known.summary !== visual.summary) {
-      setAnswers(new Map(answers).set(askedPage, { regions: visual.regions, summary: visual.summary }))
+      setAnswers(new Map(answers).set(askedPage, { regions: visual.regions, summary: visual.summary, alignment: visual.alignment }))
     }
   }
   const shown = useMemo(() => (answers.size > 0 ? mergeAnswers(answers) : [...overlays]), [answers, overlays])
@@ -381,6 +381,7 @@ export function RevisionCompare({
                   divider={divider}
                   onDividerChange={setDivider}
                   regions={onPage}
+                  alignment={answers.get(current)?.alignment ?? null}
                   activeRegion={activeRegion}
                   pannable={!isFitZoom(zoom) && zoom > FIT_ZOOM}
                 />

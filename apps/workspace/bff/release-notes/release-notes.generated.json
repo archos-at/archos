@@ -131,6 +131,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "Comparing two Fassungen of a drawing now reads both files: every place where lines or printed text changed is boxed exactly, a changed dimension shows before and now, the overlay lays the sheets exactly on one another even when cut differently, and a markup drawn over the PDF is named as one.",
+            "de": "Beim Vergleich zweier Fassungen einer Zeichnung werden jetzt beide Dateien ausgelesen: Jede Stelle, an der sich Linien oder gedruckter Text geändert haben, wird exakt eingerahmt, bei geänderten Maßen werden alter und neuer Wert angezeigt, die Überlagerung legt die Zeichnungsblätter auch bei unterschiedlichem Zuschnitt exakt übereinander, und eine über das PDF gezeichnete Markierung wird als solche erkannt."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "On a computer, Files can now show a folder tree beside the listing: turn it on with the sidebar button next to the view controls, and it stays on until you turn it off. Click a folder in the tree to open it, move through it with the arrow keys, and drop files or folders on any folder there to move or upload them into it.",
             "de": "Am Computer können Sie in Files jetzt neben der Dateiliste eine Ordnerstruktur anzeigen. Aktivieren Sie sie über die Sidebar-Schaltfläche neben den Ansichtsoptionen. Sie bleibt eingeblendet, bis Sie sie wieder ausschalten. Klicken Sie in der Ordnerstruktur auf einen Ordner, um ihn zu öffnen, navigieren Sie mit den Pfeiltasten darin und legen Sie Dateien oder Ordner auf einem beliebigen Ordner ab, um sie dorthin zu verschieben oder hochzuladen."
           }
@@ -549,6 +557,22 @@
           "text": {
             "en": "The hits of a search can now be picked like the files of a folder and moved, copied, downloaded as a ZIP or deleted together; a hit in a folder you may only read stays where it is.",
             "de": "Suchtreffer können jetzt wie Dateien in einem Ordner ausgewählt und gemeinsam verschoben, kopiert, als ZIP heruntergeladen oder gelöscht werden; ein Treffer in einem Ordner, den Sie nur lesen dürfen, bleibt an seinem Platz."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "The header row of a table in an answer or in an interactive view now stands apart from the rows below it, on a darker band with a line under it, in light and dark mode.",
+            "de": "Die Kopfzeile einer Tabelle in einer Antwort oder interaktiven Ansicht hebt sich jetzt im hellen und dunklen Modus durch ein dunkleres Band und eine Linie darunter von den Zeilen darunter ab."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "{productName} now places a chart or drawing right where the answer talks about it, with a sentence before it and the takeaway after it, and uses one only when it shows what words cannot. Views keep the app's colours in light and dark mode, and a copied or exported answer names each view where it stood.",
+            "de": "{productName} platziert ein Diagramm oder eine Zeichnung genau dort, wo die Antwort darauf eingeht, mit einem Satz davor und der Schlussfolgerung danach, und verwendet es nur, wenn es etwas zeigt, das sich mit Worten nicht ausdrücken lässt. Ansichten behalten in hellem und dunklem Modus die Farben der App, und eine kopierte oder exportierte Antwort nennt jede Ansicht an der Stelle, an der sie stand."
           }
         },
         {
