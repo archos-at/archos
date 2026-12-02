@@ -10,7 +10,7 @@ export type NameConflictHandler = (
   sent: UploadFilesOptions
 ) => void
 import type { SentConflictChoice } from '../lib/name-conflict'
-import type { ValidationContext } from '../validation'
+import type { UploadRefusal, ValidationContext } from '../validation'
 
 export interface UseFileUploadOptions {
   collectionName?: string
@@ -47,6 +47,7 @@ export interface UseFileUploadReturn {
   trackedFiles: TrackedFile[]
   sessionFiles: TrackedFile[]
   validationContext: ValidationContext
+  refusalOf: (file: File) => UploadRefusal | null
   isUploading: boolean
   isPolling: boolean
   error: string | null

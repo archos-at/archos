@@ -8,8 +8,9 @@ import { screenUploadName, type NameMatch } from '@/lib/upload-screening/name-sc
 import type { UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import { nextFreeDocumentName } from '@/lib/documents/next-free-name'
 import type { ConflictChoice, SentConflictChoice } from './name-conflict'
+import type { UploadRefusal } from '../validation'
 
-export type PlannedAction = 'new' | 'update' | 'unchanged' | 'collision' | 'excluded'
+export type PlannedAction = 'new' | 'update' | 'unchanged' | 'collision' | 'excluded' | 'refused'
 
 export interface PlannedConflict {
   within: 'folder' | 'drop'
@@ -51,6 +52,7 @@ export interface PlannedFile {
   screening?: NameMatch[]
   screeningReleased?: true
   revisionOf?: PlannedRevision
+  refusal?: UploadRefusal
 }
 
 export interface PlannedFolder {
@@ -73,6 +75,7 @@ export interface FolderUploadCounts {
   unchanged: number
   collision: number
   excluded: number
+  refused: number
   skipped: number
   foldersCreated: number
   foldersMatched: number
@@ -94,6 +97,7 @@ export interface FolderUploadPlanInput {
   revisionOffers?: ReadonlyMap<string, RevisionCandidateMatch>
   revisionChoices?: ReadonlyMap<File, RevisionChoice>
   conflictChoices?: ReadonlyMap<File, ConflictChoice>
+  refusalOf?: (file: File) => UploadRefusal | null
 }
 
 export interface PlanScreening {
@@ -126,6 +130,12 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     : null
 
   const entries = files.map((file) => ({ file, path: droppedPath(file) }))
+  const refusals = new Map<File, UploadRefusal>()
+  for (const { file } of entries) {
+    const refusal = input.refusalOf?.(file)
+    if (refusal) refusals.set(file, refusal)
+  }
+  const accepted = entries.filter((entry) => !refusals.has(entry.file))
 
   const rootSegments = new Set(
     entries.map((entry) => pathSegments(entry.path)[0]).filter((segment): segment is string => !!segment),
@@ -146,7 +156,7 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
   const screened = new Map<File, NameMatch[]>()
   if (input.screening) {
     const { policy, basePath } = input.screening
-    for (const entry of entries) {
+    for (const entry of accepted) {
       const relative = relativeDirectory(entry.path)
       const folderPath = [basePath, relative].filter(Boolean).join('/') || null
       const verdict = screenUploadName(policy, {
@@ -159,7 +169,7 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
   }
   const released = input.screening?.released
   const isExcluded = (file: File): boolean => screened.has(file) && !released?.has(file)
-  const admitted = entries.filter((entry) => !isExcluded(entry.file))
+  const admitted = accepted.filter((entry) => !isExcluded(entry.file))
 
   const basePrefix = currentFolder ? `${pathKey(currentFolder.path)}/` : ''
   const existingByRelativePath = new Map<string, string>()
@@ -255,6 +265,11 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
   const hashCandidates: File[] = []
   const contested = contestedOffers(admitted.map((entry) => entry.file), input.revisionOffers)
   const plannedFiles: PlannedFile[] = entries.map(({ file, path }) => {
+    const refusal = refusals.get(file)
+    if (refusal) {
+      const targetPath = relativeDirectory(path)
+      return { file, originPath: path, targetPath, landsInFolderId: landsIn(targetPath), action: 'refused', refusal }
+    }
     const matches = screened.get(file)
     if (matches && isExcluded(file)) {
       const targetPath = relativeDirectory(path)
@@ -379,6 +394,7 @@ export function countPlan(files: readonly PlannedFile[], folders: readonly Plann
     unchanged: 0,
     collision: 0,
     excluded: 0,
+    refused: 0,
     skipped: 0,
     foldersCreated: 0,
     foldersMatched: 0,
@@ -397,7 +413,11 @@ export function countPlan(files: readonly PlannedFile[], folders: readonly Plann
 }
 
 export function needsUploadDecision(plan: Pick<FolderUploadPlan, 'files'>): boolean {
-  return plan.files.some((file) => file.action !== 'new' || file.revisionOf !== undefined)
+  return plan.files.some((file) => (file.action !== 'new' && file.action !== 'refused') || file.revisionOf !== undefined)
+}
+
+export function admittedFiles(plan: Pick<FolderUploadPlan, 'files'>): File[] {
+  return plan.files.filter((file) => file.action !== 'excluded' && file.action !== 'refused').map((file) => file.file)
 }
 
 export function filesToUpload(plan: Pick<FolderUploadPlan, 'files'>): PlannedFile[] {

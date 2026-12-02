@@ -933,6 +933,20 @@ take the reader there.
   Enter's content search and the shelf search pass `folderId` to `POST /api/search`,
   which already searches a folder with its subfolders.
 
+### A folder has a link
+
+**Date:** 2026-12-02 · **Surfaces:** project Dateien, the Bürobibliothek, Meine Ablage
+
+A folder's ⋯ and context menu carry „In neuem Tab öffnen“ and „Link kopieren“, as a
+file's do, on a folder the reader may only read too. The link is the explorer's own
+address on the page the shelf lives on, with only `?folder=<id>` (`explorerLink` in
+`lib/explorer-link.ts`, which the file's link with `?folder=<id>&doc=<id>` uses as well),
+so a project folder links into that project's Dateien, an Archiv folder into the
+Bürobibliothek, a Meine Ablage folder into Meine Ablage; `useFolderParam` opens it.
+A middle click on a folder tile, row or crumb opens that folder in a new tab and leaves
+this one where it is (`opensInNewTabOnMiddleClick`). Ctrl or Cmd + click keeps selecting
+the folder, as above: a new tab from the keyboard and mouse together is the middle button.
+
 ### A ZIP is a folder that has not been unpacked yet
 
 Both shelves accept a `.zip` through the same single entry point as a folder:
@@ -1129,6 +1143,7 @@ handler asks it first. What holds at each stage:
 | Nobody took it | The window guard gives a file drag „no drop" and stops the browser opening the file; it leaves every in-page drag alone, so text still drops into a field | `useWindowDragGuard` |
 | Drop | The files are read synchronously from the event (`readDrop`): folders through the entries API, loose items an entry cannot describe (an Outlook attachment), and a root file the entries API cannot open from the plain list. NAS and VCS metadata directories (`@eaDir`, `.git`, `#recycle`, …) are skipped; what could not be read, and a bound reached, are said | `lib/dropped-entries.ts` |
 | After the drop | The drop goes to the folder it was aimed at, read once into `base` so walking elsewhere while the plan dialog is open changes nothing. A drop while another is being planned, shown or uploaded, or before the folders are loaded, is queued and goes next; the reader is told | `useShelfUpload` |
+| The plan says what will be skipped | Before anything is confirmed, the plan asks the uploader which files it will refuse (`refusalOf` on the shelf's upload, the same `uploadRefusal` predicate `validateFileUpload` applies: the accepted types with the image and IFC switches, the file size limit, the IFC limit for a model). Those rows are „Wird übersprungen“, never „neu“: the dialog counts them apart („3 Dateien werden übersprungen“), names the types („Dateityp wird nicht angenommen: .dwg (2)“) and the limits, lists every path, and copies them. They are not probed, not sent, and a folder that would hold only them is not created by the ensure request, since the planned folders come from the admitted files alone. A drop of loose files that needs no decision still goes straight to the upload, which says what it skipped. Which types are accepted is unchanged | `lib/folder-upload-plan.ts` (`refusalOf`, `admittedFiles`), `validation.ts` (`uploadRefusal`), `folder-upload-dialog/refused-section.tsx` |
 | A ZIP inside a dropped folder | Unpacks under that folder, beside the files it came with | `lib/expand-zip.ts` (`folderOf`) |
 | The report | The success toast counts what the server took (`uploadFiles` resolves with it), not what the plan selected | `useShelfUpload.applyFolderPlan` |
 | A move is answered | Optimistic, and the toast offers it back („Rückgängig", the same move the other way, with no undo of its own). A refusal is said by its reason, read from the answer's status and `details` and never its English (`lib/move-refusal.ts`): only readable (403), a namesake where a folder would land (`folder-name-taken`, which a rename and a create now say too, instead of a 500), an IFC model bound for a restricted folder, a folder deleted meanwhile. Live re-reads wait while a folder move is on the wire, as they do for documents | `useDocumentMoves`, `useFolderTree`, `lib/documents/folder-route-handlers.ts` |

@@ -23,7 +23,7 @@ export interface ShelfUploadOptions {
     endpoints: Pick<ShelfEndpoints, 'folders'>
     projectId?: string | null
   }
-  upload: Pick<ShelfUploadApi, 'uploadFiles'>
+  upload: Pick<ShelfUploadApi, 'uploadFiles' | 'refusalOf'>
   folders: readonly FolderItem[]
   foldersReady: boolean
   foldersSettled?: boolean
@@ -57,7 +57,7 @@ export function useShelfUpload({
   const t = useTranslations(filesCopy)
   const decision = useUploadDecision({ projectId: shelf.projectId ?? null })
   const { propose, setReleased, settle, changeRevision, changeConflict, plan, setOpen, setPending } = decision
-  const { uploadFiles } = upload
+  const { uploadFiles, refusalOf } = upload
   const conflictPrompt = useNameConflictPrompt()
   const { ask } = conflictPrompt
   const { probeNames, probeRevisions, handoverKey, takeMailArchives } = shelf
@@ -140,6 +140,7 @@ export function useShelfUpload({
               folders,
               currentFolderId: target.folderId,
               screeningBasePath: target.path,
+              refusalOf,
             },
             (direct) => void send(direct, { folderIdFor: () => target.folderId, folderPathFor: () => target.path })
           )
@@ -152,7 +153,7 @@ export function useShelfUpload({
           )
         })
     },
-    [unpackArchives, propose, probeNames, probeRevisions, send, folders, pathOf, t]
+    [unpackArchives, propose, probeNames, probeRevisions, send, folders, pathOf, refusalOf, t]
   )
 
   const queue = useRef<QueuedDrop[]>([])

@@ -940,6 +940,16 @@ export const files = {
     excludedExplain:
       'Your office marks these terms as sensitive, so these files are not uploaded: they do not leave your computer. If one of them belongs in {productName} after all, tick it.',
     releaseFile: 'Upload anyway',
+    refused: {
+      title: '{count, plural, one {# file will be skipped} other {# files will be skipped}}',
+      explain: 'This upload does not take these files. Folders that would hold only them are not created.',
+      types: '{count, plural, one {File type not accepted} other {File types not accepted}}: {extensions}',
+      tooLarge: '{count, plural, one {# file is} other {# files are}} larger than {limit}',
+      noExtension: 'no extension',
+      rowType: 'File type {extension} not accepted',
+      rowImage: 'Image: no image recognition set up',
+      rowTooLarge: '{size}, the limit is {limit}',
+    },
     revision: {
       title: '{count, plural, one {# new revision} other {# new revisions}}',
       consequence:
@@ -964,6 +974,7 @@ export const files = {
       keepBoth: 'Keep both',
       skipped: 'Skipped',
       excluded: 'Not uploaded',
+      refused: 'Will be skipped',
     },
     confirm: '{count, plural, one {Upload # file} other {Upload # files}}',
     confirmWithRevisions:

@@ -38,6 +38,7 @@ import { FolderAccessMark, FolderReadOnlyBadge, useFolderOwnAccessLabel } from '
 import { FolderReadState } from './folder-read-state'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import type { FolderItem } from './project-file-workspace'
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 
 export interface FolderNavProps {
   folders: FolderItem[]
@@ -184,6 +185,7 @@ export function FolderBreadcrumbRow({
                   <button data-attr="files-navigate"
                     type="button"
                     onClick={() => onNavigate(null)}
+                    onAuxClick={opensInNewTabOnMiddleClick({ folderId: null })}
                     className="hover:text-foreground transition-colors rounded-inline whitespace-nowrap px-1"
                   >
                     {allLabel}
@@ -224,6 +226,7 @@ export function FolderBreadcrumbRow({
                             className="max-w-48 truncate hover:text-foreground transition-colors px-1"
                             title={folder.name}
                             onClick={() => onNavigate(folder.id)}
+                            onAuxClick={opensInNewTabOnMiddleClick({ folderId: folder.id })}
                           >
                             {folder.name}
                           </button>

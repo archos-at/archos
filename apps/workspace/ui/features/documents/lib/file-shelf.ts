@@ -5,6 +5,7 @@ import type { UploadFilesOptions } from '../hooks/use-file-upload'
 import type { DocumentNameMatch, RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
 import type { DocumentLifecyclePermission } from '@/lib/documents/lifecycle-types'
 import type { TrackedFile } from '../types'
+import type { UploadRefusal } from '../validation'
 
 export interface ShelfUploadApi {
   uploadFiles: (files: File[], options?: UploadFilesOptions) => Promise<number>
@@ -16,6 +17,7 @@ export interface ShelfUploadApi {
   cancelFile: (fileId: string) => void
   cancelUpload: () => void
   dismissFiles: (fileIds: string[]) => void
+  refusalOf: (file: File) => UploadRefusal | null
 }
 
 export interface ShelfUploadInput {
