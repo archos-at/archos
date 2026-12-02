@@ -43,7 +43,8 @@ _THREE = f"{_VIEW_LIBS}/three@0.187.0/"
 
 _SHOW_VIEW_DESCRIPTION = (
     "Shows a small interactive HTML page live in the chat above your reply. Use it freely whenever seeing or "
-    "trying something beats reading about it. `html`: everything inline, nothing from another host; images "
+    "trying something beats reading about it. In your reply speak of the view and what it shows, never of HTML, "
+    "code, libraries or file names. `html`: everything inline, nothing from another host; images "
     f'data: or blob:. Libraries: <script src="{_CHART_JS}">, {_D3}; three.js via importmap '
     f'{{"three":"{_THREE}three.module.js","three/addons/":"{_THREE}addons/"}} (only '
     "controls/OrbitControls.js). Theme: --foreground text, --muted-foreground secondary text (--muted is a "

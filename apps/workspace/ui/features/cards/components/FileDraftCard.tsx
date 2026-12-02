@@ -191,7 +191,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
   const refused = type.filing === 'refused'
   const format = t(`cards.fileDraft.format.${type.format}` as 'cards.fileDraft.format.word')
   const stateLabel = filing.stateLabel
-  const facts = [type.extension.toUpperCase() || format, formatBytes(bytes, locale)]
+  const facts = type.preview === 'html' ? [format] : [type.extension.toUpperCase() || format, formatBytes(bytes, locale)]
   if (version > 1) facts.push(t('cards.documentDraft.version', { version }))
   const source =
     props.derivedFromDocumentId && props.derivedFromName
