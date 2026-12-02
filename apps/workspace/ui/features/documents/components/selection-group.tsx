@@ -7,6 +7,8 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { DocumentSelectionMenuContext, type DocumentSelectionMenu } from './document-actions'
 import { FolderPickerSheet } from './folder-picker-sheet'
+import { CopyPickerSheet } from './copy-picker-sheet'
+import type { CopyPlace } from '../lib/copy-shelf'
 import { useSelectionDelete } from './selection-delete'
 import { DocumentDragGroupContext, type DocumentDragGroup, type DropHow } from '../hooks/use-document-drag'
 import type { CopyItems } from '../hooks/use-copy-run'
@@ -125,7 +127,7 @@ export function useSelectionGroup({
   const mixed = folderIdsOf(selection.selectedKeys).length > 0
 
   const canMove = mayChange && destinations.length > 0
-  const canCopy = mayCopy && destinations.length > 0
+  const canCopy = mayCopy
   const downloadSelection = useMemo(
     () =>
       downloadZip
@@ -197,9 +199,9 @@ export function useSelectionGroup({
     if (moved > 0) exit()
     void reloadSummary()
   }
-  const copySelection = async (folderId: string | null, folderName: string): Promise<void> => {
+  const copySelection = async (folderId: string | null, folderName: string, place?: CopyPlace): Promise<void> => {
     setCopySheetOpen(false)
-    await copyItems(selectedNow(), folderId, folderName)
+    await copyItems(selectedNow(), folderId, folderName, place)
     void reloadSummary()
   }
   const moveSheet = (
@@ -212,13 +214,13 @@ export function useSelectionGroup({
       currentFolderId={currentFolderId}
       onPick={(folderId, folderName) => void moveSelection(folderId, folderName)}
     />
-    <FolderPickerSheet
+    <CopyPickerSheet
       open={copySheetOpen}
       onOpenChange={setCopySheetOpen}
       title={t(mixed ? 'copyRun.titleManyMixed' : 'copyRun.titleMany', { count: selection.selectedKeys.size })}
       description={t('copyRun.description')}
       destinations={copySheetOpen ? outsideOf(destinations, folderIdsOf(selection.selectedKeys)) : destinations}
-      onPick={(folderId, folderName) => void copySelection(folderId, folderName)}
+      onPick={(folderId, folderName, place) => void copySelection(folderId, folderName, place)}
     />
     </>
   )

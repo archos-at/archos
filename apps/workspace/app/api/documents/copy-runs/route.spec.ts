@@ -63,6 +63,20 @@ describe('/api/documents/copy-runs', () => {
     expect((await start(post({ documentIds: [], folderIds: ['x'], folderId: null }), { params: Promise.resolve({}) })).status).toBe(400)
   })
 
+  it('POST takes another shelf of the organization as the target and refuses a target it does not know', async () => {
+    const params = { params: Promise.resolve({}) }
+    for (const target of [{ scope: 'project', projectId: TARGET }, { scope: 'office_shelf' }, { scope: 'personal' }]) {
+      const body = { documentIds: [DOC], folderId: null, target }
+      expect((await start(post(body), params)).status).toBe(202)
+      expect(startDocumentCopyRun).toHaveBeenLastCalledWith(session, body)
+    }
+    vi.mocked(startDocumentCopyRun).mockClear()
+    for (const target of [{ scope: 'project' }, { scope: 'project', projectId: 'p1' }, { scope: 'organization' }]) {
+      expect((await start(post({ documentIds: [DOC], folderId: null, target }), params)).status).toBe(400)
+    }
+    expect(startDocumentCopyRun).not.toHaveBeenCalled()
+  })
+
   it('POST refuses an empty selection and ids that are not ids', async () => {
     const params = { params: Promise.resolve({}) }
     expect((await start(post({ documentIds: [], folderId: null }), params)).status).toBe(400)

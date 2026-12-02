@@ -243,14 +243,17 @@ export const documentsOperations = [
   {
     name: 'document-copy-run-start',
     domain: 'documents',
-    summary: 'Copy one or several documents of one shelf into a folder',
+    summary: 'Copy one or several documents of one shelf into a folder of the same or another shelf',
     description:
-      'Starts a run that copies the given documents (`documentIds`, all of one shelf) into the folder `folderId` of the same shelf ' +
-      '(null: the shelf’s top level), one by one on the server. Each copy is a new document with its own file, read again so it can be ' +
-      'searched; versions, annotations and review state stay with the original. A copy into the folder the document already lies in ' +
-      'is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it with ' +
-      'document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A document ' +
-      'whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with document-copy-run-undo.',
+      'Starts a run that copies the given documents (`documentIds`) and folders (`folderIds`), all of one shelf, into the folder ' +
+      '`folderId` (null: the top level) of the shelf `target`: another project of the organization, the office shelf, or the ' +
+      'caller’s own shelf; without `target`, the shelf they lie on. The caller must be allowed to read every item and to write the ' +
+      'target folder; a licensed standard never leaves the office shelf. Each copy is a new document with its own file, read again ' +
+      'so it can be searched; versions, annotations and review state stay with the original. A copy into the folder the document ' +
+      'already lies in is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it ' +
+      'with document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A ' +
+      'document whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with ' +
+      'document-copy-run-undo, which deletes the copies from the target shelf.',
     method: 'POST',
     path: '/api/documents/copy-runs',
     body: startDocumentCopyRunSchema,

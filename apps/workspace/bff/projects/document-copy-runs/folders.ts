@@ -47,7 +47,7 @@ const insideOf = (path: string, folderPath: string): boolean => path === folderP
 export function planFolderCopies(
   selectedIds: readonly string[],
   shelfFolders: ReadableFolders,
-  target: { id: string | null; path: string },
+  target: { id: string | null; path: string; across?: boolean },
   copyWord: string
 ): FolderCopyPlan {
   const byId = new Map(shelfFolders.folders.map((folder) => [folder.id, folder]))
@@ -77,11 +77,11 @@ export function planFolderCopies(
     }
   }
   for (const folder of tops) {
-    if (target.id && insideOf(target.path, folder.path)) {
+    if (!target.across && target.id && insideOf(target.path, folder.path)) {
       plan.refusals.push({ kind: 'folder', id: folder.id, reason: 'into_itself' })
       continue
     }
-    const duplicate = (folder.parentId ?? null) === target.id
+    const duplicate = !target.across && (folder.parentId ?? null) === target.id
     const name = copyFolderNameOf(folder.name, duplicate, copyWord)
     plan.items.push({ kind: 'folder', id: folder.id, name, ...(duplicate ? { choice: 'keep_both' as const } : {}) })
     plan.copiedFolderIds.push(folder.id)

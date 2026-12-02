@@ -161,6 +161,11 @@ export async function assertMoveKeepsOutOfStandards(
   )
 }
 
+export async function isUnderStandards(session: AuthorizedSession, folderId: string | null): Promise<boolean> {
+  if (!folderId) return false
+  return inTree(await officeShelfHiddenFolderIds(session), folderId)
+}
+
 export async function uploadOfficeShelfDocument(
   session: AuthorizedSession,
   file: File,

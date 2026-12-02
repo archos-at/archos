@@ -41,7 +41,7 @@ export function FolderNavMenu({
       onMove={onMoveFolder ? (parentId) => void onMoveFolder(folder.id, parentId) : undefined}
       onAccess={onEditFolderAccess ? () => onEditFolderAccess(folder.id) : undefined}
       onDelete={() => void folderNav.onDeleteFolder(folder.id)}
-      onCopy={onCopyFolder ? (parentId, parentName) => onCopyFolder(folder.id, parentId, parentName) : undefined}
+      onCopy={onCopyFolder ? (parentId, parentName, place) => onCopyFolder(folder.id, parentId, parentName, place) : undefined}
       readOnly={folderNav.readOnly === true || folder.access === 'read'}
       asChild={asChild}
     >

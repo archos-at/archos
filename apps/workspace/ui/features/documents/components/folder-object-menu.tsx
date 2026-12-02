@@ -11,6 +11,8 @@ import { folderActionEntries } from './folder-action-entries'
 import { useZipDownloadContext } from '../hooks/use-zip-download'
 import { useUploadInto } from '../hooks/use-upload-into'
 import { FolderPickerSheet } from './folder-picker-sheet'
+import { CopyPickerSheet } from './copy-picker-sheet'
+import type { CopyPlace } from '../lib/copy-shelf'
 import { outsideOf } from './selection-group'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 import { DocumentSelectionMenuContext } from './document-actions'
@@ -37,7 +39,7 @@ export interface FolderObjectMenuProps {
   onMove?: (parentId: string | null, parentName: string) => void
   onAccess?: () => void
   onDelete: () => void
-  onCopy?: (parentId: string | null, parentName?: string) => void
+  onCopy?: (parentId: string | null, parentName?: string, place?: CopyPlace) => void
   readOnly?: boolean
   children: ReactNode
 }
@@ -193,16 +195,16 @@ export function FolderObjectMenu({
         />
       )}
       {onCopy && (
-        <FolderPickerSheet
+        <CopyPickerSheet
           open={copyOpen}
           onOpenChange={setCopyOpen}
           title={t('copyRun.titleOne', { name: folder.name })}
           description={t('copyRun.description')}
           destinations={copyDestinations}
           onCloseAutoFocus={returnFocus}
-          onPick={(parentId, parentName) => {
+          onPick={(parentId, parentName, place) => {
             setCopyOpen(false)
-            onCopy(parentId, parentName)
+            onCopy(parentId, parentName, place)
           }}
         />
       )}

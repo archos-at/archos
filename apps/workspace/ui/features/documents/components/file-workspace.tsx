@@ -39,6 +39,7 @@ import {
 } from './document-actions'
 import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
 import { FolderCreateContext, type FolderCreate } from './folder-picker-create'
+import { CopyHereProvider } from './copy-here'
 import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
 import { PreviewStepsProvider, usePreviewSteps } from './preview-steps'
 import { FileBrowserPane } from './file-browser-pane'
@@ -304,7 +305,7 @@ function ShelfListing({
         onRenamed={handlers.onRenamed}
         onDeleted={handlers.onDeleted}
         onMoved={moved}
-        onCopy={canManage ? copyItems : undefined}
+        onCopy={copyItems}
         onReingested={handlers.onReingested}
         onSelectMode={search.semantic.active ? undefined : () => startSelection(documentKey(file.id))}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
@@ -332,7 +333,7 @@ function ShelfListing({
   )
   const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: canManage })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true })
   usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
   const { createFolder } = tree
   const folderCreate = useMemo<FolderCreate | null>(
@@ -353,7 +354,7 @@ function ShelfListing({
         onDeleteFolder: tree.remove,
         readOnly: !canManage,
         onDescribeFolder: canManage ? setDescribingFolderId : undefined,
-        onCopyFolder: canManage ? (id, parentId, parentName) => void copyItems([folderKey(id)], parentId, parentName) : undefined,
+        onCopyFolder: (id, parentId, parentName, place) => void copyItems([folderKey(id)], parentId, parentName, place),
         ...access.folderNav,
       }
   const drops = {
@@ -376,6 +377,7 @@ function ShelfListing({
     >
     <NameConflictAskContext.Provider value={changes.conflictPrompt.ask}>
     <FolderCreateContext.Provider value={folderCreate}>
+    <CopyHereProvider shelf={shelf}>
     <div className="relative flex h-full flex-col" {...(canManage ? surfaceDragHandlers : {})} data-testid="workspace-dropzone">
       <FileDropOverlay
         show={canManage && isDragging}
@@ -623,6 +625,7 @@ function ShelfListing({
 
       {compareElement}
     </div>
+    </CopyHereProvider>
     </FolderCreateContext.Provider>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>

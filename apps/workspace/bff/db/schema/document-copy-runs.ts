@@ -17,6 +17,8 @@ export const documentCopyRuns = pgTable(
     projectId: uuid('project_id'),
     requestedBy: text('requested_by').notNull(),
     status: text('status').$type<DocumentCopyRunStatus>().notNull(),
+    targetScope: text('target_scope').$type<DocumentCopyRunScope>(),
+    targetProjectId: uuid('target_project_id'),
     targetFolderId: uuid('target_folder_id'),
     items: jsonb('items').$type<CopyItem[]>().notNull().default([]),
     cursor: integer('cursor').notNull().default(0),

@@ -1,5 +1,12 @@
 import type { ZodType } from 'zod'
-import { documentCopyRunSchema, type CopyChoice, type DocumentCopyRunView } from './types'
+import {
+  copyTargetListSchema,
+  documentCopyRunSchema,
+  type CopyChoice,
+  type CopyTarget,
+  type CopyTargetList,
+  type DocumentCopyRunView,
+} from './types'
 
 export const DOCUMENT_COPY_RUNS_PATH = '/api/documents/copy-runs'
 
@@ -29,9 +36,24 @@ export interface CopySelection {
   folderIds: readonly string[]
 }
 
-export function startDocumentCopyRun({ documentIds, folderIds }: CopySelection, folderId: string | null): Promise<DocumentCopyRunView> {
-  const body = folderIds.length > 0 ? { documentIds, folderIds, folderId } : { documentIds, folderId }
+export const COPY_TARGETS_PATH = '/api/documents/copy-targets'
+
+export function startDocumentCopyRun(
+  { documentIds, folderIds }: CopySelection,
+  folderId: string | null,
+  target?: CopyTarget
+): Promise<DocumentCopyRunView> {
+  const body = {
+    documentIds,
+    ...(folderIds.length > 0 ? { folderIds } : {}),
+    folderId,
+    ...(target ? { target } : {}),
+  }
   return requestAs(documentCopyRunSchema, DOCUMENT_COPY_RUNS_PATH, postJson(body))
+}
+
+export function fetchCopyTargets(): Promise<CopyTargetList> {
+  return requestAs(copyTargetListSchema, COPY_TARGETS_PATH)
 }
 
 export function fetchDocumentCopyRun(runId: string): Promise<DocumentCopyRunView> {

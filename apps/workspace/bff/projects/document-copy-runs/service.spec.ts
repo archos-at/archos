@@ -15,7 +15,9 @@ vi.mock('./repository', () => ({
   failStalledDocumentCopyRun: vi.fn(),
 }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job' }) }))
-vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn() }))
+vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn(), requireShelfRead: vi.fn() }))
+vi.mock('@/lib/authz/folder-access', () => ({ requireFolderWrite: vi.fn() }))
+vi.mock('@/lib/office-shelf/service', () => ({ isUnderStandards: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
 vi.mock('./folders', async (actual) => ({ ...(await actual<typeof import('./folders')>()), readableFolders: vi.fn() }))
 vi.mock('@/i18n/server', async () => {
@@ -23,8 +25,11 @@ vi.mock('@/i18n/server', async () => {
   return { getTranslations: vi.fn(async (namespace: Parameters<typeof translatorFor>[0]) => translatorFor(namespace, 'de')) }
 })
 
-import { ForbiddenError } from '@/lib/api/errors'
-import { requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { requireFolderWrite } from '@/lib/authz/folder-access'
+import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
+import { requireShelfRead, requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { isUnderStandards } from '@/lib/office-shelf/service'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { readableFolders } from './folders'
@@ -65,6 +70,8 @@ function runRow(patch: Partial<DocumentCopyRun> = {}): DocumentCopyRun {
     projectId: PROJECT,
     requestedBy: 'user_1',
     status: 'copying',
+    targetScope: null,
+    targetProjectId: null,
     targetFolderId: SITE,
     items: [],
     cursor: 0,
@@ -347,5 +354,91 @@ describe('resolveDocumentCopyRun and removeDocumentCopyRun', () => {
       runRow({ status: 'copied', copied: [{ id: A, copyId: 'holder', filename: 'a.pdf', replaced: true }] })
     )
     await expect(removeDocumentCopyRun(session, 'run_1')).rejects.toMatchObject({ status: 409 })
+  })
+})
+
+const OTHER = '9e8f7a6b-5c4d-4e3f-8a1b-2c3d4e5f6a7b'
+const OTHER_PLANS = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
+
+describe('startDocumentCopyRun into another shelf', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(findCopyCandidates).mockResolvedValue([projectDoc(A, null, 'a.pdf')])
+    vi.mocked(findFolderCandidates).mockResolvedValue([])
+    vi.mocked(findCopyCandidatesInFolders).mockResolvedValue([])
+    vi.mocked(isUnderStandards).mockResolvedValue(false)
+    vi.mocked(findShelfFolder).mockResolvedValue({ id: OTHER_PLANS, path: 'Pläne' } as Awaited<ReturnType<typeof findShelfFolder>>)
+    vi.mocked(insertDocumentCopyRun).mockImplementation(async (run) => runRow({ ...run, jobId: run.jobId ?? null }))
+  })
+
+  it('checks a read of the source and a write of the target folder, keeps the name, and records both shelves', async () => {
+    const target = { scope: 'project' as const, projectId: OTHER }
+    const view = await startDocumentCopyRun(session, { folderId: OTHER_PLANS, documentIds: [A], target })
+
+    expect(requireShelfRead).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
+    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'project', projectId: OTHER })
+    expect(requireShelfWrite).not.toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
+    expect(requireFolderWrite).toHaveBeenCalledWith(session, OTHER, [OTHER_PLANS])
+    expect(findShelfFolder).toHaveBeenCalledWith({ kind: 'project', projectId: OTHER }, 'org_1', OTHER_PLANS)
+    expect(insertDocumentCopyRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: 'project',
+        projectId: PROJECT,
+        targetScope: 'project',
+        targetProjectId: OTHER,
+        items: [{ id: A, name: 'a.pdf' }],
+      })
+    )
+    expect(view).toMatchObject({ target, folderId: OTHER_PLANS })
+  })
+
+  it('copies to the top of another shelf without the „(Kopie)“ name a copy beside itself gets', async () => {
+    await startDocumentCopyRun(session, { folderId: null, documentIds: [A], target: { scope: 'personal' } })
+    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'personal', userId: 'user_1' })
+    expect(insertDocumentCopyRun).toHaveBeenCalledWith(
+      expect.objectContaining({ targetScope: 'personal', targetProjectId: null, items: [{ id: A, name: 'a.pdf' }] })
+    )
+  })
+
+  it('refuses a source the reader may not read, a target they may not write, a project of another organization, and a read-only folder', async () => {
+    const target = { scope: 'project' as const, projectId: OTHER }
+    vi.mocked(requireShelfRead).mockRejectedValueOnce(new NotFoundError())
+    await expect(startDocumentCopyRun(session, { folderId: null, documentIds: [A], target })).rejects.toMatchObject({ status: 404 })
+    vi.mocked(requireShelfWrite).mockRejectedValueOnce(new ForbiddenError())
+    await expect(startDocumentCopyRun(session, { folderId: null, documentIds: [A], target })).rejects.toMatchObject({ status: 403 })
+    vi.mocked(requireShelfWrite).mockRejectedValueOnce(new NotFoundError())
+    await expect(startDocumentCopyRun(session, { folderId: null, documentIds: [A], target })).rejects.toMatchObject({ status: 404 })
+    vi.mocked(requireFolderWrite).mockRejectedValueOnce(folderReadOnlyError())
+    await expect(startDocumentCopyRun(session, { folderId: OTHER_PLANS, documentIds: [A], target })).rejects.toMatchObject({ status: 403 })
+    expect(insertDocumentCopyRun).not.toHaveBeenCalled()
+  })
+
+  it('refuses a personal source of another person even when the target is the reader’s own shelf', async () => {
+    vi.mocked(findCopyCandidates).mockResolvedValue([{ ...projectDoc(A, null, 'a.pdf'), scope: 'personal', projectId: null, ownerUserId: 'user_2' }])
+    await expect(
+      startDocumentCopyRun(session, { folderId: null, documentIds: [A], target: { scope: 'office_shelf' } })
+    ).rejects.toMatchObject({ status: 404 })
+    expect(insertDocumentCopyRun).not.toHaveBeenCalled()
+  })
+
+  it('refuses a copy into the office’s standards, which take a file only as a norm', async () => {
+    vi.mocked(isUnderStandards).mockResolvedValue(true)
+    await expect(
+      startDocumentCopyRun(session, { folderId: OTHER_PLANS, documentIds: [A], target: { scope: 'office_shelf' } })
+    ).rejects.toMatchObject({ status: 422 })
+    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'office_shelf' })
+    expect(insertDocumentCopyRun).not.toHaveBeenCalled()
+  })
+
+  it('copies a folder across without „(Kopie)“ and refuses an unreadable subfolder by its id alone', async () => {
+    vi.mocked(findCopyCandidates).mockResolvedValue([])
+    vi.mocked(findFolderCandidates).mockResolvedValue([folderCandidate(PLANS, null, 'Pläne')])
+    vi.mocked(readableFolders).mockResolvedValue({ folders: PROJECT_FOLDERS, readable: (id) => id !== SECRET })
+    const view = await startDocumentCopyRun(session, { folderId: null, documentIds: [], folderIds: [PLANS], target: { scope: 'personal' } })
+    const inserted = vi.mocked(insertDocumentCopyRun).mock.calls[0]?.[0]
+    expect(readableFolders).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
+    expect(inserted?.items?.[0]).toEqual({ kind: 'folder', id: PLANS, name: 'Pläne' })
+    expect(inserted?.refusals).toEqual([{ kind: 'folder', id: SECRET, reason: 'unreadable' }])
+    expect(JSON.stringify(view)).not.toContain('Geheim')
   })
 })

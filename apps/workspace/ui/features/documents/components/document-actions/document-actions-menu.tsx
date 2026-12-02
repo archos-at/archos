@@ -23,6 +23,8 @@ import { useDocumentActions, type ActionableDocument } from './use-document-acti
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
+import { CopyPickerSheet } from '../copy-picker-sheet'
+import type { CopyPlace } from '../../lib/copy-shelf'
 import { documentKey, type SelectionKey } from '../../lib/selection-key'
 import { explorerLink } from '../../lib/explorer-link'
 
@@ -56,7 +58,7 @@ export interface DocumentActionsMenuProps {
   folders?: readonly MoveTargetFolder[]
   destinations?: readonly FolderDestination[]
   onMoved?: (documentId: string, folderId: string | null) => void
-  onCopy?: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => unknown
+  onCopy?: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string, place?: CopyPlace) => unknown
   onOpen?: () => void
   onAsk?: () => void
   onSelectMode?: () => void
@@ -256,16 +258,16 @@ export function useDocumentActionMenu({
         />
       )}
       {onCopy && entries.some((entry) => entry.type === 'item' && entry.id === 'copyTo') && (
-        <FolderPickerSheet
+        <CopyPickerSheet
           open={copyOpen}
           onOpenChange={setCopyOpen}
           title={filesT('copyRun.titleOne', { name: documentActions.name })}
           description={filesT('copyRun.description')}
           destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
           onCloseAutoFocus={returnFocus}
-          onPick={(folderId, folderName) => {
+          onPick={(folderId, folderName, place) => {
             setCopyOpen(false)
-            void onCopy([documentKey(document.id)], folderId, folderName)
+            void onCopy([documentKey(document.id)], folderId, folderName, place)
           }}
         />
       )}

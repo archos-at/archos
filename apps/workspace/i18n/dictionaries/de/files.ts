@@ -814,6 +814,16 @@ export const files: typeof en.files = {
     removed: '{count, plural, one {# Kopie gelöscht.} other {# Kopien gelöscht.}}',
     removeFailed: '{count, plural, one {# Kopie konnte} other {# Kopien konnten}} nicht gelöscht werden und {count, plural, one {bleibt} other {bleiben}}.',
     removeError: 'Die Kopien konnten nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+    refusedLicensed: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Eine lizenzierte Norm bleibt in der Bürobibliothek.',
+    shelfLabel: 'Ablage',
+    thisProject: 'Dieses Projekt',
+    officeShelf: 'Bürobibliothek',
+    personalShelf: 'Meine Ablage',
+    shelvesLoading: 'Ablagen werden geladen …',
+    foldersLoadError: 'Die Ordner dieser Ablage konnten nicht geladen werden.',
+    copiedTo: '{count, plural, one {# Datei nach „{place}“ kopiert.} other {# Dateien nach „{place}“ kopiert.}}',
+    copiedToMixed: '{count, plural, one {# Ordner oder Datei nach „{place}“ kopiert.} other {# Ordner und Dateien nach „{place}“ kopiert.}}',
+    open: 'Öffnen',
   },
   list: {
     columns: {
