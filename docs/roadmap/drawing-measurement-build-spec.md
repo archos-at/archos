@@ -972,8 +972,9 @@ for the person's review view (`document-measure`, no points), the agent
     and every face connected to them by shared lines, are the title block, unless a
     room stamp lies among them. The gap and the room size need a scale; the engine
     uses each scale the page knows (a person's calibration, a stored region, a scale
-    note) for the rooms where it holds, and without any assumes 1:100 to find the
-    outlines and says so. Each room is then measured exactly as `room` measures it
+    note) for the rooms where it holds, and where none holds (no scale at all, or a
+    room outside every calibration and region) assumes 1:100 to find the outlines and
+    says so. Each room is then measured exactly as `room` measures it
     (`measured_outline`): an area `Measurement` with interval, provenance and scale,
     or no number where the scale is not usable, with the stamp inside, its printed
     area and whether it agrees, and a label point inside the room (the pole of

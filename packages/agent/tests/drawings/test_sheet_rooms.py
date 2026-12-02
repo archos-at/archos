@@ -239,3 +239,17 @@ def test_door_openings_are_closed_exactly_as_a_search_of_every_pair_closes_them(
     got = {tuple(sorted(tuple(round(v, 6) for v in point) for point in line.coords)) for line in bridges}
     assert len(expected) > 100
     assert got == {tuple(sorted(tuple(round(v, 6) for v in places[i]) for i in pair)) for pair in expected}
+
+
+def test_a_room_outside_a_local_calibration_is_found_at_the_assumed_scale_not_the_calibrated_one():
+    page = SheetPage()
+    page.style(width=0.5)
+    per_metre = 72 / 0.0254 / 100
+    page.rect(200, 300, 3 * per_metre, 2 * per_metre)
+    detail = Calibration((900.0, 50.0, 1150.0, 250.0), 1 / (5 * per_metre), 100.0, "a person's calibration")
+
+    found = sheet_rooms.detect_rooms(sheet_of(page), Request(calibrations=[detail]))
+
+    (room,) = found.rooms
+    assert Polygon(room.points).area > 0
+    assert "an assumed 1:100" in sheet_rooms.geometry_line(found)

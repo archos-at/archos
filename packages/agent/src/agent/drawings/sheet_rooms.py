@@ -95,6 +95,13 @@ def _distinct(scales: Sequence[GeometryScale]) -> list[GeometryScale]:
     return list(kept.values())
 
 
+def _key(scale: GeometryScale) -> float:
+    return round(scale.metres_per_point, 9)
+
+
+ASSUMED = GeometryScale(ASSUMED_RATIO * METRES_PER_POINT_ON_PAPER, f"an assumed 1:{ASSUMED_RATIO}")
+
+
 def geometry_scales(sheet: Sheet, request: Request) -> list[GeometryScale]:
     found = [
         GeometryScale(held.metres_per_point, held.label or "a person's calibration") for held in request.calibrations
@@ -103,8 +110,11 @@ def geometry_scales(sheet: Sheet, request: Request) -> list[GeometryScale]:
     found += [
         GeometryScale(hint.metres_per_point, f"{hint.label}, not confirmed") for hint in hints if isinstance(hint, Hint)
     ]
-    assumed = GeometryScale(ASSUMED_RATIO * METRES_PER_POINT_ON_PAPER, f"an assumed 1:{ASSUMED_RATIO}")
-    return _distinct(found) or [assumed]
+    return _distinct(found) or [ASSUMED]
+
+
+def _note_covers_page(sheet: Sheet) -> bool:
+    return not sheet.regions and isinstance(note_hint(sheet), Hint)
 
 
 def _scale_here(sheet: Sheet, place: Point, request: Request) -> float | None:
@@ -116,13 +126,27 @@ def _scale_here(sheet: Sheet, place: Point, request: Request) -> float | None:
 
 
 def _held_by(
-    sheet: Sheet, faces: Sequence[Face], scales: Sequence[GeometryScale], number: int, request: Request
+    sheet: Sheet, faces: Sequence[Face], scale: GeometryScale, keys: set[float], request: Request
 ) -> list[Face]:
-    keys = [round(scale.metres_per_point, 9) for scale in scales]
+    own = _key(scale)
     here = [_scale_here(sheet, face.anchor, request) for face in faces]
     return [
-        face for face, key in zip(faces, here, strict=True) if key == keys[number] or (number == 0 and key not in keys)
+        face for face, key in zip(faces, here, strict=True) if key == own or (key not in keys and own == _key(ASSUMED))
     ]
+
+
+def _faces_by_scale(
+    sheet: Sheet, barriers: Sequence[int], request: Request
+) -> tuple[list[Face], tuple[GeometryScale, ...]]:
+    scales = geometry_scales(sheet, request)
+    keys = {_key(scale) for scale in scales}
+    passes = scales if _key(ASSUMED) in keys or _note_covers_page(sheet) else [*scales, ASSUMED]
+    held = [
+        (scale, _held_by(sheet, room_faces(sheet, barriers, scale.metres_per_point), scale, keys, request))
+        for scale in passes
+    ]
+    used = tuple(scale for scale, faces in held if scale in scales or faces)
+    return [face for _, faces in held for face in faces], used
 
 
 def _stamp_centres(sheet: Sheet) -> tuple[np.ndarray, list[int]]:
@@ -319,15 +343,10 @@ def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
             request.page,
             cause="too_dense",
         )
-    scales = geometry_scales(sheet, request)
-    faces = [
-        face
-        for number, scale in enumerate(scales)
-        for face in _held_by(sheet, room_faces(sheet, barriers, scale.metres_per_point), scales, number, request)
-    ]
+    faces, scales = _faces_by_scale(sheet, barriers, request)
     faces.sort(key=lambda face: (round(face.anchor[1] / 20), face.anchor[0]))
     rooms = tuple(_found(sheet, face, request) for face in faces[:MAX_ROOMS])
-    return RoomsFound(request.page, rooms, tuple(scales), capped=len(faces) > MAX_ROOMS)
+    return RoomsFound(request.page, rooms, scales, capped=len(faces) > MAX_ROOMS)
 
 
 def geometry_line(found: RoomsFound) -> str:
