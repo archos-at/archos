@@ -1,0 +1,13 @@
+---
+# area: documents
+features:
+  - >
+    The folder picker in Files can now create a folder: "Neuer Ordner" makes
+    one inside the highlighted folder, or at the top level, and offers it as
+    the place to move to. It is offered only where you may create folders.
+improvements:
+  - >
+    Moving one file or folder now opens the same searchable folder picker on
+    a computer as on a phone, instead of a long list of folders beside the
+    menu. Type part of a name to find the folder; Escape takes you back to
+    the file or folder you started from.

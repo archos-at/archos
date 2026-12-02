@@ -1,0 +1,11 @@
+---
+# area: documents
+fixes:
+  - >
+    Sorting a large folder by name now keeps one natural order while more files
+    load: „Plan 2“ stands before „Plan 10“ on every page, and umlauts sort beside
+    their letter. Sorting newest first also puts the newest folders first, and
+    the „Verschieben nach …“ list orders numbered folders the same way.
+  - >
+    Drawing a selection box over empty space no longer opens the selection bar
+    with nothing selected.

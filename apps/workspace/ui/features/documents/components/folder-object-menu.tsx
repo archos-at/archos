@@ -1,8 +1,9 @@
 'use client'
 
-import { createContext, useContext, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { MoreHorizontal } from 'lucide-react'
+import { toast } from 'sonner'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -13,8 +14,10 @@ import { FolderPickerSheet } from './folder-picker-sheet'
 import { outsideOf } from './selection-group'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 import { DocumentSelectionMenuContext } from './document-actions'
+import { objectAnchors } from './document-actions/document-actions-menu'
 import { folderKey } from '../lib/selection-key'
 import { isRovingItem } from '../hooks/use-roving-focus'
+import { copyExplorerLink, openExplorerTab } from '../lib/explorer-link'
 
 const TriggerContext = createContext<ReactNode>(null)
 
@@ -36,7 +39,6 @@ export interface FolderObjectMenuProps {
   onDelete: () => void
   onCopy?: (parentId: string | null, parentName?: string) => void
   readOnly?: boolean
-  moveInSheet?: boolean
   children: ReactNode
 }
 
@@ -53,13 +55,19 @@ export function FolderObjectMenu({
   onDelete,
   onCopy,
   readOnly = false,
-  moveInSheet = false,
   asChild = false,
   children,
 }: FolderObjectMenuProps): ReactNode {
   const t = useTranslations(filesCopy)
   const [moveOpen, setMoveOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
+  const focusAnchors = useRef<HTMLElement[]>([])
+  const returnFocus = (event: Event): void => {
+    const target = focusAnchors.current.find((element) => element.isConnected)
+    if (!target) return
+    event.preventDefault()
+    target.focus()
+  }
   const zip = useZipDownloadContext()
   const uploadInto = useUploadInto()
   const pickerDestinations = useMemo(
@@ -71,60 +79,66 @@ export function FolderObjectMenu({
     () => (copyOpen ? outsideOf(sortedFolderDestinations(folders), [folder.id]) : []),
     [copyOpen, folders, folder.id]
   )
-  const entries = useMemo(
-    () =>
-      folderActionEntries({
-        folder,
-        labels: {
-          open: t('folders.open'),
-          newInside: t('folders.newInside'),
-          rename: t('folders.rename'),
-          move: t('folders.move'),
-          delete: t('folders.delete'),
-          allFiles: t('folders.allFiles'),
-          access: t('folders.access.menu'),
-          describe: t('folders.describe'),
-          readOnly: t('folders.access.readOnlyMenu'),
-          downloadZip: t('zipDownload.action'),
-          uploadInto: t('folders.uploadInto'),
-          duplicate: t('actions.duplicate'),
-          copyTo: t('actions.copyTo'),
-        },
-        folders,
-        canAcceptMove,
-        onOpen,
-        onNewInside,
-        onRename,
-        onDescribe,
-        onMove,
-        onPickMoveTarget: moveInSheet ? () => setMoveOpen(true) : undefined,
-        onAccess,
-        onDelete,
-        onDownloadZip: zip ? () => zip.downloadFolder(folder.id) : undefined,
-        onUploadInto: uploadInto ? () => uploadInto(folder.id) : undefined,
-        onDuplicate: onCopy ? () => onCopy(folder.parentId ?? null) : undefined,
-        onPickCopyTarget: onCopy ? () => setCopyOpen(true) : undefined,
-        readOnly,
-      }),
-    [
-      zip,
-      uploadInto,
-      moveInSheet,
-      readOnly,
+  const entries = useMemo(() => {
+    const openPicker = (open: (next: boolean) => void) => () => {
+      focusAnchors.current = objectAnchors('folder', folder.id)
+      open(true)
+    }
+    return folderActionEntries({
       folder,
+      labels: {
+        open: t('folders.open'),
+        newInside: t('folders.newInside'),
+        rename: t('folders.rename'),
+        move: t('folders.move'),
+        delete: t('folders.delete'),
+        access: t('folders.access.menu'),
+        describe: t('folders.describe'),
+        readOnly: t('folders.access.readOnlyMenu'),
+        downloadZip: t('zipDownload.action'),
+        uploadInto: t('folders.uploadInto'),
+        duplicate: t('actions.duplicate'),
+        copyTo: t('actions.copyTo'),
+        copyLink: t('actions.copyLink'),
+        openNewTab: t('actions.openNewTab'),
+      },
       folders,
-      canAcceptMove,
       onOpen,
       onNewInside,
       onRename,
       onDescribe,
       onMove,
+      onPickMoveTarget: openPicker(setMoveOpen),
       onAccess,
       onDelete,
-      onCopy,
-      t,
-    ],
-  )
+      onDownloadZip: zip ? () => zip.downloadFolder(folder.id) : undefined,
+      onUploadInto: uploadInto ? () => uploadInto(folder.id) : undefined,
+      onDuplicate: onCopy ? () => onCopy(folder.parentId ?? null) : undefined,
+      onPickCopyTarget: onCopy ? openPicker(setCopyOpen) : undefined,
+      onCopyLink: () =>
+        void copyExplorerLink({ folderId: folder.id }).then(
+          () => toast.success(t('preview.linkCopied')),
+          () => toast.error(t('preview.linkCopyFailed'))
+        ),
+      onOpenNewTab: () => openExplorerTab({ folderId: folder.id }),
+      readOnly,
+    })
+  }, [
+    zip,
+    uploadInto,
+    readOnly,
+    folder,
+    folders,
+    onOpen,
+    onNewInside,
+    onRename,
+    onDescribe,
+    onMove,
+    onAccess,
+    onDelete,
+    onCopy,
+    t,
+  ])
 
   const selectionMenu = useContext(DocumentSelectionMenuContext)
   const contextEntries =
@@ -163,7 +177,7 @@ export function FolderObjectMenu({
       <ActionMenu mode="context" entries={contextEntries} asChild={asChild}>
         {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
-      {moveInSheet && onMove && (
+      {onMove && (
         <FolderPickerSheet
           open={moveOpen}
           onOpenChange={setMoveOpen}
@@ -171,6 +185,7 @@ export function FolderObjectMenu({
           destinations={pickerDestinations}
           currentFolderId={folder.parentId ?? null}
           canPick={canAcceptMove}
+          onCloseAutoFocus={returnFocus}
           onPick={(parentId, parentName) => {
             setMoveOpen(false)
             onMove?.(parentId, parentName)
@@ -184,6 +199,7 @@ export function FolderObjectMenu({
           title={t('copyRun.titleOne', { name: folder.name })}
           description={t('copyRun.description')}
           destinations={copyDestinations}
+          onCloseAutoFocus={returnFocus}
           onPick={(parentId, parentName) => {
             setCopyOpen(false)
             onCopy(parentId, parentName)

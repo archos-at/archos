@@ -424,7 +424,7 @@ export const files = {
     searchPlaceholderOffice: 'Search the office library …',
     searchPlaceholderPersonal: 'Search my files …',
     searchLabel: 'Search files',
-    noMatch: 'No files match “{query}”',
+    noMatch: 'No files or folders match “{query}”',
     noMatchDescription:
       'Try a different name, tag or description, or clear the search to see every file.',
     clearSearch: 'Clear search',
@@ -478,6 +478,8 @@ export const files = {
     items: '{count, plural, one {# item} other {# items}}',
     openFolder: 'Open folder “{name}”',
     breadcrumb: 'Folder path',
+    treeShow: 'Show the folder sidebar',
+    treeHide: 'Hide the folder sidebar',
     hiddenLevels: '{count, plural, one {# more level} other {# more levels}}',
     movedFolder: '“{name}” moved to “{parent}”.',
     moveFolderError: 'The folder could not be moved. Please try again.',
@@ -708,6 +710,7 @@ export const files = {
     returned: '{count, plural, one {# item is back where it was.} other {# items are back where they were.}}',
     returnFailed: '{count, plural, one {# item could not be moved back and stays} other {# items could not be moved back and stay}} where they were moved.',
     returnError: 'The selection could not be moved back. Please try again.',
+    readOnlyStay: '{count, plural, one {# item lies in a folder you may only read; it stays where it is.} other {# items lie in folders you may only read; they stay where they are.}}',
     mixed: {
       dragCount: '{count, plural, one {# item} other {# items}}',
       moved: '{count, plural, one {# item moved to “{folder}”.} other {# items moved to “{folder}”.}}',
@@ -769,6 +772,10 @@ export const files = {
     here: 'Here',
     chosen: 'Chosen',
     close: 'Close',
+    newFolder: 'New folder',
+    newFolderIn: 'New folder in “{parent}”',
+    create: 'Create',
+    cancel: 'Cancel',
   },
   copyRun: {
     copyWord: 'copy',
@@ -940,6 +947,16 @@ export const files = {
     excludedExplain:
       'Your office marks these terms as sensitive, so these files are not uploaded: they do not leave your computer. If one of them belongs in {productName} after all, tick it.',
     releaseFile: 'Upload anyway',
+    refused: {
+      title: '{count, plural, one {# file will be skipped} other {# files will be skipped}}',
+      explain: 'This upload does not take these files. Folders that would hold only them are not created.',
+      types: '{count, plural, one {File type not accepted} other {File types not accepted}}: {extensions}',
+      tooLarge: '{count, plural, one {# file is} other {# files are}} larger than {limit}',
+      noExtension: 'no extension',
+      rowType: 'File type {extension} not accepted',
+      rowImage: 'Image: no image recognition set up',
+      rowTooLarge: '{size}, the limit is {limit}',
+    },
     revision: {
       title: '{count, plural, one {# new revision} other {# new revisions}}',
       consequence:
@@ -964,6 +981,7 @@ export const files = {
       keepBoth: 'Keep both',
       skipped: 'Skipped',
       excluded: 'Not uploaded',
+      refused: 'Will be skipped',
     },
     confirm: '{count, plural, one {Upload # file} other {Upload # files}}',
     confirmWithRevisions:

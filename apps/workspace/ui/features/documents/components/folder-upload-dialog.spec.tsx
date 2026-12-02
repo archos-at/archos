@@ -747,3 +747,38 @@ describe('FolderUploadDialog — one file that continues a document', () => {
     expect(screen.getByTestId('folder-upload-sole-revision').className).not.toContain('bg-primary')
   })
 })
+
+describe('FolderUploadDialog — files the upload will skip', () => {
+  const refusalOf = (file: File) =>
+    file.name.endsWith('.dwg') ? { code: 'INVALID_TYPE' as const } : file.size > 1000 ? { code: 'FILE_TOO_LARGE' as const, limit: 1000 } : null
+
+  it('counts skipped files apart from the new ones and lists them with their reason before the reader confirms', () => {
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed('W/CAD/a.dwg'), pathed('W/CAD/b.dwg'), pathed('W/Big.pdf', 2048)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+        refusalOf,
+      })
+    )
+    expect(screen.getByTestId('folder-upload-count-new')).toHaveTextContent('1')
+    expect(screen.getByTestId('folder-upload-count-folders')).toHaveTextContent('1')
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('3 files will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons[0]).toBe('File type not accepted: .dwg (2)')
+    expect(reasons[1]).toMatch(/^1 file is larger than /)
+    expect(refused).toHaveTextContent('W/CAD/a.dwg')
+    expect(refused).toHaveTextContent('W/Big.pdf')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
+  it('offers nothing to upload when every file would be skipped', () => {
+    renderDialog(
+      buildFolderUploadPlan({ files: [pathed('W/a.dwg')], documents: [], folders: [], currentFolderId: null, refusalOf })
+    )
+    expect(screen.getByTestId('folder-upload-count-folders')).toHaveTextContent('0')
+    expect(screen.getByTestId('folder-upload-confirm')).toBeDisabled()
+  })
+})

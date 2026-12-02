@@ -141,7 +141,7 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
-    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, project-upload-trigger, folder-upload-confirm]
+    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek
@@ -204,7 +204,7 @@ features:
         where: {kind: [plan_list]}
     visits: [/app/search]
     agent_tools: [knowledge_search, workspace__search]
-    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder]
+    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder, files-search-clear]
   - id: docs.filing
     capability: Documents and the Ablage
     label: Ablagevorschläge

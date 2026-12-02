@@ -1,11 +1,9 @@
 import {
-  Check,
   CheckSquare,
   Copy,
   CopyPlus,
   Download,
   FileDown,
-  Folder,
   FolderInput,
   FolderOpen,
   FolderTree,
@@ -100,7 +98,6 @@ export interface DocumentActionLabels {
   reingesting: string
   cancel: string
   cancelling: string
-  allFiles: string
 }
 
 export interface DocumentActionEntriesInput {
@@ -126,7 +123,6 @@ export interface DocumentActionEntriesInput {
   onDelete: () => void
   onReingest: () => void
   onCancel: () => void
-  onMove: (folderId: string | null, folderName: string) => void
   onCopyOriginPath?: () => void
   onCopyLink?: () => void
   onOpenNewTab?: () => void
@@ -181,7 +177,6 @@ export function documentActionEntries({
   onDelete,
   onReingest,
   onCancel,
-  onMove,
   onCopyOriginPath,
   onCopyLink,
   onOpenNewTab,
@@ -206,7 +201,7 @@ export function documentActionEntries({
     }
     if (kind === 'reingest') return canManage && reingestOffer(document) !== null
     if (kind === 'cancel') return canManage && cancelOffer(document)
-    if (kind === 'move') return canManage && Boolean(destinations && destinations.length > 0)
+    if (kind === 'move') return canManage && Boolean(onPickMoveTarget && destinations && destinations.length > 0)
     if (kind === 'duplicate') return canManage && Boolean(onDuplicate && labels.duplicate)
     if (kind === 'copyTo') return Boolean(onPickCopyTarget && labels.copyTo && destinations)
     return canManage
@@ -351,45 +346,15 @@ export function documentActionEntries({
       testId: 'document-action-rename',
     })
   }
-  if (offers('move') && destinations && onPickMoveTarget) {
+  if (offers('move') && onPickMoveTarget) {
     entries.push({
       type: 'item',
       id: 'move',
       label: labels.move,
       icon: FolderInput,
+      disabled: isMoving,
       onSelect: onPickMoveTarget,
       testId: 'document-action-move',
-    })
-  } else if (offers('move') && destinations) {
-    const current = document.folderId ?? null
-    entries.push({
-      type: 'sub',
-      id: 'move',
-      label: labels.move,
-      icon: FolderInput,
-      testId: 'document-action-move',
-      items: [
-        {
-          type: 'item',
-          id: 'move-root',
-          label: labels.allFiles,
-          icon: current === null ? Check : Folder,
-          disabled: isMoving || current === null,
-          onSelect: () => onMove(null, labels.allFiles),
-          testId: 'document-move-root',
-        },
-        ...destinations.map(({ folder, label }) => {
-          const here = document.folderId === folder.id
-          return {
-            type: 'item' as const,
-            id: `move-${folder.id}`,
-            label,
-            icon: here ? Check : Folder,
-            disabled: isMoving || here,
-            onSelect: () => onMove(folder.id, label),
-          }
-        }),
-      ],
     })
   }
   if (offers('duplicate') && onDuplicate && labels.duplicate) {

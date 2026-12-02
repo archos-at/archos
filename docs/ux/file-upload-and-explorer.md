@@ -255,6 +255,10 @@ decorated afterwards. Where each one landed:
    file's menu is headed by a disabled „Nur lesen“ entry, as a folder's is.
    The list sorts filenames with a numeric collator so `Plan_2` precedes
    `Plan_10` — a set of drawings is numbered, and lexicographic order scatters it.
+   The server pages a level by name in the same order (the ICU collation
+   `natural_name`, migration 0284), so a page loaded later never inserts files
+   above rows already shown. Folders follow the sort by name and by date; by
+   size or status they stay A to Z.
 8. **Aesthetic and minimalist design.** A row is one line of one height in
    every live phase: queued, sending, being read and read. The file's byte
    track sits on the row's bottom edge instead of on a line of its own, and
@@ -928,6 +932,68 @@ take the reader there.
   narrows the loaded rows to the same subtree in the browser (`filesUnderFolder`);
   Enter's content search and the shelf search pass `folderId` to `POST /api/search`,
   which already searches a folder with its subfolders.
+- **Folders are found by name too.** The name search lists the folders whose
+  name holds the query above the file hits, as tiles or rows the way a level
+  shows them, each with its place (the folder it lies in) on the tile or in the
+  „Ort“ column. The match runs in the browser over the folder tree the shelf has
+  already read, so a hidden or unreadable folder is never found; it ignores case
+  and spells ä ö ü ß as ae oe ue ss as `fold_german` does for file names, and
+  drops other accents (`foldersMatching` in `lib/folder-query-match.ts`). Kept
+  to „Dieser Ordner“ it looks below that folder only. Pressing a found folder
+  clears the search and opens it (`NameSearchResults`, `useSearchHits`).
+- **Hits can be picked.** Every gesture of the level works over the hits, found
+  folders and files alike: Ctrl/Cmd + click, Shift + click, the lasso, Ctrl + A,
+  „Auswählen“ in a file's menu, the selection bar and its right-click menu
+  (move, copy, ZIP, delete), and dragging hits onto a found folder. What is
+  picked is what the query shows: a narrower query drops the hits it no longer
+  finds from the selection, and leaving or entering the search ends it. Hits lie
+  in many folders, so the right to change is asked per hit: a file may move or
+  go to the Papierkorb only out of a folder the reader may write, a folder only
+  when the reader may write it and the folder it lies in
+  (`changeableKeyTest` in `lib/changeable-key.ts`). „Verschieben“ and „Löschen“
+  are offered while at least one picked hit may change; the run then carries
+  only those, and a toast says how many stay where they are. A hit in a
+  read-only folder does not lift for a move (it still drags out to the desktop)
+  (`useSearchPicking`). The runs are the level's own: one move run, one copy
+  run, one bin run, one ZIP, over ids from anywhere on the shelf.
+
+### A folder has a link
+
+**Date:** 2026-12-02 · **Surfaces:** project Dateien, the Bürobibliothek, Meine Ablage
+
+A folder's ⋯ and context menu carry „In neuem Tab öffnen“ and „Link kopieren“, as a
+file's do, on a folder the reader may only read too. The link is the explorer's own
+address on the page the shelf lives on, with only `?folder=<id>` (`explorerLink` in
+`lib/explorer-link.ts`, which the file's link with `?folder=<id>&doc=<id>` uses as well),
+so a project folder links into that project's Dateien, an Archiv folder into the
+Bürobibliothek, a Meine Ablage folder into Meine Ablage; `useFolderParam` opens it.
+A middle click on a folder tile, row or crumb opens that folder in a new tab and leaves
+this one where it is (`opensInNewTabOnMiddleClick`). Ctrl or Cmd + click keeps selecting
+the folder, as above: a new tab from the keyboard and mouse together is the middle button.
+
+### The folder tree beside the listing
+
+**Date:** 2026-12-02 · **Surfaces:** project Dateien, the Bürobibliothek, Meine Ablage (desktop widths only)
+
+Breadcrumbs and the back control reach a folder one level at a time; another branch meant
+going up and down, and a drag into it meant resting on crumbs. A folder tree, as Finder,
+Explorer and Drive keep one, is the shortcut, but most readers never need it, so it is
+**hidden until the reader turns it on**: one ghost glyph (`PanelLeftOpen`, its name as the
+tooltip, „Ordnerleiste einblenden“) beside the explorer's view controls, the view toggle on
+the Bürobibliothek and Meine Ablage, beside the ⋯ that holds the view in a project. The
+choice is remembered in the browser (`files.tree.shown`). Below `md` (a phone, a phone on
+its side) neither the toggle nor the column is there (`DesktopLayoutOnly`); nor on a shelf
+without folders, nor while the folders could not be read.
+
+| What | Rule | Where |
+|---|---|---|
+| What it lists | The loaded folder tree (`folderNav.folders`: a hidden or unreadable folder is not in it), „Alle Dateien“ first, then each level in natural name order (`sortFolders` by name, numeric: „Plan 2“ before „Plan 10“) | `lib/folder-tree-rows.ts` (`folderChildren`, `folderTreeRows`) |
+| How it looks | A 240px column on the paper, no heading, no border, no counts, badges or buttons on a row. One 32px line per folder (44 under a finger): its chevron (muted, only where it has subfolders), the folder glyph, the name cut at its end with the whole name as its title, indented 14px a level, 13px muted text. The open folder is the picked grey (`bg-selected`) in ink at 500, the hover the one wash (`bg-hover`) | `components/folder-tree.tsx` |
+| Opening | A click on a row opens that folder, the same `?folder=` the tiles and crumbs use (`onNavigate`); the chevron folds and unfolds without opening. The open folder's ancestors unfold by themselves | `useFolderTreeExpansion` |
+| What stays unfolded | Per shelf in the browser (`files.tree.expanded:<shelf>:<project>`), every read and write in a try, as the view choice is | `hooks/use-folder-tree-state.ts` |
+| The keyboard | A WAI-ARIA tree (`role="tree"`, `treeitem` with `aria-level`, `aria-expanded`, `aria-selected` and `aria-current` on the open folder), one tab stop: ↑ ↓ move, → unfolds or steps to the first subfolder, ← folds or steps to the parent, Home and End, Enter or Space opens. The listing's roving focus, lasso, type-ahead and Backspace stay in the listing's own root, which the tree is not inside | `folderTreeStep` |
+| A drop target | Every row takes what a folder tile takes, through the same `useFolderDropTarget` and the same handlers: a document, a folder or a selection moves (Alt copies), desktop files upload into that folder, a read-only folder refuses with its reason, a folder that cannot go there is not offered. A folded row unfolds after `SPRING_OPEN_MS` under a resting drag, so a drag can be carried down the tree | `FolderTreeItem` |
+| Its menu | A right click on a row is the tile's folder menu (`FolderNavMenu`, which the tiles and rows of the listing use as well); „Umbenennen …“ renames in the row | `components/folder-nav-menu.tsx` |
 
 ### A ZIP is a folder that has not been unpacked yet
 
@@ -954,12 +1020,49 @@ Three decisions worth keeping:
   enforces and not in the chat, where an archive is not a document. `.ifczip`
   stays a model: the pattern needs the dot.
 
+### Moving one file or folder: the folder picker
+
+**Date:** 2026-12-02
+
+„Verschieben nach …“ on one file or one folder, from its ⋯ or its right-click
+menu, opens the same searchable folder picker a selection opens
+(`FolderPickerSheet`), with a mouse as with a finger. It used to be a flyout
+submenu on a desk, every folder as a path in a box of 16 × 18 rem with no
+search: past a few dozen folders the one you wanted was a long scroll away,
+and the flyout closed when the pointer slipped off it. The picker lists every
+folder by its full path, narrows as you type, marks where the item lies as
+„Hier“ and refuses it, and refuses what the folder tree would not accept (a
+folder into itself or below itself, `canAcceptMove`). A pick runs the single
+move it ran before: a file through the document move with its name-conflict
+question, a folder through the folder tree's move. Closing the picker, by a
+pick or by Escape, gives focus back to the file or folder it was opened from,
+or to its neighbour once the item has left the level (`objectAnchors`).
+„Kopieren nach …“ already opened the picker and returns focus the same way.
+`ActionMenu` has no submenu entry any more.
+
+**A new folder from the picker.** Where the shelf may create folders, the
+picker ends in „Neuer Ordner“ (`FolderCreateContext`, provided by
+`FileWorkspace`; `folder-picker-create.tsx`). It creates inside the highlighted
+destination, the row last focused, or at the top level when none is, and says
+which („Neuer Ordner in „Statik““). It goes through the folder tree's create,
+the request „Ordner anlegen“ sends (`useFolderTree().createFolder`), so a
+read-only folder refuses and a taken name is reported by name, with the name
+left in the field to change. It is not offered where the reader may not write
+the highlighted destination (`mayWriteAt`), nor to a reader who may not manage
+the shelf. The new folder then stands in the list, the search cleared,
+highlighted and focused as the destination: Enter or a click moves there.
+Nothing moves on the create alone, because a pick in this picker is the move
+itself. Escape in the name field closes the field, not the picker, and puts
+focus back on „Neuer Ordner“. The pickers of the E-Mail-Eingang have no shelf
+create behind them and offer none.
+
 ### Picking files and folders together
 
 The selection works as in Finder, on folders as on files: Ctrl or Cmd + click
 adds or takes out one item, Shift + click takes the range between the last
 click and this one in the order on screen, a box drawn from empty space (the
-lasso) takes every tile or row it touches, and Ctrl + A takes the whole level.
+lasso) takes every tile or row it touches, and Ctrl + A takes the whole level
+(during a name search, every hit: see „Where a found file lies“ above).
 Ctrl + click on a folder selects it and does not open it. A folder carries the
 same mark as a file: the check on its tile, the checkbox on its row; while
 picking, a press on a folder toggles it, as a press on a file does. „Alle
@@ -1114,7 +1217,7 @@ handler asks it first. What holds at each stage:
 
 | Stage | Rule | Where |
 |---|---|---|
-| Start | A document or folder lifts only where the reader may write (ADR-0088): moving it out of a read-only level is a write the server refuses. Not while a search is in force: the folders and the path are hidden then, so a card that lifted had nowhere to go. The drag records what it carries and where from (`internalDragSource`) | `file-browser-pane.tsx` (`liftable`), `documentDragProps`, `folderDragProps` |
+| Start | A document or folder lifts only where the reader may write (ADR-0088): moving it out of a read-only level is a write the server refuses. While a name search is in force a hit lifts when its own folder may be written, and the found folders are where it can go (`liftableHit`); never over the semantic results. The drag records what it carries and where from (`internalDragSource`) | `file-browser-pane.tsx` (`liftable`), `documentDragProps`, `folderDragProps` |
 | A selection | A drag that starts on a file or a folder of a selection of two or more carries every selected item (`SELECTION_DRAG_TYPE`, the selection keys; `DOCUMENT_IDS_DRAG_TYPE` still lists the files), shows „3 Objekte“ („3 Dateien“ when only files are picked) as its drag image, and a drop on a folder, a crumb or the level moves them together as one server run (`useSelectionMoveRun`, one toast) and ends the selection. A single selected folder dragged alone is still the single folder move. Right-clicking a selected file or folder opens the selection's menu (move, „Als ZIP herunterladen“, „{n} Objekte löschen…“, clear) instead of its own. „Löschen“ beside „Verschieben“ in the selection bar (a glyph alone on a phone) asks once, in one dialog that says how many items go to the Papierkorb, a folder with everything in it, and until when they can be restored (on Meine Ablage too, which has a Papierkorb of its own since 2026-12-02). When a selected folder is read-only for the reader, the dialog names how many and that they stay where they are. The files and folders leave the listing at once; a server run (`POST /api/documents/bin-runs` with `documentIds` and `folderIds`, job `bin_documents`) bins each folder through the single folder delete and each file through the single document bin, and the browser only polls it. One toast counts them and offers „Rückgängig“ for all (`POST /api/documents/bin-runs/{runId}/restore`); what the reader may not delete comes back to the listing and a second toast counts it | `selection-group.tsx` (`useSelectionGroup`), `selection-delete.tsx`, `use-document-bin-run.ts`, `use-selection-move-run.ts`, `useDocumentDragProps`, `useFolderDragProps`, `draggedItems`, `DocumentSelectionMenuContext` |
 | Out of the browser | A single file carries a `DownloadURL` (`type:name:/api/documents/{id}/download?redirect=1`), so Chromium-based browsers save it where it is dropped, on the desktop or into a mail; the route checks and records the download as the „Herunterladen“ press does and answers `302` to the presigned URL. A selection carries no `DownloadURL` | `downloadUrlOf`, `documentDragProps` |
 | While in the air | The live shelf holds its re-reads (`isInternalDragActive`, a file drag over the workspace, and while a delete or move run of a selection works, so binned or moved items do not flicker back): a re-read re-renders the card under the pointer and the browser cancels the drag | `use-file-workspace-changes.ts` (`holdWhile`) |
@@ -1125,6 +1228,7 @@ handler asks it first. What holds at each stage:
 | Nobody took it | The window guard gives a file drag „no drop" and stops the browser opening the file; it leaves every in-page drag alone, so text still drops into a field | `useWindowDragGuard` |
 | Drop | The files are read synchronously from the event (`readDrop`): folders through the entries API, loose items an entry cannot describe (an Outlook attachment), and a root file the entries API cannot open from the plain list. NAS and VCS metadata directories (`@eaDir`, `.git`, `#recycle`, …) are skipped; what could not be read, and a bound reached, are said | `lib/dropped-entries.ts` |
 | After the drop | The drop goes to the folder it was aimed at, read once into `base` so walking elsewhere while the plan dialog is open changes nothing. A drop while another is being planned, shown or uploaded, or before the folders are loaded, is queued and goes next; the reader is told | `useShelfUpload` |
+| The plan says what will be skipped | Before anything is confirmed, the plan asks the uploader which files it will refuse (`refusalOf` on the shelf's upload, the same `uploadRefusal` predicate `validateFileUpload` applies: the accepted types with the image and IFC switches, the file size limit, the IFC limit for a model). Those rows are „Wird übersprungen“, never „neu“: the dialog counts them apart („3 Dateien werden übersprungen“), names the types („Dateityp wird nicht angenommen: .dwg (2)“) and the limits, lists every path, and copies them. They are not probed, not sent, and a folder that would hold only them is not created by the ensure request, since the planned folders come from the admitted files alone. A drop of loose files that needs no decision still goes straight to the upload, which says what it skipped. Which types are accepted is unchanged | `lib/folder-upload-plan.ts` (`refusalOf`, `admittedFiles`), `validation.ts` (`uploadRefusal`), `folder-upload-dialog/refused-section.tsx` |
 | A ZIP inside a dropped folder | Unpacks under that folder, beside the files it came with | `lib/expand-zip.ts` (`folderOf`) |
 | The report | The success toast counts what the server took (`uploadFiles` resolves with it), not what the plan selected | `useShelfUpload.applyFolderPlan` |
 | A move is answered | Optimistic, and the toast offers it back („Rückgängig", the same move the other way, with no undo of its own). A refusal is said by its reason, read from the answer's status and `details` and never its English (`lib/move-refusal.ts`): only readable (403), a namesake where a folder would land (`folder-name-taken`, which a rename and a create now say too, instead of a 500), an IFC model bound for a restricted folder, a folder deleted meanwhile. Live re-reads wait while a folder move is on the wire, as they do for documents | `useDocumentMoves`, `useFolderTree`, `lib/documents/folder-route-handlers.ts` |

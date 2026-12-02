@@ -82,6 +82,8 @@ export function sortFiles<T extends RankedFile>(files: readonly T[], sort: FileS
 
 export function sortFolders<T extends FolderItem>(folders: readonly T[], sort: FileSort, locale?: string): T[] {
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
-  const sign = sort.key === 'name' && sort.direction === 'desc' ? -1 : 1
-  return [...folders].sort((a, b) => sign * collator.compare(a.name, b.name))
+  const byName = (a: T, b: T) => collator.compare(a.name, b.name)
+  const sign = sort.direction === 'desc' ? -1 : 1
+  if (sort.key === 'added') return [...folders].sort((a, b) => sign * (timeOf(a.createdAt ?? '') - timeOf(b.createdAt ?? '')) || byName(a, b))
+  return [...folders].sort((a, b) => (sort.key === 'name' ? sign : 1) * byName(a, b))
 }

@@ -36,8 +36,10 @@ import { FOLDER_SHEET, FOLDER_WELL, FolderCardFrame } from './folder-card-frame'
 import { FileTileBody, TileShell } from './file-tile'
 import { FolderAccessMark, FolderReadOnlyBadge, useFolderOwnAccessLabel } from './folder-access-mark'
 import { FolderReadState } from './folder-read-state'
+import { FolderPlace } from './folder-place'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import type { FolderItem } from './project-file-workspace'
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 
 export interface FolderNavProps {
   folders: FolderItem[]
@@ -184,6 +186,7 @@ export function FolderBreadcrumbRow({
                   <button data-attr="files-navigate"
                     type="button"
                     onClick={() => onNavigate(null)}
+                    onAuxClick={opensInNewTabOnMiddleClick({ folderId: null })}
                     className="hover:text-foreground transition-colors rounded-inline whitespace-nowrap px-1"
                   >
                     {allLabel}
@@ -224,6 +227,7 @@ export function FolderBreadcrumbRow({
                             className="max-w-48 truncate hover:text-foreground transition-colors px-1"
                             title={folder.name}
                             onClick={() => onNavigate(folder.id)}
+                            onAuxClick={opensInNewTabOnMiddleClick({ folderId: folder.id })}
                           >
                             {folder.name}
                           </button>
@@ -261,6 +265,7 @@ export interface FolderTileProps {
   onDropFiles?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void
   selection?: { checked: boolean; onToggle: (key: SelectionKey) => void }
+  where?: string
 }
 
 export type DropFilesInFolder = (
@@ -408,6 +413,7 @@ export function FolderCard({
   onDropFiles,
   onFileAim,
   selection,
+  where,
 }: FolderTileProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const { openLabel, lockLabel } = useFolderLabels(folder)
@@ -490,7 +496,8 @@ export function FolderCard({
                 folder owner's words, cut on this line with the whole of it as its title: a line of its own grew the card. */}
             {!editing && (
               <p className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1.5 text-xs tabular-nums">
-                <span className="shrink-0">{t('folders.items', { count: itemCount })}</span>
+                {where && <FolderPlace place={where} className="shrink" testId="folder-card-where" />}
+                <span className="shrink-0">{where ? `· ${t('folders.items', { count: itemCount })}` : t('folders.items', { count: itemCount })}</span>
                 <FolderReadState tally={knowledge} exceptionsOnly className="min-w-0" />
                 {folder.description && (
                   <span className="min-w-0 truncate" title={folder.description} data-testid={`folder-description-${folder.id}`}>

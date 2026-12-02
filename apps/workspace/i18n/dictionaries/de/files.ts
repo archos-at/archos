@@ -433,7 +433,7 @@ export const files: typeof en.files = {
     searchPlaceholderOffice: 'In der Bürobibliothek suchen …',
     searchPlaceholderPersonal: 'In meiner Ablage suchen …',
     searchLabel: 'Dateien durchsuchen',
-    noMatch: 'Keine Dateien entsprechen „{query}“',
+    noMatch: 'Keine Dateien oder Ordner entsprechen „{query}“',
     noMatchDescription:
       'Versuchen Sie einen anderen Namen, ein Schlagwort oder eine Beschreibung – oder löschen Sie die Suche, um alle Dateien zu sehen.',
     clearSearch: 'Suche löschen',
@@ -487,6 +487,8 @@ export const files: typeof en.files = {
     items: '{count, plural, one {# Element} other {# Elemente}}',
     openFolder: 'Ordner „{name}“ öffnen',
     breadcrumb: 'Ordnerpfad',
+    treeShow: 'Ordnerleiste einblenden',
+    treeHide: 'Ordnerleiste ausblenden',
     hiddenLevels: '{count, plural, one {# weitere Ebene} other {# weitere Ebenen}}',
     movedFolder: '„{name}“ nach „{parent}“ verschoben.',
     moveFolderError: 'Der Ordner konnte nicht verschoben werden. Bitte erneut versuchen.',
@@ -720,6 +722,7 @@ export const files: typeof en.files = {
     returned: '{count, plural, one {# Objekt ist wieder an seinem alten Platz.} other {# Objekte sind wieder an ihrem alten Platz.}}',
     returnFailed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht zurückverschoben werden und {count, plural, one {bleibt} other {bleiben}} am neuen Platz.',
     returnError: 'Die Auswahl konnte nicht zurückverschoben werden. Bitte versuchen Sie es erneut.',
+    readOnlyStay: '{count, plural, one {# Objekt liegt in einem Ordner, den Sie nur lesen dürfen; es bleibt, wo es ist.} other {# Objekte liegen in Ordnern, die Sie nur lesen dürfen; sie bleiben, wo sie sind.}}',
     mixed: {
       dragCount: '{count, plural, one {# Objekt} other {# Objekte}}',
       moved: '{count, plural, one {# Objekt nach „{folder}“ verschoben.} other {# Objekte nach „{folder}“ verschoben.}}',
@@ -781,6 +784,10 @@ export const files: typeof en.files = {
     here: 'Hier',
     chosen: 'Gewählt',
     close: 'Schließen',
+    newFolder: 'Neuer Ordner',
+    newFolderIn: 'Neuer Ordner in „{parent}“',
+    create: 'Anlegen',
+    cancel: 'Abbrechen',
   },
   copyRun: {
     copyWord: 'Kopie',
@@ -955,6 +962,16 @@ export const files: typeof en.files = {
     excludedExplain:
       'Ihr Büro hat diese Begriffe als sensibel eingestuft, deshalb werden die Dateien nicht hochgeladen: Sie verlassen Ihren Rechner nicht. Gehört eine davon doch nach {productName}, haken Sie sie an.',
     releaseFile: 'Trotzdem hochladen',
+    refused: {
+      title: '{count, plural, one {# Datei wird übersprungen} other {# Dateien werden übersprungen}}',
+      explain: 'Diese Dateien nimmt der Upload nicht an. Ordner, die nur sie enthalten würden, werden nicht angelegt.',
+      types: '{count, plural, one {Dateityp wird nicht angenommen} other {Dateitypen werden nicht angenommen}}: {extensions}',
+      tooLarge: '{count, plural, one {# Datei ist} other {# Dateien sind}} größer als {limit}',
+      noExtension: 'ohne Endung',
+      rowType: 'Dateityp {extension} wird nicht angenommen',
+      rowImage: 'Bild: keine Bilderkennung eingerichtet',
+      rowTooLarge: '{size}, das Limit liegt bei {limit}',
+    },
     revision: {
       title: '{count, plural, one {# neue Fassung} other {# neue Fassungen}}',
       consequence:
@@ -980,6 +997,7 @@ export const files: typeof en.files = {
       keepBoth: 'Beide behalten',
       skipped: 'Übersprungen',
       excluded: 'Nicht hochgeladen',
+      refused: 'Wird übersprungen',
     },
     confirm: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}',
     confirmWithRevisions: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}, {revisions} davon als neue Fassung',

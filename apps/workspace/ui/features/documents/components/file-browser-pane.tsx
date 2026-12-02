@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils'
 import { Fragment, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import type { FileItem, FolderItem } from '../file-types'
-import { CheckSquare, Search, FilterX, FolderOpen } from 'lucide-react'
+import { CheckSquare, FilterX, FolderOpen } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -12,23 +12,24 @@ import { ProjectSectionPlace, useSectionPlaceSlot, useSectionTabActionsSlot } fr
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { tagLabel } from '@/lib/documents/tag-vocabulary'
-import { fileMatchesQuery } from '../lib/file-query-match'
 import type { FileSearch } from '../hooks/use-file-search'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 import { useLevelDirection } from '../hooks/use-level-direction'
 import { motion } from '@/components/motion'
 import { ActionMenu } from '@/components/ui/action-menu'
-import { useMoveInSheet } from './document-actions'
 import type { FileCardProps } from './file-card'
 import { FileTile } from './file-browser-tile'
 import { SemanticSearchResults } from './file-browser-semantic-results'
+import { NameSearchResults } from './file-browser-search-results'
+import { useSearchHits } from '../hooks/use-search-hits'
 import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
 import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
 import { FileListView } from './file-list-view'
 import { FolderRow } from './folder-table-row'
-import { FolderActionsTrigger, FolderObjectMenu } from './folder-object-menu'
+import { FolderActionsTrigger } from './folder-object-menu'
+import { FolderNavMenu } from './folder-nav-menu'
+import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
@@ -36,7 +37,6 @@ import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
 import { LoadMore } from '@/components/ui/load-more'
-import { withoutOlderRevisions } from '../lib/revision-chain'
 import {
   FolderBreadcrumbRow,
   FolderCard,
@@ -45,7 +45,7 @@ import {
 import type { DropDocuments, FileDropAim } from '../hooks/use-document-drag'
 import { CONTENT_MAX, FileBrowserSkeleton, levelTransition } from './file-browser-skeleton'
 import { mayWriteAt, type BriefSlice, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
-import { canAcceptFolderDrop, folderDepthOf } from '../lib/folder-nesting'
+import { folderDepthOf } from '../lib/folder-nesting'
 import { useSelectionGestures } from '../hooks/use-selection-gestures'
 import { useLevelUpKeys } from '../hooks/use-level-up-keys'
 import { useFilePlace } from '../hooks/use-file-place'
@@ -143,16 +143,16 @@ export function FileBrowserPane({
   const levelDocumentIds = useMemo(() => files.map((file) => file.id), [files])
   const orderedSlice = useMemo(() => (slice ? sortFiles(slice.files, sort, locale) : []), [slice, sort, locale])
 
-  const filteredFiles = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return orderedFiles
-    const matches = (searchFiles ?? files).filter((f) => fileMatchesQuery(f, q, (tag) => tagLabel(tag, t)))
-    return sortFiles(withoutOlderRevisions(matches, showOlderRevisions), sort, locale)
-  }, [orderedFiles, files, searchFiles, query, sort, locale, showOlderRevisions, t])
+  const hits = useSearchHits({ query, files, searchFiles, folders: folderNav?.folders, searchFolderId, sort, showOlderRevisions })
+  const searching = hits.searching
 
   const currentFolderId = folderNav?.currentFolderId ?? null
   const writableHere = mayWriteAt(folderNav, currentFolderId)
-  const liftable = Boolean(onDropDocumentInFolder) && writableHere && query.trim() === '' && !semantic.active
+  const liftable = Boolean(onDropDocumentInFolder) && writableHere && !searching && !semantic.active
+  const liftableHit = useCallback(
+    (file: FileItem) => Boolean(onDropDocumentInFolder) && !semantic.active && mayWriteAt(folderNav, file.folderId ?? null),
+    [onDropDocumentInFolder, semantic.active, folderNav]
+  )
   const [createFolderIn, setCreateFolderIn] = useState<string | null | undefined>(undefined)
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
 
@@ -201,10 +201,9 @@ export function FileBrowserPane({
   )
 
   const picking = selection?.active === true
-  const gestures = useSelectionGestures(selection?.onReplace && !semantic.active && query.trim() === '' ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
+  const gestures = useSelectionGestures(selection?.onReplace && !semantic.active ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
   useLevelUpKeys(gestures.ref, folderNav, !semantic.active && query.trim() === '', picking)
   const toggleSelected = selection?.onToggle ?? noToggle
-  const moveInSheet = useMoveInSheet()
   const place = useFilePlace(folderNav, onShowInFolder)
 
   const fileCard = (file: FileItem, extra: { match?: FileCardProps['match']; where?: string } = {}) => (
@@ -217,7 +216,7 @@ export function FileBrowserPane({
       showAssignment={showAssignment}
       renderActions={renderActions}
       wrapFile={wrapFile}
-      draggable={liftable}
+      draggable={searching ? liftableHit(file) : liftable}
       selecting={picking && !extra.match}
       checked={selection?.selectedKeys.has(documentKey(file.id)) === true}
       onToggle={toggleSelected}
@@ -226,13 +225,19 @@ export function FileBrowserPane({
     />
   )
 
-  const folderTile = (folder: FolderItem, asRow: boolean) => {
+  const openFound = (id: string | null) => {
+    clearSearch()
+    folderNav?.onNavigate(id)
+  }
+  const folderTile = (folder: FolderItem, asRow: boolean, found = false) => {
+    const open = found ? openFound : folderNav!.onNavigate
     const props = {
       folder,
+      where: found ? place?.of(folder.parentId) : undefined,
       itemCount: folderItemCount(folder.id),
       lastModified: folderLastModified(folder.id),
       knowledge: folderAggregates.tallies.get(folder.id),
-      onOpen: folderNav!.onNavigate,
+      onOpen: open,
       onRenameFolder: folderNav!.onRenameFolder,
       onDeleteFolder: folderNav!.onDeleteFolder,
       onDropDocument: onDropDocumentInFolder,
@@ -249,34 +254,18 @@ export function FileBrowserPane({
     const tile = asRow ? <FolderRow {...props} /> : <FolderCard {...props} />
     if (!folderNav) return tile
     return (
-      <FolderObjectMenu
+      <FolderNavMenu
         folder={folder}
-        folders={folderNav.folders}
-        canAcceptMove={(target) => canMoveFolderTo(folder.id, target)}
-        onOpen={() => folderNav.onNavigate(folder.id)}
+        folderNav={folderNav}
+        canMoveFolderTo={canMoveFolderTo}
+        onMoveFolder={onDropFolderInFolder}
+        onOpen={() => open(folder.id)}
         onNewInside={() => setCreateFolderIn(folder.id)}
         onRename={() => setEditingFolderId(folder.id)}
-        onDescribe={
-          folderNav.onDescribeFolder && folder.access !== 'read'
-            ? () => folderNav.onDescribeFolder?.(folder.id)
-            : undefined
-        }
-        onMove={
-          onDropFolderInFolder
-            ? (parentId) => void onDropFolderInFolder(folder.id, parentId)
-            : undefined
-        }
-        onAccess={
-          folderNav.onEditFolderAccess ? () => folderNav.onEditFolderAccess?.(folder.id) : undefined
-        }
-        onDelete={() => void folderNav.onDeleteFolder(folder.id)}
-        onCopy={folderNav.onCopyFolder ? (parentId, parentName) => folderNav.onCopyFolder?.(folder.id, parentId, parentName) : undefined}
-        readOnly={folderNav.readOnly === true || folder.access === 'read'}
-        moveInSheet={moveInSheet}
         asChild={asRow}
       >
         {tile}
-      </FolderObjectMenu>
+      </FolderNavMenu>
     )
   }
 
@@ -284,22 +273,7 @@ export function FileBrowserPane({
 
   const navDirection = useLevelDirection(folderDepth)
 
-  const canAcceptFolder = useCallback(
-    (draggedId: string, targetId: string | null): boolean | string => {
-      if (!canAcceptFolderDrop(folderNav, draggedId, targetId)) return false
-      const all = folderNav?.folders ?? []
-      const dragged = all.find((folder) => folder.id === draggedId)
-      const clash = dragged && all.some((folder) => folder.parentId === targetId && folder.id !== draggedId && folder.name === dragged.name)
-      if (!dragged || !clash) return true
-      const parent = (targetId && all.find((folder) => folder.id === targetId)?.name) || t('folders.allFiles')
-      return t('folders.nameTaken', { name: dragged.name, parent })
-    },
-    [folderNav, t]
-  )
-  const canMoveFolderTo = useCallback(
-    (draggedId: string, targetId: string | null) => canAcceptFolder(draggedId, targetId) === true && mayWriteAt(folderNav, targetId),
-    [canAcceptFolder, folderNav]
-  )
+  const { canAcceptFolder, canMoveFolderTo } = useFolderDropRules(folderNav)
 
   const childFolders = useMemo(
     () => sortFolders((folderNav?.folders ?? []).filter((f) => f.parentId === currentFolderId), sort, locale),
@@ -354,11 +328,11 @@ export function FileBrowserPane({
     )
   }
 
-  const searching = query.trim() !== ''
   const currentFolder =
     folderNav && currentFolderId ? (folderNav.folders.find((folder) => folder.id === currentFolderId) ?? null) : null
   const levelEmpty = files.length === 0 && childFolders.length === 0 && !paging?.hasMore
   const bothKinds = Boolean(folderNav) && childFolders.length > 0 && orderedFiles.length > 0
+  const nothingToPick = searching ? hits.keys.length === 0 : orderedFiles.length === 0 && childFolders.length === 0
 
   const pagingFooter = paging ? (
     <LoadMore
@@ -413,8 +387,8 @@ export function FileBrowserPane({
               size="sm"
               className="gap-1.5"
               onClick={selection.onStart}
-              disabled={orderedFiles.length === 0 && childFolders.length === 0}
-              title={orderedFiles.length === 0 && childFolders.length === 0 ? t('selection.nothingToPick') : t('selection.start')}
+              disabled={nothingToPick}
+              title={nothingToPick ? t('selection.nothingToPick') : t('selection.start')}
               data-testid="selection-start"
             >
               <CheckSquare className="size-4" aria-hidden />
@@ -431,7 +405,7 @@ export function FileBrowserPane({
           title={t('browser.searchTitle', { query: query.trim() })}
           trail={<span className="min-w-0 truncate">{searchFolderId && place ? place.of(searchFolderId) : nav('sections.files')}</span>}
           up={searchUp}
-          count={paging?.hasMore ? undefined : t('browser.searchCount', { count: filteredFiles.length })}
+          count={paging?.hasMore ? undefined : t('browser.searchCount', { count: hits.keys.length })}
         />
       )}
       {/* What the agent knows about the level's whole subtree. Hidden while a
@@ -470,47 +444,19 @@ export function FileBrowserPane({
           place={place}
         />
       ) : searching ? (
-        filteredFiles.length === 0 && !paging?.hasMore && !paging?.loading ? (
-          <div className="p-8">
-            <EmptyState
-              variant="bare"
-              icon={Search}
-              title={t('browser.noMatch', { query })}
-              description={t(searchMatchesNamesOnly ? 'browser.noMatchNamesDescription' : 'browser.noMatchDescription')}
-              action={
-                <Button variant="secondary" size="sm" onClick={search.clear}>
-                  {t('browser.clearSearch')}
-                </Button>
-              }
-            />
-          </div>
-        ) : view === 'list' ? (
-          <div className={CONTENT_MAX}>
-            <FileListView
-              files={filteredFiles}
-              selectedFileId={selectedFileId}
-              onSelectFile={onSelectFile}
-              renderActions={renderActions}
-              wrapRow={wrapFileRow}
-              sort={sort}
-              onSortChange={onSortChange}
-              selection={selection}
-              place={place}
-            />
-            {pagingFooter}
-          </div>
-        ) : (
-          <div className={`${CONTENT_MAX} p-4`}>
-            <RovingGrid>
-              <FileGrid>
-                {filteredFiles.map((file) => (
-                  <Fragment key={file.id}>{fileCard(file, { where: place?.of(file.folderId) })}</Fragment>
-                ))}
-              </FileGrid>
-            </RovingGrid>
-            {pagingFooter}
-          </div>
-        )
+        <NameSearchResults
+          hits={hits}
+          query={query}
+          view={view}
+          namesOnly={searchMatchesNamesOnly}
+          onClear={search.clear}
+          pending={Boolean(paging?.hasMore || paging?.loading)}
+          footer={pagingFooter}
+          list={{ selectedFileId, onSelectFile, renderActions, wrapRow: wrapFileRow, sort, onSortChange, selection, place, draggable: liftableHit }}
+          fileCard={fileCard}
+          folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
+          whereOf={(folderId) => place?.of(folderId)}
+        />
       ) : slice ? (
         <BriefSliceListing
           slice={slice}

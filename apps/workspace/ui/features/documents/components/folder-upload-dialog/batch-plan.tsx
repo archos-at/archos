@@ -15,6 +15,7 @@ import { DecisionNote, DecisionSection } from '../upload-decision-atoms'
 import { PlanDetails } from './plan-details'
 import { RevisionSection } from './revision-section'
 import { ScreeningSection } from './screening-section'
+import { RefusedSection } from './refused-section'
 
 export function BatchPlan({
   plan,
@@ -76,6 +77,8 @@ export function BatchPlan({
       <RevisionSection plan={plan} pending={pending} destination={destination} onRevisionChange={onRevisionChange} />
 
       <ScreeningSection plan={plan} pending={pending} onReleaseChange={onReleaseChange} />
+
+      <RefusedSection plan={plan} />
 
       <PlanDetails plan={plan} />
     </div>

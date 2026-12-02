@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { useFileUpload, type UploadFilesOptions } from '@/features/documents/hooks/use-file-upload'
 import { useDocumentsStore } from '@/features/documents/store'
 import type { TrackedFile, TrackedFileStatus } from '@/features/documents/types'
+import type { UploadRefusal } from '../validation'
 
 export interface StoredUpload {
   documentId: string
@@ -30,6 +31,7 @@ interface UseOfficeShelfDocumentsReturn {
   isPolling: boolean
   error: string | null
   clearError: () => void
+  refusalOf: (file: File) => UploadRefusal | null
 }
 
 const NOT_STORED: ReadonlySet<TrackedFileStatus> = new Set<TrackedFileStatus>(['uploading', 'failed', 'canceled', 'held', 'deleting'])

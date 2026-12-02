@@ -53,7 +53,7 @@ function setup(overrides: Partial<ShelfUploadOptions> = {}) {
       handoverKey: null,
       endpoints: { folders: '/api/projects/p1/folders' },
     } as unknown as ShelfUploadOptions['shelf'],
-    upload: { uploadFiles },
+    upload: { uploadFiles, refusalOf: () => null },
     folders: FOLDERS,
     foldersReady: true,
     selectedFolderId: 'f2',
@@ -97,6 +97,14 @@ describe('useShelfUpload — where a drop lands', () => {
     await flush()
     expect(filed(uploadFiles)).toEqual([{ name: 'a.pdf', folderId: 'f1', path: 'Planung' }])
     expect(decision.propose.mock.calls[0][0]).toMatchObject({ currentFolderId: 'f1', screeningBasePath: 'Planung' })
+  })
+
+  it('plans with the uploader\'s own refusals, so the plan skips what the upload would refuse', async () => {
+    const refusalOf = vi.fn(() => ({ code: 'INVALID_TYPE' as const }))
+    const { result } = setup({ upload: { uploadFiles: vi.fn(async () => 0), refusalOf } })
+    act(() => result.current.handleUpload([pdf('a.dwg')]))
+    await flush()
+    expect(decision.propose.mock.calls[0][0]).toMatchObject({ refusalOf })
   })
 
   it('files a drop on „Alle Dateien" at the top level', async () => {

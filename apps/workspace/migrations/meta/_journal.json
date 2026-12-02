@@ -1989,6 +1989,13 @@
       "when": 1795604200000,
       "tag": "0283_personal_shelf_bin",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1795604300000,
+      "tag": "0284_natural_name_collation",
+      "breakpoints": true
     }
   ]
 }

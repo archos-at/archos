@@ -1,6 +1,6 @@
-import { Check, Copy, CopyPlus, Download, Folder, FolderInput, FolderPlus, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
+import { Copy, CopyPlus, Download, ExternalLink, FolderInput, FolderPlus, Link2, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
-import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
+import type { PathFolder } from '../lib/folder-path-label'
 
 export interface FolderActionLabels {
   open: string
@@ -8,7 +8,6 @@ export interface FolderActionLabels {
   rename: string
   move: string
   delete: string
-  allFiles: string
   access?: string
   describe?: string
   readOnly?: string
@@ -16,13 +15,14 @@ export interface FolderActionLabels {
   uploadInto?: string
   duplicate?: string
   copyTo?: string
+  copyLink?: string
+  openNewTab?: string
 }
 
 export interface FolderActionEntriesInput {
   folder: PathFolder
   labels: FolderActionLabels
   folders?: readonly PathFolder[]
-  canAcceptMove?: (targetFolderId: string | null) => boolean
   isMoving?: boolean
   onOpen: () => void
   onNewInside?: () => void
@@ -36,6 +36,8 @@ export interface FolderActionEntriesInput {
   onUploadInto?: () => void
   onDuplicate?: () => void
   onPickCopyTarget?: () => void
+  onCopyLink?: () => void
+  onOpenNewTab?: () => void
   readOnly?: boolean
 }
 
@@ -43,7 +45,6 @@ export function folderActionEntries({
   folder,
   labels,
   folders,
-  canAcceptMove,
   isMoving = false,
   onOpen,
   onNewInside,
@@ -57,6 +58,8 @@ export function folderActionEntries({
   onUploadInto,
   onDuplicate,
   onPickCopyTarget,
+  onCopyLink,
+  onOpenNewTab,
   readOnly = false,
 }: FolderActionEntriesInput): ActionMenuEntry[] {
   const entries: ActionMenuEntry[] = [
@@ -69,6 +72,17 @@ export function folderActionEntries({
       testId: `folder-action-open-${folder.id}`,
     },
   ]
+
+  if (onOpenNewTab && labels.openNewTab) {
+    entries.push({
+      type: 'item',
+      id: 'open-new-tab',
+      label: labels.openNewTab,
+      icon: ExternalLink,
+      onSelect: onOpenNewTab,
+      testId: `folder-action-open-new-tab-${folder.id}`,
+    })
+  }
 
   if (onDownloadZip && labels.downloadZip) {
     entries.push({
@@ -91,6 +105,17 @@ export function folderActionEntries({
       onSelect: onPickCopyTarget,
       testId: `folder-action-copy-to-${folder.id}`,
       attr: 'folder-copy-to',
+    })
+  }
+
+  if (onCopyLink && labels.copyLink) {
+    entries.push({
+      type: 'item',
+      id: 'copy-link',
+      label: labels.copyLink,
+      icon: Link2,
+      onSelect: onCopyLink,
+      testId: `folder-action-copy-link-${folder.id}`,
     })
   }
 
@@ -171,42 +196,6 @@ export function folderActionEntries({
       disabled: isMoving,
       onSelect: onPickMoveTarget,
       testId: `folder-action-move-${folder.id}`,
-    })
-  } else if (onMove && folders && folders.length > 0) {
-    const destinations = sortedFolderDestinations(folders).filter(
-      ({ folder: dest }) => dest.id !== folder.id,
-    )
-    const current = folder.parentId ?? null
-    const rootOk = canAcceptMove ? canAcceptMove(null) : current !== null
-    entries.push({
-      type: 'sub',
-      id: 'move',
-      label: labels.move,
-      icon: FolderInput,
-      testId: `folder-action-move-${folder.id}`,
-      items: [
-        {
-          type: 'item',
-          id: 'move-root',
-          label: labels.allFiles,
-          icon: current === null ? Check : Folder,
-          disabled: isMoving || !rootOk || current === null,
-          onSelect: () => onMove(null, labels.allFiles),
-          testId: `folder-move-root-${folder.id}`,
-        },
-        ...destinations.map(({ folder: dest, label }) => {
-          const here = current === dest.id
-          const allowed = canAcceptMove ? canAcceptMove(dest.id) : !here
-          return {
-            type: 'item' as const,
-            id: `move-${dest.id}`,
-            label,
-            icon: here ? Check : Folder,
-            disabled: isMoving || here || !allowed,
-            onSelect: () => onMove(dest.id, label),
-          }
-        }),
-      ],
     })
   }
 

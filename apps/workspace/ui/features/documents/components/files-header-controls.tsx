@@ -3,7 +3,8 @@
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
-import { FolderPlus, LayoutGrid, List, ListTodo, Mail, MoreHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { FolderPlus, LayoutGrid, List, ListTodo, Mail, MoreHorizontal, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { FolderTreeToggle } from './folder-tree-column'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
@@ -34,6 +35,7 @@ export interface FilesHeaderControlsProps {
     within?: ReactNode
   }
   upload?: ReactNode
+  tree?: { shown: boolean; onShownChange: (next: boolean) => void }
   moreEntries?: readonly ActionMenuEntry[]
   levelEntries?: readonly ActionMenuEntry[]
   advancedEntries?: readonly ActionMenuEntry[]
@@ -50,6 +52,7 @@ export function FilesHeaderControls({
   filterCount = 0,
   search,
   upload,
+  tree,
   moreEntries,
   levelEntries,
   advancedEntries,
@@ -175,6 +178,19 @@ export function FilesHeaderControls({
     const more: ActionMenuEntry[] = [
       { type: 'label', label: t('workspace.view.label') },
       viewChoice,
+      ...(tree
+        ? [
+            {
+              type: 'item' as const,
+              id: 'folder-tree',
+              label: t(tree.shown ? 'folders.treeHide' : 'folders.treeShow'),
+              icon: tree.shown ? PanelLeftClose : PanelLeftOpen,
+              onSelect: () => tree.onShownChange(!tree.shown),
+              testId: 'folder-tree-toggle',
+              attr: 'files-tree-column',
+            },
+          ]
+        : []),
       { type: 'separator' },
       {
         type: 'item',
@@ -231,6 +247,7 @@ export function FilesHeaderControls({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 [&_[data-slot=button]]:text-sm" data-testid="files-controls">
+      {tree && <FolderTreeToggle shown={tree.shown} onShownChange={tree.onShownChange} />}
       {viewToggle}
       {/* The open Anmerkungen of every document, for the Jour fixe: a page of its own, as the Papierkorb is. */}
       {openPointsHref && (

@@ -14,12 +14,14 @@ import { useFolderDragProps, useFolderDropTarget } from '../hooks/use-document-d
 import { Checkbox } from '@/components/ui/checkbox'
 import { folderKey } from '../lib/selection-key'
 import { FolderName } from './file-name'
-import { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FolderPlace } from './folder-place'
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { FolderAccessMark, FolderReadOnlyBadge } from './folder-access-mark'
 import { FolderActionsMenu, FolderNameEditor, dropRing, useFolderLabels, type FolderTileProps } from './folder-navigation'
 import { FolderReadState } from './folder-read-state'
 import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 
 export function FolderRow({
   folder,
@@ -39,6 +41,7 @@ export function FolderRow({
   onDropFiles,
   onFileAim,
   selection,
+  where,
   ...rowProps
 }: FolderTileProps & Omit<ComponentPropsWithRef<typeof TableRow>, 'children'>): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -111,6 +114,7 @@ export function FolderRow({
             data-attr="files-open"
             type="button"
             onClick={open}
+            onAuxClick={opensInNewTabOnMiddleClick({ folderId: folder.id })}
             tabIndex={roving ? -1 : undefined}
             aria-label={openLabel}
             className="focus-visible:ring-ring flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-control text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-12"
@@ -137,6 +141,11 @@ export function FolderRow({
           </button>
         )}
       </TableCell>
+      {where !== undefined && (
+        <TableCell className={cn(FILE_LIST_PLACE_WIDTH, FILE_LIST_CELL, 'text-xs text-muted-foreground')}>
+          <FolderPlace place={where} testId="folder-list-place" />
+        </TableCell>
+      )}
       {layout.showRank && empty('@3xl/filelist:table-cell')}
       {layout.columns.approval && empty('@3xl/filelist:table-cell')}
       {layout.columns.pages && empty('@5xl/filelist:table-cell')}
