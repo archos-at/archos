@@ -238,6 +238,14 @@ ui_up() {
     NEXT_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_NEXT_PORT" node server.js
 }
 
+ui_mode_matches_running() {
+  local running_mode
+  running gateway || return 0
+  running_mode="$(cat "$RUN_DIR/ui-mode" 2>/dev/null || echo dev)"
+  [ "$running_mode" = "$LOCAL_STACK_UI_MODE" ] ||
+    die "the running UI is in $running_mode mode, not $LOCAL_STACK_UI_MODE. Fix: task local:down, then LOCAL_STACK_UI_MODE=$LOCAL_STACK_UI_MODE task local:up"
+}
+
 ui_up_production() {
   if ! running gateway; then
     say "ui: bun run build (production mode; log $LOG_DIR/build.log)"
@@ -304,6 +312,7 @@ cmd_previews() {
 # ── commands ─────────────────────────────────────────────────────────────────
 
 cmd_up() {
+  ui_mode_matches_running
   [ -x "$REPO_ROOT/.venv/bin/nat" ] || die "no backend venv; run \`task setup\` first"
   ui_preflight
   mkdir -p "$RUN_DIR" "$LOG_DIR"

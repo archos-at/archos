@@ -1,5 +1,10 @@
 import { always, eventually, now } from "@antithesishq/bombadil";
-import { actions, extract, weighted } from "@antithesishq/bombadil/browser";
+import {
+  actions,
+  extract,
+  weighted,
+  type Fingerprint,
+} from "@antithesishq/bombadil/browser";
 import { isAction } from "@antithesishq/bombadil/actions";
 import {
   back,
@@ -102,27 +107,9 @@ const reloadAfterWaiting = actions(() =>
 
 const ENDS_THE_SESSION =
   /sign out|log out|abmelden|leave (the )?(office|organi[sz]ation)|verlassen|delete (my )?account|konto löschen/i;
-const NEXT_DEV_TOOLS = /^(Route ?(Dynamic|Static|Info)|Preferences|Issues|Turbopack|Bundler)/;
 
-type Fingerprint = {
-  text_content?: string;
-  accessible_name?: string;
-  test_id?: string;
-};
-
-function endsTheRun(fingerprint: Fingerprint | undefined): boolean {
-  if (!fingerprint) return false;
-  const label = [
-    fingerprint.text_content,
-    fingerprint.accessible_name,
-    fingerprint.test_id,
-  ]
-    .filter((part) => typeof part === "string")
-    .join(" ");
-  return (
-    ENDS_THE_SESSION.test(label) ||
-    NEXT_DEV_TOOLS.test(fingerprint.text_content ?? "")
-  );
+function endsTheRun({ textContent, accessibleName, testId }: Fingerprint): boolean {
+  return ENDS_THE_SESSION.test([textContent, accessibleName, testId].join(" "));
 }
 
 // Bombadil reads the page, then clicks a point from that reading; a menu or the
@@ -158,7 +145,7 @@ const disarmedSessionEnders = extract((state) => {
 const sessionSafeClicks = clicks.filter(
   (action) =>
     !isAction(action, "Click") ||
-    !endsTheRun((action.Click as { fingerprint?: Fingerprint }).fingerprint),
+    !endsTheRun(action.Click.fingerprint),
 );
 
 export const explorationActions = weighted([

@@ -48,3 +48,23 @@ def test_explore_refuses_a_stack_whose_ui_is_next_dev(tmp_path):
     )
     assert result.returncode != 0
     assert "explore needs the production UI" in result.stderr
+
+
+def test_up_refuses_a_running_ui_in_the_other_mode(tmp_path):
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "ui-mode").write_text("dev\n")
+    (tmp_path / "run" / "gateway.pid").write_text(f"{os.getpid()}\n")
+    result = subprocess.run(
+        ["bash", str(STACK / "local-stack.sh"), "up"],
+        env={
+            "PATH": os.environ["PATH"],
+            "HOME": str(tmp_path),
+            "LOCAL_STACK_DIR": str(tmp_path),
+            "LOCAL_STACK_UI_MODE": "production",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "the running UI is in dev mode, not production" in result.stderr
