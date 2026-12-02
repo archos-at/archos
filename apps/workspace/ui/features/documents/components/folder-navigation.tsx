@@ -28,7 +28,7 @@ import { FolderPlaceInHeader, folderPath } from './folder-trail'
 import { FolderName } from './file-name'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { useFolderDragProps, useFolderDropTarget, type FileDropAim } from '../hooks/use-document-drag'
+import { useFolderDragProps, useFolderDropTarget, type DropDocuments, type FileDropAim } from '../hooks/use-document-drag'
 import { folderKey, type SelectionKey } from '../lib/selection-key'
 import { SelectionMark } from './selection-mark'
 import { cn } from '@/lib/utils'
@@ -75,7 +75,7 @@ export function FolderBreadcrumbRow({
   children?: ReactNode
   rootToolsElsewhere?: boolean
   readOnly?: boolean
-  onDropDocument?: (items: readonly SelectionKey[], folderId: string | null) => void
+  onDropDocument?: DropDocuments
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   onDropFiles?: DropFilesInFolder
@@ -254,7 +254,7 @@ export interface FolderTileProps {
   actions?: ReactNode
   editing?: boolean
   onEditingChange?: (editing: boolean) => void
-  onDropDocument?: (items: readonly SelectionKey[], folderId: string | null) => void
+  onDropDocument?: DropDocuments
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   readOnly?: boolean
@@ -290,7 +290,7 @@ function CrumbDropTarget({
   label: string
   onSpringOpen?: () => void
   writable: boolean
-  onDropDocument?: (items: readonly SelectionKey[], folderId: string | null) => void
+  onDropDocument?: DropDocuments
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   onDropFiles?: DropFilesInFolder

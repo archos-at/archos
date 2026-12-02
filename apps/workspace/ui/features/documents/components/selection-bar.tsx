@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Download, FolderInput, MoreHorizontal, Trash2, X } from 'lucide-react'
+import { Copy, Download, FolderInput, MoreHorizontal, Trash2, X } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
@@ -13,6 +13,7 @@ export interface SelectionBarProps {
   more?: boolean
   onSelectAll: () => void
   onMove: () => void
+  onCopy?: () => void
   onDelete?: () => void
   onDone: () => void
   canMove: boolean
@@ -25,6 +26,7 @@ export function SelectionBar({
   more = false,
   onSelectAll,
   onMove,
+  onCopy,
   onDelete,
   onDone,
   canMove,
@@ -83,6 +85,21 @@ export function SelectionBar({
           {t('selection.move')}
         </Button>
       )}
+      {onCopy && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="gap-2 max-md:hidden"
+          onClick={onCopy}
+          disabled={count === 0}
+          data-testid="selection-copy"
+          data-attr="files-selection-copy"
+        >
+          <Copy className="size-4" aria-hidden />
+          {t('selection.copy')}
+        </Button>
+      )}
       {onDownloadZip && (
         <Button
           type="button"
@@ -113,12 +130,26 @@ export function SelectionBar({
           {t('bulkDelete.action')}
         </Button>
       )}
-      {(onDownloadZip || onDelete) && (
+      {(onCopy || onDownloadZip || onDelete) && (
         <div className="md:hidden">
           <ActionMenu
             mode="dropdown"
             side="top"
             entries={[
+              ...(onCopy
+                ? [
+                    {
+                      type: 'item' as const,
+                      id: 'selection-copy',
+                      label: t('selection.copy'),
+                      icon: Copy,
+                      disabled: count === 0,
+                      onSelect: onCopy,
+                      testId: 'selection-more-copy',
+                      attr: 'files-selection-copy',
+                    },
+                  ]
+                : []),
               ...(onDownloadZip
                 ? [
                     {

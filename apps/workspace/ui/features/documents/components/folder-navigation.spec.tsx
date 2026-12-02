@@ -81,7 +81,7 @@ describe('the breadcrumb as a drop target', () => {
     fireEvent.dragOver(root, { dataTransfer: documentDrag() })
     expect(root).toHaveAttribute('data-drop-over')
     fireEvent.drop(root, { dataTransfer: documentDrag() })
-    expect(props.onDropDocument).toHaveBeenCalledWith(['document:d1'], null)
+    expect(props.onDropDocument).toHaveBeenCalledWith(['document:d1'], null, 'move')
   })
 
   it('uploads desktop files dropped on the parent into the parent', async () => {

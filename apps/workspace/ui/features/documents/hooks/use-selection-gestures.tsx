@@ -20,6 +20,7 @@ export interface GestureSelection {
   onSelectAll?: () => void
   onDelete?: () => void
   onCut?: (keys: readonly SelectionKey[]) => void
+  onCopy?: (keys: readonly SelectionKey[]) => void
 }
 
 interface Box {
@@ -70,6 +71,13 @@ export function typingInto(target: EventTarget | null): boolean {
 
 function union(base: ReadonlySet<SelectionKey>, more: readonly SelectionKey[]): SelectionKey[] {
   return [...new Set([...base, ...more])]
+}
+
+function clipboardAction(key: string, selection: GestureSelection): ((keys: readonly SelectionKey[]) => void) | null {
+  const letter = key.toLowerCase()
+  if (letter === 'x') return selection.onCut ?? null
+  if (letter !== 'c' || !selection.onCopy) return null
+  return window.getSelection()?.isCollapsed === false ? null : selection.onCopy
 }
 
 export function useSelectionGestures(selection: GestureSelection | undefined, openId: string | null) {
@@ -243,14 +251,15 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
         selection.onDelete()
         return
       }
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'x' && selection.onCut) {
+      const clip = (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey ? clipboardAction(event.key, selection) : null
+      if (clip) {
         const focused = keyOf(event.target instanceof Element ? event.target.closest(ITEM) : null)
         const keys = selection.active && selection.selectedKeys.size > 0
           ? keysIn(itemsIn(root)).filter((key) => selection.selectedKeys.has(key))
           : focused ? [focused] : []
         if (keys.length === 0) return
         event.preventDefault()
-        selection.onCut(keys)
+        clip(keys)
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {

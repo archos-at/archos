@@ -46,6 +46,8 @@ export const shortcuts = {
       filesDelete: 'Delete the selection',
       filesUp: 'Go to the parent folder',
       filesCut: 'Cut, then paste in the target folder',
+      filesCopy: 'Copy, then paste in the target folder',
+      filesCopyDrop: 'Held while dropping: copy instead of move',
       filesUndo: 'Undo the last change',
       reviewPoint: 'Annotate',
       reviewRegion: 'Annotate an area',

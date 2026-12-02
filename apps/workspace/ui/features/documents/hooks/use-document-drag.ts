@@ -31,6 +31,15 @@ export function draggedFolderId(dataTransfer: DataTransfer | null): string | nul
   return null
 }
 
+export type DropHow = 'move' | 'copy'
+
+export type DropDocuments = (items: readonly SelectionKey[], folderId: string | null, how?: DropHow) => void
+
+export function dropHowOf(event: { altKey: boolean }, source: InternalDragSource | null): DropHow | null {
+  if (!event.altKey) return 'move'
+  return (source?.carriedFolderIds ?? []).length > 0 ? null : 'copy'
+}
+
 export interface InternalDragSource {
   kind: 'document' | 'folder'
   id: string
@@ -115,7 +124,7 @@ export function documentDragProps(
       } else if (file) {
         event.dataTransfer.setData('DownloadURL', downloadUrlOf(documentId, file, window.location.origin))
       }
-      event.dataTransfer.effectAllowed = file ? 'copyMove' : 'move'
+      event.dataTransfer.effectAllowed = 'copyMove'
       beginInternalDrag({ kind: 'document', id: documentId, from, carriedFolderIds: folderIdsOf(keys) })
     },
     onDragEnd: endInternalDrag,
@@ -195,7 +204,7 @@ export interface FileDropAim {
 export const SPRING_OPEN_MS = 800
 
 interface UseFolderDropTargetOptions {
-  onDropDocument: (items: readonly SelectionKey[], folderId: string | null) => void
+  onDropDocument: DropDocuments
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
   folderId: string | null
@@ -295,7 +304,8 @@ export function useFolderDropTarget({
         event.preventDefault()
         event.stopPropagation()
         const refused = refusalFor(kind)
-        event.dataTransfer.dropEffect = refused ? 'none' : kind === 'files' ? 'copy' : 'move'
+        const how = kind === 'document' ? dropHowOf(event, internalDragSource()) : 'move'
+        event.dataTransfer.dropEffect = refused || !how ? 'none' : kind === 'files' || how === 'copy' ? 'copy' : 'move'
         if (refused !== carriedRefusal && kind === 'folder') setCarriedRefusal(carried.current)
         if (insideRef.current) return
         insideRef.current = kind
@@ -328,7 +338,8 @@ export function useFolderDropTarget({
         }
         if (kind === 'document') {
           const items = draggedItems(event.dataTransfer)
-          if (items.length > 0) onDropDocument(items, folderId)
+          const how = dropHowOf(event, internalDragSource())
+          if (items.length > 0 && how) onDropDocument(items, folderId, how)
           return
         }
         const dragged =

@@ -9,7 +9,7 @@ import {
 export type ConflictChoice = NameConflictResolution
 export type SentConflictChoice = Exclude<ConflictChoice, 'skip'>
 
-export type ConflictOperation = 'upload' | 'move'
+export type ConflictOperation = 'upload' | 'move' | 'copy'
 
 export interface ConflictRow {
   key: string
