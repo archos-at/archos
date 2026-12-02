@@ -553,6 +553,14 @@
         },
         {
           "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "The header row of a table in an answer or in an interactive view now stands apart from the rows below it, on a darker band with a line under it, in light and dark mode.",
+            "de": "Die Kopfzeile einer Tabelle in einer Antwort oder interaktiven Ansicht hebt sich jetzt im hellen und dunklen Modus durch ein dunkleres Band und eine Linie darunter von den Zeilen darunter ab."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "bim",
           "text": {
             "en": "Questions that walk through a model step by step, such as every window, its wall and the light it gets, or each storey in turn, are now worked through in one calculation instead of many single queries, so the answer comes faster and the check covers every element.",
