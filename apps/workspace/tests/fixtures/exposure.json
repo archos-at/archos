@@ -1700,11 +1700,11 @@
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": "native:drawing_measure",
    "platform": false,
    "withheld": null,
-   "reason": "the review view’s tape on a PDF drawing; the chat agent measures with its own drawing_measure, and the door stays shut for it while the drawing-measure entitlement stands, as for the drawing-measure read tool"
+   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
   },
   "document-quarantine-allow": {
    "kind": "catalog",
@@ -1780,11 +1780,11 @@
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "keeps the rooms document-measure detected as measurements on the sheet; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet"
+   "reason": null
   },
   "document-thread-ensure": {
    "kind": "catalog",
@@ -1924,7 +1924,7 @@
    "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet, so `external: true` would list it for every outside agent"
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
   },
   "drawing-calibration-set": {
    "kind": "catalog",
@@ -1934,7 +1934,7 @@
    "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet, so `external: true` would list it for every outside agent"
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
   },
   "drawing-calibration-withdraw": {
    "kind": "catalog",
@@ -1944,7 +1944,7 @@
    "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet, so `external: true` would list it for every outside agent"
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
   },
   "plan-check-cancel": {
    "kind": "catalog",
@@ -5153,11 +5153,11 @@
    "kind": "backend",
    "domain": "documents",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": "native:drawing_measure",
    "platform": false,
    "withheld": null,
-   "reason": "reads and measures a page of a PDF drawing; the chat agent calls its own drawing_measure, bound only where the organization holds the drawing-measure entitlement, and the door has no per-operation flag yet"
+   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
   },
   "dxf-measure": {
    "kind": "backend",

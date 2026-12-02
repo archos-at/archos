@@ -621,7 +621,7 @@ ceiling.
 | `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
-| `drawing_measure` | `drawing-measure` (`external: false` while the tool is behind the `drawing-measure` entitlement, ADR-0190) |
+| `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
@@ -1165,6 +1165,27 @@ the artifact's `metadata` (`bff/a2a/task-mapping.ts`).
 The key carries no vendor prefix: MCP reserves prefixes for itself and allows a plain key, a
 prefix of ours would put the product's name into a wire name (ADR-0149), and no standard key for
 this exists yet. `digitalSourceType` beside it is the standard's own word.
+
+### Operations behind a feature flag
+
+An operation that sits behind an organization's feature flag says so in its own
+entry: `feature: FEATURE_FLAGS.x` on a catalog operation (`catalog/*.ts`) or a
+backend one (`backend-operations.ts`). `canSee` (`policy.ts`) checks it for every
+caller, the chat agent included, against the flags of the session the call runs
+as (`isFeatureEnabled`), so listing (`tools/list` in tools mode,
+`search-operations`) and calling go through the one check. A caller whose
+organization does not hold the flag is not offered the operation; naming it in
+`describe-operation` or `call-operation` gets the refusal the route gives
+(`feature_disabled`, 403, `featureDisabledProblem`), never the route itself
+(`withheldFeature`). The flag is no reason to shut a door: an operation behind
+one is `external: true` like any other. `feature-gate.spec.ts` holds this for the
+drawing operations, `document-measure`, `document-rooms-keep` and
+`drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+
+A backend operation that needs the turn to state a file kind names it in
+`statedKinds`: `drawing-measure` sends `stated_kinds: ["pdf"]` with the call, and
+`/v1/internal/tools/{name}` states it for that call (`turn_file_kinds.stating`),
+as the review view's tape route does. The door checked the entitlement first.
 
 ### Sensitive operations
 

@@ -851,7 +851,11 @@ otherwise to state as „not verified because“ in the closing checklist.
     (`stated_kinds`), over the channel the turn context states it on; the
     route binds it for that one call (`turn_file_kinds.stating`). The generic
     tools route still states nothing, so the door's `drawing-measure` stays
-    refused.
+    refused. *Amended 2026-12-02:* the door now checks an operation's `feature`
+    per caller, so `document-measure`, `document-rooms-keep` and
+    `drawing-measure` are offered to an outside agent whose organization holds
+    the entitlement, and the tools route states `pdf` for `drawing-measure`
+    (`statedKinds`; [agent-surface.md](../architecture/agent-surface.md#operations-behind-a-feature-flag)).
   * *The BFF names the file.* It holds the document row, so it sends the file
     name and collection, and the engine skips naming the document; the bytes
     are still found through the scoped lookup under the person's envelope, so

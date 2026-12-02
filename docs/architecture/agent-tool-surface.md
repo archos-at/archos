@@ -336,7 +336,7 @@ documents with the tool the agent searches with.
 | `document-look` | `look` | `projectId` |
 | `ifc-measure` | `ifc_measure` | `projectId` |
 | `dxf-measure` | `dxf_measure` | `projectId` |
-| `drawing-measure` (not offered to outside agents while it is behind the `drawing-measure` entitlement) | `drawing_measure` | `projectId` |
+| `drawing-measure` (offered where the organization holds the `drawing-measure` entitlement) | `drawing_measure` | `projectId` |
 | `law-lookup` | `law_lookup` | nothing |
 
 - **One description.** The MCP description and input schema are the ones in this

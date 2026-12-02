@@ -18,13 +18,14 @@ import {
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
-import { READ_GATE_DETAIL, problemFailure } from './door-problem'
+import { READ_GATE_DETAIL, problemFailure, refusalResult } from './door-problem'
+import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import { IF_MATCH_MAX_LENGTH, inputSchemaOf } from './discovery-input-schema'
 import { failure, fromBackendResult, fromOperationResult, isRecord } from './discovery-results'
 import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
 import { proposeOperation } from './operation-proposals'
-import { callDecision, findVisibleBackendOperation, findVisibleOperation, nativeToolOf } from './policy'
+import { callDecision, findVisibleBackendOperation, findVisibleOperation, nativeToolOf, withheldFeature } from './policy'
 import type { AgentPrincipal } from './principal'
 import { readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
@@ -62,11 +63,18 @@ export function nativeToolRefusal(name: string, tool: string): string {
 export function unknownOperation(ctx: McpCallContext, name: string): CallToolResult {
   const native = isAgentKind(ctx.principal.actor) ? nativeToolOf(name) : undefined
   if (native) return problemFailure(nativeToolRefusal(name, native), 404, 'UNKNOWN_OPERATION')
+  const feature = withheldFeature(ctx.principal, name)
+  if (feature) return refusalResult({ status: 403, ok: false, body: featureDisabledProblem(feature) })
   const near = rank(ctx, name.slice(0, MAX_SEARCH_QUERY_LENGTH), undefined)
     .slice(0, 5)
     .map((hit) => hit.name)
   const hint = near.length > 0 ? ` Closest: ${near.join(', ')}.` : ''
   return problemFailure(`Unknown operation "${name}".${hint} Use search-operations to find the right name.`, 404, 'UNKNOWN_OPERATION')
+}
+
+function refusalStatusOf(result: CallToolResult): number {
+  const problem = isRecord(result.structuredContent) ? result.structuredContent.problem : undefined
+  return isRecord(problem) && typeof problem.status === 'number' ? problem.status : 404
 }
 
 export async function readOperationBody(
@@ -117,8 +125,9 @@ export async function runOperation(ctx: McpCallContext, name: string, input: Ope
   if (!op) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
     if (backend) return runBackendOperation(ctx, backend, isRecord(input) ? { ...input } : {})
-    recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: 404, startedAt })
-    return unknownOperation(ctx, name)
+    const refusal = unknownOperation(ctx, name)
+    recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
+    return refusal
   }
   const decision = callDecision(ctx.principal, op)
   const record = (status: number) =>
