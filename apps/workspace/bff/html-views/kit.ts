@@ -15,6 +15,11 @@ export const HTML_VIEW_BASE_CSS = [
   ':where(h1){font-size:1.25rem}:where(h2){font-size:1.0625rem}:where(h3,h4){font-size:.9375rem}',
   ':where(p){margin:0 0 .75em}',
   ':where(button,input,select,textarea){font:inherit;color:inherit}',
+  ':where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){box-sizing:border-box;min-height:32px;padding:4px 10px;border:1px solid var(--input);border-radius:calc(var(--radius) - 2px);background:var(--background);font-variant-numeric:tabular-nums}',
+  ':where(input,select,textarea):focus-visible{border-color:var(--ring)}',
+  ':where(button){min-height:32px;padding:4px 12px;border:1px solid var(--border);border-radius:calc(var(--radius) - 2px);background:var(--card);cursor:pointer}',
+  ':where(button):hover{background:var(--muted)}',
+  ':where(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--accent)}',
   ':where(:focus-visible){outline:2px solid var(--ring)}',
   ':focus-visible{outline-width:2px!important;outline-offset:-2px!important}',
 ].join('')

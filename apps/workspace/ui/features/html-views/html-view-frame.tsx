@@ -37,6 +37,11 @@ export interface HtmlViewFrameProps {
 const INITIAL_INLINE_HEIGHT = 160
 const SILENT_FRAME_MS = 2500
 
+function sendToView(target: Window | null | undefined, message: unknown): void {
+  // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration -- a sandboxed view has an opaque origin no target origin can name; it is reached only through its own contentWindow and carries no secret
+  target?.postMessage(message, '*')
+}
+
 export function HtmlViewFrame({
   title,
   source,
@@ -99,7 +104,7 @@ export function HtmlViewFrame({
       else if (message.kind === 'key') escape()
       else {
         setPendingLink((pending) => pending ?? message.url)
-        target.postMessage(linkResult(message.id), '*')
+        sendToView(target, linkResult(message.id))
       }
     }
     window.addEventListener('message', listen)
@@ -112,7 +117,7 @@ export function HtmlViewFrame({
   useEffect(() => report(status), [status])
 
   useEffect(() => {
-    if (theme) frame.current?.contentWindow?.postMessage(hostContextMessage(theme), '*')
+    if (theme) sendToView(frame.current?.contentWindow, hostContextMessage(theme))
   }, [theme])
 
   const loaded = (): void => {
@@ -122,7 +127,7 @@ export function HtmlViewFrame({
       setStatus('failed')
       return
     }
-    if (theme) frame.current?.contentWindow?.postMessage(hostContextMessage(theme), '*')
+    if (theme) sendToView(frame.current?.contentWindow, hostContextMessage(theme))
     if (silence.current !== null) window.clearTimeout(silence.current)
     silence.current = window.setTimeout(() => {
       if (!heard.current) setStatus('failed')
