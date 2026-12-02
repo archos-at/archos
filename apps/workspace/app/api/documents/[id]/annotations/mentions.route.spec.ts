@@ -145,6 +145,8 @@ const MARK: AnnotationRecord = {
   body: 'Tür T30 fehlt im Fluchtweg',
   mentions: [],
   basis: null,
+  finding: null,
+  findingGroupId: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,

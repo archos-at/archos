@@ -1,0 +1,13 @@
+---
+# area: documents
+features:
+  - >
+    An annotation can now be a finding of a check: a deviation, undecidable,
+    met, or an area that could not be read. Each state has its own line and
+    sign on the sheet, so it reads in a black-and-white print too, and the
+    list shows the evidence under it.
+  - >
+    The same finding marked on several documents, such as a balcony in the
+    floor plan and the elevation, says where else it is marked and opens it
+    there. Met findings stay hidden in the review until you ask for them, and
+    the open points and the protocol name each finding's state and evidence.

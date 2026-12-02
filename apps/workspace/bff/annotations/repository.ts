@@ -21,6 +21,7 @@ import {
   type MarkTally,
 } from './types'
 import { isAgentKind } from '@/lib/agent-kind'
+import type { FindingState } from './finding'
 import { MEASURE_SHAPES, type KeptReading, type PagePoint } from './measure-shapes'
 
 export interface CarryLink {
@@ -172,6 +173,45 @@ export async function tallyLiveMarks(
   )
 }
 
+export interface FindingSibling {
+  annotationId: string
+  documentId: string
+  number: number
+  page: number
+  findingGroupId: string
+}
+
+export const MAX_FINDING_SIBLINGS = 200
+
+export async function listFindingSiblings(
+  organizationId: string,
+  groups: readonly string[]
+): Promise<FindingSibling[]> {
+  if (groups.length === 0) return []
+  const db = getDb()
+  const rows = await withTenant({ organizationId }, () =>
+    db
+      .select({
+        annotationId: documentAnnotations.id,
+        documentId: documentAnnotations.documentId,
+        number: documentAnnotations.number,
+        page: documentAnnotations.page,
+        findingGroupId: documentAnnotations.findingGroupId,
+      })
+      .from(documentAnnotations)
+      .where(
+        and(
+          eq(documentAnnotations.organizationId, organizationId),
+          inArray(documentAnnotations.findingGroupId, [...groups]),
+          sql`NOT EXISTS (SELECT 1 FROM document_annotations later WHERE later.carried_from_id = ${documentAnnotations.id} AND later.organization_id = ${organizationId})`
+        )
+      )
+      .orderBy(asc(documentAnnotations.createdAt), asc(documentAnnotations.number))
+      .limit(MAX_FINDING_SIBLINGS)
+  )
+  return rows.flatMap((row) => (row.findingGroupId ? [{ ...row, number: Number(row.number), page: Number(row.page), findingGroupId: row.findingGroupId }] : []))
+}
+
 export async function findDocumentAnnotation(
   organizationId: string,
   documentId: string,
@@ -214,6 +254,8 @@ export interface NewAnnotationValues {
   basis: string | null
   assigneeUserId: string | null
   dueOn: string | null
+  finding?: FindingState | null
+  findingGroupId?: string | null
 }
 
 export interface NewAnnotationsInput {
@@ -338,6 +380,8 @@ export async function carryAnnotationToDocument(input: {
             body: source.body,
             mentions: input.values.mentions ?? [],
             basis: source.basis,
+            finding: source.finding,
+            findingGroupId: source.findingGroupId,
             authorKind: source.authorKind,
             status: 'open',
             assigneeUserId: input.values.assigneeUserId,
@@ -364,6 +408,8 @@ export interface AnnotationChanges {
   basis?: string | null
   assigneeUserId?: string | null
   dueOn?: string | null
+  finding?: FindingState | null
+  findingGroupId?: string | null
   transition?: {
     status: AnnotationStatus
     acceptedBy?: string

@@ -28,6 +28,7 @@ import { MarkRowContent, markRowClassName } from './mark-row'
 import { keptMeasurements, MeasurementsGroup } from './measurements-group'
 import { measurementTotals } from './measurement-total'
 import { markInk } from './review-page-layer'
+import { FindingFilterBar, NoSuchFindings } from './finding-filter-bar'
 import { isAgentKind } from '@/lib/agent-kind'
 
 export type OpenMark = (annotation: AnnotationView, byKeyboard?: boolean) => void
@@ -428,6 +429,8 @@ export function ReviewPanel({
         </button>
       </div>
 
+      <FindingFilterBar review={review} />
+
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         {load === 'loading' ? (
           <div className="flex justify-center py-10">
@@ -448,7 +451,7 @@ export function ReviewPanel({
               ))}
             {filter === 'open' && <EarlierBar review={review} onCheckFixed={onCheckFixed} />}
             {listed.length === 0 ? (
-              <EmptyList review={review} />
+              review.findingFilter === 'all' ? <EmptyList review={review} /> : <NoSuchFindings />
             ) : (
               <ListedMarks
                 review={review}

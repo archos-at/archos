@@ -97,6 +97,8 @@ const record = (documentId: string, number: number, extra: Partial<ProjectAnnota
   kind: 'defect',
   body: `Punkt ${number}`,
   basis: null,
+  finding: null,
+  findingGroupId: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,

@@ -13,7 +13,7 @@ import {
   type AnnotationChanges,
   type AnnotationRecord,
 } from './repository'
-import { toMark } from './mark-values'
+import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { isTapeDocument } from '@/lib/drawing-tape/wire'
 import { isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
@@ -208,6 +208,7 @@ export async function updateAnnotation(
   if (parsed.expectedStatus && parsed.expectedStatus !== existing.status) throw conflict()
   if (parsed.carryToCurrent) return carryToCurrent(session, doc, existing, actor)
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
+  const finding = findingChanges(existing, parsed)
   const mentions =
     parsed.body === undefined
       ? undefined
@@ -227,6 +228,7 @@ export async function updateAnnotation(
     ...(parsed.basis !== undefined && { basis: parsed.basis }),
     ...(parsed.assigneeUserId !== undefined && { assigneeUserId: parsed.assigneeUserId }),
     ...(parsed.dueOn !== undefined && { dueOn: parsed.dueOn }),
+    ...finding,
   }
   const moves = parsed.status !== undefined && parsed.status !== existing.status
   if (moves && parsed.status) {
@@ -443,6 +445,8 @@ export async function listAnnotationsForAgent(
       authorKind: annotation.authorKind,
       body: annotation.body,
       basis: annotation.basis,
+      finding: annotation.finding,
+      alsoIn: (annotation.alsoIn ?? []).map(({ documentName, number, page }) => ({ documentName, number, page })),
       assigneeName: annotation.assigneeName,
       dueOn: annotation.dueOn,
       onCurrentRevision: annotation.onCurrentRevision,

@@ -134,6 +134,8 @@ const MARK: AnnotationRecord = {
   body: 'Brüstung unter 1,00 m',
   mentions: [],
   basis: null,
+  finding: null,
+  findingGroupId: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: 'user_anna',

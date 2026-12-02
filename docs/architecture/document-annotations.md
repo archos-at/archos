@@ -64,6 +64,14 @@ Migration `0152_annotation_reply_edits.sql` adds when a reply was reworded
 |---|---|---|
 | `document_annotation_replies.edited_at` | when its author last changed its text, by the database's clock (`now()` in the edit's UPDATE); null for one never changed | never before `created_at` (`…_edited_after_created`) |
 
+Migration `0286_annotation_findings.sql` makes a mark a **finding** of a
+check (below, "Findings"):
+
+| Where | Holds | CHECK |
+|---|---|---|
+| `document_annotations.finding` | what the check found here: `deviation`, `undecidable`, `met`, `not_read`; null for an ordinary annotation | a known state (`…_finding_known`); on a point or a region, never a measurement (`…_finding_on_a_place`); `not_read` only on a region (`…_not_read_is_an_area`) |
+| `document_annotations.finding_group_id` | the same finding on several documents: one uuid per finding, minted for a finding that names none | set exactly on a finding (`…_finding_grouped`); `idx_document_annotations_finding_group` (partial) for "also in" |
+
 Migration `0142_piloti_changes.sql` adds the change record: every change the agent
 applied to a mark or a thread, with the turn that made it. The chat card reads
 it, and undo runs from it (below, „In the chat“). Each change is also one
@@ -215,6 +223,54 @@ write (422 `assignee-cannot-answer`; by name for the agent, `resolveAssignee`). 
 mention asks less: whoever may open the document. A held upload (ADR-0086)
 narrows both rows to its uploader and the people who may review its
 quarantine, as `findDocumentForSession` does for a session.
+
+## Findings
+
+A finding (see [`CONTEXT.md`](../../CONTEXT.md))
+is an annotation with a state (`finding`) and a group (`findingGroupId`);
+everything else is the mark's, so a check's results land in the review, the
+project's open points, the protocol and the carry with no path of their own.
+Why there is no table of its own and no copy of anything:
+
+- **The evidence is the `basis`** every mark has (up to 300 characters, lines
+  apart by a line break): the measured value with its tolerance, the printed
+  figure, the room-schedule row, the clause. A measured reading stays on a
+  measurement mark (`reading`), which is never a finding.
+- **The group is a value**, `finding_group_id`, with no attributes of its own
+  and so no table. "Also in" is read, never stored: `listFindingSiblings`
+  (`repository.ts`) reads the group's other marks by id, number and page, skips
+  one a carry replaced, and `linkedDocuments` (`annotation-views.ts`) names
+  each to a reader who may open its document (`getAccessibleDocument`), as for
+  a carry's other end. The view's `alsoIn` is `[{annotationId, documentId,
+  documentName, number, page}]`.
+- **Which check found it** is not a column here: the comparison slice keeps
+  that relation itself.
+
+Every client sets and changes a finding through the same operations:
+`annotation-create` and `annotation-update` take `finding` and `findingGroupId`
+(to join the group of a mark on another document; `finding: null` makes it an
+ordinary annotation again, 422 `finding-not-here` for a state its place cannot
+carry), `annotation-list` and `annotation-get` answer `finding`,
+`findingGroupId` and `alsoIn`. The agent's `canvas__mark` takes `finding` and a
+short `link` label: the BFF turns the label into the group
+(`findingLinkGroupId`, `mark-values.ts`: uuid5 of the organization, the
+conversation and the label), so one label in one conversation links its marks
+across the documents of separate calls. The agent's findings are proposals like
+every mark it finds (accept, dismiss). The states, the wire fields and the
+review's filter predicate live in `finding.ts`.
+
+**How it reads without colour.** Each state has its own stroke on the page and
+its own glyph beside the pin (`finding-look.tsx`): deviation a double line
+(not-equal), undecidable a dotted one (question mark), met a thin one (tick),
+not read a hatched region (an eye struck through). A proposed finding keeps its
+stroke; the dashed pin says it is a proposal. The list row says the state in
+words beside the glyph, the evidence under the text and "also in"; the thread
+card names the state and links each other mark (`revision-lines.tsx`). The
+review's filter by finding (`finding-filter-bar.tsx`, shown when the document
+has any) defaults to all but met, on the list and on the page alike
+(`showsUnderFindingFilter`), and says how many it hides. The protocol (one
+document's and the project's open points') names the state in each heading,
+the `basis` as evidence and the other marks as "also in".
 
 ## The Prüfansicht
 

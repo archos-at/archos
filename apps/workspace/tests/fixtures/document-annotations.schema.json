@@ -148,6 +148,31 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "finding": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "deviation",
+                          "undecidable",
+                          "met",
+                          "not_read"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "findingGroupId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "link": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   }
                 },
                 "required": [
@@ -291,6 +316,31 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "finding": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "deviation",
+                          "undecidable",
+                          "met",
+                          "not_read"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "findingGroupId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "link": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   }
                 },
                 "required": [
@@ -828,6 +878,44 @@
                   "null"
                 ]
               },
+              "finding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "deviation",
+                      "undecidable",
+                      "met",
+                      "not_read"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "alsoIn": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "documentName": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "documentName",
+                    "number",
+                    "page"
+                  ]
+                }
+              },
               "assigneeName": {
                 "type": [
                   "string",
@@ -1075,6 +1163,28 @@
               },
               "body": {
                 "type": "string"
+              },
+              "finding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "deviation",
+                      "undecidable",
+                      "met",
+                      "not_read"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "findingGroupId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1263,6 +1373,28 @@
               },
               "body": {
                 "type": "string"
+              },
+              "finding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "deviation",
+                      "undecidable",
+                      "met",
+                      "not_read"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "findingGroupId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
