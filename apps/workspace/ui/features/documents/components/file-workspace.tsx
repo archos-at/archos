@@ -25,6 +25,7 @@ import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortEntry } from '../hooks/use-root-sort-entry'
 import { useLevelScroll } from '../hooks/use-level-scroll'
+import { useUndoShortcut } from '../hooks/use-undo-shortcut'
 import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
 import { UploadIntoContext } from '../hooks/use-upload-into'
 import { useShowInFolder } from '../hooks/use-show-in-folder'
@@ -197,6 +198,7 @@ function ShelfListing({
     retryListing,
   } = useFileWorkspaceView({ shelf, state, writableHere, handlers })
   const phone = usePhoneLayout()
+  useUndoShortcut()
   const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
   const moveInSheet = useMoveInSheet()
   const selection = useDocumentSelection()

@@ -1,5 +1,6 @@
 'use client'
 
+import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
@@ -154,10 +155,7 @@ export function useDocumentMoves(
           return
         }
         toast.success(t('actions.moved', { name, folder: folderLabel(folderId) }), {
-          action: {
-            label: t('folders.moveUndo'),
-            onClick: () => void undo.current(documentId, previousFolderId),
-          },
+          action: undoAction(t('folders.moveUndo'), () => undo.current(documentId, previousFolderId)),
         })
       } catch (error) {
         moved(documentId, previousFolderId)

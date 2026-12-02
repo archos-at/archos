@@ -13,6 +13,7 @@ import {
   FolderUp,
   Pencil,
   Trash2,
+  Undo2,
   FolderKanban,
   Keyboard,
   ListOrdered,
@@ -288,6 +289,7 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
         { id: 'filesRename', label: shortcutLabel('filesRename'), keys: [chord('F2')], owner: 'files', icon: Pencil },
         { id: 'filesDelete', label: shortcutLabel('filesDelete'), keys: [chord('⌦'), OR, chord('⌘', '⌫')], owner: 'files', icon: Trash2 },
         { id: 'filesUp', label: shortcutLabel('filesUp'), keys: [chord('Alt', '↑'), OR, chord('⌫')], owner: 'files', icon: FolderUp },
+        { id: 'filesUndo', label: shortcutLabel('filesUndo'), keys: [chord(MOD, 'Z')], owner: 'files', icon: Undo2 },
       ],
     },
     {

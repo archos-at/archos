@@ -1,5 +1,6 @@
 'use client'
 
+import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -141,7 +142,7 @@ export function useFolderTree({
       const before = folders.find((folder) => folder.id === folderId)?.name
       if (undoable && before && before !== name) {
         toast.success(t('folders.renamed', { name }), {
-          action: { label: t('folders.moveUndo'), onClick: () => void renameNow.current(folderId, before, { undoable: false }) },
+          action: undoAction(t('folders.moveUndo'), () => renameNow.current(folderId, before, { undoable: false })),
         })
       }
       return true
@@ -200,7 +201,7 @@ export function useFolderTree({
           return
         }
         toast.success(t('folders.movedFolder', done), {
-          action: { label: t('folders.moveUndo'), onClick: () => void undo.current(draggedFolderId, previousParentId) },
+          action: undoAction(t('folders.moveUndo'), () => undo.current(draggedFolderId, previousParentId)),
         })
       } catch (error) {
         setParent(previousParentId)
@@ -292,7 +293,7 @@ export function useFolderTree({
             date: answer.purgeAfter ? formatCalendarDate(answer.purgeAfter, locale) : '—',
           }),
           {
-            action: { label: t('folders.moveUndo'), onClick: () => void restoreBinned(folder) },
+            action: undoAction(t('folders.moveUndo'), () => restoreBinned(folder)),
             cancel: { label: t('workspace.openBin'), onClick: () => router.push(binHref) },
           }
         )

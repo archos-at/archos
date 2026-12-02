@@ -1,5 +1,6 @@
 'use client'
 
+import { undoAction } from '../../lib/last-undo'
 import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -150,7 +151,7 @@ export function useDocumentActions({
         }
         const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: stored })
         if (before === stored) toast.success(said)
-        else toast.success(said, { action: { label: tFiles('folders.moveUndo'), onClick: () => void undo() } })
+        else toast.success(said, { action: undoAction(tFiles('folders.moveUndo'), undo) })
         return 'renamed'
       } catch {
         toast.error(t('rename.error'))
@@ -185,7 +186,7 @@ export function useDocumentActions({
       }
       if (restorableUntil) {
         toast.success(tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) }), {
-          action: { label: tFiles('folders.moveUndo'), onClick: () => void restore() },
+          action: undoAction(tFiles('folders.moveUndo'), restore),
         })
       } else toast.success(t('delete.success', { name }))
       onDeleted?.(document.id)

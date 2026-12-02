@@ -230,7 +230,11 @@ decorated afterwards. Where each one landed:
    Finder: one letter goes to the next item starting with it, a run typed
    within 0.8 s narrows to the name it spells (`typeAheadTarget`,
    `data-roving-name`); a letter that matches nothing is left to the app's
-   own shortcuts. Closing either
+   own shortcuts. Ctrl/⌘+Z takes back the last move, rename or delete while
+   its „Rückgängig“ toast is still fresh (10 s), never from a field or a
+   dialog: each such toast's action is built by `undoAction` in
+   `lib/last-undo.ts`, which the key and the button run at most once between
+   them (`hooks/use-undo-shortcut.ts`). Closing either
    dialog, or the re-read confirmation, puts focus back on the row or
    card the menu belonged to, or on its neighbour when the file is gone. The
    one scroll container serves every level, so `hooks/use-level-scroll.ts`

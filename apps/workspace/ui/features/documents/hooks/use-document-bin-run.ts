@@ -1,5 +1,6 @@
 'use client'
 
+import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -110,7 +111,7 @@ export function useDocumentBinRun(
       else {
         toast.success(t(`${copy}.binned`, { count, date: formatCalendarDate(run.restorableUntil, locale) }), {
           id: toastId,
-          action: { label: t('bulkDelete.undo'), onClick: () => void undo(run, mixed) },
+          action: undoAction(t('bulkDelete.undo'), () => undo(run, mixed)),
         })
       }
       const refused = refusedOf(run).filter((refusal) => refusal.reason !== 'failed').length
