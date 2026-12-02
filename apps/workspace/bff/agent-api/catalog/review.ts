@@ -438,9 +438,9 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Compare the rooms of floor plans with a room schedule',
     description:
-      'Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule ' +
-      '(xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check ' +
-      'plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ' +
+      'Reads the room stamps (number, name, printed area, floor finish) of this project\'s PDF plans and the rows of a room schedule ' +
+      '(`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check ' +
+      'plans against a room schedule or area list. Answers matched rooms with a check per column (area within ' +
       '±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
       '(with `measured`: the detected room\'s area, deciding only at a confirmed scale), ' +
       'and every page or file not read. Each plan room has its page and box (page shares). Read-only: record ' +
@@ -548,7 +548,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Keep detected rooms of a PDF drawing as measurements on the sheet',
     description:
-      'Detects the rooms of the page again (as the measuring operation `rooms_detected` does) and keeps each room named by its `index` ' +
+      'Detects the page\'s rooms again (as `rooms_detected` does) and keeps each room named by its `index` ' +
       'in that list as a measurement on the sheet: a polygon on its outline with its area, interval and provenance, and `body` ' +
       'as its text. A room without a number is not kept and comes back in `skipped`. One call keeps every room of the page.',
     method: 'POST',
