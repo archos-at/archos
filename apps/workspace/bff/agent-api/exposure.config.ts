@@ -200,6 +200,7 @@ export const EXPOSURE = {
   'annotation-delete': { external: true, agent: 'native:canvas__delete', reason: CANVAS },
   'annotation-get': OFFERED,
   'annotation-list': OFFERED,
+  'annotation-recheck': OFFERED,
   'plan-check-cancel': OFFERED,
   'plan-check-create': OFFERED,
   'plan-check-finding-add': OFFERED,

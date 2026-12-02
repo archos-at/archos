@@ -135,6 +135,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/document-revisions.tsx' },
     chat: { card: 'revision_compare', component: 'features/cards/components/RevisionCompareCard.tsx' },
   },
+  recheckMarks: {
+    summary: 'Say what became of each open mark of an older revision on the newer one, then resolve or carry it',
+    operations: ['annotation-recheck'],
+    canvas: { component: 'features/documents/components/revision-compare/recheck-list.tsx' },
+    chat: { step: 'action' },
+  },
   planCheck: {
     summary: 'Check plans against each other: a check plan a person starts, its findings set on the sheets',
     operations: [

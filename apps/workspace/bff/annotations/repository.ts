@@ -324,6 +324,7 @@ export async function carryAnnotationToDocument(input: {
   source: DocumentAnnotationRow
   target: { documentId: string; versionId: string | null }
   values: Pick<NewAnnotationValues, 'mentions' | 'assigneeUserId'>
+  place?: { page: number; x: number; y: number; w: number | null; h: number | null } | null
   closedBy: string
 }): Promise<DocumentAnnotationRow | null> {
   const { organizationId, source, target } = input
@@ -370,12 +371,8 @@ export async function carryAnnotationToDocument(input: {
             documentId: target.documentId,
             versionId: target.versionId,
             number: highest === null || highest === undefined ? 1 : Number(highest) + 1,
-            page: source.page,
+            ...(input.place ?? { page: source.page, x: source.x, y: source.y, w: source.w, h: source.h }),
             shape: source.shape,
-            x: source.x,
-            y: source.y,
-            w: source.w,
-            h: source.h,
             kind: source.kind,
             body: source.body,
             mentions: input.values.mentions ?? [],

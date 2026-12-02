@@ -62,7 +62,7 @@ def noul(instructions: str, *, true: str, false: str) -> dict[str, Any]:
     return {"type": "noul", "instructions": instructions, "criteria": {"true": true, "false": false}}
 
 
-def choice(instructions: str, options: Mapping[str, str]) -> dict[str, Any]:
+def choice(instructions: str, options: Mapping[str, Any]) -> dict[str, Any]:
     if not options or len(options) > 255:
         raise ValueError("a choice needs between 1 and 255 options")
     return {"type": "choice", "instructions": instructions, "criteria": dict(options)}

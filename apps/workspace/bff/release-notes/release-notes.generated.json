@@ -259,6 +259,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "Comparing a new revision of a plan now rechecks the open marks of the older one: each says whether it looks fixed, is still there, changed and needs a look, or is no longer on the sheet, and where it lies now. Show it on both sheets, then resolve or carry it over with one click.",
+            "de": "Beim Vergleich einer neuen Planrevision werden jetzt die offenen Markierungen der älteren erneut geprüft: Für jede wird angezeigt, ob sie behoben scheint, noch vorhanden ist, geändert wurde und geprüft werden muss oder auf dem Planblatt nicht mehr vorhanden ist – und wo sie sich jetzt befindet. Zeigen Sie die Markierungen auf beiden Planblättern an und schließen Sie sie mit einem Klick ab oder übernehmen Sie sie."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "A folder now has „Link kopieren“ and „In neuem Tab öffnen“ in its menu, as a file does, and a middle click on a folder or a step of the folder path opens it in a new tab.",
             "de": "Ein Ordner bietet im Menü jetzt wie eine Datei „Link kopieren“ und „In neuem Tab öffnen“. Mit einem Mittelklick auf einen Ordner oder einen Eintrag im Ordnerpfad öffnen Sie ihn in einem neuen Tab."
           }
@@ -757,6 +765,14 @@
           "text": {
             "en": "Going back in the browser after starting a new chat now returns you to the chat you had open. Before, the page could break with „Etwas ist schiefgelaufen“.",
             "de": "Wenn Sie nach dem Start eines neuen Chats im Browser zurückgehen, gelangen Sie jetzt wieder zum zuvor geöffneten Chat. Zuvor konnte dabei die Meldung „Etwas ist schiefgelaufen“ erscheinen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A mark carried over to the next revision of a plan now lands where it belongs on the new sheet, even when the sheet was cut or shifted, instead of at its old position.",
+            "de": "Eine in die nächste Planrevision übernommene Markierung landet nun an der richtigen Stelle auf dem neuen Planblatt – auch wenn das Blatt zugeschnitten oder verschoben wurde – statt an ihrer alten Position."
           }
         },
         {

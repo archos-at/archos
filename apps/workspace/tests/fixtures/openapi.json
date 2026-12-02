@@ -14392,6 +14392,81 @@
         }
       }
     },
+    "/api/documents/{id}/annotations/recheck": {
+      "post": {
+        "operationId": "annotation-recheck",
+        "summary": "Recheck an older revision’s open marks here",
+        "description": "What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "older": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The document id of the older revision whose open marks are rechecked on this one."
+                  }
+                },
+                "required": [
+                  "older"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Recheck an older revision’s open marks here",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/annotations/{annotationId}/replies": {
       "post": {
         "operationId": "annotation-reply-create",

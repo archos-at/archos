@@ -283,6 +283,27 @@ with TypeSafe's experimental image header, so the decision is shown as a
 suggestion and never used to drop a place. A licensed copy whose office has not
 confirmed AI processing is not shown to it.
 
+**Use 15 — what became of an open mark on the newer revision**
+(`knowledge/revision_recheck.py`, slot `revision:recheck`; added 2026-12-02).
+When a plan gets a new revision, every open mark of the older one is mapped
+through the geometric alignment onto the newer sheet. Where none of the drawing
+changed at the place, the answer is "still there" without a decision; where the
+place left the sheet, "no longer on the sheet". Only a changed place is shown to
+Jev 1.14: the older crop around the mark, the newer crop around where it lies now,
+both framed in grey, with the mark's text. One `verdict` choice: `fixed`,
+`still`, `changed` (check it), `gone`, each criterion describing what it looks
+like. Where geometry loses the place (sheets that cannot be laid on one another,
+or a place mapped off the newer sheet), Jev finds it again first (slot
+`revision:place`, `knowledge/revision_place.py`): the older crop is the state,
+and one choice has up to 24 options, each a crop of the newer page with an
+image inside the option (the changed places first, then tiles around where the
+place is expected), plus "none of them". The chosen crop at 0.5 or more becomes
+where the mark lies now, and the verdict question then runs on it; "none", an
+unsure pick or no answer leaves what geometry said. It never decides alone: a `fixed` or `gone` below 0.5 is said as `changed`,
+a decision that did not run leaves `changed`, and a person (or an agent's
+proposal) resolves or carries the mark through the mark's own update. A licensed
+copy whose office has not confirmed AI processing is not shown to it.
+
 *Amended 2026-12-02:* the page map.
 
 **Use 16 — what each page of an upload is, and where its title block sits**
