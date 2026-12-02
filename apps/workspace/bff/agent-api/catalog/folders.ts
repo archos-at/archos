@@ -263,9 +263,9 @@ export const foldersOperations = [
     domain: 'documents',
     summary: "List a project's sheet index",
     description:
-      'One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale, ' +
-      'storey (read from the title block text, else null), sources per value, laterIndex when another document ' +
-      'prints the same number at a higher index. Page with nextCursor; open rows with document-get.',
+      'One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale and ' +
+      'storey (a code: ground, upper_2) read from the title block, else null; sources per value; laterIndex ' +
+      'when a document prints the number at a higher index. Page with nextCursor; open rows with document-get.',
     method: 'GET',
     path: '/api/projects/[id]/sheets',
     params: projectParams,

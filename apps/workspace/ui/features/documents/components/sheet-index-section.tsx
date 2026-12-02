@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { dossierCopy } from '@/i18n/namespaces/dossier'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { SheetEntry, SheetListResponse } from '@/lib/sheets/sheet-wire'
@@ -10,11 +10,24 @@ import { DocumentLink } from './document-dossier'
 
 type Translate = ReturnType<typeof useTranslations>
 
-export function sheetLabel(t: Translate, sheet: SheetEntry): string {
+const NAMED_STOREYS = new Set(['basement', 'lower_ground', 'ground', 'upper', 'mezzanine', 'attic'])
+const NUMBERED_STOREY = /^(lower|upper)_([1-9]\d*)$/
+
+export function storeyLabel(t: Translate, locale: string, storey: string): string | null {
+  if (NAMED_STOREYS.has(storey)) return t(`sheets.storeys.${storey}`)
+  const numbered = NUMBERED_STOREY.exec(storey)
+  if (!numbered) return null
+  const n = Number(numbered[2])
+  if (numbered[1] === 'lower') return t('sheets.storeys.lower', { n })
+  return t(`sheets.storeys.upperNumbered.${new Intl.PluralRules(locale, { type: 'ordinal' }).select(n)}`, { n })
+}
+
+export function sheetLabel(t: Translate, locale: string, sheet: SheetEntry): string {
   const what = sheet.view ? t(`sheets.views.${sheet.view}`) : sheet.kind ? t(`sheets.kinds.${sheet.kind}`) : null
   return [
     sheet.drawingNumber ?? t('sheets.noNumber'),
-    what && sheet.storey ? `${what} ${sheet.storey}` : what,
+    what,
+    what && sheet.storey ? storeyLabel(t, locale, sheet.storey) : null,
     sheet.revisionIndex ? t('sheets.index', { index: sheet.revisionIndex }) : null,
     sheet.scale,
   ]
@@ -24,10 +37,11 @@ export function sheetLabel(t: Translate, sheet: SheetEntry): string {
 
 function SheetLine({ sheet, projectId }: { sheet: SheetEntry; projectId: string }): JSX.Element {
   const t = useTranslations(dossierCopy)
+  const { locale } = useLocale()
   return (
     <li className="flex min-w-0 flex-col gap-0.5" data-testid="sheet-index-row">
       <span className="text-foreground text-[13px] leading-snug tabular-nums [overflow-wrap:anywhere]">
-        {sheetLabel(t, sheet)}
+        {sheetLabel(t, locale, sheet)}
       </span>
       <span className="text-meta text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
         <span>

@@ -326,8 +326,9 @@ a side (`knowledge_layer/sheet/page_images.py`):
 1. *The glance*, the whole page, all questions at once (they run in parallel,
    so more questions cost no latency): a `kind` choice (drawing, text, table,
    photo, form), a `view` choice (floor plan, section, elevation, site plan,
-   detail), a `storey` choice over the storeys a floor plan names (KG, UG, EG,
-   1.–5. OG, DG, none) and a `box` around the title block — the kind, view and
+   detail), a `storey` choice over the storeys a floor plan names (`basement`,
+   `lower_ground`, `ground`, `upper_1`–`upper_5`, `attic`, `none`; the criterion
+   glosses each with its German label, KG, UG, EG, 1.–5. OG, DG) and a `box` around the title block — the kind, view and
    box are what `task be:eval:decisions:vision` measured (16/16, title block
    IoU 0.88-0.96).
 2. *The closer look*, only where a title block was found: the title block

@@ -37,7 +37,7 @@ const row = (documentId: string, page: number, revisionIndex: string): Omit<Shee
   page,
   kind: 'drawing',
   view: 'floor_plan',
-  storey: 'EG',
+  storey: 'ground',
   titleBlock: { x: 0.7, y: 0.7, w: 0.28, h: 0.28 },
   drawingNumber: 'EP-03',
   revisionIndex,

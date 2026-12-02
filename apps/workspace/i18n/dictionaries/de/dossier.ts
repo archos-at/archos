@@ -125,6 +125,21 @@ export const dossier: typeof en.dossier = {
       site_plan: 'Lageplan',
       detail: 'Detail',
     },
+    storeys: {
+      basement: 'Keller',
+      lower_ground: 'Untergeschoss',
+      lower: '{n}. Untergeschoss',
+      ground: 'Erdgeschoss',
+      upper: 'Obergeschoss',
+      upperNumbered: {
+        one: '{n}. Obergeschoss',
+        two: '{n}. Obergeschoss',
+        few: '{n}. Obergeschoss',
+        other: '{n}. Obergeschoss',
+      },
+      mezzanine: 'Zwischengeschoss',
+      attic: 'Dachgeschoss',
+    },
     kinds: {
       drawing: 'Zeichnung',
       text: 'Text',

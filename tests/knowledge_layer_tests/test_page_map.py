@@ -55,7 +55,7 @@ class TestTheTitleBlockIsReadFromTheTextLayer:
 
         read = read_title_block_of_page(_written(tmp_path, pdf), 1, TITLE_BLOCK)
 
-        assert (read.drawing_number, read.revision_index, read.scale, read.storey) == ("EP-03", "C", "1:100", "EG")
+        assert (read.drawing_number, read.revision_index, read.scale, read.storey) == ("EP-03", "C", "1:100", "ground")
 
     def test_a_value_under_its_label_and_the_latest_row_of_a_revision_column(self, tmp_path):
         pdf = _sheet(
@@ -87,16 +87,41 @@ class TestTheTitleBlockIsReadFromTheTextLayer:
     @pytest.mark.parametrize(
         ("lines", "storey"),
         [
-            (["Grundriss 1.OG"], "1. OG"),
-            (["GRUNDRISS ERDGESCHOSS"], "EG"),
-            (["Grundriss 2. Untergeschoss"], "2. UG"),
-            (["Grundriss DG"], "DG"),
+            (["Grundriss 1.OG"], "upper_1"),
+            (["Grundriss 12. Obergeschoss"], "upper_12"),
+            (["GRUNDRISS ERDGESCHOSS"], "ground"),
+            (["Grundriss Erdgeschoß"], "ground"),
+            (["Grundriss EG"], "ground"),
+            (["Grundriss OG"], "upper"),
+            (["Grundriss 1. OG", "OG"], "upper_1"),
+            (["Grundriss 2. Untergeschoss"], "lower_2"),
+            (["Grundriss UG"], "lower_ground"),
+            (["Grundriss KG"], "basement"),
+            (["Grundriss Keller"], "basement"),
+            (["Grundriss DG"], "attic"),
+            (["Grundriss Dachgeschoss"], "attic"),
+            (["Grundriss ZG"], "mezzanine"),
+            (["Ground floor plan"], "ground"),
+            (["Floor plan ground floor"], "ground"),
+            (["Lower ground floor plan"], "lower_ground"),
+            (["1st floor plan"], "upper_1"),
+            (["Floor plan 3rd floor"], "upper_3"),
+            (["Second floor plan"], "upper_2"),
+            (["Basement plan"], "basement"),
+            (["Attic plan"], "attic"),
             (["Grundrisse EG und 1. OG"], None),
+            (["Ground floor and 1st floor plans"], None),
             (["Lageplan"], None),
         ],
     )
     def test_a_storey_is_named_only_when_one_is_printed(self, lines, storey):
         assert storey_in(lines) == storey
+
+    def test_the_storey_jev_may_choose_is_one_of_the_codes_the_parser_answers(self):
+        codes = set(page_map.STOREYS) - {page_map.NO_CANDIDATE}
+
+        assert codes == {"basement", "lower_ground", "ground", "attic"} | {f"upper_{n}" for n in range(1, 6)}
+        assert all(storey_in([page_map.STOREYS[code].split("(")[-1].rstrip(")")]) == code for code in codes)
 
 
 def _box(edges: tuple[float, float, float, float], confidence: float = 0.9) -> dict[str, Any]:
@@ -169,7 +194,7 @@ class TestAPageEntry:
             page=3,
             kind="drawing",
             view="floor_plan",
-            storey="EG",
+            storey="ground",
             title_block=TITLE_BLOCK,
             drawing_number="EP-03",
             revision_index="C",
@@ -202,17 +227,18 @@ class TestAPageEntry:
         assert entry.sources == {}
 
     def test_a_page_that_is_no_drawing_has_no_view_and_no_storey(self):
-        entry = page_map.entry_of(2, _glance("text", box=None, storey="EG"), WHOLE_PAGE, Closer(), "Grundriss EG")
+        entry = page_map.entry_of(2, _glance("text", box=None, storey="ground"), WHOLE_PAGE, Closer(), "Grundriss EG")
 
         assert entry is not None and (entry.kind, entry.view, entry.storey) == ("text", None, None)
 
     def test_a_storey_comes_from_the_title_block_then_the_heading_then_a_sure_decision(self, tmp_path):
         sheet = _sheet_text(tmp_path, ("Plan-Nr.: EP-01", 630, 140))
-        heading = page_map.entry_of(1, _glance(storey="2_OG"), WHOLE_PAGE, _closer(sheet, {}), "GRUNDRISS 1. OG")
-        decided = page_map.entry_of(1, _glance(storey="2_OG"), WHOLE_PAGE, _closer(sheet, {}), "")
+        heading = page_map.entry_of(1, _glance(storey="upper_2"), WHOLE_PAGE, _closer(sheet, {}), "GRUNDRISS 1. OG")
+        decided = page_map.entry_of(1, _glance(storey="upper_2"), WHOLE_PAGE, _closer(sheet, {}), "")
 
-        assert heading is not None and (heading.storey, heading.sources["storey"]) == ("1. OG", {"source": "page_text"})
-        assert decided is not None and decided.storey == "2. OG"
+        assert heading is not None and heading.storey == "upper_1"
+        assert heading.sources["storey"] == {"source": "page_text"}
+        assert decided is not None and decided.storey == "upper_2"
         assert decided.sources["storey"] == {"source": "decision", "p": 0.9}
 
     def test_a_scan_offers_only_strings_of_the_text_layer_and_takes_one_jev_is_sure_of(self):
