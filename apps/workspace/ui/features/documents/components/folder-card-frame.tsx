@@ -10,6 +10,7 @@ export const FOLDER_SHEET = 'rounded-surface bg-sheet shadow-sm'
 
 export function FolderCardFrame({
   folderId,
+  name,
   editing,
   onOpen,
   openLabel,
@@ -17,13 +18,14 @@ export function FolderCardFrame({
   children,
 }: {
   folderId: string
+  name?: string
   editing: boolean
   onOpen: () => void
   openLabel: string
   pressed?: boolean
   children: ReactNode
 }): JSX.Element {
-  const roving = useRovingItem(rovingKey('folder', folderId))
+  const roving = useRovingItem(rovingKey('folder', folderId), name)
   if (editing) return <div className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left')}>{children}</div>
   return (
     <button data-attr="files-open"

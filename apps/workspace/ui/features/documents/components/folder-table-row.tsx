@@ -64,7 +64,7 @@ export function FolderRow({
   const changedAt = lastModified ?? folder.createdAt ?? null
   const count = t('folders.items', { count: itemCount })
 
-  const roving = useRovingItem(rovingKey('folder', folder.id))
+  const roving = useRovingItem(rovingKey('folder', folder.id), folder.name)
   const openOnEnter = (event: KeyboardEvent<HTMLTableRowElement>) => {
     rowProps.onKeyDown?.(event)
     if (event.defaultPrevented || event.target !== event.currentTarget || editing || event.key !== 'Enter') return

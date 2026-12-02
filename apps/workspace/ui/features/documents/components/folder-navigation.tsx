@@ -462,6 +462,7 @@ export function FolderCard({
       */}
       <FolderCardFrame
         folderId={folder.id}
+        name={folder.name}
         editing={editing}
         onOpen={open}
         openLabel={openLabel}

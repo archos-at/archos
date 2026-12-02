@@ -209,7 +209,7 @@ export const FileCard = memo(function FileCard({
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
-  const roving = useRovingItem(rovingKey('file', file.id))
+  const roving = useRovingItem(rovingKey('file', file.id), name)
   const innerTab = roving ? -1 : undefined
 
   return (

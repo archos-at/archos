@@ -226,7 +226,11 @@ decorated afterwards. Where each one landed:
    began and shrinks it on the way back; Ctrl/⌘+A picks the whole folder,
    every page, as „Alle auswählen“ does. Keys from a dialog the pane opened
    never reach it (its portal lies outside the pane). A folder opened from
-   the keyboard focuses its first item. Closing either
+   the keyboard focuses its first item. Typing a name jumps to it, as in
+   Finder: one letter goes to the next item starting with it, a run typed
+   within 0.8 s narrows to the name it spells (`typeAheadTarget`,
+   `data-roving-name`); a letter that matches nothing is left to the app's
+   own shortcuts. Closing either
    dialog, or the re-read confirmation, puts focus back on the row or
    card the menu belonged to, or on its neighbour when the file is gone. The
    one scroll container serves every level, so `hooks/use-level-scroll.ts`

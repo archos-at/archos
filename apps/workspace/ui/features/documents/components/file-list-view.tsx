@@ -282,7 +282,7 @@ const FileListRowItem = memo(function FileListRowItem({
   const approvalState = documentBadgeState(approvalSubject)
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
-  const roving = useRovingItem(rovingKey('file', file.id))
+  const roving = useRovingItem(rovingKey('file', file.id), listedFileName(file))
   const row = (
     <TableRow
       data-file-row

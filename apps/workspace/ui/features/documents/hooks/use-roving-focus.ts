@@ -12,6 +12,8 @@ import {
 } from 'react'
 
 export const ROVING_ITEM = 'data-roving-item'
+export const ROVING_NAME = 'data-roving-name'
+export const TYPE_AHEAD_MS = 800
 
 export type RovingLayout = 'rows' | 'grid'
 
@@ -102,6 +104,7 @@ export function useRovingArea<T extends HTMLElement>(
   onMoved?: (from: HTMLElement, to: HTMLElement) => void
 ) {
   const ref = useRef<T>(null)
+  const typed = useRef({ text: '', at: 0 })
   const [store] = useState(createRovingStore)
 
   useLayoutEffect(() => {
@@ -113,9 +116,19 @@ export function useRovingArea<T extends HTMLElement>(
   const onKeyDown = useCallback(
     (event: KeyboardEvent<T>) => {
       if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return
-      if (event.shiftKey && !event.key.startsWith('Arrow')) return
       const from = event.target
       if (!isRovingItem(from)) return
+      if (event.key.length === 1 && (event.key !== ' ' || typed.current.text !== '')) {
+        const now = Date.now()
+        const text = (now - typed.current.at < TYPE_AHEAD_MS ? typed.current.text : '') + event.key
+        typed.current = { text, at: now }
+        const found = typeAheadTarget(rovingItems(ref.current), from, text)
+        if (!found) return
+        event.preventDefault()
+        found.focus()
+        return
+      }
+      if (event.shiftKey && !event.key.startsWith('Arrow')) return
       const target = rovingTarget(rovingItems(ref.current), from, event.key, layout)
       if (!target) return
       event.preventDefault()
@@ -132,11 +145,20 @@ const noSubscribe = (): (() => void) => () => undefined
 
 export interface RovingItemProps {
   [ROVING_ITEM]: string
+  [ROVING_NAME]?: string
   tabIndex: number
   onFocus: () => void
 }
 
-export function useRovingItem(key: string): RovingItemProps | undefined {
+export function typeAheadTarget(items: readonly HTMLElement[], from: HTMLElement, typed: string): HTMLElement | null {
+  const wanted = typed.toLocaleLowerCase()
+  const start = items.indexOf(from)
+  const named = (item: HTMLElement) => (item.getAttribute(ROVING_NAME) ?? '').toLocaleLowerCase().startsWith(wanted)
+  const order = [...items.slice(start + (typed.length === 1 ? 1 : 0)), ...items.slice(0, start + (typed.length === 1 ? 1 : 0))]
+  return order.find(named) ?? null
+}
+
+export function useRovingItem(key: string, name?: string): RovingItemProps | undefined {
   const store = useContext(RovingFocusContext)
   const isStop = useSyncExternalStore(
     store?.subscribe ?? noSubscribe,
@@ -144,5 +166,5 @@ export function useRovingItem(key: string): RovingItemProps | undefined {
     () => false
   )
   if (!store) return undefined
-  return { [ROVING_ITEM]: key, tabIndex: isStop ? 0 : -1, onFocus: () => store.set(key) }
+  return { [ROVING_ITEM]: key, ...(name ? { [ROVING_NAME]: name } : {}), tabIndex: isStop ? 0 : -1, onFocus: () => store.set(key) }
 }
