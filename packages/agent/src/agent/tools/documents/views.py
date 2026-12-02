@@ -46,9 +46,11 @@ _SHOW_VIEW_DESCRIPTION = (
     "trying something beats reading about it. `html`: everything inline, nothing from another host; images "
     f'data: or blob:. Libraries: <script src="{_CHART_JS}">, {_D3}; three.js via importmap '
     f'{{"three":"{_THREE}three.module.js","three/addons/":"{_THREE}addons/"}} (only '
-    "controls/OrbitControls.js). Theme: --background --foreground --muted --border --accent --chart-1..6 "
-    "--radius --font-sans; classes .stack .grid .panel .table .badge .chart. Content sets the height: fixed "
-    "pixels, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults from `title`."
+    "controls/OrbitControls.js). Theme: --foreground text, --muted-foreground secondary text (--muted is a "
+    "background), --border --accent --chart-1..6 --radius --font-sans; classes .stack .grid .panel .table "
+    ".badge .chart. The chat card frames it: no page padding, background or outer card. Body text 14px or "
+    "more. Content sets the height: fixed pixels, never vh. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults "
+    "from `title`."
 )
 
 _NO_CONVERSATION = (

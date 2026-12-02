@@ -1,0 +1,7 @@
+---
+# area: answers
+improvements:
+  - >
+    Interactive views in the chat are easier to read on a phone: secondary text
+    has enough contrast, and a view that is taller than its frame shows a
+    button to open it in full.

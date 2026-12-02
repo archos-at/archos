@@ -8,8 +8,7 @@ export const BADGE_TINT_SHARE = 14
 export const BADGE_TEXT_TONE_SHARE = 80
 
 export const HTML_VIEW_BASE_CSS = [
-  'html{box-sizing:border-box;padding:8px;background:transparent;color:var(--foreground);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:none}',
-  'html::-webkit-scrollbar{display:none}',
+  'html{box-sizing:border-box;padding:8px;background:transparent;color:var(--foreground);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:thin}',
   '*,*::before,*::after{box-sizing:inherit}',
   'body{margin:0}',
   'code,kbd,pre,samp{font-family:var(--font-mono)}',
