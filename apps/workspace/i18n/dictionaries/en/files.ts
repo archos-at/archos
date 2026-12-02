@@ -1925,6 +1925,8 @@ export const files = {
         keeping: 'Keeping …',
         kept: '{count, plural, one {# room kept as a measurement} other {# rooms kept as measurements}}',
         keepFailed: 'The rooms could not be kept. Please try again.',
+        keepStale: 'The drawing has a newer version. Detect the rooms again, then keep them.',
+        changed: '{count, plural, one {# room was} other {# rooms were}} not kept: the drawing now shows another room there. Detect the rooms again.',
         export: 'Export list',
         fileName: 'rooms-page-{page}.csv',
         capped: 'The page holds more rooms than are listed here.',

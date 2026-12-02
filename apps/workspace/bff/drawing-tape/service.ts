@@ -80,6 +80,7 @@ export async function measureOnReadDocument(
   if (!response.ok) throw new UpstreamError(`The measuring service answered HTTP ${response.status}`)
   const parsed = measureResponseSchema.safeParse(await response.json().catch(() => null))
   if (!parsed.success) throw new UpstreamError('The measuring service answered in a form this build does not read')
+  if ('rooms' in parsed.data) return { rooms: { ...parsed.data.rooms, versionId: document.publishedVersionId ?? null } }
   return parsed.data
 }
 

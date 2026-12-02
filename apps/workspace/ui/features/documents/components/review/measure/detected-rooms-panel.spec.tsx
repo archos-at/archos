@@ -107,6 +107,20 @@ describe('the detected rooms of a page', () => {
     ])
   })
 
+  it('keeps its keep press focusable while it works, and sends no second keep', async () => {
+    const user = userEvent.setup()
+    const state = rooms({ keeping: true })
+    render(<DetectedRoomsPanel rooms={state} />)
+    const press = screen.getByTestId('detected-rooms-keep')
+
+    await user.click(press)
+
+    expect(press).toBeEnabled()
+    expect(press).toHaveAttribute('aria-disabled', 'true')
+    expect(press).toHaveAttribute('aria-busy', 'true')
+    expect(state.keep).not.toHaveBeenCalled()
+  })
+
   it('outlines rooms without a scale and offers to set one instead of a number', async () => {
     const user = userEvent.setup()
     const onSetScale = vi.fn()

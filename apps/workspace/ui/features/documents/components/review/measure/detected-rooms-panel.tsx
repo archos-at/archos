@@ -1,11 +1,14 @@
 'use client'
 
-import { useState, type JSX, type KeyboardEvent } from 'react'
+import { useMemo, type JSX, type KeyboardEvent } from 'react'
 import { Check, Download, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { StackedLabel } from '@/components/ui/stacked-label'
+import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { TapeRequestError } from '@/lib/drawing-tape/client'
 import type { DetectedRoom, TapeRooms } from '@/lib/drawing-tape/wire'
 import { cn } from '@/lib/utils'
 import type { DetectedRooms } from '../../../hooks/use-detected-rooms'
@@ -87,7 +90,7 @@ function RoomRows({
               type="button"
               data-room={index}
               data-testid="detected-room-show"
-              className="text-name block w-full truncate text-left outline-none focus-visible:underline"
+              className="text-name block w-full truncate text-left outline-none focus-visible:underline pointer-coarse:min-h-11"
               aria-label={t(`${roomKey}.show`, { room: names[index] })}
               aria-current={selected === index || undefined}
               onKeyDown={moveFocus}
@@ -142,13 +145,19 @@ function Totals({ found }: { found: TapeRooms }): JSX.Element | null {
 
 function FoundActions({ rooms, found, names }: { rooms: DetectedRooms; found: TapeRooms; names: string[] }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const keepingShown = useDelayedFlag(rooms.keeping)
   const measured = found.rooms.flatMap((room, index) => (room.measurement && isRoom(room) ? [{ index, body: names[index] }] : []))
   const keepAll = async () => {
+    if (rooms.keeping) return
     try {
       const kept = await rooms.keep(measured)
-      if (kept) toast.success(t(`${roomKey}.kept`, { count: kept.kept }), reviewToast())
-    } catch {
-      toast.error(t(`${roomKey}.keepFailed`), reviewToast())
+      if (!kept) return
+      toast.success(t(`${roomKey}.kept`, { count: kept.kept }), reviewToast())
+      const changed = kept.skipped.filter((skip) => skip.reason === 'changed').length
+      if (changed > 0) toast.warning(t(`${roomKey}.changed`, { count: changed }), reviewToast())
+    } catch (error) {
+      const stale = error instanceof TapeRequestError && error.status === 409
+      toast.error(t(stale ? `${roomKey}.keepStale` : `${roomKey}.keepFailed`), reviewToast())
     }
   }
   const exportList = () => {
@@ -165,10 +174,12 @@ function FoundActions({ rooms, found, names }: { rooms: DetectedRooms; found: Ta
           size="sm"
           className="pointer-coarse:h-11"
           data-testid="detected-rooms-keep"
-          disabled={measured.length === 0 || rooms.keeping}
+          disabled={measured.length === 0}
+          aria-disabled={rooms.keeping || undefined}
+          aria-busy={rooms.keeping || undefined}
           onClick={() => void keepAll()}
         >
-          {rooms.keeping ? t(`${roomKey}.keeping`) : t(`${roomKey}.keepAll`)}
+          <StackedLabel busy={keepingShown} idle={t(`${roomKey}.keepAll`)} working={t(`${roomKey}.keeping`)} />
         </Button>
       )}
       <Button size="sm" variant="secondary" className="gap-1.5 pointer-coarse:h-11" data-testid="detected-rooms-export" onClick={exportList}>
@@ -191,15 +202,17 @@ function Found({
   onSetScale?: () => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const [names] = useState(() =>
-    found.rooms.map((room, index) =>
-      roomName(
-        room,
-        index,
-        (number) => t(`${roomKey}.unnamed`, { number }),
-        (use, number) => `${t(`${roomKey}.use.${use}`)} ${number}`,
+  const names = useMemo(
+    () =>
+      found.rooms.map((room, index) =>
+        roomName(
+          room,
+          index,
+          (number) => t(`${roomKey}.unnamed`, { number }),
+          (use, number) => `${t(`${roomKey}.use.${use}`)} ${number}`,
+        ),
       ),
-    ),
+    [found.rooms, t],
   )
   if (found.rooms.length === 0)
     return (

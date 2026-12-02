@@ -1,15 +1,12 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { keepDetectedRooms, measureOnSheet } from '@/lib/drawing-tape/client'
-import type { KeepRoomsResponse, MeasureResponse, TapeNoNumber, TapeRooms } from '@/lib/drawing-tape/wire'
+import type { KeepRoomsRequest, KeepRoomsResponse, MeasureResponse, TapeNoNumber, TapeRooms } from '@/lib/drawing-tape/wire'
 
 export type RoomsPhase = 'idle' | 'detecting' | 'found' | 'refused' | 'failed'
-export type RoomsKeep = (
-  documentId: string,
-  body: { page: number; rooms: { index: number; body: string }[] },
-  peerId: string | null
-) => Promise<KeepRoomsResponse>
+export type RoomsKeep = (documentId: string, body: KeepRoomsRequest, peerId: string | null) => Promise<KeepRoomsResponse>
+export type RoomBody = { index: number; body: string }
 export type RoomsMeasure = (documentId: string, body: { page: number; operation: 'rooms_detected' }) => Promise<MeasureResponse>
 
 export interface DetectedRooms {
@@ -26,7 +23,7 @@ export interface DetectedRooms {
   detect: (page: number) => void
   clear: () => void
   keeping: boolean
-  keep: (bodies: { index: number; body: string }[]) => Promise<KeepRoomsResponse | null>
+  keep: (bodies: RoomBody[]) => Promise<KeepRoomsResponse | null>
 }
 
 export function useDetectedRooms({
@@ -54,10 +51,13 @@ export function useDetectedRooms({
   const [wanted, setWanted] = useState(false)
   const [keeping, setKeeping] = useState(false)
   const asked = useRef(0)
+  const busy = useRef(false)
+  const detectedOn = useRef<string | null>(null)
 
   const detect = useCallback(
     (next: number) => {
       const ask = ++asked.current
+      detectedOn.current = documentId
       setWanted(false)
       setPage(next)
       setPhase('detecting')
@@ -84,6 +84,7 @@ export function useDetectedRooms({
 
   const clear = useCallback(() => {
     asked.current += 1
+    detectedOn.current = null
     setPhase('idle')
     setPage(null)
     setFound(null)
@@ -92,19 +93,29 @@ export function useDetectedRooms({
     setWanted(false)
   }, [])
 
+  useEffect(() => clear, [documentId, clear])
+
   const keep = useCallback(
-    async (bodies: { index: number; body: string }[]) => {
-      if (page === null || bodies.length === 0) return null
+    async (bodies: RoomBody[]) => {
+      if (page === null || !found || detectedOn.current !== documentId || bodies.length === 0 || busy.current) return null
+      const rooms = bodies.flatMap(({ index, body }) => {
+        const room = found.rooms[index]
+        return room ? [{ index, at: room.labelAt, body }] : []
+      })
+      busy.current = true
       setKeeping(true)
       try {
-        const kept = await keepRooms(documentId, { page, rooms: bodies }, peerId)
-        await afterKeep?.()
+        const kept = await keepRooms(documentId, { page, versionId: found.versionId, rooms }, peerId)
+        await Promise.resolve()
+          .then(afterKeep)
+          .catch(() => undefined)
         return kept
       } finally {
+        busy.current = false
         setKeeping(false)
       }
     },
-    [afterKeep, documentId, keepRooms, page, peerId]
+    [afterKeep, documentId, found, keepRooms, page, peerId]
   )
 
   const request = useCallback(() => setWanted(true), [])

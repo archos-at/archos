@@ -412,10 +412,9 @@ export const reviewOperations = [
       'Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule ' +
       '(xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check ' +
       'plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ' +
-      '±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
-      '(each with `measured`, its area from the room\'s walls with interval and provenance, where the walls close it; it decides ' +
-      'the area check only at a confirmed scale), ' +
-      'and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record ' +
+      '±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
+      '(with `measured`: the detected room\'s area, deciding only at a confirmed scale), ' +
+      'and every page or file not read. Each plan room has its page and box (page shares). Read-only: record ' +
       'each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. ' +
       'Document ids: a project document listing.',
     method: 'POST',
@@ -522,7 +521,7 @@ export const reviewOperations = [
     description:
       'Detects the rooms of the page again (as the measuring operation `rooms_detected` does) and keeps each room named by its `index` ' +
       'in that list as a measurement on the sheet: a polygon on its outline with its area, interval and provenance, and `body` ' +
-      'as its text. A room without a number is not kept and comes back in `skipped`. One call keeps up to 200 rooms.',
+      'as its text. A room without a number is not kept and comes back in `skipped`. One call keeps every room of the page.',
     method: 'POST',
     path: '/api/documents/[id]/rooms',
     params: documentParams,
@@ -530,7 +529,7 @@ export const reviewOperations = [
     examples: [
       {
         params: { id: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e' },
-        body: { page: 1, rooms: [{ index: 0, body: 'Living' }, { index: 1, body: 'Bedroom' }] },
+        body: { page: 1, rooms: [{ index: 0, at: [0.21, 0.34], body: 'Living' }] },
       },
     ],
     load: () => import('@/app/api/documents/[id]/rooms/route'),

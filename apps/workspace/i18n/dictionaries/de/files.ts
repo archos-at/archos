@@ -1958,10 +1958,12 @@ export const files: typeof en.files = {
         keeping: 'Wird behalten …',
         kept: '{count, plural, one {# Raum als Messung behalten} other {# Räume als Messungen behalten}}',
         keepFailed: 'Die Räume konnten nicht behalten werden. Bitte versuchen Sie es erneut.',
+        keepStale: 'Die Zeichnung hat eine neuere Fassung. Erkennen Sie die Räume erneut und behalten Sie sie dann.',
+        changed: '{count, plural, one {# Raum wurde} other {# Räume wurden}} nicht behalten: Die Zeichnung zeigt dort jetzt einen anderen Raum. Erkennen Sie die Räume erneut.',
         export: 'Liste exportieren',
         fileName: 'raeume-seite-{page}.csv',
         capped: 'Die Seite hat mehr Räume, als hier aufgelistet sind.',
-        show: '{room} auf dem Plan zeigen',
+        show: '{room} auf dem Blatt zeigen',
         csv: {
           use: 'Nutzung',
           room: 'Raum',

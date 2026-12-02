@@ -15195,7 +15195,7 @@
       "post": {
         "operationId": "document-rooms-keep",
         "summary": "Keep detected rooms of a PDF drawing as measurements on the sheet",
-        "description": "Detects the rooms of the page again (as the measuring operation `rooms_detected` does) and keeps each room named by its `index` in that list as a measurement on the sheet: a polygon on its outline with its area, interval and provenance, and `body` as its text. A room without a number is not kept and comes back in `skipped`. One call keeps up to 200 rooms.",
+        "description": "Detects the rooms of the page again (as the measuring operation `rooms_detected` does) and keeps each room named by its `index` in that list as a measurement on the sheet: a polygon on its outline with its area, interval and provenance, and `body` as its text. A room without a number is not kept and comes back in `skipped`. One call keeps every room of the page.",
         "tags": [
           "review"
         ],
@@ -15224,9 +15224,16 @@
                     "maximum": 100000,
                     "description": "The page the rooms were detected on, starting at 1."
                   },
+                  "versionId": {
+                    "description": "The `versionId` `rooms_detected` answered: a newer version refuses the keep.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "rooms": {
                     "minItems": 1,
-                    "maxItems": 200,
+                    "maxItems": 400,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -15237,6 +15244,24 @@
                           "maximum": 399,
                           "description": "The room’s place in the `rooms` list `rooms_detected` answered, from 0."
                         },
+                        "at": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "The room’s `labelAt`: a room that no longer sits there is skipped as `changed`."
+                        },
                         "body": {
                           "type": "string",
                           "minLength": 1,
@@ -15246,6 +15271,7 @@
                       },
                       "required": [
                         "index",
+                        "at",
                         "body"
                       ],
                       "additionalProperties": false
@@ -17889,7 +17915,7 @@
       "post": {
         "operationId": "project-room-schedule-compare",
         "summary": "Compare the rooms of floor plans with a room schedule",
-        "description": "Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule (xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², whichever is larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area (each with `measured`, its area from the room's walls with interval and provenance, where the walls close it; it decides the area check only at a confirmed scale), and every page or file that could not be read. Each plan room carries its page and box (shares of the page). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.",
+        "description": "Reads the room stamps (number, name, printed area, floor finish) of PDF plans of this project and the rows of a room schedule (xlsx, csv or a table in a PDF, `scheduleId`) and matches them by room number, else by a unique name. Call it when someone asks to check plans against a room schedule, room programme or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area (with `measured`: the detected room's area, deciding only at a confirmed scale), and every page or file not read. Each plan room has its page and box (page shares). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.",
         "tags": [
           "review"
         ],

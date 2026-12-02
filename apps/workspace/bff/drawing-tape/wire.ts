@@ -138,6 +138,7 @@ export const tapeRoomsSchema = z.object({
   rooms: z.array(detectedRoomSchema).max(MAX_DETECTED_ROOMS),
   scales: z.array(z.object({ ratio: z.number().positive(), basis: z.string().max(400) })).max(20),
   capped: z.boolean(),
+  versionId: z.string().nullish(),
 })
 export type TapeRooms = z.infer<typeof tapeRoomsSchema>
 
@@ -154,7 +155,8 @@ export const measurePath = (documentId: string) => `/api/documents/${encodeURICo
 
 export const isTapeDocument = (document: { filename: string }) => document.filename.toLowerCase().endsWith('.pdf')
 
-export const MAX_KEPT_ROOMS = 200
+export const MAX_KEPT_ROOMS = MAX_DETECTED_ROOMS
+export const KEEP_SKIP_REASONS = ['not-found', 'changed', 'no-number'] as const
 
 const keptRoomSchema = z
   .object({
@@ -164,6 +166,7 @@ const keptRoomSchema = z
       .min(0)
       .max(MAX_DETECTED_ROOMS - 1)
       .describe('The room’s place in the `rooms` list `rooms_detected` answered, from 0.'),
+    at: pagePointSchema.describe('The room’s `labelAt`: a room that no longer sits there is skipped as `changed`.'),
     body: z.string().trim().min(1).max(2000).describe('The text the kept measurement carries, e.g. the room’s name.'),
   })
   .strict()
@@ -171,6 +174,7 @@ const keptRoomSchema = z
 export const keepRoomsRequestSchema = z
   .object({
     page: z.number().int().min(1).max(100_000).describe('The page the rooms were detected on, starting at 1.'),
+    versionId: z.string().nullish().describe('The `versionId` `rooms_detected` answered: a newer version refuses the keep.'),
     rooms: z
       .array(keptRoomSchema)
       .min(1)
@@ -183,7 +187,7 @@ export type KeepRoomsRequest = z.input<typeof keepRoomsRequestSchema>
 export const keepRoomsResponseSchema = z.object({
   kept: z.number().int().min(0),
   annotationIds: z.array(z.string()),
-  skipped: z.array(z.object({ index: z.number().int(), reason: z.enum(['not-found', 'no-number']) })),
+  skipped: z.array(z.object({ index: z.number().int(), reason: z.enum(KEEP_SKIP_REASONS) })),
 })
 export type KeepRoomsResponse = z.infer<typeof keepRoomsResponseSchema>
 

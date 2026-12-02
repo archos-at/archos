@@ -995,7 +995,10 @@ for the person's review view (`document-measure`, no points), the agent
     flies to the room. Keep all as measurements keeps every measured room as a polygon
     measurement in one server call (`document-rooms-keep`, `POST
     /api/documents/{id}/rooms`, which detects the page again and never trusts a
-    client's outline); Export list downloads the list as CSV. Without a scale the rooms
+    client's outline). Each kept room carries the label point the person saw: a room
+    the new detection no longer places there is skipped as `changed`, and a keep for an
+    older version of the drawing than the one shown is refused (409). One call takes
+    every room a page can hold (400). Export list downloads the list as CSV. Without a scale the rooms
     are outlined without areas, with Set scale.
   * *The room schedule check* takes the measured area of the room a stamp sits in when
     the stamp prints none (`drawings/room_areas.py`), shown with its interval; it
