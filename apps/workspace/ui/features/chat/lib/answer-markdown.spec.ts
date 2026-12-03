@@ -12,8 +12,6 @@ import {
 
 const labels = {
   heading: 'Quellen',
-  page: (page: number) => `S. ${page}`,
-  pages: (pages: number[]) => `S. ${pages.join(', ')}`,
   untitled: 'Quelle ohne Titel',
 }
 
@@ -94,6 +92,17 @@ describe('answerMarkdown', () => {
     expect(answerMarkdown(content)).toBe(content)
   })
 
+  it('replaces the written sources section with the list the metadata resolves', () => {
+    const documents = buildCitationModel({ citations: [oib] })
+    const out = answerMarkdown('Antwort [1].\n\n## Quellen\n\n1. [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.18', undefined, undefined, {
+      documents,
+      labels,
+    })
+    expect(out).toBe(
+      'Antwort [1].\n\n## Quellen\n\n[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).'
+    )
+  })
+
   it('carries the answer’s own written sources section along', () => {
     expect(answerMarkdown('Antwort.\n\n[[card:1]]\n\n## Quellen\n\n1. OIB-RL 2')).toBe(
       'Antwort.\n\n## Quellen\n\n1. OIB-RL 2'
@@ -108,10 +117,8 @@ describe('sourcesMarkdown', () => {
 
     expect(out).toContain('## Quellen')
     expect(out).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18')
-    expect(out).toContain('oib-rl_2_ausgabe_mai_2023.pdf')
-    expect(out).toContain(
-      '[2] Wiener Bauordnung § 87 — https://www.ris.bka.gv.at/wiener-bauordnung'
-    )
+    expect(out).not.toContain('oib-rl_2_ausgabe_mai_2023.pdf')
+    expect(out).toMatch(/\[2\] Wiener Bauordnung § 87.* — https:\/\/www\.ris\.bka\.gv\.at\/wiener-bauordnung/)
   })
 
   it('numbers by the marker the prose wrote, not by list position', () => {
@@ -149,7 +156,7 @@ describe('answerMarkdownWithSources', () => {
 
     expect(out).toBe(
       'Die Antwort [1].\n\n## Quellen\n\n' +
-        '[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 — oib-rl_2_ausgabe_mai_2023.pdf'
+        '[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).'
     )
   })
 

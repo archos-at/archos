@@ -9,7 +9,7 @@ import {
   type AnswerSections,
 } from '@/lib/answer-export/answer-document'
 import type { DocBlock } from '@/lib/answer-export/blocks'
-import { splitProse } from '@/lib/answer-export/citations'
+import { answerReferences } from '@/lib/answer-export/citations'
 import { markdownToBlocks } from '@/lib/answer-export/markdown'
 import { resolveLocale, type Locale } from '@/i18n/config'
 import { translatorFor } from '@/i18n/namespace'
@@ -84,11 +84,11 @@ const reportSections = (
   request: PdfRequest,
   t: Translator
 ): AnswerSections => {
-  const { body, references } = splitProse(markdown)
+  const created = parseDate(request.createdAt)
+  const { body, references } = answerReferences(markdown, { citations: request.citations, answeredAt: created }, t)
   const lifted = liftLeadingTitle(body)
 
   const projectName = trimmed(request.projectName)
-  const created = parseDate(request.createdAt)
 
   return {
     title: trimmed(request.title) ?? lifted.title ?? t('documentTitle'),
