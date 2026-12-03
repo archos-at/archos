@@ -2,5 +2,5 @@
 # area: documents
 fixes:
   - |
-    Counting WCs on a plan finds them all again: a WC and a washbasin are told
-    apart by the tap mark a washbasin carries.
+    Counting on a plan reads each symbol on its own: WCs are found again, and a
+    washbasin is told from a WC by its tap mark and from a door beside it.
