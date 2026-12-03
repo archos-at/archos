@@ -223,3 +223,24 @@ def test_the_ticks_of_a_dimension_chain_are_never_places_to_count():
     found = symbol_candidates.candidates(sheet, _whole(sheet))
 
     assert len(found) == 3 and all(box[1] < 500 for box in found)
+
+
+def test_door_swings_touching_their_walls_are_places_where_walls_carry_most_of_the_ink():
+    page = SheetPage()
+    page.style(width=0.6)
+    for y in (300.0, 307.0):
+        page.line(100.0, y, 700.0, y)
+    for x in (180.0, 380.0, 580.0):
+        page.line(x, 300.0, x, 307.0)
+        page.line(x + 30.0, 300.0, x + 30.0, 307.0)
+    for y in (200.0, 210.0, 220.0, 230.0, 240.0, 250.0):
+        page.line(100.0, y, 700.0, y)
+    page.style(width=0.3)
+    for x in (180.0, 380.0, 580.0):
+        page.line(x, 300.0, x, 270.0)
+        page.line(x, 270.0, x + 30.0, 300.0)
+    sheet = sheet_of(page)
+
+    found = symbol_candidates.candidates(sheet, _whole(sheet))
+
+    assert len(found) == 3 and all(box[2] - box[0] == pytest.approx(30.0) == box[3] - box[1] for box in found)

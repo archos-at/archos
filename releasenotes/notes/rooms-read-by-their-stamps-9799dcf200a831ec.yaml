@@ -6,3 +6,6 @@ fixes:
     lines: the area line no longer counts as a second room, and dimension
     figures, the dimension band around the building and the title block are
     never listed as rooms.
+  - |
+    Counting doors finds the doors drawn as a leaf and a swing line beside
+    their walls, also on plans where walls carry most of the ink.

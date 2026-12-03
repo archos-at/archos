@@ -1062,7 +1062,9 @@ exactly.
     `symbol_look.py`). The area is two corners, or none for the page. The kind is a
     third point at one symbol (or a box around one alone, counted on the whole page), or
     `what` in words. The places looked at are the symbol-sized groups of touching thin
-    lines, or the ink blobs of a scan. The decision model looks at each, framed in red
+    lines (no heavier than the sheet's median weight, and lighter than its walls: the
+    weight carrying most of the length of its long lines), or the ink blobs of a scan.
+    A tick at the end of a dimension line is never a place. The decision model looks at each, framed in red
     beside the example, in parallel, and answers whether it is the same kind. Sure
     (0.75 or more) places are `boxes`; doubtful ones, or ones only the linework
     matched, are `unsure`. The kinds seen are `suggestions` of what to count next. The
