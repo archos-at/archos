@@ -2280,13 +2280,13 @@ export const files: typeof en.files = {
     carryTo: 'In „{name}“ übernehmen',
     carryMark: 'Anmerkung {number} auf aktuelle Fassung übernehmen',
     carryMarkTo: 'Anmerkung {number} in „{name}“ übernehmen',
-    carryAll: 'Alle übernehmen',
+    carryAll: 'Übernehmen',
     carryFailed: 'Nicht alle Anmerkungen konnten übernommen werden. Bitte noch einmal.',
     compareRevisions: 'Fassungen vergleichen',
-    earlierOpen: 'Offen aus früheren Fassungen: {count}',
+    earlierOpen: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}} aus früheren Fassungen',
     carriedGroup: 'Aus Fassung „{name}“',
-    carriedGroupHint:
-      'Gesetzt auf „{name}“, das dieses Dokument ersetzt. Übernehmen Sie, was weiter gilt: Die Anmerkung kommt mit ihrer Stelle hierher, ihr Verlauf bleibt dort.',
+    carriedLine: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}} aus „{name}“',
+    carriedGroupHint: 'Übernehmen Sie, was noch gilt: Die Anmerkung kommt an derselben Stelle hierher, ihr Verlauf bleibt bei der älteren Fassung.',
     carriedLoadError: 'Die Anmerkungen aus „{name}“ konnten nicht geladen werden.',
     carriedFrom: 'Übernommen aus „{name}“, Anmerkung {number}',
     carriedTo: 'Weiter in „{name}“ als Anmerkung {number}',
@@ -2295,6 +2295,7 @@ export const files: typeof en.files = {
     replacedNotice: 'Dieses Dokument ist durch „{name}“ ersetzt.',
     checkFixed: {
       action: '{productName} prüfen lassen, was behoben ist',
+      short: '{productName} prüfen lassen',
       running: '{productName} prüft, was behoben ist …',
       currentRevision: 'der aktuellen Fassung',
       seed:

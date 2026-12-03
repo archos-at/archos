@@ -295,6 +295,44 @@ is the document opened full screen:
 Everything drawn on the page is in `--paper-ink`, never `--foreground`: the
 page stays white in dark mode, and the theme's ink there is paper-white.
 
+**A drawing has no modes.** When the drawing tape is available for the file
+(`tape.available`), `useSheetScreen` (`review/sheet/use-sheet-screen.tsx`) takes
+over the select tool, and nothing has to be chosen first:
+
+- a strip under the header says what was read: rooms, the symbols counted, the
+  scale; on a scan, that measuring is approximate and which areas come from the
+  numbers printed on the sheet (`sheet-read-line.tsx`, `lib/sheet-reading.ts`);
+- a click in a room opens its card: name (the engine's `name` from a legend, else
+  the stamp), area, perimeter, „Auf dem Blatt behalten“ (`document-rooms-keep`)
+  and „Zu diesem Raum fragen“ (an ask on the room's box); a printed area only is
+  shown as printed, and a room whose walls do not close says so;
+- a click on a symbol (three short strokes close together in the snap targets,
+  `symbolAt`) counts it with `document-measure` `count`, two corners round it:
+  the card says „Tür · 6 auf diesem Blatt“, every place is marked, the `unsure`
+  ones dashed in the warning colour with „Mitzählen“ / „Nicht das“, and the
+  kinds the engine saw (`suggestions`) count next with `what`. „Nur in einem
+  Bereich“ lets the person draw a frame and counts again with its two corners
+  and the point on the symbol; „Ganzes Blatt“ goes back. „Zählung behalten“
+  keeps it as a note on the example;
+- a drag measures a distance; a drag on from its end makes a line with bends, one
+  that ends on the start an area (`traceDrag`), measured by the engine as the
+  draft card shows it;
+- the dock at the foot (`sheet-dock.tsx`) holds Auswählen, Kommentieren,
+  Vergleichen (an older Fassung, another drawing through the plan check, a room
+  list), Ebenen (Räume: their labels on the sheet and the room list with total
+  and export in the right column) and Fragen; the header holds Teilen, the
+  export and „{productName} prüfen lassen“. Differences of a room-list compare are
+  numbered alike in the list and on the sheet (`differenceNumbers`). On a
+  phone-wide stage the dock keeps the tools and the page turning, and the zoom
+  steps and search drop out (`toolbarLeadFirst`; pinch zooms);
+- until the person's first room card, count or measurement, one quiet line above
+  the dock says what a click, or a tap and a hold, does (`sheet-hint.tsx`). It is
+  remembered in the browser (`review.sheetHintSeen`) and never comes back.
+
+Every one of these is an operation the agent runs too; the screen adds none of
+its own. `/dev/sheet-review` shows it on the annotations sheet with doors, a
+room list and `?scan=1` for a scan.
+
 Keys:
 
 | Key | Does |
@@ -566,7 +604,7 @@ longer fits is resolved and set again instead.
   people carrying it at once move it once. Its number, its thread, and every
   inbox row, wake and change record anchored on it stay whole, and it is drawn
   again. Nobody is told: the new Fassung already told them, and the room
-  re-reads. The list's „Offen aus früheren Fassungen: 4 · Alle übernehmen“
+  re-reads. The list's „4 offene Anmerkungen aus früheren Fassungen · Übernehmen“
   carries each the same way, one PATCH per mark, four at a time
   (`CARRY_AT_ONCE`, `inPool`); a mark moved in place takes its PATCH's
   answer, and nothing is read again.
@@ -607,12 +645,13 @@ chain the carry walks (`replacingDocumentOf`), so when C was replaced by D in
 turn, B's card names D, not the direct successor its notice names. A list read
 whose chain cannot be read offers no carry rather than failing.
 
-The review shows both sides. C's review lists B's open marks read-only under
-„Aus Fassung „B““ (the hook reads B's list through the same typed client,
+The review shows both sides. C's review folds B's open marks into one line,
+„2 offene Anmerkungen aus „B“ · Übernehmen · {productName} prüfen lassen“
+(`review-carry-groups.tsx`); unfolded, it lists them read-only (the hook reads B's list through the same typed client,
 `useDocumentReview`'s `carried`, the direct predecessors from the file's
 `revision` facts, at most three), each with „Auf aktuelle Fassung übernehmen“
 where it has a `carryTarget` (labelled for a screen reader with its number,
-„Anmerkung 4 auf aktuelle Fassung übernehmen“), „Alle übernehmen“ for several
+„Anmerkung 4 auf aktuelle Fassung übernehmen“), „Übernehmen“ on the line for all
 (the same PATCHes, four at a time, and this list and B's read ONCE after the
 last, not after each: thirty marks are thirty PATCHes and two reads; a mark
 that did not go leaves „Nicht alle Anmerkungen konnten übernommen werden“),

@@ -48,6 +48,8 @@ export function detectedRooms(measured: (operation: string, points: PagePoint[])
     return {
       points,
       labelAt: share((room.x[0] + room.x[1]) / 2, (room.y[0] + room.y[1]) / 2),
+      label: room.number,
+      name: room.name,
       stamp: [room.number, room.name],
       printedArea: room.printed === null ? null : areaText(room.printed),
       stampsInside: 1,
@@ -55,7 +57,7 @@ export function detectedRooms(measured: (operation: string, points: PagePoint[])
       ...(scaled ? { measurement: { ...measurement, printedCheck, room: [room.number, room.name] } } : {}),
     }
   })
-  return { rooms, scales: scaled ? [{ ratio: 100, basis: 'scale_note' }] : [], capped: false, versionId: 'dev-version-3' }
+  return { rooms, scales: scaled ? [{ ratio: 100, basis: 'scale_note' }] : [], capped: false, read: true, versionId: 'dev-version-3' }
 }
 
 const stampBox = (room: (typeof ROOMS)[number]): [number, number, number, number] => {

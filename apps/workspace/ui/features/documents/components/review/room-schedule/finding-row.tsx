@@ -42,10 +42,12 @@ export const FindingRow = memo(function FindingRow({
   finding,
   active,
   onShow,
+  number = null,
 }: {
   finding: Finding
   active: boolean
   onShow: (finding: Finding) => void
+  number?: number | null
 }): JSX.Element {
   const t = useTranslations(roomScheduleCopy)
   const { locale } = useLocale()
@@ -53,7 +55,13 @@ export const FindingRow = memo(function FindingRow({
   const title = finding.name ?? t('room.unnamed')
   const content = (
     <>
-      <Icon className={cn('mt-0.5 size-4 shrink-0', tone)} aria-hidden />
+      {number !== null ? (
+        <span className="bg-foreground text-background text-meta mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full font-medium tabular-nums" data-testid="room-schedule-number">
+          {number}
+        </span>
+      ) : (
+        <Icon className={cn('mt-0.5 size-4 shrink-0', tone)} aria-hidden />
+      )}
       <span className="min-w-0 flex-1 space-y-0.5">
         <span className="text-foreground flex items-baseline gap-2 text-sm">
           <span className="font-mono text-xs tabular-nums">{finding.number ?? t('room.unnumbered')}</span>

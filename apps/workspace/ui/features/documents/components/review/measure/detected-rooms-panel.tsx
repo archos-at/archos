@@ -284,10 +284,14 @@ export function DetectedRoomsPanel({
   rooms,
   onShow,
   onSetScale,
+  column = false,
+  onClose,
 }: {
   rooms: DetectedRooms
   onShow?: (page: number, room: DetectedRoom) => void
   onSetScale?: (page: number) => void
+  column?: boolean
+  onClose?: () => void
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { page, found } = rooms
@@ -302,7 +306,11 @@ export function DetectedRoomsPanel({
       aria-label={t(`${roomKey}.title`, { page })}
       data-testid="detected-rooms-panel"
       data-phase={rooms.phase}
-      className="bg-sheet pointer-events-auto absolute top-12 right-0 flex max-h-[calc(100dvh-12rem)] pointer-coarse:top-[3.75rem] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg shadow-sm"
+      className={
+        column
+          ? 'bg-sheet flex w-[22rem] shrink-0 flex-col overflow-hidden border-l max-sm:hidden'
+          : 'bg-sheet pointer-events-auto absolute top-12 right-0 flex max-h-[calc(100dvh-12rem)] pointer-coarse:top-[3.75rem] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg shadow-sm'
+      }
     >
       <header className="flex items-center gap-2 border-b py-1.5 pr-1.5 pl-3">
         <h2 className="text-name flex-1">{t(`${roomKey}.title`, { page })}</h2>
@@ -312,7 +320,7 @@ export function DetectedRoomsPanel({
           className="size-8 pointer-coarse:size-11"
           aria-label={t(`${roomKey}.close`)}
           data-testid="detected-rooms-close"
-          onClick={rooms.clear}
+          onClick={onClose ?? rooms.clear}
         >
           <X className="size-4" aria-hidden />
         </Button>

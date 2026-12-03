@@ -4,7 +4,9 @@ import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import { fixtureClient } from '../_fixtures/drawing-calibrate'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
+import { DOORS, doorLines } from '../annotations/doors'
 import { FILE, SHEET_HEIGHT, SHEET_WIDTH } from '../annotations/fixtures'
+import { counted } from './fake-count'
 import { SCHEDULE_FILES, detectedRooms, roomNameAt, scheduleComparison } from './fake-rooms'
 
 const RATIO = 100
@@ -29,6 +31,7 @@ const LINES: Line[] = [
   ...rect(470, 110, 80, 140),
   ...Array.from({ length: 10 }, (_, step): Line => [470, 110 + step * 14, 550, 110 + step * 14]),
   ...rect(600, 40, 220, 70),
+  ...DOORS.flatMap(doorLines),
 ]
 const share = (x: number, y: number): PagePoint => [+(x / SHEET_WIDTH).toFixed(5), +(1 - y / SHEET_HEIGHT).toFixed(5)]
 
@@ -116,20 +119,6 @@ function roomAt([sx, sy]: PagePoint): PagePoint[] | null {
   return [share(left, band[0]), share(right, band[0]), share(right, band[1]), share(left, band[1])]
 }
 
-function counted([a, b]: PagePoint[]) {
-  const box: [number, number, number, number] = [
-    Math.min(a[0], b[0]),
-    Math.min(a[1], b[1]),
-    Math.abs(b[0] - a[0]),
-    Math.abs(b[1] - a[1]),
-  ]
-  const step = 140 / SHEET_WIDTH
-  const boxes = [-2, -1, 1, 2]
-    .map((offset): [number, number, number, number] => [+(box[0] + offset * step).toFixed(5), box[1], box[2], box[3]])
-    .filter(([x, , w]) => x >= 0 && x + w <= 1)
-  return { total: boxes.length, withExample: boxes.length + 1, example: box, boxes }
-}
-
 const reading = ({ value, unit, low, high, provenance, scaleState, scaleRatio }: TapeMeasurement) => ({
   value,
   unit,
@@ -181,6 +170,7 @@ let calibrated = 0
 const unscaled = () =>
   calibrated === 0 && typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scale') === 'none'
 const CALIBRATED_SCALE = { ...TAPE_TARGETS.scales[0], state: 'verified' as const, source: 'calibration' as const }
+const scanned = () => typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scan') === '1'
 const NO_SCALE = {
   code: 'uncalibrated',
   reason: 'No scale is known for this part of the sheet.',
@@ -213,13 +203,13 @@ export const tapeFetch = (inner: typeof fetch) => {
     if (url.startsWith(`${root}/snap-targets`)) {
       await new Promise((resolve) => setTimeout(resolve, 250))
       const scales = unscaled() ? [] : calibrated > 0 ? [CALIBRATED_SCALE] : TAPE_TARGETS.scales
-      return json({ targets: { ...TAPE_TARGETS, scales } })
+      return json({ targets: { ...TAPE_TARGETS, scales, scan: scanned() } })
     }
     if (url.endsWith(`${root}/measure`) && method === 'POST') {
-      const { operation, points } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[] }
+      const { operation, points, what } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[]; what?: string }
       await new Promise((resolve) => setTimeout(resolve, 450))
-      if (operation === 'count') return json({ count: counted(points) })
-      if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured, !unscaled()) })
+      if (operation === 'count') return json({ count: counted(points, what ?? null) })
+      if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured, !unscaled() && !scanned()) })
       if (unscaled()) return json({ noNumber: NO_SCALE })
       if (operation === 'room') {
         const outline = roomAt(points[0])

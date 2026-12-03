@@ -22,6 +22,15 @@ export interface Finding {
   rows: readonly ScheduleRow[]
 }
 
+export function differenceNumbers(items: readonly Finding[]): ReadonlyMap<string, number> {
+  const numbered = new Map<string, number>()
+  for (const group of GROUPS) {
+    if (group === 'matches') continue
+    for (const item of items) if (item.group === group && item.plan) numbered.set(item.key, numbered.size + 1)
+  }
+  return numbered
+}
+
 export function formatArea(locale: string, area: number): string {
   return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(area)} m²`
 }

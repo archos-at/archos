@@ -1013,8 +1013,8 @@ for the person's review view (`document-measure`, no points), the agent
     inside its interval.
   * *Speed:* sixteen flats (112 rooms) with 40,000 lines of furniture on an A1 sheet:
     0.4 s for the whole page.
-  * *The person:* Detect rooms in the review view's header and in the measure strip
-    (key R) outlines and labels every room on the sheet (name or number and area) and
+  * *The person:* the review of a drawing reads the rooms when it opens; the Rooms
+    layer of its dock (or Detect rooms in the measure strip, key R) outlines and labels every room on the sheet (name or number and area) and
     lists them beside it: room, area ± tolerance, printed area and whether it agrees,
     with the total of the measured rooms and their interval. A row (or ↑/↓ and Enter)
     flies to the room. Keep all as measurements keeps every measured room as a polygon

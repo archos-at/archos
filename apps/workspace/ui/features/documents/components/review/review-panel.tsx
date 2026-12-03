@@ -2,14 +2,11 @@
 
 import { memo, useState, type JSX } from 'react'
 import { useMediaQuery } from '@/hooks/use-media-query'
-import { CheckCheck, ChevronDown, Clock, GitCompare, History, MousePointerClick, Sparkles, UserRound } from 'lucide-react'
-import NextLink from 'next/link'
+import { CheckCheck, ChevronDown, MousePointerClick, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CommentPin } from '@/components/ui/comment-pin'
 import { Spinner } from '@/components/ui/spinner'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatDayRange } from '@/lib/format'
 import {
   isForReader,
   isLive,
@@ -17,55 +14,16 @@ import {
   isOpenItem,
   isProposedItem,
   type AnnotationView,
-  type CarryTargetView,
 } from '@/lib/annotations/types'
-import type { RevisionRef } from '@/lib/documents/revision-links'
 import { cn } from '@/lib/utils'
-import type { CarriedGroup, DocumentReview, ReviewFilter } from '../../hooks/use-document-review'
-import { compareFromReviewHref } from '../../lib/revision-links'
-import { MarkBody } from './mark-body'
+import type { DocumentReview, ReviewFilter } from '../../hooks/use-document-review'
 import { MarkRowContent, markRowClassName } from './mark-row'
 import { keptMeasurements, MeasurementsGroup } from './measurements-group'
 import { measurementTotals } from './measurement-total'
-import { markInk } from './review-page-layer'
 import { FindingFilterBar, NoSuchFindings } from './finding-filter-bar'
-import { isAgentKind } from '@/lib/agent-kind'
+import { CarriedFrom, EarlierBar, type CheckFixed } from './review-carry-groups'
 
 export type OpenMark = (annotation: AnnotationView, byKeyboard?: boolean) => void
-
-export type CheckFixed = (marks: readonly AnnotationView[], from: RevisionRef | null) => void
-
-function CheckFixedButton({
-  review,
-  marks,
-  from,
-  onCheckFixed,
-}: {
-  review: DocumentReview
-  marks: readonly AnnotationView[]
-  from: RevisionRef | null
-  onCheckFixed: CheckFixed
-}): JSX.Element {
-  const t = useTranslations(filesCopy)
-  const target = from?.id ?? review.documentId
-  const running = review.piloti.asks.some(
-    (ask) => ask.status === 'thinking' && ask.checkFixed?.documentId === target
-  )
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="h-6 gap-1 px-2 text-xs"
-      disabled={review.piloti.busy}
-      data-testid={from ? 'review-check-fixed-from' : 'review-check-fixed-earlier'}
-      onClick={() => onCheckFixed(marks, from)}
-    >
-      {running ? <Spinner size="sm" /> : <Sparkles className="size-3" aria-hidden />}
-      {running ? t('review.checkFixed.running') : t('review.checkFixed.action')}
-    </Button>
-  )
-}
 
 const Row = memo(function Row({
   annotation,
@@ -138,208 +96,6 @@ function Pages({
         </section>
       ))}
     </>
-  )
-}
-
-function useCarrying(review: DocumentReview) {
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const carry = async (marks: readonly AnnotationView[]) => {
-    setBusy(true)
-    setFailed(false)
-    const { failed: missed } = await review.carryAll(marks)
-    setFailed(missed > 0)
-    setBusy(false)
-  }
-  return { busy, failed, carry }
-}
-
-function EarlierBar({ review, onCheckFixed }: { review: DocumentReview; onCheckFixed?: CheckFixed }): JSX.Element | null {
-  const t = useTranslations(filesCopy)
-  const { busy, failed, carry } = useCarrying(review)
-  const marks = review.annotations.filter((annotation) => !annotation.onCurrentRevision && annotation.carryTarget)
-  if (marks.length === 0) return null
-  return (
-    <div className="bg-muted mx-0.5 mb-2 space-y-1 rounded-surface px-2.5 py-2" data-testid="review-earlier-bar">
-      <div className="flex items-center gap-2">
-        <History className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-        <span className="text-foreground min-w-0 flex-1 text-xs font-medium">{t('review.earlierOpen', { count: marks.length })}</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-6 px-2 text-xs"
-          disabled={busy}
-          data-testid="review-carry-all-earlier"
-          onClick={() => void carry(marks)}
-        >
-          {t('review.carryAll')}
-        </Button>
-      </div>
-      {onCheckFixed && <CheckFixedButton review={review} marks={marks} from={null} onCheckFixed={onCheckFixed} />}
-      {failed && <p className="text-destructive text-[11px] leading-4">{t('review.carryFailed')}</p>}
-    </div>
-  )
-}
-
-function CarriedFrom({
-  review,
-  group,
-  onCheckFixed,
-}: {
-  review: DocumentReview
-  group: CarriedGroup
-  onCheckFixed?: CheckFixed
-}): JSX.Element {
-  const t = useTranslations(filesCopy)
-  const { locale } = useLocale()
-  const { busy, failed, carry } = useCarrying(review)
-  const [resolveFailed, setResolveFailed] = useState(false)
-  const resolve = async (annotation: AnnotationView) => {
-    setResolveFailed(false)
-    await review.resolveCarried(annotation).catch(() => setResolveFailed(true))
-  }
-  const carryable = group.annotations.filter((annotation) => annotation.carryTarget)
-  const carryWords = (annotation: AnnotationView, target: CarryTargetView) =>
-    target.documentId === review.documentId
-      ? { label: t('review.carry'), aria: t('review.carryMark', { number: annotation.number }) }
-      : {
-          label: t('review.carryTo', { name: target.documentName }),
-          aria: t('review.carryMarkTo', { number: annotation.number, name: target.documentName }),
-        }
-  const compare =
-    typeof window === 'undefined' ? null : compareFromReviewHref(window.location, review.documentId, group.from.id)
-  return (
-    <section
-      data-testid="review-carried-group"
-      aria-label={t('review.carriedGroup', { name: group.from.filename })}
-      className="mx-0.5 mb-2 rounded-surface border"
-    >
-      <div className="space-y-1 px-2.5 pt-2 pb-1">
-        <div className="flex items-center gap-2">
-          <History className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-          <h3 className="text-foreground min-w-0 flex-1 truncate text-xs font-medium">
-            {t('review.carriedGroup', { name: group.from.filename })}
-          </h3>
-          {carryable.length > 1 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-xs"
-              disabled={busy}
-              data-testid="review-carry-all-from"
-              onClick={() => void carry(carryable)}
-            >
-              {t('review.carryAll')}
-            </Button>
-          )}
-        </div>
-        <p className="text-muted-foreground text-[11px] leading-4">{t('review.carriedGroupHint', { name: group.from.filename })}</p>
-        {onCheckFixed && carryable.length > 0 && (
-          <CheckFixedButton review={review} marks={carryable} from={group.from} onCheckFixed={onCheckFixed} />
-        )}
-        {compare && (
-          <NextLink
-            href={compare}
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px] underline underline-offset-2"
-            data-testid="review-compare-revisions"
-          >
-            <GitCompare className="size-3" aria-hidden />
-            {t('review.compareRevisions')}
-          </NextLink>
-        )}
-      </div>
-      {group.load === 'error' && (
-        <div className="space-y-2 px-2.5 pb-2" data-testid="review-carried-error">
-          <p className="text-muted-foreground text-[11px] leading-4">
-            {t('review.carriedLoadError', { name: group.from.filename })}
-          </p>
-          <Button type="button" variant="secondary" size="sm" className="h-7 text-xs" onClick={review.retryCarried}>
-            {t('annotations.retry')}
-          </Button>
-        </div>
-      )}
-      <ul className="space-y-0.5 px-0.5 pb-1">
-        {group.annotations.map((annotation) => (
-          <li key={annotation.id} className="flex gap-3 rounded-control px-2.5 py-2" data-testid="review-carried-row">
-            <span className="pt-0.5">
-              <CommentPin as="span" number={annotation.number} color={markInk(annotation)} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="text-foreground line-clamp-2 text-sm leading-5">
-                <MarkBody text={annotation.body} mentions={annotation.mentions} viewerId={review.me} clamped />
-              </span>
-              <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-                <span className="whitespace-nowrap">{t(`annotations.kinds.${annotation.kind}`)}</span>
-                {t('review.page', { page: annotation.page })}
-                {annotation.assigneeName && (
-                  <span className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap">
-                    <UserRound className="size-3 shrink-0" aria-hidden />
-                    <span className="truncate">{annotation.assigneeName}</span>
-                  </span>
-                )}
-                {annotation.dueOn && (
-                  <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-                    <Clock className="size-3" aria-hidden />
-                    {formatDayRange(annotation.dueOn, annotation.dueOn, locale)}
-                  </span>
-                )}
-              </span>
-              <AgentVerdict annotation={annotation} viewerId={review.me} />
-              {annotation.carryTarget && (
-                <span className="mt-1.5 flex flex-wrap gap-1.5">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="h-7 text-xs"
-                    disabled={busy}
-                    data-testid="review-carry-from"
-                    aria-label={carryWords(annotation, annotation.carryTarget).aria}
-                    onClick={() => void carry([annotation])}
-                  >
-                    {carryWords(annotation, annotation.carryTarget).label}
-                  </Button>
-                  {/* Fixed in this document: closed where it was set, by the person, never by the agent. */}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs"
-                    disabled={busy}
-                    data-testid="review-resolve-from"
-                    aria-label={t('review.checkFixed.resolveMark', { number: annotation.number, name: group.from.filename })}
-                    onClick={() => void resolve(annotation)}
-                  >
-                    {t('review.checkFixed.resolve')}
-                  </Button>
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {failed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.carryFailed')}</p>}
-      {resolveFailed && (
-        <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.checkFixed.resolveFailed')}</p>
-      )}
-    </section>
-  )
-}
-
-function AgentVerdict({ annotation, viewerId }: { annotation: AnnotationView; viewerId: string | null }): JSX.Element | null {
-  const t = useTranslations(filesCopy)
-  const newest = annotation.replies.at(-1)
-  if (!isAgentKind(newest?.authorKind)) return null
-  return (
-    <span className="text-muted-foreground mt-1 flex gap-1 text-xs leading-4" data-testid="review-carried-verdict">
-      <Sparkles className="mt-0.5 size-3 shrink-0" aria-hidden />
-      <span className="line-clamp-3 min-w-0">
-        <span className="sr-only">{t('review.checkFixed.verdict')}: </span>
-        <MarkBody text={newest.body} mentions={newest.mentions} viewerId={viewerId} clamped />
-      </span>
-    </span>
   )
 }
 
@@ -447,9 +203,9 @@ export function ReviewPanel({
           <>
             {filter === 'open' &&
               review.carried.map((group) => (
-                <CarriedFrom key={group.from.id} review={review} group={group} onCheckFixed={onCheckFixed} />
+                <CarriedFrom key={group.from.id} review={review} agent={review.piloti} group={group} onCheckFixed={onCheckFixed} />
               ))}
-            {filter === 'open' && <EarlierBar review={review} onCheckFixed={onCheckFixed} />}
+            {filter === 'open' && <EarlierBar review={review} agent={review.piloti} onCheckFixed={onCheckFixed} />}
             {listed.length === 0 ? (
               review.findingFilter === 'all' ? <EmptyList review={review} /> : <NoSuchFindings />
             ) : (
