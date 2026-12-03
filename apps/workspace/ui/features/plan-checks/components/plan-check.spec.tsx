@@ -266,7 +266,7 @@ describe('setting a finding aside on the check’s page', () => {
     expect(earlier).toHaveTextContent('2 set aside earlier, not raised again')
     await user.click(within(earlier).getByText('Show'))
     const items = within(earlier).getAllByTestId('not-raised-earlier-item')
-    expect(items[0]).toHaveTextContent('No. 2, page 1 · Ground floor.pdf · Intended · Anna Weber')
+    expect(items[0]).toHaveTextContent('No. 2 · Ground floor.pdf · page 1 · Intended · Anna Weber')
     expect(items[1]).toHaveTextContent('Not relevant here · Shafts are not listed in the room schedule.')
   })
 })

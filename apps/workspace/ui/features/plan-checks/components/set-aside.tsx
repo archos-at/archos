@@ -179,7 +179,8 @@ export function NotRaisedEarlier({
       >
         <span role="status">{t('setAside.earlier', { count: items.length })}</span>
         <span className="text-foreground inline-flex items-center gap-0.5 underline-offset-2 group-hover/earlier:underline">
-          {t('setAside.earlierShow')}
+          <span className="group-open/earlier:hidden">{t('setAside.earlierShow')}</span>
+          <span className="hidden group-open/earlier:inline">{t('setAside.earlierHide')}</span>
           <ChevronDown className="size-3.5 transition-transform group-open/earlier:rotate-180 motion-reduce:transition-none" aria-hidden />
         </span>
       </summary>
@@ -192,8 +193,9 @@ export function NotRaisedEarlier({
               <span className="text-foreground text-sm">{item.body}</span>
               <span>
                 {[
-                  t('setAside.earlierItem', { number: item.number, page: item.page }),
+                  t('view.mark', { number: item.number }),
                   documentName?.(item.documentId) || null,
+                  t('view.page', { page: item.page }),
                   t(`setAside.reasons.${item.reason}`),
                   item.note,
                   who,

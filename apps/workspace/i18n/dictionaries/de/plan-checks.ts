@@ -161,7 +161,7 @@ export const planChecks: typeof en.planChecks = {
     section: 'Beiseitegelegt',
     earlier: '{count, plural, one {Einer früher beiseitegelegt} other {# früher beiseitegelegt}}, nicht erneut gemeldet',
     earlierShow: 'Anzeigen',
-    earlierItem: 'Nr. {number}, Seite {page}',
+    earlierHide: 'Ausblenden',
   },
   errors: {
     generic: 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
