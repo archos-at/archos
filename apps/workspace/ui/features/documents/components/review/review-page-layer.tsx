@@ -359,7 +359,7 @@ export function ReviewPageLayer({
     <div
       ref={layerRef}
       inert={dimmed || undefined}
-      className={cn('pointer-events-none absolute inset-0 transition-opacity', dimmed && 'opacity-15')}
+      className={cn('pointer-events-none absolute inset-0 transition-opacity', dimmed && 'opacity-0')}
       data-dimmed={dimmed || undefined}
       data-testid={`review-layer-${page}`}
     >

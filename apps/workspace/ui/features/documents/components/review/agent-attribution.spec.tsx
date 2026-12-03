@@ -245,7 +245,7 @@ describe('the agent’s marks name the person they were set for', () => {
     const layer = screen.getByTestId('review-layer-1')
     expect(layer).toHaveAttribute('data-dimmed', 'true')
     expect(layer).toHaveAttribute('inert')
-    expect(layer).toHaveClass('opacity-15')
+    expect(layer).toHaveClass('opacity-0')
   })
 
   it('names nobody in the tooltip when the directory does not know them', () => {
