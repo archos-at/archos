@@ -1185,7 +1185,8 @@ times stops being a physical cue and becomes texture.
 - **A round the agent takes back fades out and the next one fades in.** When
   a live answer's words are withdrawn (the agent starts its answer over), the
   words fade on `motionQuickExit`, „Arbeitet…“ holds the place, and the next
-  round's prose fades in on `motionBase` once its first words arrive; its
+  round's prose fades in on `motionBase` from wherever the fade-out stood once
+  the retraction ends (its first words, its masthead or the settle); its
   cards arrive again, and unplaced ones wait for the round's end. The round's
   states (writing, fading, quiet, returning) are an XState machine,
   `features/chat/lib/answer-round-machine.ts`, held by `answer-round-machine.spec.ts`.
