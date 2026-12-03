@@ -456,7 +456,12 @@ in a restricted folder) and forwards them to `POST /v1/site-photo-check`. The
 decision model is asked which mark the photo shows, among each mark's note and
 a crop of its plan, in batches of 24 with "none of them", and for every mark it
 picks at 0.5 or more whether it looks fixed, is still there or needs a look
-(ADR-0064, use 17):
+(ADR-0064, use 17). The verdict is shown in time order, each image after its
+own label: the note, then the plan crop "as drawn when the note was written",
+then the photo "taken later", and it is asked from the photo alone. The crop is
+the mark's own revision, which is the state the note speaks of; a plan that
+still draws the old state is no evidence that the building does, so a door the
+photo shows built in reads as fixed although the plan draws only the opening:
 
 | Verdict | Said as | When |
 |---|---|---|

@@ -388,6 +388,14 @@ measured: the threshold is the one uses 13 and 15 settled on, and no tuning
 set exists; the decisions are visible per call as `decide.photo:which` and
 `decide.photo:verdict`.
 
+*Amended 2026-12-03:* the verdict state is in time order with a label before
+each image: the note, the plan crop "as drawn when the note was written", then
+the photo "taken later", and the question judges from the photo alone. Shown
+the note, the photo and the crop unlabelled, Jev answered `still` (0.85, 0.8)
+for a photo of a door built in, against a crop that drew the opening the note
+complained about: the crop matched the `still` criterion, and nothing said it
+was the state before.
+
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as
 numbers, the served model, the latency and the usage the cost reads off; never
