@@ -745,6 +745,14 @@
         },
         {
           "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "Reviewing a drawing needs no modes: click a room for its area, click a symbol to count all alike, drag to measure, and compare with an older revision or a room list from one bar at the foot. A strip under the title says what was read and, on a scan, that measuring is approximate, and open annotations from an older revision fold into one line you can carry over.",
+            "de": "Zum Prüfen einer Zeichnung brauchen Sie keine Modi: Klicken Sie auf einen Raum, um dessen Fläche anzuzeigen, auf ein Symbol, um alle gleichen Symbole zu zählen, ziehen Sie zum Messen und vergleichen Sie über eine einzige Leiste am unteren Rand mit einer älteren Revision oder einer Raumliste. Eine Leiste unter dem Titel zeigt, was erfasst wurde, und weist bei einem Scan darauf hin, dass Messungen nur Näherungswerte sind. Offene Anmerkungen aus einer älteren Revision werden zu einer einzigen Zeile zusammengefasst, die Sie übernehmen können."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "answers",
           "text": {
             "en": "{productName} answers faster. It stops looking once a retrieved passage or the project's record answers the question, makes independent lookups at the same time, and keeps an answer about one value short.",
