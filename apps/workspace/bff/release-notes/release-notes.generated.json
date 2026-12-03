@@ -1345,6 +1345,14 @@
         },
         {
           "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "The sources in a Word or PDF export, in a copied or shared answer, and in an answer {productName} hands to another agent are now named by title, edition, clause and page, such as \"OIB-Richtlinie 2, Ausgabe Mai 2023, Pkt. 5.1.1, S. 4\", never by an internal file name.",
+            "de": "Die Quellen in einem Word- oder PDF-Export, in einer kopierten oder geteilten Antwort sowie in einer Antwort, die {productName} an einen anderen Agenten weitergibt, werden jetzt mit Titel, Ausgabe, Punkt und Seite angegeben, z. B. „OIB-Richtlinie 2, Ausgabe Mai 2023, Pkt. 5.1.1, S. 4“, nie mit einem internen Dateinamen."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "documents",
           "text": {
             "en": "The list of sheets in a folder names the storey of a floor plan in your language, for example \"Ground floor\" or \"1st floor\" in English and \"Erdgeschoss\" or \"1. Obergeschoss\" in German, instead of a German abbreviation such as \"EG\". Storeys printed in German or English on the drawing are still recognised.",
