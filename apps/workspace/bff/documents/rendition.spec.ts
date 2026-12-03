@@ -6,7 +6,7 @@
  * rendition is reused and never re-converted, a failed conversion writes
  * nothing, and concurrent readers share one conversion.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 
 vi.mock('server-only', () => ({}))
@@ -48,11 +48,12 @@ const storeWithoutRendition = () => {
   })
 }
 
-let fetchSpy: ReturnType<typeof vi.fn>
+type Gotenberg = (url: string, init: RequestInit) => Promise<Response>
+let fetchSpy: Mock<Gotenberg>
 
 beforeEach(() => {
   vi.stubEnv('GOTENBERG_URL', 'http://gotenberg:3000/')
-  fetchSpy = vi.fn().mockResolvedValue(new Response(PDF_BYTES, { status: 200 }))
+  fetchSpy = vi.fn<Gotenberg>().mockResolvedValue(new Response(PDF_BYTES, { status: 200 }))
   vi.stubGlobal('fetch', fetchSpy)
   storeWithoutRendition()
 })

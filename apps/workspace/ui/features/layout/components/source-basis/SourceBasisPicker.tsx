@@ -131,7 +131,7 @@ export const SourceBasisPicker: FC = () => {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => fetchDataSources()}
+                onClick={() => void fetchDataSources()}
                 aria-label={t('dataSources.retryAria')}
               >
                 {tc('actions.retry')}

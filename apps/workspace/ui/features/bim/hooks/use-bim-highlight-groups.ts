@@ -58,7 +58,7 @@ export function useBimHighlightGroups(
       return { next, failed }
     }
 
-    run().then(({ next, failed }) => {
+    void run().then(({ next, failed }) => {
       if (!cancelled) setResolved({ data: next, isLoading: false, error: failed ? 'load-failed' : null })
     })
 

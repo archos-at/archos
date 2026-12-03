@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@/test-utils'
 import { ProjectNoteTopicMove, ProjectTopicActions } from './project-topic-actions'
@@ -23,17 +23,17 @@ vi.mock('@/components/memory/topic-picker', async () => {
 const PROJECT = 'p-1'
 const TOPICS_URL = `/api/projects/${PROJECT}/memory/topics`
 
-function bodyOf(fetchMock: ReturnType<typeof vi.fn>, call: number): unknown {
+function bodyOf(fetchMock: Mock<typeof fetch>, call: number): unknown {
   const init = fetchMock.mock.calls[call]?.[1] as RequestInit | undefined
   return JSON.parse(String(init?.body))
 }
 
 describe('ProjectTopicActions', () => {
-  let fetchMock: ReturnType<typeof vi.fn>
+  let fetchMock: Mock<typeof fetch>
 
   beforeEach(() => {
     toast.error.mockClear()
-    fetchMock = vi.fn(async () => Response.json({ moved: 3 }))
+    fetchMock = vi.fn<typeof fetch>(async () => Response.json({ moved: 3 }))
     vi.stubGlobal('fetch', fetchMock)
   })
 
@@ -131,10 +131,10 @@ describe('ProjectTopicActions', () => {
 })
 
 describe('ProjectNoteTopicMove', () => {
-  let fetchMock: ReturnType<typeof vi.fn>
+  let fetchMock: Mock<typeof fetch>
 
   beforeEach(() => {
-    fetchMock = vi.fn(async () => Response.json({ item: { id: 'm-1' } }))
+    fetchMock = vi.fn<typeof fetch>(async () => Response.json({ item: { id: 'm-1' } }))
     vi.stubGlobal('fetch', fetchMock)
   })
 

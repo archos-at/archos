@@ -284,15 +284,15 @@ export function CloseProjectDialog({
             <div className="flex flex-wrap gap-2">
               {selected.size > 0 && proposal && items.length > 0 ? (
                 <>
-                  <Button variant="secondary" onClick={() => finish(false)} disabled={pending}>
+                  <Button variant="secondary" onClick={() => void finish(false)} disabled={pending}>
                     {t('cleanup.closeOnly')}
                   </Button>
-                  <Button onClick={() => finish(true)} disabled={pending}>
+                  <Button onClick={() => void finish(true)} disabled={pending}>
                     {t('cleanup.confirm', { count: selected.size })}
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => finish(false)} disabled={pending || load.state === 'loading'}>
+                <Button onClick={() => void finish(false)} disabled={pending || load.state === 'loading'}>
                   {t('lifecycle.card.close')}
                 </Button>
               )}

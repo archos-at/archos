@@ -101,7 +101,7 @@ export function PersonalMemoryPanel(): JSX.Element {
 
   const topics = useMemo(() => summarizeTopics(notes ?? []), [notes])
   const topicNames = useMemo(() => topics.map((topic) => topic.name), [topics])
-  const reload = useCallback((): Promise<void> => load({ cancelled: false }), [load])
+  const reload = useCallback((): void => void load({ cancelled: false }), [load])
 
   const saveFailure = (error: unknown): string => {
     const kind = refusedKind(error)

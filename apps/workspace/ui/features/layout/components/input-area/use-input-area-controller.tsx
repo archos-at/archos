@@ -177,7 +177,7 @@ export function useInputAreaController({
 
   const setChatSendFn = useChatStore((state) => state.setChatSendFn)
   useEffect(() => {
-    setChatSendFn(sendMessage)
+    setChatSendFn((content, options) => void sendMessage(content, options))
     return () => setChatSendFn(null)
   }, [sendMessage, setChatSendFn])
 

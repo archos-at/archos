@@ -1,0 +1,6 @@
+---
+# area: documents
+security:
+  - >
+    Pictures sent through the image optimizer, uploaded document images included,
+    are now decoded by memory-safe decoders in sandboxed worker processes instead of sharp.

@@ -85,10 +85,10 @@ export function SkillFileEditor({ file, problems, canEdit, onText, onReplace }: 
                   type="file"
                   className="hidden"
                   data-testid="skill-binary-upload"
-                  onChange={async (event) => {
+                  onChange={(event) => {
                     const chosen = event.target.files?.[0]
                     event.target.value = ''
-                    if (chosen) onReplace(new Uint8Array(await chosen.arrayBuffer()))
+                    if (chosen) void chosen.arrayBuffer().then((buffer) => onReplace(new Uint8Array(buffer)))
                   }}
                 />
               </>

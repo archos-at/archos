@@ -85,11 +85,13 @@ function PathForm({
             <Input
               id="skill-file-upload"
               type="file"
-              onChange={async (event) => {
+              onChange={(event) => {
                 const chosen = event.target.files?.[0]
                 if (!chosen) return setUpload(null)
-                setUpload(new Uint8Array(await chosen.arrayBuffer()))
-                if (path.endsWith('/') || !path) setPath(`${path}${chosen.name}`)
+                void chosen.arrayBuffer().then((buffer) => {
+                  setUpload(new Uint8Array(buffer))
+                  if (path.endsWith('/') || !path) setPath(`${path}${chosen.name}`)
+                })
               }}
             />
             <FieldDescription>{t('skills.page.uploadHint')}</FieldDescription>
