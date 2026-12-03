@@ -2224,6 +2224,10 @@
     "de": "Häufige Wörter, die in fast jedem Dokument vorkommen, verbrauchen keine Suchergebnisse mehr. Antworten können dadurch mehr der Dokumente zitieren, die sich bei der Frage unterscheiden."
   },
   {
+    "en": "Comparing a consultant's opening plan with your own floor plan now names each opening by the tag printed on that plan, such as „WD 05“, and says which ones meet a continuous wall in your plan. You see at once which opening has no counterpart instead of every engineer's label marked as gone.",
+    "de": "Beim Vergleich des Öffnungsplans eines Fachplaners mit Ihrem Grundriss wird jede Öffnung jetzt anhand der Kennzeichnung im Öffnungsplan benannt, etwa „WD 05“, und es wird angezeigt, welche Öffnungen in Ihrem Plan auf eine durchgehende Wand treffen. So sehen Sie sofort, für welche Öffnung es kein Gegenstück gibt, statt dass jede Bezeichnung des Fachplaners als entfallen markiert wird."
+  },
+  {
     "en": "Comparing a new revision of a plan now rechecks the open marks of the older one: each says whether it looks fixed, is still there, changed and needs a look, or is no longer on the sheet, and where it lies now. Show it on both sheets, then resolve or carry it over with one click.",
     "de": "Beim Vergleich einer neuen Planrevision werden jetzt die offenen Markierungen der älteren erneut geprüft: Für jede wird angezeigt, ob sie behoben scheint, noch vorhanden ist, geändert wurde und geprüft werden muss oder auf dem Planblatt nicht mehr vorhanden ist – und wo sie sich jetzt befindet. Zeigen Sie die Markierungen auf beiden Planblättern an und schließen Sie sie mit einem Klick ab oder übernehmen Sie sie."
   },
@@ -4404,6 +4408,10 @@
     "de": "Das Lesen hochgeladener Dokumente belastet Ihr Tages- und Monatslimit nicht mehr: Dafür steht Ihnen monatlich ein eigenes Kontingent in dreifacher Höhe Ihres Monatslimits zur Verfügung, das unter Verbrauch & Budgets separat angezeigt wird. Ein großer Upload zu Projektbeginn lässt Ihr Tageslimit nun für Ihre Fragen unangetastet."
   },
   {
+    "en": "Rechecking the open marks on a new revision now follows what moved: a door the new revision moved the way a mark asked is judged where it now stands, with how far it moved, instead of at the empty place it left. A mark that could go either way now says \"Changed — check\" rather than \"Looks fixed\" by a hair.",
+    "de": "Beim erneuten Prüfen offener Markierungen in einer neuen Revision zählt jetzt, was sich bewegt hat: Eine Tür, die in der neuen Revision wie von einer Markierung verlangt verschoben wurde, wird an ihrer neuen Position und anhand der Verschiebungsdistanz bewertet – nicht an der leeren Stelle, die sie verlassen hat. Bei einem uneindeutigen Ergebnis lautet der Status jetzt „Geändert – prüfen“ statt knapp „Sieht behoben aus“."
+  },
+  {
     "en": "Refreshing a project's search or restoring a folder from the Papierkorb does not take a file out of quarantine. A release does.",
     "de": "Das Auffrischen der Suche eines Projekts oder das Wiederherstellen eines Ordners aus dem Papierkorb holt eine Datei nicht aus der Quarantäne. Das tut nur eine Freigabe."
   },
@@ -6358,6 +6366,10 @@
   {
     "en": "When a skill, an upload error or a dictation note appears under what you are typing in the chat, the input box now grows to make room smoothly instead of jumping, and shrinks back the same way.",
     "de": "Wenn unter Ihrer Eingabe im Chat ein Skill, ein Upload-Fehler oder ein Diktierhinweis erscheint, wächst das Eingabefeld jetzt sanft, um Platz zu schaffen, statt zu springen, und schrumpft ebenso sanft wieder."
+  },
+  {
+    "en": "When a title block prints the revision letter on its own, comparing two revisions now counts the new letter as part of the title block change instead of listing it as a separate change.",
+    "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
   },
   {
     "en": "When an answer fails partway, the words already written stay on screen, dimmed above the error, and Erneut versuchen replaces them with a fresh answer.",

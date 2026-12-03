@@ -595,6 +595,14 @@
           "section": "improvements",
           "area": "documents",
           "text": {
+            "en": "Comparing a consultant's opening plan with your own floor plan now names each opening by the tag printed on that plan, such as „WD 05“, and says which ones meet a continuous wall in your plan. You see at once which opening has no counterpart instead of every engineer's label marked as gone.",
+            "de": "Beim Vergleich des Öffnungsplans eines Fachplaners mit Ihrem Grundriss wird jede Öffnung jetzt anhand der Kennzeichnung im Öffnungsplan benannt, etwa „WD 05“, und es wird angezeigt, welche Öffnungen in Ihrem Plan auf eine durchgehende Wand treffen. So sehen Sie sofort, für welche Öffnung es kein Gegenstück gibt, statt dass jede Bezeichnung des Fachplaners als entfallen markiert wird."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
             "en": "Selecting files works the way it does on your computer: Esc clears the selection, Ctrl+A (Cmd+A on a Mac) selects every file in the folder, and a click on an empty spot clears it. With a file open, Ctrl-click on a second one selects both.",
             "de": "Dateien auswählen funktioniert wie auf Ihrem Computer: Esc hebt die Auswahl auf, Strg+A (Cmd+A auf dem Mac) wählt alle Dateien im Ordner aus und ein Klick auf eine freie Stelle hebt die Auswahl auf. Bei geöffneter Datei wählen Sie mit Strg-Klick auf eine zweite Datei beide aus."
           }
@@ -899,6 +907,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "When a title block prints the revision letter on its own, comparing two revisions now counts the new letter as part of the title block change instead of listing it as a separate change.",
+            "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "Counting a symbol no longer counts the example you boxed: boxing the door in the legend now reads 14 for 14 doors, with the example marked as the example, and the count also says how many there are with it, for an example that sits in the drawing itself.",
             "de": "Beim Zählen eines Symbols wird das eingerahmte Beispiel nicht mehr mitgezählt: Wenn Sie die Tür in der Legende einrahmen, zeigt die Zählung 14 Türen an und kennzeichnet das Beispiel als solches. Befindet sich das Beispiel direkt in der Zeichnung, wird außerdem die Gesamtzahl angezeigt."
           }
@@ -1101,6 +1117,14 @@
           "text": {
             "en": "A mark that cites a room schedule or another spreadsheet names the row you see in the spreadsheet, for a spreadsheet uploaded from now on. Before, a title line above the table could shift the row by one.",
             "de": "Eine Markierung, die auf eine Raumliste oder eine andere Tabelle verweist, nennt bei künftig hochgeladenen Tabellen die Zeile, die Sie in der Tabelle sehen. Bisher konnte eine Titelzeile über der Tabelle die Zeilennummer um eins verschieben."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Rechecking the open marks on a new revision now follows what moved: a door the new revision moved the way a mark asked is judged where it now stands, with how far it moved, instead of at the empty place it left. A mark that could go either way now says \"Changed — check\" rather than \"Looks fixed\" by a hair.",
+            "de": "Beim erneuten Prüfen offener Markierungen in einer neuen Revision zählt jetzt, was sich bewegt hat: Eine Tür, die in der neuen Revision wie von einer Markierung verlangt verschoben wurde, wird an ihrer neuen Position und anhand der Verschiebungsdistanz bewertet – nicht an der leeren Stelle, die sie verlassen hat. Bei einem uneindeutigen Ergebnis lautet der Status jetzt „Geändert – prüfen“ statt knapp „Sieht behoben aus“."
           }
         },
         {
