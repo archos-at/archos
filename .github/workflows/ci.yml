@@ -166,16 +166,16 @@ jobs:
       - uses: ./.github/actions/setup-python-env
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('.pre-commit-config.yaml') }}
+          path: ~/.cache/prek
+          key: prek-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('.pre-commit-config.yaml') }}
           restore-keys: |
-            pre-commit-${{ runner.os }}-${{ env.pythonLocation }}-
-      - name: Pre-commit (all hooks, all files)
+            prek-${{ runner.os }}-${{ env.pythonLocation }}-
+      - name: Pre-commit hooks (prek, all files)
         env:
           SKIP: ruff-check,ruff-format
         run: |
           . .venv/bin/activate
-          pre-commit run --all-files
+          prek run --all-files
       - uses: ./.github/actions/setup-task
       - name: Backend lint (ruff)
         run: task be:lint -- --output-format=github
