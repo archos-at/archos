@@ -310,7 +310,7 @@ over the select tool, and nothing has to be chosen first:
   `symbolAt`) counts it with `document-measure` `count`, two corners round it:
   the card says „Tür · 6 auf diesem Blatt“, every place is marked, the `unsure`
   ones dashed in the warning colour with „Mitzählen“ / „Nicht das“. Under the
-  number „Auf diesem Plan“ lists what the page names, each kind with its places
+  number „Auf diesem Blatt“ lists what the page names, each kind with its places
   on the whole page (the count's `kinds`), the one counted pressed; a press
   counts that kind with `what`. „Etwas anderes zählen“ (or Zählen in the dock)
   reads the page once in the background, a `count` with no points and no `what`,

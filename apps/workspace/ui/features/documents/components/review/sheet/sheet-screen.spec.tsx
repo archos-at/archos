@@ -115,7 +115,7 @@ describe('the count card', () => {
   it('shows what is on the plan with how many, the kind counted pressed, and recounts by another', async () => {
     const shown = kinds({ current: 'Tür' })
     countCard({ kinds: shown })
-    const row = screen.getByRole('group', { name: 'On this plan' })
+    const row = screen.getByRole('group', { name: 'On this sheet' })
     expect(row).toHaveAttribute('data-testid', 'sheet-count-kinds')
     const chips = screen.getAllByTestId('sheet-count-kind')
     expect(chips.map((chip) => chip.textContent)).toEqual(['Tür23', 'Fenster17', 'WC6'])
@@ -189,7 +189,7 @@ describe('the count card', () => {
 
   it('reads the plan quietly while the person may already type, then offers what is on it', async () => {
     const reading = countCard({ phase: 'asking', kinds: kinds({ reading: true, shown: [] }) })
-    expect(screen.getByTestId('sheet-count-kinds-reading')).toHaveTextContent('Reading the plan …')
+    expect(screen.getByTestId('sheet-count-kinds-reading')).toHaveTextContent('Reading the sheet …')
     expect(screen.queryByTestId('sheet-count-kind')).not.toBeInTheDocument()
     await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
     expect(reading.onAsk).toHaveBeenCalledWith('toilets')

@@ -1075,8 +1075,9 @@ exactly.
     group into one of them or "nothing to count". A group whose top choice is the kind
     asked for at 0.6 or more is counted in `boxes`; under 0.6 it is `unsure`, left to
     check; another kind is not counted. A counted place seen as the legend's sample is
-    left out. The counted kinds seen are `suggestions` of what to count next, free words
-    of the sheet. Without the decision model a point counts the places of its group
+    left out. Every count answers `kinds`: each counted kind on the whole page with how
+    many places are surely it, shown once as "Auf diesem Blatt"; the page is read and
+    sorted once per version and kept (ADR-0064, use 14). Without the decision model a point counts the places of its group
     drawn like it. A count never refuses: an area with no symbol answers 0, a scan is
     counted from its image.
   * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,

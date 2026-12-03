@@ -113,8 +113,8 @@ export const sheetReview: typeof en = {
     keptBody: '{label}: {count}',
     kept: 'Die Zählung bleibt als Hinweis auf dem Blatt',
     kinds: {
-      title: 'Auf diesem Plan',
-      reading: 'Plan wird gelesen …',
+      title: 'Auf diesem Blatt',
+      reading: 'Blatt wird gelesen …',
       more: '{count} weitere zeigen',
     },
     other: 'Etwas anderes zählen',

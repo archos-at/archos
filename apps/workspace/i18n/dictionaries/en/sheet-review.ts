@@ -111,8 +111,8 @@ export const sheetReview = {
     keptBody: '{label}: {count}',
     kept: 'The count is kept as a note on the sheet',
     kinds: {
-      title: 'On this plan',
-      reading: 'Reading the plan …',
+      title: 'On this sheet',
+      reading: 'Reading the sheet …',
       more: 'Show {count} more',
     },
     other: 'Count something else',
