@@ -2,7 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
+import { ArrowRight, PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -26,7 +26,9 @@ export interface ChangeListProps {
   error: { message: string; retryable: boolean } | null
   onRetry: () => void
   action?: ReactNode
+  openings?: ReactNode
   findings?: ReactNode
+  held?: ReadonlyMap<number, readonly string[]>
   recheck?: ReactNode
   onFold?: () => void
   id?: string
@@ -86,7 +88,9 @@ export function ChangeList({
   error,
   onRetry,
   action,
+  openings,
   findings,
+  held,
   recheck,
   onFold,
   id,
@@ -124,8 +128,7 @@ export function ChangeList({
       data-testid="compare-changes"
     >
       {onFold && (
-        <div className="-my-1.5 -mr-2 flex items-center justify-between gap-2">
-          {listsChanges ? heading : <span />}
+        <div className="absolute top-2.5 right-2">
           <Hinted hint={t('compare.changesFold')} keys="L">
             <Button
               type="button"
@@ -157,9 +160,11 @@ export function ChangeList({
         </Alert>
       )}
 
+      {openings}
+
       {listsChanges && (
         <section className="space-y-3" aria-labelledby="compare-changes-heading">
-          {!onFold && heading}
+          {heading}
           {groups.map((group) => (
             <PageGroup
               key={group.page}
@@ -168,6 +173,7 @@ export function ChangeList({
               activeRegion={activeRegion}
               onShow={onShow}
               loading={loadingPage === group.page}
+              held={held}
             />
           ))}
           {loadingPage !== null && !pagesShown.has(loadingPage) && (
@@ -195,12 +201,14 @@ function PageGroup({
   activeRegion,
   onShow,
   loading,
+  held,
 }: {
   group: ChangeGroup
   shownNow: boolean
   activeRegion: ActiveRegion
   onShow: (number: number) => void
   loading: boolean
+  held?: ReadonlyMap<number, readonly string[]>
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const minor = group.rows.filter((row) => isMinor(row.region))
@@ -214,7 +222,7 @@ function PageGroup({
       {worth.length > 0 && (
         <ol className="space-y-0.5">
           {worth.map((row) => (
-            <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} />
+            <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} moves={held?.get(row.number)} />
           ))}
         </ol>
       )}
@@ -223,7 +231,7 @@ function PageGroup({
           <h4 className="text-muted-foreground px-2 text-xs">{t('compare.minorHeading')}</h4>
           <ol className="space-y-0.5">
             {minor.map((row) => (
-              <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} />
+              <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} moves={held?.get(row.number)} />
             ))}
           </ol>
         </div>
@@ -252,10 +260,12 @@ function ChangeRowButton({
   row,
   activeRegion,
   onShow,
+  moves,
 }: {
   row: ChangeRow
   activeRegion: ActiveRegion
   onShow: (number: number) => void
+  moves?: readonly string[]
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { number, region, sentence } = row
@@ -295,6 +305,12 @@ function ChangeRowButton({
               {sentence}
             </span>
           )}
+          {moves?.map((measured) => (
+            <span key={measured} className="mt-1 flex items-center gap-1.5 text-xs font-medium tabular-nums" data-testid="compare-change-moved">
+              <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-hidden />
+              {measured}
+            </span>
+          ))}
         </span>
       </button>
     </li>

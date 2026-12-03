@@ -385,7 +385,12 @@ out; the compare has no person's calibration); otherwise it is null, never a
 guess from a scale note nothing confirms. The compare view says each move as
 „Door or window moved 1.10 m to the right“, naming what moved by the triaged
 place around it, or in sheet millimetres with „on the sheet“ and why, and draws
-an arrow from the old place to the new on the newer sheet. A dimension
+an arrow from the old place to the new on the newer sheet. A move whose old or
+new place meets a numbered change is said in that change's row („Measured: 0.60 m
+to the right“, the most important change taking it), so one place is said once;
+only a move no change covers is listed under „Moved“. The side list puts a
+consultant plan's openings above the changes, the ones our plan draws a wall
+through first, and choosing a change lets go of a chosen opening or move. A dimension
 pairs with the old number on its own line within 30 mm on paper when the
 number nearest it differs, and an unchanged number on that line is the same
 figure, moved (`sheet_diff._Placed.on_chain`). A place without an answer (a markup, a licensed

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CompareMove, CompareOpening } from '@/lib/documents/revision-compare-types'
 import type { CompareRegion } from '../types'
-import { findingCount, findingsOf, movedKind, NO_FINDINGS, shiftParts } from './findings'
+import { findingCount, findingsOf, heldMoves, movedKind, NO_FINDINGS, shiftParts } from './findings'
 import type { PageAnswer } from './regions'
 
 const opening = (over: Partial<CompareOpening> = {}): CompareOpening => ({
@@ -92,5 +92,31 @@ describe('movedKind', () => {
     const far = move({ before: { x: 0.1, y: 0.53, w: 0.02, h: 0.02 }, after: { x: 0.7, y: 0.53, w: 0.02, h: 0.02 } })
     expect(movedKind(far, [region({ x: 0.4, triage: { kind: 'layout', sure: 1, matters: 1 } })])).toBeNull()
     expect(movedKind(far, [region({ x: 0.68, triage: { kind: 'opening', sure: 1, matters: 1 } })])).toBe('opening')
+  })
+})
+
+describe('heldMoves', () => {
+  const numbered = (number: number, over: Partial<CompareRegion>) => ({
+    number,
+    index: number - 1,
+    region: { page: 1, x: 0.25, y: 0.5, w: 0.1, h: 0.1, label: 'Tür', ...over },
+  })
+
+  it('says a move in the most important change its old or new place meets, and lists the rest on their own', () => {
+    const minor = numbered(1, { triage: { kind: 'label', sure: 0.9, matters: 0.2 } })
+    const door = numbered(2, { triage: { kind: 'opening', sure: 0.9, matters: 0.9 } })
+    const away = { key: 'move-1-1', move: move({ before: { x: 0.8, y: 0.1, w: 0.02, h: 0.02 }, after: { x: 0.85, y: 0.1, w: 0.02, h: 0.02 } }) }
+    const near = { key: 'move-1-0', move: move() }
+
+    const { held, loose } = heldMoves([near, away], [minor, door])
+
+    expect([...held]).toEqual([[2, [near]]])
+    expect(loose).toEqual([away])
+  })
+
+  it('holds no move of another page', () => {
+    const found = { key: 'move-2-0', move: move({ page: 2 }) }
+
+    expect(heldMoves([found], [numbered(1, {})]).loose).toEqual([found])
   })
 })
