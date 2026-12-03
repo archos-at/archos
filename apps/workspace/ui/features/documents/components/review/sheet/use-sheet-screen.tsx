@@ -392,13 +392,19 @@ export function useSheetScreen({
     if (next) show(next.index)
   }
 
+  const keepingCount = useRef(false)
   const keepCount = async () => {
-    if (pointed?.kind !== 'count' || !review.create) return
+    if (pointed?.kind !== 'count' || !review.create || keepingCount.current) return
     const box = boundsOfBoxes(sure.map((hit) => hit.box))
     if (!box) return
     const [x, y, w, h] = box
     const { run, revision, savedAs } = pointed
-    const created = await review.create({ kind: 'hint', body: t('count.keptBody', { label: countLabel ?? t('count.symbol'), count: sure.length }) }, { page: pointed.page, shape: 'region', x, y, w, h, points: null })
+    keepingCount.current = true
+    const created = await review
+      .create({ kind: 'hint', body: t('count.keptBody', { label: countLabel ?? t('count.symbol'), count: sure.length }) }, { page: pointed.page, shape: 'region', x, y, w, h, points: null })
+      .finally(() => {
+        keepingCount.current = false
+      })
     if (!created) return
     if (savedAs) void review.remove(savedAs)
     setPointed((now) => (now?.kind === 'count' ? keptRun(now, { run, revision }, created.id) : now))
