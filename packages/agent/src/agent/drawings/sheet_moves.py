@@ -18,6 +18,7 @@ MIN_MOVED_MM = 8.0
 MOVED_SHARE = 0.8
 MAX_MOVES = 24
 MAX_WINDOW_CELLS = 600
+SAME_PLACE_SHARE = 0.5
 PT_PER_MM = 72 / 25.4
 
 
@@ -148,4 +149,21 @@ def measured(
     cells = _Cells(tolerance, cell_mm)
     tried = itertools.islice(_candidates(removed, added, boxes, cells), MAX_MOVES)
     found = [move for candidate in tried if (move := _move(candidate, cells)) is not None]
-    return tuple(sorted(found, key=lambda move: -move.moved_mm))
+    return tuple(sorted(_one_each(found), key=lambda move: -move.moved_mm))
+
+
+def _shared(one: Box, other: Box) -> float:
+    width = min(one[2], other[2]) - max(one[0], other[0])
+    height = min(one[3], other[3]) - max(one[1], other[1])
+    if width <= 0 or height <= 0:
+        return 0.0
+    smaller = min((one[2] - one[0]) * (one[3] - one[1]), (other[2] - other[0]) * (other[3] - other[1]))
+    return width * height / smaller if smaller > 0 else 0.0
+
+
+def _one_each(found: Sequence[Move]) -> list[Move]:
+    kept: list[Move] = []
+    for move in sorted(found, key=lambda move: math.hypot(*move.shift)):
+        if all(_shared(move.box_after, other.box_after) < SAME_PLACE_SHARE for other in kept):
+            kept.append(move)
+    return kept
