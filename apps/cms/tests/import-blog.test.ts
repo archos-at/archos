@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { contentHash, pairPosts, readPosts, toRecord } from '../scripts/lib/blog-posts.mjs';
 import { FORMAT } from '../scripts/lib/lexical.mjs';
 import { FIGURE_BLOCKS, literalValue, parseMdxPost } from '../scripts/lib/mdx-post.mjs';
@@ -111,9 +111,55 @@ test('twins that disagree on what the CMS holds once are refused', () => {
   assert.throws(() => pairPosts([twin('de', 'a', 'missing', 'product')]), /names no en post/);
 });
 
-test("the content hash ignores ids an editor's save renumbers, and nothing else", () => {
-  const record = toRecord(pairPosts(readPosts(CONTENT))[0]);
-  const renumbered = JSON.parse(JSON.stringify(record).replace(/"id":"[0-9a-f]{24}"/g, '"id":"0"'));
-  assert.equal(contentHash(renumbered), contentHash(record));
-  assert.notEqual(contentHash({ ...record, status: 'draft' }), contentHash({ ...record, status: 'published' }));
+describe('contentHash', () => {
+  const record = {
+    status: 'published',
+    shared: { title: 'Willkommen', category: 'product' },
+    locales: {
+      de: {
+        title: 'Willkommen',
+        body: { root: { children: [{ type: 'block', fields: { id: '111111111111111111111111', blockType: 'scopeFigure' } }] } },
+      },
+    },
+    $: { updatedAt: '2026-08-03' },
+  };
+
+  it('an id at any depth', () => {
+    const renumbered = {
+      ...record,
+      locales: {
+        de: {
+          ...record.locales.de,
+          body: { root: { children: [{ type: 'block', fields: { id: '222222222222222222222222', blockType: 'scopeFigure' } }] } },
+        },
+      },
+    };
+    expect(contentHash(renumbered)).toEqual(contentHash(record));
+  });
+
+  it('a $ key at any depth', () => {
+    expect(contentHash({ ...record, $: { updatedAt: '2026-09-01' } })).toEqual(contentHash(record));
+  });
+
+  it('a changed title', () => {
+    expect(contentHash({ ...record, shared: { ...record.shared, title: 'Willkommen!' } })).not.toEqual(contentHash(record));
+  });
+
+  it('a changed status', () => {
+    expect(contentHash({ ...record, status: 'draft' })).not.toEqual(contentHash(record));
+  });
+
+  it('a different key order', () => {
+    const reordered = {
+      $: record.$,
+      locales: { de: { body: record.locales.de.body, title: record.locales.de.title } },
+      shared: { category: record.shared.category, title: record.shared.title },
+      status: record.status,
+    };
+    expect(contentHash(reordered)).toEqual(contentHash(record));
+  });
+
+  it('64 lower-case hex characters', () => {
+    expect(contentHash(record)).toMatch(/^[0-9a-f]{64}$/);
+  });
 });
