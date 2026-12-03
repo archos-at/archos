@@ -631,15 +631,15 @@ describe('the room and the count', () => {
         scale={<span />}
       />
     )
-    expect(screen.getByTestId('measure-count-besides')).toHaveTextContent('2 besides the example')
+    expect(screen.getByTestId('measure-count-besides')).toHaveTextContent('2 more like this one')
     expect(screen.getByTestId('measure-count-with-example')).toHaveTextContent(
-      'If the example itself sits in the drawing, not in a legend: 3 in all'
+      '3 in all with this one, if it is in the drawing and not in a legend'
     )
     await userEvent.type(screen.getByTestId('measure-count-name'), 'Doors')
     await userEvent.click(screen.getByTestId('measure-count-keep'))
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
-        { kind: 'hint', body: 'Doors: 2 besides the example' },
+        { kind: 'hint', body: 'Doors: 2 more like this one' },
         { page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.05, h: 0.05, points: null }
       )
     )
@@ -659,7 +659,7 @@ describe('the room and the count', () => {
         }}
       />
     )
-    expect(screen.getByTestId('measure-reading-room')).toHaveTextContent('Room stamp: Living')
+    expect(screen.getByTestId('measure-reading-room')).toHaveTextContent('Living')
     expect(screen.getByTestId('measure-reading-printed')).toHaveTextContent('Printed area 12,00 m2 agrees')
   })
 })

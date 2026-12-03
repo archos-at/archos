@@ -5,6 +5,7 @@ import { fixtureClient } from '../_fixtures/drawing-calibrate'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { FILE, SHEET_HEIGHT, SHEET_WIDTH } from '../annotations/fixtures'
+import { SCHEDULE_FILES, detectedRooms, roomNameAt, scheduleComparison } from './fake-rooms'
 
 const RATIO = 100
 const METRES_PER_PT = (25.4 / 72 / 1000) * RATIO
@@ -218,13 +219,19 @@ export const tapeFetch = (inner: typeof fetch) => {
       const { operation, points } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[] }
       await new Promise((resolve) => setTimeout(resolve, 450))
       if (operation === 'count') return json({ count: counted(points) })
+      if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured) })
       if (unscaled()) return json({ noNumber: NO_SCALE })
       if (operation === 'room') {
         const outline = roomAt(points[0])
         if (!outline) return json({ noNumber: { ...NO_SCALE, code: 'no_room', reason: 'no closed room was found' } })
-        return json({ measurement: { ...measured('area', outline), room: ['Bedroom'] } })
+        return json({ measurement: { ...measured('area', outline), room: roomNameAt(points[0]) } })
       }
       return json({ measurement: measured(operation, points) })
+    }
+    if (url.startsWith('/api/documents?projectId=')) return json({ documents: SCHEDULE_FILES, nextCursor: null })
+    if (url.includes('/room-schedule-compare') && method === 'POST') {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      return json(scheduleComparison())
     }
     if (!url.includes(`${root}/annotations`)) return inner(input, init)
     await seedOnce()

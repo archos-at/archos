@@ -60,7 +60,7 @@ export function MeasureModeStrip({
                 disabled={unscaled && mode !== 'count'}
                 aria-keyshortcuts={MODE_KEYS[mode]}
                 data-testid={`measure-mode-${mode}`}
-                className="h-7 px-2 text-xs pointer-coarse:h-11"
+                className="h-7 px-2 text-xs pointer-coarse:h-11 max-sm:px-1.5"
               >
                 {t(`review.measure.modes.${mode}`)}
               </ToggleGroupItem>
@@ -102,13 +102,13 @@ export function MeasureModeStrip({
       )}
       {onDetectRooms && (
         <>
-          <ToolbarDivider />
+          <ToolbarDivider className="max-sm:hidden" />
           <Tooltip>
             <TooltipTrigger asChild>
               <ToolbarTextButton
                 aria-keyshortcuts={DETECT_ROOMS_KEY}
                 data-testid="measure-detect-rooms"
-                className="text-foreground gap-1.5 font-medium"
+                className="text-foreground gap-1.5 font-medium max-sm:hidden"
                 aria-disabled={detecting || undefined}
                 aria-busy={detecting || undefined}
                 onClick={() => {

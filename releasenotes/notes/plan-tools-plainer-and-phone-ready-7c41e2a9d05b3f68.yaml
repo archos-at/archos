@@ -1,0 +1,28 @@
+---
+# area: documents
+features:
+  - >
+    One click into a room on a PDF plan now heads the reading with the room's
+    stamp, such as "1.01 Wohnen 1", and puts that name in the label field, so
+    keeping it labels the room on the sheet without typing. The perimeter is
+    given to the centimetre.
+  - >
+    A count now reads "4 more like this one" and "5 in all with this one, if it
+    is in the drawing and not in a legend", and a kept count says the same.
+fixes:
+  - >
+    On a phone, the result of a count no longer runs its buttons into each
+    other: the name field and the buttons stack, each a full-size target, and
+    the measuring bar fits the screen, so its close button is in reach again.
+    "Detect rooms" stays in the header there.
+  - >
+    The room list from "Detect rooms" opens below the measuring bar instead of
+    covering its scale and close buttons.
+  - >
+    When the project's files cannot be loaded for the room schedule check, the
+    dialog now offers "Try again" instead of a dead end. Rooms the check cannot
+    decide read "Not decided", with the reason in plain words.
+  - >
+    The scale in the measuring bar reads "not confirmed" instead of
+    "estimated", and a spot that finds no room or line says "try" rather than
+    "click", which also fits a tap.
