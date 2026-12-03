@@ -1,5 +1,9 @@
 [
   {
+    "en": "\"Check photo\" now appears only on a photo from the building site. The side panel of a report or a drawing no longer offers to compare it with the open marks.",
+    "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
+  },
+  {
     "en": "\"For me\" now holds everything new or waiting on you, so the number on the inbox matches what you find inside; opening an entry moves it out, and \"u\" brings it back.",
     "de": "„Für mich“ enthält jetzt alles Neue und alles, bei dem Ihre Rückmeldung aussteht, sodass die Zahl im Posteingang mit den Einträgen darin übereinstimmt; wenn Sie einen Eintrag öffnen, wird er daraus entfernt, und mit „u“ holen Sie ihn zurück."
   },
@@ -1102,6 +1106,10 @@
   {
     "en": "A results table in a comparison or file note is headed „Ergebnisse“, not „Befunde“, and does not give a verdict that the report did not reach.",
     "de": "Eine Ergebnistabelle in einem Vergleich oder Aktenvermerk heißt „Ergebnisse“ statt „Befunde“ und enthält kein Urteil, zu dem der Bericht nicht gekommen ist."
+  },
+  {
+    "en": "A revision that is approved but not yet published now says that {productName} answers from it once it is published, not once it is approved.",
+    "de": "Eine freigegebene, aber noch nicht veröffentlichte Revision weist jetzt darauf hin, dass {productName} erst nach ihrer Veröffentlichung daraus antwortet, nicht schon nach der Freigabe."
   },
   {
     "en": "A scanned PDF is now read word for word, up to 500 pages, tables included, and the file says how many pages were not read. Before, only its first 20 pages were looked at and those were described rather than read, so the conditions in a scanned permit could not be found.",
@@ -3726,6 +3734,10 @@
   {
     "en": "On a phone, the Offene Punkte tab, the reply button in the Postfach and the source numbers in answers are easier to hit, and the button that jumps to the newest message covers less of the text.",
     "de": "Auf dem Smartphone lassen sich der Tab „Offene Punkte“, die Antwort-Schaltfläche im Postfach und die Quellenzahlen in Antworten leichter antippen; die Schaltfläche, die zur neuesten Nachricht springt, verdeckt außerdem weniger Text."
+  },
+  {
+    "en": "On a phone, the button to discuss a sheet with annotations fits its bar again instead of running over its edges.",
+    "de": "Auf dem Smartphone passt die Schaltfläche zum Besprechen eines Plans mit Anmerkungen wieder in die Leiste, statt über deren Rand hinauszuragen."
   },
   {
     "en": "On a phone, the document type in the file preview header is shortened instead of running under the buttons.",

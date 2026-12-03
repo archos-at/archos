@@ -1187,6 +1187,30 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "\"Check photo\" now appears only on a photo from the building site. The side panel of a report or a drawing no longer offers to compare it with the open marks.",
+            "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A revision that is approved but not yet published now says that {productName} answers from it once it is published, not once it is approved.",
+            "de": "Eine freigegebene, aber noch nicht veröffentlichte Revision weist jetzt darauf hin, dass {productName} erst nach ihrer Veröffentlichung daraus antwortet, nicht schon nach der Freigabe."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "On a phone, the button to discuss a sheet with annotations fits its bar again instead of running over its edges.",
+            "de": "Auf dem Smartphone passt die Schaltfläche zum Besprechen eines Plans mit Anmerkungen wieder in die Leiste, statt über deren Rand hinauszuragen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "On a phone, the result of a count no longer runs its buttons into each other: the name field and the buttons stack, each a full-size target, and the measuring bar fits the screen, so its close button is in reach again. \"Detect rooms\" stays in the header there.",
             "de": "Auf dem Smartphone überlappen sich die Schaltflächen im Zählergebnis nicht mehr: Namensfeld und Schaltflächen stehen untereinander und sind jeweils groß genug zum Antippen. Die Messleiste passt auf den Bildschirm, sodass die Schließen-Schaltfläche wieder erreichbar ist. „Räume erkennen“ bleibt dort im Header."
           }
