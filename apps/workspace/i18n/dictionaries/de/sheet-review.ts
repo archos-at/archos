@@ -113,6 +113,7 @@ export const sheetReview: typeof en = {
     pickAreaHint: 'Ziehen Sie einen Rahmen um die Stelle, in der gezählt werden soll.',
     cancel: 'Abbrechen',
     less: 'Weniger zeigen',
+    mayMiss: 'möglicherweise unvollständig',
     noNumber: 'Diesmal wurde nichts gezählt',
     noNumberHint: 'Das heißt nicht, dass es keine gibt. Versuchen Sie es gleich noch einmal, oder tippen Sie eines auf dem Blatt an.',
     notLookedAt: '{count, plural, one {# Stelle konnte nicht angesehen werden.} other {# Stellen konnten nicht angesehen werden.}}',

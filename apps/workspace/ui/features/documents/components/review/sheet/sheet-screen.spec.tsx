@@ -155,8 +155,17 @@ describe('the count card', () => {
     const props = countCard({ phase: 'asking' })
     expect(screen.getByRole('dialog', { name: 'What should be counted?' })).toBeInTheDocument()
     expect(screen.getByTestId('sheet-count-words-submit')).toBeDisabled()
+    const field = screen.getByTestId('sheet-count-words')
+    expect([field.getAttribute('autocapitalize'), field.getAttribute('autocorrect'), field.getAttribute('spellcheck')]).toEqual(['none', 'off', 'false'])
     await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
     expect(props.onAsk).toHaveBeenCalledWith('toilets')
+  })
+
+  it('lets the keyboard reach and scroll the card body', () => {
+    countCard()
+    const body = screen.getByTestId('sheet-count-card-body')
+    expect(body).toHaveAttribute('tabindex', '0')
+    expect(body).toHaveAccessibleName('Doors')
   })
 
   it('counts something else from a result', async () => {
@@ -202,6 +211,22 @@ describe('the count card', () => {
     expect(screen.getByTestId('sheet-count-keep')).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('sheet-count-card-collapse'))
     expect(screen.getByTestId('sheet-count-card')).toHaveAttribute('data-compact')
+  })
+
+  it('says in the bar when some may be missing, and says nothing when the count is whole', () => {
+    const { unmount } = render(<span />)
+    unmount()
+    countCard({ compact: true, hits: HITS.slice(0, 2), places: 0 })
+    expect(screen.queryByTestId('sheet-count-missing')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['partly looked at', { partial: true }],
+    ['places not looked at', { notes: { exampleInLegend: false, notLookedAt: 2, leftOut: 0 } }],
+    ['symbols left out', { notes: { exampleInLegend: false, notLookedAt: 0, leftOut: 5 } }],
+  ])('says in the bar that some may be missing when %s', (_, overrides) => {
+    countCard({ compact: true, ...overrides })
+    expect(screen.getByTestId('sheet-count-missing')).toHaveTextContent('some may be missing')
   })
 })
 

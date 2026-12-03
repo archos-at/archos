@@ -85,6 +85,9 @@ function AskForm({ area, onAsk }: { area: boolean; onAsk: (words: string) => voi
           value={words}
           maxLength={60}
           enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder={t('count.ask.placeholder')}
           aria-label={t('count.ask.label')}
           data-testid="sheet-count-words"
@@ -260,7 +263,7 @@ export function CountCard(props: CountCardProps): JSX.Element {
   const tally = <div data-testid="sheet-count" data-count={sure.length} data-unsure={open.length} data-scope={scope} data-how={how} />
   if (compact && !expanded)
     return (
-      <CountBar label={label} count={sure.length} line={line} open={open} total={places} current={current} onExpand={() => setExpanded(true)} onClose={onClose} onDecide={props.onDecide}>
+      <CountBar label={label} count={sure.length} line={line} missing={partial || Boolean(props.notes && (props.notes.notLookedAt > 0 || props.notes.leftOut > 0))} open={open} total={places} current={current} onExpand={() => setExpanded(true)} onClose={onClose} onDecide={props.onDecide}>
         {tally}
       </CountBar>
     )
@@ -343,6 +346,7 @@ function CountBar({
   label,
   count,
   line,
+  missing,
   open,
   total,
   current,
@@ -354,6 +358,7 @@ function CountBar({
   label: string
   count: number
   line: string
+  missing: boolean
   open: readonly ShownHit[]
   total: number
   current: number | null
@@ -374,7 +379,12 @@ function CountBar({
           <span className="text-foreground text-lg leading-none font-medium tabular-nums" data-testid="sheet-count-number">
             {count}
           </span>
-          {!hit && <span className="text-meta text-muted-foreground min-w-0 truncate" data-testid="sheet-count-line">{line}</span>}
+          {missing && (
+            <span className="text-meta text-warning shrink-0" data-testid="sheet-count-missing">
+              · {t('count.mayMiss')}
+            </span>
+          )}
+          {!hit && !missing && <span className="text-meta text-muted-foreground min-w-0 truncate" data-testid="sheet-count-line">{line}</span>}
           <ChevronUp className="text-muted-foreground ml-auto size-4 shrink-0" aria-hidden />
         </button>
         <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 pointer-coarse:size-11" aria-label={t('room.close')} onClick={onClose} data-testid="sheet-count-card-close" data-attr="review-card-close">

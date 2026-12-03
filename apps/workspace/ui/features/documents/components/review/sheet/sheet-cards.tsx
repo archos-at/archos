@@ -3,6 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import { Check, ChevronDown, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
@@ -54,7 +55,15 @@ export function SheetCardFrame({
           <X className="size-4" aria-hidden />
         </Button>
       </div>
-      <div className="-mx-4 -mb-4 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={typeof title === 'string' ? title : undefined}
+        data-testid={`${testid}-body`}
+        className={cn('-mx-4 -mb-4 min-h-0 overflow-y-auto overscroll-contain rounded-b-overlay px-4 pb-4 outline-none', FOCUS_RING_INSET)}
+      >
+        {children}
+      </div>
     </section>
   )
 }

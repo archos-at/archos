@@ -111,6 +111,7 @@ export const sheetReview = {
     pickAreaHint: 'Drag a frame around the part of the sheet to count in.',
     cancel: 'Cancel',
     less: 'Show less',
+    mayMiss: 'some may be missing',
     noNumber: 'Nothing was counted this time',
     noNumberHint: 'This is not a count of zero. Try again in a moment, or tap one of them on the sheet.',
     notLookedAt: '{count, plural, one {# place could not be looked at.} other {# places could not be looked at.}}',

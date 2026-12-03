@@ -14,6 +14,7 @@ import { roomName } from '../../../lib/detected-rooms'
 import { differenceNumbers } from '../../../lib/room-schedule-findings'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../../lib/sheet-snap'
 import { countSubject, sentenceCase } from '../../../lib/count-label'
+import { decidedRun, fallsBackToRoom, keptRun } from '../../../lib/count-run'
 import {
   boundsOf,
   boundsOfBoxes,
@@ -61,12 +62,18 @@ interface CountPointed {
   removed: ReadonlySet<number>
   kept: ReadonlySet<number>
   saved: boolean
+  savedAs: string | null
+  run: number
+  revision: number
   step: number | null
 }
 
 type Pointed = { kind: 'room'; page: number; index: number; at: PagePoint } | CountPointed
 
 const PLACE_SLACK = 0.004
+
+let runs = 0
+const nextRun = (): number => (runs += 1)
 
 const freshCount = (page: number, fields: Partial<CountPointed>): CountPointed => ({
   kind: 'count',
@@ -83,6 +90,9 @@ const freshCount = (page: number, fields: Partial<CountPointed>): CountPointed =
   removed: new Set(),
   kept: new Set(),
   saved: false,
+  savedAs: null,
+  run: nextRun(),
+  revision: 0,
   step: null,
   ...fields,
 })
@@ -199,7 +209,7 @@ export function useSheetScreen({
   const countView = useMemo(() => (countAnswer ? symbolCountOf(countAnswer) : null), [countAnswer])
   const countSettled = counted ? counted.phase !== 'measuring' && counted.phase !== 'placing' : false
   const hits = useMemo(() => (pointed?.kind === 'count' && countView ? hitsWithin(countView, pointed.scope, pointed.removed, pointed.kept) : []), [pointed, countView])
-  const fallsBack = pointed?.kind === 'count' && countSettled && !pointed.asked && pointed.fallbackRoom !== null && countedOf(hits).length <= 1 && toCheck(hits).length === 0
+  const fallsBack = pointed?.kind === 'count' && fallsBackToRoom(pointed, countSettled, countView, hits)
   useEffect(() => {
     if (!fallsBack || pointed?.kind !== 'count' || pointed.fallbackRoom === null) return
     setPointed({ kind: 'room', page: pointed.page, index: pointed.fallbackRoom, at: pointed.at ?? [0.5, 0.5] })
@@ -208,7 +218,7 @@ export function useSheetScreen({
 
   const recount = useCallback(
     (next: CountPointed) => {
-      setPointed({ ...next, asking: false, picking: false, removed: new Set(), kept: new Set(), saved: false, step: null })
+      setPointed({ ...next, asking: false, picking: false, removed: new Set(), kept: new Set(), saved: false, savedAs: null, run: nextRun(), revision: 0, step: null })
       setHovered(null)
       const area: PagePoint[] = next.scope ? exampleCorners(next.scope) : []
       if (next.what) return tape.countAt(next.page, area, next.what)
@@ -221,9 +231,11 @@ export function useSheetScreen({
 
   const startCount = useCallback(() => {
     rooms.select(null)
-    if (tape.mode === 'count') tape.clear()
+    setTrace(null)
+    if (draft) review.setDraft(null)
+    tape.clear()
     setPointed((now) => freshCount(page, { asking: true, scope: now?.kind === 'count' && now.page === page ? now.scope : null }))
-  }, [page, rooms, tape])
+  }, [page, rooms, tape, draft, review])
 
   const clear = useCallback(() => {
     setPointed(null)
@@ -371,7 +383,7 @@ export function useSheetScreen({
     const after = unsure.filter((hit) => hit.index !== index)
     const next = after.find((hit) => hit.index > index) ?? after[0] ?? null
     setPointed({
-      ...pointed,
+      ...decidedRun(pointed),
       kept: yes ? new Set(pointed.kept).add(index) : pointed.kept,
       removed: yes ? pointed.removed : new Set(pointed.removed).add(index),
       step: next?.index ?? null,
@@ -385,8 +397,11 @@ export function useSheetScreen({
     const box = boundsOfBoxes(sure.map((hit) => hit.box))
     if (!box) return
     const [x, y, w, h] = box
-    await review.create({ kind: 'hint', body: t('count.keptBody', { label: countLabel ?? t('count.symbol'), count: sure.length }) }, { page: pointed.page, shape: 'region', x, y, w, h, points: null })
-    setPointed((now) => (now?.kind === 'count' ? { ...now, saved: true } : now))
+    const { run, revision, savedAs } = pointed
+    const created = await review.create({ kind: 'hint', body: t('count.keptBody', { label: countLabel ?? t('count.symbol'), count: sure.length }) }, { page: pointed.page, shape: 'region', x, y, w, h, points: null })
+    if (!created) return
+    if (savedAs) void review.remove(savedAs)
+    setPointed((now) => (now?.kind === 'count' ? keptRun(now, { run, revision }, created.id) : now))
     toast(t('count.kept'), reviewToast())
   }
 
