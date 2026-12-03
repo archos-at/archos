@@ -204,3 +204,22 @@ class TestWhatIsAPlace:
 
         assert found.total == 4 and found.left_out > 0
         assert f"{found.left_out} were not looked at" in sheet_count.render_count(found)
+
+
+def test_the_ticks_of_a_dimension_chain_are_never_places_to_count():
+    page = SheetPage()
+    page.style(width=0.25)
+    for x in (100, 200, 300):
+        page.rect(x, 400, 30, 20)
+    page.style(width=0.2)
+    page.line(100.0, 600.0, 400.0, 600.0)
+    for x in (100.0, 250.0, 400.0):
+        page.line(x - 3.4, 596.6, x + 3.4, 603.4)
+        page.line(x, 595.75, x, 604.25)
+    page.text(165.0, 603.5, "5,29", size=7)
+    page.text(315.0, 603.5, "5,29", size=7)
+    sheet = sheet_of(page)
+
+    found = symbol_candidates.candidates(sheet, _whole(sheet))
+
+    assert len(found) == 3 and all(box[1] < 500 for box in found)

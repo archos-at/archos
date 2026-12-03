@@ -2026,7 +2026,7 @@ export const files: typeof en.files = {
         detecting: 'Räume dieser Seite werden gesucht …',
         close: 'Raumliste schließen',
         empty: 'Auf dieser Seite wurden keine geschlossenen Räume gefunden.',
-        emptyHelp: 'Räume werden aus geschlossenen Wänden erkannt; eine Öffnung über 1,2 m bleibt offen. Messen Sie einen Raum stattdessen mit „Raum“ oder „Fläche“.',
+        emptyHelp: 'Räume werden aus geschlossenen Wänden erkannt; ein Fenster gilt als Wand, eine Öffnung ohne Fenster über 1,2 m bleibt offen. Messen Sie einen Raum stattdessen mit „Raum“ oder „Fläche“.',
         failed: 'Die Räume konnten nicht gelesen werden. Bitte versuchen Sie es erneut.',
         retry: 'Erneut versuchen',
         noScale: 'Für diese Seite ist kein Maßstab bekannt: Die Räume sind umrandet, aber nicht gemessen.',

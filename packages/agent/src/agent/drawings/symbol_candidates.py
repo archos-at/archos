@@ -6,6 +6,7 @@ import numpy as np
 
 from agent.drawings import sheet_marks
 from agent.drawings import sheet_reading
+from agent.drawings import sheet_scale
 from agent.drawings import sheet_symbols
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Point
@@ -17,6 +18,7 @@ MAX_RASTER_SIDE_PX = 6000
 MAX_CANDIDATES = 600
 NEAR_POINT_PT = 6.0
 MIN_TEXT_LETTERS = 3
+DIMENSION_END_FIGURES = 3.0
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,34 @@ def in_legend(sheet: Sheet, box: Box) -> bool:
 
 
 def _a_symbol(sheet: Sheet, box: Box, glyphs: frozenset[Box], legend: list[Box], printed: list[Box]) -> bool:
-    return box not in glyphs and not sheet_marks.centre_in(box, legend) and not sheet_marks.mostly_inside(box, printed)
+    return (
+        box not in glyphs
+        and not sheet_marks.centre_in(box, legend)
+        and not sheet_marks.mostly_inside(box, printed)
+        and not _dimension_end(sheet, box)
+    )
+
+
+def _dimension_ends(sheet: Sheet) -> list[tuple[Point, float]]:
+    kept = sheet.memo.get("dimension_end_marks")
+    if kept is None:
+        kept = sheet.memo["dimension_end_marks"] = [
+            (end, figure.height)
+            for figure in sheet.figures
+            if (ends := sheet_scale.dimension_ends(sheet, figure)) is not None
+            for end in ends
+        ]
+    return kept
+
+
+def _dimension_end(sheet: Sheet, box: Box) -> bool:
+    side = max(box[2] - box[0], box[3] - box[1])
+    return any(
+        side <= DIMENSION_END_FIGURES * height
+        and box[0] - height <= x <= box[2] + height
+        and box[1] - height <= y <= box[3] + height
+        for (x, y), height in _dimension_ends(sheet)
+    )
 
 
 def places(sheet: Sheet, area: Box) -> Places:

@@ -215,22 +215,25 @@ def hint_at(sheet: Sheet, point: Point) -> Hint | str:
     return note_hint(sheet)
 
 
-def _terminators(sheet: Sheet, index: int, reach: float) -> list[float]:
+def _terminators(sheet: Sheet, index: int, reach: float) -> list[tuple[float, frozenset[float]]]:
     table = sheet.segments
     ax, ay, bx, by = table.ends(index)
     length = math.hypot(bx - ax, by - ay)
     unit = ((bx - ax) / length, (by - ay) / length)
-    found: list[float] = []
+    found: list[tuple[float, float]] = []
     for other in index_of(sheet).near_line((ax, ay), (bx, by)):
         if other == index:
             continue
-        along = _meeting(table.ends(other), bool(table.flags[other] & 2), (ax, ay), unit, length, reach)
+        ends = table.ends(other)
+        along = _meeting(ends, bool(table.flags[other] & 2), (ax, ay), unit, length, reach)
         if along is not None:
-            found.append(along)
-    merged: list[float] = []
-    for along in sorted(found):
-        if not merged or along - merged[-1] > _MERGE_PT:
-            merged.append(along)
+            found.append((along, math.degrees(math.atan2(ends[3] - ends[1], ends[2] - ends[0])) % 180))
+    merged: list[tuple[float, frozenset[float]]] = []
+    for along, angle in sorted(found):
+        if merged and along - merged[-1][0] <= _MERGE_PT:
+            merged[-1] = (merged[-1][0], merged[-1][1] | {angle})
+        else:
+            merged.append((along, frozenset({angle})))
     return merged
 
 
@@ -315,11 +318,21 @@ def dimension_span(sheet: Sheet, figure: Figure) -> float | None:
     return None if ends is None else math.dist(*ends)
 
 
-def _between_marks(marks: Sequence[float], along: float, length: float) -> tuple[float, float] | None:
-    if not marks:
+def _same_angle(first: float, second: float) -> bool:
+    apart = abs(first - second) % 180
+    return min(apart, 180 - apart) <= _PARALLEL_DEGREES
+
+
+def _between_marks(
+    found: Sequence[tuple[float, frozenset[float]]], along: float, length: float
+) -> tuple[float, float] | None:
+    if not found:
         return None
-    if marks[0] <= _ON_LINE_PT and marks[-1] >= length - _ON_LINE_PT:
-        return 0.0, length
+    ends = [angle for at, angles in found if at <= _ON_LINE_PT or at >= length - _ON_LINE_PT for angle in angles]
+    closed = found[0][0] <= _ON_LINE_PT and found[-1][0] >= length - _ON_LINE_PT
+    marks = [
+        at for at, angles in found if not closed or any(_same_angle(angle, end) for angle in angles for end in ends)
+    ]
     before = max((mark for mark in marks if mark <= along), default=None)
     after = min((mark for mark in marks if mark > along), default=None)
     return None if before is None or after is None else (before, after)
@@ -327,7 +340,7 @@ def _between_marks(marks: Sequence[float], along: float, length: float) -> tuple
 
 def _dimension_ends(sheet: Sheet, figure: Figure) -> tuple[Point, Point] | None:
     table = sheet.segments
-    found: list[tuple[bool, float, tuple[Point, Point]]] = []
+    found: list[tuple[float, tuple[Point, Point]]] = []
     for off, index, along in _line_candidates(sheet, figure):
         ax, ay, bx, by = table.ends(index)
         length = math.hypot(bx - ax, by - ay)
@@ -336,8 +349,8 @@ def _dimension_ends(sheet: Sheet, figure: Figure) -> tuple[Point, Point] | None:
             continue
         ux, uy = (bx - ax) / length, (by - ay) / length
         ends = ((ax + stretch[0] * ux, ay + stretch[0] * uy), (ax + stretch[1] * ux, ay + stretch[1] * uy))
-        found.append((stretch != (0.0, length), off, ends))
-    return min(found, key=lambda item: item[:2])[2] if found else None
+        found.append((off, ends))
+    return min(found, key=lambda item: item[0])[1] if found else None
 
 
 def corroborate(sheet: Sheet, hint: Hint) -> Corroboration:
