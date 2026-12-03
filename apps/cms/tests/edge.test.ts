@@ -1,14 +1,59 @@
-import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import type { Payload } from 'payload';
-import { afterAll, beforeAll, describe, expect, it, test } from 'vitest';
-import { bearerToken, EDGE_PERMISSION, edgeSettings, edgeStrategy, holdsPermission, newcomerRole } from '../src/auth/edge';
+import { BasePayload } from 'payload';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  bearerToken,
+  EDGE_PERMISSION,
+  EDGE_STRATEGY,
+  edgeSettings,
+  edgeStrategy,
+  holdsPermission,
+  newcomerRole,
+} from '../src/auth/edge';
+
+type UserRow = { id: number; email: string; role: string };
+
+class FakePayload extends BasePayload {
+  readonly users: UserRow[];
+  readonly created: Array<Record<string, unknown>> = [];
+
+  constructor(users: UserRow[]) {
+    super();
+    this.users = users;
+    Object.assign(this, {
+      find: async ({ where }: { where: { email: { equals: string } } }) => {
+        const docs = this.users.filter((user) => user.email === where.email.equals);
+        return {
+          docs,
+          totalDocs: docs.length,
+          limit: 1,
+          totalPages: 1,
+          page: 1,
+          pagingCounter: 1,
+          hasPrevPage: false,
+          hasNextPage: false,
+          prevPage: null,
+          nextPage: null,
+        };
+      },
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const doc = { id: 100 + this.created.length, ...data };
+        this.created.push(doc);
+        return doc;
+      },
+      logger: { info: () => undefined, error: () => undefined, warn: () => undefined, debug: () => undefined },
+    });
+  }
+}
 
 let issuer = '';
 let server: Server;
-let sign: (claims: Record<string, unknown>, iss?: string) => Promise<string>;
+let userinfo: { status: number; body: unknown } = { status: 200, body: {} };
+
+type SignOptions = { iss?: string; sub?: string; kid?: string; expires?: string | number };
+
+let sign: (claims: Record<string, unknown>, options?: SignOptions) => Promise<string>;
 
 beforeAll(async () => {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
@@ -17,35 +62,34 @@ beforeAll(async () => {
     res.setHeader('Content-Type', 'application/json');
     if (req.url === '/oauth2/jwks') return res.end(JSON.stringify({ keys: [jwk] }));
     if (req.url === '/oauth2/userinfo' && req.headers.authorization?.startsWith('Bearer ')) {
-      return res.end(JSON.stringify({ sub: 'user_1', email: 'Person@Example.com', email_verified: true }));
+      res.statusCode = userinfo.status;
+      return res.end(JSON.stringify(userinfo.body));
     }
     res.statusCode = 404;
     res.end('{}');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  sign = (claims, iss = issuer) =>
-    new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setSubject('user_1').setExpirationTime('5m').sign(privateKey);
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('the fake issuer did not bind a port');
+  issuer = `http://127.0.0.1:${address.port}`;
+  sign = (claims, options = {}) =>
+    new SignJWT(claims)
+      .setProtectedHeader({ alg: 'RS256', kid: options.kid ?? 'k1' })
+      .setIssuer(options.iss ?? issuer)
+      .setSubject(options.sub ?? 'user_1')
+      .setExpirationTime(options.expires ?? '5m')
+      .sign(privateKey);
 });
 afterAll(() => server.close());
 
-function fakePayload(users: Array<{ id: number; email: string; role: string }>) {
-  const created: Array<Record<string, unknown>> = [];
-  const payload = {
-    find: async ({ where }: { where: { email: { equals: string } } }) => ({ docs: users.filter((u) => u.email === where.email.equals) }),
-    create: async ({ data }: { data: Record<string, unknown> }) => {
-      const doc = { id: 100 + created.length, ...data };
-      created.push(doc);
-      return doc;
-    },
-    logger: { info: () => undefined },
-  };
-  return { payload: payload as unknown as Payload, created };
-}
+beforeEach(() => {
+  userinfo = { status: 200, body: {} };
+});
 
 const headers = (value: string) => new Headers({ authorization: value });
-const run = (strategy: ReturnType<typeof edgeStrategy>, payload: Payload, auth: string) =>
-  strategy.authenticate({ headers: headers(auth), payload, isGraphQL: false, canSetHeaders: false, strategyName: 'edge-oidc' } as never);
+
+const run = (strategy: ReturnType<typeof edgeStrategy>, payload: FakePayload, authorization?: string) =>
+  strategy.authenticate({ headers: authorization === undefined ? new Headers() : headers(authorization), payload });
 
 describe('edgeSettings', () => {
   it('an empty environment', () => {
@@ -217,27 +261,190 @@ describe('newcomerRole', () => {
   });
 });
 
-test('a gated token signs in the CMS user with that e-mail, in the role the CMS gives them', async () => {
-  const { payload, created } = fakePayload([{ id: 7, email: 'person@example.com', role: 'publisher' }]);
-  const result = await run(edgeStrategy({ issuer }), payload, `Bearer ${await sign({ scope: `openid ${EDGE_PERMISSION}` })}`);
-  assert.equal(result.user?.id, 7);
-  assert.equal((result.user as { role?: string } | null)?.role, 'publisher');
-  assert.equal(result.user?.collection, 'users');
-  assert.equal(created.length, 0);
+describe('edgeStrategy', () => {
+  describe('authenticate', () => {
+    it('no bearer token', async () => {
+      const payload = new FakePayload([]);
+
+      const result = await run(edgeStrategy({ issuer }), payload);
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a verified, permitted token for an existing panel user', async () => {
+      const payload = new FakePayload([{ id: 7, email: 'person@example.com', role: 'publisher' }]);
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION, email: 'Person@Example.com' }, { sub: 'existing-publisher' })}`,
+      );
+
+      expect(result).toEqual({
+        user: { id: 7, email: 'person@example.com', role: 'publisher', collection: 'users', _strategy: EDGE_STRATEGY },
+      });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a first visit with an administrator e-mail', async () => {
+      const payload = new FakePayload([]);
+
+      const result = await run(
+        edgeStrategy({ issuer, adminEmail: 'boss@example.com' }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION, email: 'Boss@Example.com' }, { sub: 'first-admin' })}`,
+      );
+
+      const password = expect.stringMatching(/^[A-Za-z0-9_-]{43}$/);
+      expect(result).toEqual({
+        user: { id: 100, email: 'boss@example.com', role: 'admin', password, collection: 'users', _strategy: EDGE_STRATEGY },
+      });
+      expect(payload.created).toEqual([{ id: 100, email: 'boss@example.com', role: 'admin', password }]);
+    });
+
+    it('a first visit without an administrator e-mail', async () => {
+      const payload = new FakePayload([]);
+      userinfo = { status: 200, body: { email: 'Person@Example.com', email_verified: true } };
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION }, { sub: 'first-editor' })}`,
+      );
+
+      const password = expect.stringMatching(/^[A-Za-z0-9_-]{43}$/);
+      expect(result).toEqual({
+        user: { id: 100, email: 'person@example.com', role: 'editor', password, collection: 'users', _strategy: EDGE_STRATEGY },
+      });
+      expect(payload.created).toEqual([{ id: 100, email: 'person@example.com', role: 'editor', password }]);
+    });
+
+    it('an existing user whose role cannot use the panel', async () => {
+      const payload = new FakePayload([{ id: 9, email: 'robot@example.com', role: 'agent' }]);
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION, email: 'robot@example.com' }, { sub: 'existing-agent' })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a token without the permission', async () => {
+      const payload = new FakePayload([]);
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: 'openid email' }, { sub: 'no-permission' })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a token from another issuer', async () => {
+      const payload = new FakePayload([]);
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION }, { iss: 'https://elsewhere.example', sub: 'other-issuer' })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a malformed token', async () => {
+      const payload = new FakePayload([]);
+
+      const result = await run(edgeStrategy({ issuer }), payload, 'Bearer not-a-jwt');
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('an expired token', async () => {
+      const payload = new FakePayload([]);
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION }, { sub: 'expired', expires: Math.floor(Date.now() / 1000) - 60 })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a token with an unknown kid', async () => {
+      const payload = new FakePayload([]);
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION }, { sub: 'unknown-kid', kid: 'k2' })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a userinfo that answers email_verified false', async () => {
+      const payload = new FakePayload([]);
+      userinfo = { status: 200, body: { email: 'person@example.com', email_verified: false } };
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION }, { sub: 'userinfo-unverified' })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a userinfo without a string e-mail', async () => {
+      const payload = new FakePayload([]);
+      userinfo = { status: 200, body: { email: 42, email_verified: true } };
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION }, { sub: 'userinfo-no-email' })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+
+    it('a userinfo call that answers 500 (today: throws out of authenticate)', async () => {
+      const payload = new FakePayload([]);
+      userinfo = { status: 500, body: {} };
+
+      await expect(
+        run(edgeStrategy({ issuer }), payload, `Bearer ${await sign({ scope: EDGE_PERMISSION }, { sub: 'userinfo-500' })}`),
+      ).rejects.toEqual(new Error('userinfo answered 500'));
+      expect(payload.created).toEqual([]);
+    });
+
+    it.skip('a userinfo call that answers 500 (bug: should sign nobody in, not throw)', async () => {
+      const payload = new FakePayload([]);
+      userinfo = { status: 500, body: {} };
+
+      const result = await run(
+        edgeStrategy({ issuer }),
+        payload,
+        `Bearer ${await sign({ scope: EDGE_PERMISSION }, { sub: 'userinfo-500-fixed' })}`,
+      );
+
+      expect(result).toEqual({ user: null });
+      expect(payload.created).toEqual([]);
+    });
+  });
 });
 
-test("a person's first visit creates their CMS user", async () => {
-  const { payload, created } = fakePayload([]);
-  const result = await run(edgeStrategy({ issuer, adminEmail: 'person@example.com' }), payload, `Bearer ${await sign({ scope: EDGE_PERMISSION, email: 'Person@Example.com' })}`);
-  assert.equal((result.user as { role?: string } | null)?.role, 'admin');
-  assert.equal(created[0]?.email, 'person@example.com');
-});
-
-test('nothing without the permission, from another issuer, or for a robot account', async () => {
-  const { payload } = fakePayload([{ id: 9, email: 'person@example.com', role: 'website' }]);
-  const strategy = edgeStrategy({ issuer });
-  assert.equal((await run(strategy, payload, `Bearer ${await sign({ scope: 'openid email' })}`)).user, null);
-  assert.equal((await run(strategy, payload, `Bearer ${await sign({ scope: EDGE_PERMISSION }, 'https://elsewhere.example')}`)).user, null);
-  assert.equal((await run(strategy, payload, `Bearer ${await sign({ scope: EDGE_PERMISSION })}`)).user, null);
-  assert.equal((await run(strategy, payload, 'Bearer not-a-jwt')).user, null);
-});
