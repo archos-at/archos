@@ -175,9 +175,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # carries the original source), and the build fails if a map survives, if no
 # map-bearing chunk was kept, or if any kept chunk carries no id.
 #
-# `.next/cache` is Turbopack's persistent build cache (~0.9 GB fresh; the seed had
-# grown to 8 GB by 2026-12-03, ~140 s to pull): warm, `next build` compiles in
-# ~12 s instead of ~120 s. The build logs both sizes per directory. It lives in a cache mount, never
+# `.next/cache` is Turbopack's persistent build cache, one directory per Next version
+# (~0.9 GB; a dead 8.5 GB 16.4.6 one rode along until 2026-12-03, ~140 s to pull):
+# warm, `next build` compiles in ~13 s instead of ~120 s. The build logs the sizes. It lives in a cache mount, never
 # in a layer, so neither the image nor the registry layer cache carries it. A
 # fresh BuildKit (every CI runner) starts it from the `next-cache-seed` build
 # context, which CI fills from the last push's cache and `next build` then
