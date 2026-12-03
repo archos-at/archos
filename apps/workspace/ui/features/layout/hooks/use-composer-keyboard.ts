@@ -36,9 +36,10 @@ export function useComposerKeyboard({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      const submit = (): void => void handleSubmit()
 
-      if (slash.handleKeyDown(e, handleSubmit)) return
-      if (reference.handleKeyDown(e, handleSubmit)) return
+      if (slash.handleKeyDown(e, submit)) return
+      if (reference.handleKeyDown(e, submit)) return
 
       if (mentionPickerOpen) {
         if (e.key === 'ArrowDown') {
@@ -55,7 +56,7 @@ export function useComposerKeyboard({
           e.preventDefault()
           if (mentionPickerRef.current?.selectActive()) return
           setMentionDismissed(true)
-          if (e.key === 'Enter') handleSubmit()
+          if (e.key === 'Enter') submit()
           return
         }
         if (e.key === 'Escape') {
@@ -81,7 +82,7 @@ export function useComposerKeyboard({
         return
       }
       e.preventDefault()
-      handleSubmit()
+      submit()
     },
     [handleSubmit, mentionPickerOpen, slash, reference]
   )

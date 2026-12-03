@@ -463,7 +463,7 @@ export async function runTimedSearch(
       }
       if (!text) return
       if (kind === 'folder') sections.folder = sectionOf('folder', await searchFolders(reach, text, pageFor(kind)), offset)
-      if (kind === 'project') sections.project = sectionOf('project', await searchProjects(reach, text, pageFor(kind)), offset)
+      if (kind === 'project') sections.project = sectionOf('project', searchProjects(reach, text, pageFor(kind)), offset)
       if (kind === 'conversation') {
         sections.conversation = sectionOf('conversation', await searchConversations(session, reach, text, pageFor(kind)), offset)
       }

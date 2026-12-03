@@ -230,7 +230,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                 </Field>
                 <Button
                   className="w-full sm:w-auto"
-                  onClick={saveOrgLimits}
+                  onClick={() => void saveOrgLimits()}
                   disabled={savingLimits || !orgDailyInput.ok || !orgMonthlyInput.ok}
                 >
                   {t('budgets.saveLimits')}

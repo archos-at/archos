@@ -56,7 +56,7 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionLabel>{t('cards.operationProposal.group.title', { count })}</SectionLabel>
         {transport.applyMany && (
-          <Button size="sm" onClick={applyAll} disabled={busy || ids.length === 0} data-testid="operation-proposal-apply-all">
+          <Button size="sm" onClick={() => void applyAll()} disabled={busy || ids.length === 0} data-testid="operation-proposal-apply-all">
             {busy ? t('cards.operationProposal.group.applying') : t('cards.operationProposal.group.acceptAll')}
           </Button>
         )}

@@ -24,10 +24,10 @@ export function IfcViewerCanvasView({ controller }: { controller: IfcViewerCanva
         )}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerUp={(event) => void handlePointerUp(event)}
         onPointerCancel={handlePointerCancel}
         onPointerLeave={() => setHovering(false)}
-        onDoubleClick={handleDoubleClick}
+        onDoubleClick={(event) => void handleDoubleClick(event)}
         onKeyDown={handleKeyDown}
         onContextMenu={(event) => event.preventDefault()}
         tabIndex={0}

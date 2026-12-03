@@ -238,7 +238,7 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       # `pulumi preview`/`up` run ts-node on TypeScript's JS API (@pulumi/pulumi cmd/run/run.js),
-      # which 7 drops: `typecheck` (`bun check`, TS 7) stays green while every deploy breaks.
+      # which 7 drops: `typecheck` (tsrs, TS 7) stays green while every deploy breaks.
       - dependency-name: "typescript"
         versions: [">=7"]
 

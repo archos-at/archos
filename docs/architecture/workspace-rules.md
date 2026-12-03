@@ -18,8 +18,8 @@ root: they are other process types of the same image.
 ## What the gate does not cover
 
 `next build` does not typecheck (`typescript.ignoreBuildErrors`); run
-`task workspace:types` (`next typegen`, then `bun check`, TypeScript 7's checker). Bun is
-the toolchain here (install, scripts, bundling the deploy scripts, type checking)
+`task workspace:types` (`next typegen`, then tsrs, TypeScript 7.1's checker in Rust,
+ADR-0209). Bun is the toolchain here (install, scripts, bundling the deploy scripts)
 and Node the runtime (ADR-0103): run scripts without `--bun`, which exports
 `NODE_OPTIONS=--bun` and kills Turbopack's PostCSS step.
 

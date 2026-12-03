@@ -96,7 +96,7 @@ export function RenameDocumentDialog({
       }}
     >
       <DialogContent className="sm:max-w-[440px]" onCloseAutoFocus={onCloseAutoFocus}>
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={(event) => void handleSubmit(event)}>
           <DialogHeader>
             <DialogTitle className="text-base leading-snug">{t('rename.title')}</DialogTitle>
             <DialogDescription>{t('rename.description')}</DialogDescription>

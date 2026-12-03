@@ -115,6 +115,7 @@ export function useFileWorkspaceView({
     return null
   }, [corpusReady, listing.files, shelfSummary.summary, shelfSummary.error, paneFiles, briefFolders, selectedFolderId])
   const requestDetails = useCallback(() => setDetailsWanted(true), [setDetailsWanted])
+  const readAgainDone = useCallback(() => void reloadSummary(), [reloadSummary])
   const briefSurface = useFolderBriefSurface({
     shelf,
     brief: briefData,
@@ -122,7 +123,7 @@ export function useFileWorkspaceView({
     selectedFolderId,
     onOpenFolder: selectFolder,
     onReingested: handlers.onReingested,
-    onReadAgainDone: reloadSummary,
+    onReadAgainDone: readAgainDone,
     onRequestDetails: requestDetails,
     detailsLoading: (wholeShelf || detailsWanted) && !corpusReady,
     mayReadAgain: canManage && writableHere,

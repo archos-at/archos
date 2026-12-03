@@ -131,9 +131,12 @@ whose `params` is not a Promise passes both. `workspace:types` runs `next typege
 first, so it also checks Next's generated route types, and CI runs it before
 anything merges or deploys.
 
-**`task workspace:types` is `bun check`, which is TypeScript 7.** It checks the whole UI
-in about six seconds with no cache, and the pinned Bun version decides which
-TypeScript that is (`tests/test_bun_version_pin.py`). Your editor runs its own
+**`task workspace:types` is `tsrs --noEmit --fast`, TypeScript 7.1's checker ported to
+Rust (ADR-0209).** It checks the whole UI in about four seconds with no cache, and the
+`tsrs` pin, one exact version in every package (`tests/test_tsrs_pin.py`), decides which
+TypeScript that is. `task workspace:lint` runs oxlint's type-aware rules on the same
+tsrs. Lint cannot replace this check: it skips `.next/`, so it misses the errors of
+Next's generated route validator (a wrong `generateStaticParams`). Your editor runs its own
 TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree
 ([gotchas](gotchas.md)). `next build` also runs TypeScript 7, through the
 `typescript` package. Five structural specs parse source with the compiler API,

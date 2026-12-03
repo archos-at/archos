@@ -127,7 +127,7 @@ export async function maskedTicketText(
   })
     .trim()
     .split(IMAGE_SLOT)
-  const masked = await Promise.all(pieces.map((piece) => (piece.trim() ? mask(piece) : piece)))
+  const masked = await Promise.all(pieces.map((piece) => (piece.trim() ? mask(piece) : Promise.resolve(piece))))
   const plainText = masked
     .map((piece, index) => (index < shown.length ? `${piece}${imageLink(index, shown[index] ?? '', config.appOrigin)}` : piece))
     .join('')

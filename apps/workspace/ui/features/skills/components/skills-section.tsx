@@ -264,7 +264,7 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
           setSelected(null)
           openEditor(skill)
         }}
-        onToggle={toggle}
+        onToggle={(skill, enabled) => void toggle(skill, enabled)}
         onDelete={(skill) => setConfirm(skill)}
         toggling={selectedSkill ? busy.includes(rowKey(selectedSkill)) : false}
         onClose={() => setSelected(null)}

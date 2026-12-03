@@ -30,7 +30,7 @@ export const createConversationMetadataSlice: StateCreator<
   }
 
   const syncTitle = (conversationId: string, title: string): void => {
-    getConversationsClient().then((conversationsClient) => {
+    void getConversationsClient().then((conversationsClient) => {
       conversationsClient.updateTitle(conversationId, title).catch((err) => {
         console.warn('[updateConversationTitle] Failed to sync title to server:', err)
       })

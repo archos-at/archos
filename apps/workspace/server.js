@@ -369,7 +369,7 @@ const startServer = async () => {
     await nextApp.prepare()
   }
 
-  const server = http.createServer(async (req, res) => {
+  const handleRequest = async (req, res) => {
     req.socket.setKeepAlive?.(true, 15000)
     req.socket.setTimeout?.(0)
 
@@ -400,9 +400,10 @@ const startServer = async () => {
         res.end('Internal Server Error')
       }
     }
-  })
+  }
+  const server = http.createServer((req, res) => void handleRequest(req, res))
 
-  server.on('upgrade', async (req, socket, head) => {
+  const handleUpgrade = async (req, socket, head) => {
     socket.setKeepAlive?.(true, 15000)
     socket.setTimeout?.(0)
 
@@ -530,7 +531,8 @@ const startServer = async () => {
       const upgradeHandler = nextApp.getUpgradeHandler()
       upgradeHandler(req, socket, head)
     }
-  })
+  }
+  server.on('upgrade', (req, socket, head) => void handleUpgrade(req, socket, head))
 
   server.keepAliveTimeout = 0
   server.headersTimeout = 65000
@@ -561,7 +563,7 @@ const startServer = async () => {
     const appHooks = Array.isArray(globalThis[SHUTDOWN_HOOKS_KEY]) ? globalThis[SHUTDOWN_HOOKS_KEY] : []
     const hooks = [...appHooks, shutdownOtelMetrics]
     const ceiling = setTimeout(() => process.exit(0), SHUTDOWN_HOOKS_MS)
-    Promise.allSettled(hooks.map((hook) => hook())).finally(() => {
+    void Promise.allSettled(hooks.map((hook) => hook())).finally(() => {
       clearTimeout(ceiling)
       process.exit(0)
     })
