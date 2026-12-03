@@ -36,7 +36,7 @@ describe('findings from a count', () => {
     const legend: [number, number, number, number] = [0.9, 0.9, 0.04, 0.04]
     const count = countOf({ total: 3, example: legend, boxes: [legend, ...COUNT.boxes] })
 
-    const marks = countFindingMarks(count, 1, 'deviation', (index, total) => `Sockets ${index} of ${total}`)
+    const marks = countFindingMarks(count.boxes, 1, 'deviation', (index, total) => `Sockets ${index} of ${total}`)
 
     expect([count.total, count.withExample]).toEqual([2, 3])
     expect(marks.map(({ x, y }) => [x, y])).toEqual([
@@ -51,17 +51,17 @@ describe('findings from a count', () => {
   })
 
   it('turns every counted box into a region finding on its page, numbered and named', () => {
-    const marks = countFindingMarks(COUNT, 3, 'deviation', (index, total) => `Doors ${index} of ${total}`)
+    const marks = countFindingMarks(COUNT.boxes, 3, 'deviation', (index, total) => `Doors ${index} of ${total}`)
     expect(marks).toEqual([
       { page: 3, shape: 'region', x: 0.1, y: 0.2, w: 0.05, h: 0.05, kind: 'defect', body: 'Doors 1 of 2', finding: 'deviation' },
       { page: 3, shape: 'region', x: 0.6, y: 0.7, w: 0.05, h: 0.05, kind: 'defect', body: 'Doors 2 of 2', finding: 'deviation' },
     ])
-    expect(countFindingMarks(COUNT, 1, 'undecidable', String)[0].kind).toBe('question')
+    expect(countFindingMarks(COUNT.boxes, 1, 'undecidable', String)[0].kind).toBe('question')
   })
 
   it('marks all places in one request once the moment to undo has passed', async () => {
     const onCreate = vi.fn(async () => [])
-    render(<CountFindings count={COUNT} page={2} name="Doors" onCreate={onCreate} undoMs={30} />)
+    render(<CountFindings boxes={COUNT.boxes} page={2} name="Doors" onCreate={onCreate} undoMs={30} />)
 
     await choose('deviation')
 
@@ -77,7 +77,7 @@ describe('findings from a count', () => {
 
   it('sends nothing when the person undoes in time, by the button or by Ctrl+Z', async () => {
     const onCreate = vi.fn(async () => [])
-    render(<CountFindings count={COUNT} page={1} name="" onCreate={onCreate} undoMs={200} />)
+    render(<CountFindings boxes={COUNT.boxes} page={1} name="" onCreate={onCreate} undoMs={200} />)
 
     const user = await choose('met')
     await user.click(screen.getByTestId('measure-count-findings-undo'))
@@ -93,7 +93,7 @@ describe('findings from a count', () => {
     const onCreate = vi.fn(async () => {
       throw new Error('down')
     })
-    render(<CountFindings count={COUNT} page={1} name="" onCreate={onCreate} undoMs={10} />)
+    render(<CountFindings boxes={COUNT.boxes} page={1} name="" onCreate={onCreate} undoMs={10} />)
 
     await choose('not_read')
 

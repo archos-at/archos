@@ -12,9 +12,9 @@ export const DOC_PARAM = 'doc'
 export const TOOL_PARAM = 'tool'
 export const BACK_PARAM = 'back'
 
-export type ReviewLinkTool = 'point' | 'region' | 'measure'
+export type ReviewLinkTool = 'point' | 'region' | 'measure' | 'count'
 const isReviewLinkTool = (value: string | null | undefined): value is ReviewLinkTool =>
-  value === 'point' || value === 'region' || value === 'measure'
+  value === 'point' || value === 'region' || value === 'measure' || value === 'count'
 
 export interface ReviewTarget {
   documentId: string

@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Columns2, History, Layers, ListChecks, MessageSquarePlus, MousePointer2, Sparkles, SquareStack, type LucideIcon } from 'lucide-react'
+import { Columns2, Hash, History, Layers, ListChecks, MessageSquarePlus, MousePointer2, Sparkles, SquareStack, type LucideIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -27,7 +27,7 @@ export interface SheetLayers {
   onRooms: (on: boolean) => void
 }
 
-export type SheetDockTool = 'select' | 'comment' | 'ask'
+export type SheetDockTool = 'select' | 'count' | 'comment' | 'ask'
 
 export function SheetDock({
   tool,
@@ -103,6 +103,7 @@ export function SheetDock({
   return (
     <div role="group" aria-label={t('dock.label')} data-testid="sheet-dock" className="flex items-center gap-0.5">
       {press('select', MousePointer2, t('dock.select'))}
+      {press('count', Hash, t('dock.count'))}
       {canComment && press('comment', MessageSquarePlus, t('dock.comment'))}
       {choices.length > 0 &&
         menu('compare', Columns2, t('dock.compare'), (

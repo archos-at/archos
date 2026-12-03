@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { measureResponseSchema, type TapeCount, type TapeRooms } from '@/lib/drawing-tape/wire'
-import { hitsWithin, roomAt, symbolAt, symbolCountOf, traceClose, traceDrag, traceShape, type ShareBox } from './sheet-pointing'
+import { boundsOfBoxes, counted, hitsWithin, roomAt, toCheck, symbolAt, symbolCountOf, traceClose, traceDrag, traceShape, type ShareBox } from './sheet-pointing'
 
 const SIZE = { width: 1000, height: 1000 }
 
@@ -86,6 +86,21 @@ describe('a count as the sheet shows it', () => {
       [2, true],
       [3, true],
     ])
+  })
+
+  it('numbers the places to check and keeps each number while the others are decided', () => {
+    const count = symbolCountOf(countOf({ ...answer, unsure: [[0.7, 0.7, 0.02, 0.02], [0.8, 0.8, 0.02, 0.02], [0.9, 0.9, 0.02, 0.02]] }))
+    const open = hitsWithin(count, null, new Set(), new Set())
+    expect(toCheck(open).map((hit) => hit.place)).toEqual([1, 2, 3])
+    const decided = hitsWithin(count, null, new Set([3]), new Set([4]))
+    expect(toCheck(decided).map((hit) => hit.place)).toEqual([3])
+    expect(counted(decided).filter((hit) => hit.accepted).map((hit) => hit.place)).toEqual([2])
+  })
+
+  it('bounds the places counted, never the whole page', () => {
+    expect(boundsOfBoxes([])).toBeNull()
+    const [x, y, w, h] = boundsOfBoxes([[0.1, 0.1, 0.02, 0.02], [0.6, 0.5, 0.02, 0.02]]) ?? []
+    expect([x, y, +(w ?? 0).toFixed(2), +(h ?? 0).toFixed(2)]).toEqual([0.1, 0.1, 0.52, 0.42])
   })
 })
 

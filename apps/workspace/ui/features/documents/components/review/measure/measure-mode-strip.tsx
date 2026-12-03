@@ -13,9 +13,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { TAPE_MODES, type SheetTape, type TapeMode } from '../../../hooks/use-sheet-tape'
+import { STRIP_MODES, type SheetTape, type StripMode } from '../../../hooks/use-sheet-tape'
 
-export const MODE_KEYS: Record<TapeMode, string> = { distance: 'D', path: 'W', area: 'F', room: 'A', count: 'Z' }
+export const MODE_KEYS: Record<StripMode, string> = { distance: 'D', path: 'W', area: 'F', room: 'A' }
 
 export const DETECT_ROOMS_KEY = 'R'
 
@@ -49,15 +49,15 @@ export function MeasureModeStrip({
         value={tape.mode}
         aria-label={t('review.measure.modesLabel')}
         onValueChange={(value) => {
-          if ((TAPE_MODES as readonly string[]).includes(value)) tape.setMode(value as TapeMode)
+          if ((STRIP_MODES as readonly string[]).includes(value)) tape.setMode(value as StripMode)
         }}
       >
-        {TAPE_MODES.map((mode) => (
+        {STRIP_MODES.map((mode) => (
           <Tooltip key={mode}>
             <TooltipTrigger asChild>
               <ToggleGroupItem
                 value={mode}
-                disabled={unscaled && mode !== 'count'}
+                disabled={unscaled}
                 aria-keyshortcuts={MODE_KEYS[mode]}
                 data-testid={`measure-mode-${mode}`}
                 className="h-7 px-2 text-xs pointer-coarse:h-11 max-sm:px-1.5"

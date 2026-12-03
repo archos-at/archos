@@ -25,8 +25,8 @@ describe('what the read strip says', () => {
   })
 
   it('names the rooms, the printed areas, the scale and the symbols counted', () => {
-    const reading = sheetReadingOf({ rooms: ROOMS, roomsPhase: 'found', targets: TARGETS, symbols: [{ label: 'Door', count: 6 }, { label: 'WC', count: 0 }] })
-    expect(reading).toEqual({ state: 'read', scan: false, rooms: 2, printedAreas: 1, symbols: [{ label: 'Door', count: 6 }], scaleRatio: 100 })
+    const reading = sheetReadingOf({ rooms: ROOMS, roomsPhase: 'found', targets: TARGETS, symbols: [{ kind: 'door', words: null, count: 6 }, { kind: 'wc', words: null, count: 0 }] })
+    expect(reading).toEqual({ state: 'read', scan: false, rooms: 2, printedAreas: 1, symbols: [{ kind: 'door', words: null, count: 6 }], scaleRatio: 100 })
   })
 
   it('says a scan is a scan', () => {

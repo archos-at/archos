@@ -13,13 +13,19 @@ import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
 import { roomName } from '../../../lib/detected-rooms'
 import { differenceNumbers } from '../../../lib/room-schedule-findings'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../../lib/sheet-snap'
+import { countSubject, sentenceCase } from '../../../lib/count-label'
 import {
   boundsOf,
+  boundsOfBoxes,
+  centreOf,
+  counted as countedOf,
   exampleCorners,
   hitsWithin,
+  holds,
   roomAt,
   symbolAt,
   symbolCountOf,
+  toCheck,
   traceClose,
   traceDrag,
   traceShape,
@@ -27,33 +33,59 @@ import {
   type ShareBox,
   type Trace,
 } from '../../../lib/sheet-pointing'
-import { sheetReadingOf, type SheetReading } from '../../../lib/sheet-reading'
+import { sheetReadingOf, type SheetReading, type SymbolTally } from '../../../lib/sheet-reading'
 import { formatRounded } from '../../../lib/tape-format'
 import { useRevisionCompare } from '../../revision-compare'
 import { reviewToast } from '../review-toaster'
-import { CountCard, RoomCard, type PointedRoom } from './sheet-cards'
+import { CountFindings } from '../measure/count-findings'
+import { CountCard, type CountHow, type CountPhase } from './count-card'
+import { RoomCard, type PointedRoom } from './sheet-cards'
 import { SheetDock, type SheetDockTool } from './sheet-dock'
 import { SheetHint, useSheetHint } from './sheet-hint'
 import { SheetPointer, type SheetPointerView } from './sheet-pointer'
 
 const SNAP_RADIUS_PX = 12
 
-type Pointed =
-  | { kind: 'room'; page: number; index: number; at: PagePoint }
-  | {
-      kind: 'count'
-      page: number
-      at: PagePoint
-      fallbackRoom: number | null
-      corners: [PagePoint, PagePoint]
-      what: string | null
-      asked: boolean
-      scope: ShareBox | null
-      picking: boolean
-      removed: ReadonlySet<number>
-      kept: ReadonlySet<number>
-      saved: boolean
-    }
+interface CountPointed {
+  kind: 'count'
+  page: number
+  at: PagePoint | null
+  fallbackRoom: number | null
+  example: PagePoint[]
+  what: string | null
+  how: CountHow
+  asked: boolean
+  asking: boolean
+  scope: ShareBox | null
+  picking: boolean
+  removed: ReadonlySet<number>
+  kept: ReadonlySet<number>
+  saved: boolean
+  step: number | null
+}
+
+type Pointed = { kind: 'room'; page: number; index: number; at: PagePoint } | CountPointed
+
+const PLACE_SLACK = 0.004
+
+const freshCount = (page: number, fields: Partial<CountPointed>): CountPointed => ({
+  kind: 'count',
+  page,
+  at: null,
+  fallbackRoom: null,
+  example: [],
+  what: null,
+  how: 'words',
+  asked: true,
+  asking: false,
+  scope: null,
+  picking: false,
+  removed: new Set(),
+  kept: new Set(),
+  saved: false,
+  step: null,
+  ...fields,
+})
 
 export interface SheetScreen {
   drawing: boolean
@@ -66,6 +98,7 @@ export interface SheetScreen {
   roomsLayer: boolean
   setRoomsLayer: (on: boolean) => void
   stepBack: () => boolean
+  startCount: () => void
   overlays: ReactNode
 }
 
@@ -79,6 +112,7 @@ export function useSheetScreen({
   planCheck,
   roomCheck,
   docked,
+  onShow,
 }: {
   review: DocumentReview
   agent: CanvasAskState
@@ -89,6 +123,7 @@ export function useSheetScreen({
   planCheck: { projectId: string; file: PlanCheckFile } | null
   roomCheck: RoomScheduleCheck
   docked: boolean
+  onShow?: (page: number, at: PagePoint) => void
 }): SheetScreen {
   const t = useTranslations(sheetReviewCopy)
   const { locale } = useLocale()
@@ -100,7 +135,8 @@ export function useSheetScreen({
   const [keptRooms, setKeptRooms] = useState<ReadonlySet<string>>(new Set())
   const [keeping, setKeeping] = useState(false)
   const [checkingOther, setCheckingOther] = useState(false)
-  const [tallies, setTallies] = useState<Readonly<Record<number, Readonly<Record<string, number>>>>>({})
+  const [tallies, setTallies] = useState<Readonly<Record<number, Readonly<Record<string, SymbolTally>>>>>({})
+  const [hovered, setHovered] = useState<number | null>(null)
   const { openRevisionCompare, compareElement } = useRevisionCompare()
 
   const { load } = tape
@@ -119,7 +155,7 @@ export function useSheetScreen({
         rooms: found,
         roomsPhase: rooms.page === page ? rooms.phase : 'detecting',
         targets,
-        symbols: Object.entries(tallies[page] ?? {}).map(([label, count]) => ({ label, count })),
+        symbols: Object.values(tallies[page] ?? {}),
       }),
     [found, rooms.page, rooms.phase, page, targets, tallies]
   )
@@ -157,25 +193,36 @@ export function useSheetScreen({
     [rooms, tape]
   )
 
-  const counted = pointed?.kind === 'count' && tape.mode === 'count' && tape.page === pointed.page ? tape : null
-  const countView = counted?.count ? symbolCountOf(counted.count) : null
+  const counted = pointed?.kind === 'count' && !pointed.asking && tape.mode === 'count' && tape.page === pointed.page ? tape : null
+  const countAnswer = counted?.count ?? null
+  const countView = useMemo(() => (countAnswer ? symbolCountOf(countAnswer) : null), [countAnswer])
   const countSettled = counted ? counted.phase !== 'measuring' && counted.phase !== 'placing' : false
+  const hits = useMemo(() => (pointed?.kind === 'count' && countView ? hitsWithin(countView, pointed.scope, pointed.removed, pointed.kept) : []), [pointed, countView])
+  const fallsBack = pointed?.kind === 'count' && countSettled && !pointed.asked && pointed.fallbackRoom !== null && countedOf(hits).length <= 1 && toCheck(hits).length === 0
   useEffect(() => {
-    if (pointed?.kind !== 'count' || !countSettled || pointed.asked) return
-    if (countView && countView.hits.length > 1) return
-    setPointed(pointed.fallbackRoom !== null ? { kind: 'room', page: pointed.page, index: pointed.fallbackRoom, at: pointed.at } : null)
-    if (pointed.fallbackRoom !== null) rooms.select(pointed.fallbackRoom)
-  }, [pointed, countSettled, countView, rooms])
+    if (!fallsBack || pointed?.kind !== 'count' || pointed.fallbackRoom === null) return
+    setPointed({ kind: 'room', page: pointed.page, index: pointed.fallbackRoom, at: pointed.at ?? [0.5, 0.5] })
+    rooms.select(pointed.fallbackRoom)
+  }, [fallsBack, pointed, rooms])
 
   const recount = useCallback(
-    (next: Extract<Pointed, { kind: 'count' }>) => {
-      setPointed({ ...next, asked: true, removed: new Set(), kept: new Set(), saved: false })
+    (next: CountPointed) => {
+      setPointed({ ...next, asking: false, picking: false, removed: new Set(), kept: new Set(), saved: false, step: null })
+      setHovered(null)
       const area: PagePoint[] = next.scope ? exampleCorners(next.scope) : []
-      if (next.what) tape.countAt(next.page, area, next.what)
-      else tape.countAt(next.page, next.scope ? [...area, next.at] : next.corners)
+      if (next.what) return tape.countAt(next.page, area, next.what)
+      if (!next.scope && next.example.length > 0) return tape.countAt(next.page, next.example)
+      const point = next.at ?? (next.example.length === 2 ? centreOf(boundsOf(next.example)) : null)
+      tape.countAt(next.page, point ? [...area, point] : area)
     },
     [tape]
   )
+
+  const startCount = useCallback(() => {
+    rooms.select(null)
+    if (tape.mode === 'count') tape.clear()
+    setPointed((now) => freshCount(page, { asking: true, scope: now?.kind === 'count' && now.page === page ? now.scope : null }))
+  }, [page, rooms, tape])
 
   const clear = useCallback(() => {
     setPointed(null)
@@ -187,16 +234,22 @@ export function useSheetScreen({
     (at: number, raw: PagePoint, size: PageSize) => {
       const closed = traceClose(trace, at, raw, size)
       if (closed) return measureTrace(closed)
+      if (pointed?.kind === 'count' && pointed.page === at && !pointed.picking) {
+        const place = toCheck(hits).find((hit) => holds(hit.box, raw, PLACE_SLACK))
+        if (place) {
+          setPointed({ ...pointed, step: place.index })
+          return
+        }
+      }
       review.select(null)
       if (draft) review.setDraft(null)
       const roomHere = rooms.page === at ? roomAt(rooms.found, raw) : null
       const here = tape.targetsOf(at)
       const symbol = here ? symbolAt(here.segments, raw, size) : null
-      if (symbol) {
-        const corners = exampleCorners(symbol)
-        setPointed({ kind: 'count', page: at, at: raw, fallbackRoom: roomHere, corners, what: null, asked: false, scope: null, picking: false, removed: new Set(), kept: new Set(), saved: false })
+      const pointOnly = !symbol && (scan || (here !== null && here.segments.length === 0))
+      if (symbol || pointOnly) {
         rooms.select(null)
-        tape.countAt(at, corners)
+        recount(freshCount(at, { at: raw, fallbackRoom: roomHere, example: symbol ? exampleCorners(symbol) : [raw], how: 'symbol', asked: false }))
         return
       }
       if (tape.mode === 'count') tape.clear()
@@ -208,7 +261,7 @@ export function useSheetScreen({
       setPointed(null)
       rooms.select(null)
     },
-    [trace, measureTrace, review, draft, rooms, tape]
+    [trace, measureTrace, pointed, hits, review, draft, rooms, tape, scan, recount]
   )
 
   const pointerHandlers = useMemo(
@@ -218,6 +271,7 @@ export function useSheetScreen({
         measureTrace(traceDrag(trace, at, snap(at, from, size), snap(at, to, size), size)),
       onScope: (at: number, box: ShareBox) => {
         if (pointed?.kind !== 'count' || pointed.page !== at) return
+        if (pointed.asking) return setPointed({ ...pointed, scope: box, picking: false })
         recount({ ...pointed, scope: box, picking: false })
       },
       onSelectRoom: (at: number, index: number) => {
@@ -262,68 +316,139 @@ export function useSheetScreen({
   }
 
   const kindLabel = (kind: string) => t(`count.kinds.${kind}` as 'count.kinds.other')
-  const countLabel = countView ? (countView.kind ? kindLabel(countView.kind) : countView.lookedFor) : null
-  const hits = pointed?.kind === 'count' && countView ? hitsWithin(countView, pointed.scope, pointed.removed, pointed.kept) : []
-  const hintShown = useSheetHint(pointed?.kind === 'room' || (pointed?.kind === 'count' && countSettled && hits.length > 1) || Boolean(trace && tape.reading))
+  const subject = pointed?.kind === 'count' ? countSubject({ kind: countView?.kind ?? null, lookedFor: countView?.lookedFor ?? null, asked: pointed.what }) : null
+  const countLabel = subject ? (subject.words ? sentenceCase(subject.words, locale) : subject.kind ? kindLabel(subject.kind) : t('count.symbol')) : null
+  const sure = countedOf(hits)
+  const unsure = toCheck(hits)
+  const places = pointed?.kind === 'count' && countView ? hitsWithin(countView, pointed.scope, new Set(), new Set()).filter((hit) => hit.place !== null).length : 0
+  const current = pointed?.kind === 'count' ? (unsure.find((hit) => hit.index === pointed.step) ?? unsure[0] ?? null) : null
+  const focusHit = hovered ?? current?.index ?? null
+  const phase: CountPhase | null =
+    pointed?.kind !== 'count'
+      ? null
+      : pointed.picking
+        ? 'picking'
+        : pointed.asking
+          ? 'asking'
+          : !counted || !countSettled || fallsBack
+            ? 'counting'
+            : !countView
+              ? 'failed'
+              : countView.read === false && sure.length === 0 && unsure.length === 0
+                ? 'unread'
+                : 'counted'
+  const hintShown = useSheetHint(pointed?.kind === 'room' || (phase === 'counted' && hits.length > 1) || Boolean(trace && tape.reading))
   const hint = (touch: boolean): ReactNode =>
     drawing && hintShown && tool === 'select' && !pointed && !trace ? (
       <div className={cn('pointer-events-none absolute inset-x-3 z-30 flex justify-center', touch ? 'bottom-[8.75rem]' : 'bottom-16')}>
         <SheetHint touch={touch} />
       </div>
     ) : null
-  const talliedPage = pointed?.kind === 'count' && countSettled && !pointed.scope && countLabel ? pointed.page : null
-  const talliedCount = hits.filter((hit) => hit.sure).length
+  const tallied = pointed?.kind === 'count' && phase === 'counted' && !pointed.scope && subject && (subject.kind || subject.words) ? { page: pointed.page, kind: subject.kind, words: subject.words } : null
+  const talliedCount = sure.length
+  const tallyPage = tallied?.page ?? null
+  const tallyKind = tallied?.kind ?? null
+  const tallyWords = tallied?.words ?? null
   useEffect(() => {
-    if (talliedPage === null || !countLabel) return
-    setTallies((current) =>
-      current[talliedPage]?.[countLabel] === talliedCount ? current : { ...current, [talliedPage]: { ...current[talliedPage], [countLabel]: talliedCount } }
+    if (tallyPage === null) return
+    const key = `${tallyKind ?? ''}|${tallyWords?.toLowerCase() ?? ''}`
+    setTallies((now) =>
+      now[tallyPage]?.[key]?.count === talliedCount
+        ? now
+        : { ...now, [tallyPage]: { ...now[tallyPage], [key]: { kind: tallyKind, words: tallyWords, count: talliedCount } } }
     )
-  }, [talliedPage, countLabel, talliedCount])
+  }, [tallyPage, tallyKind, tallyWords, talliedCount])
+
+  const show = (index: number) => {
+    const hit = hits.find((each) => each.index === index)
+    if (hit && pointed) onShow?.(pointed.page, centreOf(hit.box))
+  }
+  const decide = (index: number, yes: boolean) => {
+    if (pointed?.kind !== 'count') return
+    const after = unsure.filter((hit) => hit.index !== index)
+    const next = after.find((hit) => hit.index > index) ?? after[0] ?? null
+    setPointed({
+      ...pointed,
+      kept: yes ? new Set(pointed.kept).add(index) : pointed.kept,
+      removed: yes ? pointed.removed : new Set(pointed.removed).add(index),
+      step: next?.index ?? null,
+    })
+    setHovered(null)
+    if (next) show(next.index)
+  }
+
   const keepCount = async () => {
-    if (pointed?.kind !== 'count' || !countView || !review.create) return
-    const [x, y, w, h] = countView.example
-    const label = countLabel ?? t('count.symbol')
-    await review.create({ kind: 'hint', body: t('count.keptBody', { label, count: hits.length }) }, { page: pointed.page, shape: 'region', x, y, w, h, points: null })
-    setPointed((current) => (current?.kind === 'count' ? { ...current, saved: true } : current))
+    if (pointed?.kind !== 'count' || !review.create) return
+    const box = boundsOfBoxes(sure.map((hit) => hit.box))
+    if (!box) return
+    const [x, y, w, h] = box
+    await review.create({ kind: 'hint', body: t('count.keptBody', { label: countLabel ?? t('count.symbol'), count: sure.length }) }, { page: pointed.page, shape: 'region', x, y, w, h, points: null })
+    setPointed((now) => (now?.kind === 'count' ? { ...now, saved: true } : now))
     toast(t('count.kept'), reviewToast())
   }
 
-  const card: ReactNode = (() => {
-    if (!pointed) return null
-    if (pointed.kind === 'room') {
-      const room = roomOf(pointed.index)
-      if (!room) return null
-      return (
-        <RoomCard
-          room={room}
-          kept={keptRooms.has(`${pointed.page}:${pointed.index}`)}
-          keeping={keeping}
-          onKeep={rooms.canKeep && room.measurement ? () => void keepRoom(pointed.index, [room.number, room.name].filter(Boolean).join(' ')) : null}
-          onAsk={agent.available ? () => askRoom(pointed.page, pointed.index) : null}
-          onClose={clear}
-        />
-      )
-    }
+  const roomCard: ReactNode = (() => {
+    if (pointed?.kind !== 'room') return null
+    const room = roomOf(pointed.index)
+    if (!room) return null
     return (
-      <CountCard
-        label={countLabel}
-        suggestions={(countView?.suggestions ?? []).filter((each) => each.kind !== countView?.kind).map((each) => ({ kind: each.kind, found: each.found, label: kindLabel(each.kind) }))}
-        onSuggestion={(kind) => recount({ ...pointed, what: kind })}
-        hits={hits}
-        scope={pointed.picking ? 'picking' : pointed.scope ? 'area' : 'sheet'}
-        scan={scan}
-        counting={!countSettled}
-        kept={pointed.saved}
-        onScope={(scope) => (scope === 'picking' || !pointed.scope ? setPointed({ ...pointed, picking: scope === 'picking' }) : recount({ ...pointed, picking: false, scope: null }))}
-        onKeepUnsure={(index) => setPointed({ ...pointed, kept: new Set(pointed.kept).add(index) })}
-        onRemoveUnsure={(index) => {
-          setPointed({ ...pointed, removed: new Set(pointed.removed).add(index) })
-          toast(t('count.removed'), reviewToast())
-        }}
-        onKeep={review.canAnnotate ? () => void keepCount() : null}
+      <RoomCard
+        room={room}
+        kept={keptRooms.has(`${pointed.page}:${pointed.index}`)}
+        keeping={keeping}
+        onKeep={rooms.canKeep && room.measurement ? () => void keepRoom(pointed.index, [room.number, room.name].filter(Boolean).join(' ')) : null}
+        onAsk={agent.available ? () => askRoom(pointed.page, pointed.index) : null}
         onClose={clear}
       />
     )
+  })()
+
+  const countCard: ReactNode =
+    pointed?.kind === 'count' && phase ? (
+      <CountCard
+        phase={phase}
+        label={countLabel ?? t('count.symbol')}
+        how={pointed.how}
+        hits={hits}
+        places={places}
+        scope={pointed.scope ? 'area' : 'sheet'}
+        scan={scan}
+        partial={countView?.read === false && phase === 'counted'}
+        kept={pointed.saved}
+        current={current?.index ?? null}
+        suggestions={(countView?.suggestions ?? [])
+          .filter((each) => each.kind !== 'other' && each.kind !== subject?.kind)
+          .map((each) => ({ kind: each.kind, found: each.found, label: kindLabel(each.kind) }))}
+        findings={
+          review.canAnnotate ? (
+            <CountFindings key={`${pointed.page}:${sure.length}:${countLabel}`} boxes={sure.map((hit) => hit.box)} page={pointed.page} name={countLabel ?? ''} onCreate={review.createBatch} />
+          ) : null
+        }
+        onStep={(index) => {
+          setPointed({ ...pointed, step: index })
+          show(index)
+        }}
+        onFocusHit={setHovered}
+        onDecide={decide}
+        onScope={(scope) => {
+          if (scope === 'cancel') return setPointed({ ...pointed, picking: false })
+          if (scope === 'picking') return setPointed({ ...pointed, picking: true })
+          recount({ ...pointed, scope: null })
+        }}
+        onAsk={(words) => recount({ ...pointed, what: words, how: 'words', asked: true, at: null, example: [], fallbackRoom: null })}
+        onAnother={startCount}
+        onRetry={() => recount(pointed)}
+        onSuggestion={(kind) => recount({ ...pointed, what: kind, how: 'words', asked: true, at: null, example: [], fallbackRoom: null })}
+        onKeep={review.canAnnotate ? () => void keepCount() : null}
+        onClose={clear}
+      />
+    ) : null
+
+  const countSide = (() => {
+    const shown = sure.concat(unsure)
+    if (shown.length === 0) return 'right'
+    const mean = shown.reduce((sum, hit) => sum + centreOf(hit.box)[0], 0) / shown.length
+    return mean > 0.55 ? 'left' : 'right'
   })()
 
   const numbers = differenceNumbers(roomCheck.items)
@@ -342,6 +467,7 @@ export function useSheetScreen({
       showRooms: roomsLayer,
       selectedRoom: pointed?.kind === 'room' && pointed.page === at ? pointed.index : null,
       hits: pointed?.kind === 'count' && pointed.page === at ? hits : [],
+      focusHit: pointed?.kind === 'count' && pointed.page === at ? focusHit : null,
       scope: pointed?.kind === 'count' && pointed.page === at ? pointed.scope : null,
       picking: pointed?.kind === 'count' && pointed.page === at && pointed.picking,
       trace,
@@ -353,7 +479,7 @@ export function useSheetScreen({
         page={at}
         view={view}
         on={pointerHandlers}
-        card={!docked && pointed && pointed.page === at ? { at: pointed.at, node: card } : null}
+        card={!docked && pointed?.kind === 'room' && pointed.page === at ? { at: pointed.at, node: roomCard } : null}
       />
     )
   }
@@ -363,8 +489,12 @@ export function useSheetScreen({
   const dock = (touch: boolean) => (
     <SheetDock
       touch={touch}
-      tool={dockTool}
+      tool={pointed?.kind === 'count' && dockTool === 'select' ? 'count' : dockTool}
       onTool={(next) => {
+        if (next === 'count') {
+          if (tool !== 'select') setTool('select')
+          return pointed?.kind === 'count' ? clear() : startCount()
+        }
         clear()
         setTool(next === 'comment' ? (tool === 'point' ? 'select' : 'point') : next === 'ask' ? (tool === 'ask' ? 'select' : 'ask') : 'select')
       }}
@@ -408,16 +538,27 @@ export function useSheetScreen({
     dock,
     hint,
     pageLayer,
-    card:
-      docked && card ? (
-        <div className="pointer-events-none absolute inset-x-3 bottom-[8.5rem] z-40 flex justify-center" data-testid="sheet-card-docked">
-          {card}
-        </div>
-      ) : null,
+    card: countCard ? (
+      <div
+        className={cn(
+          'pointer-events-none absolute z-40 flex flex-col',
+          docked ? 'inset-x-3 top-3 bottom-[8.5rem] items-center justify-end' : cn('top-3 bottom-20', countSide === 'left' ? 'left-3 items-start' : 'right-3 items-end')
+        )}
+        data-testid={docked ? 'sheet-card-docked' : 'sheet-count-panel'}
+        data-side={docked ? undefined : countSide}
+      >
+        {countCard}
+      </div>
+    ) : docked && roomCard ? (
+      <div className="pointer-events-none absolute inset-x-3 bottom-[8.5rem] z-40 flex justify-center" data-testid="sheet-card-docked">
+        {roomCard}
+      </div>
+    ) : null,
     pointedPage: pointed?.page ?? null,
     roomsLayer,
     setRoomsLayer,
     stepBack,
+    startCount,
     overlays,
   }
 }

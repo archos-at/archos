@@ -84,8 +84,10 @@ export function usePdfPageNavigation({
     const frameBox = frameNode.getBoundingClientRect()
     const pageBox = pageNode.getBoundingClientRect()
     const pointTop = pageBox.top - frameBox.top + frameNode.scrollTop + focus.y * pageBox.height
+    const pointLeft = focus.x === undefined ? null : pageBox.left - frameBox.left + frameNode.scrollLeft + focus.x * pageBox.width
     frameNode.scrollTo({
       top: Math.max(0, pointTop - frameBox.height / 2),
+      ...(pointLeft === null ? {} : { left: Math.max(0, pointLeft - frameBox.width / 2) }),
       behavior: scrollBehavior(!focus.instant),
     })
   }, [focusKey, doc, pagesSized])

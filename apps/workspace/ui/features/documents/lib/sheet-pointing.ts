@@ -95,6 +95,7 @@ export interface SymbolCount {
   example: ShareBox
   hits: CountHit[]
   suggestions: TapeCount['suggestions']
+  read: boolean | null
 }
 
 export function symbolCountOf(count: TapeCount): SymbolCount {
@@ -109,18 +110,45 @@ export function symbolCountOf(count: TapeCount): SymbolCount {
       ...count.unsure.map((box) => ({ box, sure: false })),
     ],
     suggestions: count.suggestions,
+    read: count.read ?? null,
   }
 }
 
 const centre = ([x, y, w, h]: ShareBox): PagePoint => [x + w / 2, y + h / 2]
 
-export function hitsWithin(count: SymbolCount, scope: ShareBox | null, removed: ReadonlySet<number>, kept: ReadonlySet<number>): Array<CountHit & { index: number }> {
+export const centreOf = centre
+
+export const holds = ([x, y, w, h]: ShareBox, [px, py]: PagePoint, slack = 0): boolean =>
+  px >= x - slack && px <= x + w + slack && py >= y - slack && py <= y + h + slack
+
+export interface ShownHit extends CountHit {
+  index: number
+  accepted: boolean
+  place: number | null
+}
+
+export function hitsWithin(count: SymbolCount, scope: ShareBox | null, removed: ReadonlySet<number>, kept: ReadonlySet<number>): ShownHit[] {
+  let places = 0
   return count.hits.flatMap((hit, index) => {
-    if (removed.has(index)) return []
     const [cx, cy] = centre(hit.box)
     if (scope && !(cx >= scope[0] && cx <= scope[0] + scope[2] && cy >= scope[1] && cy <= scope[1] + scope[3])) return []
-    return [{ ...hit, sure: hit.sure || kept.has(index), index }]
+    const place = hit.sure ? null : (places += 1)
+    if (removed.has(index)) return []
+    const accepted = !hit.sure && kept.has(index)
+    return [{ box: hit.box, sure: hit.sure || accepted, accepted, place, index }]
   })
+}
+
+export const counted = (hits: readonly ShownHit[]): ShownHit[] => hits.filter((hit) => hit.sure)
+
+export const toCheck = (hits: readonly ShownHit[]): ShownHit[] => hits.filter((hit) => !hit.sure)
+
+export function boundsOfBoxes(boxes: readonly ShareBox[]): ShareBox | null {
+  if (boxes.length === 0) return null
+  return boundsOf(boxes.flatMap(([x, y, w, h]): PagePoint[] => [
+    [x, y],
+    [x + w, y + h],
+  ]))
 }
 
 export function boxFrom(a: PagePoint, b: PagePoint): ShareBox {

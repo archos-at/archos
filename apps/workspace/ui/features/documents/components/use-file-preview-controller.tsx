@@ -305,6 +305,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   const { setMode: setTapeMode } = review.tape
   const openDrawingTool = useCallback(
     (mode: TapeMode) => {
+      if (mode === 'count') return openReview(undefined, 'count')
       setTapeMode(mode)
       openReview(undefined, 'measure')
     },

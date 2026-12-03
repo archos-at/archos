@@ -1,9 +1,9 @@
 import type { TapeRooms } from '@/lib/drawing-tape/wire'
 import type { SnapTargets } from '@/lib/drawing-tape/snap-wire'
+import type { CountSubject } from './count-label'
 import { isRoom } from './detected-rooms'
 
-export interface SymbolTally {
-  label: string
+export interface SymbolTally extends CountSubject {
   count: number
 }
 
