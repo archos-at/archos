@@ -22,7 +22,7 @@
     "lint:click-labels:baseline": "node scripts/update-click-label-baseline.mjs",
     "lint:seams:baseline": "node scripts/depcruise.mjs app bff ui i18n shared types utils --baseline && UPDATE_FEATURE_CYCLES=1 bun run lint:seams",
     "format": "prettier --write .",
-    "type-check": "bun check",
+    "type-check": "next typegen && bun check",
     "db:migrate": "drizzle-kit migrate",
     "migrate:storage": "node scripts/migrate-storage.mjs",
     "generate:cards": "node scripts/generate-card-schemas.mjs",

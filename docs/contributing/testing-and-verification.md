@@ -124,10 +124,12 @@ things follow from the realm:
   past 1.2 GB. Without it the first full run lost eleven workers to the heap
   limit.
 
-**`next build` does not typecheck the specs; `task workspace:types` does.** The build
-reads `apps/workspace/tsconfig.build.json` (`typescript.tsconfigPath` in
-`next.config.ts`), which leaves specs and test helpers out of its roots, so a
-type error in a test fails `workspace:types` and never the production build.
+**`next build` does not typecheck; `task workspace:types` is the one type check.**
+`typescript.ignoreBuildErrors` in `next.config.ts` skips the build's own pass, which
+took 27 s of a 100 s build and caught nothing `workspace:types` misses: a page
+whose `params` is not a Promise passes both. `workspace:types` runs `next typegen`
+first, so it also checks Next's generated route types, and CI runs it before
+anything merges or deploys.
 
 **`task workspace:types` is `bun check`, which is TypeScript 7.** It checks the whole UI
 in about six seconds with no cache, and the pinned Bun version decides which

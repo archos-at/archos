@@ -25,7 +25,7 @@ export const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
 
   typescript: {
-    tsconfigPath: 'tsconfig.build.json',
+    ignoreBuildErrors: true,
   },
 
   images: {

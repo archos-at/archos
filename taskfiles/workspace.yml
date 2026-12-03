@@ -33,7 +33,7 @@ tasks:
       - bun run lint:seams
 
   workspace:types:
-    desc: Typecheck the UI, specs included (next build checks production code only)
+    desc: 'The one type check of the UI, specs and Next''s generated route types included: `next build` skips it (typescript.ignoreBuildErrors)'
     dir: '{{.UI}}'
     cmds:
       - bun run type-check {{.CLI_ARGS}}
