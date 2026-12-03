@@ -325,17 +325,18 @@ def _sorted_out(
     sure, unsure = [], []
     for item in looked:
         matched = any(_overlaps(item.box, box) for box in alike)
-        named = kind is not None and item.kind == kind and item.kind_sure >= sheet_reading.SURE
-        elsewise = (
-            kind is not None
-            and item.kind not in (None, kind, "other", *symbol_look.NOT_COUNTED)
-            and item.kind_sure >= sheet_reading.SURE
-        )
-        if named or (not elsewise and (item.same >= SURE or (item.same >= MAYBE and matched))):
+        seen_as = _seen_as(item) if kind is not None else None
+        yes = item.same >= SURE or (item.same >= MAYBE and matched)
+        if (seen_as is not None and seen_as == kind) or (yes and seen_as is None):
             sure.append(item.box)
         elif item.same >= MAYBE or matched:
             unsure.append(item.box)
     return sure, unsure
+
+
+def _seen_as(item: symbol_look.Looked) -> str | None:
+    countable = item.kind is not None and item.kind not in symbol_look.NOT_COUNTED
+    return item.kind if countable and item.kind_sure >= sheet_reading.SURE else None
 
 
 def _reading_order(boxes: Sequence[Box]) -> list[Box]:
@@ -347,8 +348,8 @@ def _suggestions(looked: Sequence[symbol_look.Looked] | None) -> tuple[Suggestio
         return ()
     found: dict[str, int] = {}
     for item in looked:
-        if item.kind and item.kind not in symbol_look.NOT_COUNTED and item.kind_sure >= sheet_reading.SURE:
-            found[item.kind] = found.get(item.kind, 0) + 1
+        if (kind := _seen_as(item)) is not None:
+            found[kind] = found.get(kind, 0) + 1
     ranked = sorted(found.items(), key=lambda pair: -pair[1])
     return tuple(Suggestion(kind, number) for kind, number in ranked[:MAX_SUGGESTIONS])
 

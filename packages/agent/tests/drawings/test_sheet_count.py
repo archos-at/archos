@@ -143,6 +143,7 @@ def test_every_symbol_is_shown_to_the_model_as_one_square_size_however_thin_or_s
     at_the_edge = symbol_look.crop_png(sheet, (0.0, 0.0, 3.0, 3.0), 1600)
     sizes = {Image.open(io.BytesIO(png)).size for png in (small, thin, at_the_edge)}
     assert sizes == {(symbol_look.CROP_PX, symbol_look.CROP_PX)}
+    assert Image.open(io.BytesIO(at_the_edge)).convert("RGB").getpixel((1, 1)) == (255, 255, 255)
 
 
 class TestWhatTheWordsName:
