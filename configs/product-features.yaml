@@ -180,7 +180,7 @@ features:
     capability: Documents and the Ablage
     label: Plan checks
     visits: ['/app/projects/[id]/checks/[checkId]']
-    clicks: [files-selection-compare, review-plan-check, plan-check-review, plan-check-start, plan-check-edit, plan-check-save, plan-check-discard, plan-check-open, plan-check-card-open, plan-check-finding-open, plan-check-finding-take, plan-check-finding-discard, plan-check-cover-sheet, plan-check-cancel]
+    clicks: [files-selection-compare, review-plan-check, plan-check-review, plan-check-start, plan-check-edit, plan-check-save, plan-check-discard, plan-check-open, plan-check-card-open, plan-check-finding-open, plan-check-finding-take, plan-check-finding-set-aside, plan-check-finding-set-aside-intended, plan-check-finding-set-aside-agreed_with_client, plan-check-finding-set-aside-not_relevant, plan-check-finding-set-aside-undo, not-raised-earlier-show, plan-check-cover-sheet, plan-check-cancel]
   - id: docs.measure
     capability: Documents and the Ablage
     label: Pläne kalibrieren und messen
