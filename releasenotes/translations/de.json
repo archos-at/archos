@@ -6584,6 +6584,10 @@
     "de": "Wenn Sie mehrere Dateien ausgewählt haben, verschiebt das Ziehen einer davon nun alle in den Ordner, auf dem Sie sie ablegen. Ein Rechtsklick auf die Auswahl bietet nun an, alle Dateien zu verschieben oder die Auswahl aufzuheben, statt nur die Datei unter dem Mauszeiger zu bearbeiten."
   },
   {
+    "en": "When you link a newer Fassung of a drawing, the change summary now reads the scale and plan number that each sheet's title block prints, and no longer says a scale is missing when the sheet shows one. A plan read from its text now counts as a drawing in the document's reading status, as it does in the sheet list.",
+    "de": "Wenn Sie eine neuere Fassung einer Zeichnung verknüpfen, zeigt die Änderungsübersicht nun den Maßstab und die Plannummer an, die im Schriftfeld jedes Blatts angegeben sind, und meldet nicht mehr, dass ein Maßstab fehlt, wenn das Blatt einen ausweist. Ein aus dem Text ausgelesener Plan wird im Lesestatus des Dokuments nun als Zeichnung gezählt, wie bereits in der Blattliste."
+  },
+  {
     "en": "When you mention Piloti in an annotation's thread, or hand an open annotation to Piloti, your inbox tells you when it is done or when it has a question for you. Taking an annotation back from Piloti stops the work.",
     "de": "Wenn Sie Piloti im Thread einer Anmerkung erwähnen oder Piloti eine offene Anmerkung übergeben, informiert Sie Ihre Inbox, sobald die Aufgabe erledigt ist oder Piloti eine Rückfrage hat. Wenn Sie eine Anmerkung von Piloti zurücknehmen, wird die Arbeit gestoppt."
   },
