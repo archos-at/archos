@@ -2,6 +2,8 @@
 
 import type { JSX } from 'react'
 import { MeasureLine } from '@/components/ui/measure-mark'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { measureLabelClass } from '@/components/ui/measure-mark-recipe'
 import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import type { TapeCount } from '@/lib/drawing-tape/wire'
@@ -17,7 +19,22 @@ export const corners = (a: PagePoint, b: PagePoint): PagePoint[] => [
 
 const PAD_PX = 3
 
+const outline = ([x, y, w, h]: TapeCount['example'], size: PageSize): PagePoint[] => {
+  const left = x * size.width - PAD_PX
+  const top = y * size.height - PAD_PX
+  const right = (x + w) * size.width + PAD_PX
+  const bottom = (y + h) * size.height + PAD_PX
+  return [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ]
+}
+
 export function CountedBoxes({ count, size }: { count: TapeCount; size: PageSize }): JSX.Element {
+  const t = useTranslations(filesCopy)
+  const [exampleX, exampleY] = count.example
   return (
     <>
       <svg
@@ -26,26 +43,25 @@ export function CountedBoxes({ count, size }: { count: TapeCount; size: PageSize
         data-testid="measure-counted"
         data-total={count.total}
       >
-        {count.boxes.map(([x, y, w, h], index) => {
-          const left = x * size.width - PAD_PX
-          const top = y * size.height - PAD_PX
-          const right = (x + w) * size.width + PAD_PX
-          const bottom = (y + h) * size.height + PAD_PX
-          return (
-            <MeasureLine
-              key={index}
-              points={[
-                [left, top],
-                [right, top],
-                [right, bottom],
-                [left, bottom],
-              ]}
-              closed
-              surface="paper"
-            />
-          )
-        })}
+        <MeasureLine
+          points={outline(count.example, size)}
+          closed
+          placing
+          surface="paper"
+          data-testid="measure-counted-example"
+        />
+        {count.boxes.map((box, index) => (
+          <MeasureLine key={index} points={outline(box, size)} closed surface="paper" />
+        ))}
       </svg>
+      <span
+        aria-hidden
+        data-testid="measure-counted-example-label"
+        className={cn(measureLabelClass('paper'), 'pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full')}
+        style={{ left: exampleX * size.width, top: exampleY * size.height - PAD_PX }}
+      >
+        {t('review.measure.count.example')}
+      </span>
       {count.boxes.map(([x, y], index) => (
         <span
           key={index}

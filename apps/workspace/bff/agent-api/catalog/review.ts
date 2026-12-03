@@ -545,7 +545,8 @@ export const reviewOperations = [
     description:
       'Measures a page of the document’s current version from its linework, by `operation`: `room` gives the area from ' +
       'the walls, doors closed, with outline `points` and stamp; `rooms_detected` every room (keep them with ' +
-      'document-rooms-keep); `count` each recurrence of a symbol, boxed; `snap` where points tie to linework. Returns a ' +
+      'document-rooms-keep); `count` each recurrence of a symbol besides the boxed example (`total`; `withExample` ' +
+      'adds the example where it sits on the drawing itself, not in a legend); `snap` where points tie to linework. Returns a ' +
       'number with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number ' +
       'with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).',
     method: 'POST',

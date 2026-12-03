@@ -159,7 +159,14 @@ function CountResult({
   }
   return (
     <FloatingNote role="status" data-testid="measure-count" data-total={count.total} className="pointer-events-auto">
-      <span className="text-foreground font-medium tabular-nums">{said}</span>
+      <span className="flex flex-col">
+        <span className="text-foreground font-medium tabular-nums" data-testid="measure-count-besides">
+          {said}
+        </span>
+        <span className="tabular-nums" data-testid="measure-count-with-example">
+          {t('review.measure.count.withExample', { withExample: count.withExample })}
+        </span>
+      </span>
       {state === 'kept' ? (
         <span>{t('review.measure.count.kept')}</span>
       ) : (

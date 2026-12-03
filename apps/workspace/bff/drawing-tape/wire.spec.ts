@@ -70,11 +70,26 @@ describe('the room and the count', () => {
     expect(accepts({ page: 1, operation: 'count', points: [[0.1, 0.1]] })).toBe(false)
   })
 
-  it('reads a count with its boxes, and a refusal that found no room', () => {
-    const count = { total: 2, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.1, 0.1, 0.05, 0.05], [0.5, 0.5, 0.05, 0.05]] }
+  it('reads a count with its boxes besides the example, and a refusal that found no room', () => {
+    const count = { total: 1, withExample: 2, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.5, 0.5, 0.05, 0.05]] }
     expect(measureResponseSchema.parse({ count })).toEqual({ count })
     const noRoom = { code: 'no_room', reason: 'r', remedy: 'm', scaleState: null, candidates: [] }
     expect(measureResponseSchema.parse({ noNumber: noRoom })).toEqual({ noNumber: noRoom })
+  })
+})
+
+describe('the example of a count', () => {
+  it('sets the example apart from an answer that still counted it among the places', () => {
+    const example = [0.1, 0.1, 0.05, 0.05]
+    const count = { total: 2, example, boxes: [[0.11, 0.1, 0.04, 0.05], [0.5, 0.5, 0.05, 0.05]] }
+    expect(measureResponseSchema.parse({ count })).toEqual({
+      count: { total: 1, withExample: 2, example, boxes: [[0.5, 0.5, 0.05, 0.05]] },
+    })
+  })
+
+  it('counts the example once more when none of the places is the example', () => {
+    const count = { total: 1, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.5, 0.5, 0.05, 0.05]] }
+    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, withExample: 2 } })
   })
 })
 

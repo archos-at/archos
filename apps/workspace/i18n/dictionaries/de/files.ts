@@ -1986,8 +1986,10 @@ export const files: typeof en.files = {
       },
       roomStamp: 'Raumstempel: {name}',
       count: {
-        found: '{total, plural, one {# gefunden} other {# gefunden}}',
-        keptNamed: '{name}: {total} gezählt',
+        found: '{total} außer dem Beispiel',
+        withExample: 'Liegt das Beispiel selbst in der Zeichnung, nicht in einer Legende: {withExample} insgesamt',
+        example: 'Beispiel',
+        keptNamed: '{name}: {total} außer dem Beispiel',
         namePlaceholder: 'Was, z. B. Türen',
         keep: 'Als Anmerkung behalten',
         kept: 'Als Anmerkung behalten',

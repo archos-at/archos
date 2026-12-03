@@ -2,15 +2,23 @@ import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@/test-utils'
 import { takeLastUndo } from '../../../lib/last-undo'
+import { measureResponseSchema, type TapeCount } from '@/lib/drawing-tape/wire'
 import { CountFindings, countFindingMarks } from './count-findings'
 
-const COUNT = {
+const COUNT: TapeCount = {
   total: 2,
-  example: [0.1, 0.2, 0.05, 0.05] as [number, number, number, number],
+  withExample: 3,
+  example: [0.9, 0.9, 0.04, 0.04],
   boxes: [
     [0.1, 0.2, 0.05, 0.05],
     [0.6, 0.7, 0.05, 0.05],
-  ] as [number, number, number, number][],
+  ],
+}
+
+const countOf = (answer: unknown): TapeCount => {
+  const parsed = measureResponseSchema.parse({ count: answer })
+  if (!('count' in parsed)) throw new Error('not a count')
+  return parsed.count
 }
 
 const choose = async (finding: string) => {
@@ -21,6 +29,24 @@ const choose = async (finding: string) => {
 }
 
 describe('findings from a count', () => {
+  it('raises no finding on the example boxed in the legend', () => {
+    const legend: [number, number, number, number] = [0.9, 0.9, 0.04, 0.04]
+    const count = countOf({ total: 3, example: legend, boxes: [legend, ...COUNT.boxes] })
+
+    const marks = countFindingMarks(count, 1, 'deviation', (index, total) => `Sockets ${index} of ${total}`)
+
+    expect([count.total, count.withExample]).toEqual([2, 3])
+    expect(marks.map(({ x, y }) => [x, y])).toEqual([
+      [0.1, 0.2],
+      [0.6, 0.7],
+    ])
+    expect(marks.map(({ body }) => body)).toEqual(['Sockets 1 of 2', 'Sockets 2 of 2'])
+  })
+
+  it('reads an answer that already sets the example apart as it stands', () => {
+    expect(countOf(COUNT)).toEqual(COUNT)
+  })
+
   it('turns every counted box into a region finding on its page, numbered and named', () => {
     const marks = countFindingMarks(COUNT, 3, 'deviation', (index, total) => `Doors ${index} of ${total}`)
     expect(marks).toEqual([

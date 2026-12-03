@@ -578,9 +578,10 @@ describe('the room and the count', () => {
     )
   const COUNT = {
     total: 2,
+    withExample: 3,
     example: [0.1, 0.2, 0.05, 0.05] as [number, number, number, number],
     boxes: [
-      [0.1, 0.2, 0.05, 0.05],
+      [0.4, 0.2, 0.05, 0.05],
       [0.6, 0.7, 0.05, 0.05],
     ] as [number, number, number, number][],
   }
@@ -601,7 +602,7 @@ describe('the room and the count', () => {
     expect(setMode.mock.calls).toEqual([['room'], ['count']])
   })
 
-  it('numbers every box found on the page', () => {
+  it('numbers every box found besides the example, and marks the example as the example', () => {
     const review: MeasureLayerReview = {
       annotations: [],
       selectedId: null,
@@ -611,6 +612,8 @@ describe('the room and the count', () => {
     render(<MeasureLayer review={review} page={1} focused size={SIZE} />)
     expect(screen.getByTestId('measure-counted')).toHaveAttribute('data-total', '2')
     expect(screen.getAllByTestId('measure-counted-number').map((label) => label.textContent)).toEqual(['1', '2'])
+    expect(screen.getByTestId('measure-counted-example-label')).toHaveTextContent('Example')
+    expect(screen.getByTestId('measure-counted-example')).toHaveAttribute('data-placing', 'true')
   })
 
   it('keeps a count as one annotation over the example, named as the person wants', async () => {
@@ -628,12 +631,15 @@ describe('the room and the count', () => {
         scale={<span />}
       />
     )
-    expect(screen.getByTestId('measure-count')).toHaveTextContent('2 found')
+    expect(screen.getByTestId('measure-count-besides')).toHaveTextContent('2 besides the example')
+    expect(screen.getByTestId('measure-count-with-example')).toHaveTextContent(
+      'If the example itself sits in the drawing, not in a legend: 3 in all'
+    )
     await userEvent.type(screen.getByTestId('measure-count-name'), 'Doors')
     await userEvent.click(screen.getByTestId('measure-count-keep'))
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
-        { kind: 'hint', body: 'Doors: 2 counted' },
+        { kind: 'hint', body: 'Doors: 2 besides the example' },
         { page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.05, h: 0.05, points: null }
       )
     )

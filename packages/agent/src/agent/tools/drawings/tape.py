@@ -106,7 +106,12 @@ _SCAN_READS_AS: frozenset[str] = frozenset({"uncalibrated", "none_in_reach"})
 
 
 def _count(found: Count) -> dict[str, Any]:
-    return {"total": found.total, "example": list(found.example), "boxes": [list(box) for box in found.boxes]}
+    return {
+        "total": found.total,
+        "withExample": found.with_example,
+        "example": list(found.example),
+        "boxes": [list(box) for box in found.boxes],
+    }
 
 
 def _found_room(room: FoundRoom, scan: bool) -> dict[str, Any]:
