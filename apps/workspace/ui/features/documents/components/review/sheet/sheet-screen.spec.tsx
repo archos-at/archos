@@ -155,6 +155,8 @@ describe('the count card', () => {
     const props = countCard({ phase: 'asking' })
     expect(screen.getByRole('dialog', { name: 'What should be counted?' })).toBeInTheDocument()
     expect(screen.getByTestId('sheet-count-words-submit')).toBeDisabled()
+    const field = screen.getByTestId('sheet-count-words')
+    expect([field.getAttribute('autocapitalize'), field.getAttribute('autocorrect'), field.getAttribute('spellcheck')]).toEqual(['none', 'off', 'false'])
     await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
     expect(props.onAsk).toHaveBeenCalledWith('toilets')
   })
