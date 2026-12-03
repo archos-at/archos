@@ -116,6 +116,12 @@ tasks:
     cmds:
       - bun run build
 
+  workspace:analyze:
+    desc: 'Production build that also writes Turbopack bundle analysis to .next/diagnostics/analyze; `bunx next analyze` in apps/workspace opens the interactive view'
+    dir: '{{.UI}}'
+    cmds:
+      - bun run build --analyze
+
   workspace:provision:authz:
     desc: 'Check WorkOS authz drift against the catalog (add `-- --apply` to reconcile)'
     dir: '{{.UI}}'

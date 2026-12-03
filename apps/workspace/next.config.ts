@@ -43,6 +43,8 @@ export const nextConfig: NextConfig = {
 
   experimental: {
     agentUpgrade: false,
+    imgOptSafeMode: true,
+    requestInsights: true,
     serverActions: {
       bodySizeLimit: `${requestBodyLimitMB}mb`,
     },

@@ -33,6 +33,9 @@ dependencies:
     - vercel-labs/agent-browser/skills/agent-browser#53384771fbafc261ba67608ac806dd5aa70b84f0
     - vercel-labs/before-and-after/skill#8306d34f459b6704e08e6adb5829fcddb0dc3557
 
+    - vercel/next.js/skills/next-performance#62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+    - vercel/next.js/skills/next-bundle-optimizer#62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+
     - anthropics/skills/skills/frontend-design#1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064
 
     - GoogleChrome/modern-web-guidance/skills/modern-web-guidance#4dd968349e54ca45a05dd5c818fb035c9054b022

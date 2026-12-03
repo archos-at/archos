@@ -138,7 +138,7 @@
     "marked": "^18.2.1",
     "mermaid": "^12.3.0",
     "motion": "^14.14.0",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "nextstepjs": "2.3.0",
     "pdfjs-dist": "^6.5.438",
     "postal-mime": "^4.2.1",
