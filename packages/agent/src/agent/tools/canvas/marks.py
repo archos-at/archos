@@ -259,11 +259,18 @@ def _proposal_payload(proposal: AnnotationProposal, index: int) -> dict[str, Any
         payload["finding"] = proposal.finding
         if link:
             payload["link"] = link[:MAX_FINDING_LINK]
-        if subject := _text(proposal.subject):
-            payload["subject"] = subject[:MAX_FINDING_SUBJECT]
+        if subject := _subject(proposal, index):
+            payload["subject"] = subject
     elif link:
         raise Refused(f"Error: Proposal {index}: `link` joins findings; give the proposal a `finding`.")
     return payload
+
+
+def _subject(proposal: AnnotationProposal, index: int) -> str | None:
+    subject = _text(proposal.subject)
+    if subject and len(subject) > MAX_FINDING_SUBJECT:
+        raise Refused(f"Error: Proposal {index}: `subject` has at most {MAX_FINDING_SUBJECT} characters.")
+    return subject or None
 
 
 def _coerced(proposals: list[Any]) -> list[AnnotationProposal]:

@@ -31,6 +31,7 @@ export function SetAsidePicker({
   const [failed, setFailed] = useState(false)
   const noteId = useId()
   const pick = async (reason: SetAsideReason) => {
+    if (busy) return
     setFailed(false)
     const done = await onPick(reason, note.trim() || null)
     if (done) {
@@ -39,13 +40,15 @@ export function SetAsidePicker({
     } else setFailed(true)
   }
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => {
+        if (!next || !busy) setOpen(next)
+      }}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          disabled={busy}
+          aria-disabled={busy || undefined}
           aria-label={t('setAside.actionLabel', { number })}
           data-attr="plan-check-finding-set-aside"
           data-testid="finding-set-aside"
@@ -79,7 +82,7 @@ export function SetAsidePicker({
               variant="secondary"
               size="sm"
               className="justify-start"
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() => void pick(reason)}
               data-attr={`plan-check-finding-set-aside-${reason}`}
               data-testid={`finding-set-aside-${reason}`}
@@ -112,6 +115,7 @@ export function SetAsideLine({
   at,
   busy,
   onUndo,
+  failed = false,
 }: {
   setAside: SetAsideView
   number: number
@@ -119,6 +123,7 @@ export function SetAsideLine({
   at?: string | null
   busy: boolean
   onUndo?: () => void
+  failed?: boolean
 }): JSX.Element {
   const t = useTranslations(planChecksCopy)
   const date = useShortDate()(at ?? null)
@@ -134,8 +139,10 @@ export function SetAsideLine({
           size="sm"
           variant="ghost"
           className="gap-1.5"
-          disabled={busy}
-          onClick={onUndo}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) onUndo()
+          }}
           aria-label={t('setAside.undoLabel', { number })}
           data-attr="plan-check-finding-set-aside-undo"
           data-testid="finding-set-aside-undo"
@@ -143,6 +150,11 @@ export function SetAsideLine({
           <Undo2 className="size-3.5" aria-hidden />
           {t('setAside.undo')}
         </Button>
+      )}
+      {failed && (
+        <span role="alert" className="text-error text-meta" data-testid="finding-set-aside-undo-failed">
+          {t('setAside.failed')}
+        </span>
       )}
     </span>
   )

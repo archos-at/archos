@@ -244,7 +244,17 @@ describe('a finding set aside earlier is not raised again', () => {
       }),
     ])
     expect(listSetAsideFindings).toHaveBeenCalledWith('org_1', ['doc_1'], ['deviation'])
-    await vi.waitFor(() => expect(noteNotRaisedOnRunningChecks).toHaveBeenCalledWith('org_1', 'doc_1', ['ann_set_aside']))
+    expect(noteNotRaisedOnRunningChecks).toHaveBeenCalledWith('org_1', 'doc_1', ['ann_set_aside'])
+    expect(vi.mocked(noteNotRaisedOnRunningChecks).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(insertDocumentAnnotations).mock.invocationCallOrder[0]
+    )
+  })
+
+  it('notes the held-back finding on the running checks before it answers, and fails rather than lose the note', async () => {
+    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({})])
+    vi.mocked(noteNotRaisedOnRunningChecks).mockRejectedValueOnce(new Error('connection reset'))
+    await expect(createAnnotationBatch('doc_1', DOORS, { run })).rejects.toMatchObject({ status: 500 })
+    expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 
   it('raises it when the subject differs: another room in the same place is another finding', async () => {

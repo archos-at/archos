@@ -22,7 +22,7 @@ export function subjectKey(subject: string | null | undefined): string | null {
     .toLowerCase()
     .split(/[\s.\-/_,;:]+/)
     .filter(Boolean)
-    .map((word) => (/^\d+$/.test(word) ? String(Number(word)) : word))
+    .map((word) => (/^\d+$/.test(word) ? word.replace(/^0+(?=\d)/, '') : word))
   return words.length > 0 ? words.join(' ') : null
 }
 

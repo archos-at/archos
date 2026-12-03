@@ -7,7 +7,6 @@ import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { noteNotRaisedOnRunningChecks } from '@/lib/plan-checks/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { isAgentKind } from '@/lib/agent-kind'
-import { bestEffortInBackground } from '@/lib/best-effort'
 import { PERSON, requireWritableDocument, type AnnotationActor } from './annotation-access'
 import { announce, markEvent } from './annotation-events'
 import { conflict } from './annotation-errors'
@@ -176,9 +175,7 @@ export async function holdBackSetAside<T extends RaisedMark>(
   if (matched.size === 0) return { kept, notRaised: [] }
   const names = await directoryNames(session.organizationId)
   const notRaised = [...matched.values()].map((row) => notRaisedView(row, names.get(row.closedBy ?? '')?.name ?? null))
-  bestEffortInBackground('note findings not raised on running plan checks', () =>
-    noteNotRaisedOnRunningChecks(session.organizationId, doc.id, [...matched.keys()])
-  )
+  await noteNotRaisedOnRunningChecks(session.organizationId, doc.id, [...matched.keys()])
   return { kept, notRaised }
 }
 

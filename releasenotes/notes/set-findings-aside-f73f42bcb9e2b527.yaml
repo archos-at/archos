@@ -4,5 +4,6 @@ features:
   - >
     Set a finding of a plan check aside with one tap on "Intended", "Agreed
     with the client" or "Not relevant here", and undo it whenever you like.
-    The next check of the plan, its next revision, a count or the room schedule
-    does not raise it again, and says quietly how many it held back and why.
+    Later checks of the plan, a count or the room schedule do not raise it
+    again, nor on the next revision where it can be placed on the new sheet,
+    and say quietly how many they held back.

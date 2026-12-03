@@ -250,6 +250,15 @@ describe('setting a finding aside on the check’s page', () => {
     expect(undoFindingSetAside).toHaveBeenCalledWith(FIXTURE_DOCUMENT, '00000000-0000-4000-8000-000000000a04')
   })
 
+  it('says so on the row when the undo did not work', async () => {
+    const user = userEvent.setup()
+    vi.mocked(undoFindingSetAside).mockRejectedValueOnce(new Error('409'))
+    page()
+    const aside = screen.getByTestId('plan-check-group-set-aside')
+    await user.click(within(aside).getByRole('button', { name: 'Undo setting No. 7 aside' }))
+    expect(await within(aside).findByRole('alert')).toHaveTextContent('That did not work. Please try again.')
+  })
+
   it('says quietly what it did not raise again, and shows them with their reasons on request', async () => {
     const user = userEvent.setup()
     page()

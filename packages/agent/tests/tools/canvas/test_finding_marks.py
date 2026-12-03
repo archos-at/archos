@@ -19,6 +19,11 @@ def test_a_finding_names_its_subject_and_an_ordinary_mark_sends_none() -> None:
     assert "subject" not in plain
 
 
+def test_a_subject_too_long_is_refused_never_cut_into_another_findings_subject() -> None:
+    with pytest.raises(Refused, match="at most 120"):
+        propose_payload([{**REGION, "finding": "deviation", "subject": "R" * 121}])
+
+
 def test_findings_set_aside_earlier_are_said_once_and_not_proposed_again() -> None:
     body = {
         "documentName": "Grundriss EG.pdf",

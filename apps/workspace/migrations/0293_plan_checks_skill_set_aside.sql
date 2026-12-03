@@ -4,12 +4,12 @@
 -- and its body, the hashes and the revision computed again; applying it again
 -- rewrites the row.
 
--- plan-checks: 3 files, revision 0a82dc09f7bc0b63f38c3bb7a9c68bcc2fb60632de8fe983a1f392da1d3b20d0
+-- plan-checks: 3 files, revision 941d61bfa7b98109f38326f971fc6052b76c396aa8405101526d9279ef69559a
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'plan-checks',
   $s_9dd007fb$Checking plans? Against the room schedule, a new index, a consultant's plan; a count, a site photo, the sheet list, or a plan check handed to you.$s_9dd007fb$,
-  $s_afd3efdc$# Check plans
+  $s_76b0a0f2$# Check plans
 
 Six cases an architect brings, in the order they meet them, each worked with
 the operations a person uses. The error to prevent is a check that writes on
@@ -34,8 +34,10 @@ its own word, or reports as checked what it never read.
 - **Numbers as given**, with interval and provenance; never recompute one.
 - **Set aside stays aside.** Give a finding its `subject` (room number,
   schedule row). A finding a person set aside (`annotation-set-aside`, with a
-  reason) is not raised again: a create lists it under `notRaised`. Say "2 set
-  aside earlier, not raised again" in one line and never propose it again.
+  reason) is not raised again: `annotation-batch-create` and `canvas__mark`
+  list it under `notRaised`; a single `annotation-create` answers 409
+  `set-aside-earlier` with it in `details.notRaised`. Say "2 set aside
+  earlier, not raised again" in one line and never propose it again.
 
 ## Names
 
@@ -142,9 +144,9 @@ points, one line each. Its card is the proposal; say what it leaves out. Call
 
 Woken by a started check, work its points with the cases above and record as
 you go: [running a plan check](references/running-a-plan-check.md). Calls and
-answers per case: [worked examples](references/worked-examples.md).$s_afd3efdc$,
+answers per case: [worked examples](references/worked-examples.md).$s_76b0a0f2$,
   $s_c225fcc2${"agents":"researcher","title":"Checking plans"}$s_c225fcc2$::jsonb,
-  true, 'always', '0a82dc09f7bc0b63f38c3bb7a9c68bcc2fb60632de8fe983a1f392da1d3b20d0', 'migration'
+  true, 'always', '941d61bfa7b98109f38326f971fc6052b76c396aa8405101526d9279ef69559a', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -162,7 +164,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_5b9cd9bc$---
+  ('SKILL.md', convert_to($f_96a776bb$---
 name: plan-checks
 description: Checking plans? Against the room schedule, a new index, a consultant's plan; a count, a site photo, the sheet list, or a plan check handed to you.
 metadata:
@@ -195,8 +197,10 @@ its own word, or reports as checked what it never read.
 - **Numbers as given**, with interval and provenance; never recompute one.
 - **Set aside stays aside.** Give a finding its `subject` (room number,
   schedule row). A finding a person set aside (`annotation-set-aside`, with a
-  reason) is not raised again: a create lists it under `notRaised`. Say "2 set
-  aside earlier, not raised again" in one line and never propose it again.
+  reason) is not raised again: `annotation-batch-create` and `canvas__mark`
+  list it under `notRaised`; a single `annotation-create` answers 409
+  `set-aside-earlier` with it in `details.notRaised`. Say "2 set aside
+  earlier, not raised again" in one line and never propose it again.
 
 ## Names
 
@@ -304,7 +308,7 @@ points, one line each. Its card is the proposal; say what it leaves out. Call
 Woken by a started check, work its points with the cases above and record as
 you go: [running a plan check](references/running-a-plan-check.md). Calls and
 answers per case: [worked examples](references/worked-examples.md).
-$f_5b9cd9bc$, 'UTF8'), 6791, '5b9cd9bc6966e461d79673872add87137fa0d57259bd265c7fb0121ad8040c2d', true),
+$f_96a776bb$, 'UTF8'), 6923, '96a776bb919598cd407f61d4a74f47525cb002d1924993e6b038aa6eaa224038', true),
   ('references/running-a-plan-check.md', convert_to($f_a010e2c0$# Running a plan check
 
 A plan check is one object the person, the chat agent and an outside agent
@@ -504,7 +508,7 @@ BEGIN
     WHERE "name" = 'plan-checks'
       AND "published"
       AND "delivery" = 'always'
-      AND "revision" = '0a82dc09f7bc0b63f38c3bb7a9c68bcc2fb60632de8fe983a1f392da1d3b20d0'
+      AND "revision" = '941d61bfa7b98109f38326f971fc6052b76c396aa8405101526d9279ef69559a'
       AND (SELECT count(*) FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id") = 3
       AND EXISTS (
         SELECT 1 FROM "platform_skill_files"

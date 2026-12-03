@@ -61,6 +61,8 @@ function FindingRow({
           ? t('view.statusResolved')
           : t('view.statusTaken')
   const live = finding.status === 'proposed' || finding.status === 'open'
+  const [undoFailed, setUndoFailed] = useState(false)
+  const undo = async () => setUndoFailed(!(await onDecide(finding, { kind: 'undo' })))
   return (
     <li className="group/finding flex items-start gap-3 rounded-control px-2.5 py-2 hover:bg-hover" data-testid="plan-check-finding">
       <Glyph className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
@@ -82,7 +84,8 @@ function FindingRow({
             setAside={finding.setAside}
             number={finding.number}
             busy={deciding}
-            onUndo={() => void onDecide(finding, { kind: 'undo' })}
+            onUndo={() => void undo()}
+            failed={undoFailed}
           />
         )}
       </div>
@@ -93,8 +96,10 @@ function FindingRow({
               type="button"
               size="sm"
               variant="secondary"
-              disabled={deciding}
-              onClick={() => void onDecide(finding, { kind: 'take' })}
+              aria-disabled={deciding || undefined}
+              onClick={() => {
+                if (!deciding) void onDecide(finding, { kind: 'take' })
+              }}
               data-attr="plan-check-finding-take"
             >
               {t('view.take')}
