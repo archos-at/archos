@@ -3348,6 +3348,10 @@
     "de": "In der Herleitung haben Projektdokumente, die Büroablage und Chat-Anhänge jetzt jeweils eine eigene Kennzeichnung und Farbe, statt alle als Baurecht zu erscheinen."
   },
   {
+    "en": "In the drawing review, the line for annotations from an earlier revision now lights up like every other row when you point at it.",
+    "de": "Beim Darüberfahren leuchtet in der Planprüfung nun auch die Zeile mit Anmerkungen aus einer früheren Revision wie jede andere Zeile auf."
+  },
+  {
     "en": "In the e-mail inbox, mails from one thread stand under a single line with the press that files them all, and each mail's subject shows only what sets it apart from the others.",
     "de": "Im E-Mail-Posteingang werden Mails aus einem Thread unter einer einzigen Zeile gruppiert, und im Betreff jeder Mail wird nur angezeigt, wodurch sie sich von den anderen unterscheidet."
   },
