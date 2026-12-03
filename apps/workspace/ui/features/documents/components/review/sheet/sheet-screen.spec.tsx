@@ -2,28 +2,46 @@ import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { renderHook } from '@testing-library/react'
 import { render, screen } from '@/test-utils'
-import { CountCard, RoomCard } from './sheet-cards'
+import type { ShownHit } from '../../../lib/sheet-pointing'
+import { CountCard, type CountCardProps } from './count-card'
+import { RoomCard } from './sheet-cards'
 import { SheetDock } from './sheet-dock'
 import { SHEET_HINT_KEY, SheetHint, useSheetHint } from './sheet-hint'
 import { SheetReadLine } from './sheet-read-line'
 
-const HITS = [
-  { box: [0.1, 0.1, 0.02, 0.02] as [number, number, number, number], sure: true, index: 0 },
-  { box: [0.3, 0.1, 0.02, 0.02] as [number, number, number, number], sure: true, index: 1 },
-  { box: [0.5, 0.1, 0.02, 0.02] as [number, number, number, number], sure: false, index: 2 },
+const box = (x: number): [number, number, number, number] => [x, 0.1, 0.02, 0.02]
+const HITS: ShownHit[] = [
+  { box: box(0.1), sure: true, accepted: false, place: null, index: 0 },
+  { box: box(0.3), sure: true, accepted: false, place: null, index: 1 },
+  { box: box(0.5), sure: false, accepted: false, place: 1, index: 2 },
+]
+const THREE_TO_CHECK: ShownHit[] = [
+  ...HITS.slice(0, 2),
+  { box: box(0.5), sure: false, accepted: false, place: 1, index: 2 },
+  { box: box(0.6), sure: true, accepted: true, place: 2, index: 3 },
+  { box: box(0.7), sure: false, accepted: false, place: 3, index: 4 },
+  { box: box(0.8), sure: false, accepted: false, place: 4, index: 5 },
 ]
 
-const countCard = (overrides: Partial<Parameters<typeof CountCard>[0]> = {}) => {
-  const props = {
-    label: 'Door',
+const countCard = (overrides: Partial<CountCardProps> = {}) => {
+  const props: CountCardProps = {
+    phase: 'counted',
+    label: 'Doors',
+    how: 'symbol',
     hits: HITS,
-    scope: 'sheet' as const,
+    places: 1,
+    scope: 'sheet',
     scan: false,
-    counting: false,
+    partial: false,
     kept: false,
+    current: null,
+    onStep: vi.fn(),
+    onFocusHit: vi.fn(),
+    onDecide: vi.fn(),
     onScope: vi.fn(),
-    onKeepUnsure: vi.fn(),
-    onRemoveUnsure: vi.fn(),
+    onAsk: vi.fn(),
+    onAnother: vi.fn(),
+    onRetry: vi.fn(),
     onKeep: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
@@ -33,34 +51,182 @@ const countCard = (overrides: Partial<Parameters<typeof CountCard>[0]> = {}) => 
 }
 
 describe('the count card', () => {
-  it('counts the sure places and asks about the unsure one', async () => {
+  it('counts the sure places and asks about the unsure one, numbered as on the sheet', async () => {
     const props = countCard()
-    expect(screen.getByText('Door · 2 on this sheet')).toBeInTheDocument()
-    expect(screen.getByTestId('sheet-count')).toHaveAttribute('data-unsure', '1')
+    expect(screen.getByRole('dialog', { name: 'Doors' })).toBeInTheDocument()
+    expect(screen.getByTestId('sheet-count-number')).toHaveTextContent('2')
+    expect(screen.getByText('on this sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('sheet-count-check')).toHaveTextContent('1 place to check')
+    expect(screen.getByTestId('sheet-count-step')).toHaveTextContent('Place 1 of 1')
     await userEvent.click(screen.getByTestId('sheet-count-unsure-keep'))
-    expect(props.onKeepUnsure).toHaveBeenCalledWith(2)
+    expect(props.onDecide).toHaveBeenCalledWith(2, true)
     await userEvent.click(screen.getByTestId('sheet-count-unsure-remove'))
-    expect(props.onRemoveUnsure).toHaveBeenCalledWith(2)
+    expect(props.onDecide).toHaveBeenCalledWith(2, false)
   })
 
-  it('narrows to an area and goes back to the whole sheet', async () => {
+  it('steps through the places to check one at a time, never as a wall of rows', async () => {
+    const props = countCard({ hits: THREE_TO_CHECK, places: 4, current: 4 })
+    expect(screen.getAllByTestId('sheet-count-step')).toHaveLength(1)
+    expect(screen.getByTestId('sheet-count-check')).toHaveTextContent('3 places to check')
+    expect(screen.getByTestId('sheet-count-step')).toHaveTextContent('Place 3 of 4')
+    expect(screen.getByTestId('sheet-count-number')).toHaveTextContent('3')
+    await userEvent.click(screen.getByTestId('sheet-count-next'))
+    expect(props.onStep).toHaveBeenLastCalledWith(5)
+    await userEvent.click(screen.getByTestId('sheet-count-previous'))
+    expect(props.onStep).toHaveBeenLastCalledWith(2)
+    await userEvent.hover(screen.getByTestId('sheet-count-step'))
+    expect(props.onFocusHit).toHaveBeenLastCalledWith(4)
+    await userEvent.unhover(screen.getByTestId('sheet-count-step'))
+    expect(props.onFocusHit).toHaveBeenLastCalledWith(null)
+  })
+
+  it('says every place is checked once none is left open', () => {
+    countCard({ hits: HITS.slice(0, 2), places: 1 })
+    expect(screen.getByTestId('sheet-count-checked')).toHaveTextContent('All places checked.')
+  })
+
+  it('words the line by how the count was asked', () => {
+    countCard({ how: 'words', label: 'Toilets' })
+    expect(screen.getByTestId('sheet-count-line')).toHaveTextContent(/found is marked/)
+    expect(screen.getByTestId('sheet-count-line')).not.toHaveTextContent(/like the one you picked/)
+  })
+
+  it('says the area and offers the whole sheet again', async () => {
+    const props = countCard({ scope: 'area' })
+    expect(screen.getByText('in this area')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-whole'))
+    expect(props.onScope).toHaveBeenCalledWith('sheet')
+  })
+
+  it('narrows to an area', async () => {
     const props = countCard()
     await userEvent.click(screen.getByTestId('sheet-count-area'))
     expect(props.onScope).toHaveBeenCalledWith('picking')
   })
 
-  it('says the area in its title and offers the whole sheet again', async () => {
-    const props = countCard({ scope: 'area' })
-    expect(screen.getByText('Door · 2 in this area')).toBeInTheDocument()
-    await userEvent.click(screen.getByTestId('sheet-count-whole'))
-    expect(props.onScope).toHaveBeenCalledWith('sheet')
+  it('offers what else was seen by its label, never as “other”', async () => {
+    const onSuggestion = vi.fn()
+    countCard({
+      suggestions: [
+        { kind: 'wc', label: 'WCs', found: 4 },
+        { kind: 'other', label: 'Symbols', found: 9 },
+      ],
+      onSuggestion,
+    })
+    expect(screen.getAllByTestId('sheet-count-suggestion')).toHaveLength(1)
+    await userEvent.click(screen.getByText('WCs · 4'))
+    expect(onSuggestion).toHaveBeenCalledWith('wc')
   })
 
-  it('offers what else the engine saw, to count next', async () => {
-    const onSuggestion = vi.fn()
-    countCard({ suggestions: [{ kind: 'window', label: 'Window', found: 4 }], onSuggestion })
-    await userEvent.click(screen.getByText('Window · 4'))
-    expect(onSuggestion).toHaveBeenCalledWith('window')
+  it('says when there is only this one', () => {
+    countCard({ hits: HITS.slice(0, 1), places: 0 })
+    expect(screen.getByTestId('sheet-count-line')).toHaveTextContent('Only this one on the sheet.')
+  })
+
+  it('says none was found and keeps nothing', () => {
+    countCard({ hits: [], places: 0, how: 'words', label: 'Toilets' })
+    expect(screen.getByTestId('sheet-count-number')).toHaveTextContent('0')
+    expect(screen.getByTestId('sheet-count-line')).toHaveTextContent('None found on this sheet.')
+    expect(screen.queryByTestId('sheet-count-keep')).not.toBeInTheDocument()
+  })
+
+  it('offers to try again when the count failed', async () => {
+    const props = countCard({ phase: 'failed' })
+    expect(screen.getByRole('dialog', { name: 'The count did not work this time' })).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-retry'))
+    expect(props.onRetry).toHaveBeenCalled()
+  })
+
+  it('never says 0 when the sheet could not be looked at', () => {
+    countCard({ phase: 'unread', hits: [] })
+    expect(screen.getByRole('dialog', { name: /could not look at the sheet this time/ })).toBeInTheDocument()
+    expect(screen.queryByTestId('sheet-count-number')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sheet-count-retry')).toBeInTheDocument()
+  })
+
+  it('says a count may be short when the sheet was only partly looked at', async () => {
+    const props = countCard({ partial: true })
+    expect(screen.getByTestId('sheet-count-partial')).toHaveTextContent(/a few may be missing/)
+    await userEvent.click(screen.getByTestId('sheet-count-retry'))
+    expect(props.onRetry).toHaveBeenCalled()
+  })
+
+  it('counts what the person types', async () => {
+    const props = countCard({ phase: 'asking' })
+    expect(screen.getByRole('dialog', { name: 'What should be counted?' })).toBeInTheDocument()
+    expect(screen.getByTestId('sheet-count-words-submit')).toBeDisabled()
+    const field = screen.getByTestId('sheet-count-words')
+    expect([field.getAttribute('autocapitalize'), field.getAttribute('autocorrect'), field.getAttribute('spellcheck')]).toEqual(['none', 'off', 'false'])
+    await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
+    expect(props.onAsk).toHaveBeenCalledWith('toilets')
+  })
+
+  it('lets the keyboard reach and scroll the card body', () => {
+    countCard()
+    const body = screen.getByTestId('sheet-count-card-body')
+    expect(body).toHaveAttribute('tabindex', '0')
+    expect(body).toHaveAccessibleName('Doors')
+  })
+
+  it('counts something else from a result', async () => {
+    const props = countCard()
+    await userEvent.click(screen.getByTestId('sheet-count-another'))
+    expect(props.onAnother).toHaveBeenCalled()
+  })
+
+  it('names what was not looked at, the symbols left out and a legend’s sample, each with what to do', async () => {
+    const props = countCard({ notes: { exampleInLegend: true, notLookedAt: 2, leftOut: 7 } })
+    expect(screen.getByTestId('sheet-count-legend')).toHaveTextContent('The one you picked is the legend’s sample, so it is not counted.')
+    expect(screen.getByTestId('sheet-count-not-looked-at')).toHaveTextContent('2 places could not be looked at.')
+    expect(screen.getByTestId('sheet-count-left-out')).toHaveTextContent('7 more were not looked at. Frame a smaller area to count the rest.')
+    await userEvent.click(screen.getByTestId('sheet-count-retry'))
+    expect(props.onRetry).toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('sheet-count-left-out-area'))
+    expect(props.onScope).toHaveBeenCalledWith('picking')
+  })
+
+  it('shows no number when the engine gave none, and why, with try again', async () => {
+    const props = countCard({ phase: 'refused', hits: [] })
+    expect(screen.getByRole('dialog', { name: 'Nothing was counted this time' })).toHaveTextContent('This is not a count of zero.')
+    expect(screen.queryByTestId('sheet-count-number')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-retry'))
+    expect(props.onRetry).toHaveBeenCalled()
+  })
+
+  it('has one primary action, keeping the count; the rest stay quiet', () => {
+    countCard({ findings: <span data-testid="findings" /> })
+    expect(screen.getByTestId('sheet-count-keep').className).toContain('bg-primary')
+    for (const quiet of ['sheet-count-area', 'sheet-count-another']) expect(screen.getByTestId(quiet).className).not.toMatch(/bg-primary|bg-sheet/)
+  })
+
+  it('stays a bar on a phone, asks about the place there, and opens on a tap', async () => {
+    const props = countCard({ compact: true, hits: THREE_TO_CHECK, places: 4, current: 4 })
+    expect(screen.getByTestId('sheet-count-card')).toHaveAttribute('data-compact')
+    expect(screen.getByTestId('sheet-count-number')).toHaveTextContent('3')
+    expect(screen.getByTestId('sheet-count-step')).toHaveTextContent('Place 3 of 4')
+    expect(screen.queryByTestId('sheet-count-keep')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-unsure-keep'))
+    expect(props.onDecide).toHaveBeenCalledWith(4, true)
+    await userEvent.click(screen.getByTestId('sheet-count-expand'))
+    expect(screen.getByTestId('sheet-count-keep')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-card-collapse'))
+    expect(screen.getByTestId('sheet-count-card')).toHaveAttribute('data-compact')
+  })
+
+  it('says in the bar when some may be missing, and says nothing when the count is whole', () => {
+    const { unmount } = render(<span />)
+    unmount()
+    countCard({ compact: true, hits: HITS.slice(0, 2), places: 0 })
+    expect(screen.queryByTestId('sheet-count-missing')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['partly looked at', { partial: true }],
+    ['places not looked at', { notes: { exampleInLegend: false, notLookedAt: 2, leftOut: 0 } }],
+    ['symbols left out', { notes: { exampleInLegend: false, notLookedAt: 0, leftOut: 5 } }],
+  ])('says in the bar that some may be missing when %s', (_, overrides) => {
+    countCard({ compact: true, ...overrides })
+    expect(screen.getByTestId('sheet-count-missing')).toHaveTextContent('some may be missing')
   })
 })
 
@@ -82,8 +248,8 @@ describe('the room card', () => {
 
 describe('the read strip', () => {
   it('says what was read on the sheet', () => {
-    render(<SheetReadLine reading={{ state: 'read', scan: false, rooms: 9, printedAreas: 8, symbols: [{ label: 'Door', count: 6 }], scaleRatio: 100 }} />)
-    expect(screen.getByTestId('sheet-read-line')).toHaveTextContent('9 rooms, 6 × Door, scale 1:100')
+    render(<SheetReadLine reading={{ state: 'read', scan: false, rooms: 9, printedAreas: 8, symbols: [{ kind: 'door', words: null, count: 6 }, { kind: null, words: 'socket outlets', count: 12 }], scaleRatio: 100 }} />)
+    expect(screen.getByTestId('sheet-read-line')).toHaveTextContent('9 rooms, 6 doors, Socket outlets: 12, scale 1:100')
   })
 
   it('says a scanned sheet measures approximately, never that it cannot', () => {
@@ -106,6 +272,12 @@ describe('the dock', () => {
     render(<SheetDock {...props} />)
     return props
   }
+
+  it('starts a count from the bar', async () => {
+    const props = dock()
+    await userEvent.click(screen.getByTestId('sheet-dock-count'))
+    expect(props.onTool).toHaveBeenCalledWith('count')
+  })
 
   it('arms comment and ask from the same bar', async () => {
     const props = dock()

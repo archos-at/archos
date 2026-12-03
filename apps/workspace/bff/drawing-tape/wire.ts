@@ -166,6 +166,9 @@ export const tapeCountSchema = z
       .default([])
       .describe('What the decision model saw in the area, to count next; never the result.'),
     read: z.boolean().optional().describe('Whether the decision model looked at the places; false: linework only.'),
+    exampleInLegend: z.boolean().optional().describe('The symbol pointed at is a legend’s sample, so it is not counted.'),
+    notLookedAt: z.number().int().min(0).optional().describe('Places the model could not look at in time; they are among those to check.'),
+    leftOut: z.number().int().min(0).optional().describe('Symbols in the area past what one count looks at; a smaller frame counts them.'),
   })
   .transform(({ withExample, example, ...count }) => {
     const shown = example ?? count.within ?? ([0, 0, 1, 1] as ShareBox)

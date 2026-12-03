@@ -1,15 +1,15 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Check, Sparkles, X } from 'lucide-react'
+import { Check, ChevronDown, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { cn } from '@/lib/utils'
 import { formatRounded } from '../../../lib/tape-format'
-import type { CountHit } from '../../../lib/sheet-pointing'
 
 export function SheetCardFrame({
   title,
@@ -18,13 +18,17 @@ export function SheetCardFrame({
   children,
   testid,
   className,
+  phase,
+  onCollapse,
 }: {
   title: ReactNode
   sub?: ReactNode
   onClose: () => void
+  onCollapse?: () => void
   children?: ReactNode
   testid: string
   className?: string
+  phase?: string
 }): JSX.Element {
   const t = useTranslations(sheetReviewCopy)
   return (
@@ -33,19 +37,33 @@ export function SheetCardFrame({
       aria-label={typeof title === 'string' ? title : undefined}
       data-testid={testid}
       data-review-card
+      data-phase={phase}
       tabIndex={-1}
-      className={cn('bg-popover text-popover-foreground pointer-events-auto w-80 max-w-[calc(100vw-1.5rem)] rounded-overlay p-4 shadow-md outline-none', className)}
+      className={cn('bg-popover text-popover-foreground pointer-events-auto flex max-h-full w-80 max-w-[calc(100vw-1.5rem)] flex-col rounded-overlay p-4 shadow-md outline-none', className)}
     >
-      <div className="flex items-start gap-2">
+      <div className="flex shrink-0 items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="text-section text-foreground" aria-live="polite">{title}</h3>
           {sub && <p className="text-meta text-muted-foreground mt-0.5">{sub}</p>}
         </div>
+        {onCollapse && (
+          <Button type="button" variant="ghost" size="icon" className="-mt-1 size-8 shrink-0 pointer-coarse:size-11" aria-label={t('count.less')} onClick={onCollapse} data-testid={`${testid}-collapse`}>
+            <ChevronDown className="size-4" aria-hidden />
+          </Button>
+        )}
         <Button type="button" variant="ghost" size="icon" className="-mt-1 -mr-1 size-8 shrink-0 pointer-coarse:size-11" aria-label={t('room.close')} onClick={onClose} data-testid={`${testid}-close`} data-attr="review-card-close">
           <X className="size-4" aria-hidden />
         </Button>
       </div>
-      {children}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={typeof title === 'string' ? title : undefined}
+        data-testid={`${testid}-body`}
+        className={cn('-mx-4 -mb-4 min-h-0 overflow-y-auto overscroll-contain rounded-b-overlay px-4 pb-4 outline-none', FOCUS_RING_INSET)}
+      >
+        {children}
+      </div>
     </section>
   )
 }
@@ -115,113 +133,6 @@ export function RoomCard({
           <Button type="button" variant="secondary" size="sm" onClick={onAsk} data-testid="sheet-room-ask" data-attr="review-room-ask" className="gap-1.5">
             <Sparkles className="size-3.5" aria-hidden />
             {t('room.ask')}
-          </Button>
-        )}
-      </div>
-    </SheetCardFrame>
-  )
-}
-
-export type CountScope = 'sheet' | 'picking' | 'area'
-
-export function CountCard({
-  label,
-  hits,
-  scope,
-  scan,
-  counting,
-  kept,
-  onScope,
-  onKeepUnsure,
-  onRemoveUnsure,
-  onKeep,
-  onClose,
-  suggestions = [],
-  onSuggestion,
-}: {
-  label: string | null
-  suggestions?: ReadonlyArray<{ label: string; found: number; kind: string }>
-  onSuggestion?: (kind: string) => void
-  hits: ReadonlyArray<CountHit & { index: number }>
-  scope: CountScope
-  scan: boolean
-  counting: boolean
-  kept: boolean
-  onScope: (scope: 'sheet' | 'picking') => void
-  onKeepUnsure: (index: number) => void
-  onRemoveUnsure: (index: number) => void
-  onKeep: (() => void) | null
-  onClose: () => void
-}): JSX.Element {
-  const t = useTranslations(sheetReviewCopy)
-  const name = label ?? t('count.symbol')
-  if (counting)
-    return (
-      <SheetCardFrame testid="sheet-count-card" title={t('count.counting')} onClose={onClose}>
-        <Spinner size="sm" className="mt-2" />
-      </SheetCardFrame>
-    )
-  if (scope === 'picking')
-    return (
-      <SheetCardFrame testid="sheet-count-card" title={t('count.pickArea')} sub={t('count.pickAreaHint')} onClose={onClose}>
-        <div className="mt-4 flex gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => onScope('sheet')} data-testid="sheet-count-cancel-area" data-attr="review-count-cancel-area">
-            {t('count.cancel')}
-          </Button>
-        </div>
-      </SheetCardFrame>
-    )
-  const unsure = hits.filter((hit) => !hit.sure)
-  const sure = hits.length - unsure.length
-  const title = t(scope === 'area' ? 'count.titleArea' : 'count.titleSheet', { label: name, count: sure })
-  const sub = scan ? t('count.scan') : scope === 'area' ? t('count.areaMarked') : t('count.allMarked')
-  return (
-    <SheetCardFrame testid="sheet-count-card" title={title} sub={sub} onClose={onClose}>
-      <div data-testid="sheet-count" data-count={sure} data-unsure={unsure.length} data-scope={scope} />
-      {unsure.length > 0 && (
-        <ul className="mt-3 space-y-2">
-          {unsure.map((hit) => (
-            <li key={hit.index} className="flex items-start gap-2.5" data-testid="sheet-count-unsure">
-              <span aria-hidden className="border-warning mt-1 size-3.5 shrink-0 rounded-full border-2 border-dashed" />
-              <span className="text-meta text-foreground min-w-0 flex-1">{t('count.unsure')}</span>
-              <span className="flex shrink-0 gap-1">
-                <Button type="button" variant="secondary" size="sm" onClick={() => onKeepUnsure(hit.index)} data-testid="sheet-count-unsure-keep" data-attr="review-count-unsure-keep">
-                  {t('count.keepUnsure')}
-                </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => onRemoveUnsure(hit.index)} data-testid="sheet-count-unsure-remove" data-attr="review-count-unsure-remove">
-                  {t('count.removeUnsure')}
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {suggestions.length > 0 && onSuggestion && (
-        <div className="mt-3" data-testid="sheet-count-suggestions">
-          <p className="text-meta text-muted-foreground">{t('count.also')}</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {suggestions.map((suggestion) => (
-              <Button key={suggestion.kind} type="button" variant="ghost" size="sm" className="bg-muted h-7 rounded-full px-2.5 pointer-coarse:h-11" onClick={() => onSuggestion(suggestion.kind)} data-testid="sheet-count-suggestion" data-attr="review-count-suggestion">
-                {t('count.alsoCount', { label: suggestion.label, found: suggestion.found })}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {scope === 'area' ? (
-          <Button type="button" variant="secondary" size="sm" onClick={() => onScope('sheet')} data-testid="sheet-count-whole" data-attr="review-count-whole">
-            {t('count.wholeSheet')}
-          </Button>
-        ) : (
-          <Button type="button" variant="secondary" size="sm" onClick={() => onScope('picking')} data-testid="sheet-count-area" data-attr="review-count-area">
-            {t('count.onlyArea')}
-          </Button>
-        )}
-        {onKeep && (
-          <Button type="button" variant="secondary" size="sm" disabled={kept} onClick={onKeep} data-testid="sheet-count-keep" data-attr="review-count-keep" className="gap-1.5">
-            {kept && <Check className="size-3.5" aria-hidden />}
-            {kept ? t('room.kept') : t('count.keep')}
           </Button>
         )}
       </div>

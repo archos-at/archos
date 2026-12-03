@@ -19,7 +19,6 @@ import type { AnnotationBatchResponse } from '@/lib/annotations/client'
 import type { NotRaisedView } from '@/lib/annotations/set-aside-wire'
 import { NotRaisedEarlier } from '@/features/plan-checks'
 import type { AnnotationKind } from '@/lib/annotations/types'
-import type { TapeCount } from '@/lib/drawing-tape/wire'
 import { undoAction } from '../../../lib/last-undo'
 
 export const COUNT_FINDINGS_UNDO_MS = 5000
@@ -31,14 +30,16 @@ const KIND_OF: Readonly<Record<FindingState, AnnotationKind>> = {
   not_read: 'hint',
 }
 
+type Box = readonly [number, number, number, number]
+
 export function countFindingMarks(
-  count: Pick<TapeCount, 'boxes'>,
+  boxes: readonly Box[],
   page: number,
   finding: FindingState,
   bodyOf: (index: number, total: number) => string
 ): AnnotationBatchMark[] {
-  const total = count.boxes.length
-  return count.boxes.map(([x, y, w, h], index) => ({
+  const total = boxes.length
+  return boxes.map(([x, y, w, h], index) => ({
     page,
     shape: 'region',
     x,
@@ -60,13 +61,13 @@ type Phase =
   | { at: 'failed'; finding: FindingState }
 
 export function CountFindings({
-  count,
+  boxes,
   page,
   name,
   onCreate,
   undoMs = COUNT_FINDINGS_UNDO_MS,
 }: {
-  count: TapeCount
+  boxes: readonly Box[]
   page: number
   name: string
   onCreate: (marks: AnnotationBatchMark[]) => Promise<unknown>
@@ -75,7 +76,7 @@ export function CountFindings({
   const t = useTranslations(filesCopy)
   const [phase, setPhase] = useState<Phase>({ at: 'idle' })
   const chosen = useRef<{ finding: FindingState; marks: AnnotationBatchMark[] } | null>(null)
-  const total = count.boxes.length
+  const total = boxes.length
 
   const send = useCallback(async () => {
     const held = chosen.current
@@ -124,7 +125,7 @@ export function CountFindings({
     const label = name.trim()
     chosen.current = {
       finding,
-      marks: countFindingMarks(count, page, finding, (index, of) =>
+      marks: countFindingMarks(boxes, page, finding, (index, of) =>
         label
           ? t('review.measure.count.findings.bodyNamed', { name: label, index, total: of })
           : t('review.measure.count.findings.body', { index, total: of })
@@ -191,8 +192,8 @@ export function CountFindings({
         <DropdownMenuTrigger asChild>
           <Button
             size="sm"
-            variant="secondary"
-            className="h-7 gap-1.5 pointer-coarse:h-11"
+            variant="ghost"
+            className="h-7 gap-1.5 px-2.5 font-normal pointer-coarse:h-11"
             aria-label={t('review.measure.count.findings.actionLabel', { total })}
             data-testid="measure-count-findings"
           >

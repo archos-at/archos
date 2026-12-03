@@ -165,7 +165,7 @@ export const files = {
       hint: {
         measure: 'Distances, paths and areas, in the drawing’s scale',
         room: 'One click inside a room gives its outline, area and perimeter',
-        count: 'Draw a box around one symbol, such as a door: every one like it on the page is counted',
+        count: 'Tap a symbol, or say what to count: every one on the sheet is counted',
       },
     },
     revision: {
@@ -1926,13 +1926,12 @@ export const files = {
     measure: {
       label: 'Measure',
       modesLabel: 'What to measure',
-      modes: { distance: 'Distance', path: 'Path', area: 'Area', room: 'Room', count: 'Count' },
+      modes: { distance: 'Distance', path: 'Path', area: 'Area', room: 'Room' },
       modeHelp: {
         distance: 'The distance between two points',
         path: 'The length along several points, such as an escape route',
         area: 'An area from its corners, such as a room',
         room: 'One click inside a room gives its area, door openings closed',
-        count: 'Draw a box around one symbol, such as a door: every one like it on the page is counted',
       },
       hint: {
         distance: { start: 'Click where the distance starts', next: 'Now click where it ends' },
@@ -1946,7 +1945,6 @@ export const files = {
           close: 'Click more corners; click the first corner or "Done" to close the area',
         },
         room: { start: 'Click inside the room whose area you need', next: 'Finding the room' },
-        count: { start: 'Click one corner of a box around a symbol', next: 'Now click the opposite corner' },
         escape: 'Esc cancels',
       },
       hintTouch: {
@@ -1961,7 +1959,6 @@ export const files = {
           close: 'Tap more corners, then the first corner or "Done"',
         },
         room: { start: 'Tap inside the room whose area you need', next: 'Finding the room' },
-        count: { start: 'Tap one corner of a box around a symbol', next: 'Now tap the opposite corner' },
         zoom: 'Pinch to zoom in for a precise measurement',
       },
       closeArea: 'Close the area',
@@ -1984,13 +1981,6 @@ export const files = {
         null: 'Printed area {figure}, not compared',
       },
       count: {
-        found: '{total} more like this one',
-        withExample: '{withExample} in all with this one, if it is in the drawing and not in a legend',
-        example: 'Example',
-        keptNamed: '{name}: {total} more like this one',
-        namePlaceholder: 'What, e.g. doors',
-        keep: 'Keep as annotation',
-        kept: 'Kept as annotation',
         findings: {
           action: 'Mark all as findings',
           actionLabel: 'Mark all {total} places as findings',

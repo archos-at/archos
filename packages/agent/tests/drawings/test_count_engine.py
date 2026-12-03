@@ -155,6 +155,21 @@ class TestWhatIsAPlace:
 
         assert len(found) == 3
 
+    def test_a_tap_in_the_empty_middle_of_a_symbol_against_a_wall_picks_that_symbol(self):
+        page = SheetPage()
+        page.style(width=1.0)
+        page.line(60, 430, 400, 430)
+        page.style(width=0.25)
+        for x in (100, 200, 300):
+            page.rect(x, 400, 40, 30)
+            page.rect(x + 32, 413, 3, 2)
+        sheet = sheet_of(page)
+        middle = [box for box in symbol_candidates.candidates(sheet, _whole(sheet)) if box[0] < 150][0]
+
+        found = symbol_candidates.exemplar_at(sheet, ((middle[0] + middle[2]) / 2 - 8, (middle[1] + middle[3]) / 2))
+
+        assert found is not None and found[0] <= middle[0] + 1 and found[2] >= middle[2] - 1
+
     def test_a_legend_column_of_samples_with_their_text_is_never_a_place(self):
         page = SheetPage()
         page.style(width=0.25)

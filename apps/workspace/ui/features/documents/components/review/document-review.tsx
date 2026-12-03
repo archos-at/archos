@@ -90,7 +90,7 @@ export function DocumentReviewMode({
   canPickAssignee: boolean
   focusRequest?: { annotationId: string; key: number } | null
   popoutHref?: string | null
-  initialTool?: ReviewTool
+  initialTool?: ReviewTool | 'count'
   onPage?: (page: number) => void
   protocolFiling?: ProtocolFilingTarget | null
   /** The file as a plan check starts from it; null where no check can be made (outside a project). */
@@ -103,7 +103,7 @@ export function DocumentReviewMode({
   useEffect(() => {
     refresh()
   }, [calibration.calibrations, refresh])
-  const [focus, setFocus] = useState<{ page: number; y: number; key: string; instant?: boolean } | null>(null)
+  const [focus, setFocus] = useState<{ page: number; x?: number; y: number; key: string; instant?: boolean; anchor?: number } | null>(null)
   const [following, setFollowing] = useState<string | null>(null)
   const { annotations, select, setTool, tool, selectedId, draft, setDraft, room, piloti: agent } = review
   const [viewPage, setViewPage] = useState<number | null>(null)
@@ -146,7 +146,7 @@ export function DocumentReviewMode({
   const list = useReviewList(review)
   const { beside: listBeside, sheetOpen: listOpen, setSheetOpen: setListOpen } = list
   const docked = useMediaQuery(DOCKED_CARDS)
-  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, projectId, planCheck, roomCheck, docked })
+  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, projectId, planCheck, roomCheck, docked, onShow: (page, [x, y]) => setFocus({ page, x, y, anchor: docked ? 0.25 : 0.5, key: `count:${Date.now()}` }) })
 
   const [intro, setIntro] = useState(false)
   useEffect(() => {
@@ -169,10 +169,11 @@ export function DocumentReviewMode({
       armed.current = false
       return
     }
-    if (armed.current || !initialTool || !toolOffered(initialTool, review)) return
+    if (armed.current || !initialTool || (initialTool === 'count' ? !sheet.drawing : !toolOffered(initialTool, review))) return
     armed.current = true
-    setTool(initialTool)
-  }, [open, initialTool, review, setTool])
+    if (initialTool === 'count') sheet.startCount()
+    else setTool(initialTool)
+  }, [open, initialTool, review, setTool, sheet])
 
   const bring = useCallback(
     (annotation: AnnotationView) => {
@@ -601,6 +602,7 @@ export function DocumentReviewMode({
                   <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
                   <ReviewPageLayer
                     page={page}
+                    dimmed={sheet.counting}
                     review={review}
                     blocked={calibration.setting}
                     focused

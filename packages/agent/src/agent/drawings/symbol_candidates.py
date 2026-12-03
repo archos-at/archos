@@ -119,7 +119,7 @@ def exemplar_at(sheet: Sheet, point: Point) -> Box | None:
         found = sheet_symbols.symbol_at(sheet, point)
         if found is not None:
             return found
-    near = [box for box in _blobs(sheet) if _gap(box, point) <= NEAR_POINT_PT]
+    near = [box for box in _symbol_sized(sheet, _whole(sheet)) if _gap(box, point) <= NEAR_POINT_PT]
     if not near:
         return None
     return min(near, key=lambda box: (_gap(box, point), (box[2] - box[0]) * (box[3] - box[1])))

@@ -34,7 +34,7 @@ export function useReviewLink({
     (annotationId?: string | null, tool?: ReviewLinkTool | null) => {
       setReviewFocus(annotationId ? { annotationId, key: Date.now() } : null)
       setReviewTool(tool ?? null)
-      if (tool) setReviewToolInHand(tool)
+      if (tool) setReviewToolInHand(tool === 'count' ? 'select' : tool)
       setReviewOpen(true)
     },
     [setReviewToolInHand]

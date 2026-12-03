@@ -1,0 +1,18 @@
+---
+# area: documents
+features:
+  - |
+    Count now has its own button on the sheet: tap a symbol, or type what to count, such as "toilets", and every one is marked with a thin outline. The places ARCHOS is unsure about are numbered, and you check them one at a time with Count it or Not this.
+  - |
+    Count in the file preview now opens the same count on the sheet, so there is one way to count.
+fixes:
+  - |
+    The count card now always says what happened: only this one, none found, or that the count did not work, with Try again. A sheet ARCHOS could not look at no longer shows 0.
+  - |
+    Suggestions and the read line name what was counted, such as "WCs" or "Doors", in English and German, and never offer "other".
+  - |
+    A kept count and its findings now match the marks you see, including the places you counted, instead of a box around the whole page.
+  - |
+    On a scanned sheet, the place you tap is used as the example to count.
+  - |
+    The count card now says when places could not be looked at, when an area holds more than one count looks at, and when the symbol you picked is the legend's sample, each with what to do next.
