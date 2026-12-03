@@ -23,6 +23,7 @@ export const toMark = (input: {
   dueOn?: string | null
   finding?: FindingState | null
   findingGroupId?: string
+  subject?: string | null
 }): NewAnnotationValues => ({
   page: input.page,
   shape: input.shape,
@@ -39,6 +40,7 @@ export const toMark = (input: {
   assigneeUserId: input.assigneeUserId ?? null,
   dueOn: input.dueOn ?? null,
   ...findingOf(input),
+  findingSubject: input.finding ? (input.subject ?? null) : null,
 })
 
 export const findingOf = (input: {
@@ -56,10 +58,11 @@ export function findingLinkGroupId(organizationId: string, conversationId: strin
 export function findingChanges(
   existing: Pick<AnnotationRecord, 'shape' | 'finding' | 'findingGroupId'>,
   asked: Pick<UpdateAnnotationRequest, 'finding' | 'findingGroupId'>
-): Pick<AnnotationChanges, 'finding' | 'findingGroupId'> {
+): Pick<AnnotationChanges, 'finding' | 'findingGroupId' | 'findingSubject'> {
   if (asked.finding === undefined && asked.findingGroupId === undefined) return {}
   const finding = asked.finding === undefined ? existing.finding : asked.finding
   const problem = findingProblem({ shape: existing.shape, finding, findingGroupId: asked.findingGroupId })
   if (problem) throw new UnprocessableError(`This annotation cannot carry that finding: ${problem}.`, { reason: 'finding-not-here' })
-  return findingOf({ finding, findingGroupId: asked.findingGroupId ?? existing.findingGroupId ?? undefined })
+  const changed = findingOf({ finding, findingGroupId: asked.findingGroupId ?? existing.findingGroupId ?? undefined })
+  return changed.finding ? changed : { ...changed, findingSubject: null }
 }

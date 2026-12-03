@@ -13,14 +13,16 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
-import { updateAnnotation } from '@/lib/annotations/client'
+import { setFindingAside, undoFindingSetAside, updateAnnotation } from '@/lib/annotations/client'
+import type { SetAsideReason } from '@/lib/annotations/set-aside-wire'
 import { projectProtocolHref } from '@/lib/annotations/project-types'
 import type { PlanCheckClient } from '@/lib/plan-checks/client'
 import type { FindingGroup, FindingView, PlanCheckView } from '@/lib/plan-checks/wire'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { usePlanCheck } from '../hooks/use-plan-check'
-import { documentNameOf, findingSections, notCheckedPoints, reasonText } from '../lib/findings'
+import { documentNameOf, findingSections, notCheckedPoints, reasonText, setAsideFindings } from '../lib/findings'
 import { PlanCheckPlan } from './plan-check-plan'
+import { NotRaisedEarlier, SetAsideLine, SetAsidePicker } from './set-aside'
 import { StatusChip } from './status-chip'
 
 const GROUP_GLYPH = {
@@ -30,6 +32,8 @@ const GROUP_GLYPH = {
   note: Info,
   met: CircleCheck,
 } as const satisfies Record<FindingGroup, unknown>
+
+type Decision = { kind: 'take' } | { kind: 'setAside'; reason: SetAsideReason; note: string | null } | { kind: 'undo' }
 
 function FindingRow({
   check,
@@ -41,43 +45,66 @@ function FindingRow({
   check: PlanCheckView
   finding: FindingView
   onOpen: (finding: FindingView) => void
-  onDecide: (finding: FindingView, status: 'open' | 'dismissed') => void
+  onDecide: (finding: FindingView, decision: Decision) => Promise<boolean>
   deciding: boolean
 }): JSX.Element {
   const t = useTranslations(planChecksCopy)
   const Glyph = GROUP_GLYPH[finding.group]
   const document = documentNameOf(check, finding.documentId)
-  const state =
-    finding.status === 'proposed'
+  const state = finding.setAside
+    ? null
+    : finding.status === 'proposed'
       ? t('view.statusProposed')
       : finding.status === 'dismissed'
         ? t('view.statusDiscarded')
         : finding.status === 'resolved'
           ? t('view.statusResolved')
           : t('view.statusTaken')
+  const live = finding.status === 'proposed' || finding.status === 'open'
   return (
     <li className="group/finding flex items-start gap-3 rounded-control px-2.5 py-2 hover:bg-hover" data-testid="plan-check-finding">
       <Glyph className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
-      <button
-        type="button"
-        className="min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-control"
-        onClick={() => onOpen(finding)}
-        data-attr="plan-check-finding-open"
-        aria-label={t('view.findingLabel', { group: t(`view.groups.${finding.group}`), document, page: finding.page, text: finding.body })}
-      >
-        <p className="text-sm">{finding.body}</p>
-        <p className="text-meta text-muted-foreground">
-          {[t('view.mark', { number: finding.number }), document, t('view.page', { page: finding.page }), state].join(' · ')}
-        </p>
-      </button>
-      {finding.status === 'proposed' && (
-        <span className="flex shrink-0 gap-1">
-          <Button type="button" size="sm" variant="secondary" disabled={deciding} onClick={() => onDecide(finding, 'open')} data-attr="plan-check-finding-take">
-            {t('view.take')}
-          </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={deciding} onClick={() => onDecide(finding, 'dismissed')} data-attr="plan-check-finding-discard">
-            {t('view.discard')}
-          </Button>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <button
+          type="button"
+          className="min-w-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-control"
+          onClick={() => onOpen(finding)}
+          data-attr="plan-check-finding-open"
+          aria-label={t('view.findingLabel', { group: t(`view.groups.${finding.group}`), document, page: finding.page, text: finding.body })}
+        >
+          <p className={finding.setAside ? 'text-muted-foreground text-sm' : 'text-sm'}>{finding.body}</p>
+          <p className="text-meta text-muted-foreground">
+            {[t('view.mark', { number: finding.number }), document, t('view.page', { page: finding.page }), state].filter(Boolean).join(' · ')}
+          </p>
+        </button>
+        {finding.setAside && (
+          <SetAsideLine
+            setAside={finding.setAside}
+            number={finding.number}
+            busy={deciding}
+            onUndo={() => void onDecide(finding, { kind: 'undo' })}
+          />
+        )}
+      </div>
+      {live && (
+        <span className="flex shrink-0 flex-wrap justify-end gap-1">
+          {finding.status === 'proposed' && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={deciding}
+              onClick={() => void onDecide(finding, { kind: 'take' })}
+              data-attr="plan-check-finding-take"
+            >
+              {t('view.take')}
+            </Button>
+          )}
+          <SetAsidePicker
+            number={finding.number}
+            busy={deciding}
+            onPick={(reason, note) => onDecide(finding, { kind: 'setAside', reason, note })}
+          />
         </span>
       )}
     </li>
@@ -86,6 +113,19 @@ function FindingRow({
 
 /** Opens a place of a plan in the review: beside the page at desk width, the files' review on a phone. */
 export type OpenPlace = (target: { documentId: string; annotationId?: string }) => void
+
+async function decided(finding: FindingView, decision: Decision): Promise<void> {
+  if (decision.kind === 'take') {
+    await updateAnnotation(finding.documentId, finding.annotationId, { status: 'open', expectedStatus: 'proposed' })
+  } else if (decision.kind === 'setAside') {
+    await setFindingAside(finding.documentId, finding.annotationId, {
+      reason: decision.reason,
+      ...(decision.note ? { note: decision.note } : {}),
+    })
+  } else {
+    await undoFindingSetAside(finding.documentId, finding.annotationId)
+  }
+}
 
 function Findings({
   check,
@@ -99,40 +139,47 @@ function Findings({
   const t = useTranslations(planChecksCopy)
   const [deciding, setDeciding] = useState<string | null>(null)
   const sections = findingSections(check.findingList)
+  const asideList = setAsideFindings(check.findingList)
   const open = (finding: FindingView) => openPlace({ documentId: finding.documentId, annotationId: finding.annotationId })
-  const decide = async (finding: FindingView, status: 'open' | 'dismissed') => {
+  const decide = async (finding: FindingView, decision: Decision): Promise<boolean> => {
     setDeciding(finding.annotationId)
+    let done = true
     try {
-      await updateAnnotation(finding.documentId, finding.annotationId, { status, expectedStatus: 'proposed' })
+      await decided(finding, decision)
     } catch {
       // A mark decided elsewhere in the meantime: the reload below shows it as it is now.
+      done = false
     } finally {
       await onReload()
       setDeciding(null)
     }
+    return done
   }
+  const row = (finding: FindingView) => (
+    <FindingRow
+      key={finding.annotationId}
+      check={check}
+      finding={finding}
+      onOpen={open}
+      onDecide={decide}
+      deciding={deciding === finding.annotationId}
+    />
+  )
+  const earlier = <NotRaisedEarlier items={check.notRaised} documentName={(id) => documentNameOf(check, id)} />
 
-  if (sections.length === 0) {
+  if (sections.length === 0 && asideList.length === 0) {
     const empty = check.status === 'running' ? 'view.emptyRunning' : check.status === 'planned' ? 'view.emptyPlanned' : 'view.emptyDone'
-    return <EmptyState variant="bare" icon={check.status === 'running' ? MessagesSquare : CircleCheck} title={t(empty)} />
+    return (
+      <div className="flex flex-col gap-3">
+        <EmptyState variant="bare" icon={check.status === 'running' ? MessagesSquare : CircleCheck} title={t(empty)} />
+        {earlier}
+      </div>
+    )
   }
   return (
     <div className="flex flex-col gap-6" data-testid="plan-check-findings">
       {sections.map((section) => {
-        const list = (
-          <ul className="-mx-2.5 flex flex-col">
-            {section.findings.map((finding) => (
-              <FindingRow
-                key={finding.annotationId}
-                check={check}
-                finding={finding}
-                onOpen={open}
-                onDecide={(target, status) => void decide(target, status)}
-                deciding={deciding === finding.annotationId}
-              />
-            ))}
-          </ul>
-        )
+        const list = <ul className="-mx-2.5 flex flex-col">{section.findings.map(row)}</ul>
         const heading = (
           <>
             {t(`view.groups.${section.group}`)}
@@ -154,6 +201,16 @@ function Findings({
           </section>
         )
       })}
+      {asideList.length > 0 && (
+        <section aria-label={t('setAside.section')} data-testid="plan-check-group-set-aside">
+          <h3 className="text-name mb-1">
+            {t('setAside.section')}
+            <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">{asideList.length}</span>
+          </h3>
+          <ul className="-mx-2.5 flex flex-col">{asideList.map(row)}</ul>
+        </section>
+      )}
+      {earlier}
     </div>
   )
 }

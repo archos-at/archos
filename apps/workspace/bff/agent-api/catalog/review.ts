@@ -27,6 +27,7 @@ import {
 } from '@/lib/annotations/export-request'
 import { projectProtocolQuerySchema } from '@/lib/annotations/project-types'
 import { annotationRecheckBodySchema } from '@/lib/annotations/recheck-wire'
+import { setAsideRequestSchema } from '@/lib/annotations/set-aside-wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wire'
@@ -282,6 +283,29 @@ export const reviewOperations = [
     params: annotationParams,
     body: updateAnnotationRequestSchema,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/route'),
+  },
+  {
+    name: 'annotation-set-aside',
+    domain: 'review',
+    summary: 'Set a finding aside with a reason',
+    description:
+      'Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: annotation-set-aside-undo.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/[annotationId]/set-aside',
+    params: annotationParams,
+    body: setAsideRequestSchema,
+    load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/set-aside/route'),
+  },
+  {
+    name: 'annotation-set-aside-undo',
+    domain: 'review',
+    summary: 'Undo setting a finding aside',
+    description: 'Takes a set-aside finding back to where it was, so later checks raise it again.',
+    method: 'DELETE',
+    path: '/api/documents/[id]/annotations/[annotationId]/set-aside',
+    params: annotationParams,
+    destructive: false,
+    load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/set-aside/route'),
   },
   {
     name: 'annotation-recheck',

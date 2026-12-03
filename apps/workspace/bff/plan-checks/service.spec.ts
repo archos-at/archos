@@ -26,6 +26,7 @@ vi.mock('./repository', () => ({
   insertPlanCheck: vi.fn(),
   listCheckDocuments: vi.fn(async () => []),
   listCheckFindings: vi.fn(async () => []),
+  listCheckNotRaised: vi.fn(async () => []),
   listCheckPoints: vi.fn(async () => []),
   listPlanChecks: vi.fn(async () => []),
   moveCheck: vi.fn(),
@@ -188,9 +189,9 @@ describe('getPlanCheck', () => {
     ])
     vi.mocked(listCheckDocuments).mockResolvedValue([fileRecord({ pages: [1, 2] })])
     vi.mocked(listCheckFindings).mockResolvedValue([
-      { annotationId: 'a1', documentId: DOC, number: 1, page: 1, kind: 'defect', finding: null, status: 'proposed', body: 'Area differs' },
-      { annotationId: 'a2', documentId: DOC, number: 2, page: 1, kind: 'question', finding: null, status: 'dismissed', body: 'Unclear' },
-      { annotationId: 'a3', documentId: DOC, number: 3, page: 2, kind: 'hint', finding: 'met', status: 'proposed', body: 'Door width holds' },
+      { annotationId: 'a1', documentId: DOC, number: 1, page: 1, kind: 'defect', finding: null, status: 'proposed', body: 'Area differs', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a2', documentId: DOC, number: 2, page: 1, kind: 'question', finding: null, status: 'dismissed', body: 'Unclear', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a3', documentId: DOC, number: 3, page: 2, kind: 'hint', finding: 'met', status: 'proposed', body: 'Door width holds', setAsideReason: null, setAsideNote: null },
     ])
     const view = await getPlanCheck(SESSION, PROJECT, CHECK)
     expect(view.progress).toEqual({ done: 2, total: 3 })

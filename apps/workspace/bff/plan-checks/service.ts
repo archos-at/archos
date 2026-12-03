@@ -7,6 +7,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { currentActingSession } from '@/lib/agent-api/acting-session'
 import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { directoryNames } from '@/lib/annotations/annotation-views'
+import { notRaisedView } from '@/lib/annotations/set-aside-view'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentDisplayName } from '@/lib/documents/display-name'
@@ -23,6 +24,7 @@ import {
   insertPlanCheck,
   listCheckDocuments,
   listCheckFindings,
+  listCheckNotRaised,
   listCheckPoints,
   listPlanChecks,
   moveCheck,
@@ -188,17 +190,18 @@ function coverageOf(points: { outcome: string }[]) {
 
 async function viewOf(session: AuthorizedSession, check: PlanCheckRow): Promise<PlanCheckView> {
   const scope = await readScope(session, check.projectId)
-  const [documents, points, findings, names] = await Promise.all([
+  const [documents, points, findings, notRaised, names] = await Promise.all([
     listCheckDocuments(session.organizationId, check.id, scope),
     listCheckPoints(session.organizationId, check.id),
     listCheckFindings(session.organizationId, check.id, scope),
+    listCheckNotRaised(session.organizationId, check.id, scope),
     directoryNames(session.organizationId),
   ])
   const byGroup = Object.fromEntries(FINDING_GROUPS.map((group) => [group, 0])) as Record<FindingGroup, number>
-  const findingList = findings.map(({ finding: state, ...finding }) => {
+  const findingList = findings.map(({ finding: state, setAsideReason, setAsideNote, ...finding }) => {
     const group = findingGroupOf(finding.kind, state)
     byGroup[group] += 1
-    return { ...finding, group }
+    return { ...finding, group, setAside: setAsideReason ? { reason: setAsideReason, note: setAsideNote } : null }
   })
   const pageCount = documents.every((document) => document.pages)
     ? documents.reduce((sum, document) => sum + (document.pages?.length ?? 0), 0)
@@ -238,8 +241,15 @@ async function viewOf(session: AuthorizedSession, check: PlanCheckRow): Promise<
       byGroup,
       proposed: findings.filter((finding) => finding.status === 'proposed').length,
       taken: findings.filter((finding) => finding.status === 'open' || finding.status === 'resolved').length,
-      discarded: findings.filter((finding) => finding.status === 'dismissed').length,
+      discarded: findings.filter((finding) => finding.status === 'dismissed' && !finding.setAsideReason).length,
+      setAside: findings.filter((finding) => finding.setAsideReason).length,
     },
+    notRaised: notRaised.map((row) =>
+      notRaisedView(
+        { ...row, id: row.annotationId, setAsideReason: row.reason, setAsideNote: row.note },
+        names.get(row.closedBy ?? '')?.name ?? null
+      )
+    ),
     coverage,
     effort: { pages: pageCount, minutes: estimateEffort(pageCount, documents.length, points.length) },
     canEdit: check.status === 'planned',

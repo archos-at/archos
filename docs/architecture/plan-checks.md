@@ -73,6 +73,10 @@ in-product agent and to outside agents.
 | `plan-check-finish` | `POST …/[checkId]/finish` | Ends a running check with its summary |
 | `plan-check-cancel` | `POST …/[checkId]/cancel` | Ends a planned or running check, keeping what it found |
 
+A finding is set aside, and the set-aside undone, by two annotation operations
+(below, "Set aside, not raised again"): `annotation-set-aside` and
+`annotation-set-aside-undo`, both `OFFERED`.
+
 Reads need `project:view`; every write needs `project:chat` or `project:edit`
 (`CHAT_PERMISSIONS`), because the work runs as a chat with the agent. A
 refusal carries a `reason` code (`PLAN_CHECK_REASONS`); the UI words it.
@@ -146,3 +150,70 @@ again every four seconds while it runs and the tab is visible.
 (`document_annotations.finding`, migration 0286: deviation, undecidable, met,
 not read); an annotation without one is grouped by its kind (`findingGroupOf`):
 a defect is a deviation, a question is not decidable, a hint is a note.
+
+## Set aside, not raised again
+
+An architect re-checks every index, so an intended deviation that came back
+each time would teach them to stop reading the checks. A person sets a finding
+aside with a reason, and a later check does not raise the same finding again.
+
+**The data.** Migration `apps/workspace/migrations/0292_finding_set_aside.sql`.
+Setting aside closes the annotation as `dismissed` with
+`document_annotations.set_aside_reason` (`intended`, `agreed_with_client`,
+`not_relevant`) and an optional `set_aside_note` (at most 200 characters). Who
+set it aside and when are the close every mark records (`closed_by`,
+`closed_at`), so nothing is stored twice. CHECKs hold that only a finding is
+set aside, only while dismissed, and a note only with a reason; the undo
+reopens the mark and so must clear both. `finding_subject` (at most 120
+characters, only on a finding) is what a finding is about: the room number of
+a room-schedule deviation, a schedule row, a door type. `plan_check_not_raised`
+`(check_id, annotation_id)` records that a running check met a set-aside
+finding and held it back; the check's view lists it with the reason read from
+the mark, while the mark stays set aside.
+
+**The operations.** `POST /api/documents/[id]/annotations/[annotationId]/set-aside`
+`{reason, note?}` (`annotation-set-aside`) and `DELETE` on the same path
+(`annotation-set-aside-undo`), in `apps/workspace/bff/annotations/set-aside.ts`.
+A proposal or an open finding not delegated to the agent can be set aside
+(`not-a-finding` 422, `not-live` 409); the undo takes a proposal nobody took
+over back to `proposed`, anything else to `open` (`not-set-aside` 409). Both are
+compare-and-swap on the status read. A PATCH still dismisses only a proposal
+(`dismissesByUpdate` in `lifecycles.ts`). Every client calls the same two: the
+in-product agent's call is a proposal the person accepts (ADR-0105), an outside
+agent runs it as the person; `set-aside/route.spec.ts` proves the same refusal
+and the same result for both.
+
+**The match key** (`apps/workspace/bff/annotations/set-aside-match.ts`, tested
+in `set-aside-match.spec.ts`). A finding about to be raised is the same as a
+set-aside one when all three hold:
+
+| Part | Same when |
+|---|---|
+| kind | the same finding state (`deviation`, `undecidable`, `met`, `not_read`) |
+| subject | `subjectKey` equal: case, separators and leading zeros of a number do not count (`Raum 1.04` = `raum 1-4`, never `1.40`); neither names one counts as equal |
+| place | the same page, and two regions overlap by half the smaller, or the centres lie within 2 % of the page, or a point lies in the region grown by 2 % |
+
+A set-aside finding on an earlier revision (the document's `supersedes` and
+history from the revision links, each read again through
+`getAccessibleDocument`) is first placed on the newer sheet by the alignment
+the recheck uses (`placeOnNewer` in `carry-place.ts`, the backend's
+`revision-recheck`). One the alignment cannot place is not matched: the check
+raises it rather than lose it silently.
+
+**Where it applies.** `holdBackSetAside` runs before every finding is
+inserted: `annotation-batch-create` (a count, the room schedule's "Mark
+deviations"), the agent's `canvas__mark` (propose and create, the plan check's
+findings and a recheck of the next index), and `annotation-create`, which
+refuses a single held-back finding with 409 `set-aside-earlier` and the
+set-aside one in `details.notRaised`. The batch and the agent's marks answer
+`notRaised`: number, page, text, reason, note, who and when; the agent's tool
+result says it in one line, and the `plan-checks` skill (migration
+`0293_plan_checks_skill_set_aside.sql`) tells it never to propose them again.
+
+**What the person sees.** On the check's page a live finding offers "Set
+aside" beside "Take over"; it opens the three reasons and an optional line,
+and one tap sets it aside (`ui/features/plan-checks/components/set-aside.tsx`).
+Set-aside findings move to their own "Set aside" group, each with its reason
+and "Undo". Under the findings one quiet line says "2 set aside earlier, not
+raised again", and "Show" lists them with their reasons. The room-schedule
+panel and the count's findings say the same line after marking.

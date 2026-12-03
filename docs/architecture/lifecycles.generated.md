@@ -186,10 +186,12 @@ stateDiagram-v2
   [*] --> proposed
   [*] --> open
   proposed --> open: accept
-  proposed --> dismissed: dismiss
+  proposed --> dismissed: dismiss, setAside
   open --> resolved: resolve
+  open --> dismissed: setAside
   resolved --> open: reopen
   dismissed --> open: reopen
+  dismissed --> proposed: undoSetAside
 ```
 
 Born as `proposed`, `open`. Final: none.
@@ -198,9 +200,12 @@ Born as `proposed`, `open`. Final: none.
 |---|---|---|
 | `proposed` | `accept` | `open` |
 | `proposed` | `dismiss` | `dismissed` |
+| `proposed` | `setAside` | `dismissed` |
 | `open` | `resolve` | `resolved` |
+| `open` | `setAside` | `dismissed` |
 | `resolved` | `reopen` | `open` |
 | `dismissed` | `reopen` | `open` |
+| `dismissed` | `undoSetAside` | `proposed` |
 
 ## plan-check
 

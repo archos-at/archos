@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { checkFinding, findingFields, FINDING_STATES } from './finding'
 import { PIN_SHAPES } from './measure-shapes'
+import { notRaisedViewSchema } from './set-aside-wire'
 import { annotationViewSchema, checkPlace, content, MAX_ANNOTATION_BASIS, placeFields, unit } from './types'
 
 export const MAX_ANNOTATIONS_PER_BATCH = 200
@@ -17,6 +18,7 @@ const batchMarkSchema = z
     body: content.body,
     basis: z.string().trim().min(1).max(MAX_ANNOTATION_BASIS).optional(),
     finding: z.enum(FINDING_STATES).optional(),
+    subject: findingFields.subject,
   })
   .strict()
   .superRefine(checkPlace)
@@ -40,5 +42,8 @@ export const createAnnotationBatchRequestSchema = z
   })
 export type CreateAnnotationBatchRequest = z.input<typeof createAnnotationBatchRequestSchema>
 
-export const annotationBatchResponseSchema = z.object({ annotations: z.array(annotationViewSchema) })
+export const annotationBatchResponseSchema = z.object({
+  annotations: z.array(annotationViewSchema),
+  notRaised: z.array(notRaisedViewSchema).optional(),
+})
 export type AnnotationBatchResponse = z.infer<typeof annotationBatchResponseSchema>

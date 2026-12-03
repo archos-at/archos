@@ -95,6 +95,23 @@ export const planCheckFindings = pgTable(
   ]
 )
 
+export const planCheckNotRaised = pgTable(
+  'plan_check_not_raised',
+  {
+    checkId: uuid('check_id').notNull(),
+    organizationId: text('organization_id').notNull(),
+    annotationId: uuid('annotation_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'plan_check_not_raised_pkey', columns: [table.checkId, table.annotationId] }),
+    foreignKey({
+      name: 'plan_check_not_raised_check_fkey',
+      columns: [table.checkId, table.organizationId],
+      foreignColumns: [planChecks.id, planChecks.organizationId],
+    }).onDelete('cascade'),
+  ]
+)
+
 export type PlanCheckRow = typeof planChecks.$inferSelect
 export type PlanCheckDocumentRow = typeof planCheckDocuments.$inferSelect
 export type PlanCheckPointRow = typeof planCheckPoints.$inferSelect

@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { I18nProvider } from '@/i18n'
+import { setFindingAside, undoFindingSetAside } from '@/lib/annotations/client'
 import { PlanCheckRequestError, type PlanCheckClient } from '@/lib/plan-checks/client'
-import { FIXTURE_CHECK, FIXTURE_PROJECT, finishedPlanCheckFixture, planCheckFixture } from '../fixtures'
+import { FIXTURE_CHECK, FIXTURE_DOCUMENT, FIXTURE_PROJECT, finishedPlanCheckFixture, planCheckFixture } from '../fixtures'
 import { PlanCheckDialog } from './plan-check-dialog'
 import { PlanCheckPage } from './plan-check-page'
 import { PlanCheckPlan } from './plan-check-plan'
@@ -11,7 +12,11 @@ import { PlanCheckPlan } from './plan-check-plan'
 const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/app' }))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => false }))
-vi.mock('@/lib/annotations/client', () => ({ updateAnnotation: vi.fn(async () => ({})) }))
+vi.mock('@/lib/annotations/client', () => ({
+  updateAnnotation: vi.fn(async () => ({})),
+  setFindingAside: vi.fn(async () => ({})),
+  undoFindingSetAside: vi.fn(async () => ({})),
+}))
 
 function client(over: Partial<PlanCheckClient> = {}): PlanCheckClient {
   return {
@@ -197,5 +202,62 @@ describe('the check’s page', () => {
       />
     )
     expect(await screen.findByText('The plan check could not be loaded.')).toBeInTheDocument()
+  })
+})
+
+describe('setting a finding aside on the check’s page', () => {
+  const page = (get = vi.fn(async () => finishedPlanCheckFixture())) =>
+    inEnglish(
+      <PlanCheckPage
+        projectId={FIXTURE_PROJECT}
+        checkId={FIXTURE_CHECK}
+        initial={finishedPlanCheckFixture()}
+        client={client({ get })}
+        openPlace={vi.fn()}
+        placeOpen
+      />
+    )
+
+  it('sets a finding aside with one tap on a reason, the optional line going with it, and reads the check again', async () => {
+    const user = userEvent.setup()
+    const get = vi.fn(async () => finishedPlanCheckFixture())
+    page(get)
+    const [first] = within(screen.getByTestId('plan-check-group-deviation')).getAllByTestId('plan-check-finding')
+    await user.click(within(first).getByRole('button', { name: 'Set No. 4 aside' }))
+    const reasons = await screen.findByTestId('finding-set-aside-reasons')
+    expect(within(reasons).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Intended',
+      'Agreed with the client',
+      'Not relevant here',
+    ])
+    await user.type(within(reasons).getByLabelText('A line on it (optional)'), 'Planned this way')
+    await user.click(within(reasons).getByRole('button', { name: 'Intended' }))
+    expect(setFindingAside).toHaveBeenCalledWith(FIXTURE_DOCUMENT, '00000000-0000-4000-8000-000000000a01', {
+      reason: 'intended',
+      note: 'Planned this way',
+    })
+    await waitFor(() => expect(get).toHaveBeenCalled())
+  })
+
+  it('lists what was set aside apart, with its reason, and undoes it', async () => {
+    const user = userEvent.setup()
+    page()
+    const aside = screen.getByTestId('plan-check-group-set-aside')
+    expect(aside).toHaveTextContent('Room 0.21')
+    expect(aside).toHaveTextContent('Set aside · Agreed with the client · Built-in wardrobe, agreed on site 28.11.')
+    expect(within(screen.getByTestId('plan-check-group-deviation')).queryByText(/Room 0.21/)).toBeNull()
+    await user.click(within(aside).getByRole('button', { name: 'Undo setting No. 7 aside' }))
+    expect(undoFindingSetAside).toHaveBeenCalledWith(FIXTURE_DOCUMENT, '00000000-0000-4000-8000-000000000a04')
+  })
+
+  it('says quietly what it did not raise again, and shows them with their reasons on request', async () => {
+    const user = userEvent.setup()
+    page()
+    const earlier = screen.getByTestId('not-raised-earlier')
+    expect(earlier).toHaveTextContent('2 set aside earlier, not raised again')
+    await user.click(within(earlier).getByText('Show'))
+    const items = within(earlier).getAllByTestId('not-raised-earlier-item')
+    expect(items[0]).toHaveTextContent('No. 2, page 1 · Ground floor.pdf · Intended · Anna Weber')
+    expect(items[1]).toHaveTextContent('Not relevant here · Shafts are not listed in the room schedule.')
   })
 })

@@ -34,7 +34,17 @@ vi.mock('@/lib/annotations/repository', () => ({
   insertDocumentAnnotations: vi.fn(),
 }))
 
+vi.mock('@/lib/annotations/set-aside-repository', () => ({ listSetAsideFindings: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn(async () => ({ kind: 'person' })) }))
+vi.mock('@/lib/annotations/carry-place', () => ({ placeOnNewer: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/plan-checks/repository', () => ({ noteNotRaisedOnRunningChecks: vi.fn(async () => undefined) }))
+
 import { ForbiddenError } from '@/lib/api/errors'
+import { listSetAsideFindings, type SetAsideRow } from '@/lib/annotations/set-aside-repository'
+import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
+import { placeOnNewer } from '@/lib/annotations/carry-place'
+import { noteNotRaisedOnRunningChecks } from '@/lib/plan-checks/repository'
 import { createAnnotationBatch } from '@/lib/annotations/client'
 import { onMarksSet } from '@/lib/annotations/attention'
 import {
@@ -84,6 +94,9 @@ const record = (id: string, number: number, values: Partial<AnnotationRecord>): 
   basis: null,
   finding: 'deviation',
   findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,
@@ -132,8 +145,9 @@ beforeEach(() => {
 
 describe('POST /api/documents/[id]/annotations/batch', () => {
   it('sets every place in one insert, as findings of the person, and tells the room and the document’s people once', async () => {
-    const created = await createAnnotationBatch('doc_1', DOORS, { peerId: 'peer_abcdef12', run })
+    const { annotations: created, notRaised } = await createAnnotationBatch('doc_1', DOORS, { peerId: 'peer_abcdef12', run })
 
+    expect(notRaised).toEqual([])
     expect(created.map((mark) => [mark.id, mark.number, mark.finding])).toEqual([
       ['ann_7', 7, 'deviation'],
       ['ann_8', 8, 'deviation'],
@@ -188,5 +202,104 @@ describe('POST /api/documents/[id]/annotations/batch', () => {
     vi.mocked(insertDocumentAnnotations).mockRejectedValue(new AnnotationLimitReachedError())
     await expect(createAnnotationBatch('doc_1', DOORS, { run })).rejects.toMatchObject({ status: 422 })
     expect(publishToDocumentRoom).not.toHaveBeenCalled()
+  })
+})
+
+const setAside = (values: Partial<SetAsideRow>): SetAsideRow => ({
+  id: 'ann_set_aside',
+  documentId: 'doc_1',
+  number: 3,
+  page: 1,
+  x: 0.1,
+  y: 0.2,
+  w: 0.05,
+  h: 0.05,
+  body: 'Door 1 of 2',
+  finding: 'deviation',
+  findingSubject: null,
+  setAsideReason: 'intended',
+  setAsideNote: 'Sliding door on purpose',
+  closedBy: 'user_1',
+  closedAt: new Date('2026-11-20T10:00:00Z'),
+  ...values,
+})
+
+describe('a finding set aside earlier is not raised again', () => {
+  it('leaves out a count finding set aside at the same place on this document, and says so with its reason', async () => {
+    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({})])
+    vi.mocked(insertDocumentAnnotations).mockResolvedValue([record('ann_8', 8, { body: 'Door 2 of 2', x: 0.6, y: 0.7 })])
+
+    const { annotations, notRaised } = await createAnnotationBatch('doc_1', DOORS, { run })
+
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0][0].marks.map((mark) => mark.body)).toEqual(['Door 2 of 2'])
+    expect(annotations.map((mark) => mark.id)).toEqual(['ann_8'])
+    expect(notRaised).toEqual([
+      expect.objectContaining({
+        annotationId: 'ann_set_aside',
+        number: 3,
+        reason: 'intended',
+        note: 'Sliding door on purpose',
+        setAsideByName: 'Anna Berger',
+        setAsideAt: '2026-11-20T10:00:00.000Z',
+      }),
+    ])
+    expect(listSetAsideFindings).toHaveBeenCalledWith('org_1', ['doc_1'], ['deviation'])
+    await vi.waitFor(() => expect(noteNotRaisedOnRunningChecks).toHaveBeenCalledWith('org_1', 'doc_1', ['ann_set_aside']))
+  })
+
+  it('raises it when the subject differs: another room in the same place is another finding', async () => {
+    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({ findingSubject: 'Room 0.12' })])
+    const withSubjects = {
+      annotations: DOORS.annotations.map((mark, index) => ({ ...mark, subject: index === 0 ? 'Room 0.14' : 'Room 0.15' })),
+    }
+    const { notRaised } = await createAnnotationBatch('doc_1', withSubjects, { run })
+    expect(notRaised).toEqual([])
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0][0].marks).toHaveLength(2)
+  })
+
+  it('holds back a room-schedule deviation with the same room number written another way', async () => {
+    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({ findingSubject: 'Raum 1.04' })])
+    const { notRaised } = await createAnnotationBatch(
+      'doc_1',
+      { annotations: [{ ...DOORS.annotations[0], subject: 'raum 1-4' }, DOORS.annotations[1]] },
+      { run }
+    )
+    expect(notRaised.map((item) => item.annotationId)).toEqual(['ann_set_aside'])
+  })
+
+  it('maps a finding set aside on the previous revision to its place on this one before it compares', async () => {
+    vi.mocked(loadRevisionLinks).mockResolvedValue(
+      new Map([['doc_1', { supersededBy: null, supersedes: [{ id: 'doc_0', filename: 'Grundriss_EG_B.pdf' }], suggestion: null, changeSummary: null }]])
+    )
+    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({ documentId: 'doc_0', x: 0.3, y: 0.4 })])
+    vi.mocked(placeOnNewer).mockResolvedValue(new Map([['ann_set_aside', { page: 1, x: 0.1, y: 0.2, w: 0.05, h: 0.05 }]]))
+
+    const { notRaised } = await createAnnotationBatch('doc_1', DOORS, { run })
+
+    expect(listSetAsideFindings).toHaveBeenCalledWith('org_1', ['doc_1', 'doc_0'], ['deviation'])
+    expect(placeOnNewer).toHaveBeenCalledWith(expect.anything(), expect.anything(), DOC, [expect.objectContaining({ id: 'ann_set_aside' })])
+    expect(notRaised.map((item) => item.annotationId)).toEqual(['ann_set_aside'])
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0][0].marks.map((mark) => mark.body)).toEqual(['Door 2 of 2'])
+  })
+
+  it('raises it again when the alignment cannot place the earlier finding on this revision', async () => {
+    vi.mocked(loadRevisionLinks).mockResolvedValue(
+      new Map([['doc_1', { supersededBy: null, supersedes: [{ id: 'doc_0', filename: 'Grundriss_EG_B.pdf' }], suggestion: null, changeSummary: null }]])
+    )
+    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({ documentId: 'doc_0' })])
+    vi.mocked(placeOnNewer).mockResolvedValue(new Map())
+
+    const { notRaised } = await createAnnotationBatch('doc_1', DOORS, { run })
+
+    expect(notRaised).toEqual([])
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0][0].marks).toHaveLength(2)
+  })
+
+  it('writes nothing when every place was set aside earlier', async () => {
+    vi.mocked(listSetAsideFindings).mockResolvedValue([setAside({}), setAside({ id: 'ann_other', number: 4, x: 0.6, y: 0.7 })])
+    const { annotations, notRaised } = await createAnnotationBatch('doc_1', DOORS, { run })
+    expect(annotations).toEqual([])
+    expect(notRaised).toHaveLength(2)
+    expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 })

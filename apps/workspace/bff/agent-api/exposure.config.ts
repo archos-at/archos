@@ -215,6 +215,8 @@ export const EXPOSURE = {
   'annotation-reply-create': { external: true, agent: 'native:canvas__reply', reason: CANVAS },
   'annotation-reply-delete': OFFERED,
   'annotation-reply-update': OFFERED,
+  'annotation-set-aside': OFFERED,
+  'annotation-set-aside-undo': OFFERED,
   'annotation-update': { external: true, agent: 'native:canvas__update', reason: CANVAS },
   'document-annotations-export': OFFERED,
   'document-measure': { external: true, agent: 'native:drawing_measure', reason: NATIVE_READ },

@@ -97,7 +97,9 @@ DESCRIPTIONS = {
         "its `basis` is then the evidence a person checks against the sheet: the measured value with its tolerance, "
         "the printed figure, the schedule row, the clause. The same finding on several documents (floor plan and "
         "elevation, a consultant's plan and the office's own): one call per document, each with the same short "
-        f"`link` label, e.g. `balcony-east`. At most {MAX_PROPOSALS_PER_CALL} per call, most important first. "
+        f"`link` label, e.g. `balcony-east`. `subject`: what a finding is about (room number, schedule row); a "
+        "finding a person set aside earlier at the same place is not raised again. "
+        f"At most {MAX_PROPOSALS_PER_CALL} per call, most important first. "
         f"The file is called Dokument or Fassung, never Plan. {_FRAME} {_DOCUMENT}"
     ),
     "update": (

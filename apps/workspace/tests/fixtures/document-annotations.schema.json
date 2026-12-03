@@ -169,6 +169,12 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside."
+                  },
                   "link": {
                     "type": "string",
                     "minLength": 1,
@@ -336,6 +342,12 @@
                   "findingGroupId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside."
                   },
                   "link": {
                     "type": "string",
@@ -1200,6 +1212,73 @@
               "body"
             ]
           }
+        },
+        "notRaised": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "annotationId": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "page": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "intended",
+                  "agreed_with_client",
+                  "not_relevant"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "annotationId",
+              "documentId",
+              "number",
+              "page",
+              "body",
+              "reason",
+              "note",
+              "setAsideBy",
+              "setAsideByName",
+              "setAsideAt"
+            ]
+          }
         }
       },
       "required": [
@@ -1408,6 +1487,73 @@
               "h",
               "kind",
               "body"
+            ]
+          }
+        },
+        "notRaised": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "annotationId": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "page": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "intended",
+                  "agreed_with_client",
+                  "not_relevant"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "annotationId",
+              "documentId",
+              "number",
+              "page",
+              "body",
+              "reason",
+              "note",
+              "setAsideBy",
+              "setAsideByName",
+              "setAsideAt"
             ]
           }
         }

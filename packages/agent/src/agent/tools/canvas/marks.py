@@ -50,7 +50,10 @@ class AnnotationProposal(BaseModel):
     basis: str | None = None
     finding: Finding | None = None
     link: str | None = None
+    subject: str | None = None
 
+
+MAX_FINDING_SUBJECT = 120
 
 _PROPOSED = (
     "These are PROPOSALS: NOTHING has been confirmed YET. They appear in the document as proposals from you "
@@ -256,6 +259,8 @@ def _proposal_payload(proposal: AnnotationProposal, index: int) -> dict[str, Any
         payload["finding"] = proposal.finding
         if link:
             payload["link"] = link[:MAX_FINDING_LINK]
+        if subject := _text(proposal.subject):
+            payload["subject"] = subject[:MAX_FINDING_SUBJECT]
     elif link:
         raise Refused(f"Error: Proposal {index}: `link` joins findings; give the proposal a `finding`.")
     return payload
@@ -294,10 +299,33 @@ def _on(body: dict[str, Any]) -> str:
     return f" on „{body['documentName']}“" if body.get("documentName") else " on the document"
 
 
+_SET_ASIDE_REASONS = {
+    "intended": "intended",
+    "agreed_with_client": "agreed with the client",
+    "not_relevant": "not relevant here",
+}
+
+
+def render_not_raised(body: dict[str, Any]) -> str:
+    held = [item for item in body.get("notRaised") or [] if isinstance(item, dict)]
+    if not held:
+        return ""
+    each = "; ".join(
+        f"no. {item.get('number')} on p. {item.get('page')}: "
+        f"{_SET_ASIDE_REASONS.get(str(item.get('reason')), str(item.get('reason')))}"
+        + (f" ({item.get('setAsideByName')})" if item.get("setAsideByName") else "")
+        for item in held
+    )
+    return (
+        f" Not raised again: {len(held)} finding(s) a person set aside earlier at the same place ({each}). "
+        "Say so in one quiet line; do not propose them again."
+    )
+
+
 def render_proposed(body: dict[str, Any]) -> str:
     proposed = _proposed(body)
     where = ", ".join(f"no. {item.get('number')} on p. {item.get('page')}" for item in proposed)
-    return f"Proposed: {len(proposed)} annotation(s){_on(body)} ({where}). {_PROPOSED}"
+    return f"Proposed: {len(proposed)} annotation(s){_on(body)} ({where}). {_PROPOSED}{render_not_raised(body)}"
 
 
 def create_payload(proposals: list[Any]) -> dict[str, Any]:
@@ -307,7 +335,10 @@ def create_payload(proposals: list[Any]) -> dict[str, Any]:
 def render_created(body: dict[str, Any]) -> str:
     created = _set_marks(body, "created")
     where = ", ".join(f"no. {item.get('number')} on p. {item.get('page')}" for item in created)
-    return f"Set: {len(created)} annotation(s){_on(body)} ({where}), open, in the name of the person who asked you to."
+    return (
+        f"Set: {len(created)} annotation(s){_on(body)} ({where}), open, in the name of the person who asked you to."
+        f"{render_not_raised(body)}"
+    )
 
 
 def _box(item: dict[str, Any]) -> dict[str, Any]:

@@ -14,6 +14,7 @@ import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
 import { GROUPS, unreadLine, type Finding, type FindingGroup } from '../../../lib/room-schedule-findings'
 import { FindingRow, GROUP_ICON } from './finding-row'
 import { useMarkDeviations } from './use-mark-deviations'
+import { NotRaisedEarlier } from '@/features/plan-checks'
 
 type Filter = FindingGroup | 'all'
 
@@ -96,7 +97,9 @@ function MarkBar({ review, check }: { review: DocumentReview; check: RoomSchedul
     state.phase === 'running'
       ? t('mark.running', { done: state.done, count: state.count })
       : state.phase === 'done'
-        ? t('mark.done', { count: state.count })
+        ? state.count === 0 && state.notRaised.length > 0
+          ? null
+          : t('mark.done', { count: state.count })
         : state.phase === 'failed'
           ? t('mark.failed')
           : open === 0
@@ -118,6 +121,7 @@ function MarkBar({ review, check }: { review: DocumentReview; check: RoomSchedul
       <p role="status" className="text-muted-foreground min-h-4 text-center text-[11px]">
         {said}
       </p>
+      {state.phase === 'done' && <NotRaisedEarlier items={state.notRaised} />}
     </div>
   )
 }

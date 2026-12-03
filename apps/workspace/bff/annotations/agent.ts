@@ -345,14 +345,14 @@ export async function runAgentAnnotationRequest(
     case 'list':
       return { ...(await listAnnotationsForAgent(session, documentId)), ...named(document) }
     case 'propose': {
-      const { annotations } = await proposeAnnotations(session, documentId, linkedProposals(request.proposals, agent))
+      const { annotations, notRaised } = await proposeAnnotations(session, documentId, linkedProposals(request.proposals, agent))
       await afterSet(turn, annotations)
-      return { ...named(document), proposed: annotations.map(setMark) }
+      return { ...named(document), proposed: annotations.map(setMark), notRaised }
     }
     case 'create': {
-      const { annotations } = await setAnnotationsForAsker(session, documentId, linkedProposals(request.marks, agent))
+      const { annotations, notRaised } = await setAnnotationsForAsker(session, documentId, linkedProposals(request.marks, agent))
       await afterSet(turn, annotations)
-      return { ...named(document), created: annotations.map(setMark) }
+      return { ...named(document), created: annotations.map(setMark), notRaised }
     }
     case 'update':
       return update(session, turn, request)

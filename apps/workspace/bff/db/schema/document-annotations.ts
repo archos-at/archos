@@ -32,6 +32,7 @@ import {
   type AgentWakeTrigger,
 } from '@/lib/annotations/types'
 import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
+import { SET_ASIDE_REASONS, type SetAsideReason } from '@/lib/annotations/set-aside-wire'
 import { MAX_MEASURE_POINTS, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
@@ -64,6 +65,9 @@ export const documentAnnotations = pgTable(
     basis: text('basis'),
     finding: text('finding').$type<FindingState>(),
     findingGroupId: uuid('finding_group_id'),
+    findingSubject: text('finding_subject'),
+    setAsideReason: text('set_aside_reason').$type<SetAsideReason>(),
+    setAsideNote: text('set_aside_note'),
     authorKind: text('author_kind').$type<AnnotationAuthor>().notNull(),
     status: text('status').$type<AnnotationStatus>().notNull(),
     assigneeUserId: text('assignee_user_id'),
@@ -177,6 +181,25 @@ export const documentAnnotations = pgTable(
     findingGrouped: check(
       'document_annotations_finding_grouped',
       sql`(${table.finding} IS NULL) = (${table.findingGroupId} IS NULL)`
+    ),
+    setAsideIdx: index('idx_document_annotations_set_aside')
+      .on(table.organizationId, table.documentId)
+      .where(sql`${table.setAsideReason} IS NOT NULL`),
+    setAsideReasonKnown: check(
+      'document_annotations_set_aside_reason_known',
+      sql`${table.setAsideReason} IS NULL OR ${table.setAsideReason} IN (${list(SET_ASIDE_REASONS)})`
+    ),
+    setAsideClosesAFinding: check(
+      'document_annotations_set_aside_closes_a_finding',
+      sql`${table.setAsideReason} IS NULL OR (${table.status} = 'dismissed' AND ${table.finding} IS NOT NULL)`
+    ),
+    setAsideNoteWithReason: check(
+      'document_annotations_set_aside_note_with_reason',
+      sql`${table.setAsideNote} IS NULL OR (${table.setAsideReason} IS NOT NULL AND char_length(btrim(${table.setAsideNote})) BETWEEN 1 AND 200)`
+    ),
+    subjectOnAFinding: check(
+      'document_annotations_subject_on_a_finding',
+      sql`${table.findingSubject} IS NULL OR (${table.finding} IS NOT NULL AND char_length(btrim(${table.findingSubject})) BETWEEN 1 AND 120)`
     ),
   })
 )

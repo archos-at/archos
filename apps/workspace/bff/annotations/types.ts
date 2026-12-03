@@ -12,6 +12,7 @@ import {
   type PagePoint,
 } from './measure-shapes'
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
+import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
 
 export const ANNOTATION_KINDS = ['hint', 'question', 'defect'] as const
@@ -227,6 +228,8 @@ export const annotationViewSchema = z.object({
   basis: z.string().nullable(),
   finding: z.enum(FINDING_STATES).nullable().optional(),
   findingGroupId: z.string().nullable().optional(),
+  subject: z.string().nullable().optional(),
+  setAside: setAsideViewSchema.nullable().optional(),
   alsoIn: z.array(findingLinkViewSchema).optional(),
   authorKind: z.enum(ANNOTATION_AUTHORS),
   status: z.enum(ANNOTATION_STATUSES),
@@ -543,12 +546,14 @@ export const internalAnnotationProposeResponseSchema = z.object({
   documentId: z.string(),
   documentName: z.string(),
   proposed: z.array(internalSetMarkSchema),
+  notRaised: z.array(notRaisedViewSchema).optional(),
 })
 
 export const internalAnnotationCreateResponseSchema = z.object({
   documentId: z.string(),
   documentName: z.string(),
   created: z.array(internalSetMarkSchema),
+  notRaised: z.array(notRaisedViewSchema).optional(),
 })
 
 const internalMarkFieldsSchema = z.object({
