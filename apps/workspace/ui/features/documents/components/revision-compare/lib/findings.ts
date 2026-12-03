@@ -1,6 +1,6 @@
 import { byImportance, type CompareBox, type CompareMove, type CompareOpening, type CompareShift, type CompareTriage } from '@/lib/documents/revision-compare-types'
 import type { CompareRegion } from '../types'
-import type { PageAnswer } from './regions'
+import type { NumberedRegion, PageAnswer } from './regions'
 
 export interface OpeningFinding {
   key: string
@@ -75,6 +75,26 @@ export function movedKind(move: CompareMove, regions: readonly CompareRegion[]):
     (region) => region.page === move.page && region.triage && (meets(region, move.before) || meets(region, move.after)),
   )
   return byImportance(named)[0]?.triage?.kind ?? null
+}
+
+export interface HeldMoves {
+  held: ReadonlyMap<number, MoveFinding[]>
+  loose: MoveFinding[]
+}
+
+export function heldMoves(moves: readonly MoveFinding[], regions: readonly NumberedRegion[]): HeldMoves {
+  const held = new Map<number, MoveFinding[]>()
+  const loose: MoveFinding[] = []
+  for (const found of moves) {
+    const { move } = found
+    const meeting = regions.filter(
+      ({ region }) => region.page === move.page && (meets(region, move.before) || meets(region, move.after)),
+    )
+    const holder = byImportance(meeting.map((entry) => ({ ...entry, triage: entry.region.triage })))[0]
+    if (holder) held.set(holder.number, [...(held.get(holder.number) ?? []), found])
+    else loose.push(found)
+  }
+  return { held, loose }
 }
 
 export const centre = (box: CompareBox): { x: number; y: number } => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 })

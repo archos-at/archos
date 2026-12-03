@@ -957,21 +957,32 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
     expect(parseFloat(place.style.width)).toBeGreaterThan(0)
   })
 
-  it('says a move in metres of the building at the drawing’s scale, names what moved, and draws it from the old place to the new', async () => {
+  it('says a move in the row of the change it falls in, in metres of the building, and draws it from the old place to the new', async () => {
     await answered({
       regions: [region({ x: 0.28, y: 0.5, w: 0.1, h: 0.1, label: 'Tür versetzt', triage: { kind: 'opening', sure: 0.9, matters: 0.9 } })],
       moves: [move()],
     })
 
-    const list = await screen.findByTestId('compare-moves')
-    const row = within(list).getByTestId('compare-move')
-    expect(row).toHaveTextContent('Door or window moved 1.10 m to the right')
+    const change = await screen.findByTestId('compare-change')
+    expect(within(change).getByTestId('compare-change-moved')).toHaveTextContent('Measured: 1.10 m to the right')
+    expect(screen.queryByTestId('compare-moves')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('pane-newer')).getByTestId('compare-move-arrow')).toBeInTheDocument()
+  })
+
+  it('lists a move no change covers on its own, with the drawing’s scale, and shows it on the sheet', async () => {
+    await answered({
+      regions: [region({ x: 0.6, y: 0.1, w: 0.05, h: 0.05, label: 'Neues Fenster' })],
+      moves: [move()],
+    })
+
+    const row = within(await screen.findByTestId('compare-moves')).getByTestId('compare-move')
+    expect(row).toHaveTextContent('Part of the drawing moved 1.10 m to the right')
     expect(row).toHaveTextContent('Measured at the drawing’s scale, 1:100.')
-    const pane = screen.getByTestId('pane-newer')
-    expect(within(pane).getByTestId('compare-move-arrow')).toBeInTheDocument()
+    expect(screen.queryByTestId('compare-change-moved')).not.toBeInTheDocument()
 
     fireEvent.click(row)
-    expect(within(pane).getByTestId('compare-finding-place')).toHaveAccessibleName('Door or window moved 1.10 m to the right')
+    const pane = screen.getByTestId('pane-newer')
+    expect(within(pane).getByTestId('compare-finding-place')).toHaveAccessibleName('Part of the drawing moved 1.10 m to the right')
     expect(row).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -1008,9 +1019,26 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
   it('says a move on the sheet when the drawing’s scale could not be confirmed', async () => {
     await answered({ moves: [move({ shift_m: null, scale: null, shift_mm: { x: 0, y: -6 } })] })
 
-    const row = await screen.findByTestId('compare-move')
-    expect(row).toHaveTextContent('Part of the drawing moved 6 mm up on the sheet')
-    expect(row).toHaveTextContent('The drawing’s scale could not be confirmed, so this is the distance on paper.')
+    const change = await screen.findByTestId('compare-change')
+    expect(within(change).getByTestId('compare-change-moved')).toHaveTextContent('Measured on the sheet: 6 mm up')
+  })
+
+  it('lets go of a chosen opening when a change is chosen, so one thing is lit at a time', async () => {
+    await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' })] })
+
+    const row = await screen.findByTestId('compare-opening')
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('compare-change'))
+    expect(row).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('names the openings a consultant’s plan has against ours above the changes', async () => {
+    await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' })] })
+
+    const openings = await screen.findByTestId('compare-openings')
+    const changes = screen.getByTestId('compare-change')
+    expect(openings.compareDocumentPosition(changes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows neither list when the comparison found no opening and nothing moved', async () => {

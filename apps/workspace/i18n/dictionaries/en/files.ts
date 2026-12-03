@@ -1399,6 +1399,8 @@ export const files = {
       metres: '{value} m',
       millimetres: '{value} mm',
       show: '{title}. Show on the sheet.',
+      measured: 'Measured: {shift}',
+      measuredOnSheet: 'Measured on the sheet: {shift}',
     },
     recheck: {
       heading: 'Open marks from {name}',

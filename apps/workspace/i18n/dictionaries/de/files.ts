@@ -1417,6 +1417,8 @@ export const files: typeof en.files = {
       metres: '{value} m',
       millimetres: '{value} mm',
       show: '{title}. Auf dem Blatt zeigen.',
+      measured: 'Gemessen: {shift}',
+      measuredOnSheet: 'Auf dem Blatt gemessen: {shift}',
     },
     recheck: {
       heading: 'Offene Anmerkungen aus {name}',

@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import { ChangeList, ChangesRail } from './change-list'
 import type { MarkPlaces } from './mark-place'
 import { RecheckList } from './recheck-list'
+import { heldMoves } from './lib/findings'
 import { PlanFindingsList } from './plan-findings'
 import { usePlanFindings } from './use-plan-findings'
 import { useMarkRecheck } from './use-mark-recheck'
@@ -162,6 +163,11 @@ export function RevisionCompare({
   const onPage = useMemo(() => regionsOnPage(numbered, current), [numbered, current])
   const activeRegion = useActiveRegion()
   const plan = usePlanFindings(answers, shown, current)
+  const moved = useMemo(() => heldMoves(plan.findings.moves, numbered), [plan.findings.moves, numbered])
+  const heldWords = useMemo(
+    () => new Map([...moved.held].map(([number, moves]) => [number, moves.map(({ move }) => plan.words.move(move).measured)])),
+    [moved, plan.words],
+  )
 
   const recheck = useMarkRecheck(newer.id, older.id)
   const [shownMark, setShownMark] = useState<RecheckedMark | null>(null)
@@ -246,6 +252,8 @@ export function RevisionCompare({
   const showRegion = (number: number): void => {
     const entry = numbered.find((candidate) => candidate.number === number)
     setChangesOpen(false)
+    plan.show(null)
+    setShownMark(null)
     activeRegion.pin(number)
     if (entry) goToPage(entry.region.page)
     reveal.current = `[data-region="${number}"]`
@@ -346,7 +354,10 @@ export function RevisionCompare({
     setChangesFolded(!changesFolded)
     rememberChangesFolded(!changesFolded)
   }
-  const findingsList = <PlanFindingsList findings={plan.findings} words={plan.words} shown={plan.shown} onShow={showFinding} />
+  const openingsList = <PlanFindingsList only="openings" findings={plan.findings} words={plan.words} shown={plan.shown} onShow={showFinding} />
+  const findingsList = (
+    <PlanFindingsList only="moves" findings={{ ...plan.findings, moves: moved.loose }} words={plan.words} shown={plan.shown} onShow={showFinding} />
+  )
   const recheckList = <RecheckList recheck={recheck} shown={shownMark?.annotationId ?? null} onShow={showMark} />
   const sheetName = sharedSheetName(older.filename, newer.filename)
   const changesButton = (
@@ -533,7 +544,9 @@ export function RevisionCompare({
               loadingPage={loadingPage}
               error={markError}
               onRetry={() => askedPage !== null && markPage(askedPage)}
+              openings={openingsList}
               findings={findingsList}
+              held={heldWords}
               recheck={recheckList}
               onFold={toggleChanges}
               id={changesId}
@@ -565,7 +578,9 @@ export function RevisionCompare({
                   error={markError}
                   onRetry={() => askedPage !== null && markPage(askedPage)}
                   action={markButton}
+                  openings={openingsList}
                   findings={findingsList}
+                  held={heldWords}
                   recheck={recheckList}
                   className="min-h-0"
                 />

@@ -14,7 +14,7 @@ import type { CompareRegion } from './types'
 
 export interface FindingWords {
   opening: (opening: CompareOpening) => { name: string; state: string }
-  move: (move: CompareMove) => { title: string; note: string }
+  move: (move: CompareMove) => { title: string; note: string; measured: string }
 }
 
 export function useFindingWords(regions: readonly CompareRegion[]): FindingWords {
@@ -42,6 +42,7 @@ export function useFindingWords(regions: readonly CompareRegion[]): FindingWords
       return {
         title: t(unit === 'm' ? 'compare.moves.moved' : 'compare.moves.movedOnSheet', { what, shift }),
         note: found.scale ? t('compare.moves.scale', { scale: found.scale }) : t('compare.moves.noScale'),
+        measured: t(unit === 'm' ? 'compare.moves.measured' : 'compare.moves.measuredOnSheet', { shift }),
       }
     },
     [t, locale, regions],
@@ -54,9 +55,10 @@ export interface PlanFindingsListProps {
   words: FindingWords
   shown: string | null
   onShow: (key: string, page: number) => void
+  only: 'openings' | 'moves'
 }
 
-export function PlanFindingsList({ findings, words, shown, onShow }: PlanFindingsListProps): JSX.Element | null {
+export function PlanFindingsList({ findings, words, shown, onShow, only }: PlanFindingsListProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { apart, matched } = findings.openings
   const openings = apart.length + matched.length
@@ -94,10 +96,10 @@ export function PlanFindingsList({ findings, words, shown, onShow }: PlanFinding
       />
     )
   }
-  if (openings === 0 && findings.moves.length === 0) return null
+  if (only === 'openings' ? openings === 0 : findings.moves.length === 0) return null
   return (
     <>
-      {openings > 0 && (
+      {only === 'openings' && (
         <section className="space-y-1" aria-labelledby="compare-openings-heading" data-testid="compare-openings">
           <SectionLabel as="h2" id="compare-openings-heading">
             {t('compare.openings.heading', { count: openings })}
@@ -110,7 +112,7 @@ export function PlanFindingsList({ findings, words, shown, onShow }: PlanFinding
           )}
         </section>
       )}
-      {findings.moves.length > 0 && (
+      {only === 'moves' && (
         <section className="space-y-1" aria-labelledby="compare-moves-heading" data-testid="compare-moves">
           <SectionLabel as="h2" id="compare-moves-heading">
             {t('compare.moves.heading', { count: findings.moves.length })}
