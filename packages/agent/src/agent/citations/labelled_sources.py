@@ -13,6 +13,8 @@ from agent.citations.report_layout import plain_spaces
 
 _LABELLED_LINE_RE = re.compile(r"^(?P<lead>[^\S\n]*[-*][^\S\n]*)\[(?P<label>[^\[\]\n]+)\](?!\()[^\S\n]*(?P<rest>.*)$")
 _NOT_A_LABEL_RE = re.compile(r"^(?:\d+|\^\d+|[ xX])$")
+_INLINE_LABEL_RE = re.compile(r"\[([^\[\]\n]+)\](?!\()")
+_UNLABELLED_LINE_RE = re.compile(r"^(?P<lead>[^\S\n]*[-*][^\S\n]+)(?P<rest>[^\[\s].*)$")
 
 
 def number_labelled_sources(text: str) -> str:
@@ -31,6 +33,7 @@ def number_labelled_sources(text: str) -> str:
         if not inside(offset, code):
             lines[index] = _numbered_line(original, numbers, counter)
         offset += len(original) + 1
+    _number_lines_cited_by_key(lines, heading, numbers, counter)
     if not numbers:
         return "\n".join(lines)
     body = "\n".join(lines[:heading])
@@ -50,6 +53,33 @@ def _numbered_line(line: str, numbers: dict[str, int], counter: Iterator[int]) -
     numbers.setdefault(label, number)
     reference = rest if label.casefold() in rest.casefold() else ", ".join(part for part in (label, rest) if part)
     return f"{lead}[{number}] {reference}"
+
+
+def _number_lines_cited_by_key(lines: list[str], heading: int, numbers: dict[str, int], counter: Iterator[int]) -> None:
+    body = "\n".join(lines[:heading])
+    code = code_spans(body)
+    for match in _INLINE_LABEL_RE.finditer(plain_spaces(body)):
+        label = match.group(1).strip()
+        if inside(match.start(), code) or label in numbers or not _may_be_a_key(label):
+            continue
+        index = _unnumbered_line_of(lines, heading, label.split(",")[0].casefold())
+        if index is not None:
+            numbers[label] = next(counter)
+            lines[index] = _UNLABELLED_LINE_RE.sub(rf"\g<lead>[{numbers[label]}] \g<rest>", lines[index])
+
+
+def _unnumbered_line_of(lines: list[str], heading: int, work: str) -> int | None:
+    if len(work) < 4:
+        return None
+    for index in range(heading + 1, len(lines)):
+        line = _UNLABELLED_LINE_RE.match(lines[index])
+        if line and plain_spaces(line.group("rest")).casefold().startswith(work):
+            return index
+    return None
+
+
+def _may_be_a_key(label: str) -> bool:
+    return not _NOT_A_LABEL_RE.match(label) and not ORIGIN_TOKEN_RE.match(f"[{label}]")
 
 
 def _heading_index(lines: list[str], code: list[tuple[int, int]]) -> int | None:
