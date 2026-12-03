@@ -20,12 +20,15 @@ Namer = Callable[[bytes, str | None], tuple[Mapping[str, str], Mapping[str, str]
 SORT_SLOT = "count:sort"
 MEANS_SLOT = "count:means"
 SAMPLE_SLOT = "count:sample"
+ALIKE_SLOT = "count:alike"
 TIMEOUT_S = 10.0
 NAMED_PAGE_PX = 2400
 MAX_KINDS = 40
 MAX_KIND_CHARS = 60
 MAX_LOOKS_CHARS = 160
 SAMPLE_YES = 0.5
+SURE = 0.9
+NOTHING = "nothing to count"
 
 _SHOWN = (
     "An architect's whole sheet; red frames mark places that are drawn alike. Then some of those places close up. "
@@ -33,6 +36,14 @@ _SHOWN = (
 )
 _WHAT = "What are the places framed in red, as drawn on this sheet?"
 _MEANS = "Does «{kind}» name the same kind of thing as «{what}», in any language? A plural is its singular."
+_ALIKE_SHOWN = (
+    "Close-ups of places on one architect's sheet, each framed in red, what is around it faded. "
+    "First places known to be «{kind}»:"
+)
+_ALIKE_THEN = "Then other places on the same sheet:"
+_ALIKE = (
+    "Are the places shown second the same kind of thing as those shown first, perhaps drawn larger, smaller or turned?"
+)
 _SAMPLE_SHOWN = "An architect's whole sheet; a red frame marks one place."
 _SAMPLE = (
     "Is the framed place a sample in the sheet's legend or key, shown there beside its explanation, rather than one "
@@ -123,9 +134,54 @@ def sorted_into(
     picked = tuple(None if answer is None else answer.choice("kind")[1] or None for answer in answers)
     if all(kind is None for kind in picked):
         return None
+    picked = _held_to_the_sure(sheet, found, picked, deadline)
     if all(kind is not None for kind in picked):
         sheet.memo[key] = picked
     return picked
+
+
+def _references(found: Sequence[Group], picked: Sequence[Shares | None]) -> dict[str, Group]:
+    sure: dict[str, Group] = {}
+    for group, shares in zip(found, picked, strict=True):
+        kind = top(shares)
+        if kind is not None and kind != NOTHING and shares[kind] >= SURE:
+            sure.setdefault(kind, group)
+    return sure
+
+
+def _held_to_the_sure(
+    sheet: Sheet, found: Sequence[Group], picked: tuple[Shares | None, ...], deadline: float
+) -> tuple[Shares | None, ...]:
+    sure = _references(found, picked)
+    asked = [
+        (n, top(shares))
+        for n, shares in enumerate(picked)
+        if top(shares) in sure and sure[top(shares)] is not found[n] and shares[top(shares)] < SURE
+    ]
+    if not asked:
+        return picked
+    states = [
+        [
+            decisions.text_part(_ALIKE_SHOWN.format(kind=kind)),
+            decisions.image_part(symbol_views.closeups_png(sheet, sure[kind].members)),
+            decisions.text_part(_ALIKE_THEN),
+            decisions.image_part(symbol_views.closeups_png(sheet, found[n].members)),
+        ]
+        for n, kind in asked
+    ]
+    question = {"alike": decisions.noul(_ALIKE, true="The same kind", false="Another kind")}
+    try:
+        answers = decisions.decide_many_blocking(
+            states, question, slot=ALIKE_SLOT, timeout=TIMEOUT_S, deadline=deadline
+        )
+    except Exception:  # noqa: BLE001 - a group not held to the sure ones keeps its own sorting
+        return picked
+    held = list(picked)
+    for (n, kind), answer in zip(asked, answers, strict=True):
+        alike = None if answer is None else answer.noul("alike")
+        if alike is not None:
+            held[n] = {kind: alike, NOTHING: 1 - alike}
+    return tuple(held)
 
 
 def meaning(sheet: Sheet, what: str, kinds: Sequence[str]) -> frozenset[str] | None:

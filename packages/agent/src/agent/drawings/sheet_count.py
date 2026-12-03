@@ -23,7 +23,7 @@ ShareBox = tuple[float, float, float, float]
 POINT_SHARE = 0.004
 ONE_SYMBOL_PT = 1.5 * sheet_symbols.MAX_SYMBOL_PT
 MAX_SUGGESTIONS = 8
-NOTHING = "nothing to count"
+NOTHING = sheet_kinds.NOTHING
 CLEAR = 0.6
 _NOTHING_LOOKS = (
     "lettering, a dimension or its tick, a grid or axis mark, an arrow, a hatch, a piece of wall, stair or railing, "

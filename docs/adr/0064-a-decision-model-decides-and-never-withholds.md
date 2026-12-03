@@ -289,7 +289,7 @@ confirmed AI processing is not shown to it.
 
 **Use 14 — the whole sheet read once** (`drawings/sheet_reading.py`, slot
 `sheet:reading`; the count, `drawings/sheet_kinds.py`, slots `count:sort`,
-`count:means` and `count:sample`; rewritten 2026-12-03). Room
+`count:means`, `count:alike` and `count:sample`; rewritten 2026-12-03). Room
 detection asks the image model once per page and keeps the answer with the sheet, so per
 document version. The state is the whole page: the PDF's own raster where the
 file is at hand, else a render of its linework and text, with a red tag on each
@@ -327,7 +327,11 @@ those kinds and "nothing to count" (`count:sort`). The state is the whole page
 with the group's places framed in red, and up to nine of them close up, each with
 its surroundings faded. Words a person typed are matched to the sheet's kinds by
 one `noul` per kind (`count:means`, "Türen" names "door"); words that match none
-are offered to Jev as a kind of their own. A group counts for sure when its top
+are offered to Jev as a kind of their own. A group sorted into a kind with a share under 0.9 is then shown beside the
+group sorted into that kind most surely, both close up with their surroundings,
+and asked whether it is the same kind of thing (`count:alike`); that answer
+replaces its share. A group that has no sure group of its kind keeps its own.
+A group counts for sure when its top
 choice is the kind asked for with a share of 0.6 or more; a top choice under 0.6
 leaves the group to check, and a group whose top choice is another kind is not
 counted. A group Jev did not answer (a timeout, an error) is left to check and
