@@ -14,7 +14,8 @@ from agent.drawings.sheet_types import inert
 SLOT = "count:look"
 TIMEOUT_S = 10.0
 CONCURRENCY = 12
-CROP_PX = 192
+CROP_PX = 384
+MIN_CROP_PX = 256
 SYMBOL_PX = 40
 MAX_PAGE_PX = 8000
 CONTEXT_SHARE = 1.0
@@ -73,8 +74,12 @@ def crop_png(sheet: Sheet, box: Box, long_side: int, framed: bool = True) -> byt
         inner = [(box[0] - window[0]) * factor - 2, (box[1] - window[1]) * factor - 2]
         inner += [(box[2] - window[0]) * factor + 2, (box[3] - window[1]) * factor + 2]
         draw.rectangle(inner, outline=sheet_reading.TAG_COLOUR, width=2)
-    if max(crop.size) > CROP_PX:
+    long_px = max(crop.size)
+    if long_px > CROP_PX:
         crop.thumbnail((CROP_PX, CROP_PX))
+    elif long_px < MIN_CROP_PX:
+        grow = MIN_CROP_PX / max(long_px, 1)
+        crop = crop.resize((max(1, round(crop.width * grow)), max(1, round(crop.height * grow))))
     buffer = io.BytesIO()
     crop.save(buffer, "PNG")
     return buffer.getvalue()

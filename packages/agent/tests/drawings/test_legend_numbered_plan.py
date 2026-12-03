@@ -214,3 +214,23 @@ class TestCountingOnAScan:
         found = sheet_count.count(plan_sheet(_scan()), None, Request(page=1), at=WC_AT)
 
         assert isinstance(found, Count) and found.example is not None and found.total == 0
+
+
+class TestALegendEntryOnSeveralLines:
+    LINES = ("4. Duschen", "4. Showers", "8. WC Herren", "8. Men's Restroom", "10. Lager", "Maßstab 1:100")
+    KEYS = {"4", "8", "10", "Duschen"}
+
+    def test_one_line_of_an_entry_brings_the_entry_whole_without_its_number(self):
+        from agent.drawings.sheet_reading import whole_entries
+
+        assert whole_entries(("8. WC Herren",), self.LINES, self.KEYS) == ("WC Herren", "Men's Restroom")
+
+    def test_a_printed_name_that_points_to_a_numbered_entry_gets_the_same_name(self):
+        from agent.drawings.sheet_reading import whole_entries
+
+        assert whole_entries(("4. Showers",), self.LINES, self.KEYS) == ("Duschen", "Showers")
+
+    def test_a_line_without_a_label_stays_as_it_is(self):
+        from agent.drawings.sheet_reading import whole_entries
+
+        assert whole_entries(("Maßstab 1:100",), self.LINES, self.KEYS) == ("Maßstab 1:100",)

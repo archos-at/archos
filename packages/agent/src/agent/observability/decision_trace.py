@@ -21,11 +21,14 @@ def decision_observation(
     cost_usd: float | None = None,
     decided: int | None = None,
     skipped: str | None = None,
+    detail: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     body_in: dict[str, Any] = {"questions": list(questions), "states": states}
     body_out: dict[str, Any] = {"decided": states if decided is None else decided}
     if skipped:
         body_out["skipped"] = skipped
+    if detail:
+        body_out["detail"] = detail
     if answers:
         body_out["answers"] = [dict(answer) for answer in answers]
     if model:

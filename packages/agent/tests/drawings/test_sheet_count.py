@@ -126,3 +126,17 @@ def test_a_dense_sheet_is_counted_whole_and_fast():
 
     assert time.perf_counter() - started < 3.0
     assert found.total == 59 and found.with_example == 60
+
+
+def test_a_small_symbol_is_shown_to_the_model_at_least_as_large_as_it_needs(sixteen):
+    import io
+
+    from PIL import Image
+
+    from agent.drawings import symbol_look
+
+    page, places = sixteen
+    sheet = sheet_of(page)
+    x, y = page.shown(*places[0])
+    png = symbol_look.crop_png(sheet, (x - 2, y - 2, x + 2, y + 2), 1600)
+    assert max(Image.open(io.BytesIO(png)).size) >= symbol_look.MIN_CROP_PX
