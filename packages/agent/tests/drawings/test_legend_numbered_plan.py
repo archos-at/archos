@@ -179,7 +179,7 @@ class TestCountingOnThePlan:
         assert found.read and found.looked_for == "doors" and found.example is None
         assert found.total == len(range(0, looked_at, 3)) and len(found.unsure) == len(range(1, looked_at, 3))
         assert found.suggestions[0].kind == "door"
-        assert "sure place(s) of «doors»" in sheet_count.render_count(found)
+        assert "more to check («doors», page 1" in sheet_count.render_count(found)
 
     def test_a_box_without_a_symbol_named_offers_what_it_holds_to_count(self, monkeypatch):
         monkeypatch.setenv("DECISIONS_ENABLED", "true")
@@ -188,7 +188,7 @@ class TestCountingOnThePlan:
         found = sheet_count.count(plan_sheet(PLAN_PDF), DOORS_AREA, Request(page=1))
 
         assert found.total == 0 and found.suggestions and found.suggestions[0].kind == "door"
-        assert "Seen in the area, to count next: door (" in sheet_count.render_count(found)
+        assert "Also seen here, to count next (pass the word as `what`): door (" in sheet_count.render_count(found)
 
 
 class TestCountingOnAScan:

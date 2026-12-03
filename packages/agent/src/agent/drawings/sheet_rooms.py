@@ -300,7 +300,7 @@ def _read_rooms(sheet: Sheet, levels: _Levels, reading: sheet_reading.SheetReadi
         faces.append(Face(face, filled, weight, anchor, _stamps_inside(sheet, filled, anchor), label.text, label.name))
     lightest = levels.lightest
     for space in reading.spaces:
-        if space.is_room < sheet_reading.SURE or lightest is None:
+        if space.is_room < sheet_reading.LIKELY or lightest is None:
             continue
         face = _face_at(lightest, space.anchor)
         if face is None or any(room.filled.contains(face.representative_point()) for room in faces):

@@ -303,21 +303,37 @@ sheet, area not measured". A face no label and no "room" answer claims (a wall
 fill, hatch, door swing or cubicle) is dropped, not listed. Without an answer the
 closed outlines are listed as before, named by their stamps.
 
-`sheet:symbol` reads what a symbol pointed at is, and the legend line that
-explains it. `count:look` counts one kind in an area. Each symbol-sized place
-(the linework's touching thin lines, or the ink blobs of a scan) is shown to Jev
-as one square crop of the same size, framed in red, white beyond the page edge
-(the endpoint refuses an image with a side under 256 px). Jev answers whether it
-is the same as the example pointed at, or the thing named in words ("doors"),
-and what kind it is. Words are first read as one of those kinds (`count:kind`).
-A place Jev names as that kind (0.5 or more) is counted. A place it names as
-another countable kind is never counted (a WC with its cubicle door in view is
-not a door); it is listed as unsure only where the yes or the linework still
-points to it. Otherwise a yes of 0.75 or more counts it,
-and a yes of 0.4 or more where the linework matches the example; a yes of 0.4 or
-a linework match alone lists it as unsure. The kinds seen are offered as what to count
-next, never as the result. No answer leaves the linework's match of the example.
-A count never refuses.
+`sheet:symbol` reads what a symbol pointed at is, from a square crop of it and
+the whole page beside it, and the legend line that explains it. `count:look`
+counts one kind in an area. The places are the symbol-sized groups of touching
+thin lines, or on a scan the ink blobs (`scipy.ndimage.label`). Before any is
+shown to Jev, what is plainly no symbol is dropped: runs of glyphs side by side
+(text, also on a scan), places inside a printed text box, and a legend's samples
+(a column of two or more symbols each followed by its line of text). Outlines
+nested in one another, a basin's rim and its bowl, are one place. Each place is
+shown as one square crop of the same size, framed in red, white beyond the page
+edge (the endpoint refuses an image with a side under 256 px). Jev answers
+whether it is the same as the example pointed at, or the thing named in words
+("doors"), and what kind it is. Words that are one of those kinds' ids ("door",
+"wc") are that kind; other words are first read as one (`count:kind`). A place
+Jev names as that kind (0.5 or more) is counted. A place it names as another
+countable kind is never counted (a WC with its cubicle door in view is not a
+door), and is listed to check only on a clear yes (0.75 or more) or a linework
+match. Otherwise a clear yes counts it when the kind answer gives the named kind
+a share of 0.2 or more (a basin with a clear yes to "door" but no share of door
+stays to check), and a yes of 0.4 or more counts it where the linework matches
+the example; a yes of 0.4 or a linework match alone lists it to check. A place
+Jev did not answer (a timeout, an error) is listed to check, or counted where the
+linework matches the example. A count has a budget of 60 seconds, well under the
+tool's: no call starts after it, and what was not looked at by then is listed to
+check and said so. A place cap still applies (600); when it bites the answer says
+how many were not looked at. The kinds seen are offered as what to count next,
+never as the result, and only countable kinds (never text, marks, "other").
+Without any answer, an example's linework match is the count; words without any
+answer give no number, never a zero. With words and a point, the words say what
+to count and the point marks one of them: it is set apart as the example and its
+linework backs the answers. A legend's sample pointed at is never counted with
+the rest. A count never refuses.
 
 **Use 15 — what became of an open mark on the newer revision**
 (`knowledge/revision_recheck.py`, slot `revision:recheck`; added 2026-12-02).

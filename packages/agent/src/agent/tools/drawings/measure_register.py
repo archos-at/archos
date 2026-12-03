@@ -42,6 +42,7 @@ from agent.drawings.sheet_proposal import proposal_for
 from agent.drawings.sheet_proposal import proposal_lines
 from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_rooms import render_rooms
+from agent.drawings.symbol_look import MAX_WHAT_CHARS
 from agent.knowledge.restricted_use import may_name
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -146,7 +147,9 @@ class DrawingMeasureInput(BaseModel):
     points: list[list[float]] = Field(
         default_factory=list, max_length=60, description="[[x, y], ...] for 'path' and 'area', in order."
     )
-    what: str | None = Field(default=None, max_length=60, description="For 'count': what to count, e.g. 'doors'.")
+    what: str | None = Field(
+        default=None, max_length=MAX_WHAT_CHARS, description="For 'count': what to count, e.g. 'doors'."
+    )
     snap: bool = Field(
         default=True,
         description="False: the points as given, off any linework.",

@@ -268,12 +268,14 @@ async def test_a_count_from_one_point_counts_the_symbol_pointed_at_on_the_whole_
     assert found["unsure"] == [] and found["read"] is False and found["lookedFor"] is None
 
 
-async def test_a_count_of_a_thing_named_in_words_without_the_model_counts_nothing_and_says_so(looked_up) -> None:
+async def test_a_count_in_words_without_the_model_says_it_could_not_look_and_never_shows_zero(looked_up) -> None:
     loaded = await _loaded()
 
-    found = tape.measured(loaded, _request("count", [], what="doors"))["count"]
+    answer = tape.measured(loaded, _request("count", [], what="doors"))
 
-    assert found["total"] == 0 and found["lookedFor"] == "doors" and found["example"] is None
+    assert "count" not in answer
+    assert "could not be looked at just now" in answer["noNumber"]["reason"]
+    assert "not a count of zero" in answer["noNumber"]["reason"]
 
 
 async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_states_it(looked_up) -> None:

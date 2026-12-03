@@ -1,0 +1,5 @@
+---
+# area: documents
+fixes:
+  - |
+    A count now always answers within a minute: places it could not look at in time are listed to check instead of being dropped. When the sheet could not be looked at, a count by name says so instead of showing 0, and tapping empty paper offers what to count instead of counting nothing.

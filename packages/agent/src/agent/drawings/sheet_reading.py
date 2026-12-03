@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import re
+import time
 from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Sequence
@@ -26,7 +27,7 @@ MAX_LINES = 200
 MAX_SPACES = 40
 MAX_LABEL_CHARS = 30
 MAX_LINE_CHARS = 80
-SURE = 0.5
+LIKELY = 0.5
 ALSO_MEANT = 0.2
 MAX_MEANINGS = 2
 PAPER = 255
@@ -154,7 +155,7 @@ class Label:
 
     @property
     def is_room(self) -> bool:
-        return self.names_room >= SURE
+        return self.names_room >= LIKELY
 
     @property
     def name(self) -> str:
@@ -409,7 +410,7 @@ def answered(
         names = decision.noul(f"label{number}")
         if names is None:
             return None
-        meanings = whole_entries(_meanings(decision, f"means{number}", lines), lines, keys) if names >= SURE else ()
+        meanings = whole_entries(_meanings(decision, f"means{number}", lines), lines, keys) if names >= LIKELY else ()
         read_labels.append(Label(label.text, label.places, round(names, 3), meanings))
     read_spaces = []
     for space in spaces:
@@ -463,20 +464,37 @@ def read(sheet: Sheet, labels: Sequence[LabelCandidate], spaces: Sequence[SpaceC
     return reading
 
 
-def read_symbol(sheet: Sheet, box: Box) -> SymbolReading | None:
+def _symbol_state(sheet: Sheet, box: Box, crop: bytes | None) -> list:
+    page = decisions.image_part(page_png(sheet, frame=box))
+    if crop is None:
+        return [
+            decisions.text_part("An architect's sheet, the whole page. A red frame marks the symbol asked about."),
+            page,
+        ]
+    return [
+        decisions.text_part(
+            "The symbol asked about, close up and framed in red; then the whole architect's sheet with the same frame."
+        ),
+        decisions.image_part(crop),
+        page,
+    ]
+
+
+def read_symbol(
+    sheet: Sheet, box: Box, crop: bytes | None = None, deadline: float | None = None
+) -> SymbolReading | None:
     key = ("symbol_reading", tuple(round(value) for value in box))
     if key in sheet.memo:
         return sheet.memo[key]
+    left = TIMEOUT_S if deadline is None else min(TIMEOUT_S, deadline - time.monotonic())
+    if left <= 0:
+        return None
     lines = sheet_lines(sheet, set())
     asked = {"kind": decisions.choice(_SYMBOL, SYMBOL_KINDS)}
     if lines:
         asked["means"] = decisions.choice(_SYMBOL_MEANS, _line_options(lines))
-    state = [
-        decisions.text_part("An architect's sheet, the whole page. A red frame marks the symbol asked about."),
-        decisions.image_part(page_png(sheet, frame=box)),
-    ]
     try:
-        decision = decisions.decide_blocking(state, asked, slot=SYMBOL_SLOT, timeout=TIMEOUT_S)
+        decision = decisions.decide_blocking(_symbol_state(sheet, box, crop), asked, slot=SYMBOL_SLOT, timeout=left)
     except Exception:  # noqa: BLE001 - a symbol the model did not name is still counted
         return None
     if decision is None:
