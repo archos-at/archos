@@ -970,8 +970,9 @@ agent (`drawing_measure`) and an outside agent.
     `idempotencyKey` makes a repeat answer the first result); the agent's call is one
     proposal card for the whole batch that the person accepts. No browser loop
     (ADR-0121). The count list has no per-row selection, so it is all or nothing.
-  * *Not built:* openings wider than 1.2 m (an open kitchen) are not closed, so such a
-    room is refused; walls drawn in the same weight as furniture let furniture touching
+  * *Not built:* openings wider than 1.2 m (an open kitchen) are not closed around a
+    clicked point, so such a room is refused (the page reading closes up to 2.5 m for a
+    labelled room); walls drawn in the same weight as furniture let furniture touching
     a wall cut the room; a symbol drawn at another scale, rotated by other than a
     quarter, or crossed by other lines is not counted.
 
@@ -1032,8 +1033,8 @@ for the person's review view (`document-measure`, no points), the agent
     nothing.
   * *Not built:* a lighter partition inside a heavier envelope is not followed (the
     first weight that yields rooms wins, as `room` does), so a flat drawn with heavy
-    outer walls and light partitions is one room; an opening wider than 1.2 m leaves
-    the room open; the room schedule check does not yet pass the person's calibrations.
+    outer walls and light partitions is one room; an opening wider than 2.5 m leaves
+    a labelled room open, and wider than 1.2 m an unlabelled one; the room schedule check does not yet pass the person's calibrations.
 
 ### One reading of the whole sheet (2026-12-03)
 
@@ -1053,7 +1054,11 @@ exactly.
     alone, a decimal figure on a dimension line, a level, an opening size or a scale
     note) is never offered as a label. Each label takes, from the heaviest weight to
     the lightest, the face holding that one label, the lines of one room stamp
-    counting once (`room_reading.read_rooms`). A label whose walls do not close is
+    counting once (`room_reading.read_rooms`). A label no face holds at openings up to
+    1.2 m is tried again with openings up to 2.5 m closed (`Levels.wider`,
+    `MAX_UNGLAZED_OPENING_M`): a structural plan draws windows as bare gaps in the
+    wall, and the room behind them still has its outline. A text inside such a face is
+    offered to the model as a label too. A label whose walls do not close even then is
     listed as "seen on the sheet, area not measured", with empty `points`. An
     unlabelled space is offered only where walls close it, not dimension lines alone
     (`room_reading._walled`). Faces nobody claims are dropped. Without the decision model the closed outlines are listed as before. The

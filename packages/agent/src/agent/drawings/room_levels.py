@@ -24,6 +24,7 @@ from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
 
 MIN_CLEAR_WIDTH_M = 0.6
+MAX_UNGLAZED_OPENING_M = 2.5
 _TOUCH_PT = 0.5
 _LABEL_PRECISION_PT = 1.0
 
@@ -53,8 +54,8 @@ def _tried_weights(weights: set[float]) -> list[float]:
 
 
 class Levels:
-    def __init__(self, sheet: Sheet, barriers: Sequence[int], metres: float) -> None:
-        self.sheet, self.barriers, self.metres = sheet, barriers, metres
+    def __init__(self, sheet: Sheet, barriers: Sequence[int], metres: float, opening_m: float = MAX_OPENING_M) -> None:
+        self.sheet, self.barriers, self.metres, self.opening_m = sheet, barriers, metres, opening_m
         self.weight_of = {index: sheet_room.weight_of(sheet, index) for index in barriers}
         self.weights = _tried_weights(set(self.weight_of.values()))
         self.built: dict[float, Level] = {}
@@ -62,7 +63,7 @@ class Levels:
     def at(self, weight: float) -> Level:
         if weight not in self.built:
             kept = [index for index in self.barriers if self.weight_of[index] >= weight]
-            drawn = sheet_room.faces(self.sheet, kept, MAX_OPENING_M / self.metres)
+            drawn = sheet_room.faces(self.sheet, kept, self.opening_m / self.metres)
             skipped = sheet_furniture(self.sheet, drawn)
             page_area = self.sheet.width_pt * self.sheet.height_pt
             faces = [
@@ -75,6 +76,13 @@ class Levels:
 
     def __iter__(self) -> Iterator[Level]:
         return (self.at(weight) for weight in self.weights)
+
+    def wider(self) -> Levels:
+        kept = self.sheet.memo.setdefault("wider_levels", {})
+        key = (tuple(self.barriers), self.metres)
+        if key not in kept:
+            kept[key] = Levels(self.sheet, self.barriers, self.metres, MAX_UNGLAZED_OPENING_M)
+        return kept[key]
 
     @property
     def lightest(self) -> Level | None:

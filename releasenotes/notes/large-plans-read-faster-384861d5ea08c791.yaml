@@ -3,3 +3,6 @@
 fixes:
   - |
     Rooms on large, dense plans are read about four times faster.
+  - |
+    Rooms whose windows are drawn as plain gaps in the wall, as on a structural
+    engineer's plan, are now measured too, instead of being left out.
