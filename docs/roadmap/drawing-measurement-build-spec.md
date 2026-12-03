@@ -951,12 +951,13 @@ agent (`drawing_measure`) and an outside agent.
     doors in four turns, mirrored, beside a larger door and a square of the leaf's
     size: from any one of them the other 15 are counted, 16 with the example.
   * *The person:* the measure strip has Room (key A) and Count (key Z). A click
-    into a room shows its outline and area in the draft card, with the room stamp and
+    into a room shows its outline and area in the draft card, headed by the room stamp,
+    which also fills the name the kept area carries on the sheet, and
     whether its printed area agrees, kept as a `polygon` like an area (the server
     measures the kept points again). Two corners around a symbol show every find
     besides the example as a numbered box and the example as a dashed box labelled
-    Example; the card reads "14 besides the example" and, under it, "If the example
-    itself sits in the drawing, not in a legend: 15 in all". Keep as annotation keeps
+    Example; the card reads "14 more like this one" and, under it, "15 in all with
+    this one, if it is in the drawing and not in a legend". Keep as annotation keeps
     the count as one region annotation over the example, named by the person
     ("Doors: 14 besides the example").
   * *Findings from a count (2026-12-02):* Mark all as findings, beside Keep, asks which

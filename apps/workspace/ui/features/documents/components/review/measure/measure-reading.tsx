@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
-import { formatRounded, formatScaleRatio, formatTolerance } from '../../../lib/tape-format'
+import { formatProvisional, formatRounded, formatScaleRatio, formatTolerance } from '../../../lib/tape-format'
 
 export type ShownReading = Pick<TapeMeasurement, 'value' | 'unit' | 'low' | 'high' | 'provenance'> &
   Partial<Pick<TapeMeasurement, 'scaleRatio' | 'printed' | 'printedCheck' | 'perimeter' | 'room'>>
@@ -51,6 +51,11 @@ export function MeasureReadingLines({
   const estimated = reading.provenance === 'vector_estimated'
   return (
     <div className="min-w-0 space-y-0.5" data-testid="measure-reading">
+      {reading.room && reading.room.length > 0 && (
+        <p className="text-name text-foreground truncate font-medium" data-testid="measure-reading-room">
+          {reading.room.join(' ')}
+        </p>
+      )}
       <p className="text-section text-foreground tabular-nums" data-testid="measure-reading-value">
         {reading.provenance === 'printed_figure'
           ? value
@@ -80,11 +85,6 @@ export function MeasureReadingLines({
           </>
         )}
       </p>
-      {reading.room && reading.room.length > 0 && (
-        <p className="text-meta text-muted-foreground" data-testid="measure-reading-room">
-          {t('review.measure.roomStamp', { name: reading.room.join(' · ') })}
-        </p>
-      )}
       {reading.printedCheck && (
         <p
           className={reading.printedCheck.agrees === false ? 'text-meta text-warning' : 'text-meta text-muted-foreground'}
@@ -97,7 +97,7 @@ export function MeasureReadingLines({
       {reading.perimeter != null && (
         <p className="text-meta text-muted-foreground tabular-nums" data-testid="measure-reading-perimeter">
           {t('review.measure.perimeter', {
-            value: formatRounded({ value: reading.perimeter, low: reading.perimeter, high: reading.perimeter, unit: 'm' }, locale),
+            value: formatProvisional(reading.perimeter, 'm', locale),
           })}
         </p>
       )}
@@ -117,7 +117,7 @@ export function MeasureDraftBody({
   onSetScale?: () => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(() => reading.room?.join(' ') ?? '')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const keep = async () => {

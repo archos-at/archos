@@ -99,9 +99,12 @@ export function SchedulePicker({ check }: { check: RoomScheduleCheck }): JSX.Ele
               {t('picker.loading')}
             </p>
           ) : candidates === 'error' ? (
-            <p role="alert" className="text-muted-foreground py-6 text-sm">
-              {t('picker.loadError')}
-            </p>
+            <div role="alert" className="space-y-3 py-6 text-sm">
+              <p className="text-muted-foreground">{t('picker.loadError')}</p>
+              <Button type="button" variant="secondary" size="sm" onClick={check.choose} data-testid="room-schedule-picker-retry">
+                {t('panel.retry')}
+              </Button>
+            </div>
           ) : list.length === 0 ? (
             <p className="text-muted-foreground py-6 text-sm" data-testid="room-schedule-picker-empty">
               {t('picker.empty')}

@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { Flag, X } from 'lucide-react'
+import { ChevronDown, Flag, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -79,11 +80,23 @@ function Notes({ result }: { result: RoomScheduleComparison }): JSX.Element {
           </ul>
         </section>
       )}
-      {columns.length > 0 && <p>{t('panel.columns', { columns: columns.join(', ') })}</p>}
-      {result.ignored_columns.length > 0 && (
-        <p>{t('panel.ignored', { columns: result.ignored_columns.map((title) => t('panel.quoted', { title })).join(', ') })}</p>
-      )}
-      <p>{t('panel.tolerance', { share, floor })}</p>
+      <Collapsible>
+        <CollapsibleTrigger
+          className="hover:text-foreground touch-target flex items-center gap-1 transition-colors duration-quick ease-out [&[data-state=open]>svg]:rotate-180"
+          data-testid="room-schedule-how"
+          data-attr="room-schedule-how"
+        >
+          {t('panel.howChecked')}
+          <ChevronDown aria-hidden className="size-3 transition-transform duration-quick ease-out motion-reduce:transition-none" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-1 pt-1">
+          {columns.length > 0 && <p>{t('panel.columns', { columns: columns.join(', ') })}</p>}
+          {result.ignored_columns.length > 0 && (
+            <p>{t('panel.ignored', { columns: result.ignored_columns.map((title) => t('panel.quoted', { title })).join(', ') })}</p>
+          )}
+          <p>{t('panel.tolerance', { share, floor })}</p>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }

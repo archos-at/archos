@@ -158,9 +158,14 @@ function CountResult({
     }
   }
   return (
-    <FloatingNote role="status" data-testid="measure-count" data-total={count.total} className="pointer-events-auto">
-      <span className="flex flex-col">
-        <span className="text-foreground font-medium tabular-nums" data-testid="measure-count-besides">
+    <FloatingNote
+      role="status"
+      data-testid="measure-count"
+      data-total={count.total}
+      className="pointer-events-auto flex-wrap max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:p-3"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="text-foreground font-medium tabular-nums max-sm:text-sm" data-testid="measure-count-besides">
           {said}
         </span>
         <span className="tabular-nums" data-testid="measure-count-with-example">
@@ -170,43 +175,47 @@ function CountResult({
       {state === 'kept' ? (
         <span>{t('review.measure.count.kept')}</span>
       ) : (
-        <>
-          <Input
-            value={name}
-            maxLength={120}
-            placeholder={t('review.measure.count.namePlaceholder')}
-            aria-label={t('review.measure.count.namePlaceholder')}
-            data-testid="measure-count-name"
-            className="h-7 w-36 text-xs"
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                void keep()
-              }
-            }}
-          />
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-7 pointer-coarse:h-11"
-            data-testid="measure-count-discard"
-            onClick={onDiscard}
-          >
-            {t('review.measure.discard')}
-          </Button>
-          <Button
-            size="sm"
-            className="h-7 pointer-coarse:h-11"
-            disabled={state === 'busy'}
-            data-testid="measure-count-keep"
-            onClick={() => void keep()}
-          >
-            {t('review.measure.count.keep')}
-          </Button>
-        </>
+        <Input
+          value={name}
+          maxLength={120}
+          placeholder={t('review.measure.count.namePlaceholder')}
+          aria-label={t('review.measure.count.namePlaceholder')}
+          data-testid="measure-count-name"
+          className="h-7 w-36 text-xs max-sm:h-11 max-sm:w-full max-sm:text-base"
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              void keep()
+            }
+          }}
+        />
       )}
-      {onFindings && <CountFindings count={count} page={page} name={name} onCreate={onFindings} />}
+      <span className="flex flex-wrap items-center gap-1.5 max-sm:[&_button]:flex-1">
+        {state !== 'kept' && (
+          <>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-7 pointer-coarse:h-11"
+              data-testid="measure-count-discard"
+              onClick={onDiscard}
+            >
+              {t('review.measure.discard')}
+            </Button>
+            <Button
+              size="sm"
+              className="h-7 pointer-coarse:h-11"
+              disabled={state === 'busy'}
+              data-testid="measure-count-keep"
+              onClick={() => void keep()}
+            >
+              {t('review.measure.count.keep')}
+            </Button>
+          </>
+        )}
+        {onFindings && <CountFindings count={count} page={page} name={name} onCreate={onFindings} />}
+      </span>
       {state === 'failed' && (
         <span role="alert" className="text-destructive">
           {t('review.measure.failed')}

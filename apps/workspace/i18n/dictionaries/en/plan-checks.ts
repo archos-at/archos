@@ -38,7 +38,7 @@ export const planChecks = {
       b: 'Levels and storey heights match',
     },
     areas: {
-      a: 'Room areas against the room schedule',
+      a: 'Room areas against the room list',
       b: 'Usable areas per unit match',
     },
     fire_escape: {
@@ -83,7 +83,7 @@ export const planChecks = {
     addPoint: 'Add check point',
     removePoint: 'Remove check point {number}',
     pointLabel: 'Check point {number}',
-    pointPlaceholder: 'e.g. room areas against the room schedule',
+    pointPlaceholder: 'e.g. room areas against the room list',
     noPoints: 'No check point yet. Add one so {productName} knows what to check.',
     starting: 'Starting…',
     proposedBy: 'Proposed by {productName}',

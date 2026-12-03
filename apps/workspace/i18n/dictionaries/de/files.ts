@@ -2014,12 +2014,11 @@ export const files: typeof en.files = {
         false: 'Gedruckte Fläche {figure} weicht ab, bitte prüfen',
         null: 'Gedruckte Fläche {figure}, nicht verglichen',
       },
-      roomStamp: 'Raumstempel: {name}',
       count: {
-        found: '{total} außer dem Beispiel',
-        withExample: 'Liegt das Beispiel selbst in der Zeichnung, nicht in einer Legende: {withExample} insgesamt',
+        found: '{total} weitere wie dieses',
+        withExample: 'Mit diesem {withExample} insgesamt, wenn es in der Zeichnung liegt und nicht in einer Legende',
         example: 'Beispiel',
-        keptNamed: '{name}: {total} außer dem Beispiel',
+        keptNamed: '{name}: {total} weitere wie dieses',
         namePlaceholder: 'Was, z. B. Türen',
         keep: 'Als Anmerkung behalten',
         kept: 'Als Anmerkung behalten',
@@ -2101,14 +2100,14 @@ export const files: typeof en.files = {
       refused: {
         uncalibrated: 'Für diesen Teil der Zeichnung ist kein Maßstab bekannt.',
         several_in_reach: 'Mehrere Ecken liegen in Reichweite. Zoomen Sie näher heran.',
-        none_in_reach: 'Hier liegt keine Linie in der Nähe. Klicken Sie näher an eine Kante.',
+        none_in_reach: 'Hier liegt keine Linie in der Nähe. Versuchen Sie es näher an einer Kante.',
         too_dense: 'Hier liegen zu viele Linien dicht beieinander. Zoomen Sie näher heran.',
         too_flat: 'Die Strecke trifft die Linie zu schräg. Messen Sie quer zur Wand.',
         two_regions: 'Die Messung reicht über zwei Zeichnungen mit verschiedenem Maßstab.',
         scan: 'Diese Seite ist ein Scan ohne Linien. Darauf lässt sich nicht messen.',
         not_an_area: 'Diese Ecken ergeben keine Fläche. Klicken Sie der Reihe nach um die Fläche.',
         no_room:
-          'Hier ist kein geschlossener Raum zu finden. Klicken Sie mitten in einen Raum oder messen Sie ihn mit „Fläche“.',
+          'Hier ist kein geschlossener Raum zu finden. Versuchen Sie es mitten im Raum oder messen Sie ihn mit „Fläche“.',
         no_symbol: 'Im Kasten liegt kein ganzes Symbol. Ziehen Sie den Kasten um das ganze Symbol.',
         other: 'Das lässt sich hier nicht messen.',
       },
@@ -2125,7 +2124,7 @@ export const files: typeof en.files = {
       scale: {
         button: {
           none: 'Ohne Maßstab',
-          estimated: 'Maßstab {ratio}, geschätzt',
+          estimated: 'Maßstab {ratio}, nicht bestätigt',
           one: 'Maßstab {ratio}',
           two: 'Maßstab {ratio} · {other}',
           count: '{count, plural, one {# Maßstab} other {# Maßstäbe}}',

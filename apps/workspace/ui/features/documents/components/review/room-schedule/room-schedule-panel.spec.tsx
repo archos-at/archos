@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import type { JSX } from 'react'
-import { render, screen, waitFor, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import type { RoomScheduleComparison } from '@/lib/documents/room-schedule-compare-wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { useRoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
@@ -132,6 +132,17 @@ describe('the room schedule check in the review', () => {
     return { review, onShow }
   }
 
+  it('offers to try again when the project’s files could not be loaded, and lists them then', async () => {
+    const listed = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementationOnce(async () => respond({}, 500))
+    render(<Harness review={fakeReview()} onShow={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'open' }))
+    const picker = await screen.findByTestId('room-schedule-picker')
+    fetchMock.mockImplementation(listed)
+    await userEvent.click(await within(picker).findByTestId('room-schedule-picker-retry'))
+    expect(await within(picker).findByText('Raumbuch.xlsx')).toBeInTheDocument()
+  })
+
   it('compares this plan with the chosen list through the one operation', async () => {
     await runCheck()
 
@@ -144,11 +155,13 @@ describe('the room schedule check in the review', () => {
     await runCheck()
 
     expect(screen.getByTestId('room-schedule-count-differs')).toHaveTextContent('Deviation1')
-    expect(screen.getByTestId('room-schedule-count-only_in_schedule')).toHaveTextContent('Only in schedule1')
+    expect(screen.getByTestId('room-schedule-count-only_in_schedule')).toHaveTextContent('Only in list1')
     const differs = screen.getByTestId('room-schedule-group-differs')
-    expect(within(differs).getByText('Area plan 12.40 m², schedule 14.20 m²')).toBeInTheDocument()
-    expect(screen.getByText('Area not printed: cannot be decided')).toBeInTheDocument()
+    expect(within(differs).getByText('Area plan 12.40 m², list 14.20 m²')).toBeInTheDocument()
+    expect(screen.getByText('No area printed on the plan, so not decided')).toBeInTheDocument()
     expect(screen.getByTestId('room-schedule-unread')).toHaveTextContent('Grundriss_EG.pdf: page 3 is a scan')
+    expect(screen.getByTestId('room-schedule-notes')).not.toHaveTextContent('Not compared')
+    fireEvent.click(screen.getByTestId('room-schedule-how'))
     expect(screen.getByTestId('room-schedule-notes')).toHaveTextContent('Not compared: "Soll-Fläche"')
   })
 
@@ -179,8 +192,8 @@ describe('the room schedule check in the review', () => {
         w: 0.05,
         h: 0.03,
         kind: 'defect',
-        body: 'Area plan 12.40 m², schedule 14.20 m²',
-        basis: 'Room schedule "Raumbuch.xlsx", row 12',
+        body: 'Area plan 12.40 m², list 14.20 m²',
+        basis: 'Room list "Raumbuch.xlsx", row 12',
         finding: 'deviation',
         subject: '1.01',
       },
@@ -195,7 +208,7 @@ describe('the room schedule check in the review', () => {
         documentId: PLAN,
         number: 3,
         page: 2,
-        body: 'Area plan 12.40 m², schedule 14.20 m²',
+        body: 'Area plan 12.40 m², list 14.20 m²',
         reason: 'agreed_with_client',
         note: 'Wardrobe built in',
         setAsideBy: 'user_anna',
@@ -219,7 +232,7 @@ describe('the room schedule check in the review', () => {
     const marked = {
       kind: 'defect',
       page: 2,
-      body: 'Area plan 12.40 m², schedule 14.20 m²',
+      body: 'Area plan 12.40 m², list 14.20 m²',
       status: 'open',
     }
     await runCheck(fakeReview({ annotations: [marked] as unknown as DocumentReview['annotations'] }))

@@ -302,7 +302,7 @@ export function DetectedRoomsPanel({
       aria-label={t(`${roomKey}.title`, { page })}
       data-testid="detected-rooms-panel"
       data-phase={rooms.phase}
-      className="bg-sheet pointer-events-auto absolute top-0 right-0 flex max-h-[calc(100dvh-9rem)] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg shadow-sm"
+      className="bg-sheet pointer-events-auto absolute top-12 right-0 flex max-h-[calc(100dvh-12rem)] pointer-coarse:top-[3.75rem] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg shadow-sm"
     >
       <header className="flex items-center gap-2 border-b py-1.5 pr-1.5 pl-3">
         <h2 className="text-name flex-1">{t(`${roomKey}.title`, { page })}</h2>
