@@ -105,6 +105,9 @@ class CompareChangeModel(BaseModel):
     more_figures: int = 0
     lines: Literal["changed", "added", "removed"] | None = None
     markup: str | None = Field(None, description="The kind of a markup drawn over the PDF (ink, stamp, ...)")
+    title_block: bool = Field(
+        False, description="The place is the title block: its index, date and change line, folded into one place."
+    )
 
 
 class CompareTriageModel(BaseModel):
@@ -398,16 +401,17 @@ async def _triaged(
     found: revision_geometry.GeometricChanges,
 ) -> list[dict[str, Any]]:
     regions = list(found.regions)
+    unasked = revision_triage.ranked(regions, [revision_triage.known(region) for region in regions])
     try:
         licence = await asyncio.to_thread(_licence_of, collection, pair.older, pair.newer)
     except HTTPException:
-        return regions
+        return unasked
     try:
         with licensed_document_scope(licence):
             verdicts = await revision_triage.triage(older_pdf, newer_pdf, page, regions, found.matrix)
     except Exception:  # noqa: BLE001 - a change the model did not look at is still marked
         logger.info("Revision triage did not run", exc_info=True)
-        return regions
+        return unasked
     return revision_triage.ranked(regions, verdicts)
 
 

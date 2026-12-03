@@ -9,6 +9,7 @@ from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
 from agent.drawings.sheet_types import sheet_from_plain
+from agent.knowledge import revision_head
 
 MAX_REGIONS = 12
 MAX_SUMMARY = 8
@@ -73,7 +74,7 @@ def label(change: sheet_diff.Change) -> str:
     return text if len(text) <= MAX_LABEL else text[: MAX_LABEL - 1] + "…"
 
 
-def described(change: sheet_diff.Change) -> dict[str, Any]:
+def described(change: sheet_diff.Change, *, title_block: bool = False) -> dict[str, Any]:
     figures = [
         {
             "kind": figure.kind,
@@ -87,6 +88,7 @@ def described(change: sheet_diff.Change) -> dict[str, Any]:
         "more_figures": max(0, len(change.figures) - 3),
         "lines": lines_of(change),
         "markup": None,
+        "title_block": title_block,
     }
 
 
@@ -107,13 +109,19 @@ def _shifted(alignment: sheet_diff.Alignment) -> bool:
     return alignment.source == "figures" and max(abs(alignment.shift[0]), abs(alignment.shift[1])) > SHIFT_NOTICED_PT
 
 
-def _summary(result: sheet_diff.SheetDiff, alignment: sheet_diff.Alignment) -> list[str]:
-    total = len(result.changes) + result.more
+def _total(places: revision_head.Places, more: int) -> int:
+    return len(places.drawing) + (places.head is not None) + more
+
+
+def _summary(places: revision_head.Places, more: int, alignment: sheet_diff.Alignment) -> list[str]:
+    total = _total(places, more)
     if total == 0:
         return [UNCHANGED]
-    changed = [figure for change in result.changes for figure in change.figures if figure.kind == "changed"]
+    changed = [figure for change in places.drawing for figure in change.figures if figure.kind == "changed"]
     lines = [f"{total} place{'' if total == 1 else 's'} changed, read from the files' linework and text."]
     lines.extend(f"Dimension or text {_figure_words(figure)}." for figure in changed[:4])
+    if places.head is not None:
+        lines.append(f"{revision_head.words(places.head)}.")
     if _shifted(alignment):
         lines.append(f"The revisions are shifted; aligned by {alignment.agreeing} labels printed on both.")
     if total > MAX_REGIONS:
@@ -207,18 +215,23 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
         return None
     matrix = sheet_diff.share_matrix(alignment, older, newer)
     marks = new_marks(older_pdf, newer_pdf, page, matrix)
+    places = revision_head.split(result.changes)
     drawn = [
-        {**_region(newer, change.box, page, label(change)), "change": described(change)} for change in result.changes
+        {**_region(newer, change.box, page, label(change)), "change": described(change)} for change in places.drawing
     ]
-    summary = _with_marks(_summary(result, alignment), bool(drawn), len(marks))
+    if places.head is not None:
+        head = _region(newer, places.head.box, page, revision_head.words(places.head))
+        drawn.append({**head, "change": described(places.head, title_block=True)})
+    total = _total(places, result.more)
+    summary = _with_marks(_summary(places, result.more, alignment), bool(drawn), len(marks))
     return GeometricChanges(
         regions=tuple((marks + drawn)[:MAX_REGIONS]),
         summary=tuple(summary[:MAX_SUMMARY]),
         matrix=matrix,
         anchors=alignment.agreeing,
         facts={
-            "places": len(result.changes) + result.more,
-            "unmarked": max(0, len(result.changes) + result.more - MAX_REGIONS),
+            "places": total,
+            "unmarked": max(0, total - MAX_REGIONS),
             "shifted": _shifted(alignment),
             "anchors": alignment.agreeing,
             "markups": len(marks),

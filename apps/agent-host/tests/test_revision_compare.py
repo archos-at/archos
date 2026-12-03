@@ -710,3 +710,68 @@ class TestTheDrawingsThemselves:
         response, post = await _post()
 
         assert response.json()["method"] == "vision" and post.await_count == 1
+
+
+def _revised_plan(door_at: float, index: str, date: str, change: str) -> bytes:
+    from knowledge_layer_testing.sheet_fixtures import SheetPage
+    from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+    from knowledge_layer_testing.sheet_fixtures import dimension
+
+    page, unit = SheetPage(), 72 / 25.4 * 10
+
+    def p(x, y):
+        return 120.0 + x * unit, 120.0 + y * unit
+
+    page.style(width=0.7)
+    page.rect(*p(0, 0), 10 * unit, 6 * unit)
+    page.line(*p(4.0, 0), *p(4.0, 6))
+    page.line(*p(7.0, 0), *p(7.0, 6))
+    for x, name in ((-0.8, "A"), (4.0, "B"), (7.0, "C"), (10.8, "D")):
+        page.text(*p(x, -1.0), name, size=9)
+    for x, y, name in ((1.2, 3.0, "1.01 Wohnen"), (5.0, 3.0, "1.02 Zimmer"), (8.0, 1.5, "1.03 Küche")):
+        page.text(*p(x, y), name, size=7)
+    stops = [0.0, 2.0, door_at, door_at + 0.8, 10.0]
+    for start, end in zip(stops, stops[1:], strict=False):
+        dimension(page, p(start, -2.0), p(end, -2.0), f"{end - start:.2f}".replace(".", ","))
+    dimension(page, p(0, 7.0), p(10, 7.0), "10,00")
+    page.rect(900, 40, 260, 80)
+    page.text(910, 100, "Projekt Muster", size=9)
+    for x, text in ((910, index), (960, date), (1030, change)):
+        page.text(x, 70, text, size=8)
+    return build_sheet_pdf([page])
+
+
+class TestARevisedDoor:
+    async def test_the_dimension_reads_old_and_new_and_the_title_block_is_one_minor_place(
+        self, pages, ingested, stored_pdfs, looked
+    ):
+        from agent.common.decisions import Decision
+
+        opening = Decision(
+            answers={
+                "kind": {"type": "choice", "choice": "opening", "probabilities": {"opening": 0.9}},
+                "matters": {"type": "noul", "noul": 0.95},
+            }
+        )
+        stored_pdfs[OLDER] = _revised_plan(3.2, "Index B", "12.11.2026", "Fenster geändert")
+        stored_pdfs[NEWER] = _revised_plan(4.3, "Index C", "03.12.2026", "Tür Bad verschoben")
+        looked["answers"].extend([opening] * 12)
+
+        body = (await _post())[0].json()
+
+        figures = [figure for region in body["regions"] for figure in region["change"]["figures"]]
+        assert {"kind": "changed", "before": "1,20", "after": "2,30"} in figures
+        assert not [figure for figure in figures if figure["kind"] == "added"]
+        assert 'Dimension or text "1,20" now "2,30".' in body["summary"]
+        head = body["regions"][-1]
+        assert head["label"] == "Title block changed: index B → C"
+        assert head["change"]["title_block"] is True
+        assert [figure["after"] for figure in head["change"]["figures"]] == [
+            "Index C",
+            "03.12.2026",
+            "Tür Bad verschoben",
+        ]
+        assert head["triage"] == {"kind": "sheet", "sure": 1.0, "matters": 0.05}
+        assert sum(region["change"]["title_block"] for region in body["regions"]) == 1
+        assert len(looked["seen"][0]) == len(body["regions"]) - 1
+        assert "Title block changed: index B → C." in body["summary"]

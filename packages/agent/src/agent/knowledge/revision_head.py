@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from agent.drawings import sheet_diff
+from agent.drawings.sheet_types import Box
+from agent.knowledge.title_block import reads_as_date
+from agent.knowledge.title_block import revision_index_in
+
+ROW_REACH_HEIGHTS = 20.0
+COLUMN_REACH_HEIGHTS = 3.0
+
+
+@dataclass(frozen=True)
+class Places:
+    drawing: tuple[sheet_diff.Change, ...]
+    head: sheet_diff.Change | None
+
+
+def _texts(figure: sheet_diff.FigureChange) -> list[str]:
+    return [text for text in (figure.before, figure.after) if text]
+
+
+def _keeps_books(figure: sheet_diff.FigureChange) -> bool:
+    return any(revision_index_in(text) or reads_as_date(text) for text in _texts(figure))
+
+
+def _rank(figure: sheet_diff.FigureChange) -> int:
+    if any(revision_index_in(text) for text in _texts(figure)):
+        return 0
+    return 1 if _keeps_books(figure) else 2
+
+
+def _text_only(change: sheet_diff.Change) -> bool:
+    return bool(change.figures) and max(change.removed_mm, change.added_mm) < sheet_diff.MIN_CHANGE_MM
+
+
+def _union(boxes: Sequence[Box]) -> Box:
+    return (
+        min(box[0] for box in boxes),
+        min(box[1] for box in boxes),
+        max(box[2] for box in boxes),
+        max(box[3] for box in boxes),
+    )
+
+
+def _reach(anchors: Sequence[sheet_diff.Change]) -> Box:
+    spans = [figure.span for change in anchors for figure in change.figures if figure.span]
+    height = max((span[3] - span[1] for span in spans), default=0.0)
+    x0, y0, x1, y1 = _union([change.box for change in anchors])
+    across, down = ROW_REACH_HEIGHTS * height, COLUMN_REACH_HEIGHTS * height
+    return x0 - across, y0 - down, x1 + across, y1 + down
+
+
+def _within(box: Box, reach: Box) -> bool:
+    x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    return reach[0] <= x <= reach[2] and reach[1] <= y <= reach[3]
+
+
+def _folded(head: Sequence[sheet_diff.Change]) -> sheet_diff.Change:
+    figures = sorted((figure for change in head for figure in change.figures), key=_rank)
+    return sheet_diff.Change(
+        kind=head[0].kind if len(head) == 1 else "changed",
+        box=_union([change.box for change in head]),
+        box_before=_union([change.box_before for change in head]),
+        removed_mm=round(sum(change.removed_mm for change in head), 1),
+        added_mm=round(sum(change.added_mm for change in head), 1),
+        figures=tuple(figures),
+    )
+
+
+def split(changes: Sequence[sheet_diff.Change]) -> Places:
+    anchors = [change for change in changes if any(_keeps_books(figure) for figure in change.figures)]
+    if not anchors:
+        return Places(tuple(changes), None)
+    reach = _reach(anchors)
+    head = [change for change in changes if change in anchors or (_text_only(change) and _within(change.box, reach))]
+    return Places(tuple(change for change in changes if change not in head), _folded(head))
+
+
+def words(head: sheet_diff.Change) -> str:
+    indexed = next((figure for figure in head.figures if _rank(figure) == 0), None)
+    before = revision_index_in(indexed.before or "") if indexed else None
+    after = revision_index_in(indexed.after or "") if indexed else None
+    if before and after and before != after:
+        return f"Title block changed: index {before} → {after}"
+    if after or before:
+        return f"Title block changed: index {after or before}"
+    return "Title block changed"
