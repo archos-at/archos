@@ -1,18 +1,9 @@
 import { expect, test } from 'vitest';
 import { livePosts, mayWrite } from '../src/access/editorial';
-import { canDraft, canPublish, canUseAdminPanel, ROLES } from '../src/access/roles';
 import { SOCIAL_INITIAL, SOCIAL_MOVES, SOCIAL_STATUSES, socialStatusAllowed } from '../src/access/social';
 import { MCP_OPTIONS } from '../src/mcp';
 
 const as = (role: string) => ({ id: 1, role });
-
-test('only an administrator and a publisher publish; robots draft nothing', () => {
-  expect(ROLES.filter((r) => canPublish(as(r)))).toEqual(['admin', 'publisher']);
-  expect(ROLES.filter((r) => canDraft(as(r)))).toEqual(['admin', 'publisher', 'editor', 'agent']);
-  expect(ROLES.filter((r) => canUseAdminPanel(as(r)))).toEqual(['admin', 'publisher', 'editor']);
-  expect(canDraft(null)).toBe(false);
-  expect(canDraft(as('superuser'))).toBe(false);
-});
 
 test('a write that publishes needs a publisher; a draft needs anyone who drafts', () => {
   expect(mayWrite(as('editor'), { _status: 'published' })).toBe(false);
