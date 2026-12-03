@@ -145,6 +145,29 @@ class CompareOpeningModel(BaseModel):
     )
 
 
+class CompareBoxModel(BaseModel):
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class CompareShiftModel(BaseModel):
+    x: float = Field(..., description="To the right when positive.")
+    y: float = Field(..., description="Down the sheet when positive.")
+
+
+class CompareMoveModel(BaseModel):
+    page: int
+    before: CompareBoxModel = Field(..., description="Where the moved piece stood, on the newer page.")
+    after: CompareBoxModel = Field(..., description="Where it is drawn now, on the newer page.")
+    shift_mm: CompareShiftModel = Field(..., description="The measured shift in millimetres on the sheet.")
+    shift_m: CompareShiftModel | None = Field(
+        None, description="The same shift in metres of the building, where the sheet's scale holds at the place."
+    )
+    scale: int | None = Field(None, description="The scale the metres were read at, e.g. 100 for 1:100.")
+
+
 class CompareFactsModel(BaseModel):
     places: int
     unmarked: int
@@ -181,6 +204,11 @@ class RevisionCompareResponse(BaseModel):
         description="With geometry: each tagged opening (a crossed box with its tag, as on a consultant's opening "
         "plan) of either plan, its box on the newer page, and whether the other plan has an opening there; "
         "those without come first.",
+    )
+    moves: list[CompareMoveModel] = Field(
+        default_factory=list,
+        description="With geometry: linework taken away at one place and drawn again, the same, elsewhere (a door "
+        "moved along its wall), with its measured shift.",
     )
     model: str
     cached: bool = Field(..., description="True when the result came from the cache and no model was called.")
@@ -408,6 +436,7 @@ async def _geometric(
         alignment=CompareAlignmentModel(matrix=found.matrix, anchors=found.anchors),
         facts=CompareFactsModel(**found.facts),
         openings=[CompareOpeningModel(**row) for row in found.openings],
+        moves=[CompareMoveModel(**revision_geometry.move_row(page, move)) for move in found.moves],
         model="geometry",
         cached=False,
     )

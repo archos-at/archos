@@ -157,6 +157,16 @@ def heading(shift_mm: tuple[float, float]) -> str:
     return " and ".join(parts) or "in place"
 
 
+def compass(shift_mm: tuple[float, float]) -> str | None:
+    dx, dy = shift_mm
+    parts = [
+        word
+        for value, word in ((dy, "south" if dy > 0 else "north"), (dx, "east" if dx > 0 else "west"))
+        if abs(value) >= NOTICED_MM
+    ]
+    return "-".join(parts) or None
+
+
 def _state(
     older: Any, newer: Any, found: Mark, where: Share, labels: Sequence[str], move: revision_geometry.Moved | None
 ) -> list[dict[str, Any]]:
@@ -172,6 +182,9 @@ def _state(
             f"there and drawn again, the same, {heading(move.shift_mm)} on the sheet. The second crop frames where "
             "it is drawn now."
         )
+        towards = compass(move.shift_mm)
+        if towards:
+            said += f" On a sheet drawn with north up, as plans usually are, that is {towards}."
     return [
         decisions.text_part(said),
         decisions.image_part(crops.crop(older, crops.padded(found.box), found.box)),
@@ -252,18 +265,26 @@ async def _looked(
         if found["verdict"] == "changed" and found["placed"] is not None:
             asked.setdefault(marks[index].page, []).append(index)
     shown: list[list[dict[str, Any]]] = []
-    order: list[int] = []
+    order: list[tuple[int, Asked]] = []
     for page, indices in asked.items():
         entries = [_asked(marks[i], _where(answers[i]), pages) for i in indices]
         shown.extend(await asyncio.to_thread(page_states, *pdfs, page, entries))
-        order.extend(indices)
+        order.extend(zip(indices, entries, strict=True))
     if not shown:
         return answers
     decided = await decisions.decide_many(shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S)
     out = list(answers)
-    for index, decision in zip(order, decided, strict=True):
-        out[index] = judged(out[index], decision)
+    for (index, entry), decision in zip(order, decided, strict=True):
+        out[index] = _followed(judged(out[index], decision), entry)
     return out
+
+
+def _followed(found: dict[str, Any], entry: Asked) -> dict[str, Any]:
+    mark_, where, _, move = entry
+    now = None if move is None else on_sheet(_shifted(where, move))
+    if now is None:
+        return found
+    return {**found, "placed": answer(mark_, placed=now)["placed"]}
 
 
 def page_counts(older_pdf: bytes, newer_pdf: bytes) -> tuple[int, int]:

@@ -34,3 +34,35 @@ class TestABareIndexLetter:
         letter = _text("B", "C", 300.0, 262.0)
 
         assert revision_head.split([letter]) == revision_head.Places((letter,), None)
+
+
+def _one_side(text: str, x: float, y: float, *, newer: bool) -> FigureChange:
+    span = (x - 4.0, y - 4.0, x + 4.0, y + 4.0)
+    before, after = (None, text) if newer else (text, None)
+    return FigureChange(kind="added" if newer else "removed", before=before, after=after, at=(x, y), span=span)
+
+
+def _head(*figures: FigureChange) -> Change:
+    box = (0.0, 0.0, 1.0, 1.0)
+    return Change(kind="changed", box=box, box_before=box, removed_mm=0.0, added_mm=0.0, figures=figures)
+
+
+class TestAnIndexInItsOwnCell:
+    def test_the_letter_beside_its_label_is_the_newer_index(self):
+        head = _head(
+            _one_side("Rev. 2", 210.0, 782.0, newer=False),
+            _one_side("Index:", 840.0, 735.0, newer=True),
+            _one_side("C", 904.0, 735.0, newer=True),
+            _one_side("EG", 904.0, 752.0, newer=True),
+        )
+
+        assert revision_head.words(head) == "Title block changed: index 2 → C"
+
+    def test_a_letter_far_from_the_label_is_not_read_as_the_index(self):
+        head = _head(
+            _one_side("Rev. 2", 210.0, 782.0, newer=False),
+            _one_side("Index:", 840.0, 735.0, newer=True),
+            _one_side("C", 1100.0, 735.0, newer=True),
+        )
+
+        assert revision_head.words(head) == "Title block changed: index 2"

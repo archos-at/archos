@@ -5,6 +5,8 @@ import {
   parseRevisionVisualChanges,
   type CompareAlignment,
   type CompareFacts,
+  type CompareMove,
+  type CompareOpening,
   type CompareRegion,
   type RevisionVisualChanges,
 } from '@/lib/documents/revision-compare-types'
@@ -17,6 +19,8 @@ export interface UseRevisionVisualChanges {
   summary: string[]
   alignment?: CompareAlignment | null
   facts?: CompareFacts | null
+  openings?: CompareOpening[]
+  moves?: CompareMove[]
   errorStatus: number | null
   run: (page: number) => Promise<void>
 }
@@ -90,5 +94,6 @@ export function useRevisionVisualChanges(
     [newerId, olderId],
   )
 
-  return { state, regions: changes.regions, summary: changes.summary, alignment: changes.alignment, facts: changes.facts, errorStatus, run }
+  const { regions, summary, alignment, facts, openings, moves } = changes
+  return { state, regions, summary, alignment, facts, openings, moves, errorStatus, run }
 }

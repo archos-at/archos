@@ -13,6 +13,7 @@ import { PaneCaption, PaperSheet, SheetTag } from './compare-atoms'
 import { PageCanvas } from './page-canvas'
 import { RegionBoxes } from './region-boxes'
 import { MarkPlace, type MarkPlaces } from './mark-place'
+import { FindingPlaces, type StageFindings } from './finding-places'
 import { SwipeDivider } from './swipe-divider'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
 import { hasPage, type PaneDirection } from './lib/pages'
@@ -43,6 +44,7 @@ export interface StageProps {
   pannable: boolean
   alignment?: CompareAlignment | null
   markPlace?: MarkPlaces | null
+  findings?: StageFindings | null
 }
 
 /** The CSS transform that lays the older page, drawn at `older` pixels, on the newer one drawn at `newer`. */
@@ -65,6 +67,9 @@ export function alignedTransform(
   return { transform: `matrix(${values.map((value) => value.toFixed(6)).join(',')})`, transformOrigin: '0 0' }
 }
 
+
+const drawnAt = (size: PageSize, scale: number): PageSize => ({ width: size.width * scale, height: size.height * scale })
+
 const FRAME_CLASS = 'bg-surface-sunken flex min-h-0 overflow-auto p-2 touch-pan-x touch-pan-y'
 const PAN_CLASS = 'cursor-grab data-[panning=true]:cursor-grabbing data-[panning=true]:select-none'
 
@@ -85,7 +90,7 @@ const tails = (sides: { older: Side; newer: Side }): { older: number; newer: num
 const sourceHasPage = (side: Side, page: number): boolean =>
   side.source !== null && hasPage(side.source.pageCount, page)
 
-function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable, markPlace, arrangement = 'columns' }: StageProps & { stage: PageSize }): JSX.Element {
+function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable, markPlace, findings, arrangement = 'columns' }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const olderFrame = useRef<HTMLDivElement | null>(null)
   const newerFrame = useRef<HTMLDivElement | null>(null)
@@ -115,11 +120,12 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
           {side.source && sourceHasPage(side, page) && side.size ? (
             <PaperSheet width={width} height={height}>
               <PageCanvas source={side.source} page={page} size={side.size} scale={scale} label={named} />
-              {key === 'newer' && <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} />}
+              {key === 'newer' && <RegionBoxes regions={regions} size={drawnAt(side.size, scale)} activeRegion={activeRegion} />}
+              {key === 'newer' && <FindingPlaces findings={findings} size={drawnAt(side.size, scale)} />}
               {markPlace && (key === 'older' || markPlace.newer) && (
                 <MarkPlace
                   box={key === 'older' ? markPlace.older : (markPlace.newer ?? markPlace.older)}
-                  size={{ width, height }}
+                  size={drawnAt(side.size, scale)}
                   label={markPlace.labels[key]}
                   side={key}
                 />
@@ -161,6 +167,7 @@ function SingleSheet({
   pannable,
   alignment,
   markPlace,
+  findings,
 }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const trackRef = useRef<HTMLDivElement | null>(null)
@@ -220,8 +227,15 @@ function SingleSheet({
             </div>
           </>
         )}
-        <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} dashed={overlay} />
-        {markPlace?.newer && <MarkPlace box={markPlace.newer} size={{ width, height }} label={markPlace.labels.newer} side="newer" />}
+        {sides.newer.size && (
+          <>
+            <RegionBoxes regions={regions} size={drawnAt(sides.newer.size, scale)} activeRegion={activeRegion} dashed={overlay} />
+            <FindingPlaces findings={findings} size={drawnAt(sides.newer.size, scale)} />
+            {markPlace?.newer && (
+              <MarkPlace box={markPlace.newer} size={drawnAt(sides.newer.size, scale)} label={markPlace.labels.newer} side="newer" />
+            )}
+          </>
+        )}
         {!overlay && <SwipeDivider value={divider} onChange={onDividerChange} trackRef={trackRef} />}
       </PaperSheet>
     </div>

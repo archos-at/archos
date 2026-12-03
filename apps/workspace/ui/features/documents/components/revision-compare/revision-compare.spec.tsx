@@ -876,3 +876,149 @@ describe('RevisionCompare: the open marks of the older Fassung', () => {
     expect(screen.queryByTestId('recheck-carry')).not.toBeInTheDocument()
   })
 })
+
+describe('RevisionCompare: openings named on a plan, and what moved', () => {
+  const mark = (): HTMLElement => screen.getByTestId('compare-mark')
+
+  const opening = (over: Record<string, unknown> = {}) => ({
+    page: 1,
+    x: 0.4,
+    y: 0.4,
+    w: 0.003,
+    h: 0.03,
+    tag: 'WD 01',
+    size: '80/210' as string | null,
+    side: 'older' as const,
+    counterpart: 'opening' as 'opening' | 'wall',
+    ...over,
+  })
+
+  const move = (over: Record<string, unknown> = {}) => ({
+    page: 1,
+    before: { x: 0.3, y: 0.55, w: 0.02, h: 0.02 },
+    after: { x: 0.33, y: 0.55, w: 0.02, h: 0.02 },
+    shift_mm: { x: 11, y: 0 },
+    shift_m: { x: 1.1, y: 0 } as { x: number; y: number } | null,
+    scale: 100 as number | null,
+    ...over,
+  })
+
+  const answered = async (over: Partial<UseRevisionVisualChanges>): Promise<void> => {
+    visual.current = idleVisual({ state: 'done', regions: [region({ label: 'Tür versetzt' })], summary: [], ...over })
+    await open(setup(1, 1))
+    fireEvent.click(mark())
+  }
+
+  it('lists the opening the other revision walls up first, with its size and what is there, the matching ones folded', async () => {
+    await answered({
+      openings: [opening(), opening({ tag: 'WD 05', size: '100/210', counterpart: 'wall' }), opening({ tag: 'WD 06', size: null })],
+    })
+
+    const list = await screen.findByTestId('compare-openings')
+    expect(within(list).getByRole('heading', { name: 'Openings (3)' })).toBeInTheDocument()
+    const [first] = within(list).getAllByTestId('compare-opening')
+    expect(first).toHaveTextContent('WD 05 · 100/210')
+    expect(first).toHaveTextContent('No opening in the newer revision: the wall is drawn through')
+    expect(within(list).getAllByTestId('compare-opening')).toHaveLength(1)
+
+    fireEvent.click(within(list).getByTestId('compare-openings-matched'))
+    const rows = within(list).getAllByTestId('compare-opening')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('WD 05'),
+      expect.stringContaining('WD 01 · 80/210Opening in both revisions'),
+      expect.stringContaining('WD 06Opening in both revisions'),
+    ])
+    expect(within(list).getByTestId('compare-openings-matched')).toHaveTextContent('2 openings are in both revisions')
+  })
+
+  it('closes the fold of matching openings on request, even while one of them is chosen', async () => {
+    await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' }), opening()] })
+    const list = await screen.findByTestId('compare-openings')
+    const fold = within(list).getByTestId('compare-openings-matched')
+
+    fireEvent.click(fold)
+    fireEvent.click(screen.getByRole('button', { name: /WD 01 · 80\/210/ }))
+    fireEvent.click(fold)
+
+    expect(within(list).queryByRole('button', { name: /WD 01 · 80\/210/ })).not.toBeInTheDocument()
+  })
+
+  it('draws the chosen opening on the newer sheet, and only that one', async () => {
+    await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' }), opening()] })
+    fireEvent.click(screen.getByTestId('mode-overlay'))
+    expect(screen.queryByTestId('compare-finding-place')).not.toBeInTheDocument()
+
+    const row = screen.getByRole('button', { name: /WD 05 · 80\/210: No opening in the newer revision/ })
+    fireEvent.click(row)
+
+    const place = screen.getByTestId('compare-finding-place')
+    expect(place).toHaveAccessibleName('Opening WD 05 · 80/210')
+    expect(row).toHaveAttribute('aria-pressed', 'true')
+    expect(parseFloat(place.style.width)).toBeGreaterThan(0)
+  })
+
+  it('says a move in metres of the building at the drawing’s scale, names what moved, and draws it from the old place to the new', async () => {
+    await answered({
+      regions: [region({ x: 0.28, y: 0.5, w: 0.1, h: 0.1, label: 'Tür versetzt', triage: { kind: 'opening', sure: 0.9, matters: 0.9 } })],
+      moves: [move()],
+    })
+
+    const list = await screen.findByTestId('compare-moves')
+    const row = within(list).getByTestId('compare-move')
+    expect(row).toHaveTextContent('Door or window moved 1.10 m to the right')
+    expect(row).toHaveTextContent('Measured at the drawing’s scale, 1:100.')
+    const pane = screen.getByTestId('pane-newer')
+    expect(within(pane).getByTestId('compare-move-arrow')).toBeInTheDocument()
+
+    fireEvent.click(row)
+    expect(within(pane).getByTestId('compare-finding-place')).toHaveAccessibleName('Door or window moved 1.10 m to the right')
+    expect(row).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('keeps the chosen move bright and the others dimmed, and dims none for a chosen opening on another page', async () => {
+    visual.current = idleVisual({
+      state: 'done',
+      regions: [region({ label: 'Tür versetzt' })],
+      summary: [],
+      moves: [move(), move({ before: { x: 0.6, y: 0.2, w: 0.02, h: 0.02 }, after: { x: 0.6, y: 0.25, w: 0.02, h: 0.02 } })],
+    })
+    await open(setup(2, 2))
+    fireEvent.click(mark())
+    const dimmed = (): number =>
+      screen
+        .getAllByTestId('compare-move-arrow')
+        .filter((arrow) => (arrow.getAttribute('class') ?? '').includes('opacity-50')).length
+
+    fireEvent.click(within(screen.getByTestId('compare-moves')).getAllByTestId('compare-move')[0])
+    expect(dimmed()).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    visual.current = idleVisual({
+      state: 'done',
+      regions: [region({ page: 2, label: 'Durchbruch' })],
+      summary: [],
+      openings: [opening({ tag: 'WD 09', counterpart: 'wall' })],
+    })
+    fireEvent.click(mark())
+    fireEvent.click(await screen.findByRole('button', { name: /WD 09/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+    await waitFor(() => expect(dimmed()).toBe(0))
+  })
+
+  it('says a move on the sheet when the drawing’s scale could not be confirmed', async () => {
+    await answered({ moves: [move({ shift_m: null, scale: null, shift_mm: { x: 0, y: -6 } })] })
+
+    const row = await screen.findByTestId('compare-move')
+    expect(row).toHaveTextContent('Part of the drawing moved 6 mm up on the sheet')
+    expect(row).toHaveTextContent('The drawing’s scale could not be confirmed, so this is the distance on paper.')
+  })
+
+  it('shows neither list when the comparison found no opening and nothing moved', async () => {
+    await answered({ openings: [], moves: [] })
+
+    await screen.findByTestId('compare-changes')
+    expect(screen.queryByTestId('compare-openings')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('compare-moves')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('compare-move-arrow')).not.toBeInTheDocument()
+  })
+})

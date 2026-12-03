@@ -192,9 +192,13 @@ class TestTheDrawings:
 
         ((state,),) = looked["states"]
         assert "drawn again, the same, 11.0 mm to the right on the sheet" in state[0]["text"]
+        assert "with north up, as plans usually are, that is east." in state[0]["text"]
         framed_at_the_old_place = self._newer_crop(newer, recheck.on_sheet(marks[0].box), framed=marks[0].box)
         assert state[2]["image_url"]["url"] != framed_at_the_old_place
         assert (said[0]["verdict"], said[0]["sure"]) == ("fixed", 0.9)
+        moved_to = _door_place(2.6)
+        assert said[0]["placed"]["x"] == pytest.approx(moved_to[0], abs=0.01)
+        assert said[0]["placed"]["x"] > marks[0].box[0] + 0.02
 
     async def test_a_place_that_changed_without_a_move_names_no_move(self, looked):
         older, newer = _floor_plan(), _floor_plan(width_label="3,26")
@@ -278,6 +282,13 @@ class TestTheMoveAtAPlace:
     )
     def test_the_shift_is_said_in_sheet_directions(self, shift, words):
         assert recheck.heading(shift) == words
+
+    @pytest.mark.parametrize(
+        ("shift", "towards"),
+        [((11.0, 0.0), "east"), ((-3.0, 4.5), "south-west"), ((0.2, -2), "north"), ((0.1, 0.1), None)],
+    )
+    def test_the_shift_is_also_said_as_a_compass_direction_for_a_north_up_sheet(self, shift, towards):
+        assert recheck.compass(shift) == towards
 
 
 class TestFindingALostPlace:

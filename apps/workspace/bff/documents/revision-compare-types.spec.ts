@@ -61,6 +61,30 @@ describe('parseRevisionVisualChanges', () => {
     expect(parsed.openings).toEqual([wall, { ...wall, tag: 'WD 01', counterpart: 'opening' }])
   })
 
+  it('keeps each measured move with its shift on the sheet, and in metres only where the scale held', () => {
+    const door = {
+      page: 1,
+      before: { x: 0.262, y: 0.534, w: 0.017, h: 0.024 },
+      after: { x: 0.288, y: 0.534, w: 0.017, h: 0.024 },
+      shift_mm: { x: 11, y: 0 },
+      shift_m: { x: 1.1, y: 0 },
+      scale: 100,
+    }
+    const unscaled = { ...door, shift_m: null, scale: null }
+    const parsed = parseRevisionVisualChanges({
+      method: 'geometry',
+      regions: [REGION],
+      summary: ['s'],
+      moves: [door, unscaled, { ...door, after: { x: 1.4, y: 0, w: 0.1, h: 0.1 } }, { ...door, shift_mm: { x: 'far', y: 0 } }, { ...door, scale: -1 }],
+    })
+
+    expect(parsed.moves).toEqual([door, unscaled])
+  })
+
+  it('reads no moves from a picture comparison', () => {
+    expect(parseRevisionVisualChanges({ regions: [REGION], summary: ['s'], moves: [{ page: 1 }] }).moves).toBeUndefined()
+  })
+
   it('bounds the boxes and the sentences', () => {
     const parsed = parseRevisionVisualChanges({
       regions: Array.from({ length: 40 }, () => REGION),

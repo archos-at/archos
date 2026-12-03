@@ -359,7 +359,32 @@ words right after the count („Opening "WD 05" (100/210) of the older plan has 
 opening at its place in the newer plan: the wall is drawn through.“), and the
 drawn place nearest such an opening starts its label with it. An opening a plan
 tags but draws without a gap is not judged; a turned alignment that is not a
-multiple of 90° judges none. A dimension
+multiple of 90° judges none. The compare view lists these openings beside the
+changes (`plan-findings.tsx`): those against a wall first, each as its tag and
+size and „No opening in the newer revision: the wall is drawn through“, those
+the other plan opens too folded under one line; choosing one rings its box on
+the newer sheet in every view.
+
+When the openings come only from the older plan (a consultant's, which our plan
+does not tag), a place where only the newer plan prints text and no linework
+changed is left out: our plan's room areas and stamps are no change against
+another discipline's plan. The summary says how many („Left out: 3 places where
+only the newer plan prints a label …“). The title block reads its index from
+either cell form, „Rev. 2“ in one text or „Index:“ with „C“ in the cell beside
+or under it, so the head reads „index 2 → C“.
+
+The answer's `moves` carry what the diff measured as moved: linework taken away
+at one place and drawn again, the same, elsewhere (`sheet_moves.py`, a door moved
+along its wall), each with `before` and `after` on the newer page and `shift_mm`
+on the sheet (x to the right, y down). `shift_m` is that shift in metres of the
+building, with the `scale` it was read at, only where the sheet's scale holds at
+the new place by the rule every drawing measurement keeps (`sheet_scale.scale_at`:
+a stored region or a printed scale note that the sheet's dimension figures bear
+out; the compare has no person's calibration); otherwise it is null, never a
+guess from a scale note nothing confirms. The compare view says each move as
+„Door or window moved 1.10 m to the right“, naming what moved by the triaged
+place around it, or in sheet millimetres with „on the sheet“ and why, and draws
+an arrow from the old place to the new on the newer sheet. A dimension
 pairs with the old number on its own line within 30 mm on paper when the
 number nearest it differs, and an unchanged number on that line is the same
 figure, moved (`sheet_diff._Placed.on_chain`). A place without an answer (a markup, a licensed
@@ -443,8 +468,11 @@ A `fixed` or `gone` the model gives at less than two in three is said as
 The model is shown evidence, not left to find it: where the compare measured
 that what stood at the mark's place was taken away and drawn again, the same,
 elsewhere (a door moved along its wall), it is told that shift in sheet
-millimetres and the newer crop frames where the piece went, beside the emptied
-place (`Move` in `sheet_diff.py`, `moved_from` in `revision_recheck.py`). A
+millimetres, with the compass direction a north-up sheet gives it (notes say
+„nach Osten versetzen“, not „to the right“), and the newer crop frames where the
+piece went, beside the emptied place; the answer's `placed` is the new place, so
+carrying the mark lands on the door, not on the wall it left (`Move` in
+`sheet_diff.py`, `moved_from` in `revision_recheck.py`). A
 straight line alone is never measured as moved, since it could have slid along
 itself.
 

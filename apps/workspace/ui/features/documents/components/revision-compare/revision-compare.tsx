@@ -24,6 +24,8 @@ import { cn } from '@/lib/utils'
 import { ChangeList, ChangesRail } from './change-list'
 import type { MarkPlaces } from './mark-place'
 import { RecheckList } from './recheck-list'
+import { PlanFindingsList } from './plan-findings'
+import { usePlanFindings } from './use-plan-findings'
 import { useMarkRecheck } from './use-mark-recheck'
 import { StageBar, SwatchLabel } from './compare-atoms'
 import { Stage, StageNotice, type Side } from './compare-stage'
@@ -142,6 +144,8 @@ export function RevisionCompare({
           summary: visual.summary,
           alignment: visual.alignment,
           facts: visual.facts,
+          openings: visual.openings,
+          moves: visual.moves,
         }),
       )
     }
@@ -157,6 +161,7 @@ export function RevisionCompare({
   )
   const onPage = useMemo(() => regionsOnPage(numbered, current), [numbered, current])
   const activeRegion = useActiveRegion()
+  const plan = usePlanFindings(answers, shown, current)
 
   const recheck = useMarkRecheck(newer.id, older.id)
   const [shownMark, setShownMark] = useState<RecheckedMark | null>(null)
@@ -246,9 +251,19 @@ export function RevisionCompare({
     reveal.current = `[data-region="${number}"]`
     setRevealRequest((request) => request + 1)
   }
+  const showFinding = (key: string, page: number): void => {
+    setChangesOpen(false)
+    activeRegion.pin(null)
+    setShownMark(null)
+    plan.show(key)
+    goToPage(page)
+    reveal.current = `[data-testid="compare-finding-place"][data-finding="${key}"]`
+    setRevealRequest((request) => request + 1)
+  }
   const showMark = (mark: RecheckedMark): void => {
     setChangesOpen(false)
     activeRegion.pin(null)
+    plan.show(null)
     setShownMark(mark)
     goToPage(mark.page)
     reveal.current = `[data-testid="compare-mark-place"][data-side="${mark.placed ? 'newer' : 'older'}"]`
@@ -278,7 +293,7 @@ export function RevisionCompare({
     if (typeof frame.scrollTo === 'function') {
       frame.scrollTo({ ...target, behavior: reducedMotion ? 'auto' : 'smooth' })
     }
-  }, [revealRequest, current, scale, mode, newerSize, reducedMotion, markPlace])
+  }, [revealRequest, current, scale, mode, newerSize, reducedMotion, markPlace, plan.stage])
 
   useEffect(() => {
     if (!finalNotice) return
@@ -320,7 +335,7 @@ export function RevisionCompare({
       : null
   const loadingPage = visual.state === 'loading' ? askedPage : null
   const listed =
-    wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null || rechecking)
+    wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null || rechecking || plan.count > 0)
   const panelOpen = listed && !changesFolded
   function toggleChanges(): void {
     if (!wide) {
@@ -331,6 +346,7 @@ export function RevisionCompare({
     setChangesFolded(!changesFolded)
     rememberChangesFolded(!changesFolded)
   }
+  const findingsList = <PlanFindingsList findings={plan.findings} words={plan.words} shown={plan.shown} onShow={showFinding} />
   const recheckList = <RecheckList recheck={recheck} shown={shownMark?.annotationId ?? null} onShow={showMark} />
   const sheetName = sharedSheetName(older.filename, newer.filename)
   const changesButton = (
@@ -456,6 +472,7 @@ export function RevisionCompare({
                   regions={onPage}
                   alignment={answers.get(current)?.alignment ?? null}
                   markPlace={markPlace}
+                  findings={plan.stage}
                   activeRegion={activeRegion}
                   pannable={!isFitZoom(zoom) && zoom > FIT_ZOOM}
                 />
@@ -516,6 +533,7 @@ export function RevisionCompare({
               loadingPage={loadingPage}
               error={markError}
               onRetry={() => askedPage !== null && markPage(askedPage)}
+              findings={findingsList}
               recheck={recheckList}
               onFold={toggleChanges}
               id={changesId}
@@ -547,6 +565,7 @@ export function RevisionCompare({
                   error={markError}
                   onRetry={() => askedPage !== null && markPage(askedPage)}
                   action={markButton}
+                  findings={findingsList}
                   recheck={recheckList}
                   className="min-h-0"
                 />

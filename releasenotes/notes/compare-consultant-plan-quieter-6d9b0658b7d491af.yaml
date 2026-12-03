@@ -1,0 +1,6 @@
+---
+# area: documents
+fixes:
+  - >
+    Comparing a consultant's plan with ours no longer lists our room areas and labels as changes; the summary says
+    how many were left out. A revision letter printed in its own box of the title block is now read too.

@@ -1,0 +1,6 @@
+---
+# area: documents
+fixes:
+  - >
+    When a new revision moves the door or wall a note was about, checking the old notes again now points at where it
+    was moved to, and carrying the note over places it there.

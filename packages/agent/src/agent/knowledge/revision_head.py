@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from agent.drawings import sheet_diff
 from agent.drawings.sheet_types import Box
+from agent.knowledge.title_block import is_revision_label
 from agent.knowledge.title_block import reads_as_date
 from agent.knowledge.title_block import revision_index_in
 from agent.knowledge.title_block import revision_rank
@@ -12,6 +14,8 @@ from agent.knowledge.title_block import revision_rank
 ROW_REACH_HEIGHTS = 20.0
 COLUMN_REACH_HEIGHTS = 3.0
 INDEX_CELL_REACH_HEIGHTS = 12.0
+LABEL_ROW_REACH_HEIGHTS = 12.0
+LABEL_COLUMN_REACH_HEIGHTS = 3.0
 
 
 @dataclass(frozen=True)
@@ -101,9 +105,41 @@ def split(changes: Sequence[sheet_diff.Change]) -> Places:
     return Places(tuple(change for change in changes if change not in head), _folded(head))
 
 
+def _on(figure: sheet_diff.FigureChange, newer: bool) -> str:
+    return ((figure.after if newer else figure.before) or "").strip()
+
+
+def _height(figure: sheet_diff.FigureChange) -> float:
+    return figure.span[3] - figure.span[1] if figure.span else 0.0
+
+
+def _cell_reach(label: sheet_diff.FigureChange, value: sheet_diff.FigureChange) -> float | None:
+    height = _height(label)
+    dx, dy = value.at[0] - label.at[0], value.at[1] - label.at[1]
+    if abs(dy) <= height and 0 < dx <= LABEL_ROW_REACH_HEIGHTS * height:
+        return dx
+    if abs(dx) <= LABEL_COLUMN_REACH_HEIGHTS * height and 0 < abs(dy) <= LABEL_COLUMN_REACH_HEIGHTS * height:
+        return math.hypot(dx, dy)
+    return None
+
+
+def _labelled_index(figures: Sequence[sheet_diff.FigureChange], newer: bool) -> str | None:
+    labels = [figure for figure in figures if is_revision_label(_on(figure, newer))]
+    values = [figure for figure in figures if revision_rank(_on(figure, newer))]
+    near = [
+        (reach, _on(value, newer))
+        for label in labels
+        for value in values
+        if (reach := _cell_reach(label, value)) is not None
+    ]
+    return min(near)[1] if near else None
+
+
 def words(head: sheet_diff.Change) -> str:
     indexed = next((figure for figure in head.figures if _rank(figure) == 0), None)
     before, after = _index_of(indexed) if indexed else (None, None)
+    before = before or _labelled_index(head.figures, newer=False)
+    after = after or _labelled_index(head.figures, newer=True)
     if before and after and before != after:
         return f"Title block changed: index {before} → {after}"
     if after or before:

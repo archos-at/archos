@@ -7,6 +7,7 @@ import { I18nProvider } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { useRevisionCompare } from '@/features/documents/components/revision-compare'
 import {
+  FIXTURE_FINDINGS,
   FIXTURE_OVERLAYS,
   fixtureLoader,
 } from '@/features/documents/components/revision-compare/fixture-sheets'
@@ -98,6 +99,14 @@ const STORIES: readonly Story[] = [
     autoplay: 'mark',
   },
   {
+    id: 'openings',
+    label: 'Durchbruchsplan und Verschiebung',
+    older: { id: 'older', filename: 'TWP_Durchbrueche_1OG.pdf' },
+    newer: { id: 'newer-findings', filename: 'Grundriss_1OG_C.pdf' },
+    overlays: [],
+    autoplay: 'mark',
+  },
+  {
     id: 'marked-two',
     label: 'Zwei Seiten markiert',
     older: { id: 'older', filename: 'Grundriss_1OG_B.pdf' },
@@ -134,10 +143,11 @@ function useStubbedChangeRoute(): void {
       if (url.includes('/newer-503/')) return new Response(null, { status: 503 })
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
       const page = typeof body === 'object' && body !== null && 'page' in body ? Number(body.page) : 1
-      return Response.json({
-        regions: FIXTURE_OVERLAYS.filter((region) => region.page === page),
-        summary: SUMMARIES[page] ?? [],
-      })
+      const regions = FIXTURE_OVERLAYS.filter((region) => region.page === page)
+      if (url.includes('/newer-findings/') && page === 1) {
+        return Response.json({ method: 'geometry', regions, summary: [], ...FIXTURE_FINDINGS })
+      }
+      return Response.json({ regions, summary: SUMMARIES[page] ?? [] })
     }
     return () => {
       window.fetch = real

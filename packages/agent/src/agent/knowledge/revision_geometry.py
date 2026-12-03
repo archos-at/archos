@@ -6,6 +6,7 @@ from typing import Any
 
 from agent.drawings import sheet_diff
 from agent.drawings import sheet_openings
+from agent.drawings import sheet_scale
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
@@ -34,6 +35,8 @@ class Moved:
     before: Share
     after: Share
     shift_mm: tuple[float, float]
+    shift_m: tuple[float, float] | None = None
+    scale: int | None = None
 
 
 @dataclass(frozen=True)
@@ -123,7 +126,29 @@ def _share(sheet: Sheet, box: Box) -> Share:
 
 
 def moved(sheet: Sheet, move: sheet_diff.Move) -> Moved:
-    return Moved(_share(sheet, move.box_before), _share(sheet, move.box_after), move.shift_mm)
+    after = move.box_after
+    reading = sheet_scale.scale_at(sheet, ((after[0] + after[2]) / 2, (after[1] + after[3]) / 2))
+    found = _share(sheet, move.box_before), _share(sheet, after), move.shift_mm
+    if reading.state == "uncalibrated" or reading.metres_per_point is None or reading.ratio is None:
+        return Moved(*found)
+    metres = tuple(round(value * reading.metres_per_point, 3) for value in move.shift)
+    return Moved(*found, shift_m=(metres[0], metres[1]), scale=round(reading.ratio))
+
+
+def _box(share: Share) -> dict[str, float]:
+    return {"x": share[0], "y": share[1], "w": share[2] - share[0], "h": share[3] - share[1]}
+
+
+def move_row(page: int, move: Moved) -> dict[str, Any]:
+    metres = None if move.shift_m is None else {"x": move.shift_m[0], "y": move.shift_m[1]}
+    return {
+        "page": page,
+        "before": _box(move.before),
+        "after": _box(move.after),
+        "shift_mm": {"x": move.shift_mm[0], "y": move.shift_mm[1]},
+        "shift_m": metres,
+        "scale": move.scale,
+    }
 
 
 def _shifted(alignment: sheet_diff.Alignment) -> bool:
@@ -287,6 +312,36 @@ def _with_marks(summary: list[str], drawn: bool, marks: int) -> list[str]:
     return [*(summary if drawn else [UNCHANGED]), words]
 
 
+def _overlay(matches: list[sheet_openings.OpeningMatch]) -> bool:
+    return any(match.side == "older" for match in matches) and not any(match.side == "newer" for match in matches)
+
+
+def _label_only_ours(change: sheet_diff.Change) -> bool:
+    return (
+        bool(change.figures)
+        and all(figure.kind == "added" for figure in change.figures)
+        and max(change.removed_mm, change.added_mm) < sheet_diff.MIN_CHANGE_MM
+    )
+
+
+def _without_our_labels(
+    places: revision_head.Places, matches: list[sheet_openings.OpeningMatch]
+) -> tuple[revision_head.Places, int]:
+    if not _overlay(matches):
+        return places, 0
+    kept = tuple(change for change in places.drawing if not _label_only_ours(change))
+    return revision_head.Places(kept, places.head), len(places.drawing) - len(kept)
+
+
+def _left_out(count: int) -> list[str]:
+    if not count:
+        return []
+    return [
+        f"Left out: {count} place{'' if count == 1 else 's'} where only the newer plan prints a label, "
+        "such as a room area; the older plan is another discipline's."
+    ]
+
+
 def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricChanges | None:
     older, newer = read_page(older_pdf, page), read_page(newer_pdf, page)
     if older.scan or newer.scan or min(len(older.segments), len(newer.segments)) < MIN_SEGMENTS:
@@ -299,19 +354,19 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
         return None
     matrix = sheet_diff.share_matrix(alignment, older, newer)
     marks = new_marks(older_pdf, newer_pdf, page, matrix)
-    places = revision_head.split(result.changes)
+    matches = sheet_openings.reconcile(older, newer, alignment)
+    places, ours_only = _without_our_labels(revision_head.split(result.changes), matches)
     drawn = [
         {**_region(newer, change.box, page, label(change)), "change": described(change)} for change in places.drawing
     ]
     if places.head is not None:
         head = _region(newer, places.head.box, page, revision_head.words(places.head))
         drawn.append({**head, "change": described(places.head, title_block=True)})
-    matches = sheet_openings.reconcile(older, newer, alignment)
     openings = [_opening_row(newer, page, match) for match in matches]
     drawn = _named(drawn, openings)
     total = _total(places, result.more)
     summary = _with_marks(_summary(places, result.more, alignment), bool(drawn), len(marks))
-    summary = summary[:1] + opening_summary(matches) + summary[1:]
+    summary = summary[:1] + opening_summary(matches) + _left_out(ours_only) + summary[1:]
     return GeometricChanges(
         regions=tuple((marks + drawn)[:MAX_REGIONS]),
         summary=tuple(summary[:MAX_SUMMARY]),

@@ -132,6 +132,47 @@ const openingSchema = z.object({
   counterpart: z.enum(['opening', 'wall']),
 })
 
+export interface CompareBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface CompareShift {
+  x: number
+  y: number
+}
+
+export interface CompareMove {
+  page: number
+  before: CompareBox
+  after: CompareBox
+  shift_mm: CompareShift
+  shift_m: CompareShift | null
+  scale: number | null
+}
+
+const MAX_MOVES = 24
+
+const boxSchema = z.object({ x: unit, y: unit, w: unit, h: unit })
+const shiftSchema = z.object({ x: z.number().finite(), y: z.number().finite() })
+
+const moveSchema = z.object({
+  page: z.number().int().min(1),
+  before: boxSchema,
+  after: boxSchema,
+  shift_mm: shiftSchema,
+  shift_m: shiftSchema.nullable(),
+  scale: z.number().positive().nullable(),
+})
+
+const listOf = <T>(raw: unknown, schema: z.ZodType<T>, max: number): T[] =>
+  (Array.isArray(raw) ? raw : [])
+    .map((item) => schema.safeParse(item))
+    .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
+    .slice(0, max)
+
 export type CompareMethod = 'geometry' | 'vision'
 
 /** [a, b, c, d, e, f]: a point (x, y) in shares of the older page lies at (a·x + c·y + e, b·x + d·y + f) on the newer. */
@@ -144,6 +185,7 @@ export interface RevisionVisualChanges {
   alignment?: CompareAlignment | null
   facts?: CompareFacts | null
   openings?: CompareOpening[]
+  moves?: CompareMove[]
 }
 
 const alignmentSchema = z.object({ matrix: z.array(z.number().finite()).length(6) })
@@ -170,9 +212,7 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
     method: 'geometry',
     alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null,
     facts: facts.success ? facts.data : null,
-    openings: (Array.isArray(body.openings) ? body.openings : [])
-      .map((item) => openingSchema.safeParse(item))
-      .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
-      .slice(0, MAX_OPENINGS),
+    openings: listOf(body.openings, openingSchema, MAX_OPENINGS),
+    moves: listOf(body.moves, moveSchema, MAX_MOVES),
   }
 }
