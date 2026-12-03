@@ -165,6 +165,7 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...some('query', step.query),
           ...some('mode', step.mode),
           ...some('target', step.target),
+          ...some('title', step.title),
           ...some('documentId', step.document_id),
           ...some('pages', step.pages),
           ...some('shelf', step.shelf),

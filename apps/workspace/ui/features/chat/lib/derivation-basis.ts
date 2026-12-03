@@ -7,7 +7,7 @@ import {
   oibDocumentKey,
   type CitedDocument,
 } from './citations'
-import { documentEdition, documentShortName } from './document-names'
+import { documentEdition, documentShortName, nameForPerson } from './document-names'
 import { retrievalRounds } from './retrieval-rounds'
 import {
   allRows,
@@ -21,6 +21,7 @@ import {
 import {
   actionPlace,
   breadcrumb,
+  documentName,
   namePattern,
   placeIn,
   placeLabel,
@@ -89,6 +90,17 @@ const pageLabel = (t: Translator, pages: readonly number[]): string => {
 }
 
 const MAX_ADDRESSES = 2
+
+const TRACE_LOCUS = /^(?:Pkt\.\s*(.+?)\s+)?p\.\s*(\d+)$/
+
+export const locusLabel = (t: Translator, detail: string): string => {
+  const match = TRACE_LOCUS.exec(detail.trim())
+  if (!match) return detail
+  const [, clause, page] = match
+  const address = clause ? addressOf(clause) : undefined
+  const where = address ? addressLabel(t, address) : ''
+  return [where, t('thinking.node.basis.page', { page: Number(page) })].filter(Boolean).join(' · ')
+}
 
 export const documentLocation = (t: Translator, doc: CitedDocument): string | undefined => {
   const loci = isCited(doc) ? citedLoci(doc) : doc.loci
@@ -239,8 +251,9 @@ const callNoun = (t: Translator, action: StoredAction): string => {
       : t('thinking.node.basis.callPlace', { call, place: where })
   }
   const call = t(`thinking.node.basis.call.${action.verb}`)
-  if (TARGET_VERBS.has(action.verb) && action.target)
-    return t('thinking.node.basis.callTarget', { call, target: breadcrumb(action.target) })
+  const target = action.verb === 'list' ? breadcrumb(action.target ?? '') : documentName(action)
+  if (TARGET_VERBS.has(action.verb) && target)
+    return t('thinking.node.basis.callTarget', { call, target })
   if (action.query)
     return t('thinking.node.basis.callQuery', { call, query: quoteQuery(t, action.query) })
   return call
@@ -255,7 +268,7 @@ const openPoint = (
   if (row.running || (!interrupted && row.action.status !== 'error' && row.action.status !== 'empty'))
     return null
   const card = row.action.target ? cardForTarget(row.action.target, cards) : undefined
-  const action = card ? { ...row.action, target: cardName(card) } : row.action
+  const action = card ? { ...row.action, title: cardName(card) } : row.action
   if (action.status === 'error') return t('thinking.node.basis.openFailed', { call: callNoun(t, action) })
   if (interrupted) return t('thinking.node.basis.openInterrupted', { call: callNoun(t, action) })
   if (action.incomplete)
@@ -287,7 +300,7 @@ const openPoint = (
   const quoted = quoteQuery(t, query)
   if (target)
     return t('thinking.node.basis.openNoHitIn', {
-      target: card ? target : breadcrumb(target),
+      target: card ? cardName(card) : breadcrumb(target),
       query: quoted,
     })
   const shelfKey = row.action.shelf ? SHELF_KEYS[row.action.shelf.toLowerCase()] : undefined
@@ -301,7 +314,7 @@ const openPoint = (
 
 const missingName = (t: Translator, action: StoredAction): string | null => {
   if (!action.missing) return null
-  if (action.verb === 'read') return action.target || null
+  if (action.verb === 'read') return nameForPerson(action.target)
   const place = actionPlace(action)
   return place ? placeLabel(t, place) : null
 }

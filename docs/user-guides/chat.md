@@ -267,11 +267,18 @@ the sources each step returned, and a last card, „Grundlagen · Entwurf“.
 **A step says what ARCHOS set out to do, then shows each call as a row.** The
 sentence under „Schritt 1 · Suchen“ is ARCHOS's own, when it wrote one. Under it
 stands one row per call: the verb muted, then what it was done to, then what came
-back on the right — „Sucht wörtlich „Brandabschnitt“ im Projekt · 14 Treffer in
-3 Dokumenten“, „Liest Einreichplan EG.pdf, S. 2–3 · 2 Stellen“. A search that
-found nothing says where it looked: „Sucht in OIB-RL 2: „Brandabschnitt
-Tiefgarage“ · kein Treffer“; a search of a corpus names it first („Sucht im
-RIS: „Wiener Garagengesetz““). A status is a shape and a word (a ring for no
+back on the right — „Sucht wörtlich im Projekt · 14 Treffer in 3 Dokumenten“,
+„Liest Einreichplan EG, S. 2–3 · 2 Stellen“. A document is named by its title and
+edition („Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S. 2“), never by its stored
+file, and with the pages actually read. What a search asked for stands whole on
+a muted line under its row, never as its heading: the row says where ARCHOS
+searched („Sucht im Basiswissen“, „Sucht im RIS: Arbeitsstättenverordnung“), the
+line under it „„Welche Bestimmungen …““. A search that found nothing says where
+it looked: „Sucht in OIB-RL 2 · kein Treffer“. A query of the building model or a
+call in the workspace says what it worked on („Fragt das Gebäudemodell ab“,
+„Arbeitet im Arbeitsbereich“), never the operation it ran. While the turn runs,
+the line at the top says the same: „Sucht in den Dokumenten …“, „Liest
+OIB-Richtlinie 2, Ausgabe Mai 2023 …“. A status is a shape and a word (a ring for no
 hit, a triangle for a failed call with what that means for the answer on a line
 under it, a quiet dot for a call still running, a hollow one and „abgebrochen“
 for a call the turn ended under); colour is kept for where a source comes from.

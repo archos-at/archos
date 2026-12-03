@@ -33,7 +33,13 @@ import {
   type WorkRound,
   type WorkRow,
 } from '../../lib/work-list'
-import { firstPage, workParts, workPartsText, type WorkParts } from '../../lib/work-sentence'
+import {
+  documentName,
+  firstPage,
+  workParts,
+  workPartsText,
+  type WorkParts,
+} from '../../lib/work-sentence'
 import { LookStrip, STRIP_MAX_HEIGHT, STRIP_WIDTH } from './LookStrip'
 import { MeasuredOnPage, MeasureStepRow } from './MeasureStepRow'
 
@@ -57,10 +63,12 @@ export function placeOfAction(action: StoredAction): PagePlace | null {
   if (!action.target) return null
   const base = action.shelf === 'base'
   if (!base && !action.documentId) return null
+  const title = documentName(action)
   return {
     document: {
       id: base ? null : (action.documentId ?? null),
       name: action.target,
+      ...(title ? { title } : {}),
       shelf: base ? 'base' : 'stored',
     },
     page: firstPage(action.pages) ?? 1,
@@ -145,7 +153,7 @@ export const WorkRowView: FC<{
   const Icon = VERB_ICONS[action.verb]
   const look = row.looks[0]
   const named = action.target ? linking?.nameOf?.(action.target) : undefined
-  const parts = workParts(t, named ? { ...action, target: named } : action, {
+  const parts = workParts(t, named ? { ...action, title: named } : action, {
     running: row.running,
     ...(row.fold ? { fold: row.fold } : {}),
     ...(look?.where ? { where: look.where } : {}),
@@ -164,6 +172,11 @@ export const WorkRowView: FC<{
       {parts.verb && <span className="text-muted-foreground">{parts.verb} </span>}
       <span className="text-foreground">{parts.object}</span>
       {times && <span className="text-muted-foreground tabular-nums">{`\u00A0${times}`}</span>}
+      {parts.detail && (
+        <span data-testid="work-row-detail" className="text-muted-foreground block">
+          {parts.detail}
+        </span>
+      )}
       {!compact && <ResultNote parts={parts} />}
     </span>
   )

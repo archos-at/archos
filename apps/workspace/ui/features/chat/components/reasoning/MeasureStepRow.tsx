@@ -6,6 +6,7 @@ import { PagePlaceButton, type DrawnFrame } from '@/features/knowledge/page-clip
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { placeDocumentLabel } from '../../lib/document-names'
 import {
   basisLine,
   labelPoint,
@@ -153,7 +154,7 @@ export const MeasureStepRow: FC<{
     <div data-testid="measure-step" data-basis={measured.shape.basis} className="mb-2 ml-[26px]">
       <PagePlaceButton
         place={place}
-        label={t('thinking.measure.open', { document: place.document.name, page: place.page })}
+        label={t('thinking.measure.open', { document: placeDocumentLabel(place.document), page: place.page })}
         thumbnailWidth={phone ? undefined : STRIP_WIDTH}
         thumbnailMaxHeight={phone ? PHONE_MAX_HEIGHT : STRIP_MAX_HEIGHT}
         eager={eager}

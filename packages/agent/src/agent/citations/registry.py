@@ -238,6 +238,9 @@ class SourceRegistry:
             if bare_file_name(entry).casefold() == wanted and (not folder or _folder_key(entry) == wanted_folder)
         ]
 
+    def entries_named(self, file_name: str) -> list[SourceEntry]:
+        return self._entries_named(file_name)
+
     def has_citation_key(self, key: str) -> bool:
         return self.entry_for_citation_key(key) is not None
 
