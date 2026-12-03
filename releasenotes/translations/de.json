@@ -1556,6 +1556,10 @@
     "de": "Eine Antwort, die selbst darauf hinweist, dass eine ihrer Grundlagen noch offen oder ungeprüft ist – etwa welche Fassung am Standort maßgeblich ist –, wird neben diesem Hinweis nicht mehr mit hoher, sondern mit mittlerer Konfidenz angezeigt; der Chip nennt den Grund."
   },
   {
+    "en": "An answer that names its law in square brackets in the text, with an unnumbered line under Sources, now keeps that law as its source instead of showing the answer without one.",
+    "de": "Eine Antwort, die ein Gesetz im Text in eckigen Klammern nennt und es unter „Quellen“ in einer unnummerierten Zeile aufführt, behält dieses Gesetz nun als Quelle, statt ohne Quellenangabe angezeigt zu werden."
+  },
+  {
     "en": "An answer that names which edition of a guideline applies at your site, and since when, is no longer rated low confidence just for that statement. The confidence check now reads the same record of what applies at the site that the answer was written from.",
     "de": "Eine Antwort, die angibt, welche Ausgabe einer Richtlinie an Ihrem Standort gilt und seit wann, wird nicht mehr allein für diese Aussage mit geringer Konfidenz bewertet. Die Konfidenzprüfung greift jetzt auf denselben Datensatz zu, der festhält, was an dem Standort gilt, auf dessen Grundlage die Antwort erstellt wurde."
   },
@@ -3150,6 +3154,10 @@
   {
     "en": "In a personal chat, „In Meine Ablage legen“ now asks which folder of Meine Ablage the draft goes into.",
     "de": "In einem persönlichen Chat fragt „In Meine Ablage legen“ jetzt, in welchem Ordner in Meine Ablage der Entwurf abgelegt wird."
+  },
+  {
+    "en": "In a plan check, the list of findings set aside earlier now says \"Hide\" while it is open, and each of its lines reads like a finding: number, file, page, then why and by whom.",
+    "de": "Bei einer Planprüfung wird die zuvor zurückgestellte Liste der Feststellungen im geöffneten Zustand jetzt mit „Ausblenden“ beschriftet, und jede Zeile enthält wie eine Feststellung Nummer, Datei und Seite sowie den Grund und die Person, die sie erstellt hat."
   },
   {
     "en": "In a project whose site is not set yet, the assistant now searches the building-law texts your office holds, quotes them as information and asks for the site before naming the edition that applies. It no longer says a guideline's text could not be read when the text is there.",

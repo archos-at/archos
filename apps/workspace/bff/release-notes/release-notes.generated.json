@@ -905,6 +905,14 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "In a plan check, the list of findings set aside earlier now says \"Hide\" while it is open, and each of its lines reads like a finding: number, file, page, then why and by whom.",
+            "de": "Bei einer Planprüfung wird die zuvor zurückgestellte Liste der Feststellungen im geöffneten Zustand jetzt mit „Ausblenden“ beschriftet, und jede Zeile enthält wie eine Feststellung Nummer, Datei und Seite sowie den Grund und die Person, die sie erstellt hat."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "agents",
           "text": {
             "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
@@ -933,6 +941,14 @@
           "text": {
             "en": "When {productName} looks up the law through a link to one paragraph of a gazette, it now reads that paragraph and cites it, instead of reporting it found the law but could not read it. A link to a law's table of contents is no longer cited as if its headings were the law's text.",
             "de": "Wenn {productName} das Gesetz über einen Link zu einem einzelnen Paragraphen in einem Gesetzblatt aufruft, liest und zitiert es diesen Paragraphen jetzt, statt zu melden, dass es das Gesetz gefunden, aber nicht lesen konnte. Ein Link zum Inhaltsverzeichnis eines Gesetzes wird nicht mehr so zitiert, als wären dessen Überschriften der Gesetzestext."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "An answer that names its law in square brackets in the text, with an unnumbered line under Sources, now keeps that law as its source instead of showing the answer without one.",
+            "de": "Eine Antwort, die ein Gesetz im Text in eckigen Klammern nennt und es unter „Quellen“ in einer unnummerierten Zeile aufführt, behält dieses Gesetz nun als Quelle, statt ohne Quellenangabe angezeigt zu werden."
           }
         },
         {
