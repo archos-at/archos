@@ -26,6 +26,14 @@ MARK_SUBTYPES = ("INK", "HIGHLIGHT", "SQUARE", "CIRCLE", "POLYGON", "POLYLINE", 
 UNCHANGED = "Linework and printed text are the same in both revisions."
 
 Mark = tuple[str, tuple[float, float, float, float]]
+Share = tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
+class Moved:
+    before: Share
+    after: Share
+    shift_mm: tuple[float, float]
 
 
 @dataclass(frozen=True)
@@ -36,6 +44,7 @@ class GeometricChanges:
     anchors: int
     facts: dict[str, Any]
     openings: tuple[dict[str, Any], ...] = ()
+    moves: tuple[Moved, ...] = ()
 
 
 def read_page(pdf: bytes, page: int) -> Sheet:
@@ -107,6 +116,14 @@ def _region(sheet: Sheet, box: Box, page: int, text: str) -> dict[str, Any]:
         "h": round(y1 - y0, 5),
         "label": text,
     }
+
+
+def _share(sheet: Sheet, box: Box) -> Share:
+    return box[0] / sheet.width_pt, box[1] / sheet.height_pt, box[2] / sheet.width_pt, box[3] / sheet.height_pt
+
+
+def moved(sheet: Sheet, move: sheet_diff.Move) -> Moved:
+    return Moved(_share(sheet, move.box_before), _share(sheet, move.box_after), move.shift_mm)
 
 
 def _shifted(alignment: sheet_diff.Alignment) -> bool:
@@ -308,4 +325,5 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
             "markups": len(marks),
         },
         openings=tuple(openings),
+        moves=tuple(moved(newer, move) for move in result.moves),
     )

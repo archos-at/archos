@@ -435,8 +435,18 @@ lies now:
 | `still` (Still there) | nothing of the drawing changed at the mark's place | No |
 | `gone` (Not on the new sheet) | the place left the newer sheet; or the decision model says what the mark points at is gone | No / Jev |
 | `changed` (Changed — check) | the place changed and no decision said more, or the decision was unsure | Jev or none |
-| `fixed` (Looks fixed) | the decision model, at 0.5 or more, sees the place changed the way the note asked | Jev |
+| `fixed` (Looks fixed) | the decision model, at two in three or more, sees the place changed the way the note asked | Jev |
 | `null` | not two PDF drawings, a page one file lacks, sheets that cannot be laid on one another and the decision model did not find the place, marks on more than 12 pages | No |
+
+A `fixed` or `gone` the model gives at less than two in three is said as
+`changed`: about as likely as another verdict is unclear, never a verdict.
+The model is shown evidence, not left to find it: where the compare measured
+that what stood at the mark's place was taken away and drawn again, the same,
+elsewhere (a door moved along its wall), it is told that shift in sheet
+millimetres and the newer crop frames where the piece went, beside the emptied
+place (`Move` in `sheet_diff.py`, `moved_from` in `revision_recheck.py`). A
+straight line alone is never measured as moved, since it could have slid along
+itself.
 
 Where geometry loses a place (the sheets cannot be laid on one another, or the
 place maps off the newer sheet), the decision model is first asked to find it

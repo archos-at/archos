@@ -10,7 +10,11 @@ from typing import Literal
 
 import numpy as np
 
+from agent.drawings import sheet_moves
+from agent.drawings.sheet_cells import components
+from agent.drawings.sheet_cells import grown
 from agent.drawings.sheet_figures import classify
+from agent.drawings.sheet_moves import Move
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
@@ -97,6 +101,7 @@ class SheetDiff:
     removed_mm: float
     added_mm: float
     ignored: tuple[Box, ...]
+    moves: tuple[Move, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -239,48 +244,11 @@ def _drawn_cells(ends: np.ndarray, shape: tuple[int, int], cell_pt: float) -> np
     return cells
 
 
-def _grown(cells: np.ndarray, radius: int) -> np.ndarray:
-    grown = cells.copy()
-    for _ in range(radius):
-        step = grown.copy()
-        step[1:, :] |= grown[:-1, :]
-        step[:-1, :] |= grown[1:, :]
-        step[:, 1:] |= grown[:, :-1]
-        step[:, :-1] |= grown[:, 1:]
-        grown = step
-    return grown
-
-
 def _blocks(cells: np.ndarray) -> np.ndarray:
     rows, columns = math.ceil(cells.shape[0] / BLOCK_CELLS), math.ceil(cells.shape[1] / BLOCK_CELLS)
     padded = np.zeros((rows * BLOCK_CELLS, columns * BLOCK_CELLS), dtype=np.int32)
     padded[: cells.shape[0], : cells.shape[1]] = cells
     return padded.reshape(rows, BLOCK_CELLS, columns, BLOCK_CELLS).sum(axis=(1, 3))
-
-
-def _neighbours(marked: np.ndarray, row: int, column: int) -> list[tuple[int, int]]:
-    rows, columns = marked.shape
-    around = [(row + dr, column + dc) for dr in (-1, 0, 1) for dc in (-1, 0, 1)]
-    return [(r, c) for r, c in around if 0 <= r < rows and 0 <= c < columns and marked[r, c]]
-
-
-def _component(marked: np.ndarray, seen: np.ndarray, start: tuple[int, int]) -> list[tuple[int, int]]:
-    stack, members = [start], []
-    seen[start] = True
-    while stack:
-        here = stack.pop()
-        members.append(here)
-        fresh = [place for place in _neighbours(marked, *here) if not seen[place]]
-        for place in fresh:
-            seen[place] = True
-        stack.extend(fresh)
-    return members
-
-
-def _components(marked: np.ndarray) -> list[list[tuple[int, int]]]:
-    seen = np.zeros_like(marked, dtype=bool)
-    starts = [(int(r), int(c)) for r, c in zip(*np.nonzero(marked), strict=True)]
-    return [_component(marked, seen, start) for start in starts if not seen[start]]
 
 
 def _in_box(point: Point, box: Box) -> bool:
@@ -435,14 +403,14 @@ def _raster(older: Sheet, newer: Sheet, alignment: Alignment, ignored: Sequence[
     after = _drawn_cells(_ends(newer), shape, cell_pt)
     _blank(before, ignored, cell_pt)
     _blank(after, ignored, cell_pt)
-    removed, added = before & ~_grown(after, TOLERANCE_CELLS), after & ~_grown(before, TOLERANCE_CELLS)
+    removed, added = before & ~grown(after, TOLERANCE_CELLS), after & ~grown(before, TOLERANCE_CELLS)
     drawn = int(before.sum() + after.sum())
     share = float(removed.sum() + added.sum()) / drawn if drawn else 0.0
     return _Raster(removed, added, _blocks(removed), _blocks(added), BLOCK_CELLS * cell_pt, share)
 
 
 def _marked(raster: _Raster, figures: Sequence[FigureChange]) -> np.ndarray:
-    marked = _grown((raster.removed_blocks + raster.added_blocks) > 0, 1)
+    marked = grown((raster.removed_blocks + raster.added_blocks) > 0, 1)
     for change in figures:
         x0, y0, x1, y1 = change.span or (*change.at, *change.at)
         rows = slice(max(0, int(y0 // raster.block_pt)), max(0, min(marked.shape[0], int(y1 // raster.block_pt) + 1)))
@@ -490,7 +458,7 @@ def compare(
     figures = [
         change for change in _figure_changes(older, newer, alignment) if not any(_in_box(change.at, b) for b in ignored)
     ]
-    placed = [_place(members, raster, newer, alignment, figures) for members in _components(_marked(raster, figures))]
+    placed = [_place(members, raster, newer, alignment, figures) for members in components(_marked(raster, figures))]
     changes = sorted(
         (change for change in placed if change is not None),
         key=lambda change: -(len(change.figures) * 20 + change.removed_mm + change.added_mm),
@@ -502,4 +470,7 @@ def compare(
         removed_mm=round(float(raster.removed.sum()) * CELL_MM, 1),
         added_mm=round(float(raster.added.sum()) * CELL_MM, 1),
         ignored=ignored,
+        moves=sheet_moves.measured(
+            raster.removed, raster.added, [change.box for change in changes[:MAX_CHANGES]], TOLERANCE_CELLS, CELL_MM
+        ),
     )
