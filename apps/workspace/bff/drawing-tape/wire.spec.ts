@@ -62,7 +62,7 @@ describe('every room of a page', () => {
   })
 })
 
-const COUNTED = { unsure: [], suggestions: [], pointed: true }
+const COUNTED = { unsure: [], suggestions: [], kinds: [], pointed: true }
 
 describe('the room and the count', () => {
   it('takes one point for a room, and for a count an area of two corners, a point at a symbol, both or neither', () => {
@@ -95,7 +95,18 @@ describe('the room and the count', () => {
       suggestions: [{ kind: 'window', found: 4 }],
       read: true,
     }
-    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, example: within, pointed: false } })
+    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, example: within, pointed: false, kinds: [] } })
+  })
+
+  it('reads the kinds the whole page names with their places, and a page read with nothing counted', () => {
+    const kinds = [
+      { kind: 'Tür', found: 23 },
+      { kind: 'Fenster', found: 17 },
+    ]
+    const read = measureResponseSchema.parse({ count: { total: 0, withExample: 0, example: null, boxes: [], kinds } })
+    expect(read).toMatchObject({ count: { total: 0, boxes: [], kinds, pointed: false } })
+    const tooMany = Array.from({ length: 41 }, (_, index) => ({ kind: `kind ${index}`, found: 1 }))
+    expect(measureResponseSchema.safeParse({ count: { total: 0, withExample: 0, example: null, boxes: [], kinds: tooMany } }).success).toBe(false)
   })
 
   it('reads a legend’s sample, the places not looked at and the symbols left out, and an engine without them', () => {

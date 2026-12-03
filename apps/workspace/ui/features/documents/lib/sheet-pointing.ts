@@ -94,7 +94,7 @@ export interface SymbolCount {
   meaning: string | null
   example: ShareBox
   hits: CountHit[]
-  suggestions: TapeCount['suggestions']
+  kinds: TapeCount['kinds']
   read: boolean | null
   exampleInLegend: boolean
   notLookedAt: number
@@ -112,7 +112,7 @@ export function symbolCountOf(count: TapeCount): SymbolCount {
       ...count.boxes.map((box) => ({ box, sure: true })),
       ...count.unsure.map((box) => ({ box, sure: false })),
     ],
-    suggestions: count.suggestions,
+    kinds: count.kinds,
     read: count.read ?? null,
     exampleInLegend: count.exampleInLegend ?? false,
     notLookedAt: count.notLookedAt ?? 0,

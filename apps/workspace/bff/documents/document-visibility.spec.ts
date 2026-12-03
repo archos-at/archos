@@ -194,6 +194,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:reloaded'],
     why: "The measuring tool's read of a page's active calibrations: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
   },
+  'lib/drawing-symbol-sorting/page-read.ts#symbolSortingOfPage': {
+    makes: ['internal:reloaded'],
+    why: "The counting tool's read of a page's stored symbol sorting: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
+  },
   'lib/bim/query.ts#runBimQuery': {
     makes: ['internal:reloaded'],
     why: 'Models (and a comparison base) whose caller resolved them through a reader a moment ago.',
@@ -326,6 +330,10 @@ const GUARDED_TABLES: Record<string, string> = {
   pilotiChanges: 'agent_changes',
   // The scale a person set for a region of a page of one version (migration 0236): a document fact.
   drawingCalibrations: 'drawing_calibrations',
+  // The agent's sorting of a page's symbols into the kinds it names, per version (migration 0296): document facts.
+  drawingSymbolKinds: 'drawing_symbol_kinds',
+  drawingSymbolGroups: 'drawing_symbol_groups',
+  drawingSymbolGroupKinds: 'drawing_symbol_group_kinds',
 }
 
 function documentRelations(): Set<string> {

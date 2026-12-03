@@ -19,13 +19,13 @@ from agent.drawings.sheet_answers import CAUSE_OF_UNSNAPPED
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Cause
 from agent.drawings.sheet_answers import Measurement
+from agent.drawings.sheet_count import MAX_WHAT_CHARS
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_count import Symbol
 from agent.drawings.sheet_rooms import FoundRoom
 from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_scale import display_ratio
 from agent.drawings.sheet_types import inert
-from agent.drawings.symbol_look import MAX_WHAT_CHARS
 
 from ..look.resolve import stated_document
 from .measure_register import ANSWER_TIMEOUT_S
@@ -128,6 +128,7 @@ def _count(found: Count) -> dict[str, Any]:
         "lookedFor": inert(found.looked_for) if found.looked_for else None,
         "within": list(found.within) if found.within else None,
         "suggestions": [{"kind": item.kind, "found": item.found} for item in found.suggestions],
+        "kinds": [{"kind": item.kind, "found": item.found} for item in found.on_sheet],
         "read": found.read,
         "exampleInLegend": found.example_in_legend,
         "notLookedAt": found.not_looked_at,

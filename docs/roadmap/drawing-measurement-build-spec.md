@@ -1064,22 +1064,22 @@ exactly.
     (`room_reading._walled`). Faces nobody claims are dropped. Without the decision model the closed outlines are listed as before. The
     wire adds `label`, `name` and `use` to a room and `read` to the list.
   * *Count, one kind in an area* (`sheet_count.count`, `symbol_candidates.py`,
-    `symbol_look.py`). The area is two corners, or none for the page. The kind is a
-    third point at one symbol (or a box around one alone, counted on the whole page), or
-    `what` in words. The places looked at are the symbol-sized groups of touching thin
-    lines (no heavier than the sheet's median weight, and lighter than its walls: the
-    weight carrying most of the length of its long lines), or the ink blobs of a scan.
-    A tick at the end of a dimension line is never a place. The decision model looks at each, framed in red
-    beside the example, in parallel, and answers whether it is the same kind. The model
-    decides every place it looked at: a yes (0.5 or more, or 0.4 where the linework
-    matches the example) is counted in `boxes`, anything else is not. A place the
-    model names surely as another kind than the one asked for (a WC in a door count) is
-    never counted. Only places it could not look at in time are `unsure`, left to check. Counted in words, a doubted place drawn exactly like a sure
-    one is sure (`sheet_count._twins_of_sure`), and a place with a line of text beside
-    it explaining it, while the sure ones have none, is the legend's sample and is not
-    counted. The kinds seen are `suggestions` of what to count next. The
-    linework match of the example only confirms and places. A count never refuses: an
-    area with no symbol answers 0, a scan is counted from its image.
+    `symbol_groups.py`, `sheet_kinds.py`). The area is two corners, or none for the
+    page. The kind is a point at one symbol (or a box around one alone, counted on the
+    whole page), or `what` in words. The places are the symbol-sized groups of touching
+    thin lines (no heavier than the sheet's median weight, and lighter than its walls:
+    the weight carrying most of the length of its long lines), or the ink blobs of a
+    scan. A tick at the end of a dimension line is never a place. Places drawn alike,
+    turned or mirrored, form a group. The vision model lists once per sheet the kinds
+    it draws as repeated symbols, in the sheet's words; the decision model sorts each
+    group into one of them or "nothing to count". A group whose top choice is the kind
+    asked for at 0.6 or more is counted in `boxes`; under 0.6 it is `unsure`, left to
+    check; another kind is not counted. A counted place seen as the legend's sample is
+    left out. Every count answers `kinds`: each counted kind on the whole page with how
+    many places are surely it, shown once as "Auf diesem Blatt"; the page is read and
+    sorted once per version and kept (ADR-0064, use 14). Without the decision model a point counts the places of its group
+    drawn like it. A count never refuses: an area with no symbol answers 0, a scan is
+    counted from its image.
   * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,
     `tests/drawings/test_legend_numbered_plan.py`): hatched poché walls, door swings, a
     door pocket, columns, windows, six WCs, a faint grey dashed axis and a white mask

@@ -20,6 +20,8 @@ function reviewWithMeasuring() {
     clear: vi.fn(),
     countAt: vi.fn(),
     again: vi.fn(),
+    kindsOf: vi.fn(() => null),
+    readKinds: vi.fn(),
   }
   const rooms = { page: 1, phase: 'detected', found: null, canKeep: false, detect: vi.fn(), select: vi.fn(), keep: vi.fn() }
   const review = {
@@ -43,24 +45,40 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   </I18nProvider>
 )
 
+const screenOf = (review: DocumentReview) =>
+  renderHook(
+    () =>
+      useSheetScreen({
+        review,
+        agent: { available: false, compose: vi.fn() } as unknown as CanvasAskState,
+        open: true,
+        page: 1,
+        documentName: 'plan.pdf',
+        projectId: null,
+        planCheck: null,
+        roomCheck: { items: [] } as unknown as RoomScheduleCheck,
+        docked: false,
+      }),
+    { wrapper }
+  )
+
 describe('starting a count from the dock', () => {
+  it('reads what the plan names once when the count opens, not on every render, and again on the next opening', () => {
+    const review = reviewWithMeasuring()
+    const { result, rerender } = screenOf(review)
+    expect(review.tape.readKinds).not.toHaveBeenCalled()
+    act(() => result.current.startCount())
+    rerender()
+    expect(review.tape.readKinds).toHaveBeenCalledTimes(1)
+    expect(review.tape.readKinds).toHaveBeenCalledWith(1)
+    act(() => result.current.stepBack())
+    act(() => result.current.startCount())
+    expect(review.tape.readKinds).toHaveBeenCalledTimes(2)
+  })
+
   it('drops the measurement in hand, its draft and the tape, so the count starts clean', () => {
     const review = reviewWithMeasuring()
-    const { result } = renderHook(
-      () =>
-        useSheetScreen({
-          review,
-          agent: { available: false, compose: vi.fn() } as unknown as CanvasAskState,
-          open: true,
-          page: 1,
-          documentName: 'plan.pdf',
-          projectId: null,
-          planCheck: null,
-          roomCheck: { items: [] } as unknown as RoomScheduleCheck,
-          docked: false,
-        }),
-      { wrapper }
-    )
+    const { result } = screenOf(review)
     act(() => result.current.startCount())
     expect(review.setDraft).toHaveBeenCalledWith(null)
     expect(review.tape.clear).toHaveBeenCalled()

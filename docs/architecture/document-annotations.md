@@ -309,8 +309,14 @@ over the select tool, and nothing has to be chosen first:
 - a click on a symbol (three short strokes close together in the snap targets,
   `symbolAt`) counts it with `document-measure` `count`, two corners round it:
   the card says „Tür · 6 auf diesem Blatt“, every place is marked, the `unsure`
-  ones dashed in the warning colour with „Mitzählen“ / „Nicht das“, and the
-  kinds the engine saw (`suggestions`) count next with `what`. „Nur in einem
+  ones dashed in the warning colour with „Mitzählen“ / „Nicht das“. Under the
+  number „Auf diesem Blatt“ lists what the page names, each kind with its places
+  on the whole page (the count's `kinds`), the one counted pressed; a press
+  counts that kind with `what`. „Etwas anderes zählen“ (or Zählen in the dock)
+  reads the page once in the background, a `count` with no points and no `what`,
+  while the person may already type; the hook keeps the kinds per document,
+  version and page (`kindsOf`, `readKinds` in `use-sheet-tape.ts`), and every
+  count's `kinds` refresh them. „Nur in einem
   Bereich“ lets the person draw a frame and counts again with its two corners
   and the point on the symbol; „Ganzes Blatt“ goes back. „Zählung behalten“
   keeps it as a note on the example;

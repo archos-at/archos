@@ -273,19 +273,24 @@ derive it from heights, which is arithmetic.
 (`knowledge/revision_triage.py`, slot `revision:triage`). The geometric
 revision compare finds the places where linework or printed text differ; it
 cannot say what they mean. Each place but a markup drawn over the PDF (named as
-such already) is shown to Jev 1.14 as two crops, older
+such already) is shown to the image model as two crops, older
 first, the place framed in grey, with the text read from the files: a `kind`
 choice (dimension, walls, opening, wording, fittings, sheet, graphics) and a
 `matters` noul (would a checker need to look). It only orders and labels: every
 place stays boxed and listed, the ones below 0.5 under "probably no design
 change". The first use with image input: images go to `DECISIONS_IMAGE_MODEL`
 with TypeSafe's experimental image header, so the decision is shown as a
-suggestion and never used to drop a place. A licensed copy whose office has not
+suggestion and never used to drop a place. The image model is Liquid AI's d1.3-ultra since
+2026-12-03 (Jev 1.14 before): counting doors, WCs, windows and washbasins on four
+sheets twice each, it named the same groups both times and left 0 to 5 places to
+check where Jev 1.14 left up to 22 and once put all six WCs under check. Neither
+is reachable through OpenRouter's EU routing. A licensed copy whose office has not
 confirmed AI processing is not shown to it.
 
-**Use 14 — the whole sheet read once** (`drawings/sheet_reading.py`, slots
-`sheet:reading`, `sheet:symbol` and `count:look`; rewritten 2026-12-03). Room
-detection asks Jev 1.14 once per page and keeps the answer with the sheet, so per
+**Use 14 — the whole sheet read once** (`drawings/sheet_reading.py`, slot
+`sheet:reading`; the count, `drawings/sheet_kinds.py`, slots `count:sort`,
+`count:means`, `count:alike` and `count:sample`; rewritten 2026-12-03). Room
+detection asks the image model once per page and keeps the answer with the sheet, so per
 document version. The state is the whole page: the PDF's own raster where the
 file is at hand, else a render of its linework and text, with a red tag on each
 unlabelled space. The questions:
@@ -303,37 +308,55 @@ sheet, area not measured". A face no label and no "room" answer claims (a wall
 fill, hatch, door swing or cubicle) is dropped, not listed. Without an answer the
 closed outlines are listed as before, named by their stamps.
 
-`sheet:symbol` reads what a symbol pointed at is, from a square crop of it and
-the whole page beside it, and the legend line that explains it. `count:look`
-counts one kind in an area. The places are the symbol-sized groups of touching
-thin lines, or on a scan the ink blobs (`scipy.ndimage.label`). Before any is
-shown to Jev, what is plainly no symbol is dropped: runs of glyphs side by side
-(text, also on a scan), places inside a printed text box, and a legend's samples
-(a column of two or more symbols each followed by its line of text). Outlines
-nested in one another, a basin's rim and its bowl, are one place. Each place is
-shown as one square crop of the same size, framed in red, white beyond the page
-edge (the endpoint refuses an image with a side under 256 px). Jev answers
-whether it is the same as the example pointed at, or the thing named in words
-("doors"), and what kind it is. Words that are one of those kinds' ids ("door",
-"wc") are that kind; other words are first read as one (`count:kind`). A place
-Jev names as that kind (0.5 or more) is counted. A place it names as another
-countable kind is never counted (a WC with its cubicle door in view is not a
-door), and is listed to check only on a clear yes (0.75 or more) or a linework
-match. Otherwise a clear yes counts it when the kind answer gives the named kind
-a share of 0.2 or more (a basin with a clear yes to "door" but no share of door
-stays to check), and a yes of 0.4 or more counts it where the linework matches
-the example; a yes of 0.4 or a linework match alone lists it to check. A place
-Jev did not answer (a timeout, an error) is listed to check, or counted where the
-linework matches the example. A count has a budget of 60 seconds, well under the
-tool's: no call starts after it, and what was not looked at by then is listed to
-check and said so. A place cap still applies (600); when it bites the answer says
-how many were not looked at. The kinds seen are offered as what to count next,
-never as the result, and only countable kinds (never text, marks, "other").
-Without any answer, an example's linework match is the count; words without any
-answer give no number, never a zero. With words and a point, the words say what
-to count and the point marks one of them: it is set apart as the example and its
-linework backs the answers. A legend's sample pointed at is never counted with
-the rest. A count never refuses.
+A count sorts the sheet's symbols into the kinds the sheet itself names; no kind
+is fixed in code. The places are the symbol-sized groups of touching thin lines,
+or on a scan the ink blobs (`scipy.ndimage.label`). What is plainly no symbol is
+dropped first: runs of glyphs side by side (text, also on a scan), places inside a
+printed text box, a legend's samples (a column of two or more symbols each
+followed by its line of text), and the ticks of a dimension chain. Outlines nested
+in one another, a basin's rim and its bowl, are one place. Places drawn alike,
+turned and mirrored included, form one group (`symbol_groups.py`, by their ink
+compared at a small size); one place alike to a member of another group joins
+the two.
+
+Jev cannot list what a sheet holds, so the office's vision model does, once per
+sheet (`look.reading.kinds_of`, trace `look-reading`): each kind drawn as small
+repeated symbols, in the sheet's own words, with how it is drawn there, then the
+drawing marks nobody counts. Jev then sorts each group with one `choice` over
+those kinds and "nothing to count" (`count:sort`). The state is the whole page
+with the group's places framed in red, and up to nine of them close up, each with
+its surroundings faded. Words a person typed are matched to the sheet's kinds by
+one `noul` per kind (`count:means`, "Türen" names "door"); words that match none
+are offered to Jev as a kind of their own. A group sorted into a kind with a share under 0.9 is then shown beside the
+group sorted into that kind most surely, both close up with their surroundings,
+and asked whether it is the same kind of thing (`count:alike`); that answer
+replaces its share. A group that has no sure group of its kind keeps its own.
+A group counts for sure when its top
+choice is the kind asked for with a share of 0.6 or more; a top choice under 0.6
+leaves the group to check, and a group whose top choice is another kind is not
+counted. A group Jev did not answer (a timeout, an error) is left to check and
+said so. A counted place Jev sees as the legend's sample, beside its explanation
+rather than on the plan, is left out (`count:sample`). A count has a budget of 60
+seconds, well under the tool's: no call starts after it. A place cap still
+applies (600); when it bites the answer says how many were not looked at. The
+counted kinds seen are offered as what to count next, never as the result, and
+every count answers each kind the page holds with how many places are surely it.
+
+A page is read and sorted once per document version: the kinds and each group's
+shares are kept in the workspace (`drawing_symbol_kinds`, `drawing_symbol_groups`,
+`drawing_symbol_group_kinds`, written by the agent through
+`/api/internal/drawing-symbol-sorting` and handed back with the page,
+`tools/drawings/sorting_store.py`). A group is known by its places, so a later
+count on any server asks only about groups not yet sorted. Words the page does
+not name are kept as a kind of their own; asking for one sorts again only the
+groups not surely sorted, since a group surely a door stays one.
+
+Pointed at one symbol, the count is the group it belongs to, sorted the same way;
+without any answer it is the places of that group drawn like the example
+(`symbol_groups.drawn_like`). Words without any answer give no number, never a
+zero. With words and a point, the words say what to count and the point marks one
+of them, set apart as the example. A legend's sample pointed at is never counted
+with the rest. A count never refuses.
 
 **Use 15 — what became of an open mark on the newer revision**
 (`knowledge/revision_recheck.py`, slot `revision:recheck`; added 2026-12-02).
@@ -341,7 +364,7 @@ When a plan gets a new revision, every open mark of the older one is mapped
 through the geometric alignment onto the newer sheet. Where none of the drawing
 changed at the place, the answer is "still there" without a decision; where the
 place left the sheet, "no longer on the sheet". Only a changed place is shown to
-Jev 1.14: the older crop around the mark, the newer crop around where it lies now,
+the image model: the older crop around the mark, the newer crop around where it lies now,
 both framed in grey, with the mark's text. One `verdict` choice: `fixed`,
 `still`, `changed` (check it), `gone`, each criterion describing what it looks
 like. Where geometry loses the place (sheets that cannot be laid on one another,
@@ -360,7 +383,7 @@ copy whose office has not confirmed AI processing is not shown to it.
 
 **Use 16 — what each page of an upload is, and where its title block sits**
 (`knowledge_layer/ingest/page_map.py`, `page_map_look.py`, slot `ingest:page_map`).
-Every page of a project PDF, up to 120, is looked at by Jev 1.14 at ingest,
+Every page of a project PDF, up to 120, is looked at by the image model at ingest,
 beside the vision stage, in two calls per page, each a grey image of 280–1568 px
 a side (`knowledge_layer/sheet/page_images.py`):
 
@@ -412,7 +435,7 @@ or indexing.
 (`knowledge/site_photo_check.py`, slots `photo:which` and `photo:verdict`;
 added 2026-12-02). An architect files a photo from the building site in the
 project; the photo's side panel and the operation `site-photo-check` show it
-to Jev 1.14 with the project's open marks (at most 96, none in a restricted
+to the image model with the project's open marks (at most 96, none in a restricted
 folder). First, which marks: the photo is the state, and one `choice` per
 batch of 24 marks has each mark as an option holding its note and a crop of
 its plan around it, framed in grey, plus "none of them"; a pick at 0.5 or more

@@ -12,11 +12,7 @@ import { formatScaleRatio } from '../../../lib/tape-format'
 export function readParts(reading: Extract<SheetReading, { state: 'read' }>, t: ReturnType<typeof useTranslations>, locale: string): string[] {
   return [
     reading.rooms > 0 ? t('read.rooms', { count: reading.rooms }) : null,
-    ...reading.symbols.map((tally) =>
-      tally.words
-        ? t('read.symbol', { count: tally.count, label: sentenceCase(tally.words, locale) })
-        : t(`read.kinds.${tally.kind ?? 'other'}` as 'read.kinds.other', { count: tally.count })
-    ),
+    ...reading.symbols.map((tally) => t('read.symbol', { count: tally.count, label: sentenceCase(tally.words, locale) })),
     reading.scaleRatio ? t('read.scale', { ratio: formatScaleRatio(reading.scaleRatio, locale) }) : null,
   ].filter((part): part is string => part !== null)
 }

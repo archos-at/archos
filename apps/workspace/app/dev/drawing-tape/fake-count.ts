@@ -16,9 +16,10 @@ const WINDOWS: Box[] = [
   [230, 80],
 ].map(([x, y]): Box => [+(x / SHEET_WIDTH).toFixed(5), +(1 - (y + 3) / SHEET_HEIGHT).toFixed(5), +(60 / SHEET_WIDTH).toFixed(5), +(6 / SHEET_HEIGHT).toFixed(5)])
 
-const SUGGESTIONS = [
-  { kind: 'door' as const, found: DOORS.length },
-  { kind: 'window' as const, found: WINDOWS.length },
+const KIND_WORDS = { door: 'Tür', window: 'Fenster' } as const
+const KINDS = [
+  { kind: KIND_WORDS.door, found: DOORS.length },
+  { kind: KIND_WORDS.window, found: WINDOWS.length },
 ]
 
 const answer = (fields: { kind: 'door' | 'window' | 'other'; example: Box | null; sure: Box[]; unsure: Box[]; within: Box | null; lookedFor: string | null }) => ({
@@ -27,10 +28,11 @@ const answer = (fields: { kind: 'door' | 'window' | 'other'; example: Box | null
   example: fields.example,
   boxes: fields.sure,
   unsure: fields.unsure,
-  symbol: fields.kind === 'other' ? null : { kind: fields.kind, sure: 0.9, meaning: null },
+  symbol: fields.kind === 'other' ? null : { kind: KIND_WORDS[fields.kind], sure: 0.9, meaning: null },
   lookedFor: fields.lookedFor,
   within: fields.within,
-  suggestions: SUGGESTIONS.filter((each) => each.kind !== fields.kind),
+  suggestions: KINDS.filter((each) => fields.kind === 'other' || each.kind !== KIND_WORDS[fields.kind]),
+  kinds: KINDS,
   read: true,
   ...(asked('notes') ? { notLookedAt: 2, leftOut: 7 } : {}),
 })
