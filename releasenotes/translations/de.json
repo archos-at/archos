@@ -564,6 +564,10 @@
     "de": "Ein fertiger Tiefenrecherche-Bericht trägt keine Folgefragen mehr. Stattdessen werden sie bei Chat-Antworten angeboten, weil ein Bericht erst geschrieben wird, nachdem die Chat-Antwort abgeschlossen ist."
   },
   {
+    "en": "A finished plan check opens with its result at a glance, and each finding shows a small picture of the plan at its mark.",
+    "de": "Eine abgeschlossene Planprüfung öffnet sich mit dem Ergebnis auf einen Blick, und jeder Befund zeigt einen kleinen Planausschnitt an der markierten Stelle."
+  },
+  {
     "en": "A finished research report is now filed as a draft and put to you for approval, instead of standing in the project like a checked file.",
     "de": "Ein fertiger Recherchebericht wird jetzt als Entwurf abgelegt und Ihnen zur Freigabe vorgelegt, statt wie eine geprüfte Datei im Projekt zu stehen."
   },
@@ -6788,6 +6792,10 @@
     "de": "Wenn {productName} angibt, welche Ausgabe einer OIB-Richtlinie für Ihr Projekt verbindlich ist und seit wann, ermittelt es nun in einem Schritt die Verordnung des Landes, die sie verbindlich macht, und zitiert diese, statt zu raten, wo nachzusehen ist. Wenn die Plattform die Verbindlichkeit noch nicht anhand der Quelle geprüft hat, weist die Antwort weiterhin darauf hin."
   },
   {
+    "en": "When {productName} started an answer over and the new answer opened with its title, the text below could stay barely visible until you reloaded the page. The answer now always appears in full.",
+    "de": "Wenn {productName} eine Antwort neu generierte und die neue Antwort mit ihrem Titel begann, konnte der Text darunter bis zum Neuladen der Seite kaum sichtbar sein. Jetzt wird die Antwort immer vollständig angezeigt."
+  },
+  {
     "en": "Where a text does not show a structure well, Piloti draws its own diagram, such as for a branching procedure, for who hands what to whom, or for a construction schedule from the project documents. You can file the drawing in the project.",
     "de": "Wo sich ein Sachverhalt im Text schlecht darstellen lässt, zeichnet Piloti selbst ein Diagramm, etwa für ein verzweigtes Verfahren, für die Übergabe von Aufgaben zwischen Beteiligten oder für eine Bauzeitenübersicht aus den Projektdokumenten. Sie können die Zeichnung im Projekt ablegen."
   },
@@ -6994,6 +7002,10 @@
   {
     "en": "You can write your next question while Piloti is still answering and send it as soon as the answer is complete; Escape stops the answer without touching your draft.",
     "de": "Sie können Ihre nächste Frage verfassen, während Piloti noch antwortet, und sie absenden, sobald die Antwort vollständig ist; mit Escape stoppen Sie die Antwort, ohne Ihren Entwurf zu verändern."
+  },
+  {
+    "en": "You confirm a finding or dismiss it with a reason, and once all are decided the cover sheet is one click away.",
+    "de": "Sie bestätigen einen Befund oder weisen ihn mit Begründung zurück – sobald alles entschieden ist, ist das Deckblatt nur einen Klick entfernt."
   },
   {
     "en": "Your answer to a question Piloti asked in an Anmerkung now reaches Piloti, and it answers in the thread. In the Postfach such a question leads to the Prüfansicht to be answered there, and a row offers „Antworten“ and „Erledigen“ only when you can do that.",

@@ -793,6 +793,22 @@
         },
         {
           "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "A finished plan check opens with its result at a glance, and each finding shows a small picture of the plan at its mark.",
+            "de": "Eine abgeschlossene Planprüfung öffnet sich mit dem Ergebnis auf einen Blick, und jeder Befund zeigt einen kleinen Planausschnitt an der markierten Stelle."
+          }
+        },
+        {
+          "section": "improvements",
+          "area": "documents",
+          "text": {
+            "en": "You confirm a finding or dismiss it with a reason, and once all are decided the cover sheet is one click away.",
+            "de": "Sie bestätigen einen Befund oder weisen ihn mit Begründung zurück – sobald alles entschieden ist, ist das Deckblatt nur einen Klick entfernt."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "projects",
           "text": {
             "en": "Switching to another project keeps you on the page you are on: from Files you land in the other project's Files, from a settings page in the same settings page. Only chat opens fresh, since a conversation belongs to the project you left.",
@@ -1005,6 +1021,14 @@
           "text": {
             "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
             "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "When {productName} started an answer over and the new answer opened with its title, the text below could stay barely visible until you reloaded the page. The answer now always appears in full.",
+            "de": "Wenn {productName} eine Antwort neu generierte und die neue Antwort mit ihrem Titel begann, konnte der Text darunter bis zum Neuladen der Seite kaum sichtbar sein. Jetzt wird die Antwort immer vollständig angezeigt."
           }
         },
         {
