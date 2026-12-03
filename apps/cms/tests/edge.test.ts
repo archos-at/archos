@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { BasePayload } from 'payload';
+import type { Payload } from 'payload';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bearerToken,
@@ -14,12 +14,11 @@ import {
 
 type UserRow = { id: number; email: string; role: string };
 
-class FakePayload extends BasePayload {
+class FakePayload {
   readonly users: UserRow[];
   readonly created: Array<Record<string, unknown>> = [];
 
   constructor(users: UserRow[]) {
-    super();
     this.users = users;
     Object.assign(this, {
       find: async ({ where }: { where: { email: { equals: string } } }) => {
@@ -88,8 +87,12 @@ beforeEach(() => {
 
 const headers = (value: string) => new Headers({ authorization: value });
 
+// The one cast in this file: authenticate takes Payload, the framework's own type, and the fake holds only what it reads.
 const run = (strategy: ReturnType<typeof edgeStrategy>, payload: FakePayload, authorization?: string) =>
-  strategy.authenticate({ headers: authorization === undefined ? new Headers() : headers(authorization), payload });
+  strategy.authenticate({
+    headers: authorization === undefined ? new Headers() : headers(authorization),
+    payload: payload as unknown as Payload,
+  });
 
 describe('edgeSettings', () => {
   it('an empty environment', () => {
@@ -473,4 +476,3 @@ describe('the users collection', () => {
     expect(auth.strategies).toEqual([]);
   });
 });
-
