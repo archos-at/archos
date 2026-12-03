@@ -21,8 +21,19 @@ def _moves(tmp_path):
     return revision_geometry.compare_pages(older, newer, 1).moves
 
 
+def _no_scale(sheet, point, calibrations=()):
+    return sheet_scale.ScaleReading("uncalibrated", None, (0, 0, 1, 1), "none", "")
+
+
 class TestAMovedDoor:
-    def test_without_a_scale_that_holds_the_shift_is_said_on_the_sheet_only(self, tmp_path):
+    def test_the_drawn_plan_bears_out_its_own_scale_so_the_shift_is_said_in_metres(self, tmp_path):
+        (move,) = _moves(tmp_path)
+
+        assert move.scale == 100 and move.shift_m == pytest.approx((1.1, 0.0), abs=0.01)
+
+    def test_without_a_scale_that_holds_the_shift_is_said_on_the_sheet_only(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(revision_geometry.sheet_scale, "scale_at", _no_scale)
+
         (move,) = _moves(tmp_path)
         row = revision_geometry.move_row(1, move)
 
