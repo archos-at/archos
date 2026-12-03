@@ -12,6 +12,7 @@ from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
 
 SLOT = "count:look"
+KIND_SLOT = "count:kind"
 TIMEOUT_S = 10.0
 CONCURRENCY = 12
 CROP_PX = 384
@@ -30,6 +31,7 @@ _SAME_AS = (
 )
 _IS_A = "Is the symbol framed in red on this architect's sheet a «{what}»? Count a plural as its singular."
 _KIND = "What is the symbol framed in red on this architect's sheet?"
+_NAMED = "Someone asks to count «{what}» on an architect's drawing. Which kind of drawn symbol is that?"
 
 
 @dataclass(frozen=True)
@@ -125,3 +127,26 @@ def look(sheet: Sheet, boxes: Sequence[Box], exemplar: Box | None, what: str | N
         looked.append(Looked(box, decision.noul("same") or 0.0, kind, round(distribution.get(kind or "", 0.0), 3)))
     sheet.memo[key] = looked
     return looked
+
+
+def named_kind(sheet: Sheet, what: str) -> str | None:
+    key = ("count_kind", what)
+    if key not in sheet.memo:
+        sheet.memo[key] = _named_kind(what)
+    return sheet.memo[key]
+
+
+def _named_kind(what: str) -> str | None:
+    if not decisions.enabled():
+        return None
+    asked = {"kind": decisions.choice(_NAMED.format(what=inert(what, MAX_WHAT_CHARS)), _kinds())}
+    try:
+        decision = decisions.decide_blocking({"request": inert(what, MAX_WHAT_CHARS)}, asked, slot=KIND_SLOT)
+    except Exception:  # noqa: BLE001 - without a named kind the yes/no answer alone counts
+        return None
+    if decision is None:
+        return None
+    kind, distribution = decision.choice("kind")
+    if kind is None or kind in NOT_COUNTED or kind == "other" or distribution.get(kind, 0.0) < sheet_reading.SURE:
+        return None
+    return kind

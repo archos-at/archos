@@ -385,6 +385,13 @@ class TestLangfuseSeesEveryDecision:
         [(_, _, body_out)] = spans
         assert body_out["decided"] == 0 and body_out["skipped"] == "error" and body_out["detail"] == "http_400"
 
+    async def test_a_refusal_carries_the_reason_the_endpoint_gave(self, spans):
+        refused = httpx.Response(400, json={"error": {"message": "Image   too small\nfor this model"}})
+        await decide_many(["a"], QUESTIONS, slot="count:look", transport=_transport(lambda r: refused))
+
+        [(_, _, body_out)] = spans
+        assert body_out["detail"] == "http_400: Image too small for this model"
+
     async def test_a_decision_that_did_not_run_says_why(self, spans):
         await decide("s", QUESTIONS, slot="turn", transport=_transport(lambda request: httpx.Response(500)))
 

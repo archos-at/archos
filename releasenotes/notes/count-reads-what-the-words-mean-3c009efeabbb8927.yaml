@@ -1,0 +1,5 @@
+---
+# area: documents
+fixes:
+  - |
+    Counting what you type, such as "toilets", also counts every place ARCHOS recognises as that kind of symbol, so fewer are left among the unsure.

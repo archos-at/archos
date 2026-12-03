@@ -303,7 +303,7 @@ def _counted(sheet: Sheet, area: Box, exemplar: Box | None, what: str | None, re
     if looked is None:
         sure, unsure = alike, []
     else:
-        sure, unsure = _sorted_out(looked, alike)
+        sure, unsure = _sorted_out(looked, alike, symbol_look.named_kind(sheet, what) if what else None)
     share = sheet.share_box
     return Count(
         request.page,
@@ -319,13 +319,16 @@ def _counted(sheet: Sheet, area: Box, exemplar: Box | None, what: str | None, re
     )
 
 
-def _sorted_out(looked: Sequence[symbol_look.Looked], alike: Sequence[Box]) -> tuple[list[Box], list[Box]]:
+def _sorted_out(
+    looked: Sequence[symbol_look.Looked], alike: Sequence[Box], kind: str | None = None
+) -> tuple[list[Box], list[Box]]:
     sure, unsure = [], []
     for item in looked:
         matched = any(_overlaps(item.box, box) for box in alike)
-        if item.same >= SURE or (item.same >= MAYBE and matched):
+        named = kind is not None and item.kind == kind and item.kind_sure >= sheet_reading.SURE
+        if item.same >= SURE or (item.same >= MAYBE and (matched or named)):
             sure.append(item.box)
-        elif item.same >= MAYBE or matched:
+        elif item.same >= MAYBE or matched or named:
             unsure.append(item.box)
     return sure, unsure
 
