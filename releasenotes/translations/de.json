@@ -952,6 +952,10 @@
     "de": "Die Karte einer vorgeschlagenen Aktion im Chat benennt nun jede Eingabe auf Deutsch und Englisch ausgeschrieben, etwa als Ordner oder Projekt, statt mit ihrem technischen Namen."
   },
   {
+    "en": "A query of the building model or a call in the workspace no longer shows the name of the internal operation it ran.",
+    "de": "Eine Abfrage des Gebäudemodells oder ein Aufruf im Workspace zeigt nicht mehr den Namen der ausgeführten internen Operation an."
+  },
+  {
     "en": "A question about a file you just attached now waits until the file can be searched, instead of being answered from everything except that document. The chat says what it is waiting for, and one click asks right away.",
     "de": "Eine Frage zu einer gerade angehängten Datei wartet jetzt, bis die Datei durchsuchbar ist, statt aus allem außer diesem Dokument beantwortet zu werden. Der Chat sagt, worauf er wartet, und ein Klick fragt sofort."
   },
@@ -1142,6 +1146,10 @@
   {
     "en": "A search over your files or the Archiv that failed to run, for instance because it timed out, used to report \"no matches for …\", a statement about your own documents that Piloti had no way of making. Now it says the search failed and offers to run the same query again.",
     "de": "Eine Suche in Ihren Dateien oder im Archiv, die nicht laufen konnte, etwa weil die Zeit abgelaufen ist, meldete bisher „keine Treffer für …“. Das war eine Aussage über Ihre eigenen Dokumente, die Piloti gar nicht beurteilen konnte. Jetzt sagt Piloti, dass die Suche fehlgeschlagen ist, und bietet an, dieselbe Anfrage erneut auszuführen."
+  },
+  {
+    "en": "A search step now says where {productName} searched, such as \"Sucht im Basiswissen\". The search wording stays on a quieter line below, in full, instead of a question cut off in the middle of a word.",
+    "de": "Ein Suchschritt zeigt jetzt an, wo {productName} sucht, z. B. „Sucht im Basiswissen“. Die Suchformulierung steht vollständig in einer zurückhaltenderen Zeile darunter, statt mitten im Wort abgeschnitten zu werden."
   },
   {
     "en": "A second drop while an upload is still running now waits its turn instead of disappearing, and the drop area no longer stays on screen after a cancelled drag.",
@@ -5858,6 +5866,10 @@
   {
     "en": "The status line above the Herleitung says what Piloti is searching for, and once the research is done, that the answer is being written.",
     "de": "Die Statuszeile über der Herleitung sagt, wonach Piloti gerade sucht, und sobald die Recherche abgeschlossen ist, dass die Antwort formuliert wird."
+  },
+  {
+    "en": "The steps above an answer now say what {productName} actually did, in your words. A document is named by its title and edition, such as \"OIB-Richtlinie 2, Ausgabe Mai 2023\", never by an internal file name, and the pages are the ones that were read, not the ones that were asked for.",
+    "de": "Die Schritte oberhalb einer Antwort zeigen jetzt in Ihren Worten, was {productName} tatsächlich getan hat. Ein Dokument wird über seinen Titel und seine Ausgabe bezeichnet, etwa „OIB-Richtlinie 2, Ausgabe Mai 2023“, niemals über einen internen Dateinamen; bei den Seiten handelt es sich um die gelesenen, nicht um die angefragten."
   },
   {
     "en": "The subprocessor page in the legal section now names everyone who receives your data, including address search, voice dictation and our team's Slack notices, with the legal basis for each transfer, and says plainly that the AI reads whole pages of a document when a question needs them.",
