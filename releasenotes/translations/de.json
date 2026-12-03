@@ -212,6 +212,10 @@
     "de": "Eine Korrektur der Dokument-Tags bleibt erhalten, wenn Piloti die Datei erneut einliest. Bisher wurde die Korrektur beim erneuten Einlesen überschrieben."
   },
   {
+    "en": "A count never offers the ticks at the ends of a dimension line as places to check.",
+    "de": "Eine Zählung bietet die Striche an den Enden einer Maßlinie nie als Prüfpunkte an."
+  },
+  {
     "en": "A count now always answers within a minute: places it could not look at in time are listed to check instead of being dropped. When the sheet could not be looked at, a count by name says so instead of showing 0, and tapping empty paper offers what to count instead of counting nothing.",
     "de": "Eine Zählung liefert jetzt immer innerhalb einer Minute ein Ergebnis: Bereiche, die nicht rechtzeitig geprüft werden konnten, werden zur Kontrolle aufgelistet, statt ausgelassen zu werden. Kann der Plan nicht geprüft werden, zeigt eine Zählung nach Namen einen Hinweis statt 0 an. Tippen Sie auf eine leere Stelle im Plan, werden mögliche Zählungen vorgeschlagen, statt nichts zu zählen."
   },
@@ -2384,6 +2388,10 @@
     "de": "Symbole werden in Zeichnungen wieder gezählt: ARCHOS prüft jetzt jede Stelle, an der sie groß genug zum Erkennen sind, statt gar nichts zu zählen."
   },
   {
+    "en": "Counting on a plan reads each symbol on its own: WCs are found again, and a washbasin is told from a WC by its tap mark and from a door beside it.",
+    "de": "Beim Zählen im Plan wird jedes Symbol einzeln erkannt: WCs werden wiedererkannt, und ein Waschbecken wird anhand des Armaturensymbols von einem WC und einer danebenliegenden Tür unterschieden."
+  },
+  {
     "en": "Counting what you type, such as \"toilets\", also counts every place ARCHOS recognises as that kind of symbol, so fewer are left among the unsure.",
     "de": "Wenn Sie beispielsweise „Toiletten“ zählen, zählt ARCHOS auch alle Stellen, die es als dieses Symbol erkennt, sodass weniger unklare Fälle übrig bleiben."
   },
@@ -3952,6 +3960,10 @@
     "de": "Auf dem Handy gleitet die Hervorhebung unter den unteren Tabs ebenso ruhig zu dem Tab, den Sie antippen."
   },
   {
+    "en": "On the sheet a room's printed stamp stays readable: the measured area sits just under it, with a tick where it agrees with the printed figure.",
+    "de": "Auf dem Plan bleibt der gedruckte Raumstempel lesbar: Die gemessene Fläche wird direkt darunter angezeigt, mit einem Häkchen, wenn sie mit dem gedruckten Wert übereinstimmt."
+  },
+  {
     "en": "On the website's home page, the feld72 quote is new and stands beside a photo of the whole feld72 team, credited to its photographer, and the founders row now says who the three people are. Large retina screens and phones can now be sent larger images, so screenshots and photos stay sharp there once their full-size originals are in.",
     "de": "Auf der Startseite ist das Zitat von feld72 neu und steht neben einem Foto des gesamten feld72-Teams mit Fotograf:innen-Credit; in der Gründer:innen-Zeile steht nun, wer die drei Personen sind. Große Retina-Displays und Smartphones können nun größere Bilder erhalten, damit Screenshots und Fotos scharf bleiben, sobald die Originale in voller Größe vorliegen."
   },
@@ -4630,6 +4642,10 @@
   {
     "en": "Right-click in a project's Files works the way it does in Finder and Explorer: a file, a folder and the empty list each open their own menu. The ⋯ button on a file or folder offers the same actions, so the menu stays available if you never right-click.",
     "de": "Der Rechtsklick im Bereich Dateien eines Projekts funktioniert wie im Finder und im Explorer: Eine Datei, ein Ordner und die leere Liste öffnen jeweils ein eigenes Menü. Die Schaltfläche ⋯ an einer Datei oder einem Ordner bietet dieselben Aktionen, sodass das Menü auch dann erreichbar bleibt, wenn Sie nie mit der rechten Maustaste klicken."
+  },
+  {
+    "en": "Rooms on a plan are found whole: a room closes across a window of any width, keeps the floor under its door swing, and its area is measured at the scale a dimension chain confirms, each figure read between its own ticks.",
+    "de": "Räume werden im Plan vollständig erkannt: Ihre Kontur wird über Fenster jeder Breite geschlossen, die Fläche unter dem Türflügel im Schwenkbereich bleibt erhalten und die Raumfläche wird im durch eine Maßkette bestätigten Maßstab ermittelt, wobei jede Maßzahl zwischen den zugehörigen Maßstrichen abgelesen wird."
   },
   {
     "en": "Rooms the check cannot decide read \"Not decided\", with the reason in plain words.",

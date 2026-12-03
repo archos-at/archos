@@ -1147,6 +1147,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Counting on a plan reads each symbol on its own: WCs are found again, and a washbasin is told from a WC by its tap mark and from a door beside it.",
+            "de": "Beim Zählen im Plan wird jedes Symbol einzeln erkannt: WCs werden wiedererkannt, und ein Waschbecken wird anhand des Armaturensymbols von einem WC und einer danebenliegenden Tür unterschieden."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
             "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
           }
@@ -1373,6 +1381,30 @@
           "text": {
             "en": "Comparing plans no longer reports two doors moved to the same new place when only one was moved: the nearer one is the move.",
             "de": "Beim Planvergleich wird nicht mehr gemeldet, dass zwei Türen an dieselbe neue Stelle verschoben wurden, wenn nur eine verschoben wurde: Als verschoben gilt die näher gelegene Tür."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Rooms on a plan are found whole: a room closes across a window of any width, keeps the floor under its door swing, and its area is measured at the scale a dimension chain confirms, each figure read between its own ticks.",
+            "de": "Räume werden im Plan vollständig erkannt: Ihre Kontur wird über Fenster jeder Breite geschlossen, die Fläche unter dem Türflügel im Schwenkbereich bleibt erhalten und die Raumfläche wird im durch eine Maßkette bestätigten Maßstab ermittelt, wobei jede Maßzahl zwischen den zugehörigen Maßstrichen abgelesen wird."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "On the sheet a room's printed stamp stays readable: the measured area sits just under it, with a tick where it agrees with the printed figure.",
+            "de": "Auf dem Plan bleibt der gedruckte Raumstempel lesbar: Die gemessene Fläche wird direkt darunter angezeigt, mit einem Häkchen, wenn sie mit dem gedruckten Wert übereinstimmt."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A count never offers the ticks at the ends of a dimension line as places to check.",
+            "de": "Eine Zählung bietet die Striche an den Enden einer Maßlinie nie als Prüfpunkte an."
           }
         },
         {
