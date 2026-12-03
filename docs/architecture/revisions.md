@@ -365,6 +365,14 @@ size and „No opening in the newer revision: the wall is drawn through“, thos
 the other plan opens too folded under one line; choosing one rings its box on
 the newer sheet in every view.
 
+When the openings come only from the older plan (a consultant's, which our plan
+does not tag), a place where only the newer plan prints text and no linework
+changed is left out: our plan's room areas and stamps are no change against
+another discipline's plan. The summary says how many („Left out: 3 places where
+only the newer plan prints a label …“). The title block reads its index from
+either cell form, „Rev. 2“ in one text or „Index:“ with „C“ in the cell beside
+or under it, so the head reads „index 2 → C“.
+
 The answer's `moves` carry what the diff measured as moved: linework taken away
 at one place and drawn again, the same, elsewhere (`sheet_moves.py`, a door moved
 along its wall), each with `before` and `after` on the newer page and `shift_mm`
