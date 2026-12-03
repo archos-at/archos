@@ -538,7 +538,7 @@ jobs:
           RLS_MIGRATION_CHECKS: ${{ needs.changes.outputs.migrations == 'true' && '1' || '0' }}
 
   workspace-test:
-    name: Workspace tests (shard ${{ matrix.shard }}/8)
+    name: Workspace tests (shard ${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.workspace == 'true' && (github.event_name == 'push' || needs.changes.outputs.ui_mode != 'none')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -546,7 +546,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -559,13 +559,13 @@ jobs:
           path: apps/workspace/node_modules/.vitest-cache
           key: vitest-modules-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock') }}-${{ matrix.shard }}-${{ github.sha }}
           restore-keys: vitest-modules-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock') }}-${{ matrix.shard }}-
-      - name: All specs, shard ${{ matrix.shard }}/8
+      - name: All specs, shard ${{ matrix.shard }}/4
         if: github.event_name == 'push' || needs.changes.outputs.ui_mode == 'full'
-        run: task workspace:test:shard SHARD=${{ matrix.shard }}/8 COVERAGE=false
-      - name: The specs this change reaches, shard ${{ matrix.shard }}/8
+        run: task workspace:test:shard SHARD=${{ matrix.shard }}/4 COVERAGE=false
+      - name: The specs this change reaches, shard ${{ matrix.shard }}/4
         if: github.event_name == 'pull_request' && needs.changes.outputs.ui_mode == 'select'
         env:
-          SHARD: ${{ matrix.shard }}/8
+          SHARD: ${{ matrix.shard }}/4
           FILES_JSON: ${{ needs.changes.outputs.ui_files }}
         run: task workspace:test:related SHARD="$SHARD" FILES="$(jq -r 'join(" ")' <<<"$FILES_JSON")"
       - name: Save the compiled modules
@@ -591,6 +591,9 @@ jobs:
           node-version-file: .node-version
       - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-task
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
       - if: ${{ !vars.CI_RUNNER }}
         run: >-
           npx --yes playwright@1.63.0 install-deps chromium
@@ -827,6 +830,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: matrix.name == 'frontend' || matrix.name == 'web'
+        with:
+          enable-cache: false
+      - name: Release notes, with the translations already cached
+        if: matrix.name == 'frontend' || matrix.name == 'web'
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish --no-translate
       - uses: ./.github/actions/build-image
         with:
           name: ${{ matrix.name }}
@@ -838,10 +848,47 @@ jobs:
           registry: ${{ env.REGISTRY }}
           next-cache: ${{ matrix.name == 'frontend' }}
 
+  release-notes-publish:
+    name: Release notes (translate for the images)
+    needs: changes
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'merge_group')
+      && (contains(fromJSON(needs.changes.outputs.build).*.name, 'frontend') || contains(fromJSON(needs.changes.outputs.build).*.name, 'web'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ github.event_name == 'push' && secrets.RELEASE_PAT || github.token }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Translate what is new, then build both artifacts
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          RELEASE_NOTES_TRANSLATION_MODEL: ${{ vars.RELEASE_NOTES_TRANSLATION_MODEL || 'openai/gpt-6-luna' }}
+          REQUIRE: ${{ secrets.OPENROUTER_API_KEY != '' && '--require-translations' || '' }}
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish $REQUIRE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          retention-days: 1
+          path: |
+            apps/workspace/bff/release-notes/release-notes.generated.json
+            apps/website/src/data/changelog.json
+            releasenotes/translations/de.json
+      - name: Keep the new translations on develop
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: bash ci/commit_release_note_translations.sh
+
   image-push:
     name: Image build + push (${{ matrix.name }})
-    needs: changes
-    if: (github.event_name == 'push' || github.event_name == 'merge_group') && needs.changes.outputs.build != '[]'
+    needs: [changes, release-notes-publish]
+    if: >-
+      !cancelled() && needs.changes.result == 'success' && needs.release-notes-publish.result != 'failure'
+      && (github.event_name == 'push' || github.event_name == 'merge_group') && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -855,6 +902,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Release notes, as the translate job built them
+        if: matrix.name == 'frontend' || matrix.name == 'web'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
       - uses: ./.github/actions/build-image
         with:
           name: ${{ matrix.name }}
@@ -870,7 +922,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, site, cms, infra, packages, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, site, cms, infra, packages, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -928,7 +980,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, site, cms, infra, infra-preview, packages, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, site, cms, infra, infra-preview, packages, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

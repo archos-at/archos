@@ -177,3 +177,7 @@ data/oib/*.pdf
 
 # Stored answers saved locally for /dev/derivation-records?id= (real conversation data, never committed)
 apps/workspace/public/dev-stored-answers/
+
+# Built from releasenotes/ by `task release:artifacts` (every install runs it); never committed.
+apps/workspace/bff/release-notes/release-notes.generated.json
+apps/website/src/data/changelog.json

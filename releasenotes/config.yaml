@@ -14,7 +14,7 @@
 # Authoring:  task release:note -- <slug>
 # Linting:    task release:lint     (also runs in CI on every PR)
 # Summaries:  task release:week -- 2026-W44, then releasenotes/summaries.yaml
-# Publishing: automatic, on merge to develop (.github/workflows/release-notes.yml)
+# Publishing: automatic, in the CI run of every push to develop (release-notes-publish in ci.yml)
 
 # The section set. The order here is the order the app lists the customer ones
 # in: what you gained, what got better, what got fixed, then the small print.

@@ -36,6 +36,8 @@ RATCHETED = ("docs/architecture/", "docs/contributing/")
 
 GENERATED = ("node_modules/", ".claude/", ".agents/", ".venv/", "apm_modules/")
 
+BUILT = ("apps/workspace/bff/release-notes/release-notes.generated.json", "apps/website/src/data/changelog.json")
+
 TASKFILE = Path("Taskfile.yml")
 
 TASK_SPAN_RE = re.compile(r"`task ([a-z0-9][\w.-]*(?::[\w.*-]+)+)[^`\n]*`")
@@ -83,13 +85,17 @@ def check(errors: list[str]) -> list[str]:
     for claim in claims:
         bare = claim.rstrip("/")
         beside_index = (INDEX.parent / bare).as_posix()
-        if bare in tracked or beside_index in tracked:
+        if bare in tracked or beside_index in tracked or built(bare):
             continue
         if Path(claim).exists():
             errors.append(f"{INDEX}: `{claim}` exists but git does not track it, so the row is dead for other readers.")
             continue
         errors.append(f"{INDEX}: `{claim}` does not exist. Update the row, or delete it.")
     return claims
+
+
+def built(claim: str) -> bool:
+    return any(path == claim or path.endswith("/" + claim) for path in BUILT)
 
 
 def path_suffixes(tracked: set[str]) -> set[str]:
@@ -104,6 +110,8 @@ def dead_claims(doc: Path, suffixes: set[str]) -> list[str]:
     dead = []
     for claim in path_claims(doc.read_text(encoding="utf-8")):
         if not claim.endswith((*SOURCE_SUFFIXES, "/")) or "*" in claim or claim.startswith(GENERATED):
+            continue
+        if built(claim):
             continue
         if claim.rstrip("/") not in suffixes:
             dead.append(claim)

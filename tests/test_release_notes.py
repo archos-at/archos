@@ -636,16 +636,27 @@ def test_the_artifacts_are_serialised_deterministically():
     assert rn.dump_json(data).endswith("\n")
 
 
-def test_the_committed_public_artifact_is_summaries_only():
-    data = json.loads(rn.CHANGELOG_FILE.read_text("utf-8"))
+@pytest.fixture(scope="module")
+def artifacts(tmp_path_factory) -> dict[str, dict]:
+    out = tmp_path_factory.mktemp("artifacts")
+    translations = out / "de.json"
+    translations.write_bytes((REPO_ROOT / "releasenotes" / "translations" / "de.json").read_bytes())
+    site, app = out / "changelog.json", out / "release-notes.json"
+    argv = ["publish", "--no-translate", "--output", str(site), "--customer-output", str(app)]
+    assert rn.main([*argv, "--translations", str(translations)]) == 0
+    return {"site": json.loads(site.read_text("utf-8")), "app": json.loads(app.read_text("utf-8"))}
+
+
+def test_the_built_public_artifact_is_summaries_only(artifacts):
+    data = artifacts["site"]
     assert data["releases"], "the public changelog lists no week"
     for release in data["releases"]:
         assert set(release) == {"id", "kind", "version", "date", "dateEnd", "summary"}
         assert release["summary"]["en"] and release["summary"]["de"]
 
 
-def test_the_committed_customer_artifact_is_well_formed():
-    data = json.loads(rn.CUSTOMER_FILE.read_text("utf-8"))
+def test_the_built_customer_artifact_is_well_formed(artifacts):
+    data = artifacts["app"]
     assert data["sections"] == CUSTOMER
     assert data["areas"] == list(areas.AREAS)
     for release in data["releases"]:
@@ -659,25 +670,19 @@ def test_the_committed_customer_artifact_is_well_formed():
 TRANSLATIONS_JSON = REPO_ROOT / "releasenotes" / "translations" / "de.json"
 
 
-def public_changelog_strings() -> list[str]:
-    data = json.loads(rn.CHANGELOG_FILE.read_text(encoding="utf-8"))
-    return list(dict.fromkeys(release["summary"]["en"] for release in data["releases"]))
+@pytest.fixture
+def public_changelog_strings(artifacts) -> list[str]:
+    return list(dict.fromkeys(release["summary"]["en"] for release in artifacts["site"]["releases"]))
 
 
-def test_every_public_changelog_string_has_a_german_entry():
+def test_the_german_of_a_public_changelog_string_is_not_its_english(public_changelog_strings):
     translations = tr.load_translations(TRANSLATIONS_JSON)
-    missing = [text for text in public_changelog_strings() if not translations.get(tr.text_key(text), {}).get("de")]
-    assert not missing, f"{len(missing)} public string(s) have no German entry in de.json, e.g. {missing[:3]}"
-
-
-def test_the_german_of_a_public_changelog_string_is_not_its_english():
-    translations = tr.load_translations(TRANSLATIONS_JSON)
-    same = [text for text in public_changelog_strings() if translations.get(tr.text_key(text), {}).get("de") == text]
+    same = [text for text in public_changelog_strings if translations.get(tr.text_key(text), {}).get("de") == text]
     assert not same, f"{len(same)} public string(s) are untranslated in de.json, e.g. {same[:3]}"
 
 
-def test_no_public_changelog_string_reads_as_german():
-    german = [text for text in public_changelog_strings() if rules.looks_german(text)]
+def test_no_public_changelog_string_reads_as_german(public_changelog_strings):
+    german = [text for text in public_changelog_strings if rules.looks_german(text)]
     assert not german, f"{len(german)} public English string(s) read as German, e.g. {german[:3]}"
 
 
@@ -776,3 +781,21 @@ def test_a_pr_without_product_files_needs_no_note(pr_repo):
     (pr_repo / "docs").mkdir()
 
     assert _pr(pr_repo, {"docs/readme.md": "Hello\n"}) == 0
+
+
+def test_keeping_translations_adds_the_new_and_never_overwrites_a_correction(tmp_path):
+    translate = sys.modules["release_notes_translate"]
+    develop, ours = tmp_path / "de.json", tmp_path / "ours.json"
+    translate.save_translations(develop, {translate.text_key("Old."): {"en": "Old.", "de": "Korrigiert."}})
+    translate.save_translations(
+        ours,
+        {
+            translate.text_key("Old."): {"en": "Old.", "de": "Maschinell."},
+            translate.text_key("New."): {"en": "New.", "de": "Neu."},
+        },
+    )
+
+    assert rn.main(["keep-translations", str(ours), "--translations", str(develop)]) == 0
+
+    kept = translate.load_translations(develop)
+    assert {entry["en"]: entry["de"] for entry in kept.values()} == {"Old.": "Korrigiert.", "New.": "Neu."}
