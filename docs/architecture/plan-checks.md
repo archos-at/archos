@@ -112,8 +112,14 @@ The turn's id is the check's id, so the turn's end reaches
 (`bff/turns/outcome.ts`). A check its run left running is closed there: every
 point still planned becomes `not_checked` with the code `run_ended` or
 `run_stopped`, and the check is done with what it found. How the agent works a
-check is a platform skill (ADR-0206), not prompt text; the trigger line in
+check is the `always` platform skill `plan-checks` (ADR-0206, seeded by migration
+`apps/workspace/migrations/0291_seed_plan_checks_skill.sql`), not prompt text; the trigger line in
 `packages/agent/src/agent/core/prompt.py` only names the check and points to it.
+The skill also holds the six cases a check is made of, each on the operations a
+person's client calls: the room schedule, a new index with its open marks, a
+consultant's plan on ours, a count, a site photo and the sheet index. It lives in
+the database and no test reads it: a renamed operation or field it names is
+changed in Platform → Skills in the same release.
 
 ## The surfaces
 

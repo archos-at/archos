@@ -259,7 +259,8 @@ A published platform skill has one of two audiences, its `delivery`:
 | `offer` | Listed on every office's Skills tab with a switch, OFF until the office switches it on. |
 
 The execute and office skills, `ifc-spatial-reasoning` and `excalidraw-sketch`
-are `always` (migration 0278). The eleven builtins not carried over
+are `always` (migration 0278), and so is `plan-checks` (migration 0291), the six
+ways of checking plans and how a started plan check is worked. The eleven builtins not carried over
 (`requirement-check`, `submission-check`, `existing-building`,
 `inspection-report-writer`, `data-table-analysis`, `lightweight-calculation`,
 `forecast-analysis`, `prediction-report-writer`, `long-form-report-writer`,
