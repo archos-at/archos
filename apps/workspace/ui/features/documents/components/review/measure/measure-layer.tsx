@@ -186,7 +186,8 @@ export function MeasureLayer({
     kept.map((annotation) => {
       const [x, y] = labelAnchor(px(annotation.points ?? [], size), annotation.shape === 'polygon')
       return { x, y, text: keptValue(annotation, t, locale) ?? '' }
-    })
+    }),
+    size.width
   )
   const onMove = (event: ReactPointerEvent<HTMLDivElement>) =>
     tape.pointer(page, share(event.currentTarget, event), size, override(event))

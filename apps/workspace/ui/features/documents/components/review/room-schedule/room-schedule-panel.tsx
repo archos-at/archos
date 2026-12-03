@@ -12,7 +12,7 @@ import type { RoomScheduleComparison } from '@/lib/documents/room-schedule-compa
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
-import { GROUPS, unreadLine, type Finding, type FindingGroup } from '../../../lib/room-schedule-findings'
+import { GROUPS, differenceNumbers, unreadLine, type Finding, type FindingGroup } from '../../../lib/room-schedule-findings'
 import { FindingRow, GROUP_ICON } from './finding-row'
 import { useMarkDeviations } from './use-mark-deviations'
 import { NotRaisedEarlier } from '@/features/plan-checks'
@@ -143,6 +143,7 @@ function Findings({ check, onShow }: { check: RoomScheduleCheck; onShow: (findin
   const t = useTranslations(roomScheduleCopy)
   const [filter, setFilter] = useState<Filter>('all')
   const groups = GROUPS.filter((group) => filter === 'all' || group === filter)
+  const numbers = differenceNumbers(check.items)
   return (
     <>
       <Summary items={check.items} filter={filter} setFilter={setFilter} />
@@ -158,7 +159,7 @@ function Findings({ check, onShow }: { check: RoomScheduleCheck; onShow: (findin
               </h3>
               <ul className="space-y-0.5">
                 {items.map((item) => (
-                  <FindingRow key={item.key} finding={item} active={item.key === check.activeKey} onShow={onShow} />
+                  <FindingRow key={item.key} finding={item} active={item.key === check.activeKey} onShow={onShow} number={numbers.get(item.key) ?? null} />
                 ))}
               </ul>
             </section>

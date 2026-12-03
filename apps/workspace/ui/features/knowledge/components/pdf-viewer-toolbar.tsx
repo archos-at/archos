@@ -45,6 +45,7 @@ export interface PdfControlsProps {
   hasRail?: boolean
   onToggleRail: () => void
   lead?: ReactNode
+  leadFirst?: boolean
 }
 
 export const PdfControls: FC<PdfControlsProps> = ({
@@ -64,10 +65,12 @@ export const PdfControls: FC<PdfControlsProps> = ({
   onToggleRail,
   hasRail = true,
   lead,
+  leadFirst = false,
 }) => {
   const t = useTranslations(knowledgeCopy)
   const ready = pageCount !== null
   const percent = Math.round(zoom * 100)
+  const zoomRow = leadFirst ? 'phone:hidden' : undefined
   return (
     <FloatingToolbar
       aria-label={t('viewer.controls')}
@@ -132,9 +135,9 @@ export const PdfControls: FC<PdfControlsProps> = ({
         </>
       )}
 
-      <ToolbarDivider />
+      <ToolbarDivider className={zoomRow} />
       <ToolbarIconButton
-        className="pointer-coarse:@max-md:hidden"
+        className={cn('pointer-coarse:@max-md:hidden', zoomRow)}
         aria-label={t('viewer.zoomOut')}
         title={t('viewer.zoomOut')}
         aria-keyshortcuts="-"
@@ -153,12 +156,12 @@ export const PdfControls: FC<PdfControlsProps> = ({
             : t('viewer.zoomReset', { percent })
         }
         aria-keyshortcuts="Control+0 Meta+0"
-        className="w-11"
+        className={cn('w-11', zoomRow)}
       >
         {percent}%
       </ToolbarTextButton>
       <ToolbarIconButton
-        className="pointer-coarse:@max-md:hidden"
+        className={cn('pointer-coarse:@max-md:hidden', zoomRow)}
         aria-label={t('viewer.zoomIn')}
         title={t('viewer.zoomIn')}
         aria-keyshortcuts="+"
@@ -168,7 +171,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
         <Plus aria-hidden />
       </ToolbarIconButton>
       <ToolbarIconButton
-        className="@max-xs:hidden"
+        className={cn('@max-xs:hidden', zoomRow)}
         aria-pressed={fit === 'page'}
         aria-label={t('viewer.fitPage')}
         title={t('viewer.fitPage')}
@@ -178,8 +181,9 @@ export const PdfControls: FC<PdfControlsProps> = ({
         <RectangleVertical aria-hidden />
       </ToolbarIconButton>
 
-      <ToolbarDivider />
+      <ToolbarDivider className={zoomRow} />
       <ToolbarIconButton
+        className={zoomRow}
         aria-pressed={searchOpen}
         aria-label={t('viewer.search')}
         title={t('viewer.search')}

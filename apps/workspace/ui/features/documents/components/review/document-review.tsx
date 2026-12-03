@@ -54,6 +54,9 @@ import { RoomSchedulePanel, panelShown } from './room-schedule/room-schedule-pan
 import { SchedulePicker } from './room-schedule/schedule-picker'
 import { StampHighlight } from './room-schedule/stamp-highlight'
 import { roomCentreY } from '../../lib/detected-rooms'
+import { DetectedRoomsPanel } from './measure/detected-rooms-panel'
+import { SheetReadLine } from './sheet/sheet-read-line'
+import { useSheetScreen } from './sheet/use-sheet-screen'
 
 export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
 export { walkPosition } from '../../lib/proposal-walk'
@@ -143,11 +146,12 @@ export function DocumentReviewMode({
   const list = useReviewList(review)
   const { beside: listBeside, sheetOpen: listOpen, setSheetOpen: setListOpen } = list
   const docked = useMediaQuery(DOCKED_CARDS)
+  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, projectId, planCheck, roomCheck, docked })
 
   const [intro, setIntro] = useState(false)
   useEffect(() => {
-    if (open && !touch && !toolsIntroSeen()) setIntro(true)
-  }, [open, touch])
+    if (open && !touch && !toolsIntroSeen() && !sheet.drawing) setIntro(true)
+  }, [open, touch, sheet.drawing])
   const foldIntro = useCallback(() => {
     setIntro(false)
     rememberToolsIntro()
@@ -331,6 +335,7 @@ export function DocumentReviewMode({
       return
     }
     if (typing(event.target) && !draft && !openAsk) return
+    if (!openAsk && !draft && sheet.stepBack()) return
     if (openAsk) agent.open(null)
     else if (draft) setDraft(null)
     else if (following) setFollowing(null)
@@ -503,11 +508,13 @@ export function DocumentReviewMode({
           copyText={copyText}
           list={list}
           exportMenu={exportMenu}
-          planCheckAction={planCheck ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
+          sheet={sheet.drawing}
+          planCheckAction={planCheck && !sheet.drawing ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
           walkProposals={walkProposals}
           agentOffered={agent.available && review.canAnnotate}
-          onRoomSchedule={projectId ? roomCheck.open : undefined}
+          onRoomSchedule={projectId && !sheet.drawing ? roomCheck.open : undefined}
         />
+        {sheet.drawing && <SheetReadLine reading={sheet.reading} />}
 
         <ReviewStageContext.Provider value={stage}>
           <div className="relative flex min-h-0 flex-1">
@@ -577,7 +584,7 @@ export function DocumentReviewMode({
               )}
               {touch && (
                 <FloatingToolbar className="pointer-events-auto absolute bottom-[4.75rem] left-1/2 z-30 -translate-x-1/2">
-                  {toolsPalette('touch')}
+                  {sheet.drawing ? sheet.dock(true) : toolsPalette('touch')}
                 </FloatingToolbar>
               )}
               <PdfDocumentView
@@ -585,10 +592,12 @@ export function DocumentReviewMode({
                 title={documentName}
                 focus={focus}
                 onViewport={onViewport}
-                toolbarLead={touch ? undefined : toolsPalette(intro ? 'intro' : 'icons')}
+                toolbarLead={touch ? undefined : sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons')}
+                toolbarLeadFirst={sheet.drawing}
                 pageOverlay={(page) => (
                   <>
                   <CalibrationPageLayer page={page} calibration={calibration} />
+                  {sheet.pageLayer(page)}
                   <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
                   <ReviewPageLayer
                     page={page}
@@ -610,10 +619,15 @@ export function DocumentReviewMode({
                 )}
                 className="size-full"
               />
+              {sheet.hint(touch)}
+              {sheet.card}
               <ReviewToaster foot={foot} />
             </div>
             {panelShown(roomCheck) && <RoomSchedulePanel check={roomCheck} review={review} onShow={showStamp} />}
-            <div hidden={!list.columnOpen || panelShown(roomCheck)} className="flex shrink-0" data-testid="review-list-column">
+            {sheet.roomsLayer && !panelShown(roomCheck) && (
+              <DetectedRoomsPanel column rooms={review.rooms} onClose={() => sheet.setRoomsLayer(false)} onShow={(page, shown) => setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })} />
+            )}
+            <div hidden={!list.columnOpen || panelShown(roomCheck) || sheet.roomsLayer} className="flex shrink-0" data-testid="review-list-column">
               <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} />
             </div>
           </div>
@@ -642,6 +656,7 @@ export function DocumentReviewMode({
         )}
         <ReviewAnnouncer review={review} />
         {projectId && <SchedulePicker check={roomCheck} />}
+        {sheet.overlays}
       </DialogContent>
     </Dialog>
   )

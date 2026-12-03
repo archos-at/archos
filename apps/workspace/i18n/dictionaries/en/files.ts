@@ -2246,13 +2246,13 @@ export const files = {
     carryTo: 'Carry to “{name}”',
     carryMark: 'Carry annotation {number} to the current revision',
     carryMarkTo: 'Carry annotation {number} to “{name}”',
-    carryAll: 'Carry all',
+    carryAll: 'Carry over',
     carryFailed: 'Not every annotation could be carried on. Please try again.',
     compareRevisions: 'Compare revisions',
-    earlierOpen: 'Open from earlier revisions: {count}',
+    earlierOpen: '{count, plural, one {# open annotation} other {# open annotations}} from earlier revisions',
     carriedGroup: 'From revision “{name}”',
-    carriedGroupHint:
-      'Set on “{name}”, which this document replaces. Carry on what still holds: the annotation comes here at its place, its thread stays there.',
+    carriedLine: '{count, plural, one {# open annotation} other {# open annotations}} from “{name}”',
+    carriedGroupHint: 'Carry over what still applies: it comes here to the same place, and its thread stays on the older revision.',
     carriedLoadError: 'The annotations from “{name}” could not be loaded.',
     carriedFrom: 'Carried on from “{name}”, annotation {number}',
     carriedTo: 'Continues in “{name}” as annotation {number}',
@@ -2261,6 +2261,7 @@ export const files = {
     replacedNotice: 'This document was replaced by “{name}”.',
     checkFixed: {
       action: 'Have {productName} check what is fixed',
+      short: 'Have {productName} check',
       running: '{productName} is checking what is fixed …',
       currentRevision: 'the current revision',
       seed:

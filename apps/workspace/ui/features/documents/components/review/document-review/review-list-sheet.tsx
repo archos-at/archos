@@ -5,7 +5,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
-import { ReviewPanel, type CheckFixed, type OpenMark } from '../review-panel'
+import type { CheckFixed } from '../review-carry-groups'
+import { ReviewPanel, type OpenMark } from '../review-panel'
 
 export function ReviewListSheet({
   review,
