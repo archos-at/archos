@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { Payload } from 'payload';
-import { afterAll, beforeAll, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, test } from 'vitest';
 import { bearerToken, EDGE_PERMISSION, edgeSettings, edgeStrategy, holdsPermission, newcomerRole } from '../src/auth/edge';
 import { gatewayKeyGrants } from '../src/provision';
 
@@ -48,31 +48,174 @@ const headers = (value: string) => new Headers({ authorization: value });
 const run = (strategy: ReturnType<typeof edgeStrategy>, payload: Payload, auth: string) =>
   strategy.authenticate({ headers: headers(auth), payload, isGraphQL: false, canSetHeaders: false, strategyName: 'edge-oidc' } as never);
 
-test('the strategy is off without an issuer, and reads the admin e-mail in lower case', () => {
-  assert.equal(edgeSettings({}), undefined);
-  assert.deepEqual(edgeSettings({ CMS_EDGE_OIDC_ISSUER: 'https://x.authkit.app/', CMS_ADMIN_EMAIL: ' Boss@Example.com ' }), {
-    issuer: 'https://x.authkit.app',
-    adminEmail: 'boss@example.com',
+describe('edgeSettings', () => {
+  it('an empty environment', () => {
+    expect(edgeSettings({})).toBeUndefined();
+  });
+
+  it('no issuer', () => {
+    expect(edgeSettings({ CMS_ADMIN_EMAIL: 'boss@example.com' })).toBeUndefined();
+  });
+
+  it('an issuer with one trailing slash', () => {
+    expect(edgeSettings({ CMS_EDGE_OIDC_ISSUER: 'https://x.authkit.app/' })).toEqual({
+      issuer: 'https://x.authkit.app',
+      adminEmail: undefined,
+    });
+  });
+
+  it('an issuer with several trailing slashes', () => {
+    expect(edgeSettings({ CMS_EDGE_OIDC_ISSUER: 'https://x.authkit.app///' })).toEqual({
+      issuer: 'https://x.authkit.app',
+      adminEmail: undefined,
+    });
+  });
+
+  it('a whitespace-only issuer', () => {
+    expect(edgeSettings({ CMS_EDGE_OIDC_ISSUER: '   ' })).toBeUndefined();
+  });
+
+  it('an admin e-mail with capitals and surrounding spaces', () => {
+    expect(edgeSettings({ CMS_EDGE_OIDC_ISSUER: 'https://x.authkit.app', CMS_ADMIN_EMAIL: ' Boss@Example.com ' })).toEqual({
+      issuer: 'https://x.authkit.app',
+      adminEmail: 'boss@example.com',
+    });
+  });
+
+  it('an issuer and no admin e-mail', () => {
+    expect(edgeSettings({ CMS_EDGE_OIDC_ISSUER: 'https://x.authkit.app' })).toEqual({
+      issuer: 'https://x.authkit.app',
+      adminEmail: undefined,
+    });
+  });
+
+  it('an empty admin e-mail', () => {
+    expect(edgeSettings({ CMS_EDGE_OIDC_ISSUER: 'https://x.authkit.app', CMS_ADMIN_EMAIL: '' })).toEqual({
+      issuer: 'https://x.authkit.app',
+      adminEmail: undefined,
+    });
+  });
+
+  it('every field set', () => {
+    expect(edgeSettings({ CMS_EDGE_OIDC_ISSUER: 'https://x.authkit.app', CMS_ADMIN_EMAIL: 'boss@example.com' })).toEqual({
+      issuer: 'https://x.authkit.app',
+      adminEmail: 'boss@example.com',
+    });
   });
 });
 
-test("only a Bearer header is the edge's token; Payload's own headers are left to Payload", () => {
-  assert.equal(bearerToken(headers('Bearer abc')), 'abc');
-  assert.equal(bearerToken(headers('JWT abc')), undefined);
-  assert.equal(bearerToken(headers('users API-Key abc')), undefined);
+describe('bearerToken', () => {
+  it('a bearer token', () => {
+    expect(bearerToken(headers('Bearer abc'))).toEqual('abc');
+  });
+
+  it("Payload's JWT header", () => {
+    expect(bearerToken(headers('JWT abc'))).toBeUndefined();
+  });
+
+  it("Payload's API-key header", () => {
+    expect(bearerToken(headers('users API-Key abc'))).toBeUndefined();
+  });
+
+  it('no authorization header', () => {
+    expect(bearerToken(new Headers())).toBeUndefined();
+  });
+
+  it('a bearer prefix and nothing after it', () => {
+    expect(bearerToken(headers('Bearer '))).toBeUndefined();
+  });
+
+  it('a token with surrounding spaces', () => {
+    expect(bearerToken(headers('Bearer   abc  '))).toEqual('abc');
+  });
+
+  it('a lower-case bearer prefix', () => {
+    expect(bearerToken(headers('bearer abc'))).toBeUndefined();
+  });
+
+  it('a bearer prefix and only whitespace', () => {
+    expect(bearerToken(headers('Bearer    '))).toBeUndefined();
+  });
 });
 
-test('the permission is read from scope or scp, as the edge reads it', () => {
-  assert.equal(holdsPermission({ scope: `openid email ${EDGE_PERMISSION}` }), true);
-  assert.equal(holdsPermission({ scp: [EDGE_PERMISSION] }), true);
-  assert.equal(holdsPermission({ scope: 'openid email platform:observability:view' }), false);
-  assert.equal(holdsPermission({}), false);
+describe('holdsPermission', () => {
+  it('a scope string holding the permission', () => {
+    expect(holdsPermission({ scope: `openid email ${EDGE_PERMISSION}` })).toEqual(true);
+  });
+
+  it('an scp array holding the permission', () => {
+    expect(holdsPermission({ scp: [EDGE_PERMISSION] })).toEqual(true);
+  });
+
+  it('a scope string without the permission', () => {
+    expect(holdsPermission({ scope: 'openid email platform:observability:view' })).toEqual(false);
+  });
+
+  it('neither scope nor scp', () => {
+    expect(holdsPermission({})).toEqual(false);
+  });
+
+  it('an scp string holding the permission', () => {
+    expect(holdsPermission({ scp: `openid ${EDGE_PERMISSION}` })).toEqual(true);
+  });
+
+  it('a scope array holding the permission', () => {
+    expect(holdsPermission({ scope: [EDGE_PERMISSION] })).toEqual(true);
+  });
+
+  it('an empty scope beside an scp array holding the permission', () => {
+    expect(holdsPermission({ scope: '', scp: [EDGE_PERMISSION] })).toEqual(false);
+  });
+
+  it('both scope and scp, with scope deciding', () => {
+    expect(holdsPermission({ scope: 'openid email', scp: [EDGE_PERMISSION] })).toEqual(false);
+  });
+
+  it('the permission as part of a longer scope', () => {
+    expect(holdsPermission({ scope: 'openid platform:organizations:viewer' })).toEqual(false);
+  });
+
+  it('scopes separated by a tab', () => {
+    expect(holdsPermission({ scope: `openid\t${EDGE_PERMISSION}` })).toEqual(false);
+  });
+
+  it('scopes separated by a newline', () => {
+    expect(holdsPermission({ scope: `openid\n${EDGE_PERMISSION}` })).toEqual(false);
+  });
+
+  it('a double space between scopes', () => {
+    expect(holdsPermission({ scope: `openid  ${EDGE_PERMISSION}` })).toEqual(true);
+  });
+
+  it('a scope that is a number', () => {
+    expect(holdsPermission({ scope: 42 })).toEqual(false);
+  });
 });
 
-test('a first visit makes an editor, or the administrator for CMS_ADMIN_EMAIL', () => {
-  assert.equal(newcomerRole('a@example.com', { issuer, adminEmail: 'a@example.com' }), 'admin');
-  assert.equal(newcomerRole('b@example.com', { issuer, adminEmail: 'a@example.com' }), 'editor');
-  assert.equal(newcomerRole('b@example.com', { issuer }), 'editor');
+describe('newcomerRole', () => {
+  it('an e-mail equal to the administrator e-mail', () => {
+    expect(newcomerRole('boss@example.com', { issuer: 'https://x.authkit.app', adminEmail: 'boss@example.com' })).toEqual('admin');
+  });
+
+  it('another e-mail', () => {
+    expect(newcomerRole('person@example.com', { issuer: 'https://x.authkit.app', adminEmail: 'boss@example.com' })).toEqual('editor');
+  });
+
+  it('an absent administrator e-mail', () => {
+    expect(newcomerRole('person@example.com', { issuer: 'https://x.authkit.app' })).toEqual('editor');
+  });
+
+  it('an e-mail differing only in case', () => {
+    expect(newcomerRole('Boss@Example.com', { issuer: 'https://x.authkit.app', adminEmail: 'boss@example.com' })).toEqual('editor');
+  });
+
+  it('an empty administrator e-mail', () => {
+    expect(newcomerRole('person@example.com', { issuer: 'https://x.authkit.app', adminEmail: '' })).toEqual('editor');
+  });
+
+  it('an e-mail with surrounding whitespace', () => {
+    expect(newcomerRole(' boss@example.com ', { issuer: 'https://x.authkit.app', adminEmail: 'boss@example.com' })).toEqual('editor');
+  });
 });
 
 test('a gated token signs in the CMS user with that e-mail, in the role the CMS gives them', async () => {
