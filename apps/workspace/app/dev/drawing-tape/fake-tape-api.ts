@@ -219,7 +219,7 @@ export const tapeFetch = (inner: typeof fetch) => {
       const { operation, points } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[] }
       await new Promise((resolve) => setTimeout(resolve, 450))
       if (operation === 'count') return json({ count: counted(points) })
-      if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured) })
+      if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured, !unscaled()) })
       if (unscaled()) return json({ noNumber: NO_SCALE })
       if (operation === 'room') {
         const outline = roomAt(points[0])

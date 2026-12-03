@@ -82,7 +82,7 @@ function Notes({ result }: { result: RoomScheduleComparison }): JSX.Element {
       )}
       <Collapsible>
         <CollapsibleTrigger
-          className="hover:text-foreground flex items-center gap-1 transition-colors duration-quick ease-out [&[data-state=open]>svg]:rotate-180"
+          className="hover:text-foreground touch-target flex items-center gap-1 transition-colors duration-quick ease-out [&[data-state=open]>svg]:rotate-180"
           data-testid="room-schedule-how"
           data-attr="room-schedule-how"
         >

@@ -40,7 +40,7 @@ export function roomNameAt([sx, sy]: PagePoint): string[] {
 
 const areaText = (value: number) => `${value.toFixed(2).replace('.', ',')} m²`
 
-export function detectedRooms(measured: (operation: string, points: PagePoint[]) => TapeMeasurement): TapeRooms {
+export function detectedRooms(measured: (operation: string, points: PagePoint[]) => TapeMeasurement, scaled = true): TapeRooms {
   const rooms: DetectedRoom[] = ROOMS.map((room) => {
     const points = outline(room)
     const measurement = measured('area', points)
@@ -52,10 +52,10 @@ export function detectedRooms(measured: (operation: string, points: PagePoint[])
       printedArea: room.printed === null ? null : areaText(room.printed),
       stampsInside: 1,
       reading: null,
-      measurement: { ...measurement, printedCheck, room: [room.number, room.name] },
+      ...(scaled ? { measurement: { ...measurement, printedCheck, room: [room.number, room.name] } } : {}),
     }
   })
-  return { rooms, scales: [{ ratio: 100, basis: 'scale_note' }], capped: false, versionId: 'dev-version-3' }
+  return { rooms, scales: scaled ? [{ ratio: 100, basis: 'scale_note' }] : [], capped: false, versionId: 'dev-version-3' }
 }
 
 const stampBox = (room: (typeof ROOMS)[number]): [number, number, number, number] => {
