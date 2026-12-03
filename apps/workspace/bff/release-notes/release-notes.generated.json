@@ -355,6 +355,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "ARCHOS now works a plan check from start to finish: plans against the room schedule, a new revision with the old one's open marks, a consultant's plan on yours, counting doors, a site photo against open marks, and which revision of a drawing is current. It asks before it marks or resolves anything, and says what it could not read.",
+            "de": "ARCHOS führt eine Planprüfung von Anfang bis Ende durch: Pläne mit der Raumliste abgleichen, eine neue Revision mit den offenen Markierungen der alten versehen, den Plan eines Fachplaners mit Ihrem überlagern, Türen zählen, ein Baustellenfoto mit offenen Markierungen abgleichen und feststellen, welche Revision eines Plans aktuell ist. ARCHOS fragt nach, bevor es etwas markiert oder als erledigt kennzeichnet, und sagt, was es nicht lesen konnte."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "Comparing two revisions of a plan now says what each change is (a dimension, walls, a door or window, wording, the title block, graphics) and lists first what a checker needs to look at. Changes that probably leave the design as it was stay listed, under their own heading.",
             "de": "Der Vergleich zweier Planrevisionen zeigt jetzt, worum es sich bei jeder Änderung handelt (eine Bemaßung, Wände, eine Tür oder ein Fenster, Formulierungen, der Plankopf oder Grafiken), und listet zuerst auf, was Sie prüfen müssen. Änderungen, die den Entwurf wahrscheinlich nicht beeinflussen, bleiben unter einer eigenen Überschrift aufgeführt."
           }
