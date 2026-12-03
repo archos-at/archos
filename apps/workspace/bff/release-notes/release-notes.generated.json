@@ -1089,10 +1089,34 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Marks proposed unasked, when a new document is checked against the project's other documents, when a plan check runs or when a new revision is compared, are now written in your language, whatever the plans print. Before, one sheet could get German marks and the next English ones.",
+            "de": "Automatisch vorgeschlagene Markierungen werden jetzt in Ihrer Sprache erstellt – unabhängig davon, in welcher Sprache die Pläne gedruckt sind. Das gilt beim Abgleich eines neuen Dokuments mit den übrigen Projektdokumenten, bei einer Planprüfung und beim Vergleich einer neuen Revision. Zuvor konnten die Markierungen auf einem Planblatt auf Deutsch und auf dem nächsten auf Englisch sein."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A mark that cites a room schedule or another spreadsheet names the row you see in the spreadsheet, for a spreadsheet uploaded from now on. Before, a title line above the table could shift the row by one.",
+            "de": "Eine Markierung, die auf eine Raumliste oder eine andere Tabelle verweist, nennt bei künftig hochgeladenen Tabellen die Zeile, die Sie in der Tabelle sehen. Bisher konnte eine Titelzeile über der Tabelle die Zeilennummer um eins verschieben."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "building-law",
           "text": {
             "en": "When an answer names the ordinance that makes an OIB guideline binding, such as the Styrian or Salzburg technical ordinance, it now quotes that ordinance's section from the official legal database instead of reporting that nothing was found.",
             "de": "Wenn eine Antwort die Verordnung nennt, durch die eine OIB-Richtlinie verbindlich wird, etwa die steirische oder Salzburger technische Verordnung, zitiert sie nun deren Paragraphen aus der offiziellen Rechtsdatenbank, statt zu melden, dass nichts gefunden wurde."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Checking a site photo against the open marks now judges what the photo shows, not what the plan still draws: a door the photo shows built in now reads as \"Looks fixed\" on the mark that asked for it, where the check said \"Still there\" because the plan at the mark still drew the empty opening.",
+            "de": "Beim Abgleich eines Baustellenfotos mit offenen Markierungen wird jetzt beurteilt, was auf dem Foto zu sehen ist, nicht was der Plan noch darstellt: Eine auf dem Foto eingebaute Tür wird bei der Markierung, die sie angefordert hat, nun als „Sieht behoben aus“ angezeigt. Bei der Prüfung stand zuvor „Noch vorhanden“, weil der Plan an der Markierung weiterhin die leere Öffnung zeigte."
           }
         },
         {
