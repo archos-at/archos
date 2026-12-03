@@ -1297,6 +1297,30 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Rooms on large, dense plans are read about four times faster.",
+            "de": "Räume auf großen, dicht gezeichneten Plänen lassen sich etwa viermal schneller erfassen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Rooms whose windows are drawn as plain gaps in the wall, as on a structural engineer's plan, are now measured too, instead of being left out.",
+            "de": "Räume, deren Fenster wie in einem Tragwerksplan als einfache Wandöffnungen dargestellt sind, werden jetzt ebenfalls mitgemessen statt ausgelassen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A count decides every symbol it looked at by itself and no longer hands doubtful ones over to check: only places it could not look at in time are left to check, and a door count leaves toilets and washbasins out.",
+            "de": "Eine Zählung entscheidet jedes Symbol, das sie selbst betrachtet hat, eigenständig und leitet zweifelhafte Symbole nicht mehr zur Prüfung weiter: Nur Stellen, die sie nicht rechtzeitig prüfen konnte, müssen noch geprüft werden, und bei einer Türzählung werden Toiletten und Waschbecken nicht mitgezählt."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "answers",
           "text": {
             "en": "A short answer that names the law it rests on, such as which edition of an OIB guideline binds in Vienna, now cites the passage it read instead of naming the law without a source.",

@@ -212,6 +212,10 @@
     "de": "Eine Korrektur der Dokument-Tags bleibt erhalten, wenn Piloti die Datei erneut einliest. Bisher wurde die Korrektur beim erneuten Einlesen überschrieben."
   },
   {
+    "en": "A count decides every symbol it looked at by itself and no longer hands doubtful ones over to check: only places it could not look at in time are left to check, and a door count leaves toilets and washbasins out.",
+    "de": "Eine Zählung entscheidet jedes Symbol, das sie selbst betrachtet hat, eigenständig und leitet zweifelhafte Symbole nicht mehr zur Prüfung weiter: Nur Stellen, die sie nicht rechtzeitig prüfen konnte, müssen noch geprüft werden, und bei einer Türzählung werden Toiletten und Waschbecken nicht mitgezählt."
+  },
+  {
     "en": "A count in words counts every symbol drawn exactly like one it is sure of, instead of leaving them to check, and never counts the legend's sample.",
     "de": "Eine Zählung anhand von Bezeichnungen zählt jedes eingezeichnete Symbol, das exakt einem sicher erkannten Symbol entspricht, statt es zur Prüfung zurückzustellen, und zählt das Beispiel in der Legende nie mit."
   },
@@ -4660,8 +4664,16 @@
     "de": "Räume werden im Plan vollständig erkannt: Ihre Kontur wird über Fenster jeder Breite geschlossen, die Fläche unter dem Türflügel im Schwenkbereich bleibt erhalten und die Raumfläche wird im durch eine Maßkette bestätigten Maßstab ermittelt, wobei jede Maßzahl zwischen den zugehörigen Maßstrichen abgelesen wird."
   },
   {
+    "en": "Rooms on large, dense plans are read about four times faster.",
+    "de": "Räume auf großen, dicht gezeichneten Plänen lassen sich etwa viermal schneller erfassen."
+  },
+  {
     "en": "Rooms the check cannot decide read \"Not decided\", with the reason in plain words.",
     "de": "Bei Räumen, für die die Prüfung keine Entscheidung treffen kann, wird „Nicht entschieden“ mit einer verständlichen Begründung angezeigt."
+  },
+  {
+    "en": "Rooms whose windows are drawn as plain gaps in the wall, as on a structural engineer's plan, are now measured too, instead of being left out.",
+    "de": "Räume, deren Fenster wie in einem Tragwerksplan als einfache Wandöffnungen dargestellt sind, werden jetzt ebenfalls mitgemessen statt ausgelassen."
   },
   {
     "en": "Rows, buttons and menu entries now darken by the same single step when you point at them, everywhere in the app. The entry under the pointer no longer looks like the one that is open, and the three-dot button of a file shows when you point at it.",
