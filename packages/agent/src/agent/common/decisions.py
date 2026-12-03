@@ -379,6 +379,7 @@ def _observe(
     decisions: Sequence[Decision | None] = (),
     latency_ms: int | None = None,
     skipped: str | None = None,
+    detail: str | None = None,
 ) -> None:
     try:
         from agent.observability.decision_trace import decision_observation
@@ -397,6 +398,7 @@ def _observe(
             cost_usd=sum(costs) if costs else None,
             decided=len(made),
             skipped=skipped,
+            detail=detail,
         )
         emit_decision_span(slot, body_in, body_out)
     except Exception:  # noqa: BLE001 — telemetry never takes a decision down
@@ -408,7 +410,7 @@ def record_skipped(
 ) -> None:
     logger.info("Decision %s did not run: %s", slot, reason)
     _record(slot, {"skipped": reason, **({"detail": detail} if detail else {})})
-    _observe(slot, questions, states=1, skipped=reason)
+    _observe(slot, questions, states=1, skipped=reason, detail=detail)
 
 
 async def decide(
@@ -542,9 +544,11 @@ async def decide_many(
         "latencyMs": int((time.monotonic() - started) * 1000),
         "inputTokens": sum(d.input_tokens for d in made),
     }
-    failed = [o.skipped for o in outcomes if o.decision is None and o.skipped]
+    failed = [o for o in outcomes if o.decision is None and o.skipped]
     if failed:
-        values["skipped"] = failed[0]
+        values["skipped"] = failed[0].skipped
+        if failed[0].detail:
+            values["detail"] = failed[0].detail
     _record(slot, values)
     _observe(
         slot,
@@ -552,6 +556,7 @@ async def decide_many(
         states=len(states),
         decisions=decided,
         latency_ms=values["latencyMs"],
-        skipped=failed[0] if failed else None,
+        skipped=failed[0].skipped if failed else None,
+        detail=failed[0].detail if failed else None,
     )
     return decided

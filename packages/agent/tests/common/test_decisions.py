@@ -379,8 +379,14 @@ class TestLangfuseSeesEveryDecision:
         assert slot == "reference_fit" and body_in["states"] == 2 and body_out["decided"] == 2
         assert body_out["usage"]["prompt_tokens"] == 952 and body_out["usage"]["cost"] == pytest.approx(0.00004)
 
+    async def test_a_failed_batch_names_the_cause_its_endpoint_gave(self, spans):
+        await decide_many(["a", "b"], QUESTIONS, slot="count:look", transport=_transport(lambda r: httpx.Response(400)))
+
+        [(_, _, body_out)] = spans
+        assert body_out["decided"] == 0 and body_out["skipped"] == "error" and body_out["detail"] == "http_400"
+
     async def test_a_decision_that_did_not_run_says_why(self, spans):
         await decide("s", QUESTIONS, slot="turn", transport=_transport(lambda request: httpx.Response(500)))
 
         [(slot, _, body_out)] = spans
-        assert slot == "turn" and body_out == {"decided": 0, "skipped": "error"}
+        assert slot == "turn" and body_out == {"decided": 0, "skipped": "error", "detail": "http_500"}

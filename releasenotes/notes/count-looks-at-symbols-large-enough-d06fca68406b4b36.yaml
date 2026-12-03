@@ -1,0 +1,5 @@
+---
+# area: documents
+fixes:
+  - |
+    Counting on a drawing finds symbols again: ARCHOS now looks at each place large enough to recognise it, instead of counting nothing.
