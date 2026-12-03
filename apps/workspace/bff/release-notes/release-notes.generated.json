@@ -1187,6 +1187,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Asking for several counts on one plan at once no longer leaves symbols unchecked: the plan is read and sorted once, and every count uses it.",
+            "de": "Mehrere Zählungen auf einem Plan gleichzeitig lassen keine Symbole mehr ungeprüft: Der Plan wird einmal gelesen und sortiert, und jede Zählung nutzt das."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
             "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
           }
