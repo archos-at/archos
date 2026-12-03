@@ -311,8 +311,9 @@ as one square crop of the same size, framed in red, white beyond the page edge
 is the same as the example pointed at, or the thing named in words ("doors"),
 and what kind it is. Words are first read as one of those kinds (`count:kind`).
 A place Jev names as that kind (0.5 or more) is counted. A place it names as
-another countable kind is never counted, only listed as unsure (a WC with its
-cubicle door in view is not a door). Otherwise a yes of 0.75 or more counts it,
+another countable kind is never counted (a WC with its cubicle door in view is
+not a door); it is listed as unsure only where the yes or the linework still
+points to it. Otherwise a yes of 0.75 or more counts it,
 and a yes of 0.4 or more where the linework matches the example; a yes of 0.4 or
 a linework match alone lists it as unsure. The kinds seen are offered as what to count
 next, never as the result. No answer leaves the linework's match of the example.
