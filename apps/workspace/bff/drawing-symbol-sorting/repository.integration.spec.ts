@@ -224,6 +224,33 @@ describe.skipIf(!url)('drawing symbol sorting against live Postgres', () => {
     expect(planted).not.toBe('accepted')
   })
 
+  it('pins every row to its organization: another tenant can point at neither our document nor our sorting', async () => {
+    await repo.replaceSymbolSorting(page({ page: 7 }), SORTING)
+    const ours = await withPlatformAccess('test: read our ids', () =>
+      db.execute<{ group_id: string; kind_id: string }>(sql`
+        select g.id as group_id, k.id as kind_id from drawing_symbol_groups g, drawing_symbol_kinds k
+        where g.organization_id = ${ORG} and k.organization_id = ${ORG} and g.page = 7 and k.page = 7
+          and g.fingerprint = 'fp-c' limit 1`)
+    )
+    const [{ group_id: groupId, kind_id: kindId }] = Array.from(ours)
+    const ownKind = await refusal(() =>
+      inOrg(OTHER_ORG, () =>
+        db.execute(sql`
+          insert into drawing_symbol_kinds (organization_id, document_id, version_id, page, position, name, looks, role)
+          values (${OTHER_ORG}, ${ids.document}::uuid, ${ids.v2}::uuid, 8, 0, 'Fremd', '', 'counted')`)
+      )
+    )
+    const share = await refusal(() =>
+      inOrg(OTHER_ORG, () =>
+        db.execute(sql`
+          insert into drawing_symbol_group_kinds (group_id, kind_id, organization_id, share)
+          values (${groupId}::uuid, ${kindId}::uuid, ${OTHER_ORG}, 0.5)`)
+      )
+    )
+    expect(ownKind).toBe('drawing_symbol_kinds_document_fk')
+    expect(share).toMatch(/drawing_symbol_group_kinds_(group|kind)_fk/)
+  })
+
   it('refuses an unknown role, a share above 1 and a name twice by case', async () => {
     const insertKind = (name: string, role: string, position: number) =>
       inOrg(ORG, () =>

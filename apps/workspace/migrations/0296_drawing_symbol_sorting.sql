@@ -32,8 +32,11 @@ CREATE TABLE IF NOT EXISTS "drawing_symbol_kinds" (
   "looks" text NOT NULL,
   "role" text NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  -- Pinned to the organization: a row can only name a document of its own tenant,
+  -- whatever ids a caller passes (foreign keys are checked past row-level security).
   CONSTRAINT drawing_symbol_kinds_document_fk
-    FOREIGN KEY ("document_id") REFERENCES "documents"("id") ON DELETE CASCADE,
+    FOREIGN KEY ("document_id", "organization_id") REFERENCES "documents"("id", "organization_id") ON DELETE CASCADE,
+  CONSTRAINT drawing_symbol_kinds_tenant_key UNIQUE ("id", "organization_id"),
   CONSTRAINT drawing_symbol_kinds_version_fk
     FOREIGN KEY ("version_id", "document_id") REFERENCES "document_versions"("id", "document_id") ON DELETE CASCADE,
   -- What a kind is for the count: `counted` (a thing on the page to count),
@@ -70,8 +73,11 @@ CREATE TABLE IF NOT EXISTS "drawing_symbol_groups" (
   "fingerprint" text NOT NULL,
   "nothing_share" double precision NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  -- Pinned to the organization: a row can only name a document of its own tenant,
+  -- whatever ids a caller passes (foreign keys are checked past row-level security).
   CONSTRAINT drawing_symbol_groups_document_fk
-    FOREIGN KEY ("document_id") REFERENCES "documents"("id") ON DELETE CASCADE,
+    FOREIGN KEY ("document_id", "organization_id") REFERENCES "documents"("id", "organization_id") ON DELETE CASCADE,
+  CONSTRAINT drawing_symbol_groups_tenant_key UNIQUE ("id", "organization_id"),
   CONSTRAINT drawing_symbol_groups_version_fk
     FOREIGN KEY ("version_id", "document_id") REFERENCES "document_versions"("id", "document_id") ON DELETE CASCADE,
   CONSTRAINT drawing_symbol_groups_page_positive CHECK ("page" BETWEEN 1 AND 100000),
@@ -102,10 +108,12 @@ CREATE TABLE IF NOT EXISTS "drawing_symbol_group_kinds" (
   "organization_id" text NOT NULL,
   "share" double precision NOT NULL,
   CONSTRAINT drawing_symbol_group_kinds_pkey PRIMARY KEY ("group_id", "kind_id"),
+  -- A share carries its group's and its kind's organization, so a share planted
+  -- under one tenant can never point into another's sorting.
   CONSTRAINT drawing_symbol_group_kinds_group_fk
-    FOREIGN KEY ("group_id") REFERENCES "drawing_symbol_groups"("id") ON DELETE CASCADE,
+    FOREIGN KEY ("group_id", "organization_id") REFERENCES "drawing_symbol_groups"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT drawing_symbol_group_kinds_kind_fk
-    FOREIGN KEY ("kind_id") REFERENCES "drawing_symbol_kinds"("id") ON DELETE CASCADE,
+    FOREIGN KEY ("kind_id", "organization_id") REFERENCES "drawing_symbol_kinds"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT drawing_symbol_group_kinds_share CHECK ("share" BETWEEN 0 AND 1)
 );
 --> statement-breakpoint
