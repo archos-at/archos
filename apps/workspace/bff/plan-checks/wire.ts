@@ -223,6 +223,7 @@ export const findingViewSchema = z.object({
   documentId: z.string(),
   number: z.number().int(),
   page: z.number().int(),
+  region: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   kind: z.enum(ANNOTATION_KINDS),
   group: z.enum(FINDING_GROUPS),
   status: z.enum(ANNOTATION_STATUSES),

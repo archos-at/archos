@@ -374,6 +374,13 @@ export function annotationBox(
   return [annotation.x, annotation.y, annotation.x + (annotation.w ?? 0), annotation.y + (annotation.h ?? 0)]
 }
 
+export function markRegion(mark: Pick<AnnotationView, 'page' | 'x' | 'y' | 'w' | 'h' | 'points'>): [number, number, number, number] {
+  const [x0, y0, x1, y1] = annotationBox(mark)
+  if (x1 > x0 && y1 > y0) return [x0, y0, x1 - x0, y1 - y0]
+  const around = regionAround(mark)
+  return [around.x, around.y, around.w, around.h]
+}
+
 const proposalFields = {
   ...placeFields,
   kind: content.kind,

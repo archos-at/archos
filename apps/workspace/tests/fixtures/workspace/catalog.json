@@ -1563,10 +1563,10 @@
    "name": "plan-check-get",
    "domain": "review",
    "summary": "Read a plan check: files, check points, findings and coverage",
-   "description": "One plan check: files and revisions, check points with outcome and reason, findings (annotation ids), counts and coverage.",
+   "description": "One plan check: files and revisions, check points with outcome and reason, findings (annotation ids, each with its page and its place as [x, y, w, h] in page shares), counts and coverage.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"plan-check-get\",\"domain\":\"review\",\"summary\":\"Read a plan check: files, check points, findings and coverage\",\"description\":\"One plan check: files and revisions, check points with outcome and reason, findings (annotation ids), counts and coverage.\",\"annotations\":{\"title\":\"Read a plan check: files, check points, findings and coverage\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"plan-check-get\",\"domain\":\"review\",\"summary\":\"Read a plan check: files, check points, findings and coverage\",\"description\":\"One plan check: files and revisions, check points with outcome and reason, findings (annotation ids, each with its page and its place as [x, y, w, h] in page shares), counts and coverage.\",\"annotations\":{\"title\":\"Read a plan check: files, check points, findings and coverage\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"checkId\":{\"type\":\"string\",\"description\":\"The plan check id, from plan-check-list or plan-check-create.\"}},\"required\":[\"id\",\"checkId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "plan-check-list",

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n'
 import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 import { chipsOf, defaultPoints, defaultTitle, focusFromChips } from './plan-defaults'
-import { errorKeyOf, findingSections, notCheckedPoints, reasonText } from './findings'
+import { checkResult, errorKeyOf, findingSections, findingsSpanFiles, notCheckedPoints, reasonText, uncheckedPoints } from './findings'
 import { PlanCheckRequestError } from '@/lib/plan-checks/client'
-import { finishedPlanCheckFixture } from '../fixtures'
+import { finishedPlanCheckFixture, planCheckFixture } from '../fixtures'
 
 const t = translatorFor(planChecksCopy, 'en')
 const de = translatorFor(planChecksCopy, 'de')
@@ -52,10 +52,32 @@ describe('the findings view', () => {
 
   it('lists the points not checked or not decidable, and words a run’s own reason', () => {
     expect(notCheckedPoints(finishedPlanCheckFixture().points).map((point) => point.position)).toEqual([2])
-    expect(reasonText('run_ended', t)).toBe('Not reached: the run ended first.')
+    expect(reasonText('run_ended', t)).toBe('The check ended before it got here.')
     expect(reasonText('run_stopped', de)).not.toBe('run_stopped')
     expect(reasonText('The schedule states no areas', t)).toBe('The schedule states no areas')
     expect(reasonText(null, t)).toBeNull()
+  })
+
+  it('sums a check up by what waits for the person, what was checked and what could not be', () => {
+    const done = finishedPlanCheckFixture()
+    expect(checkResult(done)).toEqual({ headline: 'pending', pending: 2, notChecked: 1, checked: 1, total: 2 })
+    const decided = { ...done, findingList: done.findingList.map((finding) => ({ ...finding, status: 'open' as const })) }
+    expect(checkResult(decided).headline).toBe('decided')
+    expect(checkResult({ ...done, findingList: [] }).headline).toBe('cleanPartly')
+    const allChecked = done.points.map((point) => ({ ...point, outcome: 'checked' as const, reason: null }))
+    expect(checkResult({ ...done, findingList: [], points: allChecked }).headline).toBe('clean')
+    const met = { ...done.findingList[0], group: 'met' as const }
+    expect(checkResult({ ...done, findingList: [met], points: allChecked })).toMatchObject({ headline: 'clean', pending: 0 })
+    const cancelled = planCheckFixture({ status: 'cancelled' })
+    expect(checkResult(cancelled)).toMatchObject({ headline: 'cancelled', notChecked: 2 })
+    expect(uncheckedPoints(cancelled).map((point) => point.reason)).toEqual(['run_stopped', 'run_stopped'])
+    expect(uncheckedPoints(planCheckFixture({ status: 'running' }))).toEqual([])
+  })
+
+  it('names a finding’s file only when the findings lie on more than one', () => {
+    const findings = finishedPlanCheckFixture().findingList
+    expect(findingsSpanFiles(findings)).toBe(false)
+    expect(findingsSpanFiles([...findings, { ...findings[0], documentId: 'other' }])).toBe(true)
   })
 
   it('words a refusal from its status and reason, never from the server’s text', () => {

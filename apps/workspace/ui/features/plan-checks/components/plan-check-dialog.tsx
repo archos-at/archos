@@ -8,12 +8,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SectionLabel } from '@/components/ui/section-label'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 import { planCheckClient, type PlanCheckClient } from '@/lib/plan-checks/client'
 import {
   MAX_CHECK_DOCUMENTS,
   MAX_PURPOSE,
+  PLAN_CHECK_ROLES,
   planCheckAppPath,
   type PlanCheckFocus,
   type PlanCheckRole,
@@ -68,7 +70,6 @@ function ChooseStep({
         <ul aria-labelledby={ids.files} className="flex flex-col" data-testid="plan-check-dialog-files">
           {files.map((file) => {
             const role = roles[file.documentId] ?? 'subject'
-            const other: PlanCheckRole = role === 'subject' ? 'reference' : 'subject'
             return (
               <li key={file.documentId} className="flex min-h-14 items-center gap-3">
                 <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
@@ -78,17 +79,24 @@ function ChooseStep({
                     {file.versionNumber ? t('revision', { number: file.versionNumber }) : t('revisionCurrent')}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="secondary"
+                <ToggleGroup
+                  type="single"
+                  segmented
                   size="sm"
-                  aria-label={`${file.name}: ${t(`role.${role}`)}`}
-                  title={t(`role.${other}`)}
-                  onClick={() => setRole(file.documentId, other)}
+                  value={role}
+                  onValueChange={(value) => {
+                    if (value === 'subject' || value === 'reference') setRole(file.documentId, value)
+                  }}
+                  aria-label={t('dialog.roleLabel', { name: file.name })}
+                  className="shrink-0"
                   data-testid="plan-check-role"
                 >
-                  {t(`role.${role}`)}
-                </Button>
+                  {PLAN_CHECK_ROLES.map((key) => (
+                    <ToggleGroupItem key={key} value={key} className="px-2.5 text-xs whitespace-nowrap" data-testid={`plan-check-role-${key}`}>
+                      {t(`role.${key}`)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
               </li>
             )
           })}

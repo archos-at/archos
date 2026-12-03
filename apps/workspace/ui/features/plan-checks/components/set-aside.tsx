@@ -193,7 +193,6 @@ export function NotRaisedEarlier({
               <span className="text-foreground text-sm">{item.body}</span>
               <span>
                 {[
-                  t('view.mark', { number: item.number }),
                   documentName?.(item.documentId) || null,
                   t('view.page', { page: item.page }),
                   t(`setAside.reasons.${item.reason}`),

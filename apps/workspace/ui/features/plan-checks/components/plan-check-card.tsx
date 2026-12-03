@@ -11,22 +11,22 @@ import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 import type { PlanCheckClient } from '@/lib/plan-checks/client'
 import { planCheckAppPath, type PlanCheckView } from '@/lib/plan-checks/wire'
 import { usePlanCheck } from '../hooks/use-plan-check'
+import { checkResult } from '../lib/findings'
 import { PlanCheckPlan } from './plan-check-plan'
 import { StatusChip } from './status-chip'
 
 function Progressing({ check }: { check: PlanCheckView }): JSX.Element {
   const t = useTranslations(planChecksCopy)
   const percent = check.progress.total > 0 ? Math.round((check.progress.done / check.progress.total) * 100) : 0
+  const result = checkResult(check)
   const line =
     check.status === 'running'
       ? t('card.running', check.progress)
       : check.status === 'cancelled'
-        ? t('card.cancelled')
-        : t('card.done', {
-            deviations: check.counts.byGroup.deviation,
-            undecidable: check.counts.byGroup.undecidable,
-            notChecked: check.coverage.notChecked + check.coverage.undecidable,
-          })
+        ? t('view.result.cancelledNote')
+        : result.headline === 'pending'
+          ? t('view.result.pending', { count: result.pending })
+          : t(`view.result.${result.headline}`)
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -34,14 +34,19 @@ function Progressing({ check }: { check: PlanCheckView }): JSX.Element {
         <p className="text-name min-w-0 flex-1 truncate">{check.title}</p>
       </div>
       {check.status === 'running' && (
-        <Progress value={percent} aria-label={t('progressLabel')} aria-valuetext={t('progress', check.progress)} />
+        <Progress value={percent} aria-label={t('progressLabel')} aria-valuetext={t('progress', check.progress)} className="bg-desk h-1 rounded-full" />
       )}
-      <p className="text-meta text-muted-foreground tabular-nums" aria-live="polite" data-testid="plan-check-card-line">
-        {line}
-      </p>
+      <div className="flex flex-col gap-0.5">
+        <p className={check.status === 'done' ? 'text-sm' : 'text-meta text-muted-foreground tabular-nums'} aria-live="polite" data-testid="plan-check-card-line">
+          {line}
+        </p>
+        {check.status === 'done' && result.notChecked > 0 && (
+          <p className="text-meta text-muted-foreground">{t('card.notChecked', { count: result.notChecked })}</p>
+        )}
+      </div>
       <Button asChild variant="secondary" size="sm" className="self-start gap-1.5" data-attr="plan-check-card-open">
         <Link href={planCheckAppPath(check.projectId, check.id)} data-testid="plan-check-card-open">
-          {t('card.open')}
+          {check.status === 'running' ? t('card.follow') : t('card.open')}
           <ArrowRight className="size-4" aria-hidden />
         </Link>
       </Button>

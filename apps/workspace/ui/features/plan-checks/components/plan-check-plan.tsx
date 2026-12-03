@@ -35,6 +35,7 @@ export interface PlanCheckPlanProps {
   onSave: (patch: UpdatePlanCheckRequest) => Promise<boolean>
   /** Set where the plan is not already on the check's own page: its link to it. */
   showOpen?: boolean
+  heading?: boolean
 }
 
 export function revisionText(document: CheckDocumentView, t: Translator): string {
@@ -137,7 +138,7 @@ function notIncludedText(focus: readonly PlanCheckFocus[], t: Translator): strin
 }
 
 /** The check plan: what is compared, the focus, the check points, what not, the effort; and Start, Change, Discard. */
-export function PlanCheckPlan({ check, busy, errorKey, onStart, onDiscard, onSave, showOpen = false }: PlanCheckPlanProps): JSX.Element {
+export function PlanCheckPlan({ check, busy, errorKey, onStart, onDiscard, onSave, showOpen = false, heading = true }: PlanCheckPlanProps): JSX.Element {
   const t = useTranslations(planChecksCopy)
   const ids = { focus: useId(), points: useId(), purpose: useId(), heading: useId() }
   const [editing, setEditing] = useState(false)
@@ -158,28 +159,35 @@ export function PlanCheckPlan({ check, busy, errorKey, onStart, onDiscard, onSav
   }
 
   return (
-    <section aria-labelledby={ids.heading} className="flex flex-col gap-6" data-testid="plan-check-plan">
-      <header className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <SectionLabel>{t('plan.heading')}</SectionLabel>
-          <StatusChip status={check.status} />
-        </div>
-        <h2 id={ids.heading} className="text-section">
-          {check.title}
-        </h2>
-        <p className="text-meta text-muted-foreground">
-          {[
-            check.purpose,
-            check.startedByKind === 'agent'
-              ? t('plan.proposedBy')
-              : check.startedByName
-                ? t('plan.createdBy', { name: check.startedByName })
-                : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      </header>
+    <section
+      aria-labelledby={heading ? ids.heading : undefined}
+      aria-label={heading ? undefined : t('plan.heading')}
+      className="flex flex-col gap-6"
+      data-testid="plan-check-plan"
+    >
+      {heading && (
+        <header className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <SectionLabel>{t('plan.heading')}</SectionLabel>
+            <StatusChip status={check.status} />
+          </div>
+          <h2 id={ids.heading} className="text-section">
+            {check.title}
+          </h2>
+          <p className="text-meta text-muted-foreground">
+            {[
+              check.purpose,
+              check.startedByKind === 'agent'
+                ? t('plan.proposedBy')
+                : check.startedByName
+                  ? t('plan.createdBy', { name: check.startedByName })
+                  : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </header>
+      )}
 
       <div className="flex flex-col gap-1">
         <SectionLabel as="h3">{t('plan.compared')}</SectionLabel>

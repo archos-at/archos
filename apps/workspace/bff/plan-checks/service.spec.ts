@@ -192,10 +192,10 @@ describe('getPlanCheck', () => {
     ])
     vi.mocked(listCheckDocuments).mockResolvedValue([fileRecord({ pages: [1, 2] })])
     vi.mocked(listCheckFindings).mockResolvedValue([
-      { annotationId: 'a1', documentId: DOC, number: 1, page: 1, kind: 'defect', finding: null, status: 'proposed', body: 'Area differs', setAsideReason: null, setAsideNote: null },
-      { annotationId: 'a2', documentId: DOC, number: 2, page: 1, kind: 'question', finding: null, status: 'dismissed', body: 'Unclear', setAsideReason: null, setAsideNote: null },
-      { annotationId: 'a3', documentId: DOC, number: 3, page: 2, kind: 'hint', finding: 'met', status: 'proposed', body: 'Door width holds', setAsideReason: null, setAsideNote: null },
-      { annotationId: 'a4', documentId: DOC, number: 4, page: 2, kind: 'defect', finding: 'deviation', status: 'dismissed', body: 'Wardrobe', setAsideReason: 'agreed_with_client', setAsideNote: 'Built in' },
+      { annotationId: 'a1', documentId: DOC, number: 1, page: 1, x: 0.25, y: 0.5, w: 0.125, h: 0.0625, points: null, kind: 'defect', finding: null, status: 'proposed', body: 'Area differs', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a2', documentId: DOC, number: 2, page: 1, x: 0.5, y: 0.5, w: null, h: null, points: null, kind: 'question', finding: null, status: 'dismissed', body: 'Unclear', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a3', documentId: DOC, number: 3, page: 2, x: 0.5, y: 0.5, w: null, h: null, points: null, kind: 'hint', finding: 'met', status: 'proposed', body: 'Door width holds', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a4', documentId: DOC, number: 4, page: 2, x: 0.5, y: 0.5, w: null, h: null, points: null, kind: 'defect', finding: 'deviation', status: 'dismissed', body: 'Wardrobe', setAsideReason: 'agreed_with_client', setAsideNote: 'Built in' },
     ])
     vi.mocked(listCheckNotRaised).mockResolvedValue([
       { annotationId: 'a0', documentId: DOC, number: 9, page: 1, body: 'Shaft', reason: 'not_relevant', note: null, closedBy: 'user_anna', closedAt: new Date('2026-11-18T14:00:00Z') },
@@ -207,6 +207,8 @@ describe('getPlanCheck', () => {
     expect(view.counts.byGroup.undecidable).toBe(1)
     expect(view.counts.byGroup.met).toBe(1)
     expect(view.counts).toMatchObject({ proposed: 2, discarded: 1, taken: 0, setAside: 1 })
+    expect(view.findingList.find((finding) => finding.annotationId === 'a1')?.region).toEqual([0.25, 0.5, 0.125, 0.0625])
+    expect(view.findingList.find((finding) => finding.annotationId === 'a2')?.region).toEqual([0.46, 0.46, 0.08, 0.08])
     expect(view.findingList.find((finding) => finding.annotationId === 'a4')?.setAside).toEqual({ reason: 'agreed_with_client', note: 'Built in' })
     expect(view.notRaised).toEqual([
       expect.objectContaining({ annotationId: 'a0', reason: 'not_relevant', setAsideBy: 'user_anna', setAsideAt: '2026-11-18T14:00:00.000Z' }),

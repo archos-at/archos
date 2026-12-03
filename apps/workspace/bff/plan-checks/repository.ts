@@ -18,6 +18,7 @@ import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibili
 import type { AnnotationKind, AnnotationStatus } from '@/lib/annotations/types'
 import type { FindingState } from '@/lib/annotations/finding'
 import type { SetAsideReason } from '@/lib/annotations/set-aside-wire'
+import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import type { PlanCheckFocus, PlanCheckRole, PlanCheckStarter, PlanCheckStatus, PointOutcome } from './wire'
 
 export interface CheckDocumentRow {
@@ -182,6 +183,11 @@ export interface FindingRecord {
   documentId: string
   number: number
   page: number
+  x: number
+  y: number
+  w: number | null
+  h: number | null
+  points: PagePoint[] | null
   kind: AnnotationKind
   finding: FindingState | null
   status: AnnotationStatus
@@ -203,6 +209,11 @@ export async function listCheckFindings(
         documentId: documentAnnotations.documentId,
         number: documentAnnotations.number,
         page: documentAnnotations.page,
+        x: documentAnnotations.x,
+        y: documentAnnotations.y,
+        w: documentAnnotations.w,
+        h: documentAnnotations.h,
+        points: documentAnnotations.points,
         kind: documentAnnotations.kind,
         finding: documentAnnotations.finding,
         status: documentAnnotations.status,
@@ -223,7 +234,7 @@ export async function listCheckFindings(
       )
       .orderBy(asc(documentAnnotations.documentId), asc(documentAnnotations.page), asc(documentAnnotations.number))
   )
-  return rows.map((row) => ({ ...row, number: Number(row.number), page: Number(row.page) }))
+  return rows.map((row) => ({ ...row, number: Number(row.number), page: Number(row.page), x: Number(row.x), y: Number(row.y) }))
 }
 
 export interface NotRaisedRecord {

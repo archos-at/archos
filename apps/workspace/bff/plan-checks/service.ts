@@ -8,6 +8,7 @@ import { currentActingSession } from '@/lib/agent-api/acting-session'
 import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { directoryNames } from '@/lib/annotations/annotation-views'
 import { notRaisedView } from '@/lib/annotations/set-aside-view'
+import { markRegion } from '@/lib/annotations/types'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentDisplayName } from '@/lib/documents/display-name'
@@ -199,10 +200,15 @@ async function viewOf(session: AuthorizedSession, check: PlanCheckRow): Promise<
     directoryNames(session.organizationId),
   ])
   const byGroup = Object.fromEntries(FINDING_GROUPS.map((group) => [group, 0])) as Record<FindingGroup, number>
-  const findingList = findings.map(({ finding: state, setAsideReason, setAsideNote, ...finding }) => {
+  const findingList = findings.map(({ finding: state, setAsideReason, setAsideNote, x, y, w, h, points: drawn, ...finding }) => {
     const group = findingGroupOf(finding.kind, state)
     if (!setAsideReason) byGroup[group] += 1
-    return { ...finding, group, setAside: setAsideReason ? { reason: setAsideReason, note: setAsideNote } : null }
+    return {
+      ...finding,
+      region: markRegion({ page: finding.page, x, y, w, h, points: drawn }),
+      group,
+      setAside: setAsideReason ? { reason: setAsideReason, note: setAsideNote } : null,
+    }
   })
   const pageCount = documents.every((document) => document.pages)
     ? documents.reduce((sum, document) => sum + (document.pages?.length ?? 0), 0)

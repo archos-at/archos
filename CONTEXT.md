@@ -264,8 +264,10 @@ schedule) does not raise the same finding again: same state, same subject (a
 room number, a schedule row), at the same place mapped onto the newer sheet.
 It says quietly how many it held back, with their reasons. Undoing it brings
 the finding back where it was.
+The English screen says "Dismiss" with a reason, and the group "Dismissed";
+it is never a plain discard, which keeps no reason and raises it again.
 _Code_: `setAsideReason`, `annotation-set-aside`; held back: `notRaised`.
-_Avoid_: "dismissed", "ignored" or "deleted" for it; it is a decision kept.
+_Avoid_: "ignored" or "deleted" for it; it is a decision kept.
 
 **Zurückgehalten** (held back):
 An upload the content check (*Inhaltsprüfung*) keeps from every model until
