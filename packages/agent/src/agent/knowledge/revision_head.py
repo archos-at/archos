@@ -7,9 +7,11 @@ from agent.drawings import sheet_diff
 from agent.drawings.sheet_types import Box
 from agent.knowledge.title_block import reads_as_date
 from agent.knowledge.title_block import revision_index_in
+from agent.knowledge.title_block import revision_rank
 
 ROW_REACH_HEIGHTS = 20.0
 COLUMN_REACH_HEIGHTS = 3.0
+INDEX_CELL_REACH_HEIGHTS = 12.0
 
 
 @dataclass(frozen=True)
@@ -26,8 +28,22 @@ def _keeps_books(figure: sheet_diff.FigureChange) -> bool:
     return any(revision_index_in(text) or reads_as_date(text) for text in _texts(figure))
 
 
+def _bare_index(figure: sheet_diff.FigureChange) -> tuple[str, str] | None:
+    before, after = (figure.before or "").strip(), (figure.after or "").strip()
+    if before and after and before != after and revision_rank(before) and revision_rank(after):
+        return before, after
+    return None
+
+
+def _index_of(figure: sheet_diff.FigureChange) -> tuple[str | None, str | None]:
+    bare = _bare_index(figure)
+    if bare:
+        return bare
+    return revision_index_in(figure.before or ""), revision_index_in(figure.after or "")
+
+
 def _rank(figure: sheet_diff.FigureChange) -> int:
-    if any(revision_index_in(text) for text in _texts(figure)):
+    if any(revision_index_in(text) for text in _texts(figure)) or _bare_index(figure):
         return 0
     return 1 if _keeps_books(figure) else 2
 
@@ -45,11 +61,11 @@ def _union(boxes: Sequence[Box]) -> Box:
     )
 
 
-def _reach(anchors: Sequence[sheet_diff.Change]) -> Box:
+def _reach(anchors: Sequence[sheet_diff.Change], down_heights: float = COLUMN_REACH_HEIGHTS) -> Box:
     spans = [figure.span for change in anchors for figure in change.figures if figure.span]
     height = max((span[3] - span[1] for span in spans), default=0.0)
     x0, y0, x1, y1 = _union([change.box for change in anchors])
-    across, down = ROW_REACH_HEIGHTS * height, COLUMN_REACH_HEIGHTS * height
+    across, down = ROW_REACH_HEIGHTS * height, down_heights * height
     return x0 - across, y0 - down, x1 + across, y1 + down
 
 
@@ -74,15 +90,20 @@ def split(changes: Sequence[sheet_diff.Change]) -> Places:
     anchors = [change for change in changes if any(_keeps_books(figure) for figure in change.figures)]
     if not anchors:
         return Places(tuple(changes), None)
-    reach = _reach(anchors)
-    head = [change for change in changes if change in anchors or (_text_only(change) and _within(change.box, reach))]
+    reach, index_cell = _reach(anchors), _reach(anchors, INDEX_CELL_REACH_HEIGHTS)
+    head = [
+        change
+        for change in changes
+        if change in anchors
+        or (_text_only(change) and _within(change.box, reach))
+        or (_text_only(change) and _within(change.box, index_cell) and all(map(_bare_index, change.figures)))
+    ]
     return Places(tuple(change for change in changes if change not in head), _folded(head))
 
 
 def words(head: sheet_diff.Change) -> str:
     indexed = next((figure for figure in head.figures if _rank(figure) == 0), None)
-    before = revision_index_in(indexed.before or "") if indexed else None
-    after = revision_index_in(indexed.after or "") if indexed else None
+    before, after = _index_of(indexed) if indexed else (None, None)
     if before and after and before != after:
         return f"Title block changed: index {before} → {after}"
     if after or before:

@@ -337,7 +337,7 @@ adds `triage` (`kind`, `sure`, `matters`); the places come back ordered by
 `matters`, and the change list shows the ones below 0.5 under "probably no design
 change" (ADR-0064, use 13). The title block is no question for the model: the
 place whose printed text reads as a revision index („Index C“) or a date, with the
-text-only places on its rows, becomes one place with `change.title_block` set,
+text-only places on its rows and an Index letter printed alone in its own cell of that column (`B` → `C`, never an axis letter away from the title block), becomes one place with `change.title_block` set,
 labelled „Title block changed: index B → C“, and takes the fixed triage `sheet`,
 `matters` 0.05, whether or not the model ran (`packages/agent/src/agent/knowledge/revision_head.py`,
 `revision_triage.known`); the sheet index already reads the Index.

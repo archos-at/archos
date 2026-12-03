@@ -778,6 +778,38 @@ class TestARevisedDoor:
         assert "Title block changed: index B → C." in body["summary"]
 
 
+class TestTheFixturesNewIndex:
+    async def test_an_index_letter_in_its_own_cell_is_the_title_blocks_index_not_a_place_of_its_own(
+        self, pages, ingested, stored_pdfs, looked, tmp_path
+    ):
+        from agent_testing import plan_checks
+
+        from agent.common.decisions import Decision
+
+        opening = Decision(
+            answers={
+                "kind": {"type": "choice", "choice": "dimension", "probabilities": {"dimension": 0.9}},
+                "matters": {"type": "noul", "noul": 0.9},
+            }
+        )
+        stored_pdfs[OLDER] = plan_checks.floor_plan(tmp_path, "B")
+        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+        looked["answers"].extend([opening] * 12)
+
+        body = (await _post())[0].json()
+
+        heads = [region for region in body["regions"] if region["change"]["title_block"]]
+        assert [head["label"] for head in heads] == ["Title block changed: index B → C"]
+        alone = [
+            region
+            for region in body["regions"]
+            if not region["change"]["title_block"]
+            and [(f["before"], f["after"]) for f in region["change"]["figures"]] == [("B", "C")]
+        ]
+        assert alone == []
+        assert 'Dimension or text "B" now "C".' not in body["summary"]
+
+
 class TestAConsultantsOpeningPlan:
     async def test_the_answer_names_the_opening_without_a_counterpart_by_its_printed_tag(
         self, pages, ingested, stored_pdfs, tmp_path
