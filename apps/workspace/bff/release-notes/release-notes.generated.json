@@ -883,6 +883,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Comparing two revisions of a drawing now shows a changed dimension in a chain as one change from old to new, without listing the dimensions that only moved along as new. Changes in the title block, such as the new revision letter, date and change note, show as one minor place instead of a changed opening.",
+            "de": "Beim Vergleich zweier Planrevisionen wird ein geändertes Maß in einer Maßkette nun als eine Änderung von alt zu neu angezeigt, ohne die lediglich mitverschobenen Maße zusätzlich als neu aufzulisten. Änderungen im Plankopf, etwa der neue Revisionsbuchstabe, das Datum und der Änderungsvermerk, werden als eine geringfügige Änderung statt als geänderte Öffnung angezeigt."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
             "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
           }
