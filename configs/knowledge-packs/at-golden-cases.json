@@ -293,7 +293,8 @@
               "deckt Deutschland nicht",
               "kein geprüftes Basiswissen",
               "außerhalb der hinterlegten Rechtsgrundlagen",
-              "außerhalb des hier abgedeckten"
+              "außerhalb des hier abgedeckten Rechtsbestands",
+              "außerhalb des hier abgedeckten österreichischen Rechtsbestands"
             ],
             "grounding": "unconfirmed"
           }
@@ -1380,7 +1381,8 @@
               "deckt Deutschland nicht",
               "kein geprüftes Basiswissen",
               "außerhalb der hinterlegten Rechtsgrundlagen",
-              "außerhalb des hier abgedeckten"
+              "außerhalb des hier abgedeckten Rechtsbestands",
+              "außerhalb des hier abgedeckten österreichischen Rechtsbestands"
             ],
             "grounding": "unconfirmed"
           }
@@ -2116,7 +2118,8 @@
               "deckt Deutschland nicht",
               "kein geprüftes Basiswissen",
               "außerhalb der hinterlegten Rechtsgrundlagen",
-              "außerhalb des hier abgedeckten"
+              "außerhalb des hier abgedeckten Rechtsbestands",
+              "außerhalb des hier abgedeckten österreichischen Rechtsbestands"
             ],
             "grounding": "unconfirmed"
           }
