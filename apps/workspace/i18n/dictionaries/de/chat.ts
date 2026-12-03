@@ -211,6 +211,7 @@ export const chat: typeof en.chat = {
     gapAria: 'Diese Antwort nennt keine Quellen',
     sourceNumber: 'Quelle {number}',
     page: 'S. {page}',
+    pages: 'S. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
     more: '+{count} weitere',
