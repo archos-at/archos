@@ -290,6 +290,21 @@ async def _client(timeout: float, transport: Any) -> AsyncIterator[Any]:
     yield _shared_client[1]
 
 
+_REFUSAL_CHARS = 160
+
+
+def _refusal(response: Any) -> str:
+    code = f"http_{response.status_code}"
+    if response.status_code >= 500:
+        return code
+    try:
+        said = response.json().get("error", {})
+        message = said.get("message") if isinstance(said, Mapping) else said
+    except Exception:  # noqa: BLE001 - a refusal without a body is named by its code
+        return code
+    return f"{code}: {' '.join(str(message).split())[:_REFUSAL_CHARS]}" if message else code
+
+
 async def _post(
     endpoint: _Endpoint,
     state: Any,
@@ -320,7 +335,7 @@ async def _post(
         if response.status_code >= 500 or response.status_code == 429:
             _record_failure()
         logger.warning("Decision endpoint answered HTTP %s", response.status_code)
-        return _Outcome(skipped=SKIPPED_ERROR, detail=f"http_{response.status_code}")
+        return _Outcome(skipped=SKIPPED_ERROR, detail=_refusal(response))
     try:
         payload = response.json()
         answers = payload["answers"]

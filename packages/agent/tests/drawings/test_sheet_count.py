@@ -140,3 +140,22 @@ def test_a_small_symbol_is_shown_to_the_model_at_least_as_large_as_it_needs(sixt
     x, y = page.shown(*places[0])
     png = symbol_look.crop_png(sheet, (x - 2, y - 2, x + 2, y + 2), 1600)
     assert max(Image.open(io.BytesIO(png)).size) >= symbol_look.MIN_CROP_PX
+
+
+class TestWhatTheWordsName:
+    def _looked(self, same: float, kind: str, kind_sure: float):
+        from agent.drawings.symbol_look import Looked
+
+        return Looked((0.0, 0.0, 1.0, 1.0), same, kind, kind_sure)
+
+    def test_a_place_named_the_kind_the_words_mean_counts_on_a_middling_yes(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.65)], [], "wc")
+        assert len(sure) == 1 and not unsure
+
+    def test_a_place_named_that_kind_on_a_weak_yes_is_listed_as_unsure(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.2, "wc", 0.6)], [], "wc")
+        assert not sure and len(unsure) == 1
+
+    def test_another_kind_on_a_middling_yes_stays_unsure(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.5, "basin", 0.7)], [], "wc")
+        assert not sure and len(unsure) == 1

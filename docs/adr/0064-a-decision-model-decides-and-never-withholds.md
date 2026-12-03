@@ -307,9 +307,11 @@ closed outlines are listed as before, named by their stamps.
 explains it. `count:look` counts one kind in an area. Each symbol-sized place
 (the linework's touching thin lines, or the ink blobs of a scan) is shown to Jev
 as a crop, framed in red. Jev answers whether it is the same as the example
-pointed at, or the thing named in words ("doors"), and what kind it is. At 0.75
-or more a place is counted, at 0.4 or more, or where the linework matches the
-example, it is listed as unsure. The kinds seen are offered as what to count
+pointed at, or the thing named in words ("doors"), and what kind it is. Words
+are first read as one of those kinds (`count:kind`). At 0.75 or more a place is
+counted; at 0.4 or more, where the linework matches the example or Jev names
+the place the kind the words mean, it is counted too. Any one of those alone
+lists it as unsure. The kinds seen are offered as what to count
 next, never as the result. No answer leaves the linework's match of the example.
 A count never refuses.
 
