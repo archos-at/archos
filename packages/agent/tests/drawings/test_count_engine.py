@@ -244,3 +244,19 @@ def test_door_swings_touching_their_walls_are_places_where_walls_carry_most_of_t
     found = symbol_candidates.candidates(sheet, _whole(sheet))
 
     assert len(found) == 3 and all(box[2] - box[0] == pytest.approx(30.0) == box[3] - box[1] for box in found)
+
+
+def test_places_drawn_like_a_sure_one_are_counted_and_the_legend_sample_is_not(model):
+    page = SheetPage()
+    page.style(width=0.25)
+    for x, y in ((100, 400), (200, 400), (300, 400), (400, 400), (700, 600)):
+        page.rect(x, y, 12, 16)
+        page.line(x + 2, y + 8, x + 10, y + 8)
+    page.text(722, 604, "Socket outlet 230 V", size=7)
+    sheet = sheet_of(page)
+    model(lambda n: _answer(0.9 if n == 0 else 0.5, "socket"))
+
+    found = sheet_count.count(sheet, None, Request(page=1), what="socket")
+
+    assert isinstance(found, Count) and found.total == 4 and found.unsure == ()
+    assert all(box[0] < 0.5 for box in found.boxes)

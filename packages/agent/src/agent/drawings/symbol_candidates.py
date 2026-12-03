@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from agent.drawings import sheet_figures
 from agent.drawings import sheet_marks
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_scale
@@ -88,6 +89,22 @@ def _marks(sheet: Sheet) -> tuple[frozenset[Box], list[Box]]:
         symbols = [box for box in found if box not in glyphs and not sheet_marks.mostly_inside(box, printed)]
         kept = sheet.memo["sheet_marks"] = (glyphs, sheet_marks.legend_areas(symbols, lines))
     return kept
+
+
+def _key_lines(sheet: Sheet) -> list[Box]:
+    kept = sheet.memo.get("key_lines")
+    if kept is None:
+        stamped = {index for block in sheet_figures.room_stamps(sheet.figures) for index in block}
+        kept = sheet.memo["key_lines"] = [
+            figure.box
+            for index, figure in enumerate(sheet.figures)
+            if index not in stamped and sum(c.isalpha() for c in figure.text) >= MIN_TEXT_LETTERS
+        ]
+    return kept
+
+
+def explained_beside(sheet: Sheet, box: Box) -> bool:
+    return sheet_marks.key_text(box, _key_lines(sheet)) is not None
 
 
 def in_legend(sheet: Sheet, box: Box) -> bool:

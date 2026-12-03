@@ -1067,7 +1067,10 @@ exactly.
     A tick at the end of a dimension line is never a place. The decision model looks at each, framed in red
     beside the example, in parallel, and answers whether it is the same kind. Sure
     (0.75 or more) places are `boxes`; doubtful ones, or ones only the linework
-    matched, are `unsure`. The kinds seen are `suggestions` of what to count next. The
+    matched, are `unsure`. Counted in words, a doubted place drawn exactly like a sure
+    one is sure (`sheet_count._twins_of_sure`), and a place with a line of text beside
+    it explaining it, while the sure ones have none, is the legend's sample and is not
+    counted. The kinds seen are `suggestions` of what to count next. The
     linework match of the example only confirms and places. A count never refuses: an
     area with no symbol answers 0, a scan is counted from its image.
   * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,
