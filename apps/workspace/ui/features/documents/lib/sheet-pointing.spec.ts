@@ -71,6 +71,13 @@ describe('a count as the sheet shows it', () => {
     expect(count.suggestions).toEqual([{ kind: 'window', found: 4 }])
   })
 
+  it('never counts the symbol pointed at when it is a legend’s sample, and says what was not looked at', () => {
+    const count = symbolCountOf(countOf({ ...answer, withExample: 2, exampleInLegend: true, notLookedAt: 2, leftOut: 5 }))
+    expect(count.hits.map((hit) => hit.box)).not.toContainEqual(door)
+    expect(count.hits).toHaveLength(3)
+    expect([count.exampleInLegend, count.notLookedAt, count.leftOut]).toEqual([true, 2, 5])
+  })
+
   it('shows no example when the kind was named in words', () => {
     const count = symbolCountOf(countOf({ ...answer, example: null, lookedFor: 'doors' }))
     expect(count.hits).toHaveLength(3)

@@ -165,6 +165,25 @@ describe('the count card', () => {
     expect(props.onAnother).toHaveBeenCalled()
   })
 
+  it('names what was not looked at, the symbols left out and a legend’s sample, each with what to do', async () => {
+    const props = countCard({ notes: { exampleInLegend: true, notLookedAt: 2, leftOut: 7 } })
+    expect(screen.getByTestId('sheet-count-legend')).toHaveTextContent('The one you picked is the legend’s sample, so it is not counted.')
+    expect(screen.getByTestId('sheet-count-not-looked-at')).toHaveTextContent('2 places could not be looked at.')
+    expect(screen.getByTestId('sheet-count-left-out')).toHaveTextContent('7 more were not looked at. Frame a smaller area to count the rest.')
+    await userEvent.click(screen.getByTestId('sheet-count-retry'))
+    expect(props.onRetry).toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('sheet-count-left-out-area'))
+    expect(props.onScope).toHaveBeenCalledWith('picking')
+  })
+
+  it('shows no number when the engine gave none, and why, with try again', async () => {
+    const props = countCard({ phase: 'refused', hits: [] })
+    expect(screen.getByRole('dialog', { name: 'Nothing was counted this time' })).toHaveTextContent('This is not a count of zero.')
+    expect(screen.queryByTestId('sheet-count-number')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-retry'))
+    expect(props.onRetry).toHaveBeenCalled()
+  })
+
   it('has one primary action, keeping the count; the rest stay quiet', () => {
     countCard({ findings: <span data-testid="findings" /> })
     expect(screen.getByTestId('sheet-count-keep').className).toContain('bg-primary')

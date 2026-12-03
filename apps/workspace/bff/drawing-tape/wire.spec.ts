@@ -97,6 +97,13 @@ describe('the room and the count', () => {
     }
     expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, example: within, pointed: false } })
   })
+
+  it('reads a legend’s sample, the places not looked at and the symbols left out, and an engine without them', () => {
+    const count = { total: 2, withExample: 2, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.5, 0.5, 0.05, 0.05], [0.6, 0.5, 0.05, 0.05]], exampleInLegend: true, notLookedAt: 3, leftOut: 12 }
+    expect(measureResponseSchema.parse({ count })).toMatchObject({ count: { exampleInLegend: true, notLookedAt: 3, leftOut: 12, pointed: true } })
+    const older = measureResponseSchema.parse({ count: { total: 1, withExample: 2, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.5, 0.5, 0.05, 0.05]] } })
+    expect(older).not.toHaveProperty('count.notLookedAt')
+  })
 })
 
 describe('the example of a count', () => {

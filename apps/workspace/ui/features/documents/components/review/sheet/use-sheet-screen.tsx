@@ -334,7 +334,9 @@ export function useSheetScreen({
           : !counted || !countSettled || fallsBack
             ? 'counting'
             : !countView
-              ? 'failed'
+              ? counted.phase === 'refused'
+                ? 'refused'
+                : 'failed'
               : countView.read === false && sure.length === 0 && unsure.length === 0
                 ? 'unread'
                 : 'counted'
@@ -416,6 +418,7 @@ export function useSheetScreen({
         scope={pointed.scope ? 'area' : 'sheet'}
         scan={scan}
         partial={countView?.read === false && phase === 'counted'}
+        notes={countView ? { exampleInLegend: countView.exampleInLegend, notLookedAt: countView.notLookedAt, leftOut: countView.leftOut } : undefined}
         kept={pointed.saved}
         current={current?.index ?? null}
         suggestions={(countView?.suggestions ?? [])

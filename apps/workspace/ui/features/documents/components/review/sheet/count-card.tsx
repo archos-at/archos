@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX, type ReactNode } from 'react'
-import { Check, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, RotateCcw, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Info, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
@@ -11,13 +11,19 @@ import { cn } from '@/lib/utils'
 import { counted, toCheck, type ShownHit } from '../../../lib/sheet-pointing'
 import { SheetCardFrame } from './sheet-cards'
 
-export type CountPhase = 'asking' | 'counting' | 'picking' | 'failed' | 'unread' | 'counted'
+export type CountPhase = 'asking' | 'counting' | 'picking' | 'failed' | 'refused' | 'unread' | 'counted'
 export type CountHow = 'symbol' | 'words'
 
 export interface CountSuggestion {
   kind: string
   label: string
   found: number
+}
+
+export interface CountNotes {
+  exampleInLegend: boolean
+  notLookedAt: number
+  leftOut: number
 }
 
 export interface CountCardProps {
@@ -33,6 +39,7 @@ export interface CountCardProps {
   current: number | null
   suggestions?: readonly CountSuggestion[]
   findings?: ReactNode
+  notes?: CountNotes
   onStep: (index: number) => void
   onFocusHit: (index: number | null) => void
   onDecide: (index: number, count: boolean) => void
@@ -104,6 +111,43 @@ function Retry({ onRetry, onAnother }: { onRetry: () => void; onAnother: () => v
       <Button type="button" variant="ghost" size="sm" onClick={onAnother} data-testid="sheet-count-another" data-attr="review-count-another">
         {t('count.other')}
       </Button>
+    </div>
+  )
+}
+
+function Notes({ notes, onRetry, onPickArea }: { notes?: CountNotes; onRetry: () => void; onPickArea: () => void }): JSX.Element | null {
+  const t = useTranslations(sheetReviewCopy)
+  if (!notes || (!notes.exampleInLegend && !notes.notLookedAt && !notes.leftOut)) return null
+  return (
+    <div className="text-meta mt-2 space-y-1.5" data-testid="sheet-count-notes">
+      {notes.exampleInLegend && (
+        <p className="text-muted-foreground flex items-start gap-1.5" data-testid="sheet-count-legend">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">{t('count.exampleInLegend')}</span>
+        </p>
+      )}
+      {notes.notLookedAt > 0 && (
+        <p className="text-foreground flex items-start gap-1.5" data-testid="sheet-count-not-looked-at">
+          <CircleHelp className="text-warning mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            {t('count.notLookedAt', { count: notes.notLookedAt })}{' '}
+            <Button type="button" variant="inline" onClick={onRetry} data-testid="sheet-count-retry">
+              {t('count.retry')}
+            </Button>
+          </span>
+        </p>
+      )}
+      {notes.leftOut > 0 && (
+        <p className="text-foreground flex items-start gap-1.5" data-testid="sheet-count-left-out">
+          <CircleHelp className="text-warning mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            {t('count.leftOut', { count: notes.leftOut })}{' '}
+            <Button type="button" variant="inline" onClick={onPickArea} data-testid="sheet-count-left-out-area">
+              {t('count.pickArea')}
+            </Button>
+          </span>
+        </p>
+      )}
     </div>
   )
 }
@@ -197,6 +241,7 @@ export function CountCard(props: CountCardProps): JSX.Element {
       </div>
     )
   if (phase === 'failed') return frame(t('count.failed'), t('count.failedHint'), <Retry onRetry={onRetry} onAnother={onAnother} />)
+  if (phase === 'refused') return frame(t('count.noNumber'), t('count.noNumberHint'), <Retry onRetry={onRetry} onAnother={onAnother} />)
   if (phase === 'unread') return frame(t('count.unread'), t('count.unreadHint'), <Retry onRetry={onRetry} onAnother={onAnother} />)
 
   const sure = counted(hits)
@@ -246,6 +291,7 @@ export function CountCard(props: CountCardProps): JSX.Element {
           </span>
         </p>
       )}
+      <Notes notes={props.notes} onRetry={onRetry} onPickArea={() => onScope('picking')} />
       {open.length > 0 ? (
         <StepThrough open={open} total={places} current={current} onStep={props.onStep} onFocusHit={props.onFocusHit} onDecide={props.onDecide} />
       ) : places > 0 ? (

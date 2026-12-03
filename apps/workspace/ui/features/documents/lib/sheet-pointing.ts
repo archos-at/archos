@@ -96,6 +96,9 @@ export interface SymbolCount {
   hits: CountHit[]
   suggestions: TapeCount['suggestions']
   read: boolean | null
+  exampleInLegend: boolean
+  notLookedAt: number
+  leftOut: number
 }
 
 export function symbolCountOf(count: TapeCount): SymbolCount {
@@ -105,12 +108,15 @@ export function symbolCountOf(count: TapeCount): SymbolCount {
     meaning: count.symbol?.meaning ?? null,
     example: count.example,
     hits: [
-      ...(count.pointed ? [{ box: count.example, sure: true }] : []),
+      ...(count.pointed && !count.exampleInLegend ? [{ box: count.example, sure: true }] : []),
       ...count.boxes.map((box) => ({ box, sure: true })),
       ...count.unsure.map((box) => ({ box, sure: false })),
     ],
     suggestions: count.suggestions,
     read: count.read ?? null,
+    exampleInLegend: count.exampleInLegend ?? false,
+    notLookedAt: count.notLookedAt ?? 0,
+    leftOut: count.leftOut ?? 0,
   }
 }
 

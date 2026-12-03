@@ -32,12 +32,17 @@ const answer = (fields: { kind: 'door' | 'window' | 'other'; example: Box | null
   within: fields.within,
   suggestions: SUGGESTIONS.filter((each) => each.kind !== fields.kind),
   read: true,
+  ...(asked('notes') ? { notLookedAt: 2, leftOut: 7 } : {}),
 })
 
+function asked(flag: string): number | null {
+  return typeof window === 'undefined' ? null : Number(new URL(window.location.href).searchParams.get(flag)) || null
+}
+
 const unsureDoors = (): number[] => {
-  const asked = typeof window === 'undefined' ? null : Number(new URL(window.location.href).searchParams.get('unsure'))
-  if (!asked || asked < 1) return [UNSURE_DOOR]
-  return DOORS.map((_, index) => index).slice(-Math.min(asked, DOORS.length - 1))
+  const unsure = asked('unsure')
+  if (!unsure || unsure < 1) return [UNSURE_DOOR]
+  return DOORS.map((_, index) => index).slice(-Math.min(unsure, DOORS.length - 1))
 }
 
 export function counted(points: PagePoint[], what: string | null) {
