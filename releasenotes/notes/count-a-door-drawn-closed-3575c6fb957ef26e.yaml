@@ -1,0 +1,6 @@
+---
+# area: documents
+fixes:
+  - >
+    A door drawn closed, such as a toilet cubicle door without its swing, is now
+    counted as a door.
