@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent.drawings import sheet_diff
+from agent.drawings import sheet_openings
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
@@ -13,6 +14,8 @@ from agent.knowledge import revision_head
 
 MAX_REGIONS = 12
 MAX_SUMMARY = 8
+MAX_OPENING_LINES = 3
+MAX_TAGS_LISTED = 8
 MAX_LABEL = 200
 MIN_SEGMENTS = 8
 SHIFT_NOTICED_PT = 1.0
@@ -32,6 +35,7 @@ class GeometricChanges:
     matrix: list[float]
     anchors: int
     facts: dict[str, Any]
+    openings: tuple[dict[str, Any], ...] = ()
 
 
 def read_page(pdf: bytes, page: int) -> Sheet:
@@ -129,6 +133,69 @@ def _summary(places: revision_head.Places, more: int, alignment: sheet_diff.Alig
     return lines
 
 
+def _tags(matches: list[sheet_openings.OpeningMatch]) -> str:
+    listed = ", ".join(_quoted(match.tag) for match in matches[:MAX_TAGS_LISTED])
+    more = len(matches) - MAX_TAGS_LISTED
+    return listed + (f" and {more} more" if more > 0 else "")
+
+
+def _opening_words(match: sheet_openings.OpeningMatch) -> str:
+    size = f" ({inert(match.size, 20)})" if match.size else ""
+    other = "newer" if match.side == "older" else "older"
+    return (
+        f"Opening {_quoted(match.tag)}{size} of the {match.side} plan has no opening at its place in the {other} "
+        "plan: the wall is drawn through."
+    )
+
+
+def opening_summary(matches: list[sheet_openings.OpeningMatch]) -> list[str]:
+    walled = [match for match in matches if match.counterpart == "wall"]
+    open_ = [match for match in matches if match.counterpart == "opening"]
+    lines = [_opening_words(match) for match in walled[:MAX_OPENING_LINES]]
+    if len(walled) > MAX_OPENING_LINES:
+        lines.append(f"Also without an opening at their place: {_tags(walled[MAX_OPENING_LINES:])}.")
+    if open_:
+        lines.append(f"Tagged openings with an opening at their place in the other plan: {_tags(open_)}.")
+    return lines
+
+
+def _opening_row(newer: Sheet, page: int, match: sheet_openings.OpeningMatch) -> dict[str, Any]:
+    placed = {key: value for key, value in _region(newer, match.box, page, match.tag).items() if key != "label"}
+    return {
+        **placed,
+        "tag": match.tag,
+        "size": match.size,
+        "side": match.side,
+        "counterpart": match.counterpart,
+    }
+
+
+def _apart(region: dict[str, Any], opening: dict[str, Any]) -> float:
+    dx = max(region["x"] - opening["x"] - opening["w"], 0.0, opening["x"] - region["x"] - region["w"])
+    dy = max(region["y"] - opening["y"] - opening["h"], 0.0, opening["y"] - region["y"] - region["h"])
+    return max(dx, dy)
+
+
+def _named(regions: list[dict[str, Any]], openings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Say at the drawn place nearest to it that a tagged opening has no opening in the other plan."""
+    said: dict[int, list[str]] = {}
+    candidates = [index for index, region in enumerate(regions) if not region["change"]["title_block"]]
+    for opening in (row for row in openings if row["counterpart"] == "wall"):
+        nearest = min(candidates, key=lambda index: _apart(regions[index], opening), default=None)
+        if nearest is not None and _apart(regions[nearest], opening) <= SAME_PLACE_SHARE:
+            said.setdefault(nearest, []).append(
+                f"Opening {_quoted(opening['tag'])} has no opening here in the other plan"
+            )
+    named = []
+    for index, region in enumerate(regions):
+        if index not in said:
+            named.append(region)
+            continue
+        text = f"{'; '.join(said[index])}; {region['label'][0].lower()}{region['label'][1:]}"
+        named.append({**region, "label": text if len(text) <= MAX_LABEL else text[: MAX_LABEL - 1] + "…"})
+    return named
+
+
 def _subtype_names() -> dict[int, str]:
     from pypdfium2 import raw
 
@@ -222,8 +289,12 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
     if places.head is not None:
         head = _region(newer, places.head.box, page, revision_head.words(places.head))
         drawn.append({**head, "change": described(places.head, title_block=True)})
+    matches = sheet_openings.reconcile(older, newer, alignment)
+    openings = [_opening_row(newer, page, match) for match in matches]
+    drawn = _named(drawn, openings)
     total = _total(places, result.more)
     summary = _with_marks(_summary(places, result.more, alignment), bool(drawn), len(marks))
+    summary = summary[:1] + opening_summary(matches) + summary[1:]
     return GeometricChanges(
         regions=tuple((marks + drawn)[:MAX_REGIONS]),
         summary=tuple(summary[:MAX_SUMMARY]),
@@ -236,4 +307,5 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
             "anchors": alignment.agreeing,
             "markups": len(marks),
         },
+        openings=tuple(openings),
     )

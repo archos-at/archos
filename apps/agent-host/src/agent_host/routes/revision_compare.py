@@ -131,6 +131,20 @@ class CompareRegionModel(BaseModel):
     )
 
 
+class CompareOpeningModel(BaseModel):
+    page: int
+    x: float
+    y: float
+    w: float
+    h: float
+    tag: str = Field(..., description="The opening's tag as its plan prints it beside the crossed box, e.g. WD 05.")
+    size: str | None = Field(None, description="The size printed with the tag (width/height in cm), when there is one.")
+    side: Literal["older", "newer"] = Field(..., description="Which of the two plans draws and tags the opening.")
+    counterpart: Literal["opening", "wall"] = Field(
+        ..., description="What the other plan draws at its place: an opening too, or the wall drawn through."
+    )
+
+
 class CompareFactsModel(BaseModel):
     places: int
     unmarked: int
@@ -161,6 +175,12 @@ class RevisionCompareResponse(BaseModel):
     facts: CompareFactsModel | None = Field(None, description="With geometry: the counts the summary words.")
     alignment: CompareAlignmentModel | None = Field(
         None, description="With geometry: how the older page lies on the newer one."
+    )
+    openings: list[CompareOpeningModel] = Field(
+        default_factory=list,
+        description="With geometry: each tagged opening (a crossed box with its tag, as on a consultant's opening "
+        "plan) of either plan, its box on the newer page, and whether the other plan has an opening there; "
+        "those without come first.",
     )
     model: str
     cached: bool = Field(..., description="True when the result came from the cache and no model was called.")
@@ -387,6 +407,7 @@ async def _geometric(
         method="geometry",
         alignment=CompareAlignmentModel(matrix=found.matrix, anchors=found.anchors),
         facts=CompareFactsModel(**found.facts),
+        openings=[CompareOpeningModel(**row) for row in found.openings],
         model="geometry",
         cached=False,
     )

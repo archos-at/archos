@@ -106,6 +106,32 @@ const factsSchema = z.object({
   markups: z.number().int().min(0),
 })
 
+export interface CompareOpening {
+  page: number
+  x: number
+  y: number
+  w: number
+  h: number
+  tag: string
+  size: string | null
+  side: 'older' | 'newer'
+  counterpart: 'opening' | 'wall'
+}
+
+const MAX_OPENINGS = 200
+
+const openingSchema = z.object({
+  page: z.number().int().min(1),
+  x: unit,
+  y: unit,
+  w: unit,
+  h: unit,
+  tag: z.string().trim().min(1).max(40),
+  size: z.string().max(40).nullable(),
+  side: z.enum(['older', 'newer']),
+  counterpart: z.enum(['opening', 'wall']),
+})
+
 export type CompareMethod = 'geometry' | 'vision'
 
 /** [a, b, c, d, e, f]: a point (x, y) in shares of the older page lies at (a·x + c·y + e, b·x + d·y + f) on the newer. */
@@ -117,6 +143,7 @@ export interface RevisionVisualChanges {
   method?: CompareMethod
   alignment?: CompareAlignment | null
   facts?: CompareFacts | null
+  openings?: CompareOpening[]
 }
 
 const alignmentSchema = z.object({ matrix: z.array(z.number().finite()).length(6) })
@@ -143,5 +170,9 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
     method: 'geometry',
     alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null,
     facts: facts.success ? facts.data : null,
+    openings: (Array.isArray(body.openings) ? body.openings : [])
+      .map((item) => openingSchema.safeParse(item))
+      .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
+      .slice(0, MAX_OPENINGS),
   }
 }
