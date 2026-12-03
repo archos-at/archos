@@ -1,5 +1,6 @@
-import type { CollectionConfig, Field } from 'payload';
+import type { Access, CollectionConfig, Field, FieldAccess } from 'payload';
 import { describe, expect, it } from 'vitest';
+import type { Principal } from '../src/access/roles';
 import { MCP_OPTIONS } from '../src/mcp';
 
 const API_KEY_COLLECTION: CollectionConfig = {
@@ -17,11 +18,31 @@ const API_KEY_COLLECTION: CollectionConfig = {
   ],
 };
 
-const overridden = (): CollectionConfig => {
+const WITHOUT_USER: CollectionConfig = { slug: 'other', fields: [{ name: 'label', type: 'text' }] };
+
+const overridden = (collection: CollectionConfig = API_KEY_COLLECTION): CollectionConfig => {
   const override = MCP_OPTIONS.overrideApiKeyCollection;
   if (!override) throw new Error('MCP_OPTIONS.overrideApiKeyCollection is missing');
-  return override(API_KEY_COLLECTION);
+  return override(collection);
 };
+
+const accessOf = (name: 'read' | 'update' | 'delete'): Access => {
+  const access = overridden().access?.[name];
+  if (!access) throw new Error(`no ${name} access`);
+  return access;
+};
+
+const fieldAccessOf = (name: 'create' | 'update'): FieldAccess => {
+  const field = fieldNamed(overridden().fields, 'user');
+  if (!('access' in field)) throw new Error('the user field has no access');
+  const access = field.access?.[name];
+  if (!access) throw new Error(`no ${name} access on the user field`);
+  return access;
+};
+
+const accessArg = (user: Principal): Parameters<Access>[0] => ({ req: { user } }) as Parameters<Access>[0];
+const fieldArg = (user: Principal): Parameters<FieldAccess>[0] =>
+  ({ req: { user } }) as Parameters<FieldAccess>[0];
 
 const fieldNamed = (fields: Field[], name: string): Field => {
   const field = fields.find((candidate) => 'name' in candidate && candidate.name === name);
@@ -129,5 +150,57 @@ describe('overrideApiKeyCollection', () => {
 
   it('leaves the other fields alone', () => {
     expect(overridden().fields[0]).toEqual({ name: 'label', type: 'text' });
+  });
+
+  it('a collection without a user field keeps its fields', () => {
+    expect(overridden(WITHOUT_USER).fields).toEqual(WITHOUT_USER.fields);
+  });
+
+  it('an administrator reads every key', async () => {
+    expect(await accessOf('read')(accessArg({ id: 1, role: 'admin' }))).toBe(true);
+  });
+
+  it('an administrator updates every key', async () => {
+    expect(await accessOf('update')(accessArg({ id: 1, role: 'admin' }))).toBe(true);
+  });
+
+  it('an administrator deletes every key', async () => {
+    expect(await accessOf('delete')(accessArg({ id: 1, role: 'admin' }))).toBe(true);
+  });
+
+  it('an editor reads only their own keys', async () => {
+    expect(await accessOf('read')(accessArg({ id: 2, role: 'editor' }))).toEqual({ user: { equals: 2 } });
+  });
+
+  it('an editor updates only their own keys', async () => {
+    expect(await accessOf('update')(accessArg({ id: 2, role: 'editor' }))).toEqual({ user: { equals: 2 } });
+  });
+
+  it('an editor deletes only their own keys', async () => {
+    expect(await accessOf('delete')(accessArg({ id: 2, role: 'editor' }))).toEqual({ user: { equals: 2 } });
+  });
+
+  it('nobody signed in reads no key', async () => {
+    expect(await accessOf('read')(accessArg(null))).toBe(false);
+  });
+
+  it('nobody signed in updates no key', async () => {
+    expect(await accessOf('update')(accessArg(null))).toBe(false);
+  });
+
+  it('nobody signed in deletes no key', async () => {
+    expect(await accessOf('delete')(accessArg(null))).toBe(false);
+  });
+
+  it('an administrator may create a key', async () => {
+    expect(await fieldAccessOf('create')(fieldArg({ id: 1, role: 'admin' }))).toBe(true);
+  });
+
+  it('an editor may create no key', async () => {
+    expect(await fieldAccessOf('create')(fieldArg({ id: 2, role: 'editor' }))).toBe(false);
+  });
+
+  it('nobody may move a key to another user', async () => {
+    expect(await fieldAccessOf('update')(fieldArg({ id: 1, role: 'admin' }))).toBe(false);
   });
 });
