@@ -417,6 +417,14 @@
         },
         {
           "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Detect rooms now names each room from the plan's legend, leaves out wall fills and door pockets, and lists a room whose walls do not close without an area. Count takes one kind of symbol in an area, pointed at or named in words, keeps the unsure places apart and also works on scanned plans.",
+            "de": "Detect rooms benennt jetzt jeden Raum anhand der Planlegende, lässt Wandfüllungen und Türnischen aus und führt Räume mit nicht geschlossenen Wänden ohne Flächenangabe auf. Count zählt eine Symbolart in einem Bereich, den Sie markieren oder in Worten benennen, weist unsichere Stellen separat aus und funktioniert auch mit gescannten Plänen."
+          }
+        },
+        {
+          "section": "features",
           "area": "general",
           "text": {
             "en": "The search reads what you type: *.ifc or „IFC-Dateien“ lists every IFC file, EP-0* finds names like it, words in quotes are found exactly as written, a minus before a word leaves out what says it, projekt:Holzbau keeps to one project and „von Thomas“ to what Thomas uploaded. What it read stands under the field as a chip you can take away.",
