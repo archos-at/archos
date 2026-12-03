@@ -371,6 +371,22 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "One click into a room on a PDF plan now heads the reading with the room's stamp, such as \"1.01 Wohnen 1\", and puts that name in the label field, so keeping it labels the room on the sheet without typing. The perimeter is given to the centimetre.",
+            "de": "Ein Klick in einen Raum auf einem PDF-Plan beginnt nun die Auswertung mit dem Raumstempel, z. B. „1.01 Wohnen 1“, und trägt den Namen in das Beschriftungsfeld ein. Wenn Sie ihn beibehalten, wird der Raum ohne weitere Eingabe auf dem Plan beschriftet. Der Umfang wird zentimetergenau angegeben."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "A count now reads \"4 more like this one\" and \"5 in all with this one, if it is in the drawing and not in a legend\", and a kept count says the same.",
+            "de": "Eine Zählung zeigt jetzt „4 weitere wie dieses“ und „insgesamt 5 einschließlich dieses, wenn es in der Zeichnung und nicht in einer Legende vorkommt“; eine beibehaltene Zählung zeigt dasselbe."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "Comparing two revisions of a plan now says what each change is (a dimension, walls, a door or window, wording, the title block, graphics) and lists first what a checker needs to look at. Changes that probably leave the design as it was stay listed, under their own heading.",
             "de": "Der Vergleich zweier Planrevisionen zeigt jetzt, worum es sich bei jeder Änderung handelt (eine Bemaßung, Wände, eine Tür oder ein Fenster, Formulierungen, der Plankopf oder Grafiken), und listet zuerst auf, was Sie prüfen müssen. Änderungen, die den Entwurf wahrscheinlich nicht beeinflussen, bleiben unter einer eigenen Überschrift aufgeführt."
           }
@@ -1141,6 +1157,54 @@
           "text": {
             "en": "Before you upload a folder, the preview now counts the files that will be skipped, such as an unsupported file type or a file over the size limit, and lists them by name. They no longer count as new documents, and no folder is created that would hold only them.",
             "de": "Bevor Sie einen Ordner hochladen, zählt die Vorschau nun die Dateien, die übersprungen werden, etwa wegen eines nicht unterstützten Dateityps oder weil sie das Größenlimit überschreiten, und listet sie namentlich auf. Sie zählen nicht mehr als neue Dokumente, und es wird kein Ordner erstellt, der ausschließlich diese Dateien enthalten würde."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "On a phone, the result of a count no longer runs its buttons into each other: the name field and the buttons stack, each a full-size target, and the measuring bar fits the screen, so its close button is in reach again. \"Detect rooms\" stays in the header there.",
+            "de": "Auf dem Smartphone überlappen sich die Schaltflächen im Zählergebnis nicht mehr: Namensfeld und Schaltflächen stehen untereinander und sind jeweils groß genug zum Antippen. Die Messleiste passt auf den Bildschirm, sodass die Schließen-Schaltfläche wieder erreichbar ist. „Räume erkennen“ bleibt dort im Header."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "The room list from \"Detect rooms\" opens below the measuring bar instead of covering its scale and close buttons.",
+            "de": "Die Raumliste aus „Räume erkennen“ öffnet sich unterhalb der Messleiste, statt deren Skala und Schaltflächen zum Schließen zu verdecken."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "The room schedule check is now called \"Compare with room list\" in English, and its results say \"list\" instead of \"schedule\".",
+            "de": "Die Prüfung der Raumliste heißt auf Englisch jetzt „Compare with room list“, und in den Ergebnissen steht „list“ statt „schedule“."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "When the project's files cannot be loaded for the room list comparison, the dialog offers \"Try again\" instead of a dead end. How the check was made now folds away under \"How this was checked\", while what it could not read stays in view.",
+            "de": "Wenn die Projektdateien für den Raumlistenvergleich nicht geladen werden können, bietet der Dialog „Erneut versuchen“, statt in einer Sackgasse zu enden. Die Beschreibung der Prüfung lässt sich jetzt unter „So wurde geprüft“ einklappen, während weiterhin sichtbar bleibt, was nicht gelesen werden konnte."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Rooms the check cannot decide read \"Not decided\", with the reason in plain words.",
+            "de": "Bei Räumen, für die die Prüfung keine Entscheidung treffen kann, wird „Nicht entschieden“ mit einer verständlichen Begründung angezeigt."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "The scale in the measuring bar reads \"not confirmed\" instead of \"estimated\", and a spot that finds no room or line says \"try\" rather than \"click\", which also fits a tap.",
+            "de": "Die Maßstabsangabe in der Messleiste lautet „nicht bestätigt“ statt „geschätzt“. Wird an einer Stelle kein Raum oder keine Linie gefunden, heißt es „Versuchen Sie es“ statt „Klicken Sie“ – das passt auch für ein Tippen."
           }
         },
         {

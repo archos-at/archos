@@ -204,6 +204,10 @@
     "de": "Eine Korrektur der Dokument-Tags bleibt erhalten, wenn Piloti die Datei erneut einliest. Bisher wurde die Korrektur beim erneuten Einlesen überschrieben."
   },
   {
+    "en": "A count now reads \"4 more like this one\" and \"5 in all with this one, if it is in the drawing and not in a legend\", and a kept count says the same.",
+    "de": "Eine Zählung zeigt jetzt „4 weitere wie dieses“ und „insgesamt 5 einschließlich dieses, wenn es in der Zeichnung und nicht in einer Legende vorkommt“; eine beibehaltene Zählung zeigt dasselbe."
+  },
+  {
     "en": "A date in a project note, such as a submission deadline, is no longer mistaken for a phone number and dropped.",
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
   },
@@ -3760,6 +3764,10 @@
     "de": "Auf dem Smartphone ist das Antwortfeld unter einer Anmerkung im Postfach genauso hoch wie die Schaltfläche „Senden“, sodass man beim Tippen das Feld statt den Bereich daneben trifft."
   },
   {
+    "en": "On a phone, the result of a count no longer runs its buttons into each other: the name field and the buttons stack, each a full-size target, and the measuring bar fits the screen, so its close button is in reach again. \"Detect rooms\" stays in the header there.",
+    "de": "Auf dem Smartphone überlappen sich die Schaltflächen im Zählergebnis nicht mehr: Namensfeld und Schaltflächen stehen untereinander und sind jeweils groß genug zum Antippen. Die Messleiste passt auf den Bildschirm, sodass die Schließen-Schaltfläche wieder erreichbar ist. „Räume erkennen“ bleibt dort im Header."
+  },
+  {
     "en": "On a phone, the schedule wizard's last step, the run history, the task filters, the Büroablage header and several project and administration pages no longer run off the edge of the screen.",
     "de": "Auf dem Smartphone ragen der letzte Schritt des Terminplanungsassistenten, der Ausführungsverlauf, die Aufgabenfilter, die Kopfzeile der Büroablage sowie mehrere Projekt- und Verwaltungsseiten nicht mehr über den Bildschirmrand hinaus."
   },
@@ -3866,6 +3874,10 @@
   {
     "en": "One chat loading its organization's settings no longer briefly holds up everyone else's conversations.",
     "de": "Ein Chat, der die Einstellungen seiner Organisation nachlädt, hält die Gespräche aller anderen nicht mehr kurz an."
+  },
+  {
+    "en": "One click into a room on a PDF plan now heads the reading with the room's stamp, such as \"1.01 Wohnen 1\", and puts that name in the label field, so keeping it labels the room on the sheet without typing. The perimeter is given to the centimetre.",
+    "de": "Ein Klick in einen Raum auf einem PDF-Plan beginnt nun die Auswertung mit dem Raumstempel, z. B. „1.01 Wohnen 1“, und trägt den Namen in das Beschriftungsfeld ein. Wenn Sie ihn beibehalten, wird der Raum ohne weitere Eingabe auf dem Plan beschriftet. Der Umfang wird zentimetergenau angegeben."
   },
   {
     "en": "Only name, function, company and period are kept for each person, and any person can be removed for good. Piloti does not use them in its answers.",
@@ -4518,6 +4530,10 @@
   {
     "en": "Right-click in a project's Files works the way it does in Finder and Explorer: a file, a folder and the empty list each open their own menu. The ⋯ button on a file or folder offers the same actions, so the menu stays available if you never right-click.",
     "de": "Der Rechtsklick im Bereich Dateien eines Projekts funktioniert wie im Finder und im Explorer: Eine Datei, ein Ordner und die leere Liste öffnen jeweils ein eigenes Menü. Die Schaltfläche ⋯ an einer Datei oder einem Ordner bietet dieselben Aktionen, sodass das Menü auch dann erreichbar bleibt, wenn Sie nie mit der rechten Maustaste klicken."
+  },
+  {
+    "en": "Rooms the check cannot decide read \"Not decided\", with the reason in plain words.",
+    "de": "Bei Räumen, für die die Prüfung keine Entscheidung treffen kann, wird „Nicht entschieden“ mit einer verständlichen Begründung angezeigt."
   },
   {
     "en": "Rows, buttons and menu entries now darken by the same single step when you point at them, everywhere in the app. The entry under the pointer no longer looks like the one that is open, and the three-dot button of a file shows when you point at it.",
@@ -5720,12 +5736,24 @@
     "de": "Die Rechercheschritte hinter einer Antwort kosten jetzt weniger und dauern kürzer. Die Antwort selbst ändert sich nicht."
   },
   {
+    "en": "The room list from \"Detect rooms\" opens below the measuring bar instead of covering its scale and close buttons.",
+    "de": "Die Raumliste aus „Räume erkennen“ öffnet sich unterhalb der Messleiste, statt deren Skala und Schaltflächen zum Schließen zu verdecken."
+  },
+  {
+    "en": "The room schedule check is now called \"Compare with room list\" in English, and its results say \"list\" instead of \"schedule\".",
+    "de": "Die Prüfung der Raumliste heißt auf Englisch jetzt „Compare with room list“, und in den Ergebnissen steht „list“ statt „schedule“."
+  },
+  {
     "en": "The rows in the @-mention and /-command lists now round their corners to match the list around them.",
     "de": "Die Zeilen in den @-Mention- und /-Command-Listen haben jetzt passend zu den Listen abgerundete Ecken."
   },
   {
     "en": "The same finding marked on several documents, such as a balcony in the floor plan and the elevation, says where else it is marked and opens it there. Met findings stay hidden in the review until you ask for them, and the open points and the protocol name each finding's state and evidence.",
     "de": "Wird dieselbe Feststellung in mehreren Dokumenten markiert, etwa ein Balkon im Grundriss und in der Ansicht, zeigt ARCHOS, wo sie sonst markiert ist, und öffnet die entsprechende Stelle. Erfüllte Feststellungen bleiben in der Prüfung ausgeblendet, bis Sie sie anzeigen lassen. In den offenen Punkten und im Protokoll werden Status und Nachweis jeder Feststellung angezeigt."
+  },
+  {
+    "en": "The scale in the measuring bar reads \"not confirmed\" instead of \"estimated\", and a spot that finds no room or line says \"try\" rather than \"click\", which also fits a tap.",
+    "de": "Die Maßstabsangabe in der Messleiste lautet „nicht bestätigt“ statt „geschätzt“. Wird an einer Stelle kein Raum oder keine Linie gefunden, heißt es „Versuchen Sie es“ statt „Klicken Sie“ – das passt auch für ein Tippen."
   },
   {
     "en": "The search field in Files is as tall as the buttons beside it, the reading status above the file list stays quiet once everything is read and says each number once, and the office filing looks like a project's files, with its folder row pinned while you scroll.",
@@ -6534,6 +6562,10 @@
   {
     "en": "When the on-screen keyboard opens, the app now makes room for it instead of letting it cover the composer, so you can see what you are typing.",
     "de": "Wenn sich die Bildschirmtastatur öffnet, macht die App jetzt Platz für sie, statt das Eingabefeld zu verdecken – so sehen Sie, was Sie eingeben."
+  },
+  {
+    "en": "When the project's files cannot be loaded for the room list comparison, the dialog offers \"Try again\" instead of a dead end. How the check was made now folds away under \"How this was checked\", while what it could not read stays in view.",
+    "de": "Wenn die Projektdateien für den Raumlistenvergleich nicht geladen werden können, bietet der Dialog „Erneut versuchen“, statt in einer Sackgasse zu enden. Die Beschreibung der Prüfung lässt sich jetzt unter „So wurde geprüft“ einklappen, während weiterhin sichtbar bleibt, was nicht gelesen werden konnte."
   },
   {
     "en": "When two documents in different folders share a name, {productName} now reads, searches and lists each one on its own: it opens the one you mean by its folder, asks which one when only the name is given, and counts search matches per document instead of adding them up under one name.",
