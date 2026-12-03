@@ -215,6 +215,7 @@ export const files = {
           older: '{productName} still answers from revision {number}.',
           newer: '{productName} answers from the newer revision {number}; this one stays readable, also for comparing.',
           notYet: '{productName} answers from it only once it is approved.',
+          notYetPublished: '{productName} answers from it once it is published.',
           notYetRead: '{productName} answers from it once it has been read.',
           never: '{productName} does not answer from it.',
         },
@@ -1448,7 +1449,7 @@ export const files = {
     verdict: {
       fixed: 'Looks fixed',
       still: 'Still there',
-      unclear: 'Check it',
+      unclear: 'Unclear',
     },
     hint: 'A suggestion. Nothing is closed until you mark it as fixed.',
     where: '{name}, mark {number}',
@@ -1535,13 +1536,13 @@ export const files = {
     submit: {
       reviewerLabel: 'Reviewer',
       reviewerPlaceholder: 'Choose a reviewer',
-      orderLabel: 'Order for the reviewer',
-      orderPlaceholder: 'In one sentence: what should be checked?',
+      orderLabel: 'What should be checked',
+      orderPlaceholder: 'One sentence for the reviewer',
       dueLabel: 'Due date (optional)',
       needReviewer: 'Choose who should review this revision.',
-      needOrder: 'State the order in one sentence.',
+      needOrder: 'Say in one sentence what should be checked.',
       selfReviewNote:
-        'No other editors — the approval will be recorded as a self-review.',
+        'Nobody else edits this file, so you approve it yourself.',
     },
     approveConfirm: {
       asOf: 'Revision {number} · as of {date}',
@@ -1645,6 +1646,7 @@ export const files = {
       'Another filter brings back every file in this folder.',
     responsible: 'Responsible',
     discuss: 'Discuss with {productName}',
+    discussShort: 'Discuss',
     askColleague: 'Ask a colleague',
     copyLink: 'Copy link',
     linkCopied: 'Link copied',

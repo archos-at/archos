@@ -1045,7 +1045,7 @@ export const chat: typeof en.chat = {
     approvalInstructionThreeWay:
       'Starten Sie die Recherche, lassen Sie Ihre Frage stattdessen kurz beantworten, oder brechen Sie ab.',
     durationHint:
-      'Die Deep-Research-Ausführung kann mehrere Minuten dauern und verbraucht Kontingent.',
+      'Eine Recherche dauert einige Minuten und kostet mehr als eine kurze Antwort.',
     planPreviewHeading: 'Rechercheplan',
     planTitleLabel: 'Titel:',
     planSectionsLabel: 'Abschnitte:',
