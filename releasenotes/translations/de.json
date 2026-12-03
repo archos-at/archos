@@ -864,6 +864,10 @@
     "de": "Ein Foto von der Baustelle, das in einem Projekt abgelegt ist, kann jetzt mit den offenen Markierungen des Projekts abgeglichen werden: {productName} zeigt an, welche Markierungen darauf zu sehen sind und ob sie behoben wirken, noch vorhanden sind oder überprüft werden sollten. Das Foto bleibt als Nachweis bei der Markierung, und eine scheinbar behobene Markierung wird mit einem Klick erledigt – niemals automatisch."
   },
   {
+    "en": "A photo you upload into a project is now compared with its open marks by itself, with no button to press. The photo's side panel then says how many open marks it shows fixed and names them.",
+    "de": "Ein Foto, das Sie in ein Projekt hochladen, wird jetzt automatisch mit den offenen Markierungen abgeglichen – ohne dass Sie eine Schaltfläche betätigen müssen. Im Seitenpanel des Fotos sehen Sie anschließend, wie viele offene Markierungen darauf als behoben erkannt werden und welche."
+  },
+  {
     "en": "A photograph is now tagged as a photo beside what it shows: a photo of a floor plan is both \"Foto\" and \"Grundriss\".",
     "de": "Ein Foto wird jetzt zusätzlich zum dargestellten Inhalt als „Foto“ gekennzeichnet: Ein Foto eines Grundrisses ist sowohl „Foto“ als auch „Grundriss“."
   },
@@ -2694,6 +2698,10 @@
   {
     "en": "Each line of \"Das Wichtigste\" now shows what you would write down: the number, the class or the deadline. Expanded, it shows the reference, the derivation or the case in which it does not apply.",
     "de": "Jede Zeile von „Das Wichtigste“ zeigt jetzt, was Sie sich notieren würden: die Zahl, die Klasse oder die Frist. Aufgeklappt zeigt sie die Fundstelle, die Herleitung oder den Fall, in dem sie nicht gilt."
+  },
+  {
+    "en": "Each mark a site photo shows fixed now waits for you in the review under \"Needs you\", with the photo and its date, and one tap on \"Close it\" or \"Not yet\". Closing leaves a note naming the photo; \"Not yet\" keeps that photo from asking again.",
+    "de": "Jede Markierung, die auf einem Baustellenfoto jetzt als behoben angezeigt wird, finden Sie zur Prüfung unter „Needs you“ – mit Foto und Datum und den Optionen „Close it“ oder „Not yet“. Beim Schließen wird eine Notiz mit dem Fotonamen hinterlassen; mit „Not yet“ erscheint die Aufforderung für dieses Foto nicht erneut."
   },
   {
     "en": "Each new version now counts towards your storage, because earlier versions are kept. Before, repeated versions could exceed the storage limit without anyone noticing.",
