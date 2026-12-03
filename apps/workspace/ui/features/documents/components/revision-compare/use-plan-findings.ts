@@ -42,7 +42,7 @@ export function usePlanFindings(
           apart: picked.opening.counterpart === 'wall',
         }
       : null
-    return moves.length > 0 || opening ? { moves, opening, shown } : null
+    return moves.length > 0 || opening ? { moves, opening, shown: opening ? shown : null } : null
   }, [findings, page, shown, words, t])
   return { findings, count: findingCount(findings), words, shown, show, stage }
 }

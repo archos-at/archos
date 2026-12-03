@@ -69,21 +69,11 @@ export function shiftParts(move: Pick<CompareMove, 'shift_mm' | 'shift_m'>): { u
 const meets = (a: CompareBox, b: CompareBox): boolean =>
   a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h
 
-const around = (move: CompareMove): CompareBox => {
-  const x = Math.min(move.before.x, move.after.x)
-  const y = Math.min(move.before.y, move.after.y)
-  return {
-    x,
-    y,
-    w: Math.max(move.before.x + move.before.w, move.after.x + move.after.w) - x,
-    h: Math.max(move.before.y + move.before.h, move.after.y + move.after.h) - y,
-  }
-}
-
-/** What moved, as the decision model named the marked place it lies in; null when no such place says. */
+/** What moved, as the decision model named the marked place at its old or new place; null when no such place says. */
 export function movedKind(move: CompareMove, regions: readonly CompareRegion[]): CompareTriage['kind'] | null {
-  const place = around(move)
-  const named = regions.filter((region) => region.page === move.page && region.triage && meets(region, place))
+  const named = regions.filter(
+    (region) => region.page === move.page && region.triage && (meets(region, move.before) || meets(region, move.after)),
+  )
   return byImportance(named)[0]?.triage?.kind ?? null
 }
 

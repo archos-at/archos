@@ -87,4 +87,10 @@ describe('movedKind', () => {
     expect(movedKind(move(), [region({ page: 2, triage: { kind: 'opening', sure: 1, matters: 1 } })])).toBeNull()
     expect(movedKind(move(), [region()])).toBeNull()
   })
+
+  it('names nothing from a place the move only passes over, between its old and new place', () => {
+    const far = move({ before: { x: 0.1, y: 0.53, w: 0.02, h: 0.02 }, after: { x: 0.7, y: 0.53, w: 0.02, h: 0.02 } })
+    expect(movedKind(far, [region({ x: 0.4, triage: { kind: 'wall', sure: 1, matters: 1 } })])).toBeNull()
+    expect(movedKind(far, [region({ x: 0.68, triage: { kind: 'opening', sure: 1, matters: 1 } })])).toBe('opening')
+  })
 })

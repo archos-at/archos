@@ -931,6 +931,18 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
     expect(within(list).getByTestId('compare-openings-matched')).toHaveTextContent('2 openings are in both revisions')
   })
 
+  it('closes the fold of matching openings on request, even while one of them is chosen', async () => {
+    await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' }), opening()] })
+    const list = await screen.findByTestId('compare-openings')
+    const fold = within(list).getByTestId('compare-openings-matched')
+
+    fireEvent.click(fold)
+    fireEvent.click(screen.getByRole('button', { name: /WD 01 · 80\/210/ }))
+    fireEvent.click(fold)
+
+    expect(within(list).queryByRole('button', { name: /WD 01 · 80\/210/ })).not.toBeInTheDocument()
+  })
+
   it('draws the chosen opening on the newer sheet, and only that one', async () => {
     await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' }), opening()] })
     fireEvent.click(screen.getByTestId('mode-overlay'))

@@ -104,7 +104,7 @@ export function PlanFindingsList({ findings, words, shown, onShow }: PlanFinding
           </SectionLabel>
           {apart.length > 0 && <ol className="space-y-0.5">{apart.map(openingRow)}</ol>}
           {matched.length > 0 && (
-            <MatchedOpenings count={matched.length} open={matched.some((found) => found.key === shown)}>
+            <MatchedOpenings count={matched.length} holding={matched.find((found) => found.key === shown)?.key ?? null}>
               {matched.map(openingRow)}
             </MatchedOpenings>
           )}
@@ -122,10 +122,15 @@ export function PlanFindingsList({ findings, words, shown, onShow }: PlanFinding
   )
 }
 
-function MatchedOpenings({ count, open: holding, children }: { count: number; open: boolean; children: ReactNode }): JSX.Element {
+function MatchedOpenings({ count, holding, children }: { count: number; holding: string | null; children: ReactNode }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const [open, setOpen] = useState(false)
-  const shown = open || holding
+  const [open, setOpen] = useState<boolean | null>(null)
+  const [held, setHeld] = useState(holding)
+  if (held !== holding) {
+    setHeld(holding)
+    if (holding) setOpen(null)
+  }
+  const shown = open ?? holding !== null
   return (
     <Collapsible open={shown} onOpenChange={setOpen}>
       <CollapsibleTrigger
