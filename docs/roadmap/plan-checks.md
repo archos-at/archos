@@ -76,9 +76,8 @@ reach alike.
 5. Skills for the six cases, on the blocks above; a golden run per case.
    Built: the `always` platform skill `plan-checks` (migration 0291), one way
    of working per case and how a started check is worked, on the operations a
-   person's client calls. The golden cases are proposed, not yet records:
-   [plan-checks-golden-cases.md](plan-checks-golden-cases.md) names the fixture
-   project they need, and their values are read once it exists.
+   person's client calls. The six golden cases and their dev fixture:
+   [plan-checks-golden-cases.md](plan-checks-golden-cases.md).
 
 ## Not now
 
