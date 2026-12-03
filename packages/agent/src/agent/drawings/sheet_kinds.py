@@ -108,15 +108,21 @@ def kinds_of(sheet: Sheet, namer: Namer | None) -> Kinds | None:
         return sheet.memo[kept_sorting.KINDS]
     if namer is None:
         return None
+    with kept_sorting.one_at_a_time(sheet):
+        if kept_sorting.KINDS not in sheet.memo:
+            sheet.memo[kept_sorting.KINDS] = _named(sheet, namer)
+            kept_sorting.changed(sheet)
+    return sheet.memo[kept_sorting.KINDS]
+
+
+def _named(sheet: Sheet, namer: Namer) -> Kinds | None:
     buffer = io.BytesIO()
     sheet_reading.page_image(sheet, NAMED_PAGE_PX).convert("RGB").save(buffer, "JPEG", quality=90)
     try:
         said = namer(buffer.getvalue(), _language(sheet))
     except Exception:  # noqa: BLE001 - a sheet whose kinds could not be read is counted by what was pointed at
         said = {}, {}
-    sheet.memo[kept_sorting.KINDS] = _sorted(said)
-    kept_sorting.changed(sheet)
-    return sheet.memo[kept_sorting.KINDS]
+    return _sorted(said)
 
 
 def _language(sheet: Sheet) -> str | None:
@@ -170,6 +176,13 @@ def sorted_into(
 ) -> tuple[Shares | None, ...] | None:
     if not found or not options:
         return None
+    with kept_sorting.one_at_a_time(sheet):
+        return _sorted_once(sheet, found, options, deadline)
+
+
+def _sorted_once(
+    sheet: Sheet, found: Sequence[Group], options: Mapping[str, str], deadline: float
+) -> tuple[Shares | None, ...] | None:
     prints = [kept_sorting.fingerprint(group) for group in found]
     kept = kept_sorting.shares(sheet)
     picked = [_reused(kept.get(key), options) for key in prints]

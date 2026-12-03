@@ -1,0 +1,6 @@
+---
+# area: documents
+fixes:
+  - >
+    Asking for several counts on one plan at once no longer leaves symbols
+    unchecked: the plan is read and sorted once, and every count uses it.
