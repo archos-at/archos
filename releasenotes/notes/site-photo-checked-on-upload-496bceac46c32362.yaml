@@ -1,0 +1,12 @@
+---
+# area: documents
+features:
+  - >
+    A photo you upload into a project is now compared with its open marks by
+    itself, with no button to press. The photo's side panel then says how many
+    open marks it shows fixed and names them.
+  - >
+    Each mark a site photo shows fixed now waits for you in the review under
+    "Needs you", with the photo and its date, and one tap on "Close it" or
+    "Not yet". Closing leaves a note naming the photo; "Not yet" keeps that
+    photo from asking again.

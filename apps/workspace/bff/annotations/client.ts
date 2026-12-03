@@ -1,6 +1,6 @@
 import { ROOM_PEER_HEADER } from './peer-header'
 import { annotationRecheckResponseSchema, type AnnotationRecheckResponse } from './recheck-wire'
-import { sitePhotoCheckSchema, type SitePhotoCheck } from './site-photo-wire'
+import { sitePhotoCheckSchema, type SitePhotoCheck, type SitePhotoDecision } from './site-photo-wire'
 import {
   projectMarksHref,
   projectMarksResponseSchema,
@@ -127,6 +127,15 @@ export function readSitePhotoCheck(photoId: string, run: AnnotationFetch = defau
 
 export function checkSitePhoto(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
   return request(run, sitePhotoCheckPath(photoId), json('POST', {}), (value) => sitePhotoCheckSchema.parse(value))
+}
+
+export function decideSitePhotoProposal(
+  photoId: string,
+  annotationId: string,
+  decision: SitePhotoDecision,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, `${sitePhotoCheckPath(photoId)}/${encodeURIComponent(annotationId)}`, json('POST', { decision }, peerId), one)
 }
 
 export const annotationBatchPath = (documentId: string) => `${annotationsPath(documentId)}/batch`

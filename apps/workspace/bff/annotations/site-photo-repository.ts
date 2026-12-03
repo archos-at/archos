@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documents } from '@/lib/db/schema/documents'
@@ -80,6 +80,7 @@ export interface PhotoMarkRow {
   status: AnnotationStatus
   verdict: SitePhotoVerdict
   checkedAt: Date
+  dismissed: boolean
 }
 
 export interface PlanVisibility {
@@ -106,6 +107,7 @@ export async function listPhotoMarks(
         status: documentAnnotations.status,
         verdict: markSitePhotos.verdict,
         checkedAt: markSitePhotos.checkedAt,
+        dismissedAt: markSitePhotos.dismissedAt,
       })
       .from(markSitePhotos)
       .innerJoin(documentAnnotations, eq(documentAnnotations.id, markSitePhotos.annotationId))
@@ -121,7 +123,12 @@ export async function listPhotoMarks(
       )
       .orderBy(desc(markSitePhotos.checkedAt), documentAnnotations.number)
   )
-  return rows.map((row) => ({ ...row, documentName: String(row.documentName), checkedAt: new Date(row.checkedAt) }))
+  return rows.map(({ dismissedAt, ...row }) => ({
+    ...row,
+    documentName: String(row.documentName),
+    checkedAt: new Date(row.checkedAt),
+    dismissed: dismissedAt !== null,
+  }))
 }
 
 export async function marksWithSitePhotos(organizationId: string, annotationIds: readonly string[]): Promise<boolean> {
@@ -143,6 +150,15 @@ export interface MarkSitePhotoRecord {
   name: string
   verdict: SitePhotoVerdict
   checkedAt: Date
+  takenAt: Date
+  dismissed: boolean
+}
+
+const capturedAt = sql<string | null>`${documents.metadata} -> 'capture' ->> 'capturedAt'`
+
+export function photoTakenAt(captured: string | null, uploadedAt: Date): Date {
+  const taken = captured ? new Date(captured) : null
+  return taken && Number.isFinite(taken.getTime()) ? taken : uploadedAt
 }
 
 export async function listMarkSitePhotos(
@@ -160,6 +176,9 @@ export async function listMarkSitePhotos(
         name: sql<string>`coalesce(${documents.displayName}, ${documents.filename})`,
         verdict: markSitePhotos.verdict,
         checkedAt: markSitePhotos.checkedAt,
+        dismissedAt: markSitePhotos.dismissedAt,
+        capturedAt,
+        uploadedAt: documents.createdAt,
       })
       .from(markSitePhotos)
       .innerJoin(documents, eq(documents.id, markSitePhotos.photoDocumentId))
@@ -174,5 +193,49 @@ export async function listMarkSitePhotos(
       )
       .orderBy(desc(markSitePhotos.checkedAt))
   )
-  return rows.map((row) => ({ ...row, name: String(row.name), checkedAt: new Date(row.checkedAt) }))
+  return rows.map(({ dismissedAt, capturedAt: captured, uploadedAt, ...row }) => ({
+    ...row,
+    name: String(row.name),
+    checkedAt: new Date(row.checkedAt),
+    takenAt: photoTakenAt(captured === null ? null : String(captured), new Date(uploadedAt)),
+    dismissed: dismissedAt !== null,
+  }))
+}
+
+export interface MarkSitePhotoKey {
+  organizationId: string
+  annotationId: string
+  photoDocumentId: string
+}
+
+const keyOf = ({ organizationId, annotationId, photoDocumentId }: MarkSitePhotoKey) =>
+  and(
+    eq(markSitePhotos.organizationId, organizationId),
+    eq(markSitePhotos.annotationId, annotationId),
+    eq(markSitePhotos.photoDocumentId, photoDocumentId)
+  )
+
+export async function findMarkSitePhoto(
+  key: MarkSitePhotoKey
+): Promise<{ verdict: SitePhotoVerdict; dismissed: boolean } | null> {
+  const db = getDb()
+  const rows = await withTenant({ organizationId: key.organizationId }, () =>
+    db
+      .select({ verdict: markSitePhotos.verdict, dismissedAt: markSitePhotos.dismissedAt })
+      .from(markSitePhotos)
+      .where(keyOf(key))
+      .limit(1)
+  )
+  const row = rows[0]
+  return row ? { verdict: row.verdict, dismissed: row.dismissedAt !== null } : null
+}
+
+export async function dismissMarkSitePhoto(key: MarkSitePhotoKey, dismissedBy: string): Promise<void> {
+  const db = getDb()
+  await withTenant({ organizationId: key.organizationId }, () =>
+    db
+      .update(markSitePhotos)
+      .set({ dismissedAt: new Date(), dismissedBy })
+      .where(and(keyOf(key), isNull(markSitePhotos.dismissedAt)))
+  )
 }

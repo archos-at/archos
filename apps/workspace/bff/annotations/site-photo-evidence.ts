@@ -24,7 +24,14 @@ export async function sitePhotosOfMarks(
   const seen = await visibility(session, doc.projectId)
   for (const row of await listMarkSitePhotos(session.organizationId, annotationIds, seen)) {
     const views = out.get(row.annotationId) ?? []
-    views.push({ documentId: row.photoDocumentId, name: row.name, verdict: row.verdict, checkedAt: row.checkedAt.toISOString() })
+    views.push({
+      documentId: row.photoDocumentId,
+      name: row.name,
+      verdict: row.verdict,
+      checkedAt: row.checkedAt.toISOString(),
+      takenAt: row.takenAt.toISOString(),
+      dismissed: row.dismissed,
+    })
     out.set(row.annotationId, views)
   }
   return out

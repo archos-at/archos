@@ -57,6 +57,7 @@ const mark = (over: Partial<SitePhotoMark>): SitePhotoMark => ({
   body: 'Wohnungseingangstür 2.04 fehlt EI2 30-C Kennzeichnung',
   page: 1,
   verdict: 'fixed',
+  dismissed: false,
   open: true,
   proposal: 'resolve',
   canEdit: true,

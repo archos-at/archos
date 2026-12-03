@@ -2116,6 +2116,16 @@
    "withheld": null,
    "reason": null
   },
+  "site-photo-proposal-decide": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "agent-ask-cancel": {
    "kind": "catalog",
    "domain": "conversations",

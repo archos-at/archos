@@ -18607,7 +18607,7 @@
       "post": {
         "operationId": "site-photo-check",
         "summary": "Say which open marks a site photo shows",
-        "description": "Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. Never resolves: where `proposal` is resolve, ask the person first.",
+        "description": "Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. An uploaded photo is checked on its own: read `site-photo-check-get` first. Never resolves.",
         "tags": [
           "review"
         ],
@@ -18705,6 +18705,93 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/site-photo-check/{annotationId}": {
+      "post": {
+        "operationId": "site-photo-proposal-decide",
+        "summary": "Close a mark a site photo shows fixed, or say not yet",
+        "description": "`close` resolves the mark `annotationId` the photo `id` shows fixed, with a note naming the photo; `not_yet` drops the proposal for this photo. Only on the person’s word.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          },
+          {
+            "name": "annotationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The mark’s id, from `site-photo-check-get`."
+            },
+            "description": "The mark’s id, from `site-photo-check-get`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "close",
+                      "not_yet"
+                    ]
+                  }
+                },
+                "required": [
+                  "decision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Close a mark a site photo shows fixed, or say not yet",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }

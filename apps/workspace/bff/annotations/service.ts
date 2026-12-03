@@ -63,6 +63,7 @@ import {
   carryWayOf,
   viewOf,
   documentAnnotationViews,
+  withItsSitePhotos,
 } from './annotation-views'
 import { announce, markEvent, traceMove } from './annotation-events'
 import { limitReached, conflict } from './annotation-errors'
@@ -415,7 +416,7 @@ export async function readAnnotation(
     linkedDocuments(session, [record]),
   ])
   const carryWay = writable ? await carryWayOf(session, doc, [record]) : null
-  return toView(record, doc, session, writable, names, wakes, work, linked, carryWay)
+  return withItsSitePhotos(session, doc, toView(record, doc, session, writable, names, wakes, work, linked, carryWay))
 }
 
 export interface AskedChange {

@@ -1,6 +1,6 @@
 import 'server-only'
 import { currentActingSession } from '@/lib/agent-api/acting-session'
-import { BadRequestError, NotFoundError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, NotFoundError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { restrictedCollectionBase } from '@/lib/authz/folder-access-rule'
 import { getBackendUrl } from '@/lib/backend-proxy'
@@ -13,7 +13,22 @@ import { hasPassedScreening } from '@/lib/documents/document-reader'
 import { postToBackend, refusalFor } from '@/lib/documents/revision-compare-service'
 import { listProjectAnnotationPage, type ProjectAnnotationRecord } from './project-repository'
 import { MAX_PROJECT_MARKS_PAGE } from './project-types'
-import { listPhotoMarks, storeSitePhotoVerdicts, type PlanVisibility } from './site-photo-repository'
+import { calendarDayIn, formatCalendarDay, OFFICE_TIME_ZONE } from '@/lib/format'
+import { translatorFor } from '@/i18n/namespace'
+import { filesCopy } from '@/i18n/namespaces/files'
+import { personLocale } from '@/lib/user-preferences/person-locale'
+import { PERSON, requireWritableDocument, type AnnotationActor } from './annotation-access'
+import { viewOf } from './annotation-views'
+import { announce } from './annotation-events'
+import { replyToAnnotation } from './annotation-replies'
+import { updateAnnotation } from './service'
+import {
+  dismissMarkSitePhoto,
+  listPhotoMarks,
+  photoTakenAt,
+  storeSitePhotoVerdicts,
+  type PlanVisibility,
+} from './site-photo-repository'
 import { visibility } from './site-photo-evidence'
 import { isSitePhoto } from './site-photo-subject'
 import {
@@ -21,11 +36,13 @@ import {
   MAX_SITE_PHOTO_MARKS,
   type BackendSitePhoto,
   type SitePhotoCheck,
+  type SitePhotoDecision,
   type SitePhotoMark,
   type SitePhotoOutcome,
   type SitePhotoVerdict,
 } from './site-photo-wire'
-import type { AnnotationKind, AnnotationStatus } from './types'
+import type { SitePhotoCheckerKind } from './site-photo-verdicts'
+import type { AnnotationKind, AnnotationStatus, AnnotationView } from './types'
 
 const checkUrl = (backendUrl: string): string => `${backendUrl}/v1/site-photo-check`
 
@@ -113,6 +130,7 @@ interface MarkFacts {
   page: number
   status: AnnotationStatus
   verdict: SitePhotoVerdict
+  dismissed: boolean
 }
 
 async function writableDocuments(session: AuthorizedSession, documentIds: readonly string[]): Promise<Set<string>> {
@@ -126,11 +144,19 @@ async function markViews(session: AuthorizedSession, facts: readonly MarkFacts[]
   return facts.map(({ status, ...fact }) => {
     const canEdit = writable.has(fact.documentId)
     const open = status === 'open'
-    return { ...fact, open, canEdit, proposal: fact.verdict === 'fixed' && open && canEdit ? 'resolve' : null }
+    const proposes = fact.verdict === 'fixed' && open && canEdit && !fact.dismissed
+    return { ...fact, open, canEdit, proposal: proposes ? 'resolve' : null }
   })
 }
 
-export async function checkSitePhoto(session: AuthorizedSession, photoId: string): Promise<SitePhotoCheck> {
+const checkerOf = (by: 'upload' | undefined): SitePhotoCheckerKind =>
+  by ?? (currentActingSession() === undefined ? 'person' : 'agent')
+
+export async function checkSitePhoto(
+  session: AuthorizedSession,
+  photoId: string,
+  { by }: { by?: 'upload' } = {}
+): Promise<SitePhotoCheck> {
   const photo = await loadPhoto(session, photoId, 'write')
   const photoRef = collectionFileRef(photo)
   if (!photoRef) throw new NotFoundError()
@@ -155,9 +181,11 @@ export async function checkSitePhoto(session: AuthorizedSession, photoId: string
           shown: shown.map(({ record }) => ({ annotationId: record.id, verdict: verdicts.get(record.id) ?? 'unclear' })),
           notShown,
           checkedBy: session.userId,
-          checkedByKind: currentActingSession() === undefined ? 'person' : 'agent',
+          checkedByKind: checkerOf(by),
         })
       : null
+  const rows = checkedAt ? await listPhotoMarks(session.organizationId, photo.id, seen) : []
+  const dismissed = new Set(rows.filter((row) => row.dismissed).map((row) => row.annotationId))
   const marks = await markViews(
     session,
     shown.map(({ record }) => ({
@@ -170,6 +198,7 @@ export async function checkSitePhoto(session: AuthorizedSession, photoId: string
       page: record.page,
       status: record.status,
       verdict: verdicts.get(record.id) ?? 'unclear',
+      dismissed: dismissed.has(record.id),
     }))
   )
   const leftOut = said.withheld.length + said.unread.length
@@ -191,4 +220,51 @@ export async function readSitePhotoCheck(session: AuthorizedSession, photoId: st
     leftOut: 0,
     checkedAt: latest ? latest.toISOString() : null,
   }
+}
+
+function capturedOf(metadata: unknown): string | null {
+  const capture = (metadata as { capture?: { capturedAt?: unknown } } | null)?.capture
+  return typeof capture?.capturedAt === 'string' ? capture.capturedAt : null
+}
+
+async function closingNote(session: AuthorizedSession, photo: Document): Promise<string> {
+  const locale = await personLocale(session)
+  const taken = photoTakenAt(capturedOf(photo.metadata), photo.createdAt)
+  const date = formatCalendarDay(calendarDayIn(OFFICE_TIME_ZONE, taken), locale)
+  return translatorFor(filesCopy, locale, 'sitePhoto')('closedNote', { name: documentDisplayName(photo), date })
+}
+
+export async function decideSitePhotoProposal(
+  session: AuthorizedSession,
+  photoId: string,
+  annotationId: string,
+  decision: SitePhotoDecision,
+  actor: AnnotationActor = PERSON
+): Promise<{ annotation: AnnotationView }> {
+  const photo = await loadPhoto(session, photoId, 'read')
+  const seen = await visibility(session, photo.projectId)
+  const link = (await listPhotoMarks(session.organizationId, photo.id, seen)).find((row) => row.annotationId === annotationId)
+  if (!link) throw new NotFoundError()
+  if (link.verdict !== 'fixed') {
+    throw new UnprocessableError('The photo does not show this mark fixed', { reason: 'not_fixed' })
+  }
+  if (decision === 'close') {
+    if (link.status !== 'open') throw new ConflictError('The mark is no longer open')
+    await updateAnnotation(session, link.documentId, annotationId, { status: 'resolved', expectedStatus: 'open' }, actor)
+    const { annotation } = await replyToAnnotation(
+      session,
+      link.documentId,
+      annotationId,
+      { body: await closingNote(session, photo) },
+      actor
+    )
+    return { annotation }
+  }
+  const plan = await requireWritableDocument(session, link.documentId)
+  await dismissMarkSitePhoto(
+    { organizationId: session.organizationId, annotationId, photoDocumentId: photo.id },
+    session.userId
+  )
+  announce(session, link.documentId, [annotationId], 'updated', actor)
+  return { annotation: await viewOf(session, plan, annotationId) }
 }

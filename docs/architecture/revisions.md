@@ -508,15 +508,24 @@ geometry's answers only (ADR-0064, use 15).
 
 ### A site photo against the open marks
 
-A photo from the building site filed in a project (not in a restricted folder)
-has an "Open marks on this photo" section in its side panel
-(`site-photo-check.tsx`). A photo is a JPEG, PNG or WebP whose name, if it has
+A photo from the building site uploaded into a project (not in a restricted
+folder) is checked against the open marks by itself, no button: when its upload
+settles, `announceSettledVersions` hands it to `queueSitePhotoCheck`
+(`bff/annotations/site-photo-queue.ts`), which queues the BFF job
+`site_photo_check` once per photo; `runSitePhotoCheckJob`
+(`site-photo-job.ts`) runs the check as the uploader, within the project's
+budget for unasked spend, and records `upload` as the checker. A refusal (not a
+photo, no write, a restricted folder) ends the job; an unreachable model lets
+Hatchet try again. A photo is a JPEG, PNG or WebP whose name, if it has
 an extension, is one of theirs (`isSitePhoto`, `bff/annotations/site-photo-subject.ts`):
-the panel and the operation ask the same question, so a PDF that arrived
-labelled as an image, or an SVG drawing, is never offered the check and is
+the queue and the operation ask the same question, so a PDF that arrived
+labelled as an image, or an SVG drawing, is never checked and is
 refused with `not_a_photo`. Preview: `/dev/file-preview?variant=photo|photo-checked|photo-clear`.
-"Check photo" calls
-`POST /api/documents/[photoId]/site-photo-check`, operation `site-photo-check`;
+The photo's side panel shows the result quietly once it exists, "Shows 2 open
+marks fixed" with those marks, or nothing (`site-photo-findings.tsx`).
+The agent runs the same check on demand through
+`POST /api/documents/[photoId]/site-photo-check`, operation `site-photo-check`
+(an older photo, or a check again);
 `GET` on the same path (`site-photo-check-get`) reads the last check back.
 `checkSitePhoto` needs write on the photo, lists the project's open marks the
 reader may see (measurements left out, at most 96, none on the photo itself or
@@ -540,10 +549,22 @@ photo shows built in reads as fixed although the plan draws only the opening:
 Each mark the photo shows keeps it as evidence (`mark_site_photos`, one row per
 mark and photo; a recheck replaces the verdict and, when it ran in full, drops
 the marks it no longer found). The mark's thread names the photo and its
-verdict, and on an open mark the reader may change that looks fixed offers
-"Mark as fixed": the mark's own update (`status: resolved`). The check itself
-never resolves. A check whose decision did not run answers `failed` or
-`partly`, never "the photo shows none", and keeps the earlier links.
+verdict. The check itself never resolves. A check whose decision did not run
+answers `failed` or `partly`, never "the photo shows none", and keeps the
+earlier links.
+
+**Needs you.** Where a mark's newest photo shows it fixed, the mark is open and
+the reader may change it, the review's list opens with one row for it under
+"Needs you" (`review/site-photo-proposals.tsx`, the rule in
+`sitePhotoProposalOf`): the photo's thumbnail, the mark's text, "Looks fixed on
+the site photo of <date>" (the date the photo was taken, else its upload), and
+two presses. "Close it" resolves the mark and leaves a reply naming the photo
+and its date; "Not yet" stores who said it and when on that mark and photo
+(`dismissed_at`, `dismissed_by`, migration 0295), and a recheck keeps it, so the
+same photo never asks again while a newer one may. "Still there" and "Unclear"
+ask nothing. Both presses are
+`POST /api/documents/[photoId]/site-photo-check/[annotationId]` with
+`decision` `close` or `not_yet`, operation `site-photo-proposal-decide`.
 
 ## The agent
 

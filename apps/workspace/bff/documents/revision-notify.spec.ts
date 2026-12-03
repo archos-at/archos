@@ -33,6 +33,7 @@ vi.mock('@/lib/db', () => ({
   }),
 }))
 vi.mock('@/lib/document-check/queue', () => ({ queueDocumentCheck: vi.fn().mockResolvedValue(true) }))
+vi.mock('@/lib/annotations/site-photo-queue', () => ({ queueSitePhotoCheck: vi.fn().mockResolvedValue(false) }))
 vi.mock('@/lib/upload-batches/repository', () => ({ findBatchSettleEffects: vi.fn() }))
 vi.mock('./revision-announcement-repository', () => ({
   claimRevisionAnnouncement: vi.fn(),
@@ -48,6 +49,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { queueDocumentCheck } from '@/lib/document-check/queue'
+import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { insertRevisionNotice, planRevisionNotice, type RevisionNoticeJob } from '@/lib/revision-notice/queue'
 import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
 import { findBatchSettleEffects } from '@/lib/upload-batches/repository'
@@ -131,6 +133,7 @@ const openMark = (fields: Partial<AnnotationRecord>): AnnotationRecord =>
 
 beforeEach(() => {
   vi.mocked(queueDocumentCheck).mockClear()
+  vi.mocked(queueSitePhotoCheck).mockClear()
   vi.mocked(listDocumentAnnotations).mockReset()
   vi.mocked(listDocumentAnnotations).mockResolvedValue([])
   vi.mocked(emitInboxItems).mockReset()
@@ -612,6 +615,18 @@ describe('announceSettledVersions', () => {
     await announceSettledVersions('org-1', ids)
 
     expect(queueDocumentCheck).toHaveBeenCalledTimes(10)
+  })
+
+  it('hands every settled document to the site photo check, a bulk upload of photos included', async () => {
+    const ids = Array.from({ length: 11 }, (_, index) => `photo-${index}`)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => doc({ id }))
+    vi.mocked(findPublishedVersion).mockResolvedValue(version({ versionNumber: 1 }))
+
+    await announceSettledVersions('org-1', ids)
+
+    expect(vi.mocked(queueSitePhotoCheck).mock.calls.map(([org, document]) => [org, document.id])).toEqual(
+      ids.map((id) => ['org-1', id])
+    )
   })
 
   it('queues no check for a document that is not a project\'s', async () => {
