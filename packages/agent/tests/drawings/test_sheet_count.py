@@ -122,10 +122,10 @@ def test_a_dense_sheet_is_counted_whole_and_fast():
     _doors(page, places)
     sheet = sheet_of(page)
 
-    started = time.thread_time()
+    started = time.process_time()
     found = sheet_count.count(sheet, _box_around(page, places[0]), Request())
 
-    assert time.thread_time() - started < 3.0
+    assert time.process_time() - started < 3.0
     assert found.total == 59 and found.with_example == 60
 
 
