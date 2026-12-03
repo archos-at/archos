@@ -39,6 +39,7 @@ export const BFF_JOB_KINDS = [
   'platform_text_deindex',
   'erase_conversations',
   'documents_zip',
+  'site_photo_check',
 ] as const
 export type BffJobKind = (typeof BFF_JOB_KINDS)[number]
 
@@ -273,6 +274,13 @@ export const documentCheckPayloadSchema = z.object({
   waits: z.number().int().nonnegative(),
 })
 export type DocumentCheckPayload = z.infer<typeof documentCheckPayloadSchema>
+
+export const sitePhotoCheckPayloadSchema = z.object({
+  photoId: z.guid(),
+  projectId: z.string().min(1),
+  uploader: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
+})
+export type SitePhotoCheckPayload = z.infer<typeof sitePhotoCheckPayloadSchema>
 
 export const inboundMailReceivePayloadSchema = z.object({
   mailId: z.string().uuid(),

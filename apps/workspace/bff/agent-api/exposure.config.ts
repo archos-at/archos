@@ -203,6 +203,7 @@ export const EXPOSURE = {
   'annotation-recheck': OFFERED,
   'site-photo-check': OFFERED,
   'site-photo-check-get': OFFERED,
+  'site-photo-proposal-decide': OFFERED,
   'plan-check-cancel': OFFERED,
   'plan-check-create': OFFERED,
   'plan-check-finding-add': OFFERED,

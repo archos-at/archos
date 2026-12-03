@@ -288,16 +288,17 @@
    }
   },
   "sitePhotoCheck": {
-   "summary": "Say which open marks a site photo shows and whether each looks fixed, then resolve one",
+   "summary": "Say which open marks a site photo shows and whether each looks fixed, then close one or say not yet",
    "tool": null,
    "annotationOp": null,
    "operations": [
     "site-photo-check",
-    "site-photo-check-get"
+    "site-photo-check-get",
+    "site-photo-proposal-decide"
    ],
    "canvas": {
     "kind": "rendering",
-    "component": "features/documents/components/site-photo-check.tsx",
+    "component": "features/documents/components/review/site-photo-proposals.tsx",
     "card": null,
     "step": null
    },

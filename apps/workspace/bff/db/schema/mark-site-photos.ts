@@ -13,6 +13,8 @@ export const markSitePhotos = pgTable(
     checkedBy: text('checked_by').notNull(),
     checkedByKind: text('checked_by_kind').$type<SitePhotoCheckerKind>().notNull(),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+    dismissedBy: text('dismissed_by'),
   },
   (table) => [
     primaryKey({ name: 'mark_site_photos_pkey', columns: [table.annotationId, table.photoDocumentId] }),

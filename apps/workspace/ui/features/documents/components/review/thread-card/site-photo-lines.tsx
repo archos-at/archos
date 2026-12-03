@@ -5,6 +5,7 @@ import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { sitePhotoProposalOf } from '@/lib/annotations/site-photo-verdicts'
 import type { AnnotationView } from '@/lib/annotations/types'
 
 export function SitePhotoLines({
@@ -19,7 +20,7 @@ export function SitePhotoLines({
   const t = useTranslations(filesCopy)
   const photos = annotation.sitePhotos ?? []
   if (photos.length === 0) return null
-  const proposesResolve = annotation.status === 'open' && annotation.canEdit && photos.some((photo) => photo.verdict === 'fixed')
+  const proposesResolve = sitePhotoProposalOf(annotation) !== null
   return (
     <div className="text-muted-foreground ml-8.5 flex flex-col gap-1.5 text-[11px]" data-testid="thread-site-photos">
       {photos.map((photo) => (

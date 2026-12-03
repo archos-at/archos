@@ -7,6 +7,7 @@ import {
 } from '@/lib/revision-notice/queue'
 import { documentCheckMaxBatch } from '@/lib/document-check/settings'
 import { queueDocumentCheck } from '@/lib/document-check/queue'
+import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
 import { isOpenItem } from '@/lib/annotations/types'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
@@ -341,6 +342,7 @@ export async function announceSettledVersions(
     await announceSettledLinks(organizationId, document, effects.revisionNotice)
     if (checkBatch && effects.runsDocumentCheck)
       await queueSettledDocumentCheck(organizationId, document)
+    await queueSitePhotoCheck(organizationId, document)
   }
 }
 

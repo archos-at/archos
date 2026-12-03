@@ -57,7 +57,7 @@ export const resetThumbnailCache = (): void => {
   thumbnailCache.clear()
 }
 
-function loadThumbnail(fileId: string, provisional = false): Promise<string | null> {
+export function loadThumbnail(fileId: string, provisional = false): Promise<string | null> {
   const existing = thumbnailCache.get(fileId)
   if (existing && !(existing.expiresAtMs !== undefined && Date.now() >= existing.expiresAtMs - EXPIRY_MARGIN_MS)) {
     return existing.url

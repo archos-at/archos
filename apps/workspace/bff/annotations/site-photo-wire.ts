@@ -37,6 +37,7 @@ export const sitePhotoMarkSchema = z.object({
   body: z.string(),
   page: z.number().int(),
   verdict: z.enum(SITE_PHOTO_VERDICTS),
+  dismissed: z.boolean(),
   open: z.boolean(),
   proposal: z.literal('resolve').nullable(),
   canEdit: z.boolean(),
@@ -53,3 +54,11 @@ export const sitePhotoCheckSchema = z.object({
   checkedAt: z.string().nullable(),
 })
 export type SitePhotoCheck = z.infer<typeof sitePhotoCheckSchema>
+
+export const SITE_PHOTO_DECISIONS = ['close', 'not_yet'] as const
+export type SitePhotoDecision = (typeof SITE_PHOTO_DECISIONS)[number]
+
+export const sitePhotoDecisionRequestSchema = z
+  .object({ decision: z.enum(SITE_PHOTO_DECISIONS) })
+  .strict()
+export type SitePhotoDecisionRequest = z.infer<typeof sitePhotoDecisionRequestSchema>

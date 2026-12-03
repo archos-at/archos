@@ -5,6 +5,7 @@ import {
   AnnotationRequestError,
   createAnnotation,
   createAnnotationBatch,
+  decideSitePhotoProposal,
   deleteAnnotation,
   deleteReply,
   editReply as editReplyRequest,
@@ -27,6 +28,7 @@ import {
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
 import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
+import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
@@ -323,6 +325,15 @@ export function useDocumentReview(
     [documentId, guard, replace, write]
   )
 
+  const decideSitePhoto = useCallback(
+    async (annotationId: string, photoId: string, decision: SitePhotoDecision) => {
+      const updated = await guard(() => decideSitePhotoProposal(photoId, annotationId, decision, write))
+      replace(updated)
+      return updated
+    },
+    [guard, replace, write]
+  )
+
   const editReply = useCallback(
     async (annotationId: string, replyId: string, body: string, mentions: MarkMention[]) => {
       const updated = await guard(() => editReplyRequest(documentId, annotationId, replyId, { body, mentions }, write))
@@ -503,6 +514,7 @@ export function useDocumentReview(
       decide,
       undoDecision,
       reply,
+      decideSitePhoto,
       editReply,
       removeReply,
       remove,
@@ -549,6 +561,7 @@ export function useDocumentReview(
       undoDecision,
       me,
       reply,
+      decideSitePhoto,
       editReply,
       removeReply,
       remove,

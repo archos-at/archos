@@ -241,4 +241,8 @@ const withSitePhotos = (view: AnnotationView, photos: SitePhotos): AnnotationVie
   return shown ? { ...view, sitePhotos: shown } : view
 }
 
+export async function withItsSitePhotos(session: AuthorizedSession, doc: Document, view: AnnotationView): Promise<AnnotationView> {
+  return withSitePhotos(view, await sitePhotosOfMarks(session, doc, [view.id]).catch(() => new Map()))
+}
+
 export const annotationDirectory = (organizationId: string): Promise<Names> => directoryNames(organizationId)

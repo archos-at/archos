@@ -22,7 +22,7 @@ import { IngestFailureNotice } from './ingest-failure-notice'
 import { AssignmentFaces } from './assignment-faces'
 import { AuthorshipLine } from './authorship-line'
 import { DocumentRevisions } from './document-revisions'
-import { SitePhotoCheckSection } from './site-photo-check'
+import { SitePhotoFindings } from './site-photo-findings'
 
 import { AssignPopover } from './assign-popover'
 
@@ -279,11 +279,10 @@ export function FilePreviewDetailsPanel({ controller, detailsLead }: { controlle
               )}
 
               {isPhoto && projectId && !isHeld && (
-                <SitePhotoCheckSection
+                <SitePhotoFindings
                   key={file.id}
                   photoId={file.id}
                   projectId={projectId}
-                  canCheck={canManage}
                   className={cn((showIndexedHeading || revisionsShown || reviewEnabled) && 'mt-5')}
                 />
               )}

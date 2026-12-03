@@ -13,7 +13,18 @@ vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn() }))
 vi.mock('@/lib/agent-api/acting-session', () => ({ currentActingSession: vi.fn() }))
 vi.mock('./project-repository', () => ({ listProjectAnnotationPage: vi.fn() }))
-vi.mock('./site-photo-repository', () => ({ storeSitePhotoVerdicts: vi.fn(), listPhotoMarks: vi.fn() }))
+vi.mock('./site-photo-repository', async (actual) => ({
+  photoTakenAt: (await actual<typeof import('./site-photo-repository')>()).photoTakenAt,
+  storeSitePhotoVerdicts: vi.fn(),
+  listPhotoMarks: vi.fn(),
+  dismissMarkSitePhoto: vi.fn(),
+}))
+vi.mock('./service', () => ({ updateAnnotation: vi.fn() }))
+vi.mock('./annotation-replies', () => ({ replyToAnnotation: vi.fn() }))
+vi.mock('./annotation-views', () => ({ viewOf: vi.fn() }))
+vi.mock('./annotation-events', () => ({ announce: vi.fn() }))
+vi.mock('./annotation-access', () => ({ PERSON: { kind: 'person' }, requireWritableDocument: vi.fn() }))
+vi.mock('@/lib/user-preferences/person-locale', () => ({ personLocale: vi.fn().mockResolvedValue('en') }))
 vi.mock('./site-photo-evidence', () => ({
   visibility: vi.fn().mockResolvedValue({ reader: { kind: 'member', userId: 'user-1' }, hiddenFolderIds: [] }),
 }))
@@ -22,8 +33,13 @@ import { currentActingSession } from '@/lib/agent-api/acting-session'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { listProjectAnnotationPage } from './project-repository'
-import { checkSitePhoto, readSitePhotoCheck } from './site-photo'
-import { listPhotoMarks, storeSitePhotoVerdicts } from './site-photo-repository'
+import { checkSitePhoto, decideSitePhotoProposal, readSitePhotoCheck } from './site-photo'
+import { dismissMarkSitePhoto, listPhotoMarks, storeSitePhotoVerdicts, type PhotoMarkRow } from './site-photo-repository'
+import { requireWritableDocument } from './annotation-access'
+import { replyToAnnotation } from './annotation-replies'
+import { viewOf } from './annotation-views'
+import { updateAnnotation } from './service'
+import { ConflictError } from '@/lib/api/errors'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession
 
@@ -92,6 +108,7 @@ beforeEach(() => {
   vi.mocked(canWriteDocument).mockImplementation(async (_session, id) => id !== READ_ONLY_PLAN.id)
   vi.mocked(currentActingSession).mockReturnValue(undefined)
   vi.mocked(storeSitePhotoVerdicts).mockResolvedValue(new Date('2026-12-02T10:00:00Z'))
+  vi.mocked(listPhotoMarks).mockResolvedValue([])
   vi.mocked(listProjectAnnotationPage).mockResolvedValue({
     records: [
       record('m1', PLAN),
@@ -108,6 +125,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.clearAllMocks()
+})
+
+const row = (over: Partial<PhotoMarkRow>): PhotoMarkRow => ({
+  annotationId: 'm1',
+  documentId: 'plan',
+  documentName: 'EG.pdf',
+  number: 1,
+  kind: 'defect',
+  body: 'a',
+  page: 1,
+  status: 'open',
+  verdict: 'fixed',
+  checkedAt: new Date('2026-12-02T09:00:00Z'),
+  dismissed: false,
+  ...over,
 })
 
 const sent = () => JSON.parse(String(mockFetch.mock.calls[0][1].body))
@@ -202,6 +234,23 @@ describe('checkSitePhoto', () => {
     expect(vi.mocked(storeSitePhotoVerdicts).mock.calls[0][0].checkedByKind).toBe('agent')
   })
 
+  it('records an upload as the checker when the upload started it', async () => {
+    mockFetch.mockResolvedValue(answer(said({ marks: [{ id: 'm1', concerns: 0.8, verdict: 'fixed', sure: 0.9 }] })))
+
+    await checkSitePhoto(session, 'photo', { by: 'upload' })
+
+    expect(vi.mocked(storeSitePhotoVerdicts).mock.calls[0][0].checkedByKind).toBe('upload')
+  })
+
+  it('proposes nothing again for a mark the person said not yet to on this photo', async () => {
+    mockFetch.mockResolvedValue(answer(said({ marks: [{ id: 'm1', concerns: 0.8, verdict: 'fixed', sure: 0.9 }] })))
+    vi.mocked(listPhotoMarks).mockResolvedValue([row({ annotationId: 'm1', dismissed: true })])
+
+    const result = await checkSitePhoto(session, 'photo')
+
+    expect(result.marks).toMatchObject([{ annotationId: 'm1', verdict: 'fixed', dismissed: true, proposal: null }])
+  })
+
   it('asks no model when the project has no open marks', async () => {
     vi.mocked(listProjectAnnotationPage).mockResolvedValue({ records: [], next: null })
 
@@ -226,8 +275,8 @@ describe('checkSitePhoto', () => {
 describe('readSitePhotoCheck', () => {
   it('reads the photo’s stored marks, with the proposal only for an open one the reader may change', async () => {
     vi.mocked(listPhotoMarks).mockResolvedValue([
-      { annotationId: 'm1', documentId: 'plan', documentName: 'EG.pdf', number: 1, kind: 'defect', body: 'a', page: 1, status: 'open', verdict: 'fixed', checkedAt: new Date('2026-12-02T09:00:00Z') },
-      { annotationId: 'm3', documentId: 'plan', documentName: 'EG.pdf', number: 3, kind: 'defect', body: 'b', page: 1, status: 'resolved', verdict: 'fixed', checkedAt: new Date('2026-12-01T09:00:00Z') },
+      { annotationId: 'm1', documentId: 'plan', documentName: 'EG.pdf', number: 1, kind: 'defect', body: 'a', page: 1, status: 'open', verdict: 'fixed', checkedAt: new Date('2026-12-02T09:00:00Z'), dismissed: false },
+      { annotationId: 'm3', documentId: 'plan', documentName: 'EG.pdf', number: 3, kind: 'defect', body: 'b', page: 1, status: 'resolved', verdict: 'fixed', checkedAt: new Date('2026-12-01T09:00:00Z'), dismissed: false },
     ])
 
     const result = await readSitePhotoCheck(session, 'photo')
@@ -245,5 +294,56 @@ describe('readSitePhotoCheck', () => {
     vi.mocked(listPhotoMarks).mockResolvedValue([])
 
     expect((await readSitePhotoCheck(session, 'photo')).outcome).toBe('never')
+  })
+})
+
+describe('decideSitePhotoProposal', () => {
+  const taken = doc({ createdAt: new Date('2026-12-02T08:00:00Z'), metadata: { capture: { capturedAt: '2026-11-30T07:15:00Z' } } })
+
+  beforeEach(() => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(taken)
+    vi.mocked(listPhotoMarks).mockResolvedValue([row({})])
+    vi.mocked(replyToAnnotation).mockResolvedValue({ annotation: { id: 'm1', status: 'resolved' }, replyId: 'r', wake: 'none' } as never)
+    vi.mocked(requireWritableDocument).mockResolvedValue(PLAN)
+    vi.mocked(viewOf).mockResolvedValue({ id: 'm1', status: 'open' } as never)
+  })
+
+  it('closes the mark, then notes which photo showed it fixed and when it was taken', async () => {
+    const result = await decideSitePhotoProposal(session, 'photo', 'm1', 'close')
+
+    expect(updateAnnotation).toHaveBeenCalledWith(session, 'plan', 'm1', { status: 'resolved', expectedStatus: 'open' }, { kind: 'person' })
+    expect(vi.mocked(replyToAnnotation).mock.calls[0][3]).toEqual({
+      body: `Closed: looks fixed on the site photo “${PHOTO.filename}” of Nov 30, 2026.`,
+    })
+    expect(vi.mocked(updateAnnotation).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(replyToAnnotation).mock.invocationCallOrder[0])
+    expect(result.annotation).toMatchObject({ status: 'resolved' })
+  })
+
+  it('says not yet for this photo only, and closes nothing', async () => {
+    await decideSitePhotoProposal(session, 'photo', 'm1', 'not_yet')
+
+    expect(requireWritableDocument).toHaveBeenCalledWith(session, 'plan')
+    expect(dismissMarkSitePhoto).toHaveBeenCalledWith({ organizationId: 'org-1', annotationId: 'm1', photoDocumentId: 'photo' }, 'user-1')
+    expect(updateAnnotation).not.toHaveBeenCalled()
+  })
+
+  it('refuses a mark the photo does not show fixed', async () => {
+    vi.mocked(listPhotoMarks).mockResolvedValue([row({ verdict: 'unclear' })])
+
+    await expect(decideSitePhotoProposal(session, 'photo', 'm1', 'close')).rejects.toBeInstanceOf(UnprocessableError)
+    expect(updateAnnotation).not.toHaveBeenCalled()
+  })
+
+  it('refuses to close a mark someone closed meanwhile', async () => {
+    vi.mocked(listPhotoMarks).mockResolvedValue([row({ status: 'resolved' })])
+
+    await expect(decideSitePhotoProposal(session, 'photo', 'm1', 'close')).rejects.toBeInstanceOf(ConflictError)
+  })
+
+  it('answers 404 for a mark the photo is not linked to, or the reader may not see', async () => {
+    vi.mocked(listPhotoMarks).mockResolvedValue([])
+
+    await expect(decideSitePhotoProposal(session, 'photo', 'm1', 'not_yet')).rejects.toMatchObject({ status: 404 })
+    expect(dismissMarkSitePhoto).not.toHaveBeenCalled()
   })
 })

@@ -22,6 +22,7 @@ import { keptMeasurements, MeasurementsGroup } from './measurements-group'
 import { measurementTotals } from './measurement-total'
 import { FindingFilterBar, NoSuchFindings } from './finding-filter-bar'
 import { CarriedFrom, EarlierBar, type CheckFixed } from './review-carry-groups'
+import { SitePhotoProposals } from './site-photo-proposals'
 
 export type OpenMark = (annotation: AnnotationView, byKeyboard?: boolean) => void
 
@@ -201,6 +202,7 @@ export function ReviewPanel({
           </div>
         ) : (
           <>
+            {filter === 'open' && <SitePhotoProposals review={review} onOpen={onOpen} />}
             {filter === 'open' &&
               review.carried.map((group) => (
                 <CarriedFrom key={group.from.id} review={review} agent={review.piloti} group={group} onCheckFixed={onCheckFixed} />
