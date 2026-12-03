@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import type { JSX } from 'react'
-import { render, screen, waitFor, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import type { RoomScheduleComparison } from '@/lib/documents/room-schedule-compare-wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { useRoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
@@ -160,6 +160,8 @@ describe('the room schedule check in the review', () => {
     expect(within(differs).getByText('Area plan 12.40 m², schedule 14.20 m²')).toBeInTheDocument()
     expect(screen.getByText('No area printed on the plan, so not decided')).toBeInTheDocument()
     expect(screen.getByTestId('room-schedule-unread')).toHaveTextContent('Grundriss_EG.pdf: page 3 is a scan')
+    expect(screen.getByTestId('room-schedule-notes')).not.toHaveTextContent('Not compared')
+    fireEvent.click(screen.getByTestId('room-schedule-how'))
     expect(screen.getByTestId('room-schedule-notes')).toHaveTextContent('Not compared: "Soll-Fläche"')
   })
 

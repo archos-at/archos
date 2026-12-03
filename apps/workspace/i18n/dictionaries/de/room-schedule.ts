@@ -34,6 +34,7 @@ export const roomSchedule: typeof en.roomSchedule = {
     summary: 'Übersicht',
     filterAll: 'Alle',
     nothing: 'Kein Raum in dieser Gruppe.',
+    howChecked: 'So wurde geprüft',
     tolerance: 'Flächen gelten als eingehalten bis ±{share} oder ±{floor} m², je nachdem, was größer ist.',
     columns: 'Verglichene Spalten: {columns}.',
     ignored: 'Nicht verglichen: {columns}.',

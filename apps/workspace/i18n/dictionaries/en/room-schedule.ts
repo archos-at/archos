@@ -32,6 +32,7 @@ export const roomSchedule = {
     summary: 'Summary',
     filterAll: 'All',
     nothing: 'No room in this group.',
+    howChecked: 'How this was checked',
     tolerance: 'Areas count as kept within ±{share} or ±{floor} m², whichever is larger.',
     columns: 'Compared columns: {columns}.',
     ignored: 'Not compared: {columns}.',
