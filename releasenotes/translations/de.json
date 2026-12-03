@@ -212,6 +212,10 @@
     "de": "Eine Korrektur der Dokument-Tags bleibt erhalten, wenn Piloti die Datei erneut einliest. Bisher wurde die Korrektur beim erneuten Einlesen überschrieben."
   },
   {
+    "en": "A count now always answers within a minute: places it could not look at in time are listed to check instead of being dropped. When the sheet could not be looked at, a count by name says so instead of showing 0, and tapping empty paper offers what to count instead of counting nothing.",
+    "de": "Eine Zählung liefert jetzt immer innerhalb einer Minute ein Ergebnis: Bereiche, die nicht rechtzeitig geprüft werden konnten, werden zur Kontrolle aufgelistet, statt ausgelassen zu werden. Kann der Plan nicht geprüft werden, zeigt eine Zählung nach Namen einen Hinweis statt 0 an. Tippen Sie auf eine leere Stelle im Plan, werden mögliche Zählungen vorgeschlagen, statt nichts zu zählen."
+  },
+  {
     "en": "A count now reads \"4 more like this one\" and \"5 in all with this one, if it is in the drawing and not in a legend\", and a kept count says the same.",
     "de": "Eine Zählung zeigt jetzt „4 weitere wie dieses“ und „insgesamt 5 einschließlich dieses, wenn es in der Zeichnung und nicht in einer Legende vorkommt“; eine beibehaltene Zählung zeigt dasselbe."
   },
@@ -2346,6 +2350,10 @@
   {
     "en": "Counting looks at each symbol sharp and with its surroundings, and knows doors drawn as a diagonal line, so doors and WCs on real plans are found.",
     "de": "Beim Zählen wird jedes Symbol genau und im Kontext betrachtet. So erkennt das System auch Türen, die als diagonale Linie gezeichnet sind, und findet Türen und WCs in realen Plänen."
+  },
+  {
+    "en": "Counting no longer counts the sample in a plan's legend as one more of the kind, no longer counts a washbasin twice for its rim and its bowl, and no longer spends time on lines of text, also on scanned plans.",
+    "de": "Die Zählung zählt das Beispiel in der Planlegende nicht mehr als zusätzliches Exemplar, Waschbecken nicht mehr doppelt für Rand und Becken und verschwendet keine Zeit mehr mit Textzeilen – auch nicht bei gescannten Plänen."
   },
   {
     "en": "Counting now looks at every place on the sheet, including the smallest symbols, and no longer counts a toilet as a door because a cubicle door is next to it.",

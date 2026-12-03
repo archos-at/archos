@@ -1003,6 +1003,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "A count now always answers within a minute: places it could not look at in time are listed to check instead of being dropped. When the sheet could not be looked at, a count by name says so instead of showing 0, and tapping empty paper offers what to count instead of counting nothing.",
+            "de": "Eine Zählung liefert jetzt immer innerhalb einer Minute ein Ergebnis: Bereiche, die nicht rechtzeitig geprüft werden konnten, werden zur Kontrolle aufgelistet, statt ausgelassen zu werden. Kann der Plan nicht geprüft werden, zeigt eine Zählung nach Namen einen Hinweis statt 0 an. Tippen Sie auf eine leere Stelle im Plan, werden mögliche Zählungen vorgeschlagen, statt nichts zu zählen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "Counting a symbol no longer counts the example you boxed: boxing the door in the legend now reads 14 for 14 doors, with the example marked as the example, and the count also says how many there are with it, for an example that sits in the drawing itself.",
             "de": "Beim Zählen eines Symbols wird das eingerahmte Beispiel nicht mehr mitgezählt: Wenn Sie die Tür in der Legende einrahmen, zeigt die Zählung 14 Türen an und kennzeichnet das Beispiel als solches. Befindet sich das Beispiel direkt in der Zeichnung, wird außerdem die Gesamtzahl angezeigt."
           }
@@ -1037,6 +1045,14 @@
           "text": {
             "en": "Counting looks at each symbol sharp and with its surroundings, and knows doors drawn as a diagonal line, so doors and WCs on real plans are found.",
             "de": "Beim Zählen wird jedes Symbol genau und im Kontext betrachtet. So erkennt das System auch Türen, die als diagonale Linie gezeichnet sind, und findet Türen und WCs in realen Plänen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Counting no longer counts the sample in a plan's legend as one more of the kind, no longer counts a washbasin twice for its rim and its bowl, and no longer spends time on lines of text, also on scanned plans.",
+            "de": "Die Zählung zählt das Beispiel in der Planlegende nicht mehr als zusätzliches Exemplar, Waschbecken nicht mehr doppelt für Rand und Becken und verschwendet keine Zeit mehr mit Textzeilen – auch nicht bei gescannten Plänen."
           }
         },
         {
