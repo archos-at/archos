@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - >
     Asking for several counts on one plan at once no longer leaves symbols
