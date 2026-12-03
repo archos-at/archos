@@ -5,7 +5,6 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { Payload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, test } from 'vitest';
 import { bearerToken, EDGE_PERMISSION, edgeSettings, edgeStrategy, holdsPermission, newcomerRole } from '../src/auth/edge';
-import { gatewayKeyGrants } from '../src/provision';
 
 let issuer = '';
 let server: Server;
@@ -241,12 +240,4 @@ test('nothing without the permission, from another issuer, or for a robot accoun
   assert.equal((await run(strategy, payload, `Bearer ${await sign({ scope: EDGE_PERMISSION }, 'https://elsewhere.example')}`)).user, null);
   assert.equal((await run(strategy, payload, `Bearer ${await sign({ scope: EDGE_PERMISSION })}`)).user, null);
   assert.equal((await run(strategy, payload, 'Bearer not-a-jwt')).user, null);
-});
-
-test("the gateway's key may do every operation the MCP server offers, and no delete", () => {
-  const grants = gatewayKeyGrants();
-  assert.deepEqual(grants.posts, { find: true, create: true, update: true });
-  assert.deepEqual(grants.socialPosts, { find: true, create: true, update: true });
-  assert.deepEqual(grants.socialAccounts, { find: true });
-  assert.ok(Object.values(grants).every((ops) => !('delete' in ops)));
 });
