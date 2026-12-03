@@ -12,6 +12,7 @@ import { buildAnswerDocument, EXPORTED_CAPPED_REASONS, type AnswerConfidence } f
 import { DOCX_MEDIA_TYPE, renderDocx } from './docx'
 import type { AiProvenance } from '@/lib/ai-provenance'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
+import { citationStylesFor } from '@/lib/citations/style'
 
 export interface ExportedAnswer {
   filename: string
@@ -103,7 +104,11 @@ export async function exportAnswerDocument(
     ? await findProjectInOrg(conversation.projectId, session.organizationId)
     : null
 
-  const [t, locale] = await Promise.all([getTranslations(answerExportCopy), getLocale()])
+  const [t, locale, citationStyles] = await Promise.all([
+    getTranslations(answerExportCopy),
+    getLocale(),
+    citationStylesFor(session.organizationId),
+  ])
 
   const blocks = buildAnswerDocument(
     {
@@ -113,6 +118,7 @@ export async function exportAnswerDocument(
       answer: stripCardMarkers(answer.content, viewCardLabels(metadata.cards)),
       createdAt: new Date(answer.createdAt),
       citations: metadata.citations,
+      citationStyles: citationStyles ?? undefined,
       cards: metadata.cards,
       findings: metadata.findings,
       quoteStamps: readQuoteStamps(metadata),

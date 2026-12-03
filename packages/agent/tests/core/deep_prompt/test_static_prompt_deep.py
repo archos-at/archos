@@ -3,8 +3,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from agent.citations.entries import SourceEntry
 from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import INLINE_CITATION_RE
+from agent.citations.registry import PASSAGE_ID_PREFIX
+from agent.citations.registry import SourceRegistry
+from agent.citations.verification import verify_citations
 from agent.common.answer_dialect import DIRECTIVE_BLOCKS
 from agent.common.answer_dialect import DIRECTIVE_MARKERS
 from agent.common.answer_dialect import PROJECT_KEYS
@@ -37,11 +41,7 @@ ANSWER_AS_THE_FORM_DESCRIBES = """---
 topic: Corridor
 verdict: 1,20\u00a0m | Minimum corridor width | Guideline N, 0.0, edition YYYY
 ---
-The corridor must be at least **1,20\u00a0m** wide [1]. Section A-A shows 1,25\u00a0m [2], a reading.
-
-**References:**
-- [1] guideline_n.pdf, p.12
-- [2] section_a-a.pdf, p.1
+The corridor must be at least **1,20\u00a0m** wide [S1]. Section A-A shows 1,25\u00a0m [S2], a reading.
 """
 
 
@@ -91,11 +91,9 @@ def test_the_answer_form_names_what_the_parsers_read():
     for key in HEADER_KEYS:
         assert f"`{key}: <" in form, key
     assert f"```{CARD_FENCE_INFO} fence" in form and "one JSON object with its `type`" in form
-    labels = re.findall(r"`(\*\*[A-Za-zÄÖÜäöü]+:\*\*)`", form)
-    assert labels == ["**Quellen:**", "**References:**"]
-    assert all(is_sources_heading(label) for label in labels)
-    assert "- [N] " in form and "`[1]`" in form
-    assert "exactly as the tool returned it" in form
+    assert f"`[{PASSAGE_ID_PREFIX}` and a number" in form
+    assert "write no sources list" in form
+    assert not re.findall(r"`\*\*[A-Za-zÄÖÜäöü]+:\*\*`", form), "a sources heading the model no longer writes"
     assert form.index("{{ card_index }}") > form.index("```card")
 
 
@@ -114,10 +112,15 @@ def test_an_answer_written_as_the_form_describes_reads_as_the_parser_reads_it():
     assert verdict is not None and len(verdict["value"]) < 60
     assert set(verdict["reference"]) == {"document", "section", "edition"}
     assert verdict["value"] in answer.prose and "---" not in answer.prose
-    cited = set(INLINE_CITATION_RE.findall(answer.prose))
-    listed = {number for number, _ in CITATION_LINE_RE.findall(answer.sources_text)}
-    assert cited == listed == {"1", "2"}
-    assert is_sources_heading(answer.sources_text.strip().splitlines()[0])
+    assert answer.sources_text == ""
+    registry = SourceRegistry()
+    for key in ("guideline_n.pdf, p.12", "section_a-a.pdf, p.1"):
+        registry.add_passage(SourceEntry(citation_key=key, chunk_text=f"text of {key}"))
+    verified = verify_citations(answer.prose, registry)
+    body, _, listed = verified.verified_report.partition("\n## ")
+    assert set(INLINE_CITATION_RE.findall(body)) == {n for n, _ in CITATION_LINE_RE.findall(listed)} == {"1", "2"}
+    assert is_sources_heading("## " + listed.splitlines()[0])
+    assert f"[{PASSAGE_ID_PREFIX}" not in verified.verified_report
     assert read_answer("Plain reply.").fields is None
 
 

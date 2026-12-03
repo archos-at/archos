@@ -1,5 +1,9 @@
 [
   {
+    "en": "\"Check photo\" now appears only on a photo from the building site. The side panel of a report or a drawing no longer offers to compare it with the open marks.",
+    "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
+  },
+  {
     "en": "\"For me\" now holds everything new or waiting on you, so the number on the inbox matches what you find inside; opening an entry moves it out, and \"u\" brings it back.",
     "de": "„Für mich“ enthält jetzt alles Neue und alles, bei dem Ihre Rückmeldung aussteht, sodass die Zahl im Posteingang mit den Einträgen darin übereinstimmt; wenn Sie einen Eintrag öffnen, wird er daraus entfernt, und mit „u“ holen Sie ihn zurück."
   },
@@ -194,6 +198,10 @@
   {
     "en": "A copied annotation link now opens only that annotation, and new annotations a colleague sets while you have the document open in the review no longer stay unread in your inbox.",
     "de": "Ein kopierter Link zu einer Anmerkung öffnet jetzt nur noch diese Anmerkung. Neue Anmerkungen, die Kolleg:innen hinzufügen, während Sie das Dokument in der Prüfung geöffnet haben, bleiben nicht mehr ungelesen in Ihrem Posteingang."
+  },
+  {
+    "en": "A copied, shared or exported answer whose sources {productName} listed without numbers now names them by title too, never by an internal file name, and a source cited on several pages names every page, such as \"S. 2, 5\".",
+    "de": "Eine kopierte, geteilte oder exportierte Antwort, deren Quellen {productName} ohne Nummern auflistet, nennt sie nun auch nach Titel und nie nach internem Dateinamen; wird eine Quelle auf mehreren Seiten zitiert, werden alle Seiten angegeben, z. B. „S. 2, 5“."
   },
   {
     "en": "A corrected file uploaded over an existing document, or a new version of a document published from a draft, is checked before colleagues see it. Until then the document is visible only to the person who uploaded it and those who may release files.",
@@ -948,6 +956,10 @@
     "de": "Die Karte einer vorgeschlagenen Aktion im Chat benennt nun jede Eingabe auf Deutsch und Englisch ausgeschrieben, etwa als Ordner oder Projekt, statt mit ihrem technischen Namen."
   },
   {
+    "en": "A query of the building model or a call in the workspace no longer shows the name of the internal operation it ran.",
+    "de": "Eine Abfrage des Gebäudemodells oder ein Aufruf im Workspace zeigt nicht mehr den Namen der ausgeführten internen Operation an."
+  },
+  {
     "en": "A question about a file you just attached now waits until the file can be searched, instead of being answered from everything except that document. The chat says what it is waiting for, and one click asks right away.",
     "de": "Eine Frage zu einer gerade angehängten Datei wartet jetzt, bis die Datei durchsuchbar ist, statt aus allem außer diesem Dokument beantwortet zu werden. Der Chat sagt, worauf er wartet, und ein Klick fragt sofort."
   },
@@ -1104,6 +1116,10 @@
     "de": "Eine Ergebnistabelle in einem Vergleich oder Aktenvermerk heißt „Ergebnisse“ statt „Befunde“ und enthält kein Urteil, zu dem der Bericht nicht gekommen ist."
   },
   {
+    "en": "A revision that is approved but not yet published now says that {productName} answers from it once it is published, not once it is approved.",
+    "de": "Eine freigegebene, aber noch nicht veröffentlichte Revision weist jetzt darauf hin, dass {productName} erst nach ihrer Veröffentlichung daraus antwortet, nicht schon nach der Freigabe."
+  },
+  {
     "en": "A scanned PDF is now read word for word, up to 500 pages, tables included, and the file says how many pages were not read. Before, only its first 20 pages were looked at and those were described rather than read, so the conditions in a scanned permit could not be found.",
     "de": "Ein gescanntes PDF wird jetzt Wort für Wort gelesen, bis zu 500 Seiten, Tabellen eingeschlossen, und die Datei nennt, wie viele Seiten nicht gelesen wurden. Bisher wurden nur die ersten 20 Seiten angesehen und nur beschrieben statt gelesen, sodass sich die Auflagen in einer gescannten Genehmigung nicht finden ließen."
   },
@@ -1134,6 +1150,10 @@
   {
     "en": "A search over your files or the Archiv that failed to run, for instance because it timed out, used to report \"no matches for …\", a statement about your own documents that Piloti had no way of making. Now it says the search failed and offers to run the same query again.",
     "de": "Eine Suche in Ihren Dateien oder im Archiv, die nicht laufen konnte, etwa weil die Zeit abgelaufen ist, meldete bisher „keine Treffer für …“. Das war eine Aussage über Ihre eigenen Dokumente, die Piloti gar nicht beurteilen konnte. Jetzt sagt Piloti, dass die Suche fehlgeschlagen ist, und bietet an, dieselbe Anfrage erneut auszuführen."
+  },
+  {
+    "en": "A search step now says where {productName} searched, such as \"Sucht im Basiswissen\". The search wording stays on a quieter line below, in full, instead of a question cut off in the middle of a word.",
+    "de": "Ein Suchschritt zeigt jetzt an, wo {productName} sucht, z. B. „Sucht im Basiswissen“. Die Suchformulierung steht vollständig in einer zurückhaltenderen Zeile darunter, statt mitten im Wort abgeschnitten zu werden."
   },
   {
     "en": "A second drop while an upload is still running now waits its turn instead of disappearing, and the drop area no longer stays on screen after a cancelled drag.",
@@ -2656,6 +2676,10 @@
     "de": "Jeder Suchschritt der Herleitung lässt sich jetzt zuklappen. Ab drei Schritten kommt sie zugeklappt und zeigt nur den jüngsten offen, damit das Ergebnis sichtbar bleibt."
   },
   {
+    "en": "Each source under an answer now points at the exact passage {productName} relied on, even when two passages share a page or two editions share a title. Before, such a source could open the other passage or edition.",
+    "de": "Jede Quelle unter einer Antwort verweist jetzt genau auf die Passage, auf die sich {productName} stützt – auch wenn zwei Passagen auf derselben Seite stehen oder zwei Ausgaben denselben Titel haben. Bisher konnte eine solche Quelle die andere Passage oder Ausgabe öffnen."
+  },
+  {
     "en": "Each step of the Herleitung now opens with what Piloti set out to do, then lists every document once with the points or pages it read. Five points of one Richtlinie are one card with five references.",
     "de": "Jeder Schritt der Herleitung zeigt jetzt zuerst, was Piloti vorhatte, und darunter jedes Dokument einmal mit den gelesenen Punkten oder Seiten. Fünf Punkte einer Richtlinie sind eine Karte mit fünf Fundstellen."
   },
@@ -3726,6 +3750,10 @@
   {
     "en": "On a phone, the Offene Punkte tab, the reply button in the Postfach and the source numbers in answers are easier to hit, and the button that jumps to the newest message covers less of the text.",
     "de": "Auf dem Smartphone lassen sich der Tab „Offene Punkte“, die Antwort-Schaltfläche im Postfach und die Quellenzahlen in Antworten leichter antippen; die Schaltfläche, die zur neuesten Nachricht springt, verdeckt außerdem weniger Text."
+  },
+  {
+    "en": "On a phone, the button to discuss a sheet with annotations fits its bar again instead of running over its edges.",
+    "de": "Auf dem Smartphone passt die Schaltfläche zum Besprechen eines Plans mit Anmerkungen wieder in die Leiste, statt über deren Rand hinauszuragen."
   },
   {
     "en": "On a phone, the document type in the file preview header is shortened instead of running under the buttons.",
@@ -5844,8 +5872,16 @@
     "de": "Die Quellenauswahl im Eingabefeld ist vorerst ausgeblendet. Piloti greift auf alle verfügbaren Quellen zu, und die Herleitung zeigt weiterhin, welche es verwendet hat."
   },
   {
+    "en": "The sources in a Word or PDF export, in a copied or shared answer, and in an answer {productName} hands to another agent are now named by title, edition, clause and page, such as \"OIB-Richtlinie 2, Ausgabe Mai 2023, Pkt. 5.1.1, S. 4\", never by an internal file name.",
+    "de": "Die Quellen in einem Word- oder PDF-Export, in einer kopierten oder geteilten Antwort sowie in einer Antwort, die {productName} an einen anderen Agenten weitergibt, werden jetzt mit Titel, Ausgabe, Punkt und Seite angegeben, z. B. „OIB-Richtlinie 2, Ausgabe Mai 2023, Pkt. 5.1.1, S. 4“, nie mit einem internen Dateinamen."
+  },
+  {
     "en": "The status line above the Herleitung says what Piloti is searching for, and once the research is done, that the answer is being written.",
     "de": "Die Statuszeile über der Herleitung sagt, wonach Piloti gerade sucht, und sobald die Recherche abgeschlossen ist, dass die Antwort formuliert wird."
+  },
+  {
+    "en": "The steps above an answer now say what {productName} actually did, in your words. A document is named by its title and edition, such as \"OIB-Richtlinie 2, Ausgabe Mai 2023\", never by an internal file name, and the pages are the ones that were read, not the ones that were asked for.",
+    "de": "Die Schritte oberhalb einer Antwort zeigen jetzt in Ihren Worten, was {productName} tatsächlich getan hat. Ein Dokument wird über seinen Titel und seine Ausgabe bezeichnet, etwa „OIB-Richtlinie 2, Ausgabe Mai 2023“, niemals über einen internen Dateinamen; bei den Seiten handelt es sich um die gelesenen, nicht um die angefragten."
   },
   {
     "en": "The subprocessor page in the legal section now names everyone who receives your data, including address search, voice dictation and our team's Slack notices, with the legal basis for each transfer, and says plainly that the AI reads whole pages of a document when a question needs them.",

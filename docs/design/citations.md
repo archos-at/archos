@@ -371,9 +371,21 @@ was the project's file, not the platform's. Ingest sets no class on a user's upl
 it guards the step where recognising a norm in the project's files sets one. The class still narrows a search;
 only the lane, and with it the kind and the building-law checks that read the kind, follow the shelf.
 
-*Not yet, and why.* The Word export (`bff/answer-export/citations.ts`), the copy-answer Markdown
-(`lib/answer-markdown.ts`) and the peek still label a source from i18n ("S. {page}") rather than the line:
-moving them changes what they print today, so each is its own change against this fixture. The style chosen
+*The sources list on every surface (2026-12-03).* The Word and PDF export (`bff/answer-export/citations.ts`,
+`bff/pdf/report-document.ts`), the plain and with-sources copy and the share text (`lib/answer-markdown.ts`),
+the answer text an outside agent reads (`bff/agent-asks/answer-text.ts`, `bff/conversations/messages-for-agent.ts`,
+which asks for the citations itself and drops them again when the caller did not) and the door evidence label a
+source through one function, `sourceLabel` in `apps/workspace/shared/citation-sources.ts`: the line above,
+fed the source's title, edition, clause and page from the stored `metadata.citations`, never its stored file
+name (a title that is a file name or carries a hash falls back to the designation, then to "untitled"). Each
+surface drops the model's own `## Quellen` lines, numbered or bulleted (`splitReportSources` with
+`unnumbered`), and writes that list, numbered by the `[N]` the prose wrote, a source without `[N]` with every
+page it was cited on;
+the model's lines stay only for an answer stored without citations. `shared/citation-sources.spec.ts` feeds one answer
+with hashed file names through every surface and fails on a file name or a hash.
+
+*Not yet, and why.* The peek still labels a source from i18n ("S. {page}") rather than the line: moving it
+changes what it prints today, so it is its own change against this fixture. The style chosen
 is the office's home country's, not the source's: an EU or a foreign source is written in the office's form
 until a citation carries its work's country. "Abs." with dots (decision 1) and the law's Fundstelle with
 "idF" are revisions of Austria's record, not code, once a law's locus arrives as units rather than text (the

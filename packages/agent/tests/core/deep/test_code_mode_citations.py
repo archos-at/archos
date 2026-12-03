@@ -137,9 +137,9 @@ ANSWER = (
 )
 
 
-async def _turn(callbacks: list[Any] | None = None, outer: tuple[Any, ...] = ()):
+async def _turn(callbacks: list[Any] | None = None, outer: tuple[Any, ...] = (), answer: str = ANSWER):
     return await run_deep_turn(
-        [tool_call("execute", {"code": "export default async () => {}"}), AIMessage(ANSWER)],
+        [tool_call("execute", {"code": "export default async () => {}"}), AIMessage(answer)],
         [execute, law_lookup, knowledge_search, broken],
         outer=outer,
         licensed_text=True,
@@ -168,14 +168,22 @@ async def test_a_program_s_two_look_ups_are_cited_and_verified_as_direct_calls_w
     assert "[1]" in turn.answer_result["content"] and "[2]" in turn.answer_result["content"]
 
 
-async def test_the_model_sees_the_value_the_logs_and_the_keys_to_cite_not_each_call():
+async def test_a_program_s_look_ups_cited_by_the_ids_its_report_lists_bind_those_passages():
+    turn = await _turn(answer="In Wien höchstens 40 m [S1], in der Steiermark höchstens 35 m [S2].")
+
+    cited = [(source["number"], source["citation_key"]) for source in turn.answer_result["verified_sources"]]
+    assert cited == [(1, "Bauordnung für Wien, § 106"), (2, "Steiermärkisches Baugesetz, § 30")]
+    assert "[S1]" not in turn.answer_result["content"] and "40 m [1]" in turn.answer_result["content"]
+
+
+async def test_the_model_sees_the_value_the_logs_and_the_ids_to_cite_not_each_call():
     turn = await _turn()
 
     (report,) = [m for m in turn.messages if isinstance(m, ToolMessage) and m.name == "execute"]
     assert "value: " in report.content and "stdout:\ncompared 2 states" in report.content
     assert "sources this run registered: 3." in report.content
-    assert "- Bauordnung für Wien, § 106" in report.content
-    assert "- Steiermärkisches Baugesetz, § 30" in report.content
+    assert "- [S1] Bauordnung für Wien, § 106" in report.content
+    assert "- [S2] Steiermärkisches Baugesetz, § 30" in report.content
     assert [m.name for m in turn.messages if isinstance(m, ToolMessage)] == ["execute"]
 
 

@@ -12,11 +12,13 @@ from agent.cards.surface_card import SURFACE_LAYOUTS
 from agent.cards.surface_card import SURFACE_TEXT
 from agent.cards.surface_card import SurfaceCard
 from agent.citations.markdown_code import map_outside_code
+from agent.citations.passage_ids import number_passage_ids
 from agent.citations.references import expand_grouped_citations
 
 _CITATION = re.compile(r"([ \t ]*)(?<!\[)\[(\d+)\](?![\](])")
 
 _NO_MERGES: Mapping[int, int] = {}
+_NO_IDS: Mapping[str, int] = {}
 
 BLANK_TEXT = "—"
 
@@ -26,6 +28,7 @@ def recite_text(
     renumber: Mapping[int, int],
     cited: Collection[int],
     merged: Mapping[int, int] = _NO_MERGES,
+    ids: Mapping[str, int] = _NO_IDS,
 ) -> str:
 
     def replace(match: re.Match[str]) -> str:
@@ -36,7 +39,7 @@ def recite_text(
 
     return map_outside_code(
         text,
-        lambda prose: _CITATION.sub(replace, expand_grouped_citations(prose)),
+        lambda prose: _CITATION.sub(replace, expand_grouped_citations(number_passage_ids(prose, ids))),
         unterminated_fence_is_code=False,
     )
 
@@ -46,11 +49,12 @@ def recite_surface(
     renumber: Mapping[int, int],
     cited: Collection[int],
     merged: Mapping[int, int] = _NO_MERGES,
+    ids: Mapping[str, int] = _NO_IDS,
 ) -> dict[str, Any]:
     if card.get("type") != "surface":
         return card
     components = [
-        {**component, "text": recite_text(str(component.get("text", "")), renumber, cited, merged)}
+        {**component, "text": recite_text(str(component.get("text", "")), renumber, cited, merged, ids)}
         if component.get("component") == SURFACE_TEXT
         else component
         for component in card.get("components", [])

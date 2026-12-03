@@ -46,7 +46,12 @@ export function measureStepPlace(action: StoredAction): MeasureStepPlace | null 
     shape,
     box,
     place: {
-      document: { id: action.documentId, name: action.target, shelf: 'stored' },
+      document: {
+        id: action.documentId,
+        name: action.target,
+        ...(action.title ? { title: action.title } : {}),
+        shelf: 'stored',
+      },
       page: firstPage(action.pages) ?? 1,
       frame: 'page',
       region: [x0, y0, x1 - x0, y1 - y0],

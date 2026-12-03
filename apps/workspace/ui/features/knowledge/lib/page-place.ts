@@ -4,6 +4,7 @@ import type { PageRegion } from './page-region'
 export interface PlaceDocument {
   id: string | null
   name: string
+  title?: string
   shelf: 'stored' | 'base'
 }
 

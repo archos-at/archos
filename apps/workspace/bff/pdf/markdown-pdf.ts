@@ -43,6 +43,7 @@ export interface MarkdownPdfOptions {
   facts?: DocumentFact[]
   createdAt?: string
   cards?: unknown
+  citations?: unknown
   locale?: string
   marking: AiProvenanceMarking
   branding?: DocumentChrome
@@ -119,6 +120,7 @@ export async function renderMarkdownPdf(
       facts: options.facts,
       createdAt: options.createdAt,
       cards: options.cards,
+      citations: options.citations,
       locale: options.locale,
       diagramPlaceholder: options.diagramPlaceholder,
       aiProvenance: options.marking,

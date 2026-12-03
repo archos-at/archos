@@ -1220,8 +1220,13 @@ unsupported.
 It is charged to the research budget like a search, because it reads evidence
 and that budget is what bounds evidence-gathering; it is simply the cheapest
 thing the budget can buy. The live line names what is being read rather than a
-corpus: `status.retrieval.punkt` / `status.retrieval.page`
-("Liest OIB-Richtlinie 2, Pkt. 3.5.2").
+corpus: `status.retrieval.clause` / `status.retrieval.page`
+("Liest OIB-Richtlinie 2, Ausgabe Mai 2023, Pkt. 3.5.2"). The document is the title
+the session's sources carry for that file (`person_document_name` in
+`common/tool_calls.py`), or the file's own name for the person's upload; a stored
+corpus file no search has titled reads `status.retrieval.read` ("Liest ein
+Dokument …"). The announcement names no page: it is written before the call
+runs, so the pages are said by the call's action row, from what was served.
 
 A fetch it already made this turn was not made twice: the retired chat loop derived a
 signature per call (`fetch_signature` in `common/tool_calls.py`: the tool plus

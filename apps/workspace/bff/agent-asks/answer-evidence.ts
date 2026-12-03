@@ -1,18 +1,20 @@
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { CITATION_PARAM, encodeCitationLink } from '@/features/chat/lib/citations/deep-link'
-import { citedLoci, isHttpUrl, refHost } from '@/features/chat/lib/citations/model'
+import { citedLoci, isHttpUrl } from '@/features/chat/lib/citations/model'
+import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
-import { sourceLine } from '@/shared/citation-style'
 import type { AskAnswerEvidence } from './ask-wire'
 
 interface EvidenceMessage {
   metadata: unknown
   createdAt: Date | string
 }
+
+const UNTITLED_SOURCE = 'Untitled source'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -42,12 +44,12 @@ function sourcesOf(
       pages.add(locus.page)
       sources.push({
         documentId: document.id,
-        name: document.title,
+        name: sourceTitle(document, UNTITLED_SOURCE),
         ...(locus.page !== undefined && { page: locus.page }),
         ...(locus.clause !== undefined && { clause: locus.clause }),
         kind: document.kind,
         url: outbound ?? `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
-        citation: sourceLine({ ...document, host: refHost({ document }), locus: locus.clause, page: locus.page }, answeredAt, thread.styles),
+        citation: sourceLabel({ document, locus }, { untitled: UNTITLED_SOURCE, now: answeredAt, styles: thread.styles, withUrl: true }),
       })
     }
   }

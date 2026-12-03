@@ -156,7 +156,7 @@ async def settle_answer(
     sanitized = sanitize_report(dialect.text)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
-    _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations)
+    _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)
 
     from agent.tools.look.cards import place_look_cards
     from agent.tools.look.cards import relied_readings

@@ -84,8 +84,8 @@ describe('AnswerActions', () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     expect(copied()).toContain('## Sources')
-    expect(copied()).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, p. 18')
-    expect(copied()).toContain('oib-rl_2_ausgabe_mai_2023.pdf')
+    expect(copied()).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18')
+    expect(copied()).not.toContain('oib-rl_2_ausgabe_mai_2023.pdf')
   })
 
   test('renders the plain copy as a fallback when the answer has no sources', () => {

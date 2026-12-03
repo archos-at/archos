@@ -1,0 +1,772 @@
+{
+ "$comment": "A stored building-law answer as conversation-message-list returned it on dev (2026-12-03, s_939af355, „was weißt du zur oib 2“) with include=steps,citations,metadata: its thinking steps name the corpus file (cut off) where the sources carry the title, and announce pages 2-3 where page 2 was read. Author fields dropped, round 0 cut to ten of its 25 hits, snippets and answer shortened. Read by /dev/derivation-records?case=oib-2 and the Herleitung text guard.",
+ "question": {
+  "id": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+  "role": "user",
+  "content": "was weißt du zur oib 2",
+  "createdAt": "2026-12-03T08:49:28.157Z",
+  "metadata": {
+   "messageType": "user",
+   "provenance": {
+    "thinkingSteps": [
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:documents",
+      "kind": "status",
+      "slot": "documents",
+      "detail": {
+       "shelves": [
+        "base",
+        "office_shelf",
+        "session",
+        "personal"
+       ]
+      },
+      "timestamp": "2026-12-03T08:49:28.420Z",
+      "turnEvent": {
+       "key": "status.documents.several"
+      }
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:retrieval:0",
+      "kind": "retrieval",
+      "round": 0,
+      "timestamp": "2026-12-03T08:49:32.018Z",
+      "turnEvent": {
+       "key": "status.retrieval.withQuery",
+       "tools": [
+        "knowledge_search"
+       ],
+       "values": {
+        "query": "OIB-Richtlinie 2 Brandschutz Au…",
+        "corpus": "knowledge"
+       }
+      }
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:checkpoint:0",
+      "kind": "status",
+      "slot": "checkpoint:0",
+      "detail": {
+       "round": 0,
+       "source": "none",
+       "hasConclusion": false
+      },
+      "timestamp": "2026-12-03T08:49:32.020Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "tool:01a23b18-3575-7cb3-a2ed-4c3efcd553cf",
+      "kind": "tool",
+      "tool": "knowledge_search",
+      "timestamp": "2026-12-03T08:49:32.029Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "action:1b8f233900e1485b",
+      "kind": "action",
+      "round": 0,
+      "action": {
+       "mode": "meaning",
+       "verb": "search",
+       "query": "OIB-Richtlinie 2 Brandschutz Ausgabe Mai 2023 Geltungsbereich Inhalt Brandabschnitte Fluchtwege Gebäudeklassen",
+       "counts": {
+        "hits": 25,
+        "documents": 8
+       },
+       "status": "ok",
+       "elapsedMs": 1847
+      },
+      "callId": "1b8f233900e1485b",
+      "timestamp": "2026-12-03T08:49:32.032Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "sources:0:knowledge_search:628e7441",
+      "kind": "sources",
+      "tool": "knowledge_search",
+      "round": 0,
+      "callId": "1b8f233900e1485b",
+      "timestamp": "2026-12-03T08:49:33.872Z",
+      "traceLanes": [
+       {
+        "key": "building_law_oib",
+        "kind": "building_law",
+        "label": "OIB-Richtlinie",
+        "signal": "law",
+        "sources": [
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "Pkt. 12 p.23"
+         },
+         {
+          "name": "oib-rl-2-2019-text-4a5eab72c567.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe April 2019",
+          "detail": "Pkt. 12 p.21"
+         },
+         {
+          "name": "oib-rl-2-1-2023-text-5d18b01a22e0.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2.1, Ausgabe Mai 2023",
+          "detail": "p.1"
+         },
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "Pkt. 0 p.4"
+         },
+         {
+          "name": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
+          "detail": "Pkt. 2.4 p.5"
+         },
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "Pkt. 5.3.5 p.14"
+         },
+         {
+          "name": "oib-rl-6-2025-text-bc35d3dee230.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 6, Ausgabe September 2025",
+          "detail": "p.15"
+         },
+         {
+          "name": "oib-rl-2-2-2023-text-319b87677421.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
+          "detail": "Pkt. 5.5.2 p.7"
+         },
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "Pkt. 7.3.1 p.16"
+         },
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 0,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "Pkt. 5.1.4 p.13"
+         }
+        ],
+        "hitCount": 10
+       }
+      ]
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:retrieval:1",
+      "kind": "retrieval",
+      "round": 1,
+      "timestamp": "2026-12-03T08:49:37.878Z",
+      "turnEvent": {
+       "key": "status.retrieval.page",
+       "tools": [
+        "read_file"
+       ],
+       "values": {
+        "page": "2-3",
+        "document": "oib-rl-2-2023-text-80c174ce27a0…"
+       }
+      }
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:checkpoint:1",
+      "kind": "status",
+      "slot": "checkpoint:1",
+      "detail": {
+       "round": 1,
+       "source": "none",
+       "hasConclusion": false
+      },
+      "timestamp": "2026-12-03T08:49:37.880Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "tool:01a23b18-4c5a-7711-902c-aaf9d9628b91",
+      "kind": "tool",
+      "tool": "read_file",
+      "detail": {
+       "mount": "law"
+      },
+      "timestamp": "2026-12-03T08:49:37.890Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "action:ef55892e4dc946e8",
+      "kind": "action",
+      "round": 1,
+      "action": {
+       "verb": "read",
+       "pages": "2",
+       "shelf": "base",
+       "counts": {
+        "hits": 1,
+        "documents": 1
+       },
+       "status": "ok",
+       "target": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+       "elapsedMs": 56
+      },
+      "callId": "ef55892e4dc946e8",
+      "timestamp": "2026-12-03T08:49:37.891Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "sources:1:read_file:3e087233",
+      "kind": "sources",
+      "tool": "read_file",
+      "round": 1,
+      "callId": "ef55892e4dc946e8",
+      "timestamp": "2026-12-03T08:49:37.941Z",
+      "traceLanes": [
+       {
+        "key": "building_law_oib",
+        "kind": "building_law",
+        "label": "OIB-Richtlinie",
+        "signal": "law",
+        "sources": [
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 1,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "p.2"
+         }
+        ],
+        "hitCount": 1
+       }
+      ]
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:retrieval:2",
+      "kind": "retrieval",
+      "round": 2,
+      "timestamp": "2026-12-03T08:49:41.276Z",
+      "turnEvent": {
+       "key": "status.retrieval.page",
+       "tools": [
+        "read_file"
+       ],
+       "values": {
+        "page": "4-5",
+        "document": "oib-rl-2-2023-text-80c174ce27a0…"
+       }
+      }
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:checkpoint:2",
+      "kind": "status",
+      "slot": "checkpoint:2",
+      "detail": {
+       "round": 2,
+       "source": "none",
+       "hasConclusion": false
+      },
+      "timestamp": "2026-12-03T08:49:41.278Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "tool:01a23b18-599f-7310-b20e-81ecf9bdc58f",
+      "kind": "tool",
+      "tool": "read_file",
+      "detail": {
+       "mount": "law"
+      },
+      "timestamp": "2026-12-03T08:49:41.283Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "action:701f1b2f40964301",
+      "kind": "action",
+      "round": 2,
+      "action": {
+       "verb": "read",
+       "pages": "4-5",
+       "shelf": "base",
+       "counts": {
+        "hits": 2,
+        "documents": 1
+       },
+       "status": "ok",
+       "target": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+       "elapsedMs": 45
+      },
+      "callId": "701f1b2f40964301",
+      "timestamp": "2026-12-03T08:49:41.284Z"
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "sources:2:read_file:5b35fbd0",
+      "kind": "sources",
+      "tool": "read_file",
+      "round": 2,
+      "callId": "701f1b2f40964301",
+      "timestamp": "2026-12-03T08:49:41.328Z",
+      "traceLanes": [
+       {
+        "key": "building_law_oib",
+        "kind": "building_law",
+        "label": "OIB-Richtlinie",
+        "signal": "law",
+        "sources": [
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 2,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "p.4"
+         },
+         {
+          "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+          "round": 2,
+          "shelf": "base",
+          "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+          "detail": "p.5"
+         }
+        ],
+        "hitCount": 2
+       }
+      ]
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:synthesis",
+      "kind": "status",
+      "slot": "synthesis",
+      "timestamp": "2026-12-03T08:49:52.642Z",
+      "turnEvent": {
+       "key": "status.synthesis"
+      }
+     },
+     {
+      "isComplete": true,
+      "userMessageId": "4bd83efe-27e3-4e86-9594-17e7e6dbed5f",
+      "id": "status:citations",
+      "kind": "status",
+      "slot": "citations",
+      "detail": {
+       "source_count": 23
+      },
+      "timestamp": "2026-12-03T08:49:52.673Z",
+      "turnEvent": {
+       "key": "status.citations"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "answer": {
+  "id": "401a8ee3-0c41-513c-acc5-e164c5acf71f",
+  "role": "assistant",
+  "content": "Die **OIB-Richtlinie 2** behandelt den baulichen Brandschutz von Gebäuden. Für sonstige Bauwerke sind ihre Bestimmungen sinngemäß anzuwenden. [1]\n\n| Planungsthema | Was die Richtlinie behandelt |\n|---|---|\n| Brandabschnitte | Größe, Trennung und Öffnungen zwischen Brandabschnitten [2] |\n| Flucht und Rettung | Fluchtwege und mögliche Rettungswege [3] |\n| Besondere Nutzungen | Zusätzliche Bestimmungen etwa für Schulen und Beherbergungsstätten [4] |\n| Bestand | Abweichungen für bestehende Bauteile unter den Voraussetzungen von Punkt 12 [5] |\n\n## Quellen\n- [1] [KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.4\n- [2] [KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.5\n- [3] [KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.13\n- [4] [KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.16\n- [5] [KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.23\n",
+  "createdAt": "2026-12-03T08:49:52.912Z",
+  "metadata": {
+   "messageType": "agent_response",
+   "citations": {
+    "v": 1,
+    "sources": [
+     {
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "page": 4,
+      "role": "binding",
+      "tool": "knowledge_search",
+      "as_of": "2026-12-03",
+      "route": {
+       "work_id": "work:wbtv",
+       "provision": "WBTV 2023, LGBl. 14/2024",
+       "designation": "WBTV"
+      },
+      "score": 1,
+      "shelf": "base",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "issuer": "Österreichisches Institut für Bautechnik",
+      "number": 1,
+      "origin": "kb",
+      "content": "[KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.4",
+      "snippet": "0 Vorbemerkungen\nDiese Richtlinie gilt für Gebäude. Für sonstige Bauwerke sind die Bestimmungen der Richtlinie sinngemäß anzuwenden.",
+      "work_id": "work:oib-rl-2",
+      "language": "de",
+      "file_name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "freshness": "check_due",
+      "collection": "base_corpus",
+      "edition_id": "edition:oib-rl-2-2023",
+      "lane_label": "OIB-Richtlinie",
+      "role_since": "2024-02-23",
+      "designation": "OIB-Richtlinie 2",
+      "document_id": "doc:base_corpus:oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "role_labels": [
+       "check_overdue",
+       "unchecked_since"
+      ],
+      "source_type": "knowledge_layer",
+      "text_status": "authentic",
+      "citation_key": "oib-rl-2-2023-text-80c174ce27a0.pdf, p.4",
+      "edition_label": "Ausgabe Mai 2023",
+      "binding_status": "declared_binding",
+      "clause": "0"
+     },
+     {
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "page": 5,
+      "role": "binding",
+      "tool": "read_file",
+      "as_of": "2026-12-03",
+      "route": {
+       "work_id": "work:wbtv",
+       "provision": "WBTV 2023, LGBl. 14/2024",
+       "designation": "WBTV"
+      },
+      "score": 1,
+      "shelf": "base",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "issuer": "Österreichisches Institut für Bautechnik",
+      "number": 2,
+      "origin": "kb",
+      "content": "[KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.5",
+      "snippet": "3.1 Brandabschnitte\n3.1.1 Für Brandabschnitte in oberirdischen Geschoßen gilt: …",
+      "work_id": "work:oib-rl-2",
+      "language": "de",
+      "file_name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "freshness": "check_due",
+      "collection": "base_corpus",
+      "edition_id": "edition:oib-rl-2-2023",
+      "lane_label": "OIB-Richtlinie",
+      "role_since": "2024-02-23",
+      "designation": "OIB-Richtlinie 2",
+      "document_id": "doc:base_corpus:oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "role_labels": [
+       "check_overdue",
+       "unchecked_since"
+      ],
+      "source_type": "knowledge_layer",
+      "text_status": "authentic",
+      "citation_key": "oib-rl-2-2023-text-80c174ce27a0.pdf, p.5",
+      "edition_label": "Ausgabe Mai 2023",
+      "binding_status": "declared_binding"
+     },
+     {
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "page": 13,
+      "role": "binding",
+      "tool": "knowledge_search",
+      "as_of": "2026-12-03",
+      "route": {
+       "work_id": "work:wbtv",
+       "provision": "WBTV 2023, LGBl. 14/2024",
+       "designation": "WBTV"
+      },
+      "score": 1,
+      "shelf": "base",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "issuer": "Österreichisches Institut für Bautechnik",
+      "number": 3,
+      "origin": "kb",
+      "content": "[KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.13",
+      "snippet": "5.1.4 Im Falle von Punkt 5.1.1 c) muss in jedem Geschoß mit Aufenthaltsräumen zusätzlich …",
+      "work_id": "work:oib-rl-2",
+      "language": "de",
+      "file_name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "freshness": "check_due",
+      "collection": "base_corpus",
+      "edition_id": "edition:oib-rl-2-2023",
+      "lane_label": "OIB-Richtlinie",
+      "role_since": "2024-02-23",
+      "designation": "OIB-Richtlinie 2",
+      "document_id": "doc:base_corpus:oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "role_labels": [
+       "check_overdue",
+       "unchecked_since"
+      ],
+      "source_type": "knowledge_layer",
+      "text_status": "authentic",
+      "citation_key": "oib-rl-2-2023-text-80c174ce27a0.pdf, p.13",
+      "edition_label": "Ausgabe Mai 2023",
+      "binding_status": "declared_binding",
+      "clause": "5.1.4"
+     },
+     {
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "page": 16,
+      "role": "binding",
+      "tool": "knowledge_search",
+      "as_of": "2026-12-03",
+      "route": {
+       "work_id": "work:wbtv",
+       "provision": "WBTV 2023, LGBl. 14/2024",
+       "designation": "WBTV"
+      },
+      "score": 1,
+      "shelf": "base",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "issuer": "Österreichisches Institut für Bautechnik",
+      "number": 4,
+      "origin": "kb",
+      "content": "[KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.16",
+      "snippet": "7.3.1 Gebäude der Gebäudeklassen 1 und 2 … sind als Gebäude der Gebäudeklasse 3 einzustufen.",
+      "work_id": "work:oib-rl-2",
+      "language": "de",
+      "file_name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "freshness": "check_due",
+      "collection": "base_corpus",
+      "edition_id": "edition:oib-rl-2-2023",
+      "lane_label": "OIB-Richtlinie",
+      "role_since": "2024-02-23",
+      "designation": "OIB-Richtlinie 2",
+      "document_id": "doc:base_corpus:oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "role_labels": [
+       "check_overdue",
+       "unchecked_since"
+      ],
+      "source_type": "knowledge_layer",
+      "text_status": "authentic",
+      "citation_key": "oib-rl-2-2023-text-80c174ce27a0.pdf, p.16",
+      "edition_label": "Ausgabe Mai 2023",
+      "binding_status": "declared_binding",
+      "clause": "7.3.1"
+     },
+     {
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "page": 23,
+      "role": "binding",
+      "tool": "knowledge_search",
+      "as_of": "2026-12-03",
+      "route": {
+       "work_id": "work:wbtv",
+       "provision": "WBTV 2023, LGBl. 14/2024",
+       "designation": "WBTV"
+      },
+      "score": 1,
+      "shelf": "base",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "issuer": "Österreichisches Institut für Bautechnik",
+      "number": 5,
+      "origin": "kb",
+      "content": "[KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.23",
+      "snippet": "12 Bauführungen im Bestand\nBei Änderungen an bestehenden Bauwerken … nicht verschlechtert wird.",
+      "work_id": "work:oib-rl-2",
+      "language": "de",
+      "file_name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "freshness": "check_due",
+      "collection": "base_corpus",
+      "edition_id": "edition:oib-rl-2-2023",
+      "lane_label": "OIB-Richtlinie",
+      "role_since": "2024-02-23",
+      "designation": "OIB-Richtlinie 2",
+      "document_id": "doc:base_corpus:oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "role_labels": [
+       "check_overdue",
+       "unchecked_since"
+      ],
+      "source_type": "knowledge_layer",
+      "text_status": "authentic",
+      "citation_key": "oib-rl-2-2023-text-80c174ce27a0.pdf, p.23",
+      "edition_label": "Ausgabe Mai 2023",
+      "binding_status": "declared_binding",
+      "clause": "12"
+     }
+    ]
+   },
+   "stages": {
+    "confidence": {
+     "confidenceCheck": {
+      "level": "medium",
+      "status": "judged",
+      "findings": [],
+      "sourcesChecked": 5
+     },
+     "answerConfidence": "medium",
+     "answerConfidenceVersion": 2
+    }
+   },
+   "provenance": {
+    "reasoningEffort": "medium",
+    "retrievalLedger": [
+     {
+      "key": "status.retrieval.withQuery",
+      "docs": [
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "Pkt. 12 p.23",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-2019-text-4a5eab72c567.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe April 2019",
+        "detail": "Pkt. 12 p.21",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-1-2023-text-5d18b01a22e0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2.1, Ausgabe Mai 2023",
+        "detail": "p.1",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "Pkt. 0 p.4",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
+        "detail": "Pkt. 2.4 p.5",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "Pkt. 5.3.5 p.14",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-6-2025-text-bc35d3dee230.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 6, Ausgabe September 2025",
+        "detail": "p.15",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-2-2023-text-319b87677421.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
+        "detail": "Pkt. 5.5.2 p.7",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "Pkt. 7.3.1 p.16",
+        "repeat": false
+       },
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "Pkt. 5.1.4 p.13",
+        "repeat": false
+       }
+      ],
+      "hits": 25,
+      "index": 0,
+      "query": "OIB-Richtlinie 2 Brandschutz Au…",
+      "tools": [
+       "knowledge_search"
+      ],
+      "corpora": [
+       "knowledge"
+      ],
+      "newDocs": [],
+      "documents": 8
+     },
+     {
+      "key": "status.retrieval.page",
+      "docs": [
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "p.2",
+        "repeat": false
+       }
+      ],
+      "hits": 1,
+      "index": 1,
+      "tools": [
+       "read_file"
+      ],
+      "corpora": [
+       "knowledge"
+      ],
+      "newDocs": [],
+      "documents": 1
+     },
+     {
+      "key": "status.retrieval.page",
+      "docs": [
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "p.4",
+        "repeat": true
+       },
+       {
+        "name": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+        "shelf": "base",
+        "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "detail": "p.5",
+        "repeat": true
+       }
+      ],
+      "hits": 2,
+      "index": 2,
+      "tools": [
+       "read_file"
+      ],
+      "corpora": [
+       "knowledge"
+      ],
+      "newDocs": [],
+      "documents": 1
+     }
+    ],
+    "routingDecision": "shallow"
+   }
+  }
+ }
+}

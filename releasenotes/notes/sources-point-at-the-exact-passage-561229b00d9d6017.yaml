@@ -1,0 +1,13 @@
+---
+# area: answers
+improvements:
+  - >
+    Each source under an answer now points at the exact passage {productName}
+    relied on, even when two passages share a page or two editions share a
+    title. Before, such a source could open the other passage or edition.
+operators:
+  - >
+    The chat prompt now tells the model to cite each passage by the short id
+    its tool result shows and to write no sources list. A deployment that
+    serves the prompt from Langfuse needs the committed prompt pushed under its
+    label; until then answers keep the old form, which still resolves.

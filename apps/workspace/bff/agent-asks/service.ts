@@ -249,14 +249,21 @@ async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<Ask
     const messageId = askAnswerMessageId(row.conversationId, row.id)
     const message = await findMessageInConversation(row.conversationId, messageId)
     if (message) {
+      const styles = (await citationStylesFor(row.organizationId)) ?? undefined
       const evidence = answerEvidence(message, {
         conversationId: row.conversationId,
         projectId: conversation?.projectId ?? null,
         origin: configuredAppOrigin(),
-        styles: (await citationStylesFor(row.organizationId)) ?? undefined,
+        styles,
       })
       const projectValue = await projectValuesFor(message.content, conversation?.projectId ?? null, row.organizationId)
-      answer = { messageId, text: answerTextForAgent(message.content, { projectValue, cards: cardsOf(message.metadata) }), ...evidence }
+      answer = { messageId, text: answerTextForAgent(message.content, {
+          projectValue,
+          cards: cardsOf(message.metadata),
+          citations: citationsOf(message.metadata),
+          answeredAt: message.createdAt,
+          styles,
+        }), ...evidence }
     }
   }
   return {
@@ -413,3 +420,6 @@ export async function recordAskOutcome(request: TurnOutcomeRequest): Promise<boo
 
 const cardsOf = (metadata: unknown): unknown =>
   typeof metadata === 'object' && metadata !== null ? (metadata as { cards?: unknown }).cards : undefined
+
+const citationsOf = (metadata: unknown): unknown =>
+  typeof metadata === 'object' && metadata !== null ? (metadata as { citations?: unknown }).citations : undefined

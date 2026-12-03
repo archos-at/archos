@@ -133,16 +133,7 @@ def drop_locus_mismatches(
     entries = {
         citation["number"]: entry
         for citation in valid_citations
-        if (
-            entry := (
-                registry.entry_for_citation_key(citation["citation_key"])
-                if citation.get("citation_key")
-                else registry.entry_for_url(citation["url"])
-                if citation.get("url")
-                else None
-            )
-        )
-        is not None
+        if (entry := registry.entry_for_citation(citation)) is not None
     }
     mismatches = locus_mismatches(body, entries)
     if not mismatches:

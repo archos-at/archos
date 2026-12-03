@@ -1,6 +1,7 @@
 import { modernizeTurnEventKey } from '@/lib/conversations/legacy-turn-event'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { TOOL_STATUS_KEYS } from '@/shared/agent-tools.generated'
+import { nameForPerson } from './document-names'
 import { fileFormatNoun } from './file-format'
 
 export const TURN_EVENT_KEYS: Record<string, string> = {
@@ -14,6 +15,7 @@ export const TURN_EVENT_KEYS: Record<string, string> = {
   'status.retrieval.plain': 'thinking.turnStatus.',
   'status.retrieval.clause': 'thinking.turnStatus.',
   'status.retrieval.page': 'thinking.turnStatus.',
+  'status.retrieval.read': 'thinking.turnStatus.',
   'status.retrieval.requery': 'thinking.turnStatus.',
   'status.action.card': 'thinking.turnStatus.',
   'status.action.fileMake': 'thinking.turnStatus.',
@@ -42,6 +44,10 @@ const FORMAT_KEYS = new Set(['status.action.fileMake', 'status.action.fileRetry'
 
 const CORPUS_KEYS = new Set(['status.retrieval.withQuery', 'status.retrieval.plain'])
 
+const DOCUMENT_KEYS = new Set(['status.retrieval.page', 'status.retrieval.clause'])
+
+const UNNAMED_READ_KEY = 'status.retrieval.read'
+
 const CORPUS_IDS = new Set(['knowledge', 'ris', 'web', 'documents', 'ifc', 'otherProjects'])
 
 export type StepEventTranslator = (
@@ -64,11 +70,13 @@ export const renderTurnEventKey = (
   values: Record<string, string> | undefined,
   t: StepEventTranslator
 ): string | null => {
-  const key = modernizeTurnEventKey(storedKey)
+  const modern = modernizeTurnEventKey(storedKey)
+  const document = DOCUMENT_KEYS.has(modern) ? nameForPerson(values?.document) : undefined
+  const key = document === null ? UNNAMED_READ_KEY : modern
   const prefix = TURN_EVENT_KEYS[key] ?? FOLD_EVENT_KEYS[key]
   if (prefix === undefined) return null
 
-  const vars: Record<string, string> = { ...(values ?? {}) }
+  const vars: Record<string, string> = { ...(values ?? {}), ...(document ? { document } : {}) }
   if (CORPUS_KEYS.has(key)) {
     const phrase = corpusPhrase(vars.corpus ?? '', t)
     if (!phrase) return null

@@ -61,6 +61,6 @@ submission). A past day is read only from {name} version documents of that day, 
 text; today or a later day reads today's text, and says so.
 
 Returns:
-    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key to copy verbatim, and the \
-provision's text. A miss says what was searched, which {word} was assumed and where that came from, what \
+    str: Numbered passages, each with Source, Dokumentart, Punkt, a Citation key, and the provision's text. \
+A miss says what was searched, which {word} was assumed and where that came from, what \
 matched but was not read, and one concrete retry."""

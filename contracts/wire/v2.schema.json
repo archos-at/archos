@@ -224,7 +224,7 @@
             }
           ],
           "default": null,
-          "description": "The pages or Punkt read, e.g. '2-3', 'Pkt. 3.5'.",
+          "description": "Pages or Punkt served: '2-3', 'Pkt. 3.5'.",
           "title": "Pages"
         },
         "query": {
@@ -302,6 +302,20 @@
           "default": null,
           "description": "Folder path, document name, project or operation, in words.",
           "title": "Target"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its title and edition; said, not `target`.",
+          "title": "Title"
         },
         "verb": {
           "enum": [
