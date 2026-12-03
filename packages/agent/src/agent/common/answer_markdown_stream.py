@@ -14,7 +14,7 @@ _SHORT_LINE_RE = re.compile(rf"[^\S\n]*(?:\S[^\S\n]*){{0,{_LINE_HOLD}}}\Z")
 _FENCE_RE = re.compile(r"[^\S\n]{0,3}(`{3,}|~{3,})[^\S\n]*([^`\s]*)[^`\n]*")
 _HEADER_LINE_RE = re.compile(rf"[^\S\n]*({'|'.join(HEADER_KEYS)})[^\S\n]*:[^\S\n]*(\S.*?)[^\S\n]*", re.IGNORECASE)
 _HEADER_START_RE = re.compile(rf"[^\S\n]*({'|'.join(HEADER_KEYS)})[^\S\n]*:", re.IGNORECASE)
-_MARKER_PREFIX_RE = re.compile(r"\[(?:\d[\d,\s–-]*|\[(?:c(?:a(?:r(?:d(?::\s*\d*\s*\]?)?)?)?)?)?)?$")
+_MARKER_PREFIX_RE = re.compile(r"\[(?:\d[\d,\s–-]*|S(?:\d[\d,;\sS]*)?|\[(?:c(?:a(?:r(?:d(?::\s*\d*\s*\]?)?)?)?)?)?)?$")
 CARD_FENCE_INFO = "card"
 FRONT_MATTER_DELIMITER = "---"
 

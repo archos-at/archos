@@ -93,6 +93,7 @@ def token_text(token: Any) -> str:
 
 MODEL_NODE = "model"
 _HANDED_MARKER_RE = re.compile(r"\[\[card:(\d+)\]\]")
+_PASSAGE_ID_HINT_RE = re.compile(r"\[S\d", re.IGNORECASE)
 
 LiveForCall = Callable[[frozenset[int]], Live | None]
 
@@ -243,7 +244,7 @@ class MessagesAnswerRelay:
         return self._guarded("card", lambda live: live.card(payload))
 
     def _placed(self, text: str) -> str:
-        if "[[card:" not in text:
+        if "[[card:" not in text and not _PASSAGE_ID_HINT_RE.search(text):
             return text
         placed = self._guarded("placement", lambda live: live.place(text))
         return placed if isinstance(placed, str) else text

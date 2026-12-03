@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import replace
 
 from agent.citations.citation_keys import parse_citation_key
 from agent.citations.citation_keys import path_in_citation
@@ -15,6 +17,7 @@ from agent.citations.entries import CitationVerificationResult
 from agent.citations.entries import SourceEntry
 from agent.citations.extraction import URL_TRIM_CHARS
 from agent.citations.labelled_sources import number_labelled_sources
+from agent.citations.passage_ids import bind_passage_ids
 from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.references import REFERENCE_SECTION_RE
@@ -23,6 +26,7 @@ from agent.citations.references import document_identity
 from agent.citations.references import drop_url
 from agent.citations.references import is_digest_shaped_line
 from agent.citations.references import is_knowledge_citation
+from agent.citations.registry import Passage
 from agent.citations.registry import SourceRegistry
 from agent.citations.report_layout import ORIGIN_TOKEN_RE
 from agent.citations.report_layout import drop_inline_citations_not_in
@@ -43,14 +47,30 @@ class _LineSource:
     citation_key: str | None = None
     line_url: str | None = None
     reason: str | None = None
+    passage: str | None = None
 
     def entry(self, registry: SourceRegistry) -> SourceEntry | None:
+        if self.passage and (passage := registry.passage(self.passage)) is not None:
+            return passage.entry
         if self.url:
             return registry.entry_for_url(self.url)
         return registry.entry_for_citation_key(self.citation_key) if self.citation_key else None
 
 
+def _passage_source(passage: Passage) -> _LineSource:
+    held = passage.held
+    if held.citation_key:
+        return _LineSource(citation_key=held.citation_key, passage=passage.id)
+    return _LineSource(url=held.url, passage=passage.id)
+
+
+_LINE_PASSAGE_ID_RE = re.compile(r"^\s*\[(S\d{1,5})\]", re.IGNORECASE)
+
+
 def resolve_source_line(match_text: str, registry: SourceRegistry) -> _LineSource:
+    id_match = _LINE_PASSAGE_ID_RE.match(match_text)
+    if id_match and (passage := registry.passage(id_match.group(1))) is not None:
+        return _passage_source(passage)
     if is_digest_shaped_line(match_text):
         return _LineSource(reason="digest_line_not_citable")
     url_match = URL_IN_LINE_RE.search(match_text)
@@ -95,6 +115,37 @@ def verify_citations(
     reference_sources: Sequence[SourceEntry | None] | None = None,
     drop_unresolved: bool = False,
     check_locus: bool = False,
+    bound: Mapping[int, str] | None = None,
+) -> CitationVerificationResult:
+    binding = bind_passage_ids(report_text, registry) if bound is None else None
+    if binding is not None:
+        report_text, bound = binding.text, binding.bound
+    verified = _verify_bound(
+        report_text,
+        registry,
+        reference_sources=reference_sources,
+        drop_unresolved=drop_unresolved,
+        check_locus=check_locus,
+        bound=bound or {},
+    )
+    if binding is None:
+        return verified
+    return replace(
+        verified,
+        removed_citations=[*binding.removed(), *verified.removed_citations],
+        unknown_passage_ids=list(binding.unknown),
+        cited_by_id=True,
+    )
+
+
+def _verify_bound(
+    report_text: str,
+    registry: SourceRegistry,
+    *,
+    reference_sources: Sequence[SourceEntry | None] | None,
+    drop_unresolved: bool,
+    check_locus: bool,
+    bound: Mapping[int, str],
 ) -> CitationVerificationResult:
     report_text = number_labelled_sources(normalize_citation_syntax(report_text))
 
@@ -109,10 +160,6 @@ def verify_citations(
         "[CitationVerify] Starting verification against %d registered source(s)",
         len(all_sources),
     )
-    logger.debug(
-        "[CitationVerify] Registered URLs: %s",
-        [s.url for s in all_sources if s.url],
-    )
 
     located = _locate_source_section(report_text, reference_sources)
     if isinstance(located, CitationVerificationResult):
@@ -121,7 +168,7 @@ def verify_citations(
     body = report_text[:ref_start]
     ref_section = normalize_source_section_layout(report_text[ref_start:])
 
-    lines = _parse_source_lines(ref_section, registry)
+    lines = _parse_source_lines(ref_section, registry, bound)
     duplicate_rewrites = lines.dedupe()
 
     body = _rewrite_numbers(body, duplicate_rewrites)
@@ -147,6 +194,7 @@ def verify_citations(
         verified_report=cleaned_body + cleaned_ref_section,
         removed_citations=lines.removed,
         valid_citations=lines.valid,
+        bound={c["number"]: c["passage"] for c in lines.valid if c.get("passage")},
     )
 
 
@@ -204,7 +252,7 @@ class _SourceLines:
         duplicate_rewrites: dict[int, int] = {}  # duplicate_num -> canonical_num
         deduped_valid: list[dict] = []
         for c in self.valid:
-            key = c["url"] or c["citation_key"]
+            key = c.get("passage") or c["url"] or c["citation_key"]
             if key is None:
                 deduped_valid.append(c)
                 continue
@@ -248,7 +296,7 @@ class _SourceLines:
         return "\n".join(cleaned_ref_lines)
 
 
-def _parse_source_lines(ref_section: str, registry: SourceRegistry) -> _SourceLines:
+def _parse_source_lines(ref_section: str, registry: SourceRegistry, bound: Mapping[int, str]) -> _SourceLines:
     lines = _SourceLines()
     for line_match in CITATION_LINE_RE.finditer(ref_section):
         num = int(line_match.group(1))
@@ -259,14 +307,16 @@ def _parse_source_lines(ref_section: str, registry: SourceRegistry) -> _SourceLi
         already_tokenized = token_match is not None
         match_text = ref_text[token_match.end() :] if token_match else ref_text
 
-        source = resolve_source_line(match_text, registry)
+        passage = registry.passage(bound[num]) if num in bound else None
+        source = _passage_source(passage) if passage is not None else resolve_source_line(match_text, registry)
         if source.reason is not None:
             log = logger.info if source.reason == "url_not_in_registry" else logger.debug
             log("[CitationVerify]   [%d] REMOVE — %s: %s", num, source.reason, ref_text[:80])
             lines.removed.append({"number": num, "line": full_line, "reason": source.reason})
             continue
         logger.debug("[CitationVerify]   [%d] VALID  — %s", num, source.url or source.citation_key)
-        lines.valid.append({"number": num, "url": source.url, "citation_key": source.citation_key, "line": full_line})
+        valid = {"number": num, "url": source.url, "citation_key": source.citation_key, "line": full_line}
+        lines.valid.append({**valid, "passage": source.passage} if source.passage else valid)
         if source.url and source.line_url and source.line_url != source.url:
             lines.url_replacements[source.line_url] = source.url
         if source.citation_key and source.line_url:

@@ -4,6 +4,7 @@ import re
 from collections.abc import Sequence
 
 from agent.citations.entries import SourceEntry
+from agent.citations.passage_ids import cites_passage_ids
 from agent.citations.references import FOOTNOTE_INLINE_CITATION_RE
 from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.report_layout import plain_spaces
@@ -15,7 +16,7 @@ _SHORT_NAME_SEPARATOR = " – "
 
 
 def law_named_but_uncited(answer: str, read: Sequence[SourceEntry]) -> dict[str, list[str]]:
-    if INLINE_CITATION_RE.search(answer) or FOOTNOTE_INLINE_CITATION_RE.search(answer):
+    if INLINE_CITATION_RE.search(answer) or FOOTNOTE_INLINE_CITATION_RE.search(answer) or cites_passage_ids(answer):
         return {}
     text = plain_spaces(answer).casefold()
     named: dict[str, list[str]] = {}

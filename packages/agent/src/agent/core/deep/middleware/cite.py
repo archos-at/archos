@@ -13,6 +13,8 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langgraph.runtime import Runtime
 
+from agent.citations.registry import SourceRegistry
+from agent.citations.session import get_session_registry
 from agent.citations.session import get_turn_captures
 from agent.citations.uncited_law import law_named_but_uncited
 from agent.common import content_to_text
@@ -28,14 +30,20 @@ CITE_ASKED = "cite_asked"
 CITE_ANCHOR = (
     "Your answer names {works} and cites no passage, though this turn read these passages of it: {keys}. "
     "Write the answer again with the same content and no further tool calls: cite the passage that states "
-    "what you say inline as [1], and close with the sources heading and its line, the citation key copied exactly."
+    "what you say inline by its id, and write no sources list."
 )
 
 
-def cite_anchor(named: dict[str, list[str]]) -> str:
+def cite_anchor(named: dict[str, list[str]], registry: SourceRegistry | None = None) -> str:
     works = ", ".join(named)
-    keys = "; ".join(f"`{key}`" for keys in named.values() for key in keys)
+    keys = "; ".join(_passages_of(key, registry) for keys in named.values() for key in keys)
     return CITE_ANCHOR.format(works=works, keys=keys)
+
+
+def _passages_of(key: str, registry: SourceRegistry | None) -> str:
+    held = registry.entry_for_citation_key(key) if registry is not None else None
+    ids = registry.passage_ids_for(held) if registry is not None and held is not None else []
+    return " ".join(f"[{passage_id}]" for passage_id in ids) + f" `{key}`" if ids else f"`{key}`"
 
 
 class CiteWhatWasReadMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
@@ -63,7 +71,7 @@ class CiteWhatWasReadMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             return None
         logger.info("Cite: the answer names %s without a citation; it is written again once", list(named))
         emit_step_span("turn.cite_again", {"works": list(named)}, {"asked": True})
-        return {CITE_ASKED: cite_anchor(named), "jump_to": "model"}
+        return {CITE_ASKED: cite_anchor(named, get_session_registry()), "jump_to": "model"}
 
 
 def middleware(build: BuildContext) -> list[Any]:

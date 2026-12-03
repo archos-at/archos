@@ -158,8 +158,8 @@ class CodeTools:
         shown = self.sources[:MAX_LISTED]
         more = len(self.sources) - len(shown)
         return [
-            f"sources this run registered: {len(self.sources)}. Cite each as you would after a direct call, "
-            "with its key exactly as written here; a passage the value does not show, read before you rely on it.",
+            f"sources this run registered: {len(self.sources)}. Cite each by its id as you would after a direct call; "
+            "a passage the value does not show, read before you rely on it.",
             *(f"- {key}" for key in shown),
             *([f"- … and {more} more"] if more else []),
         ]
