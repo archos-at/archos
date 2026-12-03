@@ -203,6 +203,22 @@ describe('the count card', () => {
     await userEvent.click(screen.getByTestId('sheet-count-card-collapse'))
     expect(screen.getByTestId('sheet-count-card')).toHaveAttribute('data-compact')
   })
+
+  it('says in the bar when some may be missing, and says nothing when the count is whole', () => {
+    const { unmount } = render(<span />)
+    unmount()
+    countCard({ compact: true, hits: HITS.slice(0, 2), places: 0 })
+    expect(screen.queryByTestId('sheet-count-missing')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['partly looked at', { partial: true }],
+    ['places not looked at', { notes: { exampleInLegend: false, notLookedAt: 2, leftOut: 0 } }],
+    ['symbols left out', { notes: { exampleInLegend: false, notLookedAt: 0, leftOut: 5 } }],
+  ])('says in the bar that some may be missing when %s', (_, overrides) => {
+    countCard({ compact: true, ...overrides })
+    expect(screen.getByTestId('sheet-count-missing')).toHaveTextContent('some may be missing')
+  })
 })
 
 describe('the room card', () => {
