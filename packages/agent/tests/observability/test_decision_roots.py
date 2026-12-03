@@ -173,11 +173,11 @@ def test_inside_a_turn_the_decision_stays_a_step_of_the_turn(exporter, monkeypat
         stream.subscribe(lambda step: None)
         ContextState.get().event_stream.set(stream)
         assert decision_trace.turn_is_open()
-        _decide("rooms:reading")
+        _decide("sheet:reading")
 
     _isolated(turn)
 
-    assert steps == ["decide.rooms:reading"]
+    assert steps == ["decide.sheet:reading"]
     assert _spans(exporter) == []
 
 

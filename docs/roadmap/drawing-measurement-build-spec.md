@@ -1035,6 +1035,60 @@ for the person's review view (`document-measure`, no points), the agent
     outer walls and light partitions is one room; an opening wider than 1.2 m leaves
     the room open; the room schedule check does not yet pass the person's calibrations.
 
+### One reading of the whole sheet (2026-12-03)
+
+On the real Lacknergasse plans (Dev, "Holzbau Wien") the rooms carry numbers that a
+legend explains, faint grey dashed axes split rooms, and walls are drawn in several
+weights. Detection listed wall fills and door pockets as rooms and named none of them.
+Counting refused on "too many lines" and on any symbol the linework did not repeat
+exactly.
+
+* **As built:**
+  * *Faint lines are no walls* (`sheet_room.faint`): a stroke lighter than 80 % grey, or
+    a white fill, is neither a barrier nor a hatch line.
+  * *One reading per page* (`drawings/sheet_reading.py`, ADR-0064 use 14). It decides
+    which printed texts label rooms, which legend line says what each means, and
+    whether each unlabelled space is a room and what for. It is one decision call per
+    page, kept with the sheet (per document version). Each label takes, from the
+    heaviest weight to the lightest, the face holding that one label
+    (`sheet_rooms._outline_for`). A label whose walls do not close is listed as "seen
+    on the sheet, area not measured", with empty `points`. Faces nobody claims are
+    dropped. Without the decision model the closed outlines are listed as before. The
+    wire adds `label`, `name` and `use` to a room and `read` to the list.
+  * *Count, one kind in an area* (`sheet_count.count`, `symbol_candidates.py`,
+    `symbol_look.py`). The area is two corners, or none for the page. The kind is a
+    third point at one symbol (or a box around one alone, counted on the whole page), or
+    `what` in words. The places looked at are the symbol-sized groups of touching thin
+    lines, or the ink blobs of a scan. The decision model looks at each, framed in red
+    beside the example, in parallel, and answers whether it is the same kind. Sure
+    (0.75 or more) places are `boxes`; doubtful ones, or ones only the linework
+    matched, are `unsure`. The kinds seen are `suggestions` of what to count next. The
+    linework match of the example only confirms and places. A count never refuses: an
+    area with no symbol answers 0, a scan is counted from its image.
+  * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,
+    `tests/drawings/test_legend_numbered_plan.py`): hatched poché walls, door swings, a
+    door pocket, columns, windows, six WCs, a faint grey dashed axis and a white mask
+    across the corridor, a printed "90" inside a room, and a 14-line legend in two
+    languages, two columns to a printed line. With a reader that answers as a person
+    would, every one of its 15 rooms is named from the legend and measured to the
+    area drawn; with one partition left short, the two rooms it fails to part are
+    listed unmeasured. One click on a WC finds all 6 by linework alone. The scan is
+    the same page rasterized with noise in the test, so it has no linework.
+  * *Checked by hand on Dev* (the Lacknergasse plans, project "Holzbau Wien", page 2
+    at 1:101.3, with the same reader, since the decision model could not be reached
+    from the build container): 21 rooms, every one named from the legend ("WC Damen /
+    Women's Restroom", eight "Zimmer / Room", six "Büro / Office", two "Gang /
+    Hallway", "Aufenthaltsraum / Lounge" 36.81 m²), 403.8 m² in all, no wall fill or
+    door pocket among them. Page 1 gives the bilingual legend names ("Küche / Kitchen"
+    60.08 m²). The linework alone, from one click, finds 6 of 6 WCs, 6 of 6 columns
+    and 7 of about 30 door leaves. About 80 % of the doors are among the 110 places it
+    would show the decision model; the decision model's own hit rate is not yet
+    measured. No real plan is kept in the repository.
+* **Not built:** a scan's scale from its scale bar or scale note, point-to-point
+  measuring on a scan, and rooms on a scan (the decision model cannot transcribe a
+  room name; a scan's rooms still answer "read it with look"). The tape panel, the
+  labels on the sheet and the Count interaction are unchanged.
+
 ### Not in this build
 
 Computing a scale for a sheet that gives no hint; sheet facts at ingestion; layer

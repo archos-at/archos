@@ -545,10 +545,10 @@ export const reviewOperations = [
     description:
       'Measures a page of the document’s current version from its linework, by `operation`: `room` gives the area from ' +
       'the walls, doors closed, with outline `points` and stamp; `rooms_detected` every room (keep them with ' +
-      'document-rooms-keep); `count` each recurrence of a symbol besides the boxed example (`total`; `withExample` ' +
-      'adds the example where it sits on the drawing itself, not in a legend); `snap` where points tie to linework. Returns a ' +
-      'number with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number ' +
-      'with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).',
+      'document-rooms-keep), each with its `name` (from a legend on the sheet) and empty `points` where its walls do not close; ' +
+      '`count` one kind of symbol in an area (two corners, none for the page): name it in `what` or point at one; sure places ' +
+      '(`total`, `boxes`), `unsure` ones and `suggestions` apart; `snap` where points tie to linework. Returns a number ' +
+      'with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).',
     method: 'POST',
     path: '/api/documents/[id]/measure',
     params: documentParams,

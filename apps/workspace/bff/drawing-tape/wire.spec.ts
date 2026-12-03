@@ -62,19 +62,40 @@ describe('every room of a page', () => {
   })
 })
 
+const COUNTED = { unsure: [], suggestions: [], pointed: true }
+
 describe('the room and the count', () => {
-  it('takes exactly one point for a room and exactly two corners for a count', () => {
+  it('takes one point for a room, and for a count an area of two corners, a point at a symbol, both or neither', () => {
     expect(accepts({ page: 1, operation: 'room', points: [[0.5, 0.5]] })).toBe(true)
     expect(accepts({ page: 1, operation: 'room', points: [[0.5, 0.5], [0.6, 0.6]] })).toBe(false)
     expect(accepts({ page: 1, operation: 'count', points: [[0.1, 0.1], [0.2, 0.2]] })).toBe(true)
-    expect(accepts({ page: 1, operation: 'count', points: [[0.1, 0.1]] })).toBe(false)
+    expect(accepts({ page: 1, operation: 'count', points: [[0.1, 0.1]] })).toBe(true)
+    expect(accepts({ page: 1, operation: 'count', points: [], what: 'doors' })).toBe(true)
+    expect(accepts({ page: 1, operation: 'count', points: [[0.1, 0.1], [0.2, 0.2], [0.15, 0.15], [0.1, 0.2]] })).toBe(false)
   })
 
   it('reads a count with its boxes besides the example, and a refusal that found no room', () => {
     const count = { total: 1, withExample: 2, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.5, 0.5, 0.05, 0.05]] }
-    expect(measureResponseSchema.parse({ count })).toEqual({ count })
+    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, ...COUNTED } })
     const noRoom = { code: 'no_room', reason: 'r', remedy: 'm', scaleState: null, candidates: [] }
     expect(measureResponseSchema.parse({ noNumber: noRoom })).toEqual({ noNumber: noRoom })
+  })
+
+  it('reads a count of a kind named in words: no example, its unsure places and what else to count apart', () => {
+    const within = [0, 0, 1, 1]
+    const count = {
+      total: 1,
+      withExample: 1,
+      example: null,
+      boxes: [[0.5, 0.5, 0.05, 0.05]],
+      unsure: [[0.7, 0.5, 0.05, 0.05]],
+      symbol: null,
+      lookedFor: 'doors',
+      within,
+      suggestions: [{ kind: 'window', found: 4 }],
+      read: true,
+    }
+    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, example: within, pointed: false } })
   })
 })
 
@@ -83,13 +104,13 @@ describe('the example of a count', () => {
     const example = [0.1, 0.1, 0.05, 0.05]
     const count = { total: 2, example, boxes: [[0.11, 0.1, 0.04, 0.05], [0.5, 0.5, 0.05, 0.05]] }
     expect(measureResponseSchema.parse({ count })).toEqual({
-      count: { total: 1, withExample: 2, example, boxes: [[0.5, 0.5, 0.05, 0.05]] },
+      count: { total: 1, withExample: 2, example, boxes: [[0.5, 0.5, 0.05, 0.05]], ...COUNTED },
     })
   })
 
   it('counts the example once more when none of the places is the example', () => {
     const count = { total: 1, example: [0.1, 0.1, 0.05, 0.05], boxes: [[0.5, 0.5, 0.05, 0.05]] }
-    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, withExample: 2 } })
+    expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, withExample: 2, ...COUNTED } })
   })
 })
 

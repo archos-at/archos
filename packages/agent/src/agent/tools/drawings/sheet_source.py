@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -13,6 +14,7 @@ from agent.common.stored_file import DOCUMENT_FILE_PATH
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import document_file_query
 from agent.common.stored_file import names_several_documents
+from agent.drawings import sheet_reading
 from agent.drawings.sheet_calibration import from_records
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_types import Sheet
@@ -32,6 +34,7 @@ CACHE_SHEETS = 12
 FIGURE_WEIGHT = 8
 BYTES_FILES = 2
 READ_TIMEOUT_S = 90
+MAX_RENDERED_PDF_BYTES = 40 * 1024 * 1024
 
 _SheetKey = tuple[str, str, int]
 _SHEETS: OrderedDict[_SheetKey, Sheet] = OrderedDict()
@@ -136,9 +139,25 @@ def _read_once(reading: threading.Lock, key: _SheetKey, located: _Located, file_
     with reading:
         sheet = _cached(key)
         if sheet is None:
-            sheet = _read_sheet(_bytes(located), key[2], file_name)
+            data = _bytes(located)
+            sheet = _read_sheet(data, key[2], file_name)
+            _keep_page_render(sheet, data, key[2])
             _remember(key, sheet)
         return sheet
+
+
+def _keep_page_render(sheet: Sheet, data: bytes, page: int) -> None:
+    if len(data) <= MAX_RENDERED_PDF_BYTES:
+        sheet.memo[sheet_reading.PAGE_RENDER] = page_render(data, page)
+
+
+def page_render(data: bytes, page: int) -> Callable[[int], Any]:
+    def render(long_side: int) -> Any:
+        from knowledge_layer.sheet.page_images import render_page_grey
+
+        return render_page_grey(data, page, long_side)
+
+    return render
 
 
 def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:

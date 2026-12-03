@@ -9,7 +9,6 @@ from knowledge_layer_testing.sheet_fixtures import A1_LANDSCAPE
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 
 from agent.drawings import sheet_count
-from agent.drawings.sheet_answers import NoNumber
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_measure import Request
 
@@ -91,20 +90,21 @@ class TestCountingByExample:
 
         assert totals == {15}
 
-    def test_a_box_holding_no_whole_line_is_refused_with_its_cause(self, sixteen):
+    def test_a_box_holding_no_symbol_is_counted_and_never_refused(self, sixteen):
         page, _ = sixteen
 
         found = sheet_count.count(sheet_of(page), [0.9, 0.05, 0.05, 0.05], Request())
 
-        assert isinstance(found, NoNumber) and found.cause == "no_symbol"
-        assert "No count: no line lies wholly inside the box." in sheet_count.render_count(found)
+        assert isinstance(found, Count) and found.total == 0 and not found.read
+        assert sheet_count.render_count(found).startswith("count: 0 sure place(s) of the symbol")
 
     def test_the_rendered_count_lists_a_box_for_each(self, sixteen):
         page, places = sixteen
 
         text = sheet_count.render_count(sheet_count.count(sheet_of(page), _box_around(page, places[0]), Request()))
 
-        assert text.startswith("count: 15 occurrences of the symbol besides the example") and "  15: [" in text
+        assert text.startswith("count: 15 sure place(s) of the symbol") and "  15: [" in text
+        assert "Matched by linework only (the decision model could not be asked)" in text
 
 
 def test_a_dense_sheet_is_counted_whole_and_fast():

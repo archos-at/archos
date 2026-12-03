@@ -21,7 +21,9 @@ export const roomName = (
   unnamed: (number: number) => string,
   used?: (use: NonNullable<DetectedRoom['reading']>['use'], number: number) => string,
 ): string => {
+  if (room.name) return room.name
   if (room.stamp.length > 0) return room.stamp.join(' ')
+  if (room.use && used) return used(room.use, index + 1)
   return room.reading && used && isRoom(room) ? used(room.reading.use, index + 1) : unnamed(index + 1)
 }
 

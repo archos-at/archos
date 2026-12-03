@@ -16,10 +16,11 @@ const FEWEST_POINTS: Record<TapeOperation, number> = {
   area: 3,
   room: 1,
   rooms_detected: 0,
-  count: 2,
+  count: 0,
   snap: 1,
 }
-const EXACT: ReadonlySet<TapeOperation> = new Set(['distance', 'room', 'rooms_detected', 'count'])
+const MOST_COUNT_POINTS = 3
+const EXACT: ReadonlySet<TapeOperation> = new Set(['distance', 'room', 'rooms_detected'])
 
 export const measureRequestSchema = z
   .object({
@@ -28,19 +29,24 @@ export const measureRequestSchema = z
       .enum(TAPE_OPERATIONS)
       .describe(
         '`distance` (two points), `path` (two or more), `area` (three or more corners in order), `room` (one point ' +
-          'inside a room), `rooms_detected` (no points: every room of the page), `count` (two opposite corners of a ' +
-          'box around one symbol), or `snap`.'
+          'inside a room), `rooms_detected` (no points: every room of the page), `count` (two opposite corners of the ' +
+          'area to count in, none for the whole page, then optionally one point on the symbol to count; or a box around ' +
+          'one symbol alone, counted on the whole page), or `snap`.'
       ),
     points: z
       .array(pagePointSchema)
       .max(MAX_MEASURE_POINTS)
       .default([])
       .describe('[[x, y], ...]: shares of the page as shown, 0 to 1, origin top left; none for `rooms_detected`.'),
+    what: z.string().trim().min(1).max(60).optional().describe('For `count`: what to count, in words, e.g. "doors".'),
   })
   .strict()
   .superRefine((value, context) => {
     const fewest = FEWEST_POINTS[value.operation]
     const exact = EXACT.has(value.operation)
+    if (value.operation === 'count' && value.points.length > MOST_COUNT_POINTS) {
+      context.addIssue({ code: 'custom', path: ['points'], message: `count takes at most ${MOST_COUNT_POINTS} points` })
+    }
     if (value.points.length < fewest || (exact && value.points.length !== fewest)) {
       context.addIssue({
         code: 'custom',
@@ -125,28 +131,61 @@ function setApartFromTheExample({ total, example, boxes }: { total: number; exam
   return { total: total - 1, withExample: total, example, boxes: boxes.filter((_, index) => index !== own) }
 }
 
+export const SYMBOL_KINDS = ['door', 'window', 'wc', 'basin', 'shower', 'bath', 'column', 'stair', 'furniture', 'kitchen', 'electrical', 'plumbing', 'tree', 'car', 'mark', 'text', 'other'] as const
+
+const symbolSchema = z
+  .object({
+    kind: z.enum(SYMBOL_KINDS).catch('other'),
+    sure: z.number().min(0).max(1),
+    meaning: z.string().max(200).nullable().describe('The line of the sheet (a legend) that says what the symbol means.'),
+  })
+  .nullish()
+  .catch(null)
+  .describe('What the symbol is, read from the whole sheet by the decision model; never the number.')
+
+const SUGGESTED_KINDS = SYMBOL_KINDS.filter((kind) => kind !== 'text' && kind !== 'mark')
+
 export const tapeCountSchema = z
   .object({
-    total: z.number().int().min(0).describe('How often the symbol recurs besides the boxed example.'),
+    total: z.number().int().min(0).describe('How many sure places, besides the example.'),
     withExample: z
       .number()
       .int()
-      .min(1)
+      .min(0)
       .optional()
       .describe('`total` and the example: the count when the example itself sits on the drawing, not in a legend.'),
-    example: shareBox.describe('The box the example was drawn in; never among `boxes`.'),
-    boxes: z.array(shareBox).max(200).describe('Each place besides the example, in reading order.'),
+    example: shareBox.nullable().describe('The symbol pointed at; null when the kind was named in words or nothing was.'),
+    boxes: z.array(shareBox).max(200).describe('Each sure place besides the example, in reading order.'),
+    unsure: z.array(shareBox).max(200).default([]).describe('Places that may be the kind: for the person to accept or reject.'),
+    symbol: symbolSchema,
+    lookedFor: z.string().max(200).nullish().describe('What was counted, as the person named it.'),
+    within: shareBox.nullish().describe('The area counted in.'),
+    suggestions: z
+      .array(z.object({ kind: z.enum(SUGGESTED_KINDS).catch('other'), found: z.number().int().min(0) }))
+      .max(12)
+      .default([])
+      .describe('What the decision model saw in the area, to count next; never the result.'),
+    read: z.boolean().optional().describe('Whether the decision model looked at the places; false: linework only.'),
   })
-  .transform(({ withExample, ...count }) =>
-    withExample === undefined ? setApartFromTheExample(count) : { ...count, withExample } // drop after release 2026-W51
-  )
+  .transform(({ withExample, example, ...count }) => {
+    const shown = example ?? count.within ?? ([0, 0, 1, 1] as ShareBox)
+    if (withExample !== undefined) return { ...count, example: shown, pointed: example !== null, withExample }
+    return { ...count, ...setApartFromTheExample({ ...count, example: shown }), pointed: example !== null } // drop after release 2026-W51
+  })
 export type TapeCount = z.infer<typeof tapeCountSchema>
 
 export const ROOM_USES = ['living', 'bedroom', 'kitchen', 'dining', 'bathroom', 'wc', 'hall', 'corridor', 'stair', 'lift', 'storage', 'wardrobe', 'utility', 'technical', 'shaft', 'office', 'meeting', 'classroom', 'shop', 'garage', 'balcony', 'terrace', 'outside', 'other'] as const
 
 export const detectedRoomSchema = z.object({
-  points: z.array(place).min(3).max(MAX_MEASURE_POINTS),
+  points: z
+    .array(place)
+    .max(MAX_MEASURE_POINTS)
+    .refine((points) => points.length === 0 || points.length >= 3)
+    .describe('The outline from the linework; empty for a room seen on the sheet whose walls do not close.'),
   labelAt: place,
+  label: z.string().max(200).nullish().describe('The text that labels the room on the sheet, as printed.'),
+  name: z.string().max(200).nullish().describe('The room’s name: what a legend on the sheet says its label means, or the label itself.'),
+  use: z.enum(ROOM_USES).nullish().catch(null).describe('For an unlabelled room: what it looks used as.'),
   stamp: z.array(z.string().max(200)).max(12),
   printedArea: z.string().max(200).nullable(),
   stampsInside: z.number().int().min(0),
@@ -165,6 +204,7 @@ export const tapeRoomsSchema = z.object({
   rooms: z.array(detectedRoomSchema).max(MAX_DETECTED_ROOMS),
   scales: z.array(z.object({ ratio: z.number().positive(), basis: z.string().max(400) })).max(20),
   capped: z.boolean(),
+  read: z.boolean().optional().describe('Whether the decision model read the whole sheet; false: closed outlines only.'),
   versionId: z.string().nullish(),
 })
 export type TapeRooms = z.infer<typeof tapeRoomsSchema>

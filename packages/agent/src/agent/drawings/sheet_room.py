@@ -37,6 +37,8 @@ MAX_ROOM_POINTS = 60
 WINDOW_HALF_M = (10.0, 25.0, 60.0)
 MAX_WEIGHTS_TRIED = 4
 MAX_SEGMENTS_IN_WINDOW = 40_000
+FAINT_STROKE = 0.8
+FAINT_FILL = 0.95
 _REACH_PT = 0.5
 _SIMPLIFY_PT = (0.05, 0.25, 0.5, 1.0, 2.0, 4.0)
 _FILLED = math.inf
@@ -63,10 +65,25 @@ def weight_of(sheet: Sheet, index: int) -> float:
     return _FILLED if sheet.segments.flags[index] & 2 else round(float(sheet.segments.widths[index]), 2)
 
 
+def _lightness(colour: int) -> float:
+    red, green, blue = (colour >> 16) & 255, (colour >> 8) & 255, colour & 255
+    return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
+
+
+def faint(sheet: Sheet, index: int) -> bool:
+    table = sheet.segments
+    limit = FAINT_FILL if table.flags[index] & 2 else FAINT_STROKE
+    return _lightness(table.colours[index]) >= limit
+
+
 def barriers(sheet: Sheet, near: Sequence[int]) -> list[int]:
     table = sheet.segments
     return [
-        index for index in near if not table.flags[index] & 1 and math.dist(*_ends(sheet, index)) > sheet_probe.MERGE_PT
+        index
+        for index in near
+        if not table.flags[index] & 1
+        and not faint(sheet, index)
+        and math.dist(*_ends(sheet, index)) > sheet_probe.MERGE_PT
     ]
 
 

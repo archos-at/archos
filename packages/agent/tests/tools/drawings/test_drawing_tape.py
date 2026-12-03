@@ -54,8 +54,8 @@ def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     sheet_source.clear_cache()
 
 
-def _request(operation: str, points: list[Any]) -> TapeRequest:
-    return TapeRequest(file_name=FILE, collection=COLLECTION, page=1, operation=operation, points=points)
+def _request(operation: str, points: list[Any], what: str | None = None) -> TapeRequest:
+    return TapeRequest(file_name=FILE, collection=COLLECTION, page=1, operation=operation, points=points, what=what)
 
 
 async def _loaded() -> sheet_source.LoadedSheet:
@@ -252,11 +252,28 @@ async def test_a_count_takes_two_corners_and_answers_the_example_apart_from_the_
     assert found["total"] == 0 and found["boxes"] == [] and found["withExample"] == 1 and len(found["example"]) == 4
 
 
-@pytest.mark.parametrize(("operation", "points"), [("room", 2), ("count", 1), ("count", 3)])
-async def test_a_room_takes_one_point_and_a_count_two(looked_up, operation, points) -> None:
+@pytest.mark.parametrize(("operation", "points"), [("room", 2), ("count", 4)])
+async def test_a_room_takes_one_point_and_a_count_at_most_three(looked_up, operation, points) -> None:
     loaded = await _loaded()
 
     assert "noNumber" in tape.measured(loaded, _request(operation, CORNERS[:1] * points))
+
+
+async def test_a_count_from_one_point_counts_the_symbol_pointed_at_on_the_whole_page(looked_up) -> None:
+    loaded = await _loaded()
+
+    found = tape.measured(loaded, _request("count", CORNERS[:1]))["count"]
+
+    assert found["within"] == [0.0, 0.0, 1.0, 1.0] and len(found["example"]) == 4
+    assert found["unsure"] == [] and found["read"] is False and found["lookedFor"] is None
+
+
+async def test_a_count_of_a_thing_named_in_words_without_the_model_counts_nothing_and_says_so(looked_up) -> None:
+    loaded = await _loaded()
+
+    found = tape.measured(loaded, _request("count", [], what="doors"))["count"]
+
+    assert found["total"] == 0 and found["lookedFor"] == "doors" and found["example"] is None
 
 
 async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_states_it(looked_up) -> None:

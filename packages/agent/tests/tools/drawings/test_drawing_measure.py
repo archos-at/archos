@@ -643,7 +643,7 @@ async def test_a_room_is_its_area_from_one_point_inside_with_its_stamp(store: _S
 
 async def test_a_room_and_a_count_without_their_place_say_what_to_pass(store: _Store) -> None:
     assert "pass `from` as [x, y] inside the room" in await _run(operation="room")
-    assert "pass `region` as [x, y, w, h] around one symbol" in await _run(operation="count")
+    assert "Point at one symbol (`from`) or name what to count (`what`)." in await _run(operation="count")
 
 
 async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: _Store) -> None:
@@ -651,7 +651,7 @@ async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: _Stor
 
     text = await _run(operation="count", region=[min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)])
 
-    assert "count: 0 occurrences of the symbol besides the example" in text and "1 with the example" in text
+    assert "count: 0 sure place(s) of the symbol on page 1" in text and "0 more unsure" in text
     assert "  example: [" in text and "  1: [" not in text
 
 
