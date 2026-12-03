@@ -192,8 +192,8 @@ export function CountFindings({
         <DropdownMenuTrigger asChild>
           <Button
             size="sm"
-            variant="secondary"
-            className="h-7 gap-1.5 pointer-coarse:h-11"
+            variant="ghost"
+            className="h-7 gap-1.5 px-2.5 font-normal pointer-coarse:h-11"
             aria-label={t('review.measure.count.findings.actionLabel', { total })}
             data-testid="measure-count-findings"
           >

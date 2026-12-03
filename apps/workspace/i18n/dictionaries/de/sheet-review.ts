@@ -112,6 +112,7 @@ export const sheetReview: typeof en = {
     pickArea: 'Bereich wählen',
     pickAreaHint: 'Ziehen Sie einen Rahmen um die Stelle, in der gezählt werden soll.',
     cancel: 'Abbrechen',
+    less: 'Weniger zeigen',
     toCheck: '{count, plural, one {# Stelle zu prüfen} other {# Stellen zu prüfen}}',
     checked: 'Alle Stellen geprüft.',
     place: 'Stelle {place} von {total}',

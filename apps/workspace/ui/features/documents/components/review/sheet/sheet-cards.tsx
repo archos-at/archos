@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Check, Sparkles, X } from 'lucide-react'
+import { Check, ChevronDown, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -18,10 +18,12 @@ export function SheetCardFrame({
   testid,
   className,
   phase,
+  onCollapse,
 }: {
   title: ReactNode
   sub?: ReactNode
   onClose: () => void
+  onCollapse?: () => void
   children?: ReactNode
   testid: string
   className?: string
@@ -43,6 +45,11 @@ export function SheetCardFrame({
           <h3 className="text-section text-foreground" aria-live="polite">{title}</h3>
           {sub && <p className="text-meta text-muted-foreground mt-0.5">{sub}</p>}
         </div>
+        {onCollapse && (
+          <Button type="button" variant="ghost" size="icon" className="-mt-1 size-8 shrink-0 pointer-coarse:size-11" aria-label={t('count.less')} onClick={onCollapse} data-testid={`${testid}-collapse`}>
+            <ChevronDown className="size-4" aria-hidden />
+          </Button>
+        )}
         <Button type="button" variant="ghost" size="icon" className="-mt-1 -mr-1 size-8 shrink-0 pointer-coarse:size-11" aria-label={t('room.close')} onClick={onClose} data-testid={`${testid}-close`} data-attr="review-card-close">
           <X className="size-4" aria-hidden />
         </Button>

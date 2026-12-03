@@ -110,6 +110,7 @@ export const sheetReview = {
     pickArea: 'Choose an area',
     pickAreaHint: 'Drag a frame around the part of the sheet to count in.',
     cancel: 'Cancel',
+    less: 'Show less',
     toCheck: '{count, plural, one {# place to check} other {# places to check}}',
     checked: 'All places checked.',
     place: 'Place {place} of {total}',

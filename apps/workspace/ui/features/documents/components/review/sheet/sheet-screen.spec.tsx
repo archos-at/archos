@@ -164,6 +164,26 @@ describe('the count card', () => {
     await userEvent.click(screen.getByTestId('sheet-count-another'))
     expect(props.onAnother).toHaveBeenCalled()
   })
+
+  it('has one primary action, keeping the count; the rest stay quiet', () => {
+    countCard({ findings: <span data-testid="findings" /> })
+    expect(screen.getByTestId('sheet-count-keep').className).toContain('bg-primary')
+    for (const quiet of ['sheet-count-area', 'sheet-count-another']) expect(screen.getByTestId(quiet).className).not.toMatch(/bg-primary|bg-sheet/)
+  })
+
+  it('stays a bar on a phone, asks about the place there, and opens on a tap', async () => {
+    const props = countCard({ compact: true, hits: THREE_TO_CHECK, places: 4, current: 4 })
+    expect(screen.getByTestId('sheet-count-card')).toHaveAttribute('data-compact')
+    expect(screen.getByTestId('sheet-count-number')).toHaveTextContent('3')
+    expect(screen.getByTestId('sheet-count-step')).toHaveTextContent('Place 3 of 4')
+    expect(screen.queryByTestId('sheet-count-keep')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-unsure-keep'))
+    expect(props.onDecide).toHaveBeenCalledWith(4, true)
+    await userEvent.click(screen.getByTestId('sheet-count-expand'))
+    expect(screen.getByTestId('sheet-count-keep')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('sheet-count-card-collapse'))
+    expect(screen.getByTestId('sheet-count-card')).toHaveAttribute('data-compact')
+  })
 })
 
 describe('the room card', () => {

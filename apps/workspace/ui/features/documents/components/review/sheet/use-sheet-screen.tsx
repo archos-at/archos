@@ -408,6 +408,7 @@ export function useSheetScreen({
     pointed?.kind === 'count' && phase ? (
       <CountCard
         phase={phase}
+        compact={docked}
         label={countLabel ?? t('count.symbol')}
         how={pointed.how}
         hits={hits}

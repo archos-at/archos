@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX, type ReactNode } from 'react'
-import { Check, ChevronLeft, ChevronRight, CircleHelp, RotateCcw } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
@@ -43,9 +43,11 @@ export interface CountCardProps {
   onSuggestion?: (kind: string) => void
   onKeep: (() => void) | null
   onClose: () => void
+  compact?: boolean
 }
 
 const SECTION = 'border-border mt-3 border-t pt-3'
+const QUIET = 'text-muted-foreground hover:text-foreground h-7 px-2 font-normal pointer-coarse:h-11'
 
 function PlaceNumber({ place, className }: { place: number; className?: string }): JSX.Element {
   return (
@@ -174,10 +176,11 @@ function StepThrough({
 }
 
 export function CountCard(props: CountCardProps): JSX.Element {
-  const { phase, label, how, hits, places, scope, scan, partial, kept, current, suggestions = [], findings, onScope, onAsk, onAnother, onRetry, onSuggestion, onKeep, onClose } = props
+  const { phase, label, how, hits, places, scope, scan, partial, kept, current, suggestions = [], findings, onScope, onAsk, onAnother, onRetry, onSuggestion, onKeep, onClose, compact = false } = props
   const t = useTranslations(sheetReviewCopy)
+  const [expanded, setExpanded] = useState(false)
   const frame = (title: string, sub: ReactNode, body: ReactNode) => (
-    <SheetCardFrame testid="sheet-count-card" title={title} sub={sub} onClose={onClose} phase={phase}>
+    <SheetCardFrame testid="sheet-count-card" title={title} sub={sub} onClose={onClose} onCollapse={compact && phase === 'counted' ? () => setExpanded(false) : undefined} phase={phase}>
       {body}
     </SheetCardFrame>
   )
@@ -209,11 +212,19 @@ export function CountCard(props: CountCardProps): JSX.Element {
         ? t('count.scan')
         : t(area ? (how === 'symbol' ? 'count.areaBySymbol' : 'count.areaByWords') : how === 'symbol' ? 'count.bySymbol' : 'count.byWords')
   const shownSuggestions = suggestions.filter((each) => each.kind !== 'other')
+  const tally = <div data-testid="sheet-count" data-count={sure.length} data-unsure={open.length} data-scope={scope} data-how={how} />
+  if (compact && !expanded)
+    return (
+      <CountBar label={label} count={sure.length} line={line} open={open} total={places} current={current} onExpand={() => setExpanded(true)} onClose={onClose} onDecide={props.onDecide}>
+        {tally}
+      </CountBar>
+    )
+  const keeps = Boolean(onKeep) && sure.length > 0
   return frame(
     label,
     null,
     <>
-      <div data-testid="sheet-count" data-count={sure.length} data-unsure={open.length} data-scope={scope} data-how={how} />
+      {tally}
       <div className="mt-1 flex items-baseline gap-2">
         <span className="text-foreground text-2xl font-medium tabular-nums" data-testid="sheet-count-number">
           {sure.length}
@@ -255,27 +266,89 @@ export function CountCard(props: CountCardProps): JSX.Element {
           </div>
         </div>
       )}
-      <div className={cn(SECTION, 'flex flex-wrap items-center gap-2')}>
-        {area ? (
-          <Button type="button" variant="secondary" size="sm" onClick={() => onScope('sheet')} data-testid="sheet-count-whole" data-attr="review-count-whole">
-            {t('count.wholeSheet')}
-          </Button>
-        ) : (
-          <Button type="button" variant="secondary" size="sm" onClick={() => onScope('picking')} data-testid="sheet-count-area" data-attr="review-count-area">
-            {t('count.onlyArea')}
-          </Button>
-        )}
-        {onKeep && sure.length > 0 && (
-          <Button type="button" variant="secondary" size="sm" disabled={kept} onClick={onKeep} data-testid="sheet-count-keep" data-attr="review-count-keep" className="gap-1.5">
+      {keeps && (
+        <div className={cn(SECTION, 'flex flex-wrap items-center gap-2')}>
+          <Button type="button" size="sm" disabled={kept} onClick={onKeep ?? undefined} data-testid="sheet-count-keep" data-attr="review-count-keep" className="gap-1.5">
             {kept && <Check className="size-3.5" aria-hidden />}
             {kept ? t('room.kept') : t('count.keep')}
           </Button>
+          {findings}
+        </div>
+      )}
+      <div className={cn(keeps ? 'mt-2' : SECTION, '-mx-2 flex flex-wrap items-center justify-between gap-x-2')}>
+        {area ? (
+          <Button type="button" variant="ghost" size="sm" className={QUIET} onClick={() => onScope('sheet')} data-testid="sheet-count-whole" data-attr="review-count-whole">
+            {t('count.wholeSheet')}
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" className={QUIET} onClick={() => onScope('picking')} data-testid="sheet-count-area" data-attr="review-count-area">
+            {t('count.onlyArea')}
+          </Button>
         )}
-        {sure.length > 0 && findings}
-        <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={onAnother} data-testid="sheet-count-another" data-attr="review-count-another">
+        <Button type="button" variant="ghost" size="sm" className={QUIET} onClick={onAnother} data-testid="sheet-count-another" data-attr="review-count-another">
           {t('count.other')}
         </Button>
       </div>
     </>
+  )
+}
+
+function CountBar({
+  label,
+  count,
+  line,
+  open,
+  total,
+  current,
+  onExpand,
+  onClose,
+  onDecide,
+  children,
+}: {
+  label: string
+  count: number
+  line: string
+  open: readonly ShownHit[]
+  total: number
+  current: number | null
+  onExpand: () => void
+  onClose: () => void
+  onDecide: (index: number, count: boolean) => void
+  children: ReactNode
+}): JSX.Element {
+  const t = useTranslations(sheetReviewCopy)
+  const at = Math.max(0, open.findIndex((hit) => hit.index === current))
+  const hit = open[at] ?? null
+  return (
+    <section role="dialog" aria-label={label} data-testid="sheet-count-card" data-review-card data-phase="counted" data-compact className="bg-popover text-popover-foreground pointer-events-auto w-full rounded-overlay px-3 py-2 shadow-md">
+      {children}
+      <div className="flex items-center gap-1">
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-1 text-left outline-none focus-visible:ring-2 pointer-coarse:min-h-11" aria-expanded={false} onClick={onExpand} data-testid="sheet-count-expand" data-attr="review-count-expand">
+          <span className="text-section text-foreground truncate">{label}</span>
+          <span className="text-foreground text-lg leading-none font-medium tabular-nums" data-testid="sheet-count-number">
+            {count}
+          </span>
+          {!hit && <span className="text-meta text-muted-foreground min-w-0 truncate" data-testid="sheet-count-line">{line}</span>}
+          <ChevronUp className="text-muted-foreground ml-auto size-4 shrink-0" aria-hidden />
+        </button>
+        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 pointer-coarse:size-11" aria-label={t('room.close')} onClick={onClose} data-testid="sheet-count-card-close" data-attr="review-card-close">
+          <X className="size-4" aria-hidden />
+        </Button>
+      </div>
+      {hit && (
+        <div className="border-border flex items-center gap-2 border-t pt-2 pb-0.5" data-testid="sheet-count-step" data-index={hit.index} data-place={hit.place ?? undefined}>
+          <PlaceNumber place={hit.place ?? at + 1} />
+          <span className="text-meta text-foreground min-w-0 flex-1 truncate tabular-nums" aria-live="polite">
+            {t('count.place', { place: hit.place ?? at + 1, total })}
+          </span>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onDecide(hit.index, true)} data-testid="sheet-count-unsure-keep" data-attr="review-count-unsure-keep">
+            {t('count.keepUnsure')}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onDecide(hit.index, false)} data-testid="sheet-count-unsure-remove" data-attr="review-count-unsure-remove">
+            {t('count.removeUnsure')}
+          </Button>
+        </div>
+      )}
+    </section>
   )
 }
