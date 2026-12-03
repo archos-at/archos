@@ -192,6 +192,26 @@ async def read_region(jpeg: bytes, question: str, *, region: bool = False) -> Re
     return reading
 
 
+KINDS_QUESTION = (
+    "This is an architect's whole sheet. Give one reading whose text names every kind of thing drawn on it as small "
+    "repeated marks or symbols, in the language of the sheet, each singular in one to three words, as an architect "
+    "would call it, separated by ';'. First the things one would count (door, window, WC, washbasin, shower, socket "
+    "outlet, column), then '|', then the marks nobody counts (dimension tick, grid mark, stair line, arrow, north "
+    "arrow, hatch). Read the legend for what its symbols mean."
+)
+
+
+def _listed(text: str) -> dict[str, str]:
+    return {name.strip(): name.strip() for name in text.split(";") if name.strip()}
+
+
+def kinds_of(jpeg: bytes) -> tuple[dict[str, str], dict[str, str]]:
+    reading = asyncio.run(read_region(jpeg, KINDS_QUESTION))
+    said = " ; ".join(line.text for line in reading.lines)
+    counted, _, marks = said.partition("|")
+    return _listed(counted), _listed(marks)
+
+
 VALUE_KINDS = ("dimension", "count", "date")
 MAX_CARD_VALUE_LINES = 2
 

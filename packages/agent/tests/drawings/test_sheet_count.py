@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import random
 import time
 
@@ -9,6 +10,7 @@ from knowledge_layer_testing.sheet_fixtures import A1_LANDSCAPE
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 
 from agent.drawings import sheet_count
+from agent.drawings import symbol_groups
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_measure import Request
 
@@ -129,69 +131,14 @@ def test_a_dense_sheet_is_counted_whole_and_fast():
     assert found.total == 59 and found.with_example == 60
 
 
-def test_every_symbol_is_shown_to_the_model_as_one_square_size_however_thin_or_small(sixteen):
-    import io
-
+def test_every_group_is_shown_to_the_model_as_square_tiles_however_thin_small_or_at_the_edge(sixteen):
     from PIL import Image
-
-    from agent.drawings import symbol_look
 
     page, places = sixteen
     sheet = sheet_of(page)
     x, y = page.shown(*places[0])
-    small = symbol_look.crop_png(sheet, (x - 2, y - 2, x + 2, y + 2), 1600)
-    thin = symbol_look.crop_png(sheet, (x - 0.3, y - 20, x + 0.3, y + 20), 1600)
-    at_the_edge = symbol_look.crop_png(sheet, (0.0, 0.0, 3.0, 3.0), 1600)
-    sizes = {Image.open(io.BytesIO(png)).size for png in (small, thin, at_the_edge)}
-    assert sizes == {(symbol_look.CROP_PX, symbol_look.CROP_PX)}
-    assert Image.open(io.BytesIO(at_the_edge)).convert("RGB").getpixel((1, 1)) == (255, 255, 255)
+    boxes = [(x - 2, y - 2, x + 2, y + 2), (x - 0.3, y - 20, x + 0.3, y + 20), (0.0, 0.0, 3.0, 3.0)]
+    tiles = [Image.open(io.BytesIO(symbol_groups.symbol_png(sheet, box))) for box in boxes]
 
-
-class TestWhatTheWordsName:
-    def _looked(self, same: float | None, kind: str = "nothing", kind_sure: float = 0.0, **others: float):
-        from agent.drawings.symbol_look import Looked
-
-        kinds = tuple(sorted({kind: kind_sure, **others}.items(), key=lambda pair: -pair[1]))
-        return Looked((0.0, 0.0, 1.0, 1.0), same, kind, kind_sure, kinds)
-
-    def test_a_place_named_the_kind_the_words_mean_counts_on_a_middling_yes(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.65)], [], "wc")
-        assert len(sure) == 1 and not unsure
-
-    def test_a_place_named_that_kind_counts_even_on_a_weak_yes(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.2, "wc", 0.6)], [], "wc")
-        assert len(sure) == 1 and not unsure
-
-    def test_a_place_surely_named_another_kind_is_neither_counted_nor_left_to_check(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.6)], [], "door")
-        assert not sure and not unsure
-
-    def test_a_toilet_named_confidently_drops_out_of_a_door_count_on_a_middling_yes(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.7)], [], "door")
-        assert not sure and not unsure
-
-    def test_a_place_named_another_kind_only_weakly_counts_on_a_clear_yes_when_its_kind_answer_allows_it(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.3, door=0.25)], [], "door")
-        assert len(sure) == 1 and not unsure
-
-    def test_a_basin_with_a_clear_yes_but_no_share_of_the_kind_named_is_not_counted(self):
-        basin = self._looked(0.85, "basin", 0.45, nothing=0.35, door=0.05)
-
-        sure, unsure = sheet_count._sorted_out([basin], [], "door")
-
-        assert not sure and not unsure
-
-    def test_without_a_named_kind_the_yes_alone_decides(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.9)], [], None)
-        assert len(sure) == 1 and not unsure
-
-    def test_a_place_the_model_never_answered_is_to_check_and_never_dropped(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(None)], [], "door")
-        assert not sure and len(unsure) == 1
-
-    def test_a_place_the_model_never_answered_that_the_example_matches_is_counted(self):
-        place = self._looked(None)
-
-        sure, unsure = sheet_count._sorted_out([place], [place.box], None)
-
-        assert len(sure) == 1 and not unsure
+    assert {tile.size for tile in tiles} == {(symbol_groups.TILE_PX, symbol_groups.TILE_PX)}
+    assert tiles[2].convert("RGB").getpixel((1, 1)) == (255, 255, 255)

@@ -33,6 +33,7 @@ from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
 from agent.drawings.sheet_answers import render
+from agent.drawings.sheet_count import MAX_WHAT_CHARS
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_count import render_count
 from agent.drawings.sheet_figures import Kind
@@ -42,13 +43,13 @@ from agent.drawings.sheet_proposal import proposal_for
 from agent.drawings.sheet_proposal import proposal_lines
 from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_rooms import render_rooms
-from agent.drawings.symbol_look import MAX_WHAT_CHARS
 from agent.knowledge.restricted_use import may_name
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
+from ..look.reading import kinds_of
 from .sheet_source import LoadedSheet
 from .sheet_source import load_sheet
 
@@ -179,7 +180,9 @@ def measure(
     if arguments.operation == "rooms_detected":
         return sheet_rooms.detect_rooms(sheet, request)
     if arguments.operation == "count":
-        return sheet_count.count(sheet, arguments.region, request, at=arguments.start, what=arguments.what)
+        return sheet_count.count(
+            sheet, arguments.region, request, at=arguments.start, what=arguments.what, namer=kinds_of
+        )
     if arguments.operation == "room":
         if arguments.start is None:
             return NoNumber("'room' needs a point", "pass `from` as [x, y] inside the room", loaded.page)
