@@ -1011,6 +1011,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Counting on a drawing finds symbols again: ARCHOS now looks at each place large enough to recognise it, instead of counting nothing.",
+            "de": "Symbole werden in Zeichnungen wieder gezählt: ARCHOS prüft jetzt jede Stelle, an der sie groß genug zum Erkennen sind, statt gar nichts zu zählen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
             "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
           }
@@ -1149,6 +1157,14 @@
           "text": {
             "en": "A short answer that names the law it rests on, such as which edition of an OIB guideline binds in Vienna, now cites the passage it read instead of naming the law without a source.",
             "de": "Eine kurze Antwort, die ihre Rechtsgrundlage nennt – etwa welche Ausgabe einer OIB-Richtlinie in Wien verbindlich ist –, zitiert nun die gelesene Passage, statt das Gesetz ohne Quellenangabe zu nennen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
+            "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
           }
         },
         {

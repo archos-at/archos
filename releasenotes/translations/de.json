@@ -1120,6 +1120,10 @@
     "de": "Eine freigegebene, aber noch nicht veröffentlichte Revision weist jetzt darauf hin, dass {productName} erst nach ihrer Veröffentlichung daraus antwortet, nicht schon nach der Freigabe."
   },
   {
+    "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
+    "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
+  },
+  {
     "en": "A scanned PDF is now read word for word, up to 500 pages, tables included, and the file says how many pages were not read. Before, only its first 20 pages were looked at and those were described rather than read, so the conditions in a scanned permit could not be found.",
     "de": "Ein gescanntes PDF wird jetzt Wort für Wort gelesen, bis zu 500 Seiten, Tabellen eingeschlossen, und die Datei nennt, wie viele Seiten nicht gelesen wurden. Bisher wurden nur die ersten 20 Seiten angesehen und nur beschrieben statt gelesen, sodass sich die Auflagen in einer gescannten Genehmigung nicht finden ließen."
   },
@@ -2338,6 +2342,10 @@
   {
     "en": "Counting a symbol no longer counts the example you boxed: boxing the door in the legend now reads 14 for 14 doors, with the example marked as the example, and the count also says how many there are with it, for an example that sits in the drawing itself.",
     "de": "Beim Zählen eines Symbols wird das eingerahmte Beispiel nicht mehr mitgezählt: Wenn Sie die Tür in der Legende einrahmen, zeigt die Zählung 14 Türen an und kennzeichnet das Beispiel als solches. Befindet sich das Beispiel direkt in der Zeichnung, wird außerdem die Gesamtzahl angezeigt."
+  },
+  {
+    "en": "Counting on a drawing finds symbols again: ARCHOS now looks at each place large enough to recognise it, instead of counting nothing.",
+    "de": "Symbole werden in Zeichnungen wieder gezählt: ARCHOS prüft jetzt jede Stelle, an der sie groß genug zum Erkennen sind, statt gar nichts zu zählen."
   },
   {
     "en": "Creating a folder with a name that is already taken in that place now tells you the name is taken, instead of showing an error.",
