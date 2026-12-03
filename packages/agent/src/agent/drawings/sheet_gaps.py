@@ -11,6 +11,7 @@ from agent.drawings import sheet_probe
 from agent.drawings.sheet_types import Sheet
 
 IN_LINE_DEGREES = 3.0
+GLAZED_REACH = 5.0
 IN_LINE_OFFSET_PT = 0.5
 _BIN_DEGREES = 3.0
 _BINS = round(180 / _BIN_DEGREES)
@@ -112,12 +113,30 @@ def _facing(places: np.ndarray, directions: np.ndarray, first: np.ndarray, secon
     return held, gap
 
 
+def _spanned(sheet: Sheet, start: np.ndarray, end: np.ndarray) -> bool:
+    gap = float(np.hypot(*(end - start)))
+    table = sheet.segments
+    for index in sheet_probe.index_of(sheet).near_line(tuple(start), tuple(end)):
+        x0, y0, x1, y1 = table.ends(index)
+        ends = np.array([[x0, y0], [x1, y1]])
+        close = min(
+            np.hypot(*(ends[0] - start)) + np.hypot(*(ends[1] - end)),
+            np.hypot(*(ends[1] - start)) + np.hypot(*(ends[0] - end)),
+        )
+        if close <= 2 * IN_LINE_OFFSET_PT and abs(float(np.hypot(x1 - x0, y1 - y0)) - gap) <= 2 * IN_LINE_OFFSET_PT:
+            return True
+    return False
+
+
 def openings(sheet: Sheet, barriers: Sequence[int], gap_pt: float) -> list[LineString]:
     if not barriers:
         return []
     places, directions = outward_ends(sheet, barriers)
-    first, second = _candidates(places, directions, gap_pt)
-    held, gap = _facing(places, directions, first, second, gap_pt)
+    reach = GLAZED_REACH * gap_pt
+    first, second = _candidates(places, directions, reach)
+    held, gap = _facing(places, directions, first, second, reach)
+    wide = np.flatnonzero(held & (gap > gap_pt))
+    held[wide] = [_spanned(sheet, places[first[i]], places[second[i]]) for i in wide]
     first, second, gap = first[held], second[held], gap[held]
     order = np.lexsort((second, gap, first))
     _, nearest = np.unique(first[order], return_index=True)

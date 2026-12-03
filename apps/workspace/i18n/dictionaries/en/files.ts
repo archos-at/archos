@@ -1999,7 +1999,7 @@ export const files = {
         detecting: 'Finding the rooms on this page …',
         close: 'Close the room list',
         empty: 'No closed rooms were found on this page.',
-        emptyHelp: 'Rooms are found from closed walls; an opening wider than 1.2 m stays open. Measure a room with "Room" or "Area" instead.',
+        emptyHelp: 'Rooms are found from closed walls; a window counts as wall, an opening without a window wider than 1.2 m stays open. Measure a room with "Room" or "Area" instead.',
         failed: 'The rooms could not be read. Please try again.',
         retry: 'Try again',
         noScale: 'No scale is known for this page: the rooms are outlined, not measured.',

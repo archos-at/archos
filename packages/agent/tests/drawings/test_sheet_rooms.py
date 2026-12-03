@@ -253,3 +253,44 @@ def test_a_room_outside_a_local_calibration_is_found_at_the_assumed_scale_not_th
     (room,) = found.rooms
     assert Polygon(room.points).area > 0
     assert "an assumed 1:100" in sheet_rooms.geometry_line(found)
+
+
+def _room_with_a_wide_window_and_a_door(page: SheetPage, per_metre: float) -> None:
+    def at(x: float, y: float) -> tuple[float, float]:
+        return 200 + x * per_metre, 300 + y * per_metre
+
+    def wall(x0: float, y0: float, x1: float, y1: float) -> None:
+        page.line(*at(x0, y0), *at(x1, y1))
+
+    page.style(width=0.8)
+    for y, gap in ((0.0, (1.0, 1.9)), (4.0, (1.5, 3.5))):
+        face = -0.25 if y == 0.0 else 4.25
+        for level in (y, face):
+            wall(-0.25 if level == face else 0.0, level, gap[0], level)
+            wall(gap[1], level, 5.25 if level == face else 5.0, level)
+        for x in gap:
+            wall(x, y, x, face)
+    for x, face in ((0.0, -0.25), (5.0, 5.25)):
+        wall(x, 0.0, x, 4.0)
+        wall(face, -0.25, face, 4.25)
+    page.style(width=0.2)
+    for level in (4.0, 4.125, 4.25):
+        wall(1.5, level, 3.5, level)
+    wall(1.9, 0.0, 1.9, 0.9)
+    page.curve(at(1.9, 0.9), at(1.4, 0.9), at(1.0, 0.5), at(1.0, 0.0))
+    page.text(*at(2.5, 2.2), "Living", size=9)
+    page.text(*at(2.5, 1.8), "20,00 m2", size=9)
+
+
+def test_a_room_closes_across_a_window_wider_than_a_door_and_keeps_the_floor_under_its_door_swing():
+    page = SheetPage()
+    per_metre = 72 / 0.0254 / 100
+    _room_with_a_wide_window_and_a_door(page, per_metre)
+    calibration = [Calibration((0.0, 0.0, *A3_LANDSCAPE), 1 / per_metre, 300.0, "a person's calibration")]
+
+    found = sheet_rooms.detect_rooms(sheet_of(page), Request(calibrations=calibration))
+
+    (room,) = [room for room in found.rooms if room.stamp is not None]
+    assert isinstance(room.answer, Measurement)
+    assert room.answer.interval[0] <= 20.0 <= room.answer.interval[1]
+    assert room.answer.value == pytest.approx(20.0, abs=0.05)

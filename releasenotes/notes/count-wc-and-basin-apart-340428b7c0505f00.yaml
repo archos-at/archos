@@ -1,0 +1,6 @@
+---
+# area: documents
+fixes:
+  - |
+    Counting on a plan reads each symbol on its own: WCs are found again, and a
+    washbasin is told from a WC by its tap mark and from a door beside it.

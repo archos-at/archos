@@ -93,8 +93,8 @@ assert set(USES) == set(get_args(Use))
 SYMBOL_KINDS: dict[str, str] = {
     "door": "A door: its leaf in a wall opening, drawn with a swing arc or as a diagonal line from the hinge",
     "window": "A window: thin parallel lines across the thickness of a wall",
-    "wc": "A WC or urinal: a rounded or oval bowl against a wall",
-    "basin": "A washbasin or sink: a small rectangle or oval against a wall, often with a tap mark, no swing",
+    "wc": "A WC or urinal: a bowl shaped like a D or an egg, its flat end against a wall, with no tap mark",
+    "basin": "A washbasin or sink: a rectangle or bowl with a small tap mark at its edge by the wall",
     "shower": "A shower tray: a square, often with a cross or a drain dot",
     "bath": "A bathtub: a long rounded rectangle against a wall",
     "column": "A column or pillar",

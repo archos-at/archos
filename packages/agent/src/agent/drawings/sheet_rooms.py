@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-from collections import Counter
 from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -14,9 +13,9 @@ from shapely.geometry import Polygon
 from shapely.ops import polylabel
 from shapely.strtree import STRtree
 
-from agent.drawings import sheet_probe
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
+from agent.drawings.room_hatch import hatched
 from agent.drawings.sheet_answers import CONFIRM_THE_SCALE
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
@@ -44,13 +43,10 @@ from agent.drawings.sheet_types import inert
 MAX_SEGMENTS_ON_PAGE = 250_000
 MAX_ROOMS = 400
 MIN_CLEAR_WIDTH_M = 0.6
-MIN_HATCH_LINES = 6
 ASSUMED_RATIO = 100
 _TOUCH_PT = 0.5
 _ON_EDGE_PT = 1.0
 _LABEL_PRECISION_PT = 1.0
-_HATCH_DEGREES = 3.0
-_CROSS_SHARE = 0.8
 
 
 @dataclass(frozen=True)
@@ -223,11 +219,32 @@ class _Levels:
 
 
 def _closed_rooms(sheet: Sheet, levels: _Levels) -> list[Face]:
+    found: list[Face] = []
     for level in levels:
-        found = _rooms_among(sheet, level.drawn, level.weight, levels.metres)
+        here = _rooms_among(sheet, level.drawn, level.weight, levels.metres)
         if found:
-            return found
-    return []
+            here = [room for room in here if room.stamps and not _covered(room, found)]
+        found += here
+        if found and not _stamps_outside(sheet, found):
+            break
+    return found
+
+
+def _stamps_outside(sheet: Sheet, found: Sequence[Face]) -> bool:
+    centres, _ = _stamp_centres(sheet)
+    if not len(centres):
+        return False
+    inside = np.zeros(len(centres), dtype=bool)
+    for room in found:
+        inside |= shapely.contains_xy(room.filled, centres[:, 0], centres[:, 1])
+    return not inside.all()
+
+
+def _covered(room: Face, found: Sequence[Face]) -> bool:
+    return any(
+        other.filled.contains(room.filled.representative_point()) or room.filled.contains(ShapelyPoint(other.anchor))
+        for other in found
+    )
 
 
 def _space_faces(sheet: Sheet, level: _Level, metres: float, places: Sequence[Point]) -> list[Polygon]:
@@ -372,57 +389,6 @@ def sheet_furniture(sheet: Sheet, faces: Sequence[Polygon]) -> set[int]:
     stamped = {cluster[number] for number in _holding(tree, _stamp_centres(sheet)[0])}
     outside = {cluster[number] for number in seeds} - stamped
     return frames | {kept[number] for number in range(len(kept)) if number in seeds or cluster[number] in outside}
-
-
-def _angle(ends: tuple[float, float, float, float]) -> float:
-    return math.degrees(math.atan2(ends[3] - ends[1], ends[2] - ends[0])) % 180
-
-
-def _lines_at(sheet: Sheet, face: Polygon) -> tuple[np.ndarray, np.ndarray]:
-    near = sorted(
-        index for index in sheet_probe.index_of(sheet).near_box(*face.bounds) if not sheet_room.faint(sheet, index)
-    )
-    if not near:
-        return np.empty((0, 4)), np.empty(0, dtype=bool)
-    ends = np.asarray([sheet.segments.ends(index) for index in near], dtype=float)
-    ends = ends[np.hypot(ends[:, 2] - ends[:, 0], ends[:, 3] - ends[:, 1]) > 2 * _ON_EDGE_PT]
-    starts, stops = shapely.points(ends[:, :2]), shapely.points(ends[:, 2:])
-    edge = face.boundary
-    on_edge = (shapely.distance(edge, starts) <= _ON_EDGE_PT) & (shapely.distance(edge, stops) <= _ON_EDGE_PT)
-    middle = shapely.contains_xy(face, (ends[:, 0] + ends[:, 2]) / 2, (ends[:, 1] + ends[:, 3]) / 2)
-    beyond = ~shapely.intersects(face.buffer(_ON_EDGE_PT), starts) | ~shapely.intersects(
-        face.buffer(_ON_EDGE_PT), stops
-    )
-    crossing = shapely.intersects(face.buffer(-_ON_EDGE_PT), shapely.linestrings(ends.reshape(-1, 2, 2))) & beyond
-    spanning = on_edge & middle
-    return ends[spanning | crossing], spanning[spanning | crossing]
-
-
-def _direction(line: Sequence[float]) -> int:
-    return round(_angle(tuple(line)) / _HATCH_DEGREES) % round(180 / _HATCH_DEGREES)
-
-
-def _bounded_hatch(lines: np.ndarray, spanning: np.ndarray) -> bool:
-    bins = Counter(_direction(line) for line in lines[spanning])
-    if not bins:
-        return False
-    direction, count = bins.most_common(1)[0]
-    passing = sum(1 for line in lines[~spanning] if _direction(line) == direction)
-    return count >= MIN_HATCH_LINES and passing * 4 <= count
-
-
-def _crossed(face: Polygon, lines: Sequence[tuple[float, float, float, float]]) -> bool:
-    corners = list(face.minimum_rotated_rectangle.exterior.coords)
-    diagonal = math.dist(corners[0], corners[2])
-    long = [line for line in lines if math.dist(line[:2], line[2:]) >= _CROSS_SHARE * diagonal]
-    return len({round(_angle(line) / 10) for line in long}) >= 2
-
-
-def hatched(sheet: Sheet, face: Polygon) -> bool:
-    lines, spanning = _lines_at(sheet, face)
-    if spanning.sum() < 2:
-        return False
-    return _bounded_hatch(lines, spanning) or _crossed(face, [tuple(line) for line in lines[spanning]])
 
 
 def _anchor(face: Polygon) -> tuple[Point, float]:

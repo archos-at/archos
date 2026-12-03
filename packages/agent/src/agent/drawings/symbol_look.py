@@ -20,6 +20,7 @@ CROP_PX = 384
 SYMBOL_PX = 120
 MAX_PAGE_PX = 8000
 CONTEXT_SHARE = 2.0
+CONTEXT_FADE = 0.6
 MIN_CONTEXT_PT = 24.0
 MAX_WHAT_CHARS = 60
 NOTHING = "nothing"
@@ -102,10 +103,20 @@ def crop_png(sheet: Sheet, box: Box, long_side: int, framed: bool = True) -> byt
         scale = CROP_PX / (2 * half)
         frame = [(box[0] - middle[0] + half) * scale - 2, (box[1] - middle[1] + half) * scale - 2]
         frame += [(box[2] - middle[0] + half) * scale + 2, (box[3] - middle[1] + half) * scale + 2]
+        crop = _faded_around(crop, frame)
         ImageDraw.Draw(crop).rectangle(frame, outline=sheet_reading.TAG_COLOUR, width=2)
     buffer = io.BytesIO()
     crop.save(buffer, "PNG")
     return buffer.getvalue()
+
+
+def _faded_around(crop, frame: list[float]):
+    from PIL import Image
+
+    inside = tuple(round(value) for value in frame)
+    faded = Image.blend(crop, Image.new("RGB", crop.size, "white"), CONTEXT_FADE)
+    faded.paste(crop.crop(inside), inside[:2])
+    return faded
 
 
 def _state(sheet: Sheet, box: Box, long_side: int, exemplar: bytes | None) -> list:
