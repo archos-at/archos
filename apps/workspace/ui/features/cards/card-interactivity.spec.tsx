@@ -298,7 +298,7 @@ const LIVE_CASES: Partial<
       {
         name: 'changing the check plan',
         press: async (user) => {
-          await user.click(await screen.findByRole('button', { name: 'Change' }))
+          await user.click(await screen.findByRole('button', { name: 'Edit' }))
           await user.click(await screen.findByRole('button', { name: 'Save' }))
         },
       },
