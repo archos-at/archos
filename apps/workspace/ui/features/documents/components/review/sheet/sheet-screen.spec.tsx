@@ -161,6 +161,13 @@ describe('the count card', () => {
     expect(props.onAsk).toHaveBeenCalledWith('toilets')
   })
 
+  it('lets the keyboard reach and scroll the card body', () => {
+    countCard()
+    const body = screen.getByTestId('sheet-count-card-body')
+    expect(body).toHaveAttribute('tabindex', '0')
+    expect(body).toHaveAccessibleName('Doors')
+  })
+
   it('counts something else from a result', async () => {
     const props = countCard()
     await userEvent.click(screen.getByTestId('sheet-count-another'))
