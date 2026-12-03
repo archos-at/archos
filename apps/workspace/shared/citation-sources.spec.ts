@@ -171,6 +171,61 @@ describe('every surface names a source from its verified metadata, never from it
   })
 })
 
+const UNNUMBERED_ANSWER =
+  'Die Landesbauordnung regelt das.\n\n' +
+  '## Quellen\n\n' +
+  `- [KB] ${STORED_FILE_NAMES[2]}, p.2\n` +
+  `- [KB] ${STORED_FILE_NAMES[2]}, p.5`
+
+const UNNUMBERED_CITATIONS = {
+  v: 1,
+  sources: [2, 5].map((page) => ({
+    kind: 'building_law',
+    origin: 'kb',
+    title: 'Burgenländische Bauverordnung 2008',
+    page,
+    file_name: STORED_FILE_NAMES[2],
+    citation_key: `${STORED_FILE_NAMES[2]}, p.${page}`,
+    content: `[KB] ${STORED_FILE_NAMES[2]}, p.${page}`,
+    document_id: `doc:base_corpus:${STORED_FILE_NAMES[2]}`,
+    collection: 'base_corpus',
+  })),
+}
+
+describe('an unnumbered sources section the model wrote, over metadata without [N]', () => {
+  const unnumberedDocuments = () =>
+    buildCitationModel({ citations: decodeCitations(UNNUMBERED_CITATIONS, ANSWERED_AT) })
+
+  const surfaces: Array<[string, () => string]> = [
+    [
+      'Word export',
+      () =>
+        JSON.stringify(
+          buildAnswerDocument({ answer: UNNUMBERED_ANSWER, citations: UNNUMBERED_CITATIONS, createdAt: ANSWERED_AT }, german, 'de')
+        ),
+    ],
+    [
+      'PDF export',
+      () =>
+        JSON.stringify(
+          documentSections({ markdown: UNNUMBERED_ANSWER, citations: UNNUMBERED_CITATIONS, title: 'Antwort' }).sections
+        ),
+    ],
+    ['plain copy', () => answerMarkdown(UNNUMBERED_ANSWER, undefined, undefined, { documents: unnumberedDocuments(), labels })],
+    [
+      'answer text for agents',
+      () => answerTextForAgent(UNNUMBERED_ANSWER, { citations: UNNUMBERED_CITATIONS, answeredAt: ANSWERED_AT }),
+    ],
+  ]
+
+  it.each(surfaces)('%s replaces the section and keeps every cited page', (surface, render) => {
+    const output = render()
+    expectNoStoredName(surface, output)
+    expect(output).toContain('Burgenländische Bauverordnung 2008')
+    expect(output).toContain('S. 2, 5')
+  })
+})
+
 describe('an answer stored without metadata', () => {
   it('keeps the lines the model wrote, the only sources it has', () => {
     expect(answerTextForAgent(ANSWER)).toContain('[1] [KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.4')

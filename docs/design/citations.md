@@ -378,7 +378,9 @@ which asks for the citations itself and drops them again when the caller did not
 source through one function, `sourceLabel` in `apps/workspace/shared/citation-sources.ts`: the line above,
 fed the source's title, edition, clause and page from the stored `metadata.citations`, never its stored file
 name (a title that is a file name or carries a hash falls back to the designation, then to "untitled"). Each
-surface drops the model's own `## Quellen` lines and writes that list, numbered by the `[N]` the prose wrote;
+surface drops the model's own `## Quellen` lines, numbered or bulleted (`splitReportSources` with
+`unnumbered`), and writes that list, numbered by the `[N]` the prose wrote, a source without `[N]` with every
+page it was cited on;
 the model's lines stay only for an answer stored without citations. `shared/citation-sources.spec.ts` feeds one answer
 with hashed file names through every surface and fails on a file name or a hash.
 
