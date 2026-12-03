@@ -4560,6 +4560,10 @@
     "de": "Beim Senden der ersten Nachricht in einem neuen Chat wird kein Ladeplatzhalter mehr kurz angezeigt, der die Unterhaltung nach unten verschoben hat."
   },
   {
+    "en": "Set a finding of a plan check aside with one tap on \"Intended\", \"Agreed with the client\" or \"Not relevant here\", and undo it whenever you like. Later checks of the plan, a count or the room schedule do not raise it again, nor on the next revision where it can be placed on the new sheet, and say quietly how many they held back.",
+    "de": "Stellen Sie eine Feststellung aus einer Planprüfung mit einem Tippen auf „So vorgesehen“, „Mit dem Bauherrn abgestimmt“ oder „Hier nicht relevant“ zurück und machen Sie dies jederzeit rückgängig. Bei späteren Prüfungen des Plans, einer Mengenermittlung oder der Raumliste wird sie nicht erneut angezeigt – auch nicht bei der nächsten Revision, wenn sie auf dem neuen Planblatt platziert werden kann. Zudem wird dezent angezeigt, wie viele Feststellungen zurückgestellt wurden."
+  },
+  {
     "en": "Settings, platform and project panels that fail to load now say what failed and offer the same Try again button, which keeps its place and focus while it works instead of greying out.",
     "de": "Einstellungs-, Plattform- und Projektbereiche, die nicht geladen werden, zeigen jetzt an, was fehlgeschlagen ist, und bieten dieselbe Schaltfläche „Erneut versuchen“, die während des Vorgangs an ihrer Stelle und im Fokus bleibt, statt ausgegraut zu werden."
   },
