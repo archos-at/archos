@@ -1,0 +1,7 @@
+---
+# area: answers
+fixes:
+  - >
+    When {productName} started an answer over and the new answer opened with
+    its title, the text below could stay barely visible until you reloaded the
+    page. The answer now always appears in full.
