@@ -1072,7 +1072,8 @@ exactly.
     A tick at the end of a dimension line is never a place. The decision model looks at each, framed in red
     beside the example, in parallel, and answers whether it is the same kind. Sure
     (0.75 or more) places are `boxes`; doubtful ones, or ones only the linework
-    matched, are `unsure`. Counted in words, a doubted place drawn exactly like a sure
+    matched, are `unsure`. A place the model names surely as another kind than the one
+    asked for (a WC in a door count) is neither counted nor left to check. Counted in words, a doubted place drawn exactly like a sure
     one is sure (`sheet_count._twins_of_sure`), and a place with a line of text beside
     it explaining it, while the sure ones have none, is the legend's sample and is not
     counted. The kinds seen are `suggestions` of what to count next. The

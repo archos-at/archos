@@ -162,9 +162,9 @@ class TestWhatTheWordsName:
         sure, unsure = sheet_count._sorted_out([self._looked(0.2, "wc", 0.6)], [], "wc")
         assert len(sure) == 1 and not unsure
 
-    def test_a_place_surely_named_another_kind_is_never_counted_and_needs_a_clear_yes_to_be_checked(self):
+    def test_a_place_surely_named_another_kind_is_neither_counted_nor_left_to_check(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.6)], [], "door")
-        assert not sure and len(unsure) == 1
+        assert not sure and not unsure
 
     def test_a_toilet_named_confidently_drops_out_of_a_door_count_on_a_middling_yes(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.7)], [], "door")

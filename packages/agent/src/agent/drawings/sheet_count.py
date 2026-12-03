@@ -258,7 +258,7 @@ def _verdict(item: symbol_look.Looked, matched: bool, kind: str | None) -> str |
     if kind is not None and seen_as == kind:
         return "sure"
     if kind is not None and seen_as is not None:
-        return "unsure" if item.same >= CLEAR_YES or matched else None
+        return None
     yes = item.same >= CLEAR_YES or (item.same >= SOME_YES and matched)
     if yes and _backs(item, kind):
         return "sure"

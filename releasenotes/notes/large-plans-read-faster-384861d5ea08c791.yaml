@@ -6,3 +6,6 @@ fixes:
   - |
     Rooms whose windows are drawn as plain gaps in the wall, as on a structural
     engineer's plan, are now measured too, instead of being left out.
+  - |
+    A count no longer lists symbols of another kind as places to check: a door
+    count leaves the toilets and washbasins out.
