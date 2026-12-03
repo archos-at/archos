@@ -31,17 +31,23 @@ WHICH = (
 )
 NOT_SHOWN = "The photo shows none of these marks: another place, another element, or nothing any of the notes is about"
 VERDICTS: dict[Verdict, str] = {
-    "fixed": "The photo shows the note dealt with: what the note asks for is done, or the problem it describes "
-    "can no longer be seen",
-    "still": "The photo shows the problem the note describes as it was: what the note asks for is not done",
+    "fixed": "The photo shows what the note asks for done, or the problem it describes can no longer be seen on "
+    "site, even where the plan still draws the place as it was when the note was written",
+    "still": "The photo itself shows the problem the note describes: on site, what the note asks for is not done",
     "unclear": "The photo cannot tell: the place is covered, cut off, too far or too dark, or the note asks for "
     "something a photo does not show",
 }
+PLAN_LABEL = (
+    "Before: the plan at the note, the place framed in grey, as drawn when the note was written. It shows the "
+    "place before; it is no evidence of what is built now"
+)
+PHOTO_LABEL = "After: a photo taken later on the building site of the place the note is about"
 VERDICT_QUESTIONS = {
     "verdict": decisions.choice(
-        "An architect left a note on a plan. The first image is a photo taken on the building site of the place "
-        "the note is about; the second is the plan around the note, the place framed in grey. Does the photo "
-        "show the note dealt with?",
+        "An architect left a note on a plan; later a photo was taken on the building site of the place the note "
+        "is about. The note comes first, then the plan as drawn when the note was written, then the photo. Judge "
+        "from the photo alone whether the note is dealt with on site: a plan that draws the place as before is "
+        "not the building now. Does the photo show the note dealt with?",
         VERDICTS,
     ),
 }
@@ -117,8 +123,10 @@ def which_question(batch: Sequence[Shown]) -> dict[str, dict[str, Any]]:
 def verdict_state(picture: bytes, item: Shown) -> list[dict[str, Any]]:
     return [
         decisions.text_part(f"The note on the plan: {item.mark.text or '(the note has no text)'}"),
-        decisions.image_part(picture),
+        decisions.text_part(PLAN_LABEL),
         decisions.image_part(item.crop),
+        decisions.text_part(PHOTO_LABEL),
+        decisions.image_part(picture),
     ]
 
 

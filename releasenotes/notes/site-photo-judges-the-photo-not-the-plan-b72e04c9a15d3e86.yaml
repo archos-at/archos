@@ -1,0 +1,7 @@
+---
+# area: documents
+fixes:
+  - >
+    Checking a site photo against the open marks now judges what the photo shows, not what the plan still
+    draws: a door the photo shows built in now reads as "Looks fixed" on the mark that asked for it, where the
+    check said "Still there" because the plan at the mark still drew the empty opening.

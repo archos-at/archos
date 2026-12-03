@@ -456,7 +456,12 @@ in a restricted folder) and forwards them to `POST /v1/site-photo-check`. The
 decision model is asked which mark the photo shows, among each mark's note and
 a crop of its plan, in batches of 24 with "none of them", and for every mark it
 picks at 0.5 or more whether it looks fixed, is still there or needs a look
-(ADR-0064, use 17):
+(ADR-0064, use 17). The verdict is shown in time order, each image after its
+own label: the note, then the plan crop "as drawn when the note was written",
+then the photo "taken later", and it is asked from the photo alone. The crop is
+the mark's own revision, which is the state the note speaks of; a plan that
+still draws the old state is no evidence that the building does, so a door the
+photo shows built in reads as fixed although the plan draws only the opening:
 
 | Verdict | Said as | When |
 |---|---|---|
@@ -615,7 +620,11 @@ is proposed as marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.
    proposals and the pages not looked at, and carries the trace id; the marks'
    change rows point at it, so a decision on a mark is a `piloti-decision` on
    that trace. One inbox row, `piloti.revision_checked`, opens the Prüfansicht at
-   the first mark. Nothing found writes nothing but the score.
+   the first mark. Nothing found writes nothing but the score. Marks, basis and
+   message are in the person's language (`personLocale`: their own choice, else
+   the office's default, else German), and a place read from the drawings is
+   worded from its `change` data by the same words the compare view uses
+   (`apps/workspace/bff/documents/revision-change-words.ts`), never from the backend's label.
 6. **Measured.** `revision-notice` (how many marks) on the trace of the first
    compared page.
 
@@ -623,7 +632,12 @@ It never links, unlinks, sets a mark open or says whether a change is allowed.
 Checking what a new document states against the project's other documents is
 the second notice, the `document_check` job: a headless turn that proposes cited
 marks only where facts disagree, queued for a first upload too
-(ADR-0130, „Second slice“).
+(ADR-0130, „Second slice“). Its instruction, like a plan check's run request,
+names the language to write in (`personLocale`, `writtenLanguageLine` in
+`apps/workspace/bff/turns/written-language.ts`), and the agent takes no answer language from the
+wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
+`common/question_language.py`): before, the English instruction made the turn
+English and the marks followed whatever the sheet printed.
 
 ## Privacy
 

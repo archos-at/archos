@@ -4,7 +4,7 @@ import type { DbExecutor } from '@/lib/db/executor'
 import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
 import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { noticeDelaySeconds, revisionNoticeId } from './notice'
+import { noticeDelaySeconds, revisionNoticeId } from './settings'
 
 export interface RevisionNoticeRequest {
   organizationId: string
@@ -16,7 +16,10 @@ export interface RevisionNoticeRequest {
 
 export type RevisionNoticeJob = Parameters<typeof insertJobIfAbsent>[0]
 
-export async function planRevisionNotice(request: RevisionNoticeRequest, now = new Date()): Promise<RevisionNoticeJob | null> {
+export async function planRevisionNotice(
+  request: RevisionNoticeRequest,
+  now = new Date()
+): Promise<RevisionNoticeJob | null> {
   const { organizationId, actorUserId, newerId, olderId } = request
   if (!actorUserId || newerId === olderId) return null
   if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.agentNotices, organizationId))) return null
@@ -36,6 +39,9 @@ export async function planRevisionNotice(request: RevisionNoticeRequest, now = n
   }
 }
 
-export function insertRevisionNotice(job: RevisionNoticeJob, executor: DbExecutor): Promise<boolean> {
+export function insertRevisionNotice(
+  job: RevisionNoticeJob,
+  executor: DbExecutor
+): Promise<boolean> {
   return insertJobIfAbsent(job, executor)
 }

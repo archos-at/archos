@@ -13,6 +13,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 import type { PlanCheckRow } from '@/lib/db/schema/plan-checks'
 import type { TurnOutcomeRequest } from '@/lib/turns/outcome-types'
 import {
@@ -347,7 +348,7 @@ export async function startPlanCheck(
         conversationId,
       }),
     release: () => moveCheck(session.organizationId, checkId, ['running'], { to: 'planned' }),
-    message: runRequestText(check.title),
+    message: runRequestText(check.title, await personLocale(session)),
     conversationTitle: runConversationTitle(check.title),
   })
   if (outcome.kind === 'taken') throw notPlanned()

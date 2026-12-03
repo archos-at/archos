@@ -8,6 +8,7 @@ from langchain_core.messages import SystemMessage
 from pydantic import BaseModel
 
 from agent.common.message_utils import content_to_text
+from agent.common.wire_v2 import TurnTrigger
 from agent.core.deep.middleware.prompt import TURN_NOTE_TAG
 from agent.core.deep.middleware.prompt import bundled_static_block
 from agent.core.deep.middleware.prompt import render_static_block
@@ -62,6 +63,27 @@ async def test_the_answer_language_line_closes_the_note(stack, question, line):
         assert "Answer in" not in note and note.rstrip().endswith("</turn_context>")
     else:
         assert note.rstrip().splitlines()[-1].startswith(line)
+
+
+@pytest.mark.parametrize("kind", ["new_document", "plan_check"])
+async def test_a_turn_the_workspace_wrote_takes_no_language_from_its_wording(stack, kind):
+    trigger = TurnTrigger(kind=kind, event_id="check-1")
+    token = begin_trace_contributions()
+    try:
+        requests = await stack.turn(
+            turn_context(trigger=trigger), "Check the new document. Write the marks and your answer in German."
+        )
+        contributed = snapshot_contributions()
+    finally:
+        end_trace_contributions(token)
+    assert "Answer in English" not in _note(requests[0])
+    assert contributed["metadata"]["question_language"] == "stated_by_sender"
+
+
+async def test_a_reply_a_person_typed_into_a_thread_keeps_its_language(stack):
+    trigger = TurnTrigger(kind="thread_reply", event_id="reply-1", annotation_id="mark-1")
+    requests = await stack.turn(turn_context(trigger=trigger), "Can you check this dimension again?")
+    assert _note(requests[0]).rstrip().splitlines()[-1].startswith(LINE_START)
 
 
 async def test_the_trace_names_the_question_language(stack):

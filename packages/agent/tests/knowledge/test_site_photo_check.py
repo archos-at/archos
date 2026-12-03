@@ -110,11 +110,26 @@ class TestTheVerdict:
         assert check.verdict_of(None) == ("unclear", None)
         assert check.verdict_of(_said("maybe", {"maybe": 1.0})) == ("unclear", None)
 
-    def test_the_state_is_the_note_the_photo_and_the_crop(self):
-        state = check.verdict_state(b"photo", _shown(3))
+    def test_the_state_is_the_note_then_the_plan_as_it_was_then_the_photo_each_image_named(self):
+        item = _shown(3)
+
+        state = check.verdict_state(_png(300, 300), item)
 
         assert state[0] == {"type": "text", "text": "The note on the plan: Note 3"}
-        assert [part["type"] for part in state[1:]] == ["image_url", "image_url"]
+        assert state[1:] == [
+            {"type": "text", "text": check.PLAN_LABEL},
+            check.decisions.image_part(item.crop),
+            {"type": "text", "text": check.PHOTO_LABEL},
+            check.decisions.image_part(_png(300, 300)),
+        ]
+
+    def test_the_plan_is_said_to_show_the_place_before_and_never_to_be_the_building_now(self):
+        instructions = check.VERDICT_QUESTIONS["verdict"]["instructions"]
+
+        assert "when the note was written" in check.PLAN_LABEL and "no evidence of what is built" in check.PLAN_LABEL
+        assert "later" in check.PHOTO_LABEL
+        assert "from the photo alone" in instructions
+        assert check.VERDICTS["still"].startswith("The photo itself")
 
 
 @pytest.fixture

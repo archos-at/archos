@@ -53,7 +53,7 @@ import {
   type PageAnswer,
 } from './lib/regions'
 import { NEWER_INK, OLDER_INK, UNCHANGED_INK, paperVariables } from './lib/tint'
-import { factsWords, wordedRegions } from './lib/change-words'
+import { factsWords, wordedRegions } from '@/lib/documents/revision-change-words'
 import { useActiveRegion } from './use-active-region'
 import { usePageSize, usePageSource } from './use-page-sources'
 import { useStageGestures } from './use-stage-gestures'

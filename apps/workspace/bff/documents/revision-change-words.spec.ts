@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeWords, factsWords, wordedRegions } from './change-words'
+import { changeWords, factsWords, wordedRegions } from './revision-change-words'
 
 const t = (key: string, values?: Record<string, string | number>): string =>
   values ? `${key}(${Object.entries(values).map(([k, v]) => `${k}=${v}`).join(',')})` : key
