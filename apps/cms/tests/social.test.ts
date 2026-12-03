@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 import { CREATE_POST_MUTATION, createPostInput, sendToBuffer } from '../social/buffer.mjs';
+import { cms, query } from '../social/cms-client.mjs';
 import { handoff } from '../social/handoff.mjs';
 import { blogPostPath, shareImageUrl, trackedLink } from '../social/links.mjs';
 import { summaryPost } from '../social/release-summaries.mjs';
@@ -81,7 +82,6 @@ test('a week summary becomes a draft that links the changelog with its own campa
 });
 
 test("the CMS client speaks Payload's REST query string and its API-key header", async () => {
-  const { cms, query } = await import('../social/cms-client.mjs');
   assert.equal(query({ where: { status: { equals: 'approved' } }, depth: 2 }), '?where%5Bstatus%5D%5Bequals%5D=approved&depth=2');
   const seen: string[] = [];
   const client = cms('http://cms:3100/', 'key', (async (url: string, init: { headers: Record<string, string> }) => {
