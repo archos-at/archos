@@ -467,9 +467,7 @@ def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
     require = next(step for step in steps if "require_release_note.py" in step.get("run", ""))
 
     assert "if" not in lint
-    assert "task release:lint:house" in lint["run"]
-    assert "task release:lint\n" in lint["run"]
-    assert "releasenotes/ Taskfile.yml taskfiles/repo.yml" in lint["run"]
+    assert lint["run"] == "task release:lint"
     assert evaluate(require["if"], github={"event_name": "pull_request"})
     assert not evaluate(require["if"], github={"event_name": "push"})
     assert "labels.*.name" not in require["if"]

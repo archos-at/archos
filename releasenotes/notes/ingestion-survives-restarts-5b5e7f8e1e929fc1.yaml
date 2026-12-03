@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-29
 fixes:
   - >
     A file whose reading was cut short by an interruption now shows as failed,

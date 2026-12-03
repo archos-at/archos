@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-24
 improvements:
   - >
     Deleting a single document in a project now moves it to the project's bin

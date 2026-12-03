@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-27
 operators:
   - >
     The ingestion and research job queues now refuse, in the database, any

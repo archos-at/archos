@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import subprocess
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import date
@@ -11,9 +10,12 @@ from typing import Any
 import yaml
 from release_notes_areas import AREAS
 from release_notes_areas import note_area
+from release_notes_areas import note_date
 from release_notes_rules import INTERNAL_SECTIONS
 from release_notes_rules import PRELUDE_SECTION
 from release_notes_rules import clean
+
+UNRELEASED = "0.0.0"
 
 
 @dataclass
@@ -33,21 +35,15 @@ def read_config_sections(config_path: Path) -> list[tuple[str, str]]:
     return [(entry[0], entry[1]) for entry in sections]
 
 
-def load_notes_from_reno(repo_root: Path, relnotes_dir_name: str = "releasenotes") -> list[Note]:
-    from reno import config as reno_config
-    from reno import loader as reno_loader
-
-    conf = reno_config.Config(str(repo_root), relnotes_dir_name)
-    added = note_added_dates(repo_root, f"{relnotes_dir_name}/notes")
+def load_notes(notes_dir: Path) -> list[Note]:
     notes: list[Note] = []
-    with reno_loader.Loader(conf) as ldr:
-        for version in ldr.versions:
-            for filename, sha in ldr[version]:
-                body = ldr.parse_note_file(filename, sha)
-                if not body:
-                    continue
-                day = added.get(Path(filename).name) or _note_date(repo_root, sha)
-                notes.append(note_from_body(filename, version, day, body, _read_raw(repo_root / filename)))
+    for path in sorted(notes_dir.glob("*.yaml")):
+        raw = path.read_text(encoding="utf-8")
+        body = yaml.safe_load(raw)
+        if not body:
+            continue
+        filename = f"{notes_dir.parent.name}/{notes_dir.name}/{path.name}"
+        notes.append(note_from_body(filename, UNRELEASED, note_date(filename, raw), body, raw))
     return notes
 
 
@@ -63,61 +59,6 @@ def note_from_body(filename: str, version: str, day: str | None, body: dict[str,
         prelude=body.get(PRELUDE_SECTION),
         area=note_area(filename, raw),
     )
-
-
-def _read_raw(path: Path) -> str | None:
-    try:
-        return path.read_text(encoding="utf-8")
-    except OSError:
-        return None
-
-
-def note_added_dates(repo_root: Path, notes_path: str) -> dict[str, str]:
-    try:
-        out = subprocess.run(
-            ["git", "log", "--reverse", "-M", "--name-status", "--format=@%cI", "--", notes_path],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    except (subprocess.CalledProcessError, OSError):
-        return {}
-    return parse_added_dates(out)
-
-
-def parse_added_dates(log: str) -> dict[str, str]:
-    added: dict[str, str] = {}
-    day = ""
-    for line in log.splitlines():
-        if line.startswith("@"):
-            day = line[1:11]
-            continue
-        parts = line.split("\t")
-        status = parts[0][:1]
-        if status == "A" and len(parts) == 2:
-            added.setdefault(Path(parts[1]).name, day)
-        elif status == "R" and len(parts) == 3:
-            added.setdefault(Path(parts[2]).name, added.get(Path(parts[1]).name, day))
-    return added
-
-
-def _note_date(repo_root: Path, sha: bytes | str | None) -> str | None:
-    if not sha:
-        return None
-    rev = sha.decode() if isinstance(sha, bytes) else sha
-    try:
-        out = subprocess.run(
-            ["git", "log", "-1", "--format=%cI", rev],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except (subprocess.CalledProcessError, OSError):
-        return None
-    stamp = out.stdout.strip()
-    return stamp[:10] if stamp else None
 
 
 def group_notes(

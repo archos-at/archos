@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-05
 improvements:
   - >
     When the app moves to a new web address, an AI client you connected before

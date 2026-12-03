@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-28
 operators:
   - >
     In Docker Compose the backend services aiq-agent and aiq-api are now chat

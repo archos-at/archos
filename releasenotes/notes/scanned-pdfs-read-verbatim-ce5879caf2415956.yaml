@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-29
 fixes:
   - >
     A scanned PDF is now read word for word, up to 500 pages, tables included,

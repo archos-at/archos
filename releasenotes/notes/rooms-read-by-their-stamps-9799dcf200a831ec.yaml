@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - |
     Every room of a plan is found when its name and area are printed on two

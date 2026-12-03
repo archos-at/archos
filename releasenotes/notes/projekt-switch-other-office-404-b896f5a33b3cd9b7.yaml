@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-26
 fixes:
   - >
     If you belong to more than one office, tapping Projekt no longer opens a

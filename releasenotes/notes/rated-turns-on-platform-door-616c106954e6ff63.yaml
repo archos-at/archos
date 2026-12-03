@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-12-02
 operators:
   - >
     An operator's agent on the platform door can now read answer feedback:

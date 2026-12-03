@@ -5,19 +5,24 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import secrets
 import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from release_notes_areas import stamp  # noqa: E402
 from release_notes_build import build_customer_changelog  # noqa: E402
 from release_notes_build import build_public_changelog  # noqa: E402
 from release_notes_build import collect_strings  # noqa: E402
 from release_notes_build import customer_sections  # noqa: E402
 from release_notes_build import group_notes  # noqa: E402
-from release_notes_build import load_notes_from_reno  # noqa: E402
+from release_notes_build import load_notes  # noqa: E402
 from release_notes_build import load_summaries  # noqa: E402
 from release_notes_build import read_config_sections  # noqa: E402
 from release_notes_build import summaries_due  # noqa: E402
@@ -70,7 +75,7 @@ def cmd_lint(args: argparse.Namespace) -> int:
 def _render(args: argparse.Namespace) -> tuple[dict[Path, str], list[str], list[str], dict[str, Any]]:
     repo_root = Path(args.repo_root)
     sections = customer_sections(read_config_sections(repo_root / "releasenotes" / "config.yaml"))
-    notes = load_notes_from_reno(repo_root)
+    notes = load_notes(repo_root / "releasenotes" / "notes")
     groups = group_notes(notes, [key for key, _ in sections], load_summaries(Path(args.summaries)))
 
     strings = collect_strings(groups)
@@ -125,6 +130,30 @@ def cmd_publish(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_new(args: argparse.Namespace) -> int:
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", args.slug):
+        print(f"`{args.slug}` is not a slug. Fix: lower-case words joined by hyphens.", file=sys.stderr)
+        return 1
+    template = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))["template"]
+    path = Path(args.notes_dir) / f"{args.slug}-{secrets.token_hex(8)}.yaml"
+    path.write_text(stamp(template, date.today().isoformat()), encoding="utf-8")
+    print(f"Created new notes file in {path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path}")
+    return 0
+
+
+def cmd_stamp(args: argparse.Namespace) -> int:
+    day = date.today().isoformat()
+    stamped = 0
+    for path in sorted(Path(args.notes_dir).glob("*.yaml")):
+        raw = path.read_text(encoding="utf-8")
+        dated = stamp(raw, day)
+        if dated != raw:
+            path.write_text(dated, encoding="utf-8")
+            stamped += 1
+    print(f"Dated {stamped} note(s) {day}.")
+    return 0
+
+
 def cmd_week(args: argparse.Namespace) -> int:
     artifact = json.loads(Path(args.customer_output).read_text(encoding="utf-8"))
     release = next((item for item in artifact["releases"] if item["id"] == args.week), None)
@@ -145,7 +174,7 @@ def cmd_week(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Release notes: lint the reno notes, publish them to the website and to the app."
+        description="Release notes: write, lint and publish them to the website and to the app."
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -177,6 +206,16 @@ def main(argv: list[str] | None = None) -> int:
         help="verify the committed artifacts match the notes; write nothing",
     )
     publish.set_defaults(func=cmd_publish)
+
+    new = sub.add_parser("new", help="start a note for the change you are making, dated today")
+    new.add_argument("slug", help="lower-case words joined by hyphens, naming the change")
+    new.add_argument("--notes-dir", default=str(NOTES_DIR))
+    new.add_argument("--config", default=str(RELNOTES_DIR / "config.yaml"))
+    new.set_defaults(func=cmd_new)
+
+    stamp_notes = sub.add_parser("stamp", help="write today's date into every note that has none")
+    stamp_notes.add_argument("--notes-dir", default=str(NOTES_DIR))
+    stamp_notes.set_defaults(func=cmd_stamp)
 
     week = sub.add_parser("week", help="list one week's customer notes by area, to write its summary from")
     week.add_argument("week", help="an ISO week id, such as 2026-W44")

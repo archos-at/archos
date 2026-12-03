@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - >
     Comparing two revisions of a drawing now shows a changed dimension in a chain as one change from old to new,

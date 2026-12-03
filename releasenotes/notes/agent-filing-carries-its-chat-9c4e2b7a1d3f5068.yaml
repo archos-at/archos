@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-24
 operators:
   - >
     When the agent uploads a file or files a diagram, directly or through an

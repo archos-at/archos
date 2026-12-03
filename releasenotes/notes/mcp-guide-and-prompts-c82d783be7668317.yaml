@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-10-22
 features:
   - >
     When you connect Claude, Cursor or another agent to Piloti, it can now read

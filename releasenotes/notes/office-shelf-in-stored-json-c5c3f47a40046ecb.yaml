@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-27
 operators:
   - >
     A database migration rewrites the office shelf's old name inside stored chat

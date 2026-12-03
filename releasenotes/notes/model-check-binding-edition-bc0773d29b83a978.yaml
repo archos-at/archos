@@ -1,5 +1,6 @@
 ---
 # area: bim
+# date: 2026-11-12
 improvements:
   - >
     The model check now gives a pass or a fail only where the edition its

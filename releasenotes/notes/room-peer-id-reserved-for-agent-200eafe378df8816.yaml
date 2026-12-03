@@ -1,5 +1,6 @@
 ---
 # area: collaboration
+# date: 2026-11-18
 security:
   - >
     In a document's review, a person's browser could take the agent's place in

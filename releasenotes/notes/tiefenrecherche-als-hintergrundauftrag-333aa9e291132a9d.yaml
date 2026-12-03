@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-08-26
 fixes:
   - >
     A deep research started from the chat now runs in the background: it appears

@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-09-16
 fixes:
   - >
     On a phone, the last filter in the Tasks list ran off the edge of the card

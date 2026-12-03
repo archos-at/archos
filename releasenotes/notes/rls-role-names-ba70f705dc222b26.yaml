@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-28
 operators:
   - >
     The application database grid_app is renamed to app, and its roles

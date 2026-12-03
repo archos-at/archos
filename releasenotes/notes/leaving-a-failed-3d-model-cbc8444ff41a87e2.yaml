@@ -1,5 +1,6 @@
 ---
 # area: bim
+# date: 2026-11-23
 fixes:
   - >
     Leaving a 3D model that could not be loaded, for example by switching to

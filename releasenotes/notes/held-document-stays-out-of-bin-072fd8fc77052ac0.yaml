@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-24
 fixes:
   - >
     A project document under a legal hold can no longer be deleted into the

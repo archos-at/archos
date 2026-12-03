@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-17
 operators:
   - >
     The API paths renamed in October (the office shelf, project tasks and agent

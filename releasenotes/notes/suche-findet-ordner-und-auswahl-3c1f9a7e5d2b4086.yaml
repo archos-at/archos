@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-02
 improvements:
   - >
     The file search now finds folders by name too, „Plaene“ finds „Pläne“, and

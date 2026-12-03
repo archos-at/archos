@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-11-25
 fixes:
   - >
     A task card no longer redraws itself a moment after the Aufgaben page

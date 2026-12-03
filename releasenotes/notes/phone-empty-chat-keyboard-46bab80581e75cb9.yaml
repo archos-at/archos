@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     On an iPhone, tapping into the input of an empty chat no longer lets it

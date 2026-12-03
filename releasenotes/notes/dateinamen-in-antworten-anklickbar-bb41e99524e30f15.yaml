@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-04
 features:
   - >
     When an answer names a file, such as „Beginnen Sie mit pd8280-2.pdf“, the

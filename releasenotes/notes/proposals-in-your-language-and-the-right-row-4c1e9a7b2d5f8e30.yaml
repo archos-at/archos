@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - >
     Marks proposed unasked, when a new document is checked against the

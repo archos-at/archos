@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-20
 fixes:
   - >
     An Outlook archive import no longer creates a folder named after the

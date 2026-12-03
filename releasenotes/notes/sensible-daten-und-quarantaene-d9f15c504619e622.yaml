@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-08
 fixes:
   - >
     A CSV or text file exported from Excel on Windows now shows its €, „ “

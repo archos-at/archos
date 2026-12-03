@@ -41,7 +41,7 @@ GOOD = "Projects can now be renamed from the settings page, without contacting s
 
 
 def as_note(body: dict) -> str:
-    return "---\n# area: general\n" + yaml.safe_dump(body)
+    return "---\n# area: general\n# date: 2026-09-01\n" + yaml.safe_dump(body)
 
 
 def lint_entry(text: str) -> list[str]:
@@ -356,21 +356,59 @@ def test_ordinary_fixes_reach_customers():
     assert {"features", "improvements", "fixes"} <= set(CUSTOMER)
 
 
-def test_an_edited_note_keeps_the_day_it_first_shipped():
-    log = "\n".join(
-        [
-            "@2026-08-19T10:00:00+00:00",
-            "A\treleasenotes/notes/old-1234567890abcdef.yaml",
-            "@2026-09-01T10:00:00+00:00",
-            "R100\treleasenotes/notes/old-1234567890abcdef.yaml\treleasenotes/notes/new-1234567890abcdef.yaml",
-            "@2026-09-26T10:00:00+00:00",
-            "M\treleasenotes/notes/new-1234567890abcdef.yaml",
-            "A\treleasenotes/notes/fresh-fedcba0987654321.yaml",
-        ]
+def test_a_note_ships_in_the_week_its_date_line_names(tmp_path):
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "b-1234567890abcdef.yaml").write_text("---\n# area: search\n# date: 2026-09-26\nfixes:\n  - A fix.\n")
+    (notes / "a-fedcba0987654321.yaml").write_text(
+        "---\n# area: answers\n# date: 2026-08-19\nfeatures:\n  - A feature.\n"
     )
-    added = build.parse_added_dates(log)
-    assert added["new-1234567890abcdef.yaml"] == "2026-08-19"
-    assert added["fresh-fedcba0987654321.yaml"] == "2026-09-26"
+
+    loaded = build.load_notes(notes)
+
+    assert [(n.filename, n.date, n.area) for n in loaded] == [
+        ("releasenotes/notes/a-fedcba0987654321.yaml", "2026-08-19", "answers"),
+        ("releasenotes/notes/b-1234567890abcdef.yaml", "2026-09-26", "search"),
+    ]
+
+
+def test_a_note_without_a_date_is_not_published_under_a_guess(tmp_path):
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "a-fedcba0987654321.yaml").write_text("---\n# area: answers\nfeatures:\n  - A feature.\n")
+    with pytest.raises(ValueError, match="# date:"):
+        build.load_notes(notes)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("---\n# area: answers\nfixes:\n  - A.\n", "no `# date:` line"),
+        ("---\n# area: answers\n# date: 2026-9-1\nfixes:\n  - A.\n", "is not a day"),
+        ("---\n# area: answers\n# date: 2026-09-01\n# date: 2026-09-02\nfixes:\n  - A.\n", "2 `# date:` lines"),
+    ],
+)
+def test_the_lint_names_a_missing_or_malformed_date(raw, expected):
+    problems = areas.lint_date("n.yaml", raw)
+    assert len(problems) == 1 and expected in problems[0] and "Fix:" in problems[0]
+
+
+def test_stamping_writes_the_day_under_the_area_line_once():
+    raw = "---\n# area: answers\nfixes:\n  - A.\n"
+    dated = areas.stamp(raw, "2026-12-03")
+    assert dated == "---\n# area: answers\n# date: 2026-12-03\nfixes:\n  - A.\n"
+    assert areas.stamp(dated, "2026-12-04") == dated
+
+
+def test_a_new_note_starts_from_the_template_dated_today(tmp_path):
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    assert rn.main(["new", "faster-search", "--notes-dir", str(notes)]) == 0
+    (written,) = notes.glob("faster-search-*.yaml")
+    raw = written.read_text()
+    assert re.fullmatch(r"faster-search-[0-9a-f]{16}\.yaml", written.name)
+    assert f"# date: {date.today().isoformat()}" in raw
+    assert "# area: choose one" in raw
 
 
 def test_a_summary_file_entry_becomes_the_week_summary():
