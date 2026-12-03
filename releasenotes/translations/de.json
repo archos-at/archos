@@ -2240,6 +2240,10 @@
     "de": "Beim Planvergleich wird nicht mehr gemeldet, dass zwei Türen an dieselbe neue Stelle verschoben wurden, wenn nur eine verschoben wurde: Als verschoben gilt die näher gelegene Tür."
   },
   {
+    "en": "Comparing plans reads as one list: openings a consultant's plan has where ours draws a wall come first, each change is said once with how far it moved in the same line, and choosing a change on the side lights only that change.",
+    "de": "Beim Planvergleich wird alles in einer Liste angezeigt: Öffnungen, die der Plan eines Fachplaners dort vorsieht, wo unser Plan eine Wand zeigt, stehen zuerst; jede Änderung wird nur einmal und mit dem Ausmaß der Verschiebung in derselben Zeile aufgeführt, und wenn Sie in der Seitenleiste eine Änderung auswählen, wird nur diese hervorgehoben."
+  },
+  {
     "en": "Comparing two Fassungen now names the plan once, shows each sheet larger and lists the changes that matter first, with title-block changes at the end. In the chat, a comparison card leads with what matters, counts the minor changes in one line and opens the comparison at that page with one click.",
     "de": "Beim Vergleich zweier Fassungen wird der Plan jetzt nur einmal benannt, jedes Blatt größer angezeigt und die wichtigen Änderungen werden zuerst aufgelistet; Änderungen im Plankopf stehen am Ende. Im Chat zeigt eine Vergleichskarte zuerst das Wesentliche, nennt die Anzahl der kleineren Änderungen in einer Zeile und öffnet den Vergleich mit einem Klick auf der betreffenden Seite."
   },

@@ -43,6 +43,14 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "Comparing plans reads as one list: openings a consultant's plan has where ours draws a wall come first, each change is said once with how far it moved in the same line, and choosing a change on the side lights only that change.",
+            "de": "Beim Planvergleich wird alles in einer Liste angezeigt: Öffnungen, die der Plan eines Fachplaners dort vorsieht, wo unser Plan eine Wand zeigt, stehen zuerst; jede Änderung wird nur einmal und mit dem Ausmaß der Verschiebung in derselben Zeile aufgeführt, und wenn Sie in der Seitenleiste eine Änderung auswählen, wird nur diese hervorgehoben."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "„Kopieren nach …“ now copies files and folders to another place you may file in: another of your projects, the Bürobibliothek or Meine Ablage, for example a standard detail from the Bürobibliothek into a project or the plans of a previous project into a new one. Pick the place at the top of the folder list; the message afterwards names where the copies went, opens that folder, and undoes the copy.",
             "de": "„Kopieren nach …“ kopiert Dateien und Ordner jetzt an einen anderen Ort, an dem Sie sie ablegen können, etwa in ein anderes Ihrer Projekte, die Bürobibliothek oder Meine Ablage – zum Beispiel ein Standarddetail aus der Bürobibliothek in ein Projekt oder die Pläne eines früheren Projekts in ein neues. Wählen Sie den Ort oben in der Ordnerliste aus; die anschließende Meldung nennt den Zielort, öffnet den Ordner und bietet die Möglichkeit, den Kopiervorgang rückgängig zu machen."
           }
