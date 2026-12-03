@@ -10,7 +10,7 @@ from knowledge_layer_testing.sheet_fixtures import A1_LANDSCAPE
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 
 from agent.drawings import sheet_count
-from agent.drawings import symbol_groups
+from agent.drawings import symbol_views
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_measure import Request
 
@@ -114,13 +114,14 @@ def test_a_dense_sheet_is_counted_whole_and_fast():
     rng = random.Random(20261202)
     page = SheetPage(media_box=(0.0, 0.0, *A1_LANDSCAPE))
     places = [(60 + (number % 12) * 190, 100 + (number // 12) * 300) for number in range(60)]
-    page.style(width=0.18)
+    page.style(width=0.35)
     for _ in range(30_000):
         x, y = rng.uniform(0, 2300), rng.uniform(0, 1600)
-        if any(abs(x - hx) < 80 and abs(y - hy) < 80 for hx, hy in places):
-            continue
         length = rng.choice([LEAF_PT, LEAF_PT, 10.0, 40.0, rng.uniform(1, 60)])
-        page.line(x, y, x + length, y) if rng.random() < 0.5 else page.line(x, y, x, y + length)
+        end = (x + length, y) if rng.random() < 0.5 else (x, y + length)
+        if any(abs(px - hx) < 80 and abs(py - hy) < 80 for hx, hy in places for px, py in ((x, y), end)):
+            continue
+        page.line(x, y, *end)
     _doors(page, places)
     sheet = sheet_of(page)
 
@@ -138,7 +139,7 @@ def test_every_group_is_shown_to_the_model_as_square_tiles_however_thin_small_or
     sheet = sheet_of(page)
     x, y = page.shown(*places[0])
     boxes = [(x - 2, y - 2, x + 2, y + 2), (x - 0.3, y - 20, x + 0.3, y + 20), (0.0, 0.0, 3.0, 3.0)]
-    tiles = [Image.open(io.BytesIO(symbol_groups.symbol_png(sheet, box))) for box in boxes]
+    board = Image.open(io.BytesIO(symbol_views.closeups_png(sheet, boxes)))
 
-    assert {tile.size for tile in tiles} == {(symbol_groups.TILE_PX, symbol_groups.TILE_PX)}
-    assert tiles[2].convert("RGB").getpixel((1, 1)) == (255, 255, 255)
+    assert board.size == (3 * (symbol_views.TILE_PX + symbol_views.GAP_PX), symbol_views.TILE_PX + symbol_views.GAP_PX)
+    assert board.convert("RGB").getpixel((2 * (symbol_views.TILE_PX + symbol_views.GAP_PX) + 1, 1)) == (255, 255, 255)

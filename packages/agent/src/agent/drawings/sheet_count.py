@@ -102,10 +102,9 @@ def _example(sheet: Sheet, area: Box, at: Sequence[float] | None, what: str | No
 
 
 def _exemplar_in(sheet: Sheet, area: Box) -> Box | None:
-    centre = ((area[0] + area[2]) / 2, (area[1] + area[3]) / 2)
     if max(area[2] - area[0], area[3] - area[1]) < POINT_SHARE * max(sheet.width_pt, sheet.height_pt):
-        return symbol_candidates.exemplar_at(sheet, centre)
-    return area
+        return symbol_candidates.exemplar_at(sheet, ((area[0] + area[2]) / 2, (area[1] + area[3]) / 2))
+    return symbol_candidates.exemplar_in(sheet, area) or area
 
 
 def count(
@@ -126,36 +125,44 @@ def count(
     kinds = sheet_kinds.kinds_of(sheet, namer)
     if exemplar is None and what is None:
         return _offered(sheet, found, kinds, asked, request, places.left_out)
-    found = [*found, *_alone(found, exemplar)]
+    home = _home(sheet, found, exemplar)
+    found = [*found, home] if home is not None and home not in found else found
     meant = sheet_kinds.meaning(sheet, what, kinds.every) if what and kinds else None
     options = _options(kinds, what, meant)
     picked = sheet_kinds.sorted_into(sheet, found, options, asked.deadline)
     if picked is None and what is not None and found:
         return _not_looked_at(request, what)
-    wanted = _wanted(found, picked, what, meant, exemplar)
+    wanted = _wanted(found, picked, what, meant, home)
     verdicts = [_verdict(shares, wanted) for shares in picked or ()]
     chosen = [group for group, said in zip(found, verdicts, strict=False) if said == "sure"]
-    chosen = chosen if picked else _drawn_alike(found, exemplar)
+    chosen = chosen if picked else [symbol_groups.drawn_like(sheet, home, exemplar)] if home and exemplar else []
     unseen = [group for group, said in zip(found, verdicts, strict=False) if said == "check"]
     sure = _one_per_place(_inside(chosen, area, exemplar))
     sure = [box for box in sure if box not in sheet_kinds.samples(sheet, sure, asked.deadline)]
     unsure = _inside(unseen, area, exemplar)
+    unanswered = _inside(
+        [group for group, shares in zip(found, picked or (), strict=False) if shares is None], area, exemplar
+    )
     share = sheet.share_box
     return Count(
         request.page,
         share(exemplar) if exemplar is not None else None,
         tuple(share(box) for box in _reading_order(sure))[:MAX_LISTED],
         len(sure),
-        _symbol(found, picked, exemplar),
+        _symbol(found, picked, home),
         tuple(share(box) for box in _reading_order(unsure))[:MAX_LISTED],
         share(area),
         what,
         _suggestions(found, picked, kinds, area),
         picked is not None or not found,
-        exemplar is not None and exemplar in sheet_kinds.samples(sheet, [exemplar], asked.deadline),
-        len(unsure),
+        exemplar is not None and _a_sample(sheet, exemplar, asked.deadline),
+        len(unanswered),
         places.left_out,
     )
+
+
+def _a_sample(sheet: Sheet, box: Box, deadline: float) -> bool:
+    return symbol_candidates.in_legend(sheet, box) or box in sheet_kinds.samples(sheet, [box], deadline)
 
 
 def _verdict(shares: Shares | None, wanted: frozenset[str]) -> str | None:
@@ -182,9 +189,10 @@ def _offered(
     )
 
 
-def _alone(found: Sequence[Group], exemplar: Box | None) -> list[Group]:
-    homeless = exemplar is not None and symbol_groups.group_of(found, exemplar) is None
-    return [Group((exemplar,))] if homeless and exemplar is not None else []
+def _home(sheet: Sheet, found: Sequence[Group], exemplar: Box | None) -> Group | None:
+    if exemplar is None:
+        return None
+    return symbol_groups.home_of(sheet, found, exemplar) or Group((exemplar,))
 
 
 def _options(kinds: Kinds | None, what: str | None, meant: frozenset[str] | None) -> dict[str, str]:
@@ -197,18 +205,12 @@ def _wanted(
     picked: Sequence[Shares | None] | None,
     what: str | None,
     meant: frozenset[str] | None,
-    exemplar: Box | None,
+    home: Group | None,
 ) -> frozenset[str]:
     if what is not None:
         return meant or frozenset({what})
-    home = symbol_groups.group_of(found, exemplar) if exemplar is not None else None
     kind = sheet_kinds.top(dict(zip(found, picked or (), strict=False)).get(home)) if home else None
     return frozenset({kind}) if kind else frozenset()
-
-
-def _drawn_alike(found: Sequence[Group], exemplar: Box | None) -> list[Group]:
-    home = symbol_groups.group_of(found, exemplar) if exemplar is not None else None
-    return [home] if home else []
 
 
 def _inside(groups: Sequence[Group], area: Box, exemplar: Box | None) -> list[Box]:
@@ -253,8 +255,8 @@ def _suggestions(
     return tuple(Suggestion(kind, number) for kind, number in ranked[:MAX_SUGGESTIONS])
 
 
-def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, exemplar: Box | None) -> Symbol | None:
-    kind = next(iter(_wanted(found, picked, None, None, exemplar)), None) if exemplar is not None else None
+def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, home: Group | None) -> Symbol | None:
+    kind = next(iter(_wanted(found, picked, None, None, home)), None) if home is not None else None
     return Symbol(kind, 1.0, None) if kind else None
 
 
@@ -296,8 +298,8 @@ def _example_line(found: Count) -> str:
 def _how(found: Count) -> str:
     if found.read:
         return (
-            "Each group of places drawn alike was looked at on the sheet; the places to check were not looked at in "
-            "time."
+            "Each group of places drawn alike was looked at on the sheet and sorted by what it shows; the places to "
+            "check are ones that may be it but were not clearly so."
         )
     return (
         "The sheet could not be looked at just now, so only symbols drawn exactly like the one pointed at were "

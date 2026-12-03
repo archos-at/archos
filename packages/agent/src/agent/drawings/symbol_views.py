@@ -8,7 +8,6 @@ import numpy as np
 from agent.drawings import sheet_reading
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
-from agent.drawings.symbol_groups import Group
 
 PAGE_PX = sheet_reading.IMAGE_LONG_SIDE_PX
 TILE_PX = 320
@@ -20,19 +19,11 @@ CONTEXT = 1.0
 FADE = 0.6
 COLUMNS = 3
 SHOWN = 9
-NAMED_SHOWN = 3
 FRAME = (220, 40, 40)
-NUMBER_PX = 18
 
 
 def _size(box: Box) -> float:
     return max(box[2] - box[0], box[3] - box[1])
-
-
-def _font(size: int):
-    from PIL import ImageFont
-
-    return ImageFont.load_default(size=size)
 
 
 def _render(sheet: Sheet, boxes: Sequence[Box]):
@@ -43,7 +34,7 @@ def _render(sheet: Sheet, boxes: Sequence[Box]):
     return image, sheet_reading.factor_of(sheet, image)
 
 
-def _tile(image, factor: float, box: Box, number: str):
+def _tile(image, factor: float, box: Box):
     from PIL import Image
     from PIL import ImageDraw
 
@@ -52,7 +43,9 @@ def _tile(image, factor: float, box: Box, number: str):
     left, top = round((middle[0] - reach) * factor), round((middle[1] - reach) * factor)
     side = max(1, round(2 * reach * factor))
     tile = Image.new("RGB", (side, side), "white")
-    tile.paste(image.crop((left, top, left + side, top + side)), (0, 0))
+    inside = (max(left, 0), max(top, 0), min(left + side, image.width), min(top + side, image.height))
+    if inside[0] < inside[2] and inside[1] < inside[3]:
+        tile.paste(image.crop(inside), (inside[0] - left, inside[1] - top))
     tile = tile.resize((TILE_PX, TILE_PX), Image.LANCZOS)
     scale = TILE_PX / (2 * reach)
     frame = [(box[0] - middle[0] + reach) * scale - 2, (box[1] - middle[1] + reach) * scale - 2]
@@ -60,7 +53,6 @@ def _tile(image, factor: float, box: Box, number: str):
     tile = _faded_around(tile, frame)
     draw = ImageDraw.Draw(tile)
     draw.rectangle(frame, outline=FRAME, width=2)
-    draw.text((4, 2), number, fill=FRAME, font=_font(NUMBER_PX))
     return tile
 
 
@@ -73,9 +65,9 @@ def _faded_around(tile, frame: Sequence[float]):
     return faded
 
 
-def _tiles(sheet: Sheet, boxes: Sequence[Box], numbers: Sequence[str]) -> list:
+def _tiles(sheet: Sheet, boxes: Sequence[Box]) -> list:
     image, factor = _render(sheet, boxes)
-    return [_tile(image, factor, box, number) for box, number in zip(boxes, numbers, strict=True)]
+    return [_tile(image, factor, box) for box in boxes]
 
 
 def _board(rows: Sequence[Sequence]):
@@ -90,14 +82,10 @@ def _board(rows: Sequence[Sequence]):
     return board
 
 
-def _encoded(image, kind: str = "PNG") -> bytes:
+def _encoded(image) -> bytes:
     buffer = io.BytesIO()
-    image.save(buffer, kind)
+    image.save(buffer, "PNG")
     return buffer.getvalue()
-
-
-def _numbers(count: int) -> list[str]:
-    return [str(number) for number in range(1, count + 1)]
 
 
 def _spread(boxes: Sequence[Box], most: int) -> list[Box]:
@@ -105,42 +93,17 @@ def _spread(boxes: Sequence[Box], most: int) -> list[Box]:
 
 
 def closeups_png(sheet: Sheet, boxes: Sequence[Box]) -> bytes:
-    shown = _spread(boxes, SHOWN)
-    tiles = _tiles(sheet, shown, [""] * len(shown))
+    tiles = _tiles(sheet, _spread(boxes, SHOWN))
     return _encoded(_board([tiles[start : start + COLUMNS] for start in range(0, len(tiles), COLUMNS)]))
 
 
-def example_png(sheet: Sheet, box: Box) -> bytes:
-    return _encoded(_board([_tiles(sheet, [box], [""])]))
-
-
-def _page(sheet: Sheet, boxes: Sequence[Box], numbers: Sequence[str], long_side: int = PAGE_PX):
+def page_png(sheet: Sheet, boxes: Sequence[Box]) -> bytes:
     from PIL import ImageDraw
 
-    image = sheet_reading.page_image(sheet, long_side).convert("RGB").copy()
+    image = sheet_reading.page_image(sheet, PAGE_PX).convert("RGB").copy()
     factor = sheet_reading.factor_of(sheet, image)
     draw = ImageDraw.Draw(image)
-    for box, number in zip(boxes, numbers, strict=True):
+    for box in boxes:
         left, top, right, bottom = (value * factor for value in box)
         draw.rectangle((left - 3, top - 3, right + 3, bottom + 3), outline=FRAME, width=2)
-        draw.text((right + 4, top - NUMBER_PX), number, fill=FRAME, font=_font(NUMBER_PX))
-    return image
-
-
-def page_png(sheet: Sheet, boxes: Sequence[Box]) -> bytes:
-    return _encoded(_page(sheet, boxes, [""] * len(boxes)))
-
-
-def named_jpeg(sheet: Sheet, found: Sequence[Group]) -> bytes:
-    from PIL import Image
-
-    page = _page(sheet, [], [])
-    rows = [
-        _tiles(sheet, group.members[:NAMED_SHOWN], [str(n)] * min(NAMED_SHOWN, len(group.members)))
-        for n, group in enumerate(found, 1)
-    ]
-    board = _board(rows)
-    sheet_image = Image.new("RGB", (max(page.width, board.width), page.height + board.height + GAP_PX), "white")
-    sheet_image.paste(page, (0, 0))
-    sheet_image.paste(board, (0, page.height + GAP_PX))
-    return _encoded(sheet_image, "JPEG")
+    return _encoded(image)
