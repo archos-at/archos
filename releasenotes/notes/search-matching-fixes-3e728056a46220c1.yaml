@@ -1,5 +1,6 @@
 ---
 # area: search
+# date: 2026-10-28
 fixes:
   - >
     The search now finds the same documents whether you type Flächenwidmung or

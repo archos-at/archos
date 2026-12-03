@@ -1,5 +1,6 @@
 ---
 # area: collaboration
+# date: 2026-11-24
 security:
   - >
     A chat without a project, such as one under Persönlich, can now be read

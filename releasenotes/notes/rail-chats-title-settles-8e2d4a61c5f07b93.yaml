@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-24
 fixes:
   - >
     A new chat's provisional title in „Letzte Chats“ no longer stays grey after

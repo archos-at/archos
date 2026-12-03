@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - >
     Counting a symbol no longer counts the example you boxed: boxing the door

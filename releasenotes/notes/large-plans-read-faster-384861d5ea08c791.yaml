@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - |
     Rooms on large, dense plans are read about four times faster.

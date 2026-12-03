@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-01
 fixes:
   - >
     When a file's preview fails twice in a row, it now offers to reload the

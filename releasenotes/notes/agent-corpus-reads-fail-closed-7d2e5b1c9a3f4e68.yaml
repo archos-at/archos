@@ -1,4 +1,5 @@
 # area: general
+# date: 2026-11-11
 security:
   - >
     A search or read of the shared building-law base now returns nothing when a

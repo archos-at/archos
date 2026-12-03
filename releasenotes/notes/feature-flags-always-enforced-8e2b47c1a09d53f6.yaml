@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-11
 operators:
   - >
     Feature flags now always come from WorkOS. GRID_ENFORCE_FEATURE_FLAGS and

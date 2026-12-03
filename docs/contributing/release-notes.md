@@ -15,11 +15,12 @@ product's internals for anyone reading it closely, and told a visitor nothing
 about what the week meant. Security and severe fixes are written down the same
 way and kept in the repository: the notes are product news, not a bug register.
 
-- **Tool:** [reno](https://docs.openstack.org/reno/latest/), OpenStack's release-note
-  manager. One YAML file per change, under `releasenotes/notes/`. It runs through
-  `uv run --no-project`, outside the project environment: in `[dependency-groups]`
-  it would add a resolver constraint and `uv.lock` churn to every backend install
-  for tooling the product never uses.
+- **Tool:** [`scripts/release_notes.py`](../../scripts/release_notes.py), which
+  writes, lints and publishes them. One YAML file per change, under
+  `releasenotes/notes/`, read as plain files: no git history, so it runs in any
+  checkout. (It replaced reno on 2026-12-03, whose loader read the notes through
+  git history and so needed a full clone everywhere it ran.) It runs through
+  `uv run --no-project --with pyyaml`, outside the project environment.
 - **Rule:** [AGENTS.md](../../AGENTS.md), the "Change what a customer can notice"
   row. Enforced on every PR by the release-note step of the **Repo checks** job
   in [`ci.yml`](../../.github/workflows/ci.yml), which goes by file, not by what
@@ -49,7 +50,7 @@ $EDITOR releasenotes/notes/re-index-projects-*.yaml
 task release:lint                           # the same check CI runs
 ```
 
-reno picks the filename, a slug plus a random suffix, which is why two
+`task release:note` picks the filename, a slug plus a random suffix, which is why two
 branches never collide on the same note file even when they both add one.
 
 Set the area line the template starts with, then keep exactly the sections you
@@ -99,7 +100,7 @@ keeps `security`, `incident` and `operators` out of both artifacts.
 
 Every note names the one area of the product where the reader meets the change,
 in a comment line at the top: `# area: documents`. The app's list filters by it.
-A comment and not a key, because reno lints every top-level key as a section.
+A comment and not a key, so the top-level keys stay the sections alone.
 
 | Area | Where the reader meets it |
 |---|---|
@@ -255,15 +256,16 @@ rewritten in September 2026 kept their authors' wording.
 
 ## Weekly groups and summaries
 
-Nothing is tagged yet, so both artifacts group notes by the **ISO week** they
-shipped in (`2026-W39`, Monday to Sunday). Once `git tag` produces versions,
-notes group under their version instead, with no configuration change.
+Both artifacts group notes by the **ISO week** they shipped in (`2026-W39`,
+Monday to Sunday).
 
-A note's week is the day of the **commit that first added the file** (renames
-keep it). reno itself hands back the sha of a note's latest revision, so before
-this, correcting a typo in an August note moved it to the week of the fix. Now
-an old note can be edited freely: reno publishes the new text, and the note
-stays where it shipped.
+A note's week is its **`# date:` line**, under the area line, which
+`task release:note` writes as the day the note was started; the lint fails a
+note without one, and `task release:stamp` dates every note that has none with
+today. Editing an old note's text leaves it in the week it shipped. The notes
+written before 2026-12-03 were dated from the commit that first added each file,
+which is what the week was until then. A pull request that stays open past a
+week ships its note in the week it was written; move the date if that matters.
 
 Each week's summary, in
 [`releasenotes/summaries.yaml`](../../releasenotes/summaries.yaml) keyed by the
@@ -298,9 +300,9 @@ under Profil. The rules: ADR-0156, "Amendment".
 
 1. The PR merges to `develop`.
 2. [`release-notes.yml`](../../.github/workflows/release-notes.yml) runs
-   `scripts/release_notes.py publish`: reno reads the notes **through git
-   history**; each new English sentence is translated into German once and
-   cached in `releasenotes/translations/de.json`.
+   `scripts/release_notes.py publish`, which reads the notes as files; each new
+   English sentence is translated into German once and cached in
+   `releasenotes/translations/de.json`.
 3. Both regenerated artifacts, `apps/workspace/bff/release-notes/release-notes.generated.json`
    and `apps/website/src/data/changelog.json`, are committed back to
    `develop`. Publishing runs on pushes to `develop` only, and the push is
@@ -342,10 +344,7 @@ one, regenerate rather than hand-merge:
 task release:changelog
 ```
 
-They are committed rather than built on demand because reno needs git history
-and the images are built from a bare working tree. It needs a full clone: in a
-shallow one reno fails with a `KeyError` on a missing commit
-(`git fetch --unshallow`).
+They are committed, and the images are built from them as they stand.
 
 ## Setup checklist (once, per repository)
 
@@ -361,8 +360,8 @@ shallow one reno fails with a `KeyError` on a missing commit
 
 | Command | What it does |
 |---|---|
-| `task release:note -- <slug>` | Start a note |
-| `task release:lint` | House rules + `reno lint` (CI runs both); also checks the area line and `summaries.yaml` |
-| `task release:preview` | reno's own report, grouped by release, `operators` included |
+| `task release:note -- <slug>` | Start a note, dated today |
+| `task release:stamp` | Date every note that has no `# date:` line with today |
+| `task release:lint` | The house rules (CI runs them); also checks the area and date lines and `summaries.yaml` |
 | `task release:week -- <week>` | One week's customer notes by area, to write its summary from |
 | `task release:changelog` | Regenerate both artifacts (app and website) |

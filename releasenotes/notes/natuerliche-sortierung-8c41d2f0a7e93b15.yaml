@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-02
 fixes:
   - >
     Sorting a large folder by name now keeps one natural order while more files

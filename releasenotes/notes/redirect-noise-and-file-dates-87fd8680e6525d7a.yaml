@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-27
 fixes:
   - >
     The file list no longer flashes a browser error when it opens: dates in

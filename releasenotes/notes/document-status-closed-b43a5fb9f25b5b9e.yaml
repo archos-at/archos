@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-13
 operators:
   - >
     Migration 0135 rewrites legacy values in documents.status (ready, ingested,

@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-17
 operators:
   - >
     Every analytics event and every agent trace now names the deployment it

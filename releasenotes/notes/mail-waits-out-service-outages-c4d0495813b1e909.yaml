@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-05
 fixes:
   - >
     Mail that reaches a project during a short outage now waits until it can

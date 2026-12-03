@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-01
 fixes:
   - >
     Opening a file from search results in the Archiv now works for files that

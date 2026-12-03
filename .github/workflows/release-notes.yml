@@ -38,7 +38,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           RELEASE_NOTES_TRANSLATION_MODEL: ${{ vars.RELEASE_NOTES_TRANSLATION_MODEL || 'openai/gpt-6-luna' }}
           REQUIRE: ${{ secrets.OPENROUTER_API_KEY != '' && '--require-translations' || '' }}
-        run: uv run --no-project --with reno==4.1.0 python scripts/release_notes.py publish $REQUIRE
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish $REQUIRE
 
       - name: Commit and push
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
@@ -62,7 +62,7 @@ jobs:
             # merge train used to leave this workflow red with nothing wrong.
             if [ "$(git rev-parse origin/develop)" != "$(git rev-parse HEAD)" ]; then
               git reset -q --hard origin/develop
-              uv run --no-project --with reno==4.1.0 python scripts/release_notes.py publish $REQUIRE
+              uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish $REQUIRE
             fi
             if git diff --quiet -- "${files[@]}"; then
               echo "Both artifacts already up to date — nothing to publish."

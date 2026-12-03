@@ -18,6 +18,7 @@ import tree_sitter_typescript  # noqa: E402
 import yaml  # noqa: E402
 from check_file_size import comment_lines  # noqa: E402
 from release_notes_areas import AREA_LINE  # noqa: E402
+from release_notes_areas import DATE_LINE  # noqa: E402
 from tree_sitter import Language  # noqa: E402
 from tree_sitter import Node  # noqa: E402
 from tree_sitter import Parser  # noqa: E402
@@ -179,7 +180,7 @@ def _toml_string_lines(source: str) -> set[int]:
 def _tool_reads(path: str, row: str) -> bool:
     if DIRECTIVE.search(row) or CONFIG_DIRECTIVE.match(row):
         return True
-    return path.startswith(RELEASE_NOTES) and bool(AREA_LINE.match(row))
+    return path.startswith(RELEASE_NOTES) and bool(AREA_LINE.match(row) or DATE_LINE.match(row))
 
 
 def config_prose_lines(path: str, source: str) -> int:

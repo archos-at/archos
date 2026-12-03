@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-11
 fixes:
   - >
     Checking a held upload again now works: it is read anew and stays hidden

@@ -1,5 +1,6 @@
 ---
 # area: search
+# date: 2026-11-03
 features:
   - >
     When you set up a new project, the address field now suggests matching

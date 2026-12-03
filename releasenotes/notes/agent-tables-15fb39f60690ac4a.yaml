@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-28
 operators:
   - >
     The tables piloti_wakes, piloti_changes and piloti_asks are renamed to

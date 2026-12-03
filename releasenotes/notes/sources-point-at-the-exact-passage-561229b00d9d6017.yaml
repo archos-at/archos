@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-03
 improvements:
   - >
     Each source under an answer now points at the exact passage {productName}

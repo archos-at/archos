@@ -247,17 +247,7 @@ jobs:
         if: needs.changes.outputs.skills == 'true'
         run: task agents:audit
       - name: Release notes (lint)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ -n "$BASE_SHA" ] && git diff --quiet "$BASE_SHA...HEAD" -- releasenotes/ Taskfile.yml taskfiles/repo.yml; then
-            echo "No change to the notes, reno's config or its pin: house rules only."
-            task release:lint:house
-          else
-            . ci/git_auth.sh
-            task release:lint
-          fi
+        run: task release:lint
       - name: Release notes (required for user-visible changes)
         if: github.event_name == 'pull_request'
         env:

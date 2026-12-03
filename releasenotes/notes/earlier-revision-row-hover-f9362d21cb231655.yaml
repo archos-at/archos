@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - |
     In the drawing review, the line for annotations from an earlier revision now lights up like every other row when you point at it.

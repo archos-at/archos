@@ -269,14 +269,6 @@ repos:
         pass_filenames: false
         files: ^releasenotes/.*\.yaml$|^scripts/release_notes.*\.py$
 
-      - id: merge-release-notes
-        priority: 20
-        name: a merge commit writes no release note
-        entry: .venv/bin/python scripts/check_merge_release_notes.py
-        language: system
-        pass_filenames: false
-        always_run: true
-
   - repo: https://github.com/tcort/markdown-link-check
     rev: v3.11.2
     hooks:

@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-11
 fixes:
   - >
     Opening a file whose preview cannot be loaded now says so and offers to

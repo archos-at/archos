@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-01
 fixes:
   - >
     A file you have open in the chat is now a hint, not a limit: {productName} reads

@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-27
 fixes:
   - >
     When two documents in different folders share a name, {productName} now reads,

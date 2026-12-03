@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - |
     Tapping the middle of a symbol to count it, such as a washbasin against a

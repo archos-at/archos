@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-13
 fixes:
   - >
     The upload panel no longer jumps or cuts off status words while a batch

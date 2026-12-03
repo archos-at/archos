@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-08
 operators:
   - >
     Base-corpus PDFs now live in object storage (SeaweedFS), listed in one table

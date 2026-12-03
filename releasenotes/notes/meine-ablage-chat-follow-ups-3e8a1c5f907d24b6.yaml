@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-24
 fixes:
   - >
     When a chat has read from Meine Ablage, the refusal now names each step it

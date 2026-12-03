@@ -153,7 +153,7 @@ on identifiers with the German stems in `ci/german_stems.json`.
 | Branches | Cut from `develop`; a prefix and a short `kebab-case` description (`claude/<slug>` for agent work) | `claude/archos-rebrand-docs` | Review |
 | Commits and PR titles | Conventional Commits; the scope, when there is one, is the area in lowercase | `fix(ui): …`, `docs(contributing): …` | The **Conventional PR title** job (type only) |
 | ADRs | `NNNN-short-kebab-title.md` | `0149-the-product-name-is-copy-….md` | `scripts/check_adrs.py` |
-| Release-note slugs | `kebab-case`, through `task release:note -- <slug>` | `re-index-projects` | reno |
+| Release-note slugs | `kebab-case`, through `task release:note -- <slug>` | `re-index-projects` | `scripts/release_notes.py` |
 
 ## One word per concept
 

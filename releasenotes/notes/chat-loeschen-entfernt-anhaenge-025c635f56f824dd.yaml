@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-27
 fixes:
   - >
     Deleting a chat now also removes every file attached to it from search.

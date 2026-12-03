@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-03
 fixes:
   - >
     A document now shows as ready as soon as it has been read, instead of only

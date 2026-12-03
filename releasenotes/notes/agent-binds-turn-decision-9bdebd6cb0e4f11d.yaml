@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-24
 operators:
   - >
     The agent now asks the app what a chat turn may draw on before it reads
