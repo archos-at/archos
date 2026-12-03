@@ -35,11 +35,7 @@ _SHOWN = (
     "An architect's whole sheet; red frames mark places that are drawn alike. Then some of those places close up. "
     "Read the sheet as a whole: its legend, labels and title block say what its symbols mean."
 )
-_WHAT = (
-    "What are the places framed in red, as drawn on this sheet? Judge what each is in the building, from where it "
-    "sits as much as from its lines: a kind's description says how it is usually drawn, and a sheet may draw it "
-    "otherwise, a door closed without its swing, for one."
-)
+_WHAT = "What are the places framed in red, as drawn on this sheet?"
 _MEANS = "Does «{kind}» name the same kind of thing as «{what}», in any language? A plural is its singular."
 _ALIKE_SHOWN = (
     "Close-ups of places on one architect's sheet, each framed in red, what is around it faded. "
