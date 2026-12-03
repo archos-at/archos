@@ -35,6 +35,7 @@ dependencies:
 
     - vercel/next.js/skills/next-performance#62f94d4a9a8fc30e79a6295413cfeba462ab75ac
     - vercel/next.js/skills/next-bundle-optimizer#62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+    - vercel/next.js/skills/next-cache-components-adoption#62f94d4a9a8fc30e79a6295413cfeba462ab75ac
 
     - anthropics/skills/skills/frontend-design#1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064
 

@@ -96,6 +96,7 @@ Third-party skills sit in the same manifest, pinned to a commit and locked in
 | `emil-design-eng` | automatically, on UI polish and motion work | The bar for interface craft: easing, duration, origin, press feedback. The one skill kept from its repo |
 | `next-performance` | automatically, when a route, request or navigation in `apps/workspace` is slow | Vercel's triage for a slow Next app: a server request goes to Request Insights (`experimental.requestInsights` is on, so `bunx next experimental-request-insights list` in `apps/workspace` reads the last 500 requests of a running `next dev`), the browser side to `next-bundle-optimizer` |
 | `next-bundle-optimizer` | by name, and by the skill above | Audits client bundles from `next analyze` snapshots (`task workspace:analyze` writes one), including a scan for server-only modules that reached the browser. Audit by default; it edits only when asked |
+| `next-cache-components-adoption` | automatically, when a route still carries `export const instant = false` under `// TODO: Cache Components adoption` | Vercel's loop for moving a route off its opt-out: remove it top-down, fix what the dev overlay or `next build` reports (`<Suspense>` around request-time reads, `'use cache'` for shared data), and verify in a browser |
 
 The four from `improve-codebase-architecture` to `domain-modeling` are one capability. `improve-codebase-architecture` calls the
 Skill tool for the other three by name, so taking it alone leaves three dead
@@ -110,7 +111,7 @@ picked out of its 44 (`typescript-best-practices` and `why` were removed on
 One is from [emilkowalski/skills](https://github.com/emilkowalski/skills) and
 one from [anthropics/skills](https://github.com/anthropics/skills), and
 `modern-web-guidance` from [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance).
-The two `next-*` skills are from [vercel/next.js/skills](https://github.com/vercel/next.js/tree/v16.5.0/skills),
+The three `next-*` skills are from [vercel/next.js/skills](https://github.com/vercel/next.js/tree/v16.5.0/skills),
 pinned to the `v16.5.0` release commit. The other
 twelve Emil Kowalski skills were removed on 2026-11-15: most fired on their own,
 so each cost its listing on every turn for work this repo rarely does, and
