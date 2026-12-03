@@ -236,10 +236,6 @@
     "de": "Eine Zählung auf einem dichten Grundriss ergibt bei jeder Anfrage dasselbe, mit deutlich weniger Symbolen zum Prüfen."
   },
   {
-    "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
-    "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
-  },
-  {
     "en": "A count tells washbasins, showers and bathtubs apart from doors more reliably.",
     "de": "Die Zählfunktion unterscheidet Waschbecken, Duschen und Badewannen zuverlässiger von Türen."
   },
@@ -894,6 +890,10 @@
   {
     "en": "A place Piloti wants to show you appears under the answer as soon as the answer starts, marked as waiting, and you can open it right away.",
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
+  },
+  {
+    "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
+    "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
   },
   {
     "en": "A plan set that contains an extremely large scanned image no longer fails partway through: the oversized image is left out so the rest of the set still uploads and becomes searchable.",
