@@ -2073,6 +2073,13 @@
       "when": 1795605400000,
       "tag": "0295_site_photo_proposal_dismissed",
       "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1795605500000,
+      "tag": "0296_drawing_symbol_sorting",
+      "breakpoints": true
     }
   ]
 }
