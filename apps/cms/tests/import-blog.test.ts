@@ -224,6 +224,76 @@ describe('pairPosts', () => {
   });
 });
 
+const MDX_HEADER = '---\ntitle: T\n---\n\n';
+
+describe('parseMdxPost', () => {
+  describe('failures', () => {
+    it('a non-figure import', () => {
+      expect(messageOf(() => parseMdxPost(`${MDX_HEADER}import x from 'y'\n`, 'p.mdx'))).toEqual(
+        `p.mdx:5: only figure imports may stand in a post, not "import x from 'y'"`,
+      );
+    });
+
+    it('an export', () => {
+      expect(messageOf(() => parseMdxPost(`${MDX_HEADER}export const x = 1\n`, 'p.mdx'))).toEqual(
+        'p.mdx:5: only figure imports may stand in a post, not "export const x = 1"',
+      );
+    });
+
+    it('an import of a component that is not a figure', () => {
+      expect(messageOf(() => parseMdxPost(`${MDX_HEADER}import Foo from '../components/figures/Foo.astro'\n`, 'p.mdx'))).toEqual(
+        `p.mdx:5: only figure imports may stand in a post, not "import Foo from '../components/figures/Foo.astro'"`,
+      );
+    });
+
+    it('an import whose name does not match its component', () => {
+      expect(
+        messageOf(() => parseMdxPost(`${MDX_HEADER}import A from '../components/figures/ScopeFigure.astro'\n`, 'p.mdx')),
+      ).toEqual(`p.mdx:5: only figure imports may stand in a post, not "import A from '../components/figures/ScopeFigure.astro'"`);
+    });
+
+    it('an element that was not imported', () => {
+      expect(messageOf(() => parseMdxPost(`${MDX_HEADER}<Other />\n`, 'p.mdx'))).toEqual(
+        'p.mdx:5: <Other> is not an imported figure component',
+      );
+    });
+
+    it('raw HTML', () => {
+      expect(messageOf(() => parseMdxPost(`${MDX_HEADER}<div>raw</div>\n`, 'p.mdx'))).toEqual(
+        "p.mdx:5: mdxJsxTextElement has no form in a post's body",
+      );
+    });
+
+    it('a second h1', () => {
+      expect(messageOf(() => parseMdxPost(`${MDX_HEADER}# Second title\n`, 'p.mdx'))).toEqual(
+        "p.mdx:5: a post's only h1 is its title",
+      );
+    });
+
+    it('an MDX expression in the body', () => {
+      expect(messageOf(() => parseMdxPost(`${MDX_HEADER}Text {1 + 1}\n`, 'p.mdx'))).toEqual(
+        "p.mdx:5: mdxTextExpression has no form in a post's body",
+      );
+    });
+
+    it('no frontmatter', () => {
+      expect(messageOf(() => parseMdxPost('Text\n', 'p.mdx'))).toEqual('p.mdx: no frontmatter');
+    });
+
+    it('a figure with children', () => {
+      const source = `${MDX_HEADER}import ScopeFigure from '../components/figures/ScopeFigure.astro'\n\n<ScopeFigure alt="A">\n\nhi\n\n</ScopeFigure>\n`;
+      expect(messageOf(() => parseMdxPost(source, 'p.mdx'))).toEqual(
+        'p.mdx:7: <ScopeFigure> has children, and a figure takes props only',
+      );
+    });
+
+    it('a spread attribute', () => {
+      const source = `${MDX_HEADER}import ScopeFigure from '../components/figures/ScopeFigure.astro'\n\n<ScopeFigure {...p} />\n`;
+      expect(messageOf(() => parseMdxPost(source, 'p.mdx'))).toEqual('p.mdx:7: spread attributes have no JSON form');
+    });
+  });
+});
+
 describe('contentHash', () => {
   const record = {
     status: 'published',
