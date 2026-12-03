@@ -12,11 +12,11 @@ import { answerTextForAgent } from '@/lib/agent-asks/answer-text'
 import { answerEvidence } from '@/lib/agent-asks/answer-evidence'
 import { messagesForAgent } from '@/lib/conversations/messages-for-agent'
 import type { MessageView } from '@/lib/conversations/message-view'
-import { answerMarkdown, answerMarkdownWithSources } from '../answer-markdown'
-import { buildCitationModel } from './build'
-import { decodeCitations } from './persistence'
-import { sourceListEntries, storedSourceList } from './source-list'
-import { splitAnswerBody } from './views'
+import { answerMarkdown, answerMarkdownWithSources } from '@/features/chat/lib/answer-markdown'
+import { buildCitationModel } from '@/features/chat/lib/citations/build'
+import { decodeCitations } from '@/features/chat/lib/citations/persistence'
+import { sourceListEntries, storedSourceList } from './citation-sources'
+import { splitAnswerBody } from '@/features/chat/lib/citations/views'
 
 const ANSWERED_AT = new Date('2026-11-12T09:00:00Z')
 

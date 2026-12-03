@@ -1,6 +1,6 @@
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import type { Translator } from '@/i18n/translate'
-import { storedSourceList } from '@/features/chat/lib/citations/source-list'
+import { storedSourceList } from '@/shared/citation-sources'
 import { splitReportSources } from '@/features/layout/lib/report-citations'
 
 export interface ReferenceEntry {

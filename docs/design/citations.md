@@ -375,11 +375,11 @@ only the lane, and with it the kind and the building-law checks that read the ki
 `bff/pdf/report-document.ts`), the plain and with-sources copy and the share text (`lib/answer-markdown.ts`),
 the answer text an outside agent reads (`bff/agent-asks/answer-text.ts`, `bff/conversations/messages-for-agent.ts`,
 which asks for the citations itself and drops them again when the caller did not) and the door evidence label a
-source through one function, `sourceLabel` in `ui/features/chat/lib/citations/source-list.ts`: the line above,
+source through one function, `sourceLabel` in `apps/workspace/shared/citation-sources.ts`: the line above,
 fed the source's title, edition, clause and page from the stored `metadata.citations`, never its stored file
 name (a title that is a file name or carries a hash falls back to the designation, then to "untitled"). Each
 surface drops the model's own `## Quellen` lines and writes that list, numbered by the `[N]` the prose wrote;
-the model's lines stay only for an answer stored without citations. `source-list.spec.ts` feeds one answer
+the model's lines stay only for an answer stored without citations. `shared/citation-sources.spec.ts` feeds one answer
 with hashed file names through every surface and fails on a file name or a hash.
 
 *Not yet, and why.* The peek still labels a source from i18n ("S. {page}") rather than the line: moving it

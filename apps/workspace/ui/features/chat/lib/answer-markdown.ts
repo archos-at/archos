@@ -1,13 +1,8 @@
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { stripDirectives, type StripOptions } from '@/lib/text/answer-directives'
 import { stripCardMarkers, type CardMarkerLabel } from '@/lib/text/card-markers'
-import {
-  answerDocuments,
-  sourceListEntries,
-  sourceListMarkdown,
-  withSourceList,
-  type CitedDocument,
-} from './citations'
+import { sourceListEntries, sourceListMarkdown, withSourceList } from '@/shared/citation-sources'
+import { answerDocuments, type CitedDocument } from './citations'
 
 export { stripCardMarkers }
 

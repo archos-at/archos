@@ -2,11 +2,11 @@ import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-st
 import { splitReportSources } from '@/features/layout/lib/report-citations'
 import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
-import { looksLikeFileName, personDocumentName } from '../document-names'
-import { buildCitationModel } from './build'
-import { isHttpUrl, refHost, refPage, type CitationRef, type CitedDocument } from './model'
-import { decodeCitations } from './persistence'
-import { answerDocuments, bibliographyRows } from './views'
+import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
+import { buildCitationModel } from '@/features/chat/lib/citations/build'
+import { isHttpUrl, refHost, refPage, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
+import { decodeCitations } from '@/features/chat/lib/citations/persistence'
+import { answerDocuments, bibliographyRows } from '@/features/chat/lib/citations/views'
 
 export interface SourceListEntry {
   number?: number

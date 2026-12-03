@@ -1,5 +1,5 @@
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
-import { storedSourceList, withSourceList } from '@/features/chat/lib/citations/source-list'
+import { storedSourceList, withSourceList } from '@/shared/citation-sources'
 import { stripDirectives, type ProjectKey } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
 
