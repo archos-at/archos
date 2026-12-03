@@ -119,7 +119,7 @@ export const sheetReview: typeof en = {
     previous: 'Vorige Stelle',
     next: 'Nächste Stelle',
     keepUnsure: 'Mitzählen',
-    removeUnsure: 'Nicht das',
+    removeUnsure: 'Nicht diese',
     removed: 'Nicht mitgezählt.',
     keep: 'Zählung behalten',
     keptBody: '{label}: {count}',
