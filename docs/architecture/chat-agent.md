@@ -202,6 +202,11 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   each model call and appends each note as a `HumanMessage` tagged `steer`; `this_turn` and the
   answer language skip it. A write call of a round chosen before the note arrived is answered
   with `HELD_FOR_STEER` (`status:steered:N`).
+- **A law named but not cited is cited once more.** When the final answer cites nothing yet names
+  a law whose passage this turn read (`citations/uncited_law.law_named_but_uncited`),
+  `CiteWhatWasReadMiddleware` (`core/deep/middleware/cite.py`) asks the model once, with the keys
+  read, to write the answer again citing the passage (`turn.cite_again` span). Code never picks
+  the passage itself: three § of one law were read, only the model knows which one it rests on.
 
 ## Obligations
 
