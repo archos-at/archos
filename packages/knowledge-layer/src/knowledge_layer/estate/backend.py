@@ -199,7 +199,12 @@ class EstateBackend(BackendProtocol):
         if file is None:
             miss = ToolOutput(resolution.miss(parsed.path), status="error")
             return miss, ReadRowFacts(target=asked_document(parsed.path), missing=True)
-        facts = ReadRowFacts(target=file.row.file_name if may_name(file.row.collection) else None, shelf=file.row.shelf)
+        nameable = may_name(file.row.collection)
+        facts = ReadRowFacts(
+            target=file.row.file_name if nameable else None,
+            title=file.row.display_title if nameable and file.row.display_title != file.row.file_name else None,
+            shelf=file.row.shelf,
+        )
         if file.row.file_name.lower().endswith(MODEL_EXTENSIONS):
             return ToolOutput(_model_message(file)), facts
         clause_text = str(clause).strip().strip(".") if clause is not None else ""

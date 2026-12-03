@@ -320,7 +320,7 @@ describe('workParts', () => {
   const text = (action: StoredAction, options?: Parameters<typeof workParts>[2]) =>
     workPartsText(workParts(t, action, options))
 
-  test('a search: the verb with its mode, the query where it looked, what it found', () => {
+  test('a search: the verb with its mode and where it looked, what it found; the query only beneath', () => {
     expect(
       workParts(t, {
         verb: 'search',
@@ -332,12 +332,13 @@ describe('workParts', () => {
       })
     ).toEqual({
       verb: 'Sucht wörtlich',
-      object: '„Brandabschnitt“ im Projekt',
+      object: 'im Projekt',
+      detail: '„Brandabschnitt“',
       result: `14${NB}Treffer in 3${NB}Dokumenten`,
       tone: 'ok',
     })
     expect(text({ verb: 'search', status: 'ok', query: 'Fläche', counts: { hits: 1 } })).toBe(
-      `Sucht „Fläche“: 1${NB}Treffer`
+      `Sucht in den Dokumenten: 1${NB}Treffer – „Fläche“`
     )
   })
 
@@ -351,7 +352,8 @@ describe('workParts', () => {
       })
     ).toEqual({
       verb: 'Sucht in',
-      object: 'OIB\u2011RL 2, Ausgabe 2023: „Brandabschnitt Tiefgarage“',
+      object: 'OIB\u2011RL 2, Ausgabe 2023',
+      detail: '„Brandabschnitt Tiefgarage“',
       result: 'kein Treffer',
       tone: 'empty',
     })
@@ -372,7 +374,7 @@ describe('workParts', () => {
   test('read and look give pages typeset, or a Punkt; a look its place and its reading', () => {
     expect(
       text({ verb: 'read', status: 'ok', target: 'EG.pdf', pages: '2-3', counts: { hits: 2 } })
-    ).toBe(`Liest EG.pdf, S.${NB}2–3: 2${NB}Stellen`)
+    ).toBe(`Liest EG, S.${NB}2–3: 2${NB}Stellen`)
     expect(text({ verb: 'read', status: 'ok', target: 'OIB-RL 2', pages: 'Pkt. 3.5' })).toBe(
       `Liest OIB\u2011RL 2, Pkt.${NB}3.5`
     )
@@ -381,7 +383,7 @@ describe('workParts', () => {
         { verb: 'look', status: 'ok', target: 'EG.pdf', pages: '2' },
         { where: 'oben rechts', reading: 'BA 2: 1.420 m²' }
       )
-    ).toBe(`Betrachtet EG.pdf, S.${NB}2, oben rechts: BA 2: 1.420 m²`)
+    ).toBe(`Betrachtet EG, S.${NB}2, oben rechts: BA 2: 1.420 m²`)
     expect(
       workParts(t, { verb: 'look', status: 'ok', target: 'EG.pdf' }, { reading: 'x'.repeat(80) })
         .result
@@ -391,37 +393,42 @@ describe('workParts', () => {
     expect(firstPage('2-3')).toBe(2)
   })
 
-  test('the corpus verbs name where, then the query in quotes', () => {
-    expect(text({ verb: 'law', status: 'ok', query: 'Wiener Garagengesetz' })).toBe(
-      'Sucht im RIS: „Wiener Garagengesetz“'
+  test('the corpus verbs say where they search; the question the model asked is only the detail beneath', () => {
+    expect(workParts(t, { verb: 'law', status: 'ok', query: 'Welche Bestimmungen gelten?' })).toMatchObject({
+      verb: '',
+      object: 'Sucht im RIS',
+      detail: '„Welche Bestimmungen gelten?“',
+    })
+    expect(text({ verb: 'law', status: 'ok', target: 'Wiener Garagengesetz', query: 'Stellplätze' })).toBe(
+      'Sucht im RIS: Wiener Garagengesetz – „Stellplätze“'
     )
     expect(text({ verb: 'web', status: 'ok', query: 'ÖNORM B 3806', counts: { hits: 6 } })).toBe(
-      `Sucht im Web: „ÖNORM B 3806“: 6${NB}Treffer`
+      `Sucht im Web: 6${NB}Treffer – „ÖNORM B 3806“`
     )
     expect(text({ verb: 'lookup', status: 'ok', query: 'Tiefgarage' })).toBe(
-      'Sucht in anderen Projekten: „Tiefgarage“'
-    )
-    expect(text({ verb: 'model', status: 'ok', query: 'Fläche' })).toBe(
-      'Fragt das Gebäudemodell ab: „Fläche“'
+      'Sucht in anderen Projekten – „Tiefgarage“'
     )
     const tEn = translatorFor(chatCopy, 'en')
     const textEn = (action: StoredAction) => workPartsText(workParts(tEn, action))
     expect(textEn({ verb: 'law', status: 'ok', query: 'Garagengesetz' })).toBe(
-      'Searches the RIS for “Garagengesetz”'
+      'Searches the RIS – “Garagengesetz”'
     )
-    expect(textEn({ verb: 'web', status: 'ok', query: 'ÖNORM' })).toBe('Searches the web for “ÖNORM”')
-    expect(textEn({ verb: 'lookup', status: 'ok', query: 'Tiefgarage' })).toBe(
-      'Searches other projects for “Tiefgarage”'
-    )
-    expect(textEn({ verb: 'model', status: 'ok', query: 'area' })).toBe(
-      'Queries the building model for “area”'
+    expect(textEn({ verb: 'web', status: 'ok', query: 'ÖNORM' })).toBe('Searches the web – “ÖNORM”')
+  })
+
+  test('a model query or a workspace operation says what it worked on, never the operation it ran', () => {
+    expect(workParts(t, { verb: 'model', status: 'ok', query: 'count IfcWall' })).toEqual({
+      verb: '',
+      object: 'Fragt das Gebäudemodell ab',
+      result: '',
+      tone: 'ok',
+    })
+    expect(text({ verb: 'workspace', status: 'ok', target: 'task-list' })).toBe(
+      'Arbeitet im Arbeitsbereich'
     )
   })
 
   test('the other verbs', () => {
-    expect(text({ verb: 'workspace', status: 'ok', target: 'task-list' })).toBe(
-      'Arbeitsbereich: task-list'
-    )
     expect(workParts(t, { verb: 'read', status: 'ok' })).toMatchObject({
       verb: '',
       object: 'Liest ein Dokument',
@@ -486,8 +493,8 @@ describe('workParts', () => {
     expect(quoteQuery(t, '„Brandabschnitt“ Tiefgarage')).toBe('‚Brandabschnitt‘ Tiefgarage')
     expect(quoteQuery(t, 'Fluchtweg "max 40 m" GK4')).toBe('Fluchtweg ‚max 40 m‘ GK4')
     expect(quoteQuery(t, '"a" und "b"')).toBe('‚a‘ und ‚b‘')
-    expect(text({ verb: 'search', status: 'ok', query: '„Brandabschnitt“ Tiefgarage' })).toBe(
-      'Sucht „‚Brandabschnitt‘ Tiefgarage“'
+    expect(workParts(t, { verb: 'search', status: 'ok', query: '„Brandabschnitt“ Tiefgarage' }).detail).toBe(
+      '„‚Brandabschnitt‘ Tiefgarage“'
     )
     expect(quoteQuery(translatorFor(chatCopy, 'en'), '"a" b')).toBe('‘a’ b')
   })
@@ -504,11 +511,11 @@ describe('workParts', () => {
       'Gelesen: Brandschutzkonzept'
     )
     expect(settledHead(t, { verb: 'search', status: 'ok', query: 'x', shelf: 'project' })).toBe(
-      'Gesucht: „x“ im Projekt'
+      'In den Dokumenten gesucht'
     )
     expect(settledHead(t, { verb: 'read', status: 'ok' })).toBe('Ein Dokument gelesen')
     const tEn = translatorFor(chatCopy, 'en')
-    expect(settledHead(tEn, { verb: 'law', status: 'ok', query: 'x' })).toBe('Searched the RIS: “x”')
+    expect(settledHead(tEn, { verb: 'law', status: 'ok', query: 'x' })).toBe('Searched the RIS')
     for (const verb of ['search', 'list', 'read', 'look', 'lookup', 'law', 'web', 'model', 'workspace'] as const) {
       expect(chatCopy.messages.de.thinking.work.done[verb]).toMatch(/\{name\}/)
       expect(chatCopy.messages.en.thinking.work.done[verb]).toMatch(/\{name\}/)
@@ -528,6 +535,6 @@ describe('workParts', () => {
           counts: { hits: 2, documents: 1 },
         })
       )
-    ).toBe(`Searches for the exact phrase “x” in the project: 2${NB}hits in 1${NB}document`)
+    ).toBe(`Searches verbatim in the project: 2${NB}hits in 1${NB}document – “x”`)
   })
 })

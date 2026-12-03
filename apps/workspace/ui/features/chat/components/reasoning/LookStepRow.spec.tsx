@@ -66,11 +66,11 @@ describe('LookStepRows', () => {
     const user = userEvent.setup()
     render(<LookStepRows steps={storedSteps([look(1)])} />)
     const row = within(screen.getByTestId('look-step-rows')).getByTestId('work-row')
-    expect(row).toHaveTextContent('Looks at Grundriss EG.pdf, p. 2, top right')
+    expect(row).toHaveTextContent('Looks at Grundriss EG, p. 2, top right')
     expect(row).toHaveTextContent('M 1:100')
     await waitFor(() => expect(within(row).getByTestId('region-mark')).toBeInTheDocument())
 
-    await user.click(within(row).getByRole('button', { name: 'Open Grundriss EG.pdf at p. 2' }))
+    await user.click(within(row).getByRole('button', { name: 'Open Grundriss EG at p. 2' }))
     const dialog = await screen.findByTestId('pdf-viewer-dialog')
     await waitFor(() => expect(within(dialog).getAllByTestId('region-mark').length).toBeGreaterThan(0))
   })
@@ -78,7 +78,7 @@ describe('LookStepRows', () => {
   test('several looks at one document: one row, a strip with each place named', () => {
     render(<LookStepRows steps={storedSteps([look(1), look(2, { region: null, where: null, page: 1 })])} />)
     const row = within(screen.getByTestId('look-step-rows')).getByTestId('work-row')
-    expect(row).toHaveTextContent('Looks at Grundriss EG.pdf2 passages')
+    expect(row).toHaveTextContent('Looks at Grundriss EG2 passages')
     expect(within(row).getAllByTestId('page-place-button')).toHaveLength(2)
     expect(row).toHaveTextContent('p. 2, top right')
     expect(row).toHaveTextContent('p. 1')

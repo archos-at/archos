@@ -210,12 +210,13 @@ class TestGrep:
 
 
 class TestRead:
-    async def test_a_read_names_its_document_and_the_pages_it_served(self, steps) -> None:
+    async def test_a_read_names_its_document_by_its_title_and_the_pages_it_served(self, steps) -> None:
         await read_suite._backend().read_file(FIRE_CONCEPT, pages="2-3")
         assert _row(steps) == {
             "verb": "read",
             "status": "ok",
             "target": "Brandschutzkonzept.pdf",
+            "title": "Brandschutzkonzept Hubergasse 14",
             "pages": "2-3",
             "shelf": "project",
             "counts": {"hits": 2, "documents": 1},

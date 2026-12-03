@@ -55,7 +55,7 @@ export function roundKind(
   }
   if (documentCount === 0 && accounted && !searchedNothing(tools))
     return t('thinking.node.stepKindNoHits')
-  if (documentCount > 0 && onlyOpened(tools)) return t('thinking.node.stepKindOpen')
+  if (onlyOpened(tools)) return t('thinking.node.stepKindOpen')
   if (hasThought && documentCount > 0) return t('thinking.node.stepKindFinding')
   if (hasThought) return t('thinking.node.stepKindConclusion')
   if (documentCount > 0) return t('thinking.node.stepKindRead')

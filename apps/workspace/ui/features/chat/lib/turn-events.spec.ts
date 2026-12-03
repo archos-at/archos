@@ -28,15 +28,45 @@ const technical = (slot: string, detail: Record<string, unknown>) =>
   status(slot, { channel: 'technical', detail })
 
 describe('liveLine', () => {
-  test('a live status is phrased HERE, from key and values', () => {
+  test('a live status is phrased HERE, from key and values: what it does, never the query it asked', () => {
     const steps = [
       retrieval(0, 'status.retrieval.withQuery', {
         corpus: 'knowledge',
-        query: 'Fluchtweglänge GK4',
+        query: 'Welche Fluchtweglänge gilt in GK4?',
       }),
     ]
-    expect(liveLine(steps, tDe)).toBe('Sucht in den Dokumenten: „Fluchtweglänge GK4“')
-    expect(liveLine(steps, tEn)).toBe('Searching the documents: “Fluchtweglänge GK4”')
+    expect(liveLine(steps, tDe)).toBe('Sucht in den Dokumenten …')
+    expect(liveLine(steps, tEn)).toBe('Searching the documents …')
+  })
+
+  test('a read names the document by its title, never by its stored file, and no page it only asked for', () => {
+    const titled = [retrieval(1, 'status.retrieval.page', { document: 'OIB-Richtlinie 2, Ausgabe Mai 2023' })]
+    expect(liveLine(titled, tDe)).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023 …')
+    const stored = [
+      retrieval(1, 'status.retrieval.page', { page: '2-3', document: 'oib-rl-2-2023-text-80c174ce27a0…' }),
+    ]
+    expect(liveLine(stored, tDe)).toBe('Liest ein Dokument …')
+    expect(liveLine(stored, tEn)).toBe('Reading a document …')
+    const uploaded = [retrieval(1, 'status.retrieval.clause', { document: 'Brandschutzkonzept.pdf', clause: '3' })]
+    expect(liveLine(uploaded, tDe)).toBe('Liest Brandschutzkonzept, Pkt.\u00A03 …')
+  })
+
+  test('once its call is under way, the line says what the call does, with the title it carries', () => {
+    const steps = [
+      retrieval(1, 'status.retrieval.read', {}),
+      storedStep({
+        id: 'action:1',
+        kind: 'action',
+        call_id: '1',
+        round: 1,
+        verb: 'read',
+        status: 'ok',
+        target: 'oib-rl-2-2023-text-80c174ce27a0.pdf',
+        title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
+        pages: '2',
+      }),
+    ]
+    expect(liveLine(steps, tDe)).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S.\u00A02 …')
   })
 
   test("two corpora are joined in the reader's language", () => {
