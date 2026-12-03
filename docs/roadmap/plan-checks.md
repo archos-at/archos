@@ -31,10 +31,13 @@ reach alike.
 | Read a sheet | Printed figures, room stamps, linework, scale per region from the file | built (ADR-0190) |
 | Measure | Distance, path, area, clearance with interval, provenance and a three-valued verdict | built, flag on everywhere |
 | Lay sheets on one another | Placement from shared printed texts; linework and text that differ, as places | built (`sheet_diff`), in the Fassung compare |
-| Find a room, count a symbol | The room at a point from the linework; every instance of a symbol from one example | in progress |
-| Befund | An Anmerkung with a state (Abweichung, nicht entscheidbar, eingehalten, nicht gelesen), its Beleg and its links to the same Befund on other plans | in progress |
+| Find a room, count a symbol | The room at a point from the linework, every room of a page; every instance of a symbol from one example | built (`drawing_measure` `room`, `rooms_detected`, `count`; `document-measure` at the door) |
+| Befund | An Anmerkung with a state (Abweichung, nicht entscheidbar, eingehalten, nicht gelesen), its Beleg and its links to the same Befund on other plans | built (migration 0286; findings from a count by `annotation-batch-create`) |
 | Abgleich | What is compared, what not and why, who started it, how far it is, its Befunde and its coverage | built: plan checks ([plan-checks.md](../architecture/plan-checks.md)) |
-| Raumbuch | Rooms of the plans against the rows of a list | open |
+| Fassung compare and open marks | What changed between two Indizes, triaged; each open mark of the older one fixed, still, changed or gone, carried to where it now lies | built (`document-revision-compare`, `annotation-recheck`, [revisions.md](../architecture/revisions.md#compare)) |
+| Sheet index | One row per page: drawing number, Index, scale and storey from the title block, and the later Index of a number | built (`project-sheet-list`) |
+| Site photo | Which open marks a photo shows, and whether each looks fixed | built (`site-photo-check`) |
+| Raumbuch | Rooms of the plans against the rows of a list | built (`project-room-schedule-compare`, [room-schedule-check.md](../architecture/room-schedule-check.md)) |
 
 ## Why it compounds
 
@@ -67,6 +70,11 @@ reach alike.
    its entry points in the file list and the Prüfansicht; its card in the chat.
 4. Raumbuch against plans.
 5. Skills for the six cases, on the blocks above; a golden run per case.
+   Built: the `always` platform skill `plan-checks` (migration 0291), one way
+   of working per case and how a started check is worked, on the operations a
+   person's client calls. The golden cases are proposed, not yet records:
+   [plan-checks-golden-cases.md](plan-checks-golden-cases.md) names the fixture
+   project they need, and their values are read once it exists.
 
 ## Not now
 
