@@ -214,3 +214,25 @@ class TestALawLineWrittenInTheReadersWordsResolves:
             f"Text. [1]\n\n**Quellen:**\n- [1] Steiermärkische Bautechnikverordnung 2020, {locus}", registry
         )
         assert result.valid_citations == []
+
+
+SALZBURG_KEY = "Salzburger Bautechnikverordnung, § 1 (Fassung 2026-09-01)"
+
+
+class TestAnInlineCitationWrittenAsTheSourceKey:
+    def test_resolves_to_the_unnumbered_source_line_that_names_the_same_law(self):
+        hit = _ris_hit(1, "Salzburger Bautechnikverordnung", "§ 1", "Salzburg")
+        registry = _registry_of(hit.replace("2020-02-01", "2026-09-01"))
+        result = _verify(
+            f"In Salzburg gelten seit 1. September 2026 folgende Ausgaben: [{SALZBURG_KEY}]\n\n**Quellen:**\n"
+            "- Salzburger Bautechnikverordnung, § 1, Fassung vom 1. September 2026, RIS-Dokument LSB40031515.",
+            registry,
+        )
+        assert _keys(result) == [SALZBURG_KEY]
+        assert "folgende Ausgaben: [1]" in result.verified_report
+
+    def test_a_bracketed_aside_with_no_source_line_stays_as_written(self):
+        from agent.citations.labelled_sources import number_labelled_sources
+
+        text = "Er schrieb [sic] die Zahl.\n\n**Quellen:**\n- Bauordnung für Wien, § 63"
+        assert number_labelled_sources(text) == text

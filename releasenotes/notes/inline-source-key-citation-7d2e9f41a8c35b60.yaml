@@ -1,0 +1,7 @@
+---
+# area: answers
+fixes:
+  - >
+    An answer that names its law in square brackets in the text, with an
+    unnumbered line under Sources, now keeps that law as its source instead of
+    showing the answer without one.

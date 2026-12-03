@@ -159,7 +159,7 @@ export const planChecks = {
     section: 'Set aside',
     earlier: '{count, plural, one {One set aside earlier} other {# set aside earlier}}, not raised again',
     earlierShow: 'Show',
-    earlierItem: 'No. {number}, page {page}',
+    earlierHide: 'Hide',
   },
   errors: {
     generic: 'That did not work. Please try again.',
