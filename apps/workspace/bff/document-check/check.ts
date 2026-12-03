@@ -9,25 +9,7 @@ export const MAX_FINDINGS = 4
 export const POLL_SECONDS = 30
 export const MAX_WAITS = 60
 
-export const DEFAULT_DAILY_LIMIT = 25
-export const DEFAULT_MAX_BATCH = 10
-
-function nonNegativeInt(raw: string | undefined, fallback: number): number {
-  const value = Number.parseInt(raw ?? '', 10)
-  return Number.isFinite(value) && value >= 0 ? value : fallback
-}
-
-export const documentCheckDailyLimit = (env: Record<string, string | undefined> = process.env): number =>
-  nonNegativeInt(env.DOCUMENT_CHECK_DAILY_LIMIT, DEFAULT_DAILY_LIMIT)
-
-export const documentCheckMaxBatch = (env: Record<string, string | undefined> = process.env): number =>
-  nonNegativeInt(env.DOCUMENT_CHECK_MAX_BATCH, DEFAULT_MAX_BATCH)
-
 const hex = (value: string) => value.replace(/-/g, '_')
-
-export function documentCheckId(documentId: string, versionKey: string): string {
-  return uuidv5(`grid:document-check:${documentId}:${versionKey}`, uuidv5.URL)
-}
 
 export const documentCheckConversationId = (checkId: string): string => `s_${hex(checkId)}`
 
@@ -58,13 +40,18 @@ const clip = (text: string, max: number): string => {
 
 type NoticeMark = Pick<AnnotationRecord, 'page' | 'body'>
 
-export function checkMessage(input: { documentName: string; marks: ReadonlyArray<NoticeMark> }, locale: Locale): string {
+export function checkMessage(
+  input: { documentName: string; marks: ReadonlyArray<NoticeMark> },
+  locale: Locale
+): string {
   const t = translatorFor(planChecksCopy, locale, 'notice')
   const { marks } = input
   return [
     t('checkIntro', { name: input.documentName, count: marks.length }),
     '',
-    ...marks.map((mark, index) => t('item', { index: index + 1, page: mark.page, body: clip(mark.body, 400) })),
+    ...marks.map((mark, index) =>
+      t('item', { index: index + 1, page: mark.page, body: clip(mark.body, 400) })
+    ),
     '',
     t('checkClosing'),
   ].join('\n')
@@ -72,5 +59,14 @@ export function checkMessage(input: { documentName: string; marks: ReadonlyArray
 
 export function checkExcerpt(marks: ReadonlyArray<NoticeMark>, locale: Locale): string | null {
   const first = marks[0]
-  return first ? clip(translatorFor(planChecksCopy, locale, 'notice')('excerpt', { page: first.page, body: first.body }), 200) : null
+  return first
+    ? clip(
+        translatorFor(
+          planChecksCopy,
+          locale,
+          'notice'
+        )('excerpt', { page: first.page, body: first.body }),
+        200
+      )
+    : null
 }

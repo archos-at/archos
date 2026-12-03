@@ -1,5 +1,9 @@
-import { v5 as uuidv5 } from 'uuid'
-import { MAX_ANNOTATION_BASIS, MAX_ANNOTATION_BODY, MAX_PROPOSALS_PER_CALL, type AnnotationProposal } from '@/lib/annotations/types'
+import {
+  MAX_ANNOTATION_BASIS,
+  MAX_ANNOTATION_BODY,
+  MAX_PROPOSALS_PER_CALL,
+  type AnnotationProposal,
+} from '@/lib/annotations/types'
 import type { CompareRegion, RevisionVisualChanges } from '@/lib/documents/revision-compare-types'
 import { changeWords } from '@/lib/documents/revision-change-words'
 import { isAgentKind } from '@/lib/agent-kind'
@@ -9,36 +13,9 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 import type { Translator } from '@/i18n/translate'
 
-export const DEFAULT_MAX_PAGES = 3
-export const MAX_PAGES_CEILING = 10
-export const DEFAULT_DELAY_SECONDS = 120
-const MAX_DELAY_SECONDS = 3600
-
-export function revisionNoticeId(newerId: string, olderId: string): string {
-  return uuidv5(`grid:revision-notice:${newerId}:${olderId}`, uuidv5.URL)
-}
-
-export function revisionNoticeMessageId(noticeId: string): string {
-  return uuidv5(`grid:revision-notice-message:${noticeId}`, uuidv5.URL)
-}
-
-function boundedInt(raw: string | undefined, fallback: number, min: number, max: number): number {
-  const value = Number.parseInt(raw ?? '', 10)
-  if (!Number.isFinite(value)) return fallback
-  return Math.min(max, Math.max(min, value))
-}
-
-export function maxNoticePages(env: Record<string, string | undefined> = process.env): number {
-  return boundedInt(env.REVISION_NOTICE_MAX_PAGES, DEFAULT_MAX_PAGES, 1, MAX_PAGES_CEILING)
-}
-
-export function noticeDelaySeconds(env: Record<string, string | undefined> = process.env): number {
-  return boundedInt(env.REVISION_NOTICE_DELAY_SECONDS, DEFAULT_DELAY_SECONDS, 0, MAX_DELAY_SECONDS)
-}
-
 export function pagesToCompare(
   changed: { pages: readonly number[]; newerPageCount: number; comparable: boolean },
-  maxPages: number,
+  maxPages: number
 ): { pages: number[]; skipped: number[] } {
   if (!changed.comparable) {
     const count = Math.max(1, Math.min(maxPages, changed.newerPageCount || maxPages))
@@ -69,23 +46,36 @@ export const noticeWords = (locale: Locale): NoticeWords => ({
 })
 
 function sentenceFor(changes: RevisionVisualChanges, index: number): string | null {
-  if (changes.regions[index]?.change || changes.summary.length !== changes.regions.length) return null
+  if (changes.regions[index]?.change || changes.summary.length !== changes.regions.length)
+    return null
   return changes.summary[index]?.trim() || null
 }
 
 const regionLabel = (region: CompareRegion, words: NoticeWords): string =>
-  (region.change ? changeWords(words.files, region.change) : region.label).trim().replace(/[.!]+$/, '')
+  (region.change ? changeWords(words.files, region.change) : region.label)
+    .trim()
+    .replace(/[.!]+$/, '')
 
-export function markBody(region: CompareRegion, sentence: string | null, olderName: string, words: NoticeWords): string {
+export function markBody(
+  region: CompareRegion,
+  sentence: string | null,
+  olderName: string,
+  words: NoticeWords
+): string {
   const label = regionLabel(region, words)
   const older = clip(olderName, 120)
   const said = sentence && sentence.toLowerCase() !== label.toLowerCase() ? sentence : null
-  const body = said ? words.notice('markBodySaid', { older, label, sentence: said }) : words.notice('markBody', { older, label })
+  const body = said
+    ? words.notice('markBodySaid', { older, label, sentence: said })
+    : words.notice('markBody', { older, label })
   return clip(body, MAX_ANNOTATION_BODY)
 }
 
 export function markBasis(page: number, olderName: string, words: NoticeWords): string {
-  return clip(words.notice('markBasis', { older: clip(olderName, 160), page }), MAX_ANNOTATION_BASIS)
+  return clip(
+    words.notice('markBasis', { older: clip(olderName, 160), page }),
+    MAX_ANNOTATION_BASIS
+  )
 }
 
 export interface ExistingMark {
@@ -109,11 +99,13 @@ const samePlace = (mark: ExistingMark, proposal: AnnotationProposal): boolean =>
 
 export function alreadyProposed<T extends ExistingMark>(
   found: readonly AnnotationProposal[],
-  existing: readonly T[],
+  existing: readonly T[]
 ): T[] {
   const marks: T[] = []
   for (const proposal of found) {
-    const mark = existing.find((candidate) => samePlace(candidate, proposal) && !marks.includes(candidate))
+    const mark = existing.find(
+      (candidate) => samePlace(candidate, proposal) && !marks.includes(candidate)
+    )
     if (mark) marks.push(mark)
   }
   return marks
@@ -123,7 +115,7 @@ export function proposalsFrom(
   comparisons: readonly PageComparison[],
   olderName: string,
   words: NoticeWords,
-  existing: readonly ExistingMark[] = [],
+  existing: readonly ExistingMark[] = []
 ): AnnotationProposal[] {
   const proposals: AnnotationProposal[] = []
   for (const { page, changes } of [...comparisons].sort((a, b) => a.page - b.page)) {
@@ -156,7 +148,7 @@ export function noticeMessage(
     skipped: readonly number[]
     proposals: readonly AnnotationProposal[]
   },
-  words: NoticeWords,
+  words: NoticeWords
 ): string {
   const { proposals } = input
   const t = words.notice
@@ -168,14 +160,20 @@ export function noticeMessage(
       count: proposals.length,
     }),
     '',
-    ...proposals.map((proposal, index) => t('item', { index: index + 1, page: proposal.page, body: proposal.body })),
+    ...proposals.map((proposal, index) =>
+      t('item', { index: index + 1, page: proposal.page, body: proposal.body })
+    ),
   ]
-  if (input.skipped.length > 0) lines.push('', t('revisionSkipped', { pages: pageList(input.skipped, words) }))
+  if (input.skipped.length > 0)
+    lines.push('', t('revisionSkipped', { pages: pageList(input.skipped, words) }))
   lines.push('', t('revisionClosing'))
   return lines.join('\n')
 }
 
-export function noticeExcerpt(proposals: readonly AnnotationProposal[], words: NoticeWords): string | null {
+export function noticeExcerpt(
+  proposals: readonly AnnotationProposal[],
+  words: NoticeWords
+): string | null {
   const first = proposals[0]
   return first ? clip(words.notice('excerpt', { page: first.page, body: first.body }), 200) : null
 }

@@ -1,13 +1,16 @@
 import 'server-only'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { withTenant } from '@/lib/db/tenant-context'
-import { claimRevisionAnnouncement, releaseRevisionAnnouncement } from '@/lib/documents/revision-announcement-repository'
+import {
+  claimRevisionAnnouncement,
+  releaseRevisionAnnouncement,
+} from '@/lib/documents/revision-announcement-repository'
 import { consumeLimit } from '@/lib/limits'
 import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
-import { noticeDelaySeconds } from '@/lib/revision-notice/notice'
+import { noticeDelaySeconds } from '@/lib/revision-notice/settings'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { documentCheckDailyLimit, documentCheckId } from './check'
+import { documentCheckDailyLimit, documentCheckId } from './settings'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -19,7 +22,10 @@ export interface DocumentCheckRequest {
   versionId: string | null
 }
 
-export async function queueDocumentCheck(request: DocumentCheckRequest, now = new Date()): Promise<boolean> {
+export async function queueDocumentCheck(
+  request: DocumentCheckRequest,
+  now = new Date()
+): Promise<boolean> {
   const { organizationId, actorUserId, documentId } = request
   if (!actorUserId) return false
   const dailyLimit = documentCheckDailyLimit()
@@ -31,9 +37,14 @@ export async function queueDocumentCheck(request: DocumentCheckRequest, now = ne
     if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.agentNotices, organizationId))) return false
     claimed = await claimRevisionAnnouncement(claim)
     if (!claimed) return false
-    const spent = await consumeLimit({ name: 'document-check-daily', limit: dailyLimit, windowMs: DAY_MS }, organizationId)
+    const spent = await consumeLimit(
+      { name: 'document-check-daily', limit: dailyLimit, windowMs: DAY_MS },
+      organizationId
+    )
     if (!spent.allowed) {
-      console.warn(`[document-check] the daily cap of ${dailyLimit} is reached for ${organizationId}; skipping ${documentId}`)
+      console.warn(
+        `[document-check] the daily cap of ${dailyLimit} is reached for ${organizationId}; skipping ${documentId}`
+      )
       return false
     }
     const queued = await withTenant({ organizationId }, () =>
@@ -50,7 +61,7 @@ export async function queueDocumentCheck(request: DocumentCheckRequest, now = ne
           conversationId: null,
           waits: 0,
         },
-      }),
+      })
     )
     if (!queued) await releaseRevisionAnnouncement(claim)
     return queued

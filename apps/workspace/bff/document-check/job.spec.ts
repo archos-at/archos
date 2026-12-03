@@ -24,9 +24,13 @@ vi.mock('@/lib/annotations/document-thread', () => ({ ensureDocumentThread: vi.f
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
 vi.mock('@/lib/langfuse/document-check-score', () => ({ recordDocumentCheckScore: vi.fn() }))
 vi.mock('@/lib/agent-asks/service', () => ({
-  askAnswerMessageId: (conversationId: string, askId: string) => `answer:${conversationId}:${askId}`,
+  askAnswerMessageId: (conversationId: string, askId: string) =>
+    `answer:${conversationId}:${askId}`,
 }))
-vi.mock('@/lib/turns/headless-turn', () => ({ chatSocketUrl: vi.fn(() => 'ws://chat/websocket'), runHeadlessTurn: vi.fn() }))
+vi.mock('@/lib/turns/headless-turn', () => ({
+  chatSocketUrl: vi.fn(() => 'ws://chat/websocket'),
+  runHeadlessTurn: vi.fn(),
+}))
 vi.mock('@/lib/turns/turn-context', async () => {
   class TurnBudgetExhaustedError extends Error {
     constructor(readonly blockedScope: string | null) {
@@ -35,7 +39,9 @@ vi.mock('@/lib/turns/turn-context', async () => {
   }
   return { resolveTurnContext: vi.fn(), TurnBudgetExhaustedError }
 })
-vi.mock('@/lib/turns/turn-headers.js', () => ({ socketTurnHeaders: vi.fn(() => ({ 'x-grid-request-context': 'signed' })) }))
+vi.mock('@/lib/turns/turn-headers.js', () => ({
+  socketTurnHeaders: vi.fn(() => ({ 'x-grid-request-context': 'signed' })),
+}))
 
 import { listDocumentAnnotations } from '@/lib/annotations/repository'
 import { ensureDocumentThread } from '@/lib/annotations/document-thread'
@@ -56,7 +62,8 @@ import { runHeadlessTurn } from '@/lib/turns/headless-turn'
 import { personLocale } from '@/lib/user-preferences/person-locale'
 import { resolveTurnContext, TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import type { DocumentCheckPayload } from '@/lib/jobs-queue/types'
-import { documentCheckConversationId, documentCheckId, documentCheckMessageId } from './check'
+import { documentCheckConversationId, documentCheckMessageId } from './check'
+import { documentCheckId } from './settings'
 import { checkTurnMessage, runDocumentCheckSlice } from './job'
 import { legacyHeaderName } from '@/lib/http/legacy-header-names'
 
@@ -110,7 +117,10 @@ beforeEach(() => {
   vi.mocked(deleteConversationInOrg).mockResolvedValue(undefined)
   vi.mocked(resolveTurnContext).mockResolvedValue({ projectId: 'p1' } as never)
   vi.mocked(runHeadlessTurn).mockResolvedValue({ kind: 'started' })
-  vi.mocked(findMessageInConversation).mockResolvedValue({ id: ANSWER, metadata: { trace_id: TRACE } } as never)
+  vi.mocked(findMessageInConversation).mockResolvedValue({
+    id: ANSWER,
+    metadata: { trace_id: TRACE },
+  } as never)
   vi.mocked(listTurnChangeRows).mockResolvedValue([])
   vi.mocked(listDocumentAnnotations).mockResolvedValue([])
   vi.mocked(ensureDocumentThread).mockResolvedValue('s_thread')
@@ -122,9 +132,18 @@ beforeEach(() => {
 describe('checkTurnMessage', () => {
   it('focuses a renamed document by the filename retrieval matches, and names it by its display name', () => {
     const renamed = { ...DOCUMENT, displayName: 'Brandschutz Stand 3' }
-    const message = checkTurnMessage({ payload: start, conversationId: CONVERSATION, document: renamed, authorName: null, locale: 'de' })
+    const message = checkTurnMessage({
+      payload: start,
+      conversationId: CONVERSATION,
+      document: renamed,
+      authorName: null,
+      locale: 'de',
+    })
 
-    expect(message).toMatchObject({ focus_file_name: 'Brandschutzkonzept.pdf', focus_document_id: DOC_ID })
+    expect(message).toMatchObject({
+      focus_file_name: 'Brandschutzkonzept.pdf',
+      focus_document_id: DOC_ID,
+    })
     expect(message.text).toContain('Brandschutz Stand 3')
   })
 })
@@ -140,9 +159,13 @@ describe('runDocumentCheckSlice — starting the turn', () => {
         projectId: 'p1',
         subjectResourceType: 'document',
         subjectResourceId: DOC_ID,
-      }),
+      })
     )
-    expect(resolveTurnContext).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', conversationId: CONVERSATION, kind: 'headless' })
+    expect(resolveTurnContext).toHaveBeenCalledWith(expect.anything(), {
+      projectId: 'p1',
+      conversationId: CONVERSATION,
+      kind: 'headless',
+    })
     const [[request]] = vi.mocked(runHeadlessTurn).mock.calls
     expect(request.conversationId).toBe(CONVERSATION)
     expect(request.headers['x-chat-mode']).toBe('headless')
@@ -156,7 +179,11 @@ describe('runDocumentCheckSlice — starting the turn', () => {
     })
     expect(request.message.text).toContain('canvas__mark')
     expect(request.message.text).toContain('do not ask anything')
-    expect(vi.mocked(insertMessages).mock.calls[0][0][0]).toMatchObject({ id: CHECK_ID, role: 'user', authorUserId: 'uploader' })
+    expect(vi.mocked(insertMessages).mock.calls[0][0][0]).toMatchObject({
+      id: CHECK_ID,
+      role: 'user',
+      authorUserId: 'uploader',
+    })
     expect(result).toMatchObject({ done: false, payload: { conversationId: CONVERSATION } })
     expect(result.notBefore).toBeInstanceOf(Date)
   })
@@ -167,7 +194,9 @@ describe('runDocumentCheckSlice — starting the turn', () => {
     await runDocumentCheckSlice(ORG, start, attempt)
 
     expect(personLocale).toHaveBeenCalledWith(session)
-    expect(vi.mocked(insertConversation).mock.calls[0][0].title).toBe('Plan check: Brandschutzkonzept.pdf')
+    expect(vi.mocked(insertConversation).mock.calls[0][0].title).toBe(
+      'Plan check: Brandschutzkonzept.pdf'
+    )
     const [[request]] = vi.mocked(runHeadlessTurn).mock.calls
     expect(request.message.text).toContain('Write everything you write for the person in English')
     expect(vi.mocked(insertMessages).mock.calls[0][0][0].content).toBe(request.message.text)
@@ -175,21 +204,36 @@ describe('runDocumentCheckSlice — starting the turn', () => {
 
   it.each([
     ['a person who left', () => vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)],
-    ['the switch off', () => vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ ...session, featureFlags: [] })],
-    ['a document gone or held', () => vi.mocked(getAccessibleDocument).mockRejectedValue(new NotFoundError())],
     [
-      'a document that is not a project\'s',
-      () => vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOCUMENT, scope: 'office_shelf', projectId: null }),
+      'the switch off',
+      () =>
+        vi
+          .mocked(resolvePinnedRequesterSession)
+          .mockResolvedValue({ ...session, featureFlags: [] }),
     ],
-  ])('ends quietly for %s, before anything is written or a model is asked', async (_name, arrange) => {
-    arrange()
+    [
+      'a document gone or held',
+      () => vi.mocked(getAccessibleDocument).mockRejectedValue(new NotFoundError()),
+    ],
+    [
+      "a document that is not a project's",
+      () =>
+        vi
+          .mocked(getAccessibleDocument)
+          .mockResolvedValue({ ...DOCUMENT, scope: 'office_shelf', projectId: null }),
+    ],
+  ])(
+    'ends quietly for %s, before anything is written or a model is asked',
+    async (_name, arrange) => {
+      arrange()
 
-    const result = await runDocumentCheckSlice(ORG, start, attempt)
+      const result = await runDocumentCheckSlice(ORG, start, attempt)
 
-    expect(result.done).toBe(true)
-    expect(insertConversation).not.toHaveBeenCalled()
-    expect(runHeadlessTurn).not.toHaveBeenCalled()
-  })
+      expect(result.done).toBe(true)
+      expect(insertConversation).not.toHaveBeenCalled()
+      expect(runHeadlessTurn).not.toHaveBeenCalled()
+    }
+  )
 
   it('asks the fail-closed budget gate before it writes anything or starts a turn', async () => {
     vi.mocked(unaskedSpendAllowed).mockResolvedValue(false)
@@ -213,7 +257,10 @@ describe('runDocumentCheckSlice — starting the turn', () => {
   })
 
   it('retries when the chat service is not reachable, and gives up on the last attempt', async () => {
-    vi.mocked(runHeadlessTurn).mockResolvedValue({ kind: 'unavailable', reason: 'no answer in time' })
+    vi.mocked(runHeadlessTurn).mockResolvedValue({
+      kind: 'unavailable',
+      reason: 'no answer in time',
+    })
 
     await expect(runDocumentCheckSlice(ORG, start, attempt)).rejects.toThrow('not reachable')
     const last = await runDocumentCheckSlice(ORG, start, { last: true })
@@ -252,7 +299,11 @@ describe('runDocumentCheckSlice — waiting for the answer', () => {
     expect(deleteConversationInOrg).toHaveBeenCalledWith(CONVERSATION, ORG)
     expect(insertMessages).not.toHaveBeenCalled()
     expect(emitInboxItems).not.toHaveBeenCalled()
-    expect(recordDocumentCheckScore).toHaveBeenCalledWith({ checkId: CHECK_ID, traceId: TRACE, findings: 0 })
+    expect(recordDocumentCheckScore).toHaveBeenCalledWith({
+      checkId: CHECK_ID,
+      traceId: TRACE,
+      findings: 0,
+    })
   })
 
   it('does not count a mark that was undone or is not a creation', async () => {
@@ -290,7 +341,9 @@ describe('runDocumentCheckSlice — waiting for the answer', () => {
     })
     expect(message.content).toContain('2 Stellen sind')
     expect(message.content).toContain('11 Wohnungen')
-    expect(message.content.indexOf('Gebäudeklasse')).toBeLessThan(message.content.indexOf('11 Wohnungen'))
+    expect(message.content.indexOf('Gebäudeklasse')).toBeLessThan(
+      message.content.indexOf('11 Wohnungen')
+    )
     expect(emitInboxItems).toHaveBeenCalledTimes(1)
     expect(vi.mocked(emitInboxItems).mock.calls[0][0][0]).toMatchObject({
       type: 'agent.revision_checked',
@@ -299,20 +352,28 @@ describe('runDocumentCheckSlice — waiting for the answer', () => {
       anchorId: 'a2',
       payload: { variant: 'check_many', openMarks: 2 },
     })
-    expect(recordDocumentCheckScore).toHaveBeenCalledWith({ checkId: CHECK_ID, traceId: TRACE, findings: 2 })
+    expect(recordDocumentCheckScore).toHaveBeenCalledWith({
+      checkId: CHECK_ID,
+      traceId: TRACE,
+      findings: 2,
+    })
   })
 
   it('leaves its message in the person’s language', async () => {
     vi.mocked(personLocale).mockResolvedValue('en')
     vi.mocked(listTurnChangeRows).mockResolvedValue([change('a1')])
-    vi.mocked(listDocumentAnnotations).mockResolvedValue([mark('a1', 4, 'The concept names 11 flats, plan B shows 10.')])
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([
+      mark('a1', 4, 'The concept names 11 flats, plan B shows 10.'),
+    ])
 
     await runDocumentCheckSlice(ORG, waiting, attempt)
 
     const [[message]] = vi.mocked(insertMessages).mock.calls[0]
     expect(message.content).toContain('One place is marked on the document as a proposal')
     expect(message.content).toContain('1. p. 4: The concept names 11 flats')
-    expect(vi.mocked(emitInboxItems).mock.calls[0][0][0].payload).toMatchObject({ excerpt: 'p. 4: The concept names 11 flats, plan B shows 10.' })
+    expect(vi.mocked(emitInboxItems).mock.calls[0][0][0].payload).toMatchObject({
+      excerpt: 'p. 4: The concept names 11 flats, plan B shows 10.',
+    })
   })
 
   it('never throws on its last attempt for a write that failed, and retries before', async () => {
@@ -320,6 +381,8 @@ describe('runDocumentCheckSlice — waiting for the answer', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     await expect(runDocumentCheckSlice(ORG, waiting, attempt)).rejects.toThrow('db down')
-    await expect(runDocumentCheckSlice(ORG, waiting, { last: true })).resolves.toMatchObject({ done: true })
+    await expect(runDocumentCheckSlice(ORG, waiting, { last: true })).resolves.toMatchObject({
+      done: true,
+    })
   })
 })
