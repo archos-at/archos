@@ -43,6 +43,7 @@ export const nextConfig: NextConfig = {
   serverExternalPackages: ['exceljs', 'ws', '@hatchet-dev/typescript-sdk', 'pdfjs-dist'],
 
   experimental: {
+    instantInsights: { validationLevel: 'manual-warning' },
     agentUpgrade: false,
     imgOptSafeMode: true,
     requestInsights: true,
