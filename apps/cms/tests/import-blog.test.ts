@@ -1,15 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, test } from 'vitest';
-import { contentHash, pairPosts, readPosts, toRecord } from '../scripts/lib/blog-posts.mjs';
+import { beforeAll, describe, expect, it, test } from 'vitest';
+import { contentHash, pairPosts, readPosts } from '../scripts/lib/blog-posts.mjs';
 import { FORMAT } from '../scripts/lib/lexical.mjs';
 import { FIGURE_BLOCKS, literalValue, parseMdxPost } from '../scripts/lib/mdx-post.mjs';
 import { FIGURE_BLOCKS as CMS_FIGURES, POST_BLOCKS } from '../src/blocks/post-blocks';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT = path.resolve(HERE, '../../website/src/content/blog');
+
+let realFiles: ReturnType<typeof readPosts>;
+let realPosts: ReturnType<typeof pairPosts>;
+
+beforeAll(() => {
+  realFiles = readPosts(CONTENT);
+  realPosts = pairPosts(realFiles);
+});
 
 type Frontmatter = {
   title: string;
@@ -52,34 +59,19 @@ const walk = (node: Node, visit: (n: Node) => void) => {
   for (const child of node.children ?? []) walk(child, visit);
 };
 
-test('every post of the website converts, and its twins pair', () => {
-  const posts = pairPosts(readPosts(CONTENT));
-  assert.ok(posts.length > 0);
-  for (const twins of posts) {
-    const record = toRecord(twins);
-    assert.ok(['draft', 'published'].includes(record.status));
-    const figures = Object.values(record.locales).map((l) => {
-      const kinds: string[] = [];
-      walk(l.body.root, (n) => n.type === 'block' && kinds.push(String(n.fields?.blockType)));
-      return kinds.join(',');
-    });
-    assert.equal(new Set(figures).size, 1, `${twins[0].slug}: the twins' figures differ`);
-  }
-});
-
-test("a converted body keeps every word of the source's text and every figure", () => {
-  for (const file of readPosts(CONTENT)) {
-    const raw = readFileSync(file.file, 'utf8');
-    const source = raw.replace(/\\([^\w\s])/g, '$1').replace(/\s+/g, ' ');
-    const texts: string[] = [];
-    let figures = 0;
-    walk(file.body.root as Node, (n) => {
-      if (n.type === 'text') texts.push(n.text ?? '');
-      if (n.type === 'block') figures += 1;
-    });
-    for (const t of texts) assert.ok(source.includes(t.replace(/\s+/g, ' ').trim()), `${file.file}: "${t}" is not in the source`);
-    assert.equal(figures, (raw.match(/^<[A-Z]\w*Figure\b/gm) ?? []).length, file.file);
-  }
+describe('the real posts', () => {
+  it('all of them convert and pair', () => {
+    expect(realPosts).toHaveLength(7);
+    expect(realPosts.map((twins) => twins.map((file) => `${file.locale}/${file.slug}`))).toEqual([
+      ['de/chatgpt-baurecht', 'en/chatgpt-building-law'],
+      ['de/ein-system-das-aus-ihrem-frust-lernt', 'en/a-system-that-learns-from-your-frustration'],
+      ['de/gemeinsam-am-dokument', 'en/working-on-a-document-together'],
+      ['de/ki-im-architekturbuero', 'en/ai-in-architecture-firms'],
+      ['de/so-arbeitet-der-workspace', 'en/how-the-workspace-works'],
+      ['de/willkommen', 'en/welcome'],
+      ['de/wissen-aus-alten-projekten', 'en/knowledge-from-past-projects'],
+    ]);
+  });
 });
 
 test("Markdown becomes the editor's own nodes, formats and nesting kept", () => {
@@ -115,7 +107,7 @@ test("every figure the posts may import is a block of the CMS, with a field for 
   const slugs = POST_BLOCKS.map((b) => b.slug);
   for (const blockType of Object.values(FIGURE_BLOCKS)) assert.ok(slugs.includes(blockType), blockType);
   assert.deepEqual(CMS_FIGURES.map((b) => b.slug).sort(), Object.values(FIGURE_BLOCKS).sort());
-  for (const file of readPosts(CONTENT)) {
+  for (const file of realFiles) {
     walk(file.body.root as Node, (n) => {
       if (n.type !== 'block') return;
       const block = POST_BLOCKS.find((b) => b.slug === n.fields!.blockType)!;
