@@ -14,7 +14,7 @@ import { roomName } from '../../../lib/detected-rooms'
 import { differenceNumbers } from '../../../lib/room-schedule-findings'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../../lib/sheet-snap'
 import { countSubject, sentenceCase } from '../../../lib/count-label'
-import { decidedRun, keptRun } from '../../../lib/count-run'
+import { decidedRun, fallsBackToRoom, keptRun } from '../../../lib/count-run'
 import {
   boundsOf,
   boundsOfBoxes,
@@ -209,7 +209,7 @@ export function useSheetScreen({
   const countView = useMemo(() => (countAnswer ? symbolCountOf(countAnswer) : null), [countAnswer])
   const countSettled = counted ? counted.phase !== 'measuring' && counted.phase !== 'placing' : false
   const hits = useMemo(() => (pointed?.kind === 'count' && countView ? hitsWithin(countView, pointed.scope, pointed.removed, pointed.kept) : []), [pointed, countView])
-  const fallsBack = pointed?.kind === 'count' && countSettled && !pointed.asked && pointed.fallbackRoom !== null && countedOf(hits).length <= 1 && toCheck(hits).length === 0
+  const fallsBack = pointed?.kind === 'count' && fallsBackToRoom(pointed, countSettled, countView, hits)
   useEffect(() => {
     if (!fallsBack || pointed?.kind !== 'count' || pointed.fallbackRoom === null) return
     setPointed({ kind: 'room', page: pointed.page, index: pointed.fallbackRoom, at: pointed.at ?? [0.5, 0.5] })
