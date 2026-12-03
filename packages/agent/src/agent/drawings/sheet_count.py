@@ -23,6 +23,7 @@ ShareBox = tuple[float, float, float, float]
 POINT_SHARE = 0.004
 ONE_SYMBOL_PT = 1.5 * sheet_symbols.MAX_SYMBOL_PT
 MAX_SUGGESTIONS = 8
+MAX_ON_SHEET = 40
 NOTHING = sheet_kinds.NOTHING
 CLEAR = 0.6
 _NOTHING_LOOKS = (
@@ -62,6 +63,7 @@ class Count:
     example_in_legend: bool = False
     not_looked_at: int = 0
     left_out: int = 0
+    on_sheet: tuple[Suggestion, ...] = ()
 
     @property
     def with_example(self) -> int:
@@ -131,6 +133,7 @@ def count(
     home = _home(sheet, found, exemplar)
     found = [*found, home] if home is not None and home not in found else found
     meant = sheet_kinds.meaning(sheet, what, kinds.every) if what and kinds else None
+    kinds = sheet_kinds.asked_for(sheet, what) if what and not meant else kinds
     options = _options(kinds, what, meant)
     picked = sheet_kinds.sorted_into(sheet, found, options, asked.deadline)
     if picked is None and what is not None and found:
@@ -161,6 +164,7 @@ def count(
         exemplar is not None and _a_sample(sheet, exemplar, asked.deadline),
         len(unanswered),
         places.left_out,
+        _on_sheet(sheet, found, picked, kinds),
     )
 
 
@@ -189,6 +193,7 @@ def _offered(
         suggestions=_suggestions(found, picked, kinds, asked.area),
         read=picked is not None,
         left_out=left_out,
+        on_sheet=_on_sheet(sheet, found, picked, kinds),
     )
 
 
@@ -252,7 +257,7 @@ def _suggestions(
     area: Box,
     wanted: frozenset[str] = frozenset(),
 ) -> tuple[Suggestion, ...]:
-    counted = set(kinds.counted) - wanted if kinds else set()
+    counted = set(kinds.counts) - wanted if kinds else set()
     totals: dict[str, int] = {}
     for group, shares in zip(found, picked or (), strict=False):
         kind = sheet_kinds.top(shares)
@@ -260,6 +265,26 @@ def _suggestions(
         totals[kind or ""] = totals.get(kind or "", 0) + inside
     ranked = sorted(((kind, n) for kind, n in totals.items() if kind in counted and n), key=lambda pair: -pair[1])
     return tuple(Suggestion(kind, number) for kind, number in ranked[:MAX_SUGGESTIONS])
+
+
+def _known_sample(sheet: Sheet, box: Box) -> bool:
+    return bool(sheet.memo.get(("legend_sample", box))) or symbol_candidates.in_legend(sheet, box)
+
+
+def _on_sheet(
+    sheet: Sheet, found: Sequence[Group], picked: Sequence[Shares | None] | None, kinds: Kinds | None
+) -> tuple[Suggestion, ...]:
+    places: dict[str, set[Box]] = {}
+    for group, shares in zip(found, picked or (), strict=False):
+        kind = sheet_kinds.top(shares)
+        if kinds and kind in kinds.counts and shares[kind] >= CLEAR:
+            places.setdefault(kind, set()).update(group.members)
+    counted = {
+        kind: sum(not _known_sample(sheet, box) for box in _one_per_place(sorted(boxes)))
+        for kind, boxes in places.items()
+    }
+    ranked = sorted(((kind, n) for kind, n in counted.items() if n), key=lambda pair: (-pair[1], pair[0]))
+    return tuple(Suggestion(kind, number) for kind, number in ranked[:MAX_ON_SHEET])
 
 
 def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, home: Group | None) -> Symbol | None:

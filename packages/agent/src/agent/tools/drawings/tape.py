@@ -128,6 +128,7 @@ def _count(found: Count) -> dict[str, Any]:
         "lookedFor": inert(found.looked_for) if found.looked_for else None,
         "within": list(found.within) if found.within else None,
         "suggestions": [{"kind": item.kind, "found": item.found} for item in found.suggestions],
+        "kinds": [{"kind": item.kind, "found": item.found} for item in found.on_sheet],
         "read": found.read,
         "exampleInLegend": found.example_in_legend,
         "notLookedAt": found.not_looked_at,

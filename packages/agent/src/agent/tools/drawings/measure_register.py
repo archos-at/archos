@@ -50,6 +50,7 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
 from ..look.reading import kinds_of
+from . import sorting_store
 from .sheet_source import LoadedSheet
 from .sheet_source import load_sheet
 
@@ -180,9 +181,11 @@ def measure(
     if arguments.operation == "rooms_detected":
         return sheet_rooms.detect_rooms(sheet, request)
     if arguments.operation == "count":
-        return sheet_count.count(
+        found = sheet_count.count(
             sheet, arguments.region, request, at=arguments.start, what=arguments.what, namer=kinds_of
         )
+        sorting_store.keep(loaded)
+        return found
     if arguments.operation == "room":
         if arguments.start is None:
             return NoNumber("'room' needs a point", "pass `from` as [x, y] inside the room", loaded.page)

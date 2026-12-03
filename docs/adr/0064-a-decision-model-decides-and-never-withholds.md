@@ -339,7 +339,17 @@ said so. A counted place Jev sees as the legend's sample, beside its explanation
 rather than on the plan, is left out (`count:sample`). A count has a budget of 60
 seconds, well under the tool's: no call starts after it. A place cap still
 applies (600); when it bites the answer says how many were not looked at. The
-counted kinds seen are offered as what to count next, never as the result.
+counted kinds seen are offered as what to count next, never as the result, and
+every count answers each kind the page holds with how many places are surely it.
+
+A page is read and sorted once per document version: the kinds and each group's
+shares are kept in the workspace (`drawing_symbol_kinds`, `drawing_symbol_groups`,
+`drawing_symbol_group_kinds`, written by the agent through
+`/api/internal/drawing-symbol-sorting` and handed back with the page,
+`tools/drawings/sorting_store.py`). A group is known by its places, so a later
+count on any server asks only about groups not yet sorted. Words the page does
+not name are kept as a kind of their own; asking for one sorts again only the
+groups not surely sorted, since a group surely a door stays one.
 
 Pointed at one symbol, the count is the group it belongs to, sorted the same way;
 without any answer it is the places of that group drawn like the example

@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 from agent.common import decisions
 from agent.common import question_language
+from agent.drawings import kept_sorting
 from agent.drawings import sheet_reading
-from agent.drawings import symbol_groups
 from agent.drawings import symbol_views
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
@@ -28,7 +28,8 @@ MAX_KIND_CHARS = 60
 MAX_LOOKS_CHARS = 160
 SAMPLE_YES = 0.5
 SURE = 0.9
-NOTHING = "nothing to count"
+NOTHING = kept_sorting.NOTHING
+MAX_ASKED = 20
 
 _SHOWN = (
     "An architect's whole sheet; red frames mark places that are drawn alike. Then some of those places close up. "
@@ -56,10 +57,33 @@ class Kinds:
     counted: tuple[str, ...]
     marks: tuple[str, ...]
     looks: Mapping[str, str]
+    asked: tuple[str, ...] = ()
 
     @property
     def every(self) -> tuple[str, ...]:
-        return (*self.counted, *self.marks)
+        return (*self.counted, *self.asked, *self.marks)
+
+    @property
+    def counts(self) -> tuple[str, ...]:
+        return (*self.counted, *self.asked)
+
+
+def kept_kinds(roles: Mapping[str, Sequence[tuple[str, str]]]) -> Kinds:
+    named = {role: tuple(name for name, _ in roles.get(role, ())) for role in kept_sorting.ROLES}
+    looks = {name: looks for role in kept_sorting.ROLES for name, looks in roles.get(role, ())}
+    return Kinds(named["counted"], named["mark"], looks, named["asked"])
+
+
+def asked_for(sheet: Sheet, what: str) -> Kinds:
+    kinds = sheet.memo.get(kept_sorting.KINDS) or Kinds((), (), {})
+    word = inert(what, MAX_KIND_CHARS)
+    if word.casefold() in {name.casefold() for name in kinds.every} or len(kinds.asked) >= MAX_ASKED:
+        return kinds
+    sheet.memo[kept_sorting.KINDS] = Kinds(
+        kinds.counted, kinds.marks, {**kinds.looks, word: word}, (*kinds.asked, word)
+    )
+    kept_sorting.changed(sheet)
+    return sheet.memo[kept_sorting.KINDS]
 
 
 def _clean(said: Mapping[str, str]) -> dict[str, str]:
@@ -78,8 +102,8 @@ def _sorted(said: tuple[Mapping[str, str], Mapping[str, str]]) -> Kinds | None:
 
 
 def kinds_of(sheet: Sheet, namer: Namer | None) -> Kinds | None:
-    if "sheet_kinds" in sheet.memo:
-        return sheet.memo["sheet_kinds"]
+    if kept_sorting.KINDS in sheet.memo:
+        return sheet.memo[kept_sorting.KINDS]
     if namer is None:
         return None
     buffer = io.BytesIO()
@@ -88,8 +112,9 @@ def kinds_of(sheet: Sheet, namer: Namer | None) -> Kinds | None:
         said = namer(buffer.getvalue(), _language(sheet))
     except Exception:  # noqa: BLE001 - a sheet whose kinds could not be read is counted by what was pointed at
         said = {}, {}
-    sheet.memo["sheet_kinds"] = _sorted(said)
-    return sheet.memo["sheet_kinds"]
+    sheet.memo[kept_sorting.KINDS] = _sorted(said)
+    kept_sorting.changed(sheet)
+    return sheet.memo[kept_sorting.KINDS]
 
 
 def _language(sheet: Sheet) -> str | None:
@@ -112,32 +137,47 @@ def top(shares: Shares | None) -> str | None:
     return max(shares, key=lambda kind: shares[kind]) if shares else None
 
 
-def sorted_into(
-    sheet: Sheet, found: Sequence[Group], options: Mapping[str, str], deadline: float
-) -> tuple[Shares | None, ...] | None:
-    key = ("sorted_into", symbol_groups.key_of(found), tuple(options.items()))
-    if key in sheet.memo:
-        return sheet.memo[key]
-    if not found or not options or not decisions.enabled():
+def _reused(kept: Shares | None, options: Mapping[str, str]) -> Shares | None:
+    if kept is None:
         return None
+    if all(kind in kept for kind in options):
+        return {kind: kept[kind] for kind in options}
+    kind = top(kept)
+    if kind is None or kind == NOTHING or kind not in options or kept[kind] < SURE:
+        return None
+    return {name: kept.get(name, 0.0) for name in options}
+
+
+def _asked(sheet: Sheet, groups: Sequence[Group], options: Mapping[str, str], deadline: float) -> list[Shares | None]:
     question = {"kind": decisions.choice(_WHAT, dict(options))}
     try:
         answers = decisions.decide_many_blocking(
-            [_state(sheet, group) for group in found],
+            [_state(sheet, group) for group in groups],
             question,
             slot=SORT_SLOT,
             timeout=TIMEOUT_S,
             deadline=deadline,
         )
     except Exception:  # noqa: BLE001 - groups not sorted are left to check
+        return [None] * len(groups)
+    return [None if answer is None else answer.choice("kind")[1] or None for answer in answers]
+
+
+def sorted_into(
+    sheet: Sheet, found: Sequence[Group], options: Mapping[str, str], deadline: float
+) -> tuple[Shares | None, ...] | None:
+    if not found or not options:
         return None
-    picked = tuple(None if answer is None else answer.choice("kind")[1] or None for answer in answers)
-    if all(kind is None for kind in picked):
-        return None
-    picked = _held_to_the_sure(sheet, found, picked, deadline)
-    if all(kind is not None for kind in picked):
-        sheet.memo[key] = picked
-    return picked
+    prints = [kept_sorting.fingerprint(group) for group in found]
+    kept = kept_sorting.shares(sheet)
+    picked = [_reused(kept.get(key), options) for key in prints]
+    asking = [n for n, shares in enumerate(picked) if shares is None]
+    if asking and decisions.enabled():
+        for n, shares in zip(asking, _asked(sheet, [found[n] for n in asking], options, deadline), strict=True):
+            picked[n] = shares
+        picked = list(_held_to_the_sure(sheet, found, tuple(picked), deadline, frozenset(asking)))
+        kept_sorting.update(sheet, {prints[n]: picked[n] for n in asking if picked[n] is not None})
+    return None if all(shares is None for shares in picked) else tuple(picked)
 
 
 def _references(found: Sequence[Group], picked: Sequence[Shares | None]) -> dict[str, Group]:
@@ -150,13 +190,17 @@ def _references(found: Sequence[Group], picked: Sequence[Shares | None]) -> dict
 
 
 def _held_to_the_sure(
-    sheet: Sheet, found: Sequence[Group], picked: tuple[Shares | None, ...], deadline: float
+    sheet: Sheet,
+    found: Sequence[Group],
+    picked: tuple[Shares | None, ...],
+    deadline: float,
+    among: frozenset[int],
 ) -> tuple[Shares | None, ...]:
     sure = _references(found, picked)
     asked = [
         (n, top(shares))
         for n, shares in enumerate(picked)
-        if top(shares) in sure and sure[top(shares)] is not found[n] and shares[top(shares)] < SURE
+        if n in among and top(shares) in sure and sure[top(shares)] is not found[n] and shares[top(shares)] < SURE
     ]
     if not asked:
         return picked
@@ -180,7 +224,7 @@ def _held_to_the_sure(
     for (n, kind), answer in zip(asked, answers, strict=True):
         alike = None if answer is None else answer.noul("alike")
         if alike is not None:
-            held[n] = {kind: alike, NOTHING: 1 - alike}
+            held[n] = {**dict.fromkeys(held[n] or (), 0.0), kind: alike, NOTHING: 1 - alike}
     return tuple(held)
 
 
