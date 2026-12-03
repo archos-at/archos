@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import statistics
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -22,7 +23,7 @@ CONTEXT_SHARE = 2.0
 MIN_CONTEXT_PT = 24.0
 MAX_WHAT_CHARS = 60
 NOTHING = "nothing"
-NOT_COUNTED = frozenset({NOTHING, "text", "mark"})
+NOT_COUNTED = frozenset({NOTHING, "text", "mark", "other"})
 
 _SAME_AS = (
     "The first image shows one symbol from an architect's sheet. Is the symbol framed in red in the second image the "
@@ -36,9 +37,27 @@ _NAMED = "Someone asks to count «{what}» on an architect's drawing. Which kind
 @dataclass(frozen=True)
 class Looked:
     box: Box
-    same: float
-    kind: str | None
-    kind_sure: float
+    same: float | None
+    kind: str | None = None
+    kind_sure: float = 0.0
+    kinds: tuple[tuple[str, float], ...] = ()
+
+    @property
+    def answered(self) -> bool:
+        return self.same is not None
+
+    def share(self, kind: str) -> float:
+        return dict(self.kinds).get(kind, 0.0)
+
+
+def countable_kind(what: str) -> str | None:
+    word = what.strip().lower()
+    return word if word in sheet_reading.SYMBOL_KINDS and word not in NOT_COUNTED else None
+
+
+def _subject(what: str) -> str:
+    kind = countable_kind(what)
+    return sheet_reading.SYMBOL_KINDS[kind] if kind else inert(what, MAX_WHAT_CHARS)
 
 
 def _kinds() -> dict[str, str]:
@@ -49,14 +68,14 @@ def questions(what: str | None) -> dict[str, dict]:
     asked = {"kind": decisions.choice(_KIND, _kinds())}
     if what is not None:
         asked["same"] = decisions.noul(
-            _IS_A.format(what=inert(what, MAX_WHAT_CHARS)), true="It is one", false="It is something else"
+            _IS_A.format(what=_subject(what)), true="It is one", false="It is something else"
         )
     else:
         asked["same"] = decisions.noul(_SAME_AS, true="The same kind of symbol", false="A different symbol or none")
     return asked
 
 
-def _long_side(sheet: Sheet, boxes: Sequence[Box]) -> int:
+def page_side(sheet: Sheet, boxes: Sequence[Box]) -> int:
     long_pt = max(sheet.width_pt, sheet.height_pt)
     sizes = [max(box[2] - box[0], box[3] - box[1]) for box in boxes] or [20.0]
     wanted = SYMBOL_PX / max(statistics.median(sizes), 1.0) * long_pt
@@ -102,52 +121,63 @@ def _memo_key(boxes: Sequence[Box], exemplar: Box | None, what: str | None) -> t
     return ("count_look", rounded, None if exemplar is None else tuple(round(v, 1) for v in exemplar), what)
 
 
-def look(sheet: Sheet, boxes: Sequence[Box], exemplar: Box | None, what: str | None) -> list[Looked] | None:
+def _looked(box: Box, decision: decisions.Decision | None) -> Looked:
+    if decision is None:
+        return Looked(box, None)
+    kind, distribution = decision.choice("kind")
+    kinds = tuple(sorted(((name, round(share, 3)) for name, share in distribution.items()), key=lambda pair: -pair[1]))
+    return Looked(box, decision.noul("same"), kind, round(distribution.get(kind or "", 0.0), 3), kinds)
+
+
+def look(
+    sheet: Sheet, boxes: Sequence[Box], exemplar: Box | None, what: str | None, deadline: float | None = None
+) -> list[Looked] | None:
     if not boxes or not decisions.enabled():
         return None
     key = _memo_key(boxes, exemplar, what)
     if key in sheet.memo:
         return sheet.memo[key]
-    long_side = _long_side(sheet, [*boxes, *([exemplar] if exemplar else [])])
-    shown = crop_png(sheet, exemplar, long_side, framed=False) if exemplar is not None and what is None else None
-    states = [_state(sheet, box, long_side, shown) for box in boxes]
+    side = page_side(sheet, [*boxes, *([exemplar] if exemplar else [])])
+    shown = crop_png(sheet, exemplar, side, framed=False) if exemplar is not None and what is None else None
+    states = [_state(sheet, box, side, shown) for box in boxes]
     try:
         answered = decisions.decide_many_blocking(
-            states, questions(what), slot=SLOT, timeout=TIMEOUT_S, concurrency=CONCURRENCY
+            states, questions(what), slot=SLOT, timeout=TIMEOUT_S, concurrency=CONCURRENCY, deadline=deadline
         )
     except Exception:  # noqa: BLE001 - what the model did not look at is counted by the linework
         return None
     if all(decision is None for decision in answered):
         return None
-    looked = []
-    for box, decision in zip(boxes, answered, strict=True):
-        if decision is None:
-            looked.append(Looked(box, 0.0, None, 0.0))
-            continue
-        kind, distribution = decision.choice("kind")
-        looked.append(Looked(box, decision.noul("same") or 0.0, kind, round(distribution.get(kind or "", 0.0), 3)))
-    sheet.memo[key] = looked
+    looked = [_looked(box, decision) for box, decision in zip(boxes, answered, strict=True)]
+    if all(item.answered for item in looked):
+        sheet.memo[key] = looked
     return looked
 
 
-def named_kind(sheet: Sheet, what: str) -> str | None:
+def named_kind(sheet: Sheet, what: str, deadline: float | None = None) -> str | None:
+    if (kind := countable_kind(what)) is not None:
+        return kind
     key = ("count_kind", what)
     if key not in sheet.memo:
-        sheet.memo[key] = _named_kind(what)
+        sheet.memo[key] = _named_kind(what, deadline)
     return sheet.memo[key]
 
 
-def _named_kind(what: str) -> str | None:
-    if not decisions.enabled():
+def _named_kind(what: str, deadline: float | None) -> str | None:
+    wait = decisions.DEFAULT_TIMEOUT_S
+    left = wait if deadline is None else min(wait, deadline - time.monotonic())
+    if not decisions.enabled() or left <= 0:
         return None
     asked = {"kind": decisions.choice(_NAMED.format(what=inert(what, MAX_WHAT_CHARS)), _kinds())}
     try:
-        decision = decisions.decide_blocking({"request": inert(what, MAX_WHAT_CHARS)}, asked, slot=KIND_SLOT)
+        decision = decisions.decide_blocking(
+            {"request": inert(what, MAX_WHAT_CHARS)}, asked, slot=KIND_SLOT, timeout=left
+        )
     except Exception:  # noqa: BLE001 - without a named kind the yes/no answer alone counts
         return None
     if decision is None:
         return None
     kind, distribution = decision.choice("kind")
-    if kind is None or kind in NOT_COUNTED or distribution.get(kind, 0.0) < sheet_reading.SURE:
+    if kind is None or kind in NOT_COUNTED or distribution.get(kind, 0.0) < sheet_reading.LIKELY:
         return None
     return kind

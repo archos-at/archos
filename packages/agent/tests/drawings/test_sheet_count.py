@@ -96,15 +96,16 @@ class TestCountingByExample:
         found = sheet_count.count(sheet_of(page), [0.9, 0.05, 0.05, 0.05], Request())
 
         assert isinstance(found, Count) and found.total == 0 and not found.read
-        assert sheet_count.render_count(found).startswith("count: 0 sure place(s) of the symbol")
+        assert sheet_count.render_count(found).startswith("count: 0 found, 0 more to check (the symbol pointed at")
 
     def test_the_rendered_count_lists_a_box_for_each(self, sixteen):
         page, places = sixteen
 
         text = sheet_count.render_count(sheet_count.count(sheet_of(page), _box_around(page, places[0]), Request()))
 
-        assert text.startswith("count: 15 sure place(s) of the symbol") and "  15: [" in text
-        assert "Matched by linework only (the decision model could not be asked)" in text
+        assert text.startswith("count: 15 found, 0 more to check (the symbol pointed at") and "  15: [" in text
+        assert "only symbols drawn exactly like the one pointed at were counted" in text
+        assert not any(word in text for word in ("decision model", "linework", " p 0."))
 
 
 def test_a_dense_sheet_is_counted_whole_and_fast():
@@ -147,10 +148,11 @@ def test_every_symbol_is_shown_to_the_model_as_one_square_size_however_thin_or_s
 
 
 class TestWhatTheWordsName:
-    def _looked(self, same: float, kind: str, kind_sure: float):
+    def _looked(self, same: float | None, kind: str = "nothing", kind_sure: float = 0.0, **others: float):
         from agent.drawings.symbol_look import Looked
 
-        return Looked((0.0, 0.0, 1.0, 1.0), same, kind, kind_sure)
+        kinds = tuple(sorted({kind: kind_sure, **others}.items(), key=lambda pair: -pair[1]))
+        return Looked((0.0, 0.0, 1.0, 1.0), same, kind, kind_sure, kinds)
 
     def test_a_place_named_the_kind_the_words_mean_counts_on_a_middling_yes(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.65)], [], "wc")
@@ -160,18 +162,36 @@ class TestWhatTheWordsName:
         sure, unsure = sheet_count._sorted_out([self._looked(0.2, "wc", 0.6)], [], "wc")
         assert len(sure) == 1 and not unsure
 
-    def test_a_place_surely_named_another_kind_is_never_counted_as_sure(self):
+    def test_a_place_surely_named_another_kind_is_never_counted_and_needs_a_clear_yes_to_be_checked(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.6)], [], "door")
         assert not sure and len(unsure) == 1
 
-    def test_a_place_named_another_kind_only_weakly_still_counts_on_a_clear_yes(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.3)], [], "door")
+    def test_a_toilet_named_confidently_drops_out_of_a_door_count_on_a_middling_yes(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.7)], [], "door")
+        assert not sure and not unsure
+
+    def test_a_place_named_another_kind_only_weakly_counts_on_a_clear_yes_when_its_kind_answer_allows_it(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.3, door=0.25)], [], "door")
         assert len(sure) == 1 and not unsure
+
+    def test_a_basin_with_a_clear_yes_but_no_share_of_the_kind_named_stays_to_check(self):
+        basin = self._looked(0.85, "basin", 0.45, nothing=0.35, door=0.05)
+
+        sure, unsure = sheet_count._sorted_out([basin], [], "door")
+
+        assert not sure and len(unsure) == 1
 
     def test_without_a_named_kind_the_yes_alone_decides(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.9)], [], None)
         assert len(sure) == 1 and not unsure
 
-    def test_another_kind_on_a_middling_yes_stays_unsure(self):
-        sure, unsure = sheet_count._sorted_out([self._looked(0.5, "basin", 0.7)], [], "wc")
+    def test_a_place_the_model_never_answered_is_to_check_and_never_dropped(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(None)], [], "door")
         assert not sure and len(unsure) == 1
+
+    def test_a_place_the_model_never_answered_that_the_example_matches_is_counted(self):
+        place = self._looked(None)
+
+        sure, unsure = sheet_count._sorted_out([place], [place.box], None)
+
+        assert len(sure) == 1 and not unsure

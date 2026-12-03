@@ -12,6 +12,7 @@ from agent.tools.drawings import tape
 SOCKET_PT = 12.0
 ROOMS = [(120 + (number % 7) * 90, 200 + (number // 7) * 160) for number in range(14)]
 LEGEND = (900, 600)
+SWITCH = (900, 560)
 
 
 def _socket(page: SheetPage, at: tuple[float, float]) -> None:
@@ -27,6 +28,10 @@ def plan() -> SheetPage:
     page = SheetPage()
     for at in [*ROOMS, LEGEND]:
         _socket(page, at)
+    page.rect(*SWITCH, SOCKET_PT, SOCKET_PT)
+    page.line(SWITCH[0], SWITCH[1], SWITCH[0] + SOCKET_PT, SWITCH[1] + SOCKET_PT)
+    page.text(LEGEND[0] + 18, LEGEND[1] + 3, "Steckdose 230 V")
+    page.text(SWITCH[0] + 18, SWITCH[1] + 3, "Lichtschalter")
     return page
 
 
@@ -52,22 +57,22 @@ def test_the_legend_example_is_not_counted_so_the_plan_reads_fourteen(plan) -> N
     count = _counted(plan, LEGEND)
 
     assert count["total"] == 14 == len(count["boxes"])
-    assert count["withExample"] == 15
+    assert count["withExample"] == 14 and count["exampleInLegend"] is True
     assert not any(_holds(box, plan, LEGEND) for box in count["boxes"])
     assert all(any(_holds(box, plan, at) for box in count["boxes"]) for at in ROOMS)
 
 
-def test_an_example_on_the_plan_is_set_apart_and_counted_once_with_it(plan) -> None:
+def test_an_example_on_the_plan_is_set_apart_and_counted_once_with_it_and_the_legend_swatch_never(plan) -> None:
     count = _counted(plan, ROOMS[3])
 
-    assert count["total"] == 14 and count["withExample"] == 15
+    assert count["total"] == 13 and count["withExample"] == 14 and count["exampleInLegend"] is False
     assert not any(_holds(box, plan, ROOMS[3]) for box in count["boxes"])
-    assert any(_holds(box, plan, LEGEND) for box in count["boxes"])
+    assert not any(_holds(box, plan, LEGEND) for box in count["boxes"])
 
 
-def test_the_text_states_the_number_besides_the_example_and_with_it(plan) -> None:
+def test_the_text_states_the_number_and_that_the_legend_sample_is_not_counted(plan) -> None:
     text = sheet_count.render_count(sheet_count.count(sheet_of(plan), _box_around(plan, LEGEND), Request()))
 
-    assert text.startswith("count: 14 sure place(s) of the symbol on page 1")
-    assert "the example at [" in text and "0 more unsure" in text
-    assert "  14: [" in text and "  15: [" not in text and "  example: [" in text
+    assert text.startswith("count: 14 found, 0 more to check (the symbol pointed at, page 1")
+    assert "The symbol pointed at is the legend's sample, so it is not counted." in text
+    assert "  14: [" in text and "  15: [" not in text and "  pointed at: [" in text

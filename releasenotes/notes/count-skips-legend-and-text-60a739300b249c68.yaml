@@ -1,0 +1,5 @@
+---
+# area: documents
+fixes:
+  - |
+    Counting no longer counts the sample in a plan's legend as one more of the kind, no longer counts a washbasin twice for its rim and its bowl, and no longer spends time on lines of text, also on scanned plans.

@@ -42,6 +42,7 @@ from agent.drawings.sheet_proposal import proposal_for
 from agent.drawings.sheet_proposal import proposal_lines
 from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_rooms import render_rooms
+from agent.drawings.symbol_look import MAX_WHAT_CHARS
 from agent.knowledge.restricted_use import may_name
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -98,8 +99,8 @@ TOOL_DESCRIPTION = (
     "  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n"
     "  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the "
     "printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n"
-    "  'count'       - how often ONE kind of symbol occurs in `region` (none: the page), named in `what` or "
-    "pointed at with `from`; sure and unsure places apart.\n"
+    "  'count'       - how often ONE kind of symbol occurs in `region` (none: the page), named in `what`, "
+    "pointed at with `from`, or both; sure and unsure apart.\n"
     "\n"
     "`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from "
     "the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a "
@@ -146,7 +147,9 @@ class DrawingMeasureInput(BaseModel):
     points: list[list[float]] = Field(
         default_factory=list, max_length=60, description="[[x, y], ...] for 'path' and 'area', in order."
     )
-    what: str | None = Field(default=None, max_length=60, description="For 'count': what to count, e.g. 'doors'.")
+    what: str | None = Field(
+        default=None, max_length=MAX_WHAT_CHARS, description="For 'count': what to count, e.g. 'doors'."
+    )
     snap: bool = Field(
         default=True,
         description="False: the points as given, off any linework.",
