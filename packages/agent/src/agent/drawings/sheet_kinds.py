@@ -43,7 +43,9 @@ _ALIKE_SHOWN = (
 )
 _ALIKE_THEN = "Then other places on the same sheet:"
 _ALIKE = (
-    "Are the places shown second the same kind of thing as those shown first, perhaps drawn larger, smaller or turned?"
+    "Are the places shown second the same kind of building element as those shown first? Judge what each is in the "
+    "building, from where it sits (in which wall, between which rooms, inside or outside) as much as from how its "
+    "lines are drawn; the same lines can draw two different things."
 )
 _SAMPLE_SHOWN = "An architect's whole sheet; a red frame marks one place."
 _SAMPLE = (

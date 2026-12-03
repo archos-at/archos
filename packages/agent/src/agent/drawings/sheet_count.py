@@ -177,7 +177,7 @@ def _verdict(shares: Shares | None, wanted: frozenset[str]) -> str | None:
         return "check"
     if sheet_kinds.top(shares) not in wanted:
         return None
-    return "sure" if shares[sheet_kinds.top(shares)] >= CLEAR else "check"
+    return "sure" if sum(shares.get(kind, 0.0) for kind in wanted) >= CLEAR else "check"
 
 
 def _offered(
