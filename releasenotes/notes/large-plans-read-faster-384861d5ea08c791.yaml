@@ -1,0 +1,5 @@
+---
+# area: documents
+fixes:
+  - |
+    Rooms on large, dense plans are read about four times faster.
