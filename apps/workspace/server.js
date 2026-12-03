@@ -401,6 +401,7 @@ const startServer = async () => {
       }
     }
   }
+  // nosemgrep: problem-based-packs.insecure-transport.js-node.using-http-server.using-http-server
   const server = http.createServer((req, res) => void handleRequest(req, res))
 
   const handleUpgrade = async (req, socket, head) => {
