@@ -1,0 +1,71 @@
+name: Hatchet engine
+
+# The suites that need a real hatchet-lite (ci/hatchet_engine.sh); each skips without one.
+# Run by hand after changing the Hatchet layer: in CI they cost ~5 minutes of every full run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hatchet-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hatchet:
+    name: Hatchet engine tests (${{ matrix.suites }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: ["folder-cards research", "ingest bff"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.14"
+      - uses: ./.github/actions/setup-workspace
+      - name: Start a Hatchet engine (hatchet-lite)
+        id: engine
+        run: bash ci/hatchet_engine.sh start
+      - name: Ingest workflow on the engine (Python)
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'ingest') }}
+        timeout-minutes: 8
+        run: >-
+          .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=150
+          packages/agent/tests/knowledge/test_ingest_workflow_engine.py
+          --junitxml="$RUNNER_TEMP/hatchet-ingest.xml"
+      - name: Folder card tasks on the engine (Python)
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'folder-cards') }}
+        timeout-minutes: 8
+        run: >-
+          .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=300
+          packages/agent/tests/knowledge/folder_cards/test_folder_card_workflow_engine.py
+          --junitxml="$RUNNER_TEMP/hatchet-folder-cards.xml"
+      - name: Research run on the engine (Python, worker subprocesses)
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'research') }}
+        timeout-minutes: 8
+        run: >-
+          .venv/bin/python -X faulthandler -m pytest -q -rA -o faulthandler_timeout=150
+          apps/agent-host/tests/test_research_workflow_engine.py
+          --junitxml="$RUNNER_TEMP/hatchet-research.xml"
+      - name: BFF jobs on the engine (TypeScript, real Postgres)
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'bff') }}
+        working-directory: apps/workspace
+        run: |
+          for spec in bff/*/orchestrator.integration.spec.ts; do
+            area="${spec#bff/}"; area="${area%%/*}"
+            bash ../../scripts/rls-test-db.sh --only "$spec" \
+              --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/hatchet-bff-$area.xml"
+          done
+      - name: Every suite ran, none skipped
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: bash ci/hatchet_engine.sh require-ran "$RUNNER_TEMP"/hatchet-*.xml
+      - name: Engine logs
+        if: failure()
+        run: bash ci/hatchet_engine.sh logs

@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@astrojs/compiler-rs": "0.5.3",
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@types/d3-array": "3.2.2",
     "axe-core": "4",
     "fontkit": "2.0.4",

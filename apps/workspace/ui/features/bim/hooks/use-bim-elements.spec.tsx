@@ -1,18 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { BIM_ELEMENTS_PAGE_LIMIT } from '@/lib/bim/types'
 import { useBimElements } from './use-bim-model'
 
 const MODEL_ID = 'model-1'
 
-function requestedPages(fetchMock: ReturnType<typeof vi.fn>): Array<{ limit: number; offset: number }> {
+type ElementsFetch = (url: string, init: RequestInit) => Promise<{ ok: boolean; json: () => Promise<unknown> }>
+
+function requestedPages(fetchMock: Mock<ElementsFetch>): Array<{ limit: number; offset: number }> {
   return fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string))
 }
 
-let fetchMock: ReturnType<typeof vi.fn>
+let fetchMock: Mock<ElementsFetch>
 
 beforeEach(() => {
-  fetchMock = vi.fn()
+  fetchMock = vi.fn<ElementsFetch>()
   vi.stubGlobal('fetch', fetchMock)
 })
 

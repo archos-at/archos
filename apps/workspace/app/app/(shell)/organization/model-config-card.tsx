@@ -460,7 +460,7 @@ export const ModelConfigCard: FC = () => {
             />
           </Field>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="w-full sm:w-auto" onClick={handleSave} disabled={saving}>
+            <Button className="w-full sm:w-auto" onClick={() => void handleSave()} disabled={saving}>
               {saving ? t('models.saving') : t('models.save')}
             </Button>
             <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>

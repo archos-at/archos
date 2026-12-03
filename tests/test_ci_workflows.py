@@ -54,7 +54,7 @@ CI = load("ci.yml")
 JOBS = CI["jobs"]
 PLAN = JOBS["changes"]
 STEPS = {step["id"]: step for step in PLAN["steps"] if "id" in step}
-TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "sast", "hatchet", "skills", "runner_e2e"]
+TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "sast", "skills", "runner_e2e"]
 BUILD = json.dumps([{"name": "backend"}])
 
 
@@ -98,7 +98,7 @@ def runs(job: str, *, event: str, outputs: dict) -> bool:
 PULL_REQUEST_ONLY = ("infra-preview",)
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", "publish", "image", "image-push", *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
-FULL_ONLY = [*FULL_PY, "workspace-test", "hatchet", "image"]
+FULL_ONLY = [*FULL_PY, "workspace-test", "image"]
 
 
 def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
@@ -120,7 +120,7 @@ def test_a_light_run_keeps_the_cheap_checks():
 def test_a_push_runs_the_full_suite_the_deploy_waits_for():
     push = plan(event="push", depth="full")
 
-    for job in [*FULL_PY, "workspace-test", "hatchet", "image-push"]:
+    for job in [*FULL_PY, "workspace-test", "image-push"]:
         assert runs(job, event="push", outputs=push), job
 
 
@@ -385,9 +385,12 @@ def test_the_engine_suites_run_on_the_engine_production_runs():
     assert pins == dict.fromkeys(pins, [production[1]])
 
 
-def test_the_engine_job_runs_on_its_own_tier():
-    assert JOBS["hatchet"]["if"] == "needs.changes.outputs.depth == 'full' && needs.changes.outputs.hatchet == 'true'"
-    assert not runs("hatchet", event="pull_request", outputs=plan(event="pull_request") | {"hatchet": "false"})
+def test_the_engine_suites_run_by_hand_outside_ci():
+    engine = load("hatchet-engine.yml")
+
+    assert "hatchet" not in JOBS
+    assert set(engine["on"]) == {"workflow_dispatch"}
+    assert engine["jobs"]["hatchet"]["runs-on"] == "ubuntu-latest"
 
 
 def test_a_report_with_a_skipped_test_fails_and_an_expected_failure_does_not(tmp_path):
@@ -956,7 +959,7 @@ def test_the_cluster_path_swaps_each_container_for_the_runner_images_binary():
 def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {"packages", "hatchet", "image", "image-push", "publish", "infra-preview", *GATE_JOBS}
+    assert hosted == {"packages", "image", "image-push", "publish", "infra-preview", *GATE_JOBS}
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 

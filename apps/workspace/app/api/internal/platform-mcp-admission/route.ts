@@ -2,8 +2,6 @@ import { ApiError, BadRequestError, ForbiddenError, UnauthorizedError } from '@/
 import { internalApiRoute } from '@/lib/api/handler'
 import { platformGatewayAdmission } from '@/lib/agent-api/platform-admission'
 
-export const dynamic = 'force-dynamic'
-
 const OPTIONS = {
   tenancy: { crossTenant: 'one person’s membership of the platform organization, read from WorkOS — no tenant rows' },
   tokenEnv: 'PLATFORM_MCP_ADMISSION_TOKEN',

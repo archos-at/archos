@@ -51,7 +51,7 @@ describe('/api/organization/office-conventions', () => {
   })
 
   it('POST refuses a member without org:settings:manage, before anything is written', async () => {
-    const res = await post({ lineKey: 'folder:behörde', decision: 'declined' })
+    const res = post({ lineKey: 'folder:behörde', decision: 'declined' })
     expect((await POST(res)).status).toBe(403)
     expect(decideOfficeConvention).not.toHaveBeenCalled()
   })

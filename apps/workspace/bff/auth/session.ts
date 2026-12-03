@@ -1,4 +1,5 @@
 import { getTokenClaims, withAuth } from '@workos-inc/authkit-nextjs'
+import { connection } from 'next/server'
 import { currentActingSession } from '@/lib/agent-api/acting-session'
 import { lookupSubjectMembership, type SubjectMembership } from '@/lib/authz/project-membership'
 import { clearTenantContext, enterTenantContext } from '@/lib/db/tenant-context'
@@ -28,6 +29,7 @@ export async function getUserSession(): Promise<UserSession | null> {
     return actingSession
   }
 
+  await connection()
   const auth = await withAuth()
 
   if (!auth.user || !auth.accessToken) {

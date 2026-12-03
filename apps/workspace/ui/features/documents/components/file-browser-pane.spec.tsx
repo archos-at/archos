@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { fireEvent, render, screen, within } from '@/test-utils'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -488,7 +488,7 @@ describe('FileBrowserPane — semantic search (explicit run)', () => {
     ),
   ])
 
-  let fetchMock: ReturnType<typeof vi.fn>
+  let fetchMock: Mock<(url: string | URL, init?: RequestInit) => Promise<{ ok: boolean; status?: number; json: () => Promise<unknown> }>>
 
   beforeEach(() => {
     fetchMock = vi.fn((url: string | URL) => {

@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type { NextConfig } from 'next'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
@@ -25,8 +24,10 @@ export const nextConfig: NextConfig = {
 
   skipTrailingSlashRedirect: true,
 
+  cacheComponents: true,
+  partialPrefetching: true,
   typescript: {
-    tsconfigPath: 'tsconfig.build.json',
+    ignoreBuildErrors: true,
   },
 
   images: {
@@ -42,7 +43,11 @@ export const nextConfig: NextConfig = {
   serverExternalPackages: ['exceljs', 'ws', '@hatchet-dev/typescript-sdk', 'pdfjs-dist'],
 
   experimental: {
+    instantInsights: { validationLevel: 'manual-warning' },
     agentUpgrade: false,
+    imgOptSafeMode: true,
+    requestInsights: true,
+    turbopackSeedCacheFromWorktree: true,
     serverActions: {
       bodySizeLimit: `${requestBodyLimitMB}mb`,
     },
@@ -55,16 +60,6 @@ export const nextConfig: NextConfig = {
       'laz-perf/lib/web/laz-perf.wasm?url': './bff/bim/laz-perf-stub.ts',
       'laz-perf/lib/web/laz-perf.wasm': './bff/bim/laz-perf-stub.ts',
     },
-  },
-
-  webpack: (config) => {
-    config.resolve = config.resolve ?? {}
-    config.resolve.alias = {
-      ...(config.resolve.alias ?? {}),
-      'laz-perf': path.resolve(process.cwd(), 'bff/bim/laz-perf-stub.ts'),
-      'laz-perf/lib/web/laz-perf.wasm': path.resolve(process.cwd(), 'bff/bim/laz-perf-stub.ts'),
-    }
-    return config
   },
 
   async rewrites() {

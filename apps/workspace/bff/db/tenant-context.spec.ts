@@ -23,10 +23,18 @@ async function overOneSocket(
   paths: string[]
 ): Promise<Array<{ path: string; seen: string | null }>> {
   const seen: Array<{ path: string; seen: string | null }> = []
-  const server = http.createServer(async (req, res) => {
-    seen.push({ path: req.url ?? '', seen: observe() })
-    await onRequest(req.url ?? '')
+  const failures: unknown[] = []
+  const answer = async (path: string, res: http.ServerResponse) => {
+    await onRequest(path)
     res.end('ok')
+  }
+  const server = http.createServer((req, res) => {
+    seen.push({ path: req.url ?? '', seen: observe() })
+    answer(req.url ?? '', res).catch((error: unknown) => {
+      failures.push(error)
+      res.statusCode = 500
+      res.end()
+    })
   })
   await new Promise<void>((resolve) => server.listen(0, resolve))
   const { port } = server.address() as { port: number }
@@ -42,6 +50,7 @@ async function overOneSocket(
         request.on('error', reject)
       })
     }
+    if (failures.length > 0) throw failures[0]
   } finally {
     agent.destroy()
     await new Promise<void>((resolve) => server.close(() => resolve()))

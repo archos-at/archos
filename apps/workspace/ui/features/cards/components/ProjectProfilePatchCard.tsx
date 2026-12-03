@@ -138,7 +138,7 @@ function BrowserAppliedProfileCard({
           <Button
             type="button"
             size="sm"
-            onClick={handleAccept}
+            onClick={() => void handleAccept()}
             disabled={!projectId}
             aria-disabled={isSubmitting || undefined}
             aria-busy={isSubmitting || undefined}

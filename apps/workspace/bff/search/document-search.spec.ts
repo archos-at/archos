@@ -123,6 +123,7 @@ beforeEach(() => {
   })
   repository.countUnreadDocuments.mockResolvedValue(4)
   for (const provider of Object.values(providers)) provider.mockResolvedValue({ hits: [], total: 0 })
+  providers.searchProjects.mockReturnValue({ hits: [], total: 0 })
 })
 
 describe('runSearch', () => {

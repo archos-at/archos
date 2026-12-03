@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-12-02T16:26:28.551137+00:00'
+generated_at: '2026-12-03T19:55:59.547353+00:00'
 apm_version: 0.28.0
 dependencies:
 - repo_url: _local/querying-product-analytics
@@ -1303,6 +1303,80 @@ dependencies:
     .claude/skills/skill/SKILL.md: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
     .claude/skills/skill/scripts/format.mjs: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
   content_hash: sha256:9d5d920c2c911797fec38b46cfccf268b4c4988a0ac065fa51d9f7b3bd3c6863
+- repo_url: vercel/next.js
+  name: next-bundle-optimizer
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-bundle-optimizer
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-bundle-optimizer
+  - .agents/skills/next-bundle-optimizer/SKILL.md
+  - .agents/skills/next-bundle-optimizer/references/client-dependencies.md
+  - .agents/skills/next-bundle-optimizer/references/fix-patterns.md
+  - .agents/skills/next-bundle-optimizer/references/graph-methods.md
+  - .claude/skills/next-bundle-optimizer
+  - .claude/skills/next-bundle-optimizer/SKILL.md
+  - .claude/skills/next-bundle-optimizer/references/client-dependencies.md
+  - .claude/skills/next-bundle-optimizer/references/fix-patterns.md
+  - .claude/skills/next-bundle-optimizer/references/graph-methods.md
+  deployed_file_hashes:
+    .agents/skills/next-bundle-optimizer/SKILL.md: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+    .agents/skills/next-bundle-optimizer/references/client-dependencies.md: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+    .agents/skills/next-bundle-optimizer/references/fix-patterns.md: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+    .agents/skills/next-bundle-optimizer/references/graph-methods.md: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+    .claude/skills/next-bundle-optimizer/SKILL.md: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+    .claude/skills/next-bundle-optimizer/references/client-dependencies.md: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+    .claude/skills/next-bundle-optimizer/references/fix-patterns.md: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+    .claude/skills/next-bundle-optimizer/references/graph-methods.md: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+  content_hash: sha256:db0acce362ff86c4816d769c6e323d86e0bc6ddb4abc4159f154c44405c3d3ea
+- repo_url: vercel/next.js
+  name: next-cache-components-adoption
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-cache-components-adoption
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-cache-components-adoption
+  - .agents/skills/next-cache-components-adoption/SKILL.md
+  - .agents/skills/next-cache-components-adoption/references/dev-only-validations.md
+  - .agents/skills/next-cache-components-adoption/references/per-page-decisions.md
+  - .claude/skills/next-cache-components-adoption
+  - .claude/skills/next-cache-components-adoption/SKILL.md
+  - .claude/skills/next-cache-components-adoption/references/dev-only-validations.md
+  - .claude/skills/next-cache-components-adoption/references/per-page-decisions.md
+  deployed_file_hashes:
+    .agents/skills/next-cache-components-adoption/SKILL.md: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+    .agents/skills/next-cache-components-adoption/references/dev-only-validations.md: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+    .agents/skills/next-cache-components-adoption/references/per-page-decisions.md: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+    .claude/skills/next-cache-components-adoption/SKILL.md: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+    .claude/skills/next-cache-components-adoption/references/dev-only-validations.md: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+    .claude/skills/next-cache-components-adoption/references/per-page-decisions.md: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+  content_hash: sha256:9a51a4ba0eb8f3d842a2e96047739d0f8fd0308b75f1be8acd477e8349055cc3
+- repo_url: vercel/next.js
+  name: next-performance
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-performance
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-performance
+  - .agents/skills/next-performance/SKILL.md
+  - .claude/skills/next-performance
+  - .claude/skills/next-performance/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+    .claude/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+  content_hash: sha256:fc8d90e3880f130af65f341c05abfc43995ec285bcf51e01449200c22de42787
 deployments:
 - kind: project-relative
   target: agent-skills
@@ -3536,6 +3610,105 @@ deployments:
   - googlechrome/modern-web-guidance/skills/modern-web-guidance
   active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
   content_hash: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/references/client-dependencies.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/references/fix-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/references/graph-methods.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption/references/dev-only-validations.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption/references/per-page-decisions.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-performance
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-performance/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/principle-model-the-domain
@@ -6002,6 +6175,105 @@ deployments:
   - googlechrome/modern-web-guidance/skills/modern-web-guidance
   active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
   content_hash: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/references/client-dependencies.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/references/fix-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/references/graph-methods.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption/references/dev-only-validations.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption/references/per-page-decisions.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-performance
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-performance/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
 - kind: project-relative
   target: claude
   value: .claude/skills/principle-model-the-domain

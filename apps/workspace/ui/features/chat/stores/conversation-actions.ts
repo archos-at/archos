@@ -136,7 +136,7 @@ export const createConversationActions = (
         'addUserMessage'
       )
 
-      get()._appendMessage(newMessage)
+      void get()._appendMessage(newMessage)
       return newMessage
     },
 

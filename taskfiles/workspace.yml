@@ -33,7 +33,7 @@ tasks:
       - bun run lint:seams
 
   workspace:types:
-    desc: Typecheck the UI, specs included (next build checks production code only)
+    desc: 'The one type check of the UI (tsrs, ADR-0209), specs and Next''s generated route types included: `next build` skips it (typescript.ignoreBuildErrors)'
     dir: '{{.UI}}'
     cmds:
       - bun run type-check {{.CLI_ARGS}}
@@ -115,6 +115,12 @@ tasks:
     dir: '{{.UI}}'
     cmds:
       - bun run build
+
+  workspace:analyze:
+    desc: 'Production build that also writes Turbopack bundle analysis to .next/diagnostics/analyze; `bunx next analyze` in apps/workspace opens the interactive view'
+    dir: '{{.UI}}'
+    cmds:
+      - bun run build --analyze
 
   workspace:provision:authz:
     desc: 'Check WorkOS authz drift against the catalog (add `-- --apply` to reconcile)'

@@ -124,14 +124,19 @@ things follow from the realm:
   past 1.2 GB. Without it the first full run lost eleven workers to the heap
   limit.
 
-**`next build` does not typecheck the specs; `task workspace:types` does.** The build
-reads `apps/workspace/tsconfig.build.json` (`typescript.tsconfigPath` in
-`next.config.ts`), which leaves specs and test helpers out of its roots, so a
-type error in a test fails `workspace:types` and never the production build.
+**`next build` does not typecheck; `task workspace:types` is the one type check.**
+`typescript.ignoreBuildErrors` in `next.config.ts` skips the build's own pass, which
+took 27 s of a 100 s build and caught nothing `workspace:types` misses: a page
+whose `params` is not a Promise passes both. `workspace:types` runs `next typegen`
+first, so it also checks Next's generated route types, and CI runs it before
+anything merges or deploys.
 
-**`task workspace:types` is `bun check`, which is TypeScript 7.** It checks the whole UI
-in about six seconds with no cache, and the pinned Bun version decides which
-TypeScript that is (`tests/test_bun_version_pin.py`). Your editor runs its own
+**`task workspace:types` is `tsrs --noEmit --fast`, TypeScript 7.1's checker ported to
+Rust (ADR-0209).** It checks the whole UI in about four seconds with no cache, and the
+`tsrs` pin, one exact version in every package (`tests/test_tsrs_pin.py`), decides which
+TypeScript that is. `task workspace:lint` runs oxlint's type-aware rules on the same
+tsrs. Lint cannot replace this check: it skips `.next/`, so it misses the errors of
+Next's generated route validator (a wrong `generateStaticParams`). Your editor runs its own
 TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree
 ([gotchas](gotchas.md)). `next build` also runs TypeScript 7, through the
 `typescript` package. Five structural specs parse source with the compiler API,

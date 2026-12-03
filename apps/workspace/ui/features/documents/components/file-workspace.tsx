@@ -369,7 +369,7 @@ function ShelfListing({
       }
   const drops = {
     onDropDocument: canManage ? group.dropDocumentsInFolder : undefined,
-    onDropFolder: canManage ? tree.move : undefined,
+    onDropFolder: canManage ? (draggedFolderId: string, parentId: string | null) => void tree.move(draggedFolderId, parentId) : undefined,
     onDropFiles: canManage ? dropFilesInFolder : undefined,
     onFileAim: setFileAim,
   }
@@ -410,7 +410,7 @@ function ShelfListing({
       <div className="listing-container shrink-0 px-4 md:px-8">
         <UploadTray
           files={activeUploads}
-          onRetry={upload.retryFile}
+          onRetry={(id) => void upload.retryFile(id)}
           onCancel={upload.cancelFile}
           onCancelAll={upload.cancelUpload}
           onDismiss={upload.dismissFiles}
@@ -424,7 +424,7 @@ function ShelfListing({
             to the whole corpus, instead of hiding every filed document. */}
         {tree.error && (
           <div className={NOTICE_STRIP}>
-            <PaneLoadError message={t('workspace.foldersLoadError')} onRetry={tree.load} inline />
+            <PaneLoadError message={t('workspace.foldersLoadError')} onRetry={() => void tree.load()} inline />
           </div>
         )}
         {/* The drain hit its ceiling: say which documents are missing rather
