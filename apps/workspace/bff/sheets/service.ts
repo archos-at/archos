@@ -6,10 +6,13 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { isForeignKeyViolation } from '@/lib/db/errors'
 import { withTenant } from '@/lib/db/tenant-context'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
-import { findMappableDocument, listProjectSheets, replacePageMap } from './repository'
+import { SCREENED_ONLY, type DocumentReader } from '@/lib/documents/visibility'
+import { findMappableDocument, listDocumentSheets, listProjectSheets, replacePageMap } from './repository'
 import { drawingKey, withLaterIndexes } from './sheet-index'
 import {
   SHEET_SCAN_MAX,
+  type DocumentSheetsQuery,
+  type DocumentSheetsResponse,
   type SheetListQuery,
   type SheetListResponse,
   type StorePageMapRequest,
@@ -58,4 +61,21 @@ export async function listSheets(
   const truncated = rows.length > SHEET_SCAN_MAX
   const { rows: sheets, nextCursor } = pageOfList(withLaterIndexes(rows.slice(0, SHEET_SCAN_MAX)), page)
   return { sheets, nextCursor, truncated }
+}
+
+export async function readDocumentSheets(query: DocumentSheetsQuery): Promise<DocumentSheetsResponse> {
+  const { organizationId, documentId } = query
+  const rows = await withTenant({ organizationId }, () =>
+    listDocumentSheets(organizationId, [documentId], SCREENED_ONLY)
+  )
+  return { sheets: rows.map(({ documentId: _documentId, ...sheet }) => sheet) }
+}
+
+export async function countDrawingPages(
+  organizationId: string,
+  documentId: string,
+  reader: DocumentReader
+): Promise<number> {
+  const rows = await withTenant({ organizationId }, () => listDocumentSheets(organizationId, [documentId], reader))
+  return rows.filter((sheet) => sheet.kind === 'drawing').length
 }

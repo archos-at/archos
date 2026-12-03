@@ -24,6 +24,7 @@ from agent.knowledge.document_revisions import rank_candidates
 from agent.knowledge.document_revisions import settled_change
 from agent.knowledge.document_revisions import summarize_change
 from agent.knowledge.document_revisions import would_loop
+from agent.knowledge.document_sheets import SheetFacts
 
 NEW = RevisionDocument(
     file_name="Grundriss_EG_Index_C.pdf",
@@ -280,6 +281,32 @@ class TestSummarizeChange:
 
     def test_different_descriptions_are_not_settled(self):
         assert settled_change(self.OLDER, self.NEWER) == (False, None)
+
+    def test_the_scale_each_sheet_prints_reaches_the_model_when_no_summary_names_it(self):
+        sheet_b = SheetFacts(page=1, drawing_number="A-EG-101", revision_index="B", scale="1:100")
+        sheet_c = SheetFacts(page=1, drawing_number="A-EG-101", revision_index="C", scale="1:100")
+        older = _doc("B.pdf", summary="Grundriss EG, M 1:100.", sheets=(sheet_b,))
+        newer = _doc("C.pdf", summary="Grundriss EG, Badezimmertür versetzt.", sheets=(sheet_c,))
+
+        prompt = build_change_prompt(older, newer)
+
+        newer_line = json.loads(prompt.split("Newer Fassung:\n", 1)[1])
+        assert newer_line["sheets"] == [{"page": 1, "drawing_number": "A-EG-101", "index": "C", "scale": "1:100"}]
+        assert "never from a `summary` that leaves it out" in prompt
+
+    def test_the_title_block_scale_reaches_the_model(self):
+        newer = _doc("C.pdf", revision_facts={"document_number": "A-EG-101", "revision": "C", "scale": "1:100"})
+        newer_line = json.loads(build_change_prompt(_doc("B.pdf"), newer).split("Newer Fassung:\n", 1)[1])
+        assert newer_line["title_block"]["scale"] == "1:100"
+
+    def test_the_judge_never_reads_the_sheets_a_scale_is_no_sign_of_the_same_document(self):
+        new = _doc("C.pdf", sheets=(SheetFacts(page=1, scale="1:100"),))
+        assert "sheets" not in build_judge_prompt(new, [_doc("B.pdf")]).split("New document:\n")[1]
+
+    def test_the_same_summaries_over_a_changed_scale_are_not_settled(self):
+        older = _doc("a.pdf", summary="Grundriss EG.", sheets=(SheetFacts(page=1, scale="1:100"),))
+        newer = _doc("b.pdf", summary="Grundriss EG.", sheets=(SheetFacts(page=1, scale="1:50"),))
+        assert settled_change(older, newer) == (False, None)
 
     def test_a_failed_call_and_no_model_are_none(self):
         llm = MagicMock()

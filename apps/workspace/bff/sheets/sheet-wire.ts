@@ -115,6 +115,25 @@ export interface SheetEntry {
   laterIndex: LaterIndex | null
 }
 
+export interface DocumentSheet {
+  documentId: string
+  page: number
+  kind: PageKind | null
+  drawingNumber: string | null
+  revisionIndex: string | null
+  scale: string | null
+}
+
+export const documentSheetsQuerySchema = z.object({
+  organizationId: z.string().min(1).max(200),
+  documentId: z.guid(),
+})
+export type DocumentSheetsQuery = z.infer<typeof documentSheetsQuerySchema>
+
+export interface DocumentSheetsResponse {
+  sheets: Omit<DocumentSheet, 'documentId'>[]
+}
+
 export interface SheetListResponse {
   sheets: SheetEntry[]
   nextCursor: string | null

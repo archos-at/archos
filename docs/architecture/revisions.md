@@ -215,6 +215,13 @@ replaced by another file X until now, drops X's change line told against it. Two
 people confirming A over B and B over A at once therefore store one link, not a
 loop. Then the summary model writes what changed onto the newer row with the older
 name as `change_basis`; a model failure leaves the link and an empty change line.
+The model reads each document's description, its title block, and its `sheets`:
+what each page's title block prints (drawing number, Index, scale), as the sheet
+index holds it (`GET /api/internal/document-pages`, `read_document_sheets` in
+`packages/agent/src/agent/knowledge/document_sheets.py`; at upload, the newer
+file's own page map). A scale the sheet prints is never reported missing because
+a description leaves it out; without the BFF the sheets are empty and the title
+block remains.
 `linked=false` lifts the link, removes the change line written against it, and adds
 the older name to the newer row's refusals (`dismiss_revision_suggestion`).
 
@@ -315,7 +322,7 @@ from the revision timeline, an inbox item or the chat.
 | **Pages and values** | For the agent: which pages changed, the values that moved in the printed text, the quantities and dimension strings that changed in the drawing reading, and the Plankopf. Read from the index, so nothing is read again | No | `packages/agent/src/agent/knowledge/revision_diff.py`, `list_files(compare_to=…)` |
 | **Rows** | For the agent: tables and lists (xlsx, csv, tables in a PDF) row by row. Rows are matched by the column that identifies a row in both files, else in their order; a deviating row names its column, both values and its place in both files. A list that runs over several pages is one table, whatever the page breaks, and each row keeps its page. A sheet is its own table, whatever its name, and is paired with the sheet of the same name and header before any other of that header. The same number written two ways (`12,50`, `12.5`) is no deviation; a trailing zero is ignored only beside a unit or another decimal mark, so `1.1` and `1.10` differ, and a code with a leading zero (`01`) and a dot before exactly three digits (`1.250`) are compared as text | No | `packages/agent/src/agent/knowledge/table_diff.py`, in the same `list_files(compare_to=…)` report |
 | **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the newer page's changes are boxed and said in words. Two vector PDFs are compared from their files: laid on one another by the texts both print once (a different Blattschnitt or scale lines up), linework and printed text that differ become places, a changed dimension reads „3,51“ jetzt „3,26“ (also inside a dimension chain whose numbers shifted, while a number that only moved along its chain is no change), the title block's changes (its index, date and change line) are folded into one place, and markups drawn over the PDF are named as such. Anything else goes to the vision model | Geometry: the decision model, one call per place. Otherwise one vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_geometry.py` on `packages/agent/src/agent/drawings/sheet_diff.py`, else `packages/agent/src/agent/knowledge/revision_compare.py` |
-| **Words** | The change summary: what differs between two descriptions | Summary model, at ingest or at confirmation | `document_revisions.py`, `summarize_change` |
+| **Words** | The change summary: what differs between two descriptions, title blocks and the sheets each page prints (number, Index, scale, as the sheet index reads them) | Summary model, at ingest or at confirmation | `document_revisions.py`, `summarize_change`, facts from `document_sheets.py` |
 
 `POST /api/documents/[id]/revision-compare` takes `{ older, page }`.
 `compareRevisionVisually` requires read access to both, neither held, both active,
@@ -749,7 +756,8 @@ sequenceDiagram
   for the Index and number the model reads, or for how many boxes land on the
   right spot. Treat both as suggestions, as the UI does.
 - **The change summary compares descriptions, not drawings.** It can miss a
-  changed dimension, and the UI says so. The visual marks are the check on the
+  changed dimension, and the UI says so. Only what a title block prints (number,
+  Index, scale) comes from the sheets themselves. The visual marks are the check on the
   page itself.
 - **One title block per document.** The first page that names the document or its
   state is stored. A set of sheets under one file name has one number and one
