@@ -82,20 +82,19 @@ tasks:
       - bash scripts/rls-test-db.sh --only bff/site-resolution/register-spike.integration.spec.ts
 
   workspace:test:shard:
-    desc: 'One shard of the UI suite, as a blob report (CI: SHARD=1/8 task workspace:test:shard)'
+    desc: 'One shard of the UI suite, as a blob report (CI: SHARD=1/4 task workspace:test:shard)'
     dir: '{{.UI}}'
     cmds:
       - bun run test:shard -- --shard={{.SHARD}} --reporter=default{{if .GITHUB_ACTIONS}} --reporter=github-actions{{end}} --outputFile=.vitest-reports/blob-{{.SHARD | replace "/" "-"}}.json{{if eq .COVERAGE "false"}} --coverage.enabled=false{{end}}
 
   workspace:test:durations:
-    desc: Re-record the per-file times the UI shards split by (tests/vitest-durations.json)
+    desc: Re-record the per-file times the UI shards split by, imports included (tests/vitest-durations.json)
     dir: '{{.UI}}'
     cmds:
-      - TZ=UTC bunx vitest run --reporter=json --outputFile=.vitest-reports/durations.json
-      - node scripts/record-vitest-durations.mjs .vitest-reports/durations.json
+      - TZ=UTC bunx vitest run --coverage.enabled=false --reporter=default --reporter=./config/vitest/duration-reporter.ts
 
   workspace:test:related:
-    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/8 FILES="...")'
+    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/4 FILES="...")'
     dir: '{{.UI}}'
     requires:
       vars: [SHARD, FILES]
