@@ -326,9 +326,14 @@ def _sorted_out(
     for item in looked:
         matched = any(_overlaps(item.box, box) for box in alike)
         named = kind is not None and item.kind == kind and item.kind_sure >= sheet_reading.SURE
-        if item.same >= SURE or (item.same >= MAYBE and (matched or named)):
+        elsewise = (
+            kind is not None
+            and item.kind not in (None, kind, "other", *symbol_look.NOT_COUNTED)
+            and item.kind_sure >= sheet_reading.SURE
+        )
+        if named or (not elsewise and (item.same >= SURE or (item.same >= MAYBE and matched))):
             sure.append(item.box)
-        elif item.same >= MAYBE or matched or named:
+        elif item.same >= MAYBE or matched:
             unsure.append(item.box)
     return sure, unsure
 

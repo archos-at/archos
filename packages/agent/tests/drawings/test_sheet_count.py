@@ -128,7 +128,7 @@ def test_a_dense_sheet_is_counted_whole_and_fast():
     assert found.total == 59 and found.with_example == 60
 
 
-def test_a_small_symbol_is_shown_to_the_model_at_least_as_large_as_it_needs(sixteen):
+def test_every_symbol_is_shown_to_the_model_as_one_square_size_however_thin_or_small(sixteen):
     import io
 
     from PIL import Image
@@ -138,8 +138,11 @@ def test_a_small_symbol_is_shown_to_the_model_at_least_as_large_as_it_needs(sixt
     page, places = sixteen
     sheet = sheet_of(page)
     x, y = page.shown(*places[0])
-    png = symbol_look.crop_png(sheet, (x - 2, y - 2, x + 2, y + 2), 1600)
-    assert max(Image.open(io.BytesIO(png)).size) >= symbol_look.MIN_CROP_PX
+    small = symbol_look.crop_png(sheet, (x - 2, y - 2, x + 2, y + 2), 1600)
+    thin = symbol_look.crop_png(sheet, (x - 0.3, y - 20, x + 0.3, y + 20), 1600)
+    at_the_edge = symbol_look.crop_png(sheet, (0.0, 0.0, 3.0, 3.0), 1600)
+    sizes = {Image.open(io.BytesIO(png)).size for png in (small, thin, at_the_edge)}
+    assert sizes == {(symbol_look.CROP_PX, symbol_look.CROP_PX)}
 
 
 class TestWhatTheWordsName:
@@ -152,9 +155,21 @@ class TestWhatTheWordsName:
         sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.65)], [], "wc")
         assert len(sure) == 1 and not unsure
 
-    def test_a_place_named_that_kind_on_a_weak_yes_is_listed_as_unsure(self):
+    def test_a_place_named_that_kind_counts_even_on_a_weak_yes(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.2, "wc", 0.6)], [], "wc")
+        assert len(sure) == 1 and not unsure
+
+    def test_a_place_surely_named_another_kind_is_never_counted_as_sure(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.6)], [], "door")
         assert not sure and len(unsure) == 1
+
+    def test_a_place_named_another_kind_only_weakly_still_counts_on_a_clear_yes(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.3)], [], "door")
+        assert len(sure) == 1 and not unsure
+
+    def test_without_a_named_kind_the_yes_alone_decides(self):
+        sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.9)], [], None)
+        assert len(sure) == 1 and not unsure
 
     def test_another_kind_on_a_middling_yes_stays_unsure(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.5, "basin", 0.7)], [], "wc")

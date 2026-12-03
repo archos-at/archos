@@ -16,7 +16,6 @@ KIND_SLOT = "count:kind"
 TIMEOUT_S = 10.0
 CONCURRENCY = 12
 CROP_PX = 384
-MIN_CROP_PX = 256
 SYMBOL_PX = 120
 MAX_PAGE_PX = 8000
 CONTEXT_SHARE = 2.0
@@ -65,24 +64,28 @@ def _long_side(sheet: Sheet, boxes: Sequence[Box]) -> int:
 
 
 def crop_png(sheet: Sheet, box: Box, long_side: int, framed: bool = True) -> bytes:
+    from PIL import Image
     from PIL import ImageDraw
 
     image = sheet_reading.page_image(sheet, long_side)
     factor = sheet_reading.factor_of(sheet, image)
-    pad = max(MIN_CONTEXT_PT, CONTEXT_SHARE * max(box[2] - box[0], box[3] - box[1]))
-    window = (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad)
-    crop = image.crop(tuple(round(value * factor) for value in window)).convert("RGB")
+    half = max(box[2] - box[0], box[3] - box[1]) / 2 + max(
+        MIN_CONTEXT_PT, CONTEXT_SHARE * max(box[2] - box[0], box[3] - box[1])
+    )
+    middle = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+    window = (middle[0] - half, middle[1] - half, middle[0] + half, middle[1] + half)
+    left, top = round(window[0] * factor), round(window[1] * factor)
+    side = max(1, round(2 * half * factor))
+    crop = Image.new("RGB", (side, side), "white")
+    inside = (max(0, left), max(0, top), min(image.width, left + side), min(image.height, top + side))
+    if inside[2] > inside[0] and inside[3] > inside[1]:
+        crop.paste(image.crop(inside).convert("RGB"), (inside[0] - left, inside[1] - top))
     if framed:
         draw = ImageDraw.Draw(crop)
         inner = [(box[0] - window[0]) * factor - 2, (box[1] - window[1]) * factor - 2]
         inner += [(box[2] - window[0]) * factor + 2, (box[3] - window[1]) * factor + 2]
-        draw.rectangle(inner, outline=sheet_reading.TAG_COLOUR, width=2)
-    long_px = max(crop.size)
-    if long_px > CROP_PX:
-        crop.thumbnail((CROP_PX, CROP_PX))
-    elif long_px < MIN_CROP_PX:
-        grow = MIN_CROP_PX / max(long_px, 1)
-        crop = crop.resize((max(1, round(crop.width * grow)), max(1, round(crop.height * grow))))
+        draw.rectangle(inner, outline=sheet_reading.TAG_COLOUR, width=max(2, round(side / CROP_PX * 2)))
+    crop = crop.resize((CROP_PX, CROP_PX))
     buffer = io.BytesIO()
     crop.save(buffer, "PNG")
     return buffer.getvalue()
