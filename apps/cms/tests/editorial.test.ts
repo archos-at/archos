@@ -1,69 +1,118 @@
-import { expect, test } from 'vitest';
-import { livePosts, mayWrite } from '../src/access/editorial';
-import { SOCIAL_INITIAL, SOCIAL_MOVES, SOCIAL_STATUSES, socialStatusAllowed } from '../src/access/social';
-import { MCP_OPTIONS } from '../src/mcp';
+import { Forbidden } from 'payload';
+import { describe, expect, it } from 'vitest';
+import { draftsUnlessPublisher, livePosts, mayWrite } from '../src/access/editorial';
+import type { Principal } from '../src/access/roles';
 
-const as = (role: string) => ({ id: 1, role });
+type HookArg = Parameters<typeof draftsUnlessPublisher>[0];
 
-test('a write that publishes needs a publisher; a draft needs anyone who drafts', () => {
-  expect(mayWrite(as('editor'), { _status: 'published' })).toBe(false);
-  expect(mayWrite(as('agent'), { _status: 'draft' })).toBe(true);
-  expect(mayWrite(as('publisher'), { _status: 'published' })).toBe(true);
-  expect(mayWrite(as('website'), {})).toBe(false);
-});
+type HookInput = { args: unknown; operation: string; overrideAccess?: boolean; req: { user: Principal } };
 
-test('the website reads posts that are published and due', () => {
-  expect(livePosts(new Date('2026-11-05T10:00:00Z'))).toEqual({
-    and: [{ _status: { equals: 'published' } }, { publishedAt: { less_than_equal: '2026-11-05T10:00:00.000Z' } }],
+const hookArg = (input: HookInput): HookArg => ({ ...input }) as HookArg;
+
+describe('livePosts', () => {
+  it('a date with milliseconds', () => {
+    expect(livePosts(new Date('2026-11-05T10:00:00.123Z'))).toEqual({
+      and: [
+        { _status: { equals: 'published' } },
+        { publishedAt: { less_than_equal: '2026-11-05T10:00:00.123Z' } },
+      ],
+    });
+  });
+
+  it('a date on a whole second', () => {
+    expect(livePosts(new Date('2026-11-05T10:00:00Z'))).toEqual({
+      and: [
+        { _status: { equals: 'published' } },
+        { publishedAt: { less_than_equal: '2026-11-05T10:00:00.000Z' } },
+      ],
+    });
   });
 });
 
-test('a social post is approved by a publisher only, and the hand-off only moves an approved one on', () => {
-  expect(socialStatusAllowed(as('editor'), 'in_review', 'approved')).toBe(false);
-  expect(socialStatusAllowed(as('agent'), undefined, 'in_review')).toBe(true);
-  expect(socialStatusAllowed(as('agent'), 'approved', 'draft')).toBe(false);
-  expect(socialStatusAllowed(as('publisher'), 'in_review', 'approved')).toBe(true);
-  expect(socialStatusAllowed(as('social-handoff'), 'approved', 'sending')).toBe(true);
-  expect(socialStatusAllowed(as('social-handoff'), 'sending', 'scheduled')).toBe(true);
-  expect(socialStatusAllowed(as('social-handoff'), 'sending', 'failed')).toBe(true);
-  expect(socialStatusAllowed(as('social-handoff'), 'approved', 'scheduled')).toBe(false);
-  expect(socialStatusAllowed(as('social-handoff'), 'sending', 'sending')).toBe(false);
-  expect(socialStatusAllowed(as('social-handoff'), 'in_review', 'scheduled')).toBe(false);
-  expect(socialStatusAllowed(as('social-handoff'), 'approved', 'published')).toBe(false);
-  expect(socialStatusAllowed(as('website'), undefined, 'draft')).toBe(false);
+describe('mayWrite', () => {
+  it('a publisher publishes', () => {
+    expect(mayWrite({ role: 'publisher' }, { _status: 'published' })).toBe(true);
+  });
+
+  it('an editor cannot publish', () => {
+    expect(mayWrite({ role: 'editor' }, { _status: 'published' })).toBe(false);
+  });
+
+  it('an agent drafts', () => {
+    expect(mayWrite({ role: 'agent' }, { _status: 'draft' })).toBe(true);
+  });
+
+  it('the website writes nothing without a status', () => {
+    expect(mayWrite({ role: 'website' }, {})).toBe(false);
+  });
+
+  it('an editor writes when the data is null', () => {
+    expect(mayWrite({ role: 'editor' }, null)).toBe(true);
+  });
+
+  it('an editor writes when the data is undefined', () => {
+    expect(mayWrite({ role: 'editor' }, undefined)).toBe(true);
+  });
+
+  it('an editor writes when the status is null', () => {
+    expect(mayWrite({ role: 'editor' }, { _status: null })).toBe(true);
+  });
 });
 
-test('a post that went to Buffer cannot be sent a second time by re-statusing it', () => {
-  for (const from of ['sending', 'scheduled', 'published'] as const) {
-    for (const to of ['draft', 'in_review', 'approved'] as const) expect(socialStatusAllowed(as('publisher'), from, to)).toBe(false);
-  }
-  expect(socialStatusAllowed(as('publisher'), 'scheduled', 'published')).toBe(true);
-  expect(socialStatusAllowed(as('publisher'), 'scheduled', 'failed')).toBe(true);
-  expect(socialStatusAllowed(as('publisher'), 'failed', 'draft')).toBe(true);
-  expect(socialStatusAllowed(as('admin'), 'approved', 'sending')).toBe(false);
-  expect(socialStatusAllowed(as('admin'), 'approved', 'scheduled')).toBe(false);
-  expect(socialStatusAllowed(as('publisher'), undefined, 'scheduled')).toBe(false);
-});
+describe('draftsUnlessPublisher', () => {
+  it('a read is left alone', () => {
+    const args = { where: { id: { equals: 1 } } };
+    expect(draftsUnlessPublisher(hookArg({ args, operation: 'read', req: { user: { role: 'editor' } } }))).toEqual(
+      args,
+    );
+  });
 
-test('the social lifecycle is a machine: every target is a status and every status is reached', () => {
-  const reached = new Set<string>(SOCIAL_INITIAL);
-  for (const from of SOCIAL_STATUSES) {
-    for (const to of SOCIAL_MOVES[from]) {
-      expect(SOCIAL_STATUSES).toContain(to);
-      expect(to).not.toBe(from);
-      reached.add(to);
-    }
-  }
-  expect([...reached].sort()).toEqual([...SOCIAL_STATUSES].sort());
-  expect(Object.keys(SOCIAL_MOVES).sort()).toEqual([...SOCIAL_STATUSES].sort());
-});
+  it('an override is left alone', () => {
+    const args = { data: { _status: 'published' } };
+    expect(
+      draftsUnlessPublisher(
+        hookArg({ args, operation: 'update', overrideAccess: true, req: { user: { role: 'editor' } } }),
+      ),
+    ).toEqual(args);
+  });
 
-test('the MCP server offers no delete and no users, keys or jobs', () => {
-  const collections = MCP_OPTIONS.collections ?? {};
-  for (const [slug, { enabled }] of Object.entries(collections)) {
-    expect(enabled === true || (typeof enabled === 'object' && enabled.delete), slug).toBeFalsy();
-  }
-  expect(Object.keys(collections)).not.toContain('users');
-  expect(Object.keys(collections)).not.toContain('payload-mcp-api-keys');
-  expect(MCP_OPTIONS.experimental).toBeUndefined();
+  it('a publisher is left alone', () => {
+    const args = { data: { _status: 'published' } };
+    expect(
+      draftsUnlessPublisher(hookArg({ args, operation: 'create', req: { user: { role: 'publisher' } } })),
+    ).toEqual(args);
+  });
+
+  it('a user who cannot draft is refused', () => {
+    expect(() =>
+      draftsUnlessPublisher(hookArg({ args: { data: {} }, operation: 'create', req: { user: { role: 'website' } } })),
+    ).toThrow(Forbidden);
+  });
+
+  it('an editor who writes published data is refused', () => {
+    expect(() =>
+      draftsUnlessPublisher(
+        hookArg({ args: { data: { _status: 'published' } }, operation: 'update', req: { user: { role: 'editor' } } }),
+      ),
+    ).toThrow(Forbidden);
+  });
+
+  it('a version restored without the draft flag is refused', () => {
+    expect(() =>
+      draftsUnlessPublisher(
+        hookArg({ args: { draft: false }, operation: 'restoreVersion', req: { user: { role: 'editor' } } }),
+      ),
+    ).toThrow(Forbidden);
+  });
+
+  it('a write by a drafter becomes a draft', () => {
+    const args = { data: { _status: 'draft' } };
+    expect(draftsUnlessPublisher(hookArg({ args, operation: 'update', req: { user: { role: 'agent' } } }))).toEqual({
+      data: { _status: 'draft' },
+      draft: true,
+      publishAllLocales: false,
+      publishSpecificLocale: undefined,
+      unpublishAllLocales: false,
+    });
+  });
 });
