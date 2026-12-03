@@ -1011,6 +1011,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Counting now looks at every place on the sheet, including the smallest symbols, and no longer counts a toilet as a door because a cubicle door is next to it.",
+            "de": "Die Zählung berücksichtigt jetzt jede Stelle auf dem Plan, auch die kleinsten Symbole, und zählt ein WC nicht mehr als Tür, nur weil sich daneben eine Kabinentür befindet."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "Counting on a drawing finds symbols again: ARCHOS now looks at each place large enough to recognise it, instead of counting nothing.",
             "de": "Symbole werden in Zeichnungen wieder gezählt: ARCHOS prüft jetzt jede Stelle, an der sie groß genug zum Erkennen sind, statt gar nichts zu zählen."
           }
