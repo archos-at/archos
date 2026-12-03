@@ -189,6 +189,19 @@ def _without_label(line: str, label: str) -> str:
     return stripped or line
 
 
+def _entry_key(line: str, keys: set[str]) -> str | None:
+    return next((key for key in sorted(keys, key=len, reverse=True) if _without_label(line, key) != line), None)
+
+
+def whole_entries(meanings: Sequence[str], lines: Sequence[str], keys: set[str]) -> tuple[str, ...]:
+    entries: list[str] = []
+    for meaning in meanings:
+        key = _entry_key(meaning, keys)
+        alike = [line for line in lines if _entry_key(line, keys) == key] if key else [meaning]
+        entries.extend(_without_label(line, key) if key else line for line in alike)
+    return tuple(dict.fromkeys(entries))
+
+
 def _key(text: str) -> str:
     return " ".join(text.split())
 
@@ -391,11 +404,12 @@ def answered(
     if decision is None:
         return None
     read_labels = []
+    keys = {label.text for label in labels}
     for number, label in enumerate(labels):
         names = decision.noul(f"label{number}")
         if names is None:
             return None
-        meanings = _meanings(decision, f"means{number}", lines) if names >= SURE else ()
+        meanings = whole_entries(_meanings(decision, f"means{number}", lines), lines, keys) if names >= SURE else ()
         read_labels.append(Label(label.text, label.places, round(names, 3), meanings))
     read_spaces = []
     for space in spaces:
