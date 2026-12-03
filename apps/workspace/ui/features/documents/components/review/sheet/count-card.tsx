@@ -51,7 +51,7 @@ function PlaceNumber({ place, className }: { place: number; className?: string }
   return (
     <span
       aria-hidden
-      className={cn('bg-foreground text-background inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] leading-none font-medium tabular-nums', className)}
+      className={cn('bg-foreground text-background inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-[3px] px-1 text-[11px] leading-none font-medium tabular-nums', className)}
     >
       {place}
     </span>

@@ -602,6 +602,7 @@ export function DocumentReviewMode({
                   <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
                   <ReviewPageLayer
                     page={page}
+                    dimmed={sheet.counting}
                     review={review}
                     blocked={calibration.setting}
                     focused

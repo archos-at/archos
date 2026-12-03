@@ -236,6 +236,18 @@ describe('the agent’s marks name the person they were set for', () => {
     expect(person).not.toHaveAttribute('title')
   })
 
+  it('steps back while a count is open on the sheet: faded, and no pin takes a tap', () => {
+    render(
+      <div style={{ position: 'relative', width: 800, height: 600 }}>
+        <ReviewPageLayer page={1} review={reviewOf([mark()])} focused={false} dimmed />
+      </div>
+    )
+    const layer = screen.getByTestId('review-layer-1')
+    expect(layer).toHaveAttribute('data-dimmed', 'true')
+    expect(layer).toHaveAttribute('inert')
+    expect(layer).toHaveClass('opacity-15')
+  })
+
   it('names nobody in the tooltip when the directory does not know them', () => {
     render(
       <div style={{ position: 'relative', width: 800, height: 600 }}>

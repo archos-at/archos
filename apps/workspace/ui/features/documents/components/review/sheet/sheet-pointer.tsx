@@ -12,7 +12,7 @@ import { DetectedRoomsLayer } from '../measure/detected-rooms-layer'
 const SLOP_PX = 5
 const HOLD_MS = 380
 const PAD_PX = 3
-const MARK_PAD_PX = 2
+const MARK_PAD_PX = 3
 
 export interface SheetPointerHandlers {
   onClick: (page: number, at: PagePoint, size: PageSize) => void
@@ -178,10 +178,11 @@ export function SheetPointer({
                 height={h}
                 rx={1.5}
                 fill="var(--paper-ink)"
-                fillOpacity={hit.sure ? 0.07 : 0.03}
+                fillOpacity={hit.sure ? 0.16 : 0.04}
+                style={{ mixBlendMode: 'multiply' }}
                 stroke="var(--paper-ink)"
-                strokeOpacity={hit.sure && !lit ? 0.8 : 1}
-                strokeWidth={lit ? 2 : 1.25}
+                strokeOpacity={hit.sure || lit ? 1 : 0.85}
+                strokeWidth={lit ? 2 : hit.sure ? 1.5 : 1.25}
                 strokeDasharray={hit.sure || lit ? undefined : '3 2.5'}
                 vectorEffect="non-scaling-stroke"
               />
@@ -207,8 +208,8 @@ export function SheetPointer({
             data-place={hit.place}
             data-lit={lit || undefined}
             className={cn(
-              'bg-paper-ink text-paper-ink-foreground ring-paper-ink-foreground pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-medium tabular-nums ring-[1.5px]',
-              lit ? 'z-[21] size-5 text-[11px]' : 'size-4 text-[10px]'
+              'bg-paper-ink text-paper-ink-foreground ring-paper-ink-foreground pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[3px] font-medium tabular-nums ring-[1.5px]',
+              lit ? 'z-[21] h-5 min-w-5 px-1 text-[11px]' : 'h-4 min-w-4 px-0.5 text-[10px]'
             )}
             style={{ left: x, top: y }}
           >

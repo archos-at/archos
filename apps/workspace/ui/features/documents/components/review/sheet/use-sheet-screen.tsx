@@ -95,6 +95,7 @@ export interface SheetScreen {
   pageLayer: (page: number) => JSX.Element | null
   card: ReactNode
   pointedPage: number | null
+  counting: boolean
   roomsLayer: boolean
   setRoomsLayer: (on: boolean) => void
   stepBack: () => boolean
@@ -555,6 +556,7 @@ export function useSheetScreen({
       </div>
     ) : null,
     pointedPage: pointed?.page ?? null,
+    counting: pointed?.kind === 'count',
     roomsLayer,
     setRoomsLayer,
     stepBack,
