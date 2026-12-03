@@ -26,6 +26,7 @@ export interface ChangeListProps {
   error: { message: string; retryable: boolean } | null
   onRetry: () => void
   action?: ReactNode
+  findings?: ReactNode
   recheck?: ReactNode
   onFold?: () => void
   id?: string
@@ -85,6 +86,7 @@ export function ChangeList({
   error,
   onRetry,
   action,
+  findings,
   recheck,
   onFold,
   id,
@@ -181,6 +183,7 @@ export function ChangeList({
         </section>
       )}
 
+      {findings}
       {recheck}
     </aside>
   )

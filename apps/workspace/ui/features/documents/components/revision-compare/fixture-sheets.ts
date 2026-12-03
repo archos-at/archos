@@ -52,6 +52,28 @@ function floorPlan(ctx: CanvasRenderingContext2D, revision: Revision): void {
   ctx.fillText(revision === 'older' ? 'Besprechung' : 'Besprechung (größer)', partition + 14, 170)
 }
 
+export const FIXTURE_OPENING_BOXES: ReadonlyArray<{ tag: string; size: string; box: [number, number, number, number] }> = [
+  { tag: 'WD 01', size: '90/210', box: [330, 264, 44, 12] },
+  { tag: 'WD 02', size: '80/120', box: [160, 64, 80, 12] },
+  { tag: 'WD 03', size: '80/120', box: [300, 64, 80, 12] },
+  { tag: 'WD 04', size: '90/210', box: [244, 360, 12, 44] },
+  { tag: 'WD 05', size: '100/210', box: [640, 464, 80, 12] },
+  { tag: 'WD 06', size: '80/120', box: [620, 64, 80, 12] },
+]
+
+function openingPlan(ctx: CanvasRenderingContext2D): void {
+  ctx.font = '10px sans-serif'
+  for (const { tag, size, box } of FIXTURE_OPENING_BOXES) {
+    const [x, y, w, h] = box
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(x, y, w, h)
+    line(ctx, x, y, x + w, y + h, 1)
+    line(ctx, x + w, y, x, y + h, 1)
+    const below = y + h + 12 < 470 && y > 100
+    ctx.fillText(`${tag}  ${size}`, x, below ? y + h + 12 : y - 4)
+  }
+}
+
 function detailSheet(ctx: CanvasRenderingContext2D, revision: Revision): void {
   const steps = revision === 'older' ? 8 : 9
   ctx.lineWidth = 3
@@ -82,6 +104,7 @@ export function paintFixtureSheet(
   scale: number,
   pixelRatio: number,
   size: PageSize = FIXTURE_SIZE,
+  openings = false,
 ): void {
   canvas.width = Math.max(1, Math.floor(size.width * scale * pixelRatio))
   canvas.height = Math.max(1, Math.floor(size.height * scale * pixelRatio))
@@ -97,18 +120,19 @@ export function paintFixtureSheet(
   ctx.lineCap = 'square'
   if (page === 1) floorPlan(ctx, revision)
   else detailSheet(ctx, revision)
+  if (page === 1 && openings) openingPlan(ctx)
   titleBlock(ctx, revision, page)
 }
 
 /** A portrait sheet (a schedule, a section): side by side shows it nearly as large as one sheet. */
 export const FIXTURE_PORTRAIT_SIZE: PageSize = { width: 594, height: 840 }
 
-export function fixtureSource(revision: Revision, pageCount: number, size: PageSize = FIXTURE_SIZE): PageSource {
+export function fixtureSource(revision: Revision, pageCount: number, size: PageSize = FIXTURE_SIZE, openings = false): PageSource {
   return {
     pageCount,
     pageSize: async () => size,
     render: (page, canvas, { scale, pixelRatio }): RenderHandle => {
-      paintFixtureSheet(canvas, revision, page, scale, pixelRatio, size)
+      paintFixtureSheet(canvas, revision, page, scale, pixelRatio, size, openings)
       return { promise: Promise.resolve(), cancel: () => {} }
     },
     destroy: () => {},
@@ -121,7 +145,7 @@ export const fixtureLoader: SourceLoader = async (file: CompareFile) => {
   if (name.startsWith('fail')) throw new Error('fixture failure')
   const revision: Revision = name.includes('_c') || name.includes('neu') ? 'newer' : 'older'
   const pages = name.includes('-kurz') ? 1 : name.includes('-mehr') ? 3 : 2
-  return fixtureSource(revision, pages, name.includes('hochformat') ? FIXTURE_PORTRAIT_SIZE : FIXTURE_SIZE)
+  return fixtureSource(revision, pages, name.includes('hochformat') ? FIXTURE_PORTRAIT_SIZE : FIXTURE_SIZE, name.startsWith('twp'))
 }
 
 /** In the order a reader found them, not by importance: the compare view puts what matters first. */
@@ -164,3 +188,33 @@ export const FIXTURE_OVERLAYS: readonly CompareRegion[] = [
     triage: { kind: 'dimension', sure: 0.88, matters: 0.9 },
   },
 ]
+
+const share = ([x, y, w, h]: readonly [number, number, number, number]) => ({
+  x: x / FIXTURE_SIZE.width,
+  y: y / FIXTURE_SIZE.height,
+  w: w / FIXTURE_SIZE.width,
+  h: h / FIXTURE_SIZE.height,
+})
+
+const WALLED = new Set(['WD 04', 'WD 05'])
+
+export const FIXTURE_FINDINGS = {
+  openings: FIXTURE_OPENING_BOXES.map(({ tag, size, box }) => ({
+    page: 1,
+    ...share(box),
+    tag,
+    size,
+    side: 'older' as const,
+    counterpart: WALLED.has(tag) ? ('wall' as const) : ('opening' as const),
+  })).sort((a, b) => Number(b.counterpart === 'wall') - Number(a.counterpart === 'wall')),
+  moves: [
+    {
+      page: 1,
+      before: share([416, 66, 8, 208]),
+      after: share([476, 66, 8, 208]),
+      shift_mm: { x: 30, y: 0 },
+      shift_m: { x: 0.6, y: 0 },
+      scale: 20,
+    },
+  ],
+}

@@ -6,6 +6,7 @@ from typing import Any
 
 from agent.drawings import sheet_diff
 from agent.drawings import sheet_openings
+from agent.drawings import sheet_scale
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
@@ -34,6 +35,8 @@ class Moved:
     before: Share
     after: Share
     shift_mm: tuple[float, float]
+    shift_m: tuple[float, float] | None = None
+    scale: int | None = None
 
 
 @dataclass(frozen=True)
@@ -123,7 +126,29 @@ def _share(sheet: Sheet, box: Box) -> Share:
 
 
 def moved(sheet: Sheet, move: sheet_diff.Move) -> Moved:
-    return Moved(_share(sheet, move.box_before), _share(sheet, move.box_after), move.shift_mm)
+    after = move.box_after
+    reading = sheet_scale.scale_at(sheet, ((after[0] + after[2]) / 2, (after[1] + after[3]) / 2))
+    found = _share(sheet, move.box_before), _share(sheet, after), move.shift_mm
+    if reading.state == "uncalibrated" or reading.metres_per_point is None or reading.ratio is None:
+        return Moved(*found)
+    metres = tuple(round(value * reading.metres_per_point, 3) for value in move.shift)
+    return Moved(*found, shift_m=(metres[0], metres[1]), scale=round(reading.ratio))
+
+
+def _box(share: Share) -> dict[str, float]:
+    return {"x": share[0], "y": share[1], "w": share[2] - share[0], "h": share[3] - share[1]}
+
+
+def move_row(page: int, move: Moved) -> dict[str, Any]:
+    metres = None if move.shift_m is None else {"x": move.shift_m[0], "y": move.shift_m[1]}
+    return {
+        "page": page,
+        "before": _box(move.before),
+        "after": _box(move.after),
+        "shift_mm": {"x": move.shift_mm[0], "y": move.shift_mm[1]},
+        "shift_m": metres,
+        "scale": move.scale,
+    }
 
 
 def _shifted(alignment: sheet_diff.Alignment) -> bool:

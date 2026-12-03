@@ -177,6 +177,7 @@ class TestTheRoute:
             "facts": None,
             "alignment": None,
             "openings": [],
+            "moves": [],
             "model": "openai/test-vlm",
             "cached": False,
         }
@@ -838,3 +839,25 @@ class TestAConsultantsOpeningPlan:
         body = (await _post())[0].json()
 
         assert body["method"] == "vision" and body["openings"] == []
+
+
+class TestAMovedDoor:
+    async def test_the_answer_carries_the_door_moved_along_its_wall_with_its_shift_on_the_sheet(
+        self, pages, ingested, stored_pdfs, tmp_path
+    ):
+        from agent_testing import plan_checks
+
+        stored_pdfs[OLDER] = plan_checks.floor_plan(tmp_path, "B")
+        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+
+        body = (await _post())[0].json()
+
+        (move,) = body["moves"]
+        assert move["page"] == 1 and move["shift_mm"] == {"x": 11.0, "y": 0.0}
+        assert move["after"]["x"] > move["before"]["x"] and move["after"]["y"] == move["before"]["y"]
+        assert move["shift_m"] is None and move["scale"] is None
+
+    async def test_two_pictures_have_no_measured_moves(self, pages, ingested):
+        body = (await _post())[0].json()
+
+        assert body["method"] == "vision" and body["moves"] == []
