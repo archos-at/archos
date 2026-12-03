@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -397,3 +399,37 @@ class TestLangfuseSeesEveryDecision:
 
         [(slot, _, body_out)] = spans
         assert slot == "turn" and body_out == {"decided": 0, "skipped": "error", "detail": "http_500"}
+
+
+class TestADeadline:
+    async def test_a_call_still_running_at_the_deadline_is_cut_and_its_state_left_undecided(self, records):
+        async def handler(request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(0.3)
+            return _ok(request)
+
+        began = time.monotonic()
+        decided = await decide_many(
+            ["a", "b", "c", "d"],
+            QUESTIONS,
+            slot="count:look",
+            concurrency=2,
+            transport=_transport(handler),
+            deadline=time.monotonic() + 0.45,
+        )
+
+        assert [decision is not None for decision in decided] == [True, True, False, False]
+        assert time.monotonic() - began < 0.6
+        assert records.call_args.args[1]["skipped"] == decisions.SKIPPED_DEADLINE
+
+    async def test_a_deadline_already_past_asks_nothing(self, records):
+        asked: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            asked.append("one")
+            return _ok(request)
+
+        decided = await decide_many(
+            ["a", "b"], QUESTIONS, slot="count:look", transport=_transport(handler), deadline=time.monotonic() - 1
+        )
+
+        assert decided == [None, None] and asked == []

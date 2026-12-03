@@ -50,6 +50,7 @@ SKIPPED_BREAKER = "breaker"
 SKIPPED_TIMEOUT = "timeout"
 SKIPPED_ERROR = "error"
 SKIPPED_TOO_SHORT = "too_short"
+SKIPPED_DEADLINE = "deadline"
 
 _BREAKER_THRESHOLD = 5
 _BREAKER_COOLDOWN_S = 300.0
@@ -360,6 +361,26 @@ async def _post(
     return _Outcome(decision=decision)
 
 
+async def _post_before(
+    endpoint: _Endpoint,
+    state: Any,
+    questions: Mapping[str, Mapping[str, Any]],
+    *,
+    timeout: float,
+    client: Any,
+    deadline: float | None,
+) -> _Outcome:
+    if deadline is None:
+        return await _post(endpoint, state, questions, timeout=timeout, client=client)
+    left = min(timeout, deadline - time.monotonic())
+    if left <= 0:
+        return _Outcome(skipped=SKIPPED_DEADLINE)
+    try:
+        return await asyncio.wait_for(_post(endpoint, state, questions, timeout=left, client=client), left)
+    except TimeoutError:
+        return _Outcome(skipped=SKIPPED_DEADLINE)
+
+
 def _record_cost(decision: Decision, *, byok: bool) -> None:
     try:
         from agent.common.cost_tracking import record_usage_event
@@ -498,6 +519,7 @@ def decide_many_blocking(
     timeout: float = DEFAULT_TIMEOUT_S,
     concurrency: int = DEFAULT_CONCURRENCY,
     organization_id: str | None = None,
+    deadline: float | None = None,
 ) -> list[Decision | None]:
     import httpx
 
@@ -511,6 +533,7 @@ def decide_many_blocking(
                 concurrency=concurrency,
                 organization_id=organization_id,
                 transport=httpx.AsyncHTTPTransport(),
+                deadline=deadline,
             )
         )
 
@@ -534,6 +557,7 @@ async def decide_many(
     concurrency: int = DEFAULT_CONCURRENCY,
     organization_id: str | None = None,
     transport: Any = None,
+    deadline: float | None = None,
 ) -> list[Decision | None]:
     if not states or not questions:
         return [None] * len(states)
@@ -548,7 +572,7 @@ async def decide_many(
 
         async def _one(state: Any) -> _Outcome:
             async with gate:
-                return await _post(endpoint, state, questions, timeout=timeout, client=client)
+                return await _post_before(endpoint, state, questions, timeout=timeout, client=client, deadline=deadline)
 
         outcomes = await asyncio.gather(*(_one(state) for state in states))
     decided = [outcome.decision for outcome in outcomes]

@@ -2059,6 +2059,13 @@
       "when": 1795605200000,
       "tag": "0293_plan_checks_skill_set_aside",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1795605300000,
+      "tag": "0294_plan_checks_skill_count",
+      "breakpoints": true
     }
   ]
 }

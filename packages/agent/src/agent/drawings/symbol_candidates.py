@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from collections import deque
+from dataclasses import dataclass
 
 import numpy as np
 
+from agent.drawings import sheet_marks
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_symbols
 from agent.drawings.sheet_types import Box
@@ -14,7 +15,14 @@ INK = 200
 RASTER_PX_PER_PT = 2.0
 MAX_RASTER_SIDE_PX = 6000
 MAX_CANDIDATES = 600
-SCAN_EXEMPLAR_PT = 14.0
+NEAR_POINT_PT = 6.0
+MIN_TEXT_LETTERS = 3
+
+
+@dataclass(frozen=True)
+class Places:
+    boxes: tuple[Box, ...]
+    left_out: int = 0
 
 
 def _raster(sheet: Sheet) -> tuple[np.ndarray, float]:
@@ -24,32 +32,11 @@ def _raster(sheet: Sheet) -> tuple[np.ndarray, float]:
     return np.asarray(image) < INK, sheet_reading.factor_of(sheet, image)
 
 
-def _neighbours(ink: np.ndarray, seen: np.ndarray, y: int, x: int) -> list[tuple[int, int]]:
-    height, width = ink.shape
-    return [
-        (ny, nx)
-        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))
-        if 0 <= ny < height and 0 <= nx < width and ink[ny, nx] and not seen[ny, nx]
-    ]
-
-
-def _flood(ink: np.ndarray, seen: np.ndarray, y: int, x: int) -> tuple[int, int, int, int]:
-    seen[y, x] = True
-    queue = deque([(y, x)])
-    x0 = x1 = x
-    y0 = y1 = y
-    while queue:
-        cy, cx = queue.popleft()
-        x0, x1, y0, y1 = min(x0, cx), max(x1, cx), min(y0, cy), max(y1, cy)
-        for ny, nx in _neighbours(ink, seen, cy, cx):
-            seen[ny, nx] = True
-            queue.append((ny, nx))
-    return int(x0), int(y0), int(x1) + 1, int(y1) + 1
-
-
 def _components(ink: np.ndarray) -> list[tuple[int, int, int, int]]:
-    seen = np.zeros(ink.shape, dtype=bool)
-    return [_flood(ink, seen, y, x) for y, x in zip(*np.nonzero(ink), strict=True) if not seen[y, x]]
+    from scipy import ndimage
+
+    labelled, _ = ndimage.label(ink)
+    return [(cols.start, rows.start, cols.stop, rows.stop) for rows, cols in ndimage.find_objects(labelled) if rows]
 
 
 def _blobs(sheet: Sheet) -> list[Box]:
@@ -65,22 +52,74 @@ def _within(box: Box, area: Box) -> bool:
     return box[0] >= area[0] and box[1] >= area[1] and box[2] <= area[2] and box[3] <= area[3]
 
 
+def _whole(sheet: Sheet) -> Box:
+    return 0.0, 0.0, sheet.width_pt, sheet.height_pt
+
+
+def _drawn(sheet: Sheet) -> bool:
+    return not sheet.scan and bool(len(sheet.segments))
+
+
+def _symbol_sized(sheet: Sheet, area: Box) -> list[Box]:
+    if not _drawn(sheet):
+        return [box for box in _blobs(sheet) if _within(box, area)]
+    if area == _whole(sheet):
+        if "symbol_groups" not in sheet.memo:
+            sheet.memo["symbol_groups"] = sheet_symbols.groups_in(sheet, area)
+        return sheet.memo["symbol_groups"]
+    return sheet_symbols.groups_in(sheet, area)
+
+
+def _printed(sheet: Sheet) -> list[Box]:
+    return [figure.box for figure in sheet.figures if figure.text.strip()]
+
+
+def _marks(sheet: Sheet) -> tuple[frozenset[Box], list[Box]]:
+    kept = sheet.memo.get("sheet_marks")
+    if kept is None:
+        found = _symbol_sized(sheet, _whole(sheet))
+        runs = sheet_marks.glyph_runs(found)
+        glyphs = frozenset(found[n] for run in runs for n in run)
+        worded = [figure.box for figure in sheet.figures if sum(c.isalpha() for c in figure.text) >= MIN_TEXT_LETTERS]
+        lines = [*worded, *(sheet_marks.around([found[n] for n in run]) for run in runs)]
+        printed = _printed(sheet)
+        symbols = [box for box in found if box not in glyphs and not sheet_marks.mostly_inside(box, printed)]
+        kept = sheet.memo["sheet_marks"] = (glyphs, sheet_marks.legend_areas(symbols, lines))
+    return kept
+
+
+def in_legend(sheet: Sheet, box: Box) -> bool:
+    return sheet_marks.centre_in(box, _marks(sheet)[1])
+
+
+def _a_symbol(sheet: Sheet, box: Box, glyphs: frozenset[Box], legend: list[Box], printed: list[Box]) -> bool:
+    return box not in glyphs and not sheet_marks.centre_in(box, legend) and not sheet_marks.mostly_inside(box, printed)
+
+
+def places(sheet: Sheet, area: Box) -> Places:
+    glyphs, legend = _marks(sheet)
+    printed = _printed(sheet)
+    found = [box for box in _symbol_sized(sheet, area) if _a_symbol(sheet, box, glyphs, legend, printed)]
+    ordered = sorted(sheet_marks.one_per_symbol(found), key=lambda box: (round(box[1], 1), round(box[0], 1)))
+    return Places(tuple(ordered[:MAX_CANDIDATES]), max(0, len(ordered) - MAX_CANDIDATES))
+
+
 def candidates(sheet: Sheet, area: Box) -> list[Box]:
-    if sheet.scan or not len(sheet.segments):
-        found = [box for box in _blobs(sheet) if _within(box, area)]
-    else:
-        found = sheet_symbols.groups_in(sheet, area)
-    largest = sorted(found, key=lambda box: (box[2] - box[0]) * (box[3] - box[1]), reverse=True)[:MAX_CANDIDATES]
-    return sorted(largest, key=lambda box: (round(box[1], 1), round(box[0], 1)))
+    return list(places(sheet, area).boxes)
 
 
-def exemplar_at(sheet: Sheet, point: Point) -> Box:
-    if not sheet.scan and len(sheet.segments):
+def _gap(box: Box, point: Point) -> float:
+    dx = max(box[0] - point[0], 0.0, point[0] - box[2])
+    dy = max(box[1] - point[1], 0.0, point[1] - box[3])
+    return float(np.hypot(dx, dy))
+
+
+def exemplar_at(sheet: Sheet, point: Point) -> Box | None:
+    if _drawn(sheet):
         found = sheet_symbols.symbol_at(sheet, point)
         if found is not None:
             return found
-    holding = [box for box in _blobs(sheet) if box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]]
-    if holding:
-        return min(holding, key=lambda box: (box[2] - box[0]) * (box[3] - box[1]))
-    half = SCAN_EXEMPLAR_PT / 2
-    return point[0] - half, point[1] - half, point[0] + half, point[1] + half
+    near = [box for box in _blobs(sheet) if _gap(box, point) <= NEAR_POINT_PT]
+    if not near:
+        return None
+    return min(near, key=lambda box: (_gap(box, point), (box[2] - box[0]) * (box[3] - box[1])))

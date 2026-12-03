@@ -25,6 +25,7 @@ from agent.drawings.sheet_rooms import FoundRoom
 from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_scale import display_ratio
 from agent.drawings.sheet_types import inert
+from agent.drawings.symbol_look import MAX_WHAT_CHARS
 
 from ..look.resolve import stated_document
 from .measure_register import ANSWER_TIMEOUT_S
@@ -50,7 +51,9 @@ class TapeRequest(BaseModel):
     page: int = Field(default=1, ge=1)
     operation: TapeOperation
     points: list[tuple[Share, Share]] = Field(default_factory=list, max_length=MAX_POINTS)
-    what: str | None = Field(default=None, max_length=60, description="For 'count': what to count, in words")
+    what: str | None = Field(
+        default=None, max_length=MAX_WHAT_CHARS, description="For 'count': what to count, in words"
+    )
 
     @model_validator(mode="after")
     def _placed(self) -> TapeRequest:
@@ -126,6 +129,9 @@ def _count(found: Count) -> dict[str, Any]:
         "within": list(found.within) if found.within else None,
         "suggestions": [{"kind": item.kind, "found": item.found} for item in found.suggestions],
         "read": found.read,
+        "exampleInLegend": found.example_in_legend,
+        "notLookedAt": found.not_looked_at,
+        "leftOut": found.left_out,
     }
 
 
