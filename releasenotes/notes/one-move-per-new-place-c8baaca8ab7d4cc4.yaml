@@ -1,0 +1,6 @@
+---
+# area: documents
+fixes:
+  - >
+    Comparing plans no longer reports two doors moved to the same new place when only one was moved: the nearer one is
+    the move.

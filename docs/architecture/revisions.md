@@ -375,7 +375,8 @@ or under it, so the head reads „index 2 → C“.
 
 The answer's `moves` carry what the diff measured as moved: linework taken away
 at one place and drawn again, the same, elsewhere (`sheet_moves.py`, a door moved
-along its wall), each with `before` and `after` on the newer page and `shift_mm`
+along its wall). One new place takes one moved piece: where two equal pieces
+taken away fit the same new place, only the nearer is a move. Each has `before` and `after` on the newer page and `shift_mm`
 on the sheet (x to the right, y down). `shift_m` is that shift in metres of the
 building, with the `scale` it was read at, only where the sheet's scale holds at
 the new place by the rule every drawing measurement keeps (`sheet_scale.scale_at`:
