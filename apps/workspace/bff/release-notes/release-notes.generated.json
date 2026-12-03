@@ -1123,6 +1123,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Comparing plans no longer reports two doors moved to the same new place when only one was moved: the nearer one is the move.",
+            "de": "Beim Planvergleich wird nicht mehr gemeldet, dass zwei Türen an dieselbe neue Stelle verschoben wurden, wenn nur eine verschoben wurde: Als verschoben gilt die näher gelegene Tür."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "Before you upload a folder, the preview now counts the files that will be skipped, such as an unsupported file type or a file over the size limit, and lists them by name. They no longer count as new documents, and no folder is created that would hold only them.",
             "de": "Bevor Sie einen Ordner hochladen, zählt die Vorschau nun die Dateien, die übersprungen werden, etwa wegen eines nicht unterstützten Dateityps oder weil sie das Größenlimit überschreiten, und listet sie namentlich auf. Sie zählen nicht mehr als neue Dokumente, und es wird kein Ordner erstellt, der ausschließlich diese Dateien enthalten würde."
           }
