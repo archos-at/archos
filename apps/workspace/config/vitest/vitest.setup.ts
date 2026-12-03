@@ -59,6 +59,11 @@ vi.mock('next/headers', () => ({
   headers: async () => new Headers(),
 }))
 
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  connection: async () => {},
+}))
+
 vi.mock('@xyflow/react', async () => {
   const { createElement, Fragment } = await import('react')
   return {

@@ -24,6 +24,8 @@ export const nextConfig: NextConfig = {
 
   skipTrailingSlashRedirect: true,
 
+  cacheComponents: true,
+  partialPrefetching: true,
   typescript: {
     ignoreBuildErrors: true,
   },

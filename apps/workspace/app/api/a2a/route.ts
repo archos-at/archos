@@ -18,8 +18,6 @@ import { tenantSlotRoute } from '@/lib/db/tenant-context'
 import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-export const dynamic = 'force-dynamic'
-
 export const POST = tenantSlotRoute(async (request: Request): Promise<Response> => {
   const rejected = originValidationResponse(request, allowedOriginHostnames())
   if (rejected) return rejected

@@ -5,8 +5,6 @@ import { subscribeUser } from '@/lib/events/bus'
 const HEARTBEAT_MS = 25_000
 const RETRY_MS = 5_000
 
-export const dynamic = 'force-dynamic'
-
 export const GET = apiRoute(
   async ({ session, request }) => {
     const gated = requireCollaborationEnabled(session)
