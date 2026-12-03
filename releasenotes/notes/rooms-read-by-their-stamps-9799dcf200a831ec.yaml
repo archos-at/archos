@@ -1,0 +1,15 @@
+---
+# area: documents
+fixes:
+  - |
+    Every room of a plan is found when its name and area are printed on two
+    lines: the area line no longer counts as a second room, and dimension
+    figures, the dimension band around the building and the title block are
+    never listed as rooms.
+  - |
+    Counting doors finds the doors drawn as a leaf and a swing line beside
+    their walls, also on plans where walls carry most of the ink.
+  - |
+    A count in words counts every symbol drawn exactly like one it is sure
+    of, instead of leaving them to check, and never counts the legend's
+    sample.

@@ -24,13 +24,28 @@ MAX_LINES_IN_AREA = 60_000
 WINDOWS_PT = (MAX_SYMBOL_PT, 40.0, 25.0, 15.0)
 
 
+def _wall_weight(widths: np.ndarray, lengths: np.ndarray) -> float | None:
+    long = lengths > MAX_SYMBOL_LINE_PT
+    if not long.any():
+        return None
+    weights, at = np.unique(widths[long], return_inverse=True)
+    return float(weights[np.argmax(np.bincount(at, weights=lengths[long]))])
+
+
 def _thin(sheet: Sheet) -> float:
     kept = sheet.memo.get("symbol_weight")
     if kept is None:
         table = sheet.segments
-        widths = np.frombuffer(table.widths, dtype=np.float32)
-        stroked = widths[(np.frombuffer(table.flags, dtype=np.uint8) & 2) == 0]
-        kept = sheet.memo["symbol_weight"] = float(np.median(stroked)) if len(stroked) else 0.0
+        stroked = (np.frombuffer(table.flags, dtype=np.uint8) & 2) == 0
+        widths = np.frombuffer(table.widths, dtype=np.float32)[stroked]
+        ends = np.asarray([table.ends(index) for index in np.flatnonzero(stroked)], dtype=float).reshape(-1, 4)
+        lengths = np.hypot(ends[:, 2] - ends[:, 0], ends[:, 3] - ends[:, 1])
+        kept = float(np.median(widths)) if len(widths) else 0.0
+        wall = _wall_weight(widths, lengths)
+        lighter = widths[widths < wall - 1e-6] if wall is not None else widths[:0]
+        if len(lighter):
+            kept = min(kept, float(lighter.max()))
+        sheet.memo["symbol_weight"] = kept
     return kept
 
 

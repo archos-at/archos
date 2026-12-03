@@ -1049,20 +1049,28 @@ exactly.
   * *One reading per page* (`drawings/sheet_reading.py`, ADR-0064 use 14). It decides
     which printed texts label rooms, which legend line says what each means, and
     whether each unlabelled space is a room and what for. It is one decision call per
-    page, kept with the sheet (per document version). Each label takes, from the
-    heaviest weight to the lightest, the face holding that one label
-    (`sheet_rooms._outline_for`). A label whose walls do not close is listed as "seen
-    on the sheet, area not measured", with empty `points`. Faces nobody claims are
-    dropped. Without the decision model the closed outlines are listed as before. The
+    page, kept with the sheet (per document version). A printed measure (an area
+    alone, a decimal figure on a dimension line, a level, an opening size or a scale
+    note) is never offered as a label. Each label takes, from the heaviest weight to
+    the lightest, the face holding that one label, the lines of one room stamp
+    counting once (`room_reading.read_rooms`). A label whose walls do not close is
+    listed as "seen on the sheet, area not measured", with empty `points`. An
+    unlabelled space is offered only where walls close it, not dimension lines alone
+    (`room_reading._walled`). Faces nobody claims are dropped. Without the decision model the closed outlines are listed as before. The
     wire adds `label`, `name` and `use` to a room and `read` to the list.
   * *Count, one kind in an area* (`sheet_count.count`, `symbol_candidates.py`,
     `symbol_look.py`). The area is two corners, or none for the page. The kind is a
     third point at one symbol (or a box around one alone, counted on the whole page), or
     `what` in words. The places looked at are the symbol-sized groups of touching thin
-    lines, or the ink blobs of a scan. The decision model looks at each, framed in red
+    lines (no heavier than the sheet's median weight, and lighter than its walls: the
+    weight carrying most of the length of its long lines), or the ink blobs of a scan.
+    A tick at the end of a dimension line is never a place. The decision model looks at each, framed in red
     beside the example, in parallel, and answers whether it is the same kind. Sure
     (0.75 or more) places are `boxes`; doubtful ones, or ones only the linework
-    matched, are `unsure`. The kinds seen are `suggestions` of what to count next. The
+    matched, are `unsure`. Counted in words, a doubted place drawn exactly like a sure
+    one is sure (`sheet_count._twins_of_sure`), and a place with a line of text beside
+    it explaining it, while the sure ones have none, is the legend's sample and is not
+    counted. The kinds seen are `suggestions` of what to count next. The
     linework match of the example only confirms and places. A count never refuses: an
     area with no symbol answers 0, a scan is counted from its image.
   * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,

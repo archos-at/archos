@@ -223,3 +223,40 @@ def test_the_ticks_of_a_dimension_chain_are_never_places_to_count():
     found = symbol_candidates.candidates(sheet, _whole(sheet))
 
     assert len(found) == 3 and all(box[1] < 500 for box in found)
+
+
+def test_door_swings_touching_their_walls_are_places_where_walls_carry_most_of_the_ink():
+    page = SheetPage()
+    page.style(width=0.6)
+    for y in (300.0, 307.0):
+        page.line(100.0, y, 700.0, y)
+    for x in (180.0, 380.0, 580.0):
+        page.line(x, 300.0, x, 307.0)
+        page.line(x + 30.0, 300.0, x + 30.0, 307.0)
+    for y in (200.0, 210.0, 220.0, 230.0, 240.0, 250.0):
+        page.line(100.0, y, 700.0, y)
+    page.style(width=0.3)
+    for x in (180.0, 380.0, 580.0):
+        page.line(x, 300.0, x, 270.0)
+        page.line(x, 270.0, x + 30.0, 300.0)
+    sheet = sheet_of(page)
+
+    found = symbol_candidates.candidates(sheet, _whole(sheet))
+
+    assert len(found) == 3 and all(box[2] - box[0] == pytest.approx(30.0) == box[3] - box[1] for box in found)
+
+
+def test_places_drawn_like_a_sure_one_are_counted_and_the_legend_sample_is_not(model):
+    page = SheetPage()
+    page.style(width=0.25)
+    for x, y in ((100, 400), (200, 400), (300, 400), (400, 400), (700, 600)):
+        page.rect(x, y, 12, 16)
+        page.line(x + 2, y + 8, x + 10, y + 8)
+    page.text(722, 604, "Socket outlet 230 V", size=7)
+    sheet = sheet_of(page)
+    model(lambda n: _answer(0.9 if n == 0 else 0.5, "socket"))
+
+    found = sheet_count.count(sheet, None, Request(page=1), what="socket")
+
+    assert isinstance(found, Count) and found.total == 4 and found.unsure == ()
+    assert all(box[0] < 0.5 for box in found.boxes)

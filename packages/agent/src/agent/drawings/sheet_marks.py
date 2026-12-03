@@ -95,7 +95,7 @@ def mostly_inside(box: Box, covers: Sequence[Box], share: float = 0.5) -> bool:
     return area > 0 and any(_intersection(box, cover) >= share * area for cover in covers)
 
 
-def _key_text(swatch: Box, lines: Sequence[Box]) -> Box | None:
+def key_text(swatch: Box, lines: Sequence[Box]) -> Box | None:
     gap = max(KEY_GAP_PT, 2 * _width(swatch))
     for line in lines:
         shared = min(swatch[3], line[3]) - max(swatch[1], line[1])
@@ -116,7 +116,7 @@ def _stacked(first: Box, second: Box) -> bool:
 
 
 def legend_areas(symbols: Sequence[Box], lines: Sequence[Box]) -> list[Box]:
-    rows = [(swatch, text) for swatch in symbols if (text := _key_text(swatch, lines)) is not None]
+    rows = [(swatch, text) for swatch in symbols if (text := key_text(swatch, lines)) is not None]
     pairs = [(a, b) for a in range(len(rows)) for b in range(a + 1, len(rows)) if _stacked(rows[a][0], rows[b][0])]
     areas = []
     for column in _joined(len(rows), pairs):

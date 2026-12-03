@@ -26,6 +26,7 @@ SOME_YES = 0.4
 NAMED_SHARE = 0.2
 MAX_SUGGESTIONS = 8
 MAX_LISTED = 200
+MAX_TWIN_EXAMPLES = 3
 BUDGET_S = 60.0
 
 
@@ -195,6 +196,9 @@ def _counted(sheet: Sheet, asked: _Asked, request: Request) -> Count | NoNumber:
     if looked is None and asked.what is not None and boxes:
         return _not_looked_at(request, asked.what)
     sure, unsure = (alike, []) if looked is None else _sorted_out(looked, alike, kind)
+    if asked.exemplar is None and looked is not None:
+        unanswered = {item.box for item in looked if not item.answered}
+        sure, unsure = _twins_of_sure(sheet, sure, unsure, unanswered)
     share = sheet.share_box
     return Count(
         request.page,
@@ -225,6 +229,26 @@ def _sorted_out(
         elif verdict == "unsure":
             unsure.append(item.box)
     return sure, unsure
+
+
+def _twins_of_sure(
+    sheet: Sheet, sure: list[Box], unsure: list[Box], unanswered: set[Box]
+) -> tuple[list[Box], list[Box]]:
+    for example in sure[:MAX_TWIN_EXAMPLES]:
+        if not any(box not in unanswered for box in unsure):
+            break
+        twins = linework_alike.alike(sheet, example)
+        promoted = [box for box in unsure if box not in unanswered and any(_overlaps(box, twin) for twin in twins)]
+        sure = [*sure, *promoted]
+        unsure = [box for box in unsure if box not in promoted]
+    return _without_samples(sheet, sure, unsure)
+
+
+def _without_samples(sheet: Sheet, sure: list[Box], unsure: list[Box]) -> tuple[list[Box], list[Box]]:
+    samples = {box for box in [*sure, *unsure] if symbol_candidates.explained_beside(sheet, box)}
+    if not any(box not in samples for box in sure):
+        return sure, unsure
+    return [box for box in sure if box not in samples], [box for box in unsure if box not in samples]
 
 
 def _verdict(item: symbol_look.Looked, matched: bool, kind: str | None) -> str | None:
