@@ -220,6 +220,10 @@
     "de": "Eine Zählung zeigt jetzt „4 weitere wie dieses“ und „insgesamt 5 einschließlich dieses, wenn es in der Zeichnung und nicht in einer Legende vorkommt“; eine beibehaltene Zählung zeigt dasselbe."
   },
   {
+    "en": "A count tells washbasins, showers and bathtubs apart from doors more reliably.",
+    "de": "Die Zählfunktion unterscheidet Waschbecken, Duschen und Badewannen zuverlässiger von Türen."
+  },
+  {
     "en": "A date in a project note, such as a submission deadline, is no longer mistaken for a phone number and dropped.",
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
   },
@@ -654,6 +658,10 @@
   {
     "en": "A guideline written only for some buildings, such as a garage or a high-rise, can now say so, and is then named only for the buildings it is for, in the setup and in the chat alike. Where a deciding fact is still missing it reads „zu prüfen“ and names it; where it applies it says why and opens its text.",
     "de": "Eine Richtlinie, die nur für bestimmte Gebäude wie Garagen oder Hochhäuser gilt, kann das jetzt angeben und wird dann sowohl in der Einrichtung als auch im Chat nur für die Gebäude angezeigt, für die sie gilt. Fehlt noch eine entscheidende Angabe, steht dort „zu prüfen“ und die fehlende Angabe wird genannt; gilt die Richtlinie, wird erklärt, warum, und ihr Text geöffnet."
+  },
+  {
+    "en": "A kept count and its findings now match the marks you see, including the places you counted, instead of a box around the whole page.",
+    "de": "Eine gespeicherte Zählung und ihre Ergebnisse stimmen jetzt mit den sichtbaren Markierungen überein – einschließlich der gezählten Stellen, statt eines Rahmens um die ganze Seite."
   },
   {
     "en": "A large file (40 MB or more) is now read with more memory and on its own, so it no longer fails part way while other uploads are read beside it.",
@@ -2344,6 +2352,14 @@
     "de": "Die Ecken in der gesamten App sind etwas enger gerundet; Menüs, Tabs und Schalter stimmen ihre inneren Rundungen auf die umgebenden Ecken ab."
   },
   {
+    "en": "Count in the file preview now opens the same count on the sheet, so there is one way to count.",
+    "de": "Count in der Dateivorschau öffnet jetzt dieselbe Zählung auf dem Plan, sodass es nur noch eine Möglichkeit zum Zählen gibt."
+  },
+  {
+    "en": "Count now has its own button on the sheet: tap a symbol, or type what to count, such as \"toilets\", and every one is marked with a thin outline. The places ARCHOS is unsure about are numbered, and you check them one at a time with Count it or Not this.",
+    "de": "Count hat jetzt eine eigene Schaltfläche auf dem Planblatt: Tippen Sie auf ein Symbol oder geben Sie ein, was gezählt werden soll, etwa „Toiletten“, und jedes wird mit einer dünnen Kontur markiert. Die Stellen, bei denen ARCHOS unsicher ist, sind nummeriert. Sie prüfen sie einzeln mit „Count it“ oder „Not this“."
+  },
+  {
     "en": "Counting a symbol no longer counts the example you boxed: boxing the door in the legend now reads 14 for 14 doors, with the example marked as the example, and the count also says how many there are with it, for an example that sits in the drawing itself.",
     "de": "Beim Zählen eines Symbols wird das eingerahmte Beispiel nicht mehr mitgezählt: Wenn Sie die Tür in der Legende einrahmen, zeigt die Zählung 14 Türen an und kennzeichnet das Beispiel als solches. Befindet sich das Beispiel direkt in der Zeichnung, wird außerdem die Gesamtzahl angezeigt."
   },
@@ -3876,6 +3892,10 @@
     "de": "Auf dem Smartphone verschiebt „Mit … vergleichen“ in den Revisionen eines Modells die Seite nicht mehr seitlich: Ein langer Dateiname wird mit Auslassungspunkten gekürzt."
   },
   {
+    "en": "On a scanned sheet, the place you tap is used as the example to count.",
+    "de": "Auf einem eingescannten Blatt wird die Stelle, auf die Sie tippen, als Zählbeispiel verwendet."
+  },
+  {
     "en": "On a tile, open comments now sit on the preview image beside the reading state, and the files at the top level are headed \"Files\".",
     "de": "Auf einer Kachel werden offene Kommentare jetzt neben dem Lesestatus auf dem Vorschaubild angezeigt, und Dateien auf oberster Ebene tragen die Überschrift „Dateien“."
   },
@@ -4812,6 +4832,10 @@
     "de": "Wenn Ihr Büro ein Modell ausgewählt hat, das vor jeder Antwort immer nachdenkt, erscheinen jetzt unter jeder Antwort Folgefragen. Bisher wurden diese Vorschläge bei solchen Modellen nicht angezeigt."
   },
   {
+    "en": "Suggestions and the read line name what was counted, such as \"WCs\" or \"Doors\", in English and German, and never offer \"other\".",
+    "de": "Vorschläge und die ausgelesene Zeile benennen auf Englisch und Deutsch, was gezählt wurde, z. B. „WCs“ oder „Türen“, und bieten niemals „Sonstiges“ an."
+  },
+  {
     "en": "Switching a chat to temporary changes the button, the composer and the line under it in place, and nothing else on the page moves. On a new chat the choice waits for the first message, so no empty chat appears under „Letzte Chats“.",
     "de": "Beim Wechsel eines Chats zu „temporär“ ändern sich Schaltfläche, Eingabebereich und die Zeile darunter direkt an Ort und Stelle; sonst bleibt die Seite unverändert. In einem neuen Chat wird die Auswahl erst mit der ersten Nachricht wirksam, sodass unter „Letzte Chats“ kein leerer Chat erscheint."
   },
@@ -4874,6 +4898,10 @@
   {
     "en": "Tapping a source number in an answer opens the passage in a sheet with a button to open it at that place, long answers offer a list of their sections, and charts and tables fit the width of the phone.",
     "de": "Wenn Sie in einer Antwort auf eine Quellennummer tippen, öffnet sich die Passage in einem Sheet mit einer Schaltfläche, über die Sie sie an der entsprechenden Stelle öffnen können. Lange Antworten bieten eine Liste ihrer Abschnitte, und Diagramme und Tabellen passen sich an die Breite des Smartphones an."
+  },
+  {
+    "en": "Tapping the middle of a symbol to count it, such as a washbasin against a wall, now picks that symbol instead of finding nothing.",
+    "de": "Wenn Sie zum Zählen auf die Mitte eines Symbols tippen, etwa eines Waschbeckens an einer Wand, wird dieses Symbol nun erkannt, statt dass nichts gefunden wird."
   },
   {
     "en": "Task statuses stay live while the panel is open and use plain planning language, so finished work no longer looks like it is still running.",
@@ -5326,6 +5354,14 @@
   {
     "en": "The count beside Dateien and on the start page matches the rows the list shows, and ends in \"+\" when more wait than it counted.",
     "de": "Die Anzahl neben Dateien und auf der Startseite entspricht den Zeilen in der Liste. Wenn mehr Dateien warten, als gezählt werden, wird ein „+“ angefügt."
+  },
+  {
+    "en": "The count card now always says what happened: only this one, none found, or that the count did not work, with Try again. A sheet ARCHOS could not look at no longer shows 0.",
+    "de": "Die Zählkarte zeigt jetzt immer an, was passiert ist: nur dieses eine, nichts gefunden oder dass die Zählung nicht funktioniert hat – mit „Erneut versuchen“. Bei einem Planblatt, das ARCHOS nicht prüfen konnte, wird keine 0 mehr angezeigt."
+  },
+  {
+    "en": "The count card now says when places could not be looked at, when an area holds more than one count looks at, and when the symbol you picked is the legend's sample, each with what to do next.",
+    "de": "Die Zählkarte zeigt jetzt an, wenn Bereiche nicht geprüft werden konnten, ein Bereich mehr als eine Zählung enthält oder das ausgewählte Symbol dem Legendenbeispiel entspricht – jeweils mit einem Hinweis zum weiteren Vorgehen."
   },
   {
     "en": "The counts beside Postfach are quiet grey pills, as the count beside the E-Mail-Eingang in Dateien.",

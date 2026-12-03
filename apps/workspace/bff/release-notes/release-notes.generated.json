@@ -59,6 +59,22 @@
           "section": "features",
           "area": "documents",
           "text": {
+            "en": "Count now has its own button on the sheet: tap a symbol, or type what to count, such as \"toilets\", and every one is marked with a thin outline. The places ARCHOS is unsure about are numbered, and you check them one at a time with Count it or Not this.",
+            "de": "Count hat jetzt eine eigene Schaltfläche auf dem Planblatt: Tippen Sie auf ein Symbol oder geben Sie ein, was gezählt werden soll, etwa „Toiletten“, und jedes wird mit einer dünnen Kontur markiert. Die Stellen, bei denen ARCHOS unsicher ist, sind nummeriert. Sie prüfen sie einzeln mit „Count it“ oder „Not this“."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
+            "en": "Count in the file preview now opens the same count on the sheet, so there is one way to count.",
+            "de": "Count in der Dateivorschau öffnet jetzt dieselbe Zählung auf dem Plan, sodass es nur noch eine Möglichkeit zum Zählen gibt."
+          }
+        },
+        {
+          "section": "features",
+          "area": "documents",
+          "text": {
             "en": "A file's menu has „Link kopieren“ and „In neuem Tab öffnen“. The link opens the file in its folder.",
             "de": "Im Menü einer Datei finden Sie „Link kopieren“ und „In neuem Tab öffnen“. Der Link öffnet die Datei in ihrem Ordner."
           }
@@ -1035,6 +1051,46 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "The count card now always says what happened: only this one, none found, or that the count did not work, with Try again. A sheet ARCHOS could not look at no longer shows 0.",
+            "de": "Die Zählkarte zeigt jetzt immer an, was passiert ist: nur dieses eine, nichts gefunden oder dass die Zählung nicht funktioniert hat – mit „Erneut versuchen“. Bei einem Planblatt, das ARCHOS nicht prüfen konnte, wird keine 0 mehr angezeigt."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Suggestions and the read line name what was counted, such as \"WCs\" or \"Doors\", in English and German, and never offer \"other\".",
+            "de": "Vorschläge und die ausgelesene Zeile benennen auf Englisch und Deutsch, was gezählt wurde, z. B. „WCs“ oder „Türen“, und bieten niemals „Sonstiges“ an."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A kept count and its findings now match the marks you see, including the places you counted, instead of a box around the whole page.",
+            "de": "Eine gespeicherte Zählung und ihre Ergebnisse stimmen jetzt mit den sichtbaren Markierungen überein – einschließlich der gezählten Stellen, statt eines Rahmens um die ganze Seite."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "On a scanned sheet, the place you tap is used as the example to count.",
+            "de": "Auf einem eingescannten Blatt wird die Stelle, auf die Sie tippen, als Zählbeispiel verwendet."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "The count card now says when places could not be looked at, when an area holds more than one count looks at, and when the symbol you picked is the legend's sample, each with what to do next.",
+            "de": "Die Zählkarte zeigt jetzt an, wenn Bereiche nicht geprüft werden konnten, ein Bereich mehr als eine Zählung enthält oder das ausgewählte Symbol dem Legendenbeispiel entspricht – jeweils mit einem Hinweis zum weiteren Vorgehen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "Counting what you type, such as \"toilets\", also counts every place ARCHOS recognises as that kind of symbol, so fewer are left among the unsure.",
             "de": "Wenn Sie beispielsweise „Toiletten“ zählen, zählt ARCHOS auch alle Stellen, die es als dieses Symbol erkennt, sodass weniger unklare Fälle übrig bleiben."
           }
@@ -1053,6 +1109,22 @@
           "text": {
             "en": "Counting no longer counts the sample in a plan's legend as one more of the kind, no longer counts a washbasin twice for its rim and its bowl, and no longer spends time on lines of text, also on scanned plans.",
             "de": "Die Zählung zählt das Beispiel in der Planlegende nicht mehr als zusätzliches Exemplar, Waschbecken nicht mehr doppelt für Rand und Becken und verschwendet keine Zeit mehr mit Textzeilen – auch nicht bei gescannten Plänen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Tapping the middle of a symbol to count it, such as a washbasin against a wall, now picks that symbol instead of finding nothing.",
+            "de": "Wenn Sie zum Zählen auf die Mitte eines Symbols tippen, etwa eines Waschbeckens an einer Wand, wird dieses Symbol nun erkannt, statt dass nichts gefunden wird."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A count tells washbasins, showers and bathtubs apart from doors more reliably.",
+            "de": "Die Zählfunktion unterscheidet Waschbecken, Duschen und Badewannen zuverlässiger von Türen."
           }
         },
         {
