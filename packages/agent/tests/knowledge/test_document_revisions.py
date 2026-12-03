@@ -326,6 +326,10 @@ class TestSummarizeChange:
         newer = _doc("b.pdf", summary="Grundriss EG.", revision_facts={"revision": "B", "scale": "1:50"})
         assert settled_change(older, newer) == (False, None)
 
+    def test_each_line_states_a_change_of_the_document_never_what_a_summary_says(self):
+        prompt = build_change_prompt(self.OLDER, self.NEWER)
+        assert "never what a description or summary says or leaves out" in prompt
+
     def test_a_sheet_that_changed_past_the_prompt_budget_still_reaches_the_model(self):
         same = tuple(SheetFacts(page=page, drawing_number=f"{page}", scale="1:100") for page in range(1, 13))
         older = _doc(

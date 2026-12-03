@@ -287,6 +287,8 @@ def build_change_prompt(older: RevisionDocument, newer: RevisionDocument) -> str
         "characters.\n"
         "- Say only what the two descriptions support. Do not infer, estimate or invent a change, a number, a "
         "date or a reason that is not in them.\n"
+        '- Each line states a change of the document itself, as a fact ("Bathroom door moved", "Index B to C"), '
+        "never what a description or summary says or leaves out.\n"
         "- `sheets` is what the title block of each page prints (drawing number, Index, scale), read from the "
         f"sheet itself, for at most {MAX_PROMPT_SHEETS} pages; `title_block` is the document's own. A value "
         "there is in the document even when its `summary` does not mention it: compare a drawing number, Index "
