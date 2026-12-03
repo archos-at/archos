@@ -468,8 +468,11 @@ A `fixed` or `gone` the model gives at less than two in three is said as
 The model is shown evidence, not left to find it: where the compare measured
 that what stood at the mark's place was taken away and drawn again, the same,
 elsewhere (a door moved along its wall), it is told that shift in sheet
-millimetres and the newer crop frames where the piece went, beside the emptied
-place (`Move` in `sheet_diff.py`, `moved_from` in `revision_recheck.py`). A
+millimetres, with the compass direction a north-up sheet gives it (notes say
+„nach Osten versetzen“, not „to the right“), and the newer crop frames where the
+piece went, beside the emptied place; the answer's `placed` is the new place, so
+carrying the mark lands on the door, not on the wall it left (`Move` in
+`sheet_diff.py`, `moved_from` in `revision_recheck.py`). A
 straight line alone is never measured as moved, since it could have slid along
 itself.
 
