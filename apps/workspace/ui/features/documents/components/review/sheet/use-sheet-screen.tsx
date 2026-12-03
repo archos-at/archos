@@ -542,7 +542,7 @@ export function useSheetScreen({
       <div
         className={cn(
           'pointer-events-none absolute z-40 flex flex-col',
-          docked ? 'inset-x-3 top-3 bottom-[8.5rem] items-center justify-end' : cn('top-3 bottom-20', countSide === 'left' ? 'left-3 items-start' : 'right-3 items-end')
+          docked ? 'inset-x-3 top-[40%] bottom-[8.5rem] items-center justify-end' : cn('top-3 bottom-20', countSide === 'left' ? 'left-3 items-start' : 'right-3 items-end')
         )}
         data-testid={docked ? 'sheet-card-docked' : 'sheet-count-panel'}
         data-side={docked ? undefined : countSide}

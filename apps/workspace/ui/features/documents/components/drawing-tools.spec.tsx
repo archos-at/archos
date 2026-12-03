@@ -22,7 +22,7 @@ vi.mock('./review/document-review', async (importOriginal) => {
     ...actual,
     DocumentReviewMode: (props: ComponentProps<typeof ReviewModule.DocumentReviewMode>) =>
       props.open ? (
-        <div data-testid="review-mode" data-tool={props.review.tool} data-mode={props.review.tape.mode} />
+        <div data-testid="review-mode" data-tool={props.review.tool} data-mode={props.review.tape.mode} data-initial={props.initialTool} />
       ) : null,
   }
 })
@@ -99,7 +99,6 @@ describe('the tools of a drawing, on the drawing', () => {
   it.each([
     ['Measure', 'distance'],
     ['Room area', 'room'],
-    ['Count', 'count'],
   ])('„%s" opens the review in one click with that tool in hand', async (name, mode) => {
     serve()
     render(<FilePreviewPane file={DRAWING} projectId="proj-1" />)
@@ -109,6 +108,17 @@ describe('the tools of a drawing, on the drawing', () => {
     expect(review.dataset.tool).toBe('measure')
     expect(review.dataset.mode).toBe(mode)
     expect(nav.push).toHaveBeenCalledWith('/app/projects/proj-1/files?doc=doc-1&review=1&tool=measure', { scroll: false })
+  })
+
+  it('„Count" opens the count on the sheet, not a box in the measuring tools', async () => {
+    serve()
+    render(<FilePreviewPane file={DRAWING} projectId="proj-1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Count' }))
+
+    const review = await screen.findByTestId('review-mode')
+    expect(review.dataset.initial).toBe('count')
+    expect(review.dataset.tool).not.toBe('measure')
+    expect(review.dataset.mode).not.toBe('count')
   })
 
   it('is on the drawing on a phone too', async () => {

@@ -19,7 +19,7 @@ export interface PdfDocumentViewProps {
   toolbarLead?: ReactNode
   toolbarLeadFirst?: boolean
   stageHead?: ReactNode
-  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean } | null
+  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number } | null
   onViewport?: (viewport: { page: number; y: number }) => void
   className?: string
 }

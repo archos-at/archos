@@ -103,7 +103,7 @@ export function DocumentReviewMode({
   useEffect(() => {
     refresh()
   }, [calibration.calibrations, refresh])
-  const [focus, setFocus] = useState<{ page: number; x?: number; y: number; key: string; instant?: boolean } | null>(null)
+  const [focus, setFocus] = useState<{ page: number; x?: number; y: number; key: string; instant?: boolean; anchor?: number } | null>(null)
   const [following, setFollowing] = useState<string | null>(null)
   const { annotations, select, setTool, tool, selectedId, draft, setDraft, room, piloti: agent } = review
   const [viewPage, setViewPage] = useState<number | null>(null)
@@ -146,7 +146,7 @@ export function DocumentReviewMode({
   const list = useReviewList(review)
   const { beside: listBeside, sheetOpen: listOpen, setSheetOpen: setListOpen } = list
   const docked = useMediaQuery(DOCKED_CARDS)
-  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, projectId, planCheck, roomCheck, docked, onShow: (page, [x, y]) => setFocus({ page, x, y, key: `count:${Date.now()}` }) })
+  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, projectId, planCheck, roomCheck, docked, onShow: (page, [x, y]) => setFocus({ page, x, y, anchor: docked ? 0.25 : 0.5, key: `count:${Date.now()}` }) })
 
   const [intro, setIntro] = useState(false)
   useEffect(() => {
