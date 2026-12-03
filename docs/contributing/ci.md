@@ -666,7 +666,7 @@ Verify a change before you push it:
 
 ```bash
 actionlint                                  # go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-.venv/bin/pre-commit run --files <changed>
+.venv/bin/prek run --files <changed>
 .venv/bin/pytest tests/test_ci_workflows.py tests/test_reuse_green_run.py \
   tests/test_last_green.py tests/test_image_inputs.py tests/test_pinned_images.py \
   tests/test_plan_summary.py -q

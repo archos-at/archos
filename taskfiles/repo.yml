@@ -92,9 +92,9 @@ tasks:
         cmd: '{{.VENV_BIN}}/python{{.EXE}} scripts/{{.ITEM}}.py --update'
 
   lint:repo:
-    desc: pre-commit across the whole repo, plus the agent-skill lockfile — the same scope CI lints
+    desc: the pre-commit hooks (prek) across the whole repo, plus the agent-skill lockfile — the same scope CI lints
     cmds:
-      - '{{.VENV_BIN}}/pre-commit{{.EXE}} run --all-files'
+      - '{{.VENV_BIN}}/prek{{.EXE}} run --all-files'
       - task: agents:audit
 
   local:up:
