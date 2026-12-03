@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { BasePayload } from 'payload';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bearerToken,
   EDGE_PERMISSION,
@@ -445,6 +445,32 @@ describe('edgeStrategy', () => {
       expect(result).toEqual({ user: null });
       expect(payload.created).toEqual([]);
     });
+  });
+});
+
+describe('the users collection', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('installs the edge strategy when an issuer is set', async () => {
+    vi.stubEnv('CMS_EDGE_OIDC_ISSUER', 'https://x.authkit.app');
+    vi.resetModules();
+
+    const { Users } = await import('../src/collections/users');
+    const auth = Users.auth;
+    if (typeof auth !== 'object') throw new Error('the users collection has no auth options');
+
+    expect(auth.strategies).toEqual([{ name: EDGE_STRATEGY, authenticate: expect.any(Function) }]);
+  });
+
+  it('installs no strategy when no issuer is set', async () => {
+    vi.stubEnv('CMS_EDGE_OIDC_ISSUER', '');
+    vi.resetModules();
+
+    const { Users } = await import('../src/collections/users');
+    const auth = Users.auth;
+    if (typeof auth !== 'object') throw new Error('the users collection has no auth options');
+
+    expect(auth.strategies).toEqual([]);
   });
 });
 
