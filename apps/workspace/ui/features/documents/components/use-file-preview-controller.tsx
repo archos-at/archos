@@ -52,6 +52,7 @@ import { useMailThreadHeaderFacts } from './mail-thread/mail-thread-file'
 import { type ReaderAnnotate } from './file-preview-reader'
 import { DrawingTools, drawingToolsOffered } from './drawing-tools'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 
 import type { FilePreviewPaneProps } from './file-preview-pane-props'
 export type { FilePreviewPaneProps } from './file-preview-pane-props'
@@ -156,6 +157,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   } = usePreviewLoader({ file, canPreview, isTextual, isOfficeRendition })
 
   const isImage = !isOfficeRendition && (file.contentType ?? '').startsWith('image/')
+  const isPhoto = isImage && isSitePhoto(file)
   const shownType = isOfficeRendition ? renditionType : file.contentType
   const canExpandPreview = shownType === 'application/pdf' || isImage
   const isFailed = file.status === 'failed'
@@ -407,6 +409,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     isFailed,
     isHeld,
     isImage,
+    isPhoto,
     isLargePreviewOpen,
     isLoading,
     isModel,

@@ -15,6 +15,7 @@ import { listProjectAnnotationPage, type ProjectAnnotationRecord } from './proje
 import { MAX_PROJECT_MARKS_PAGE } from './project-types'
 import { listPhotoMarks, storeSitePhotoVerdicts, type PlanVisibility } from './site-photo-repository'
 import { visibility } from './site-photo-evidence'
+import { isSitePhoto } from './site-photo-subject'
 import {
   backendSitePhotoSchema,
   MAX_SITE_PHOTO_MARKS,
@@ -29,8 +30,6 @@ import type { AnnotationKind, AnnotationStatus } from './types'
 const checkUrl = (backendUrl: string): string => `${backendUrl}/v1/site-photo-check`
 
 const share = (value: number | null): number => Math.min(Math.max(Number.isFinite(value) ? (value ?? 0) : 0, 0), 1)
-
-const isImage = (doc: Document): boolean => (doc.contentType ?? '').startsWith('image/')
 
 const outsideRestricted = (doc: Pick<Document, 'collectionName'>): boolean =>
   restrictedCollectionBase(doc.collectionName.toLowerCase()) === null
@@ -47,7 +46,7 @@ async function loadPhoto(session: AuthorizedSession, photoId: string, intent: 'r
   if (!doc.projectId || doc.scope !== 'project') {
     throw new BadRequestError('Only a photo filed in a project is checked against its marks', { reason: 'not_in_project' })
   }
-  if (!isImage(doc)) throw new BadRequestError('Only a photo is checked against the marks', { reason: 'not_a_photo' })
+  if (!isSitePhoto(doc)) throw new BadRequestError('Only a photo is checked against the marks', { reason: 'not_a_photo' })
   return { ...doc, projectId: doc.projectId }
 }
 
