@@ -236,6 +236,10 @@
     "de": "Eine Zählung auf einem dichten Grundriss ergibt bei jeder Anfrage dasselbe, mit deutlich weniger Symbolen zum Prüfen."
   },
   {
+    "en": "A plan is read once per version: the first count shows every kind on the page with how many there are, and every count after that is instant.",
+    "de": "Ein Plan wird pro Version einmal gelesen: Die erste Zählung zeigt alle Arten auf der Seite mit ihrer Anzahl, jede weitere Zählung kommt sofort."
+  },
+  {
     "en": "A count tells washbasins, showers and bathtubs apart from doors more reliably.",
     "de": "Die Zählfunktion unterscheidet Waschbecken, Duschen und Badewannen zuverlässiger von Türen."
   },
@@ -2416,8 +2420,8 @@
     "de": "Wenn Sie beispielsweise „Toiletten“ zählen, zählt ARCHOS auch alle Stellen, die es als dieses Symbol erkennt, sodass weniger unklare Fälle übrig bleiben."
   },
   {
-    "en": "Counting works with whatever a plan draws: ARCHOS reads which kinds of symbols the sheet shows, in the sheet's own words, sorts every symbol into one of them, and offers them to count next. Ask for \"Steckdosen\" on an electrical plan or \"Wanddurchbrüche\" on a structural one, and the count names them as the legend does.",
-    "de": "Zählen funktioniert mit allem, was ein Plan zeichnet: ARCHOS liest, welche Arten von Symbolen das Blatt zeigt, in den Worten des Blatts, ordnet jedes Symbol einer davon zu und bietet sie als Nächstes zum Zählen an. Fragen Sie auf einem Elektroplan nach „Steckdosen“ oder auf einem Tragwerksplan nach „Wanddurchbrüchen“, und die Zählung benennt sie wie die Legende."
+    "en": "Counting works with whatever a plan draws: ARCHOS reads which kinds of symbols the sheet shows, in the sheet's own words, sorts every symbol into one of them, and shows them with how many of each. Ask for \"Steckdosen\" on an electrical plan or \"Wanddurchbrüche\" on a structural one, and the count names them as the legend does.",
+    "de": "Zählen funktioniert mit allem, was ein Plan zeichnet: ARCHOS liest, welche Arten von Symbolen das Blatt zeigt, in den Worten des Blatts, ordnet jedes Symbol einer davon zu und zeigt sie mit ihrer Anzahl. Fragen Sie auf einem Elektroplan nach „Steckdosen“ oder auf einem Tragwerksplan nach „Wanddurchbrüchen“, und die Zählung benennt sie wie die Legende."
   },
   {
     "en": "Creating a folder with a name that is already taken in that place now tells you the name is taken, instead of showing an error.",
