@@ -833,6 +833,14 @@
         },
         {
           "section": "improvements",
+          "area": "answers",
+          "text": {
+            "en": "Each source under an answer now points at the exact passage {productName} relied on, even when two passages share a page or two editions share a title. Before, such a source could open the other passage or edition.",
+            "de": "Jede Quelle unter einer Antwort verweist jetzt genau auf die Passage, auf die sich {productName} stützt – auch wenn zwei Passagen auf derselben Seite stehen oder zwei Ausgaben denselben Titel haben. Bisher konnte eine solche Quelle die andere Passage oder Ausgabe öffnen."
+          }
+        },
+        {
+          "section": "improvements",
           "area": "documents",
           "text": {
             "en": "The file search now finds folders by name too, „Plaene“ finds „Pläne“, and lists them above the files with the place they lie in.",
@@ -1341,6 +1349,14 @@
           "text": {
             "en": "A model question answered in several calculations in a row no longer stops with \"nothing was run\" when the first calculation queried many elements: those queries no longer push the earlier model results out.",
             "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "A copied, shared or exported answer whose sources {productName} listed without numbers now names them by title too, never by an internal file name, and a source cited on several pages names every page, such as \"S. 2, 5\".",
+            "de": "Eine kopierte, geteilte oder exportierte Antwort, deren Quellen {productName} ohne Nummern auflistet, nennt sie nun auch nach Titel und nie nach internem Dateinamen; wird eine Quelle auf mehreren Seiten zitiert, werden alle Seiten angegeben, z. B. „S. 2, 5“."
           }
         },
         {

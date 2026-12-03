@@ -200,6 +200,10 @@
     "de": "Ein kopierter Link zu einer Anmerkung öffnet jetzt nur noch diese Anmerkung. Neue Anmerkungen, die Kolleg:innen hinzufügen, während Sie das Dokument in der Prüfung geöffnet haben, bleiben nicht mehr ungelesen in Ihrem Posteingang."
   },
   {
+    "en": "A copied, shared or exported answer whose sources {productName} listed without numbers now names them by title too, never by an internal file name, and a source cited on several pages names every page, such as \"S. 2, 5\".",
+    "de": "Eine kopierte, geteilte oder exportierte Antwort, deren Quellen {productName} ohne Nummern auflistet, nennt sie nun auch nach Titel und nie nach internem Dateinamen; wird eine Quelle auf mehreren Seiten zitiert, werden alle Seiten angegeben, z. B. „S. 2, 5“."
+  },
+  {
     "en": "A corrected file uploaded over an existing document, or a new version of a document published from a draft, is checked before colleagues see it. Until then the document is visible only to the person who uploaded it and those who may release files.",
     "de": "Eine korrigierte Datei, die ein bestehendes Dokument ersetzt, oder eine neue Version eines Dokuments, die aus einem Entwurf veröffentlicht wird, wird geprüft, bevor Kolleginnen und Kollegen sie sehen. Bis dahin ist das Dokument nur für die Person sichtbar, die es hochgeladen hat, sowie für Personen, die Dateien freigeben dürfen."
   },
@@ -2670,6 +2674,10 @@
   {
     "en": "Each search step of the Herleitung can now be folded. With three or more steps it arrives folded with only the latest open, so the conclusion stays in view.",
     "de": "Jeder Suchschritt der Herleitung lässt sich jetzt zuklappen. Ab drei Schritten kommt sie zugeklappt und zeigt nur den jüngsten offen, damit das Ergebnis sichtbar bleibt."
+  },
+  {
+    "en": "Each source under an answer now points at the exact passage {productName} relied on, even when two passages share a page or two editions share a title. Before, such a source could open the other passage or edition.",
+    "de": "Jede Quelle unter einer Antwort verweist jetzt genau auf die Passage, auf die sich {productName} stützt – auch wenn zwei Passagen auf derselben Seite stehen oder zwei Ausgaben denselben Titel haben. Bisher konnte eine solche Quelle die andere Passage oder Ausgabe öffnen."
   },
   {
     "en": "Each step of the Herleitung now opens with what Piloti set out to do, then lists every document once with the points or pages it read. Five points of one Richtlinie are one card with five references.",
