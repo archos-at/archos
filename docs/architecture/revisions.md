@@ -314,7 +314,7 @@ from the revision timeline, an inbox item or the chat.
 | **Look** | Two Fassungen side by side, overlaid (older cyan, newer orange) or swiped, page by page, through the preview's pdf.js runtime | No | `features/documents/components/revision-compare/` |
 | **Pages and values** | For the agent: which pages changed, the values that moved in the printed text, the quantities and dimension strings that changed in the drawing reading, and the Plankopf. Read from the index, so nothing is read again | No | `packages/agent/src/agent/knowledge/revision_diff.py`, `list_files(compare_to=…)` |
 | **Rows** | For the agent: tables and lists (xlsx, csv, tables in a PDF) row by row. Rows are matched by the column that identifies a row in both files, else in their order; a deviating row names its column, both values and its place in both files. A list that runs over several pages is one table, whatever the page breaks, and each row keeps its page. A sheet is its own table, whatever its name, and is paired with the sheet of the same name and header before any other of that header. The same number written two ways (`12,50`, `12.5`) is no deviation; a trailing zero is ignored only beside a unit or another decimal mark, so `1.1` and `1.10` differ, and a code with a leading zero (`01`) and a dot before exactly three digits (`1.250`) are compared as text | No | `packages/agent/src/agent/knowledge/table_diff.py`, in the same `list_files(compare_to=…)` report |
-| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the newer page's changes are boxed and said in words. Two vector PDFs are compared from their files: laid on one another by the texts both print once (a different Blattschnitt or scale lines up), linework and printed text that differ become places, a changed dimension reads „3,51“ jetzt „3,26“, and markups drawn over the PDF are named as such. Anything else goes to the vision model | Geometry: the decision model, one call per place. Otherwise one vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_geometry.py` on `packages/agent/src/agent/drawings/sheet_diff.py`, else `packages/agent/src/agent/knowledge/revision_compare.py` |
+| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the newer page's changes are boxed and said in words. Two vector PDFs are compared from their files: laid on one another by the texts both print once (a different Blattschnitt or scale lines up), linework and printed text that differ become places, a changed dimension reads „3,51“ jetzt „3,26“ (also inside a dimension chain whose numbers shifted, while a number that only moved along its chain is no change), the title block's changes (its index, date and change line) are folded into one place, and markups drawn over the PDF are named as such. Anything else goes to the vision model | Geometry: the decision model, one call per place. Otherwise one vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_geometry.py` on `packages/agent/src/agent/drawings/sheet_diff.py`, else `packages/agent/src/agent/knowledge/revision_compare.py` |
 | **Words** | The change summary: what differs between two descriptions | Summary model, at ingest or at confirmation | `document_revisions.py`, `summarize_change` |
 
 `POST /api/documents/[id]/revision-compare` takes `{ older, page }`.
@@ -328,7 +328,15 @@ which the overlay uses to lay the older page exactly on the newer one. The
 decision model then looks at each place, older and newer crop side by side, and
 adds `triage` (`kind`, `sure`, `matters`); the places come back ordered by
 `matters`, and the change list shows the ones below 0.5 under "probably no design
-change" (ADR-0064, use 13). A place without an answer (a markup, a licensed
+change" (ADR-0064, use 13). The title block is no question for the model: the
+place whose printed text reads as a revision index („Index C“) or a date, with the
+text-only places on its rows, becomes one place with `change.title_block` set,
+labelled „Title block changed: index B → C“, and takes the fixed triage `sheet`,
+`matters` 0.05, whether or not the model ran (`packages/agent/src/agent/knowledge/revision_head.py`,
+`revision_triage.known`); the sheet index already reads the Index. A dimension
+pairs with the old number on its own line within 30 mm on paper when the
+number nearest it differs, and an unchanged number on that line is the same
+figure, moved (`sheet_diff._Placed.on_chain`). A place without an answer (a markup, a licensed
 copy not confirmed for AI processing, a decision that did not run) carries no
 `triage` and is listed with the places that matter, never under the minor ones.
 The compare view numbers the places page by page and, on a page, by `matters`

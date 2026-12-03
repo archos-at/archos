@@ -57,6 +57,18 @@ class Plan:
         return page
 
 
+def _chain(door_at: float) -> SheetPage:
+    page = Plan().page()
+
+    def p(x: float, y: float) -> tuple[float, float]:
+        return 120.0 + x * PT_PER_M_AT_100, 120.0 + y * PT_PER_M_AT_100
+
+    stops = [0.0, 2.0, door_at, door_at + 0.8, 10.0]
+    for start, end in zip(stops, stops[1:], strict=False):
+        dimension(page, p(start, -3.0), p(end, -3.0), f"{end - start:.2f}".replace(".", ","))
+    return page
+
+
 def _sheets(older: SheetPage, newer: SheetPage) -> tuple[Sheet, Sheet]:
     return sheet_of(older), sheet_of(newer)
 
@@ -176,6 +188,11 @@ class TestCompare:
         block = _share_box(newer, (940, newer.height_pt - 110, 1160, newer.height_pt - 30))
         ignore = [(block[0], block[1], block[2] - block[0], block[3] - block[1])]
         assert _diff(older, newer, ignore).changes == ()
+
+    def test_a_dimension_that_grew_along_its_chain_is_one_change_and_the_next_one_only_moved(self):
+        older, newer = _sheets(_chain(door_at=3.2), _chain(door_at=4.3))
+        figures = [(f.kind, f.before, f.after) for c in _diff(older, newer).changes for f in c.figures]
+        assert sorted(figures) == [("changed", "1,20", "2,30"), ("changed", "6,00", "4,90")]
 
     def test_two_unrelated_sheets_are_too_different_rather_than_a_long_list(self):
         first = Plan().page()

@@ -11,6 +11,7 @@ from agent.knowledge.revision_crops import Matrix
 
 SLOT = "revision:triage"
 TIMEOUT_S = 8.0
+TITLE_BLOCK_MATTERS = 0.05
 
 Kind = Literal["dimension", "layout", "opening", "label", "equipment", "sheet", "graphics"]
 KINDS: dict[Kind, str] = {
@@ -66,18 +67,29 @@ def verdict(decision: decisions.Decision | None) -> dict[str, Any] | None:
     return {"kind": kind, "sure": round(distribution.get(kind, 0.0), 3), "matters": round(matters, 3)}
 
 
+def known(region: dict[str, Any]) -> dict[str, Any] | None:
+    if (region.get("change") or {}).get("title_block"):
+        return {"kind": "sheet", "sure": 1.0, "matters": TITLE_BLOCK_MATTERS}
+    return None
+
+
+def _asked(region: dict[str, Any]) -> bool:
+    change = region.get("change") or {}
+    return not change.get("markup") and not change.get("title_block")
+
+
 async def triage(
     older_pdf: bytes, newer_pdf: bytes, page: int, regions: Sequence[dict[str, Any]], matrix: Matrix
 ) -> list[dict[str, Any] | None]:
     import asyncio
 
-    asked = [region for region in regions if not (region.get("change") or {}).get("markup")]
+    asked = [region for region in regions if _asked(region)]
     if not asked:
-        return [None] * len(regions)
+        return [known(region) for region in regions]
     shown = await asyncio.to_thread(states, older_pdf, newer_pdf, page, asked, matrix)
     answered = await decisions.decide_many(shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S)
     by_region = {id(region): verdict(decision) for region, decision in zip(asked, answered, strict=True)}
-    return [by_region.get(id(region)) for region in regions]
+    return [by_region.get(id(region)) or known(region) for region in regions]
 
 
 def ranked(regions: Sequence[dict[str, Any]], verdicts: Sequence[dict[str, Any] | None]) -> list[dict[str, Any]]:

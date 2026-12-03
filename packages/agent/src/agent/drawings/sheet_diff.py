@@ -10,6 +10,7 @@ from typing import Literal
 
 import numpy as np
 
+from agent.drawings.sheet_figures import classify
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
@@ -26,6 +27,9 @@ MIN_ANCHORS = 3
 RANSAC_ROUNDS = 400
 SAME_PAGE_SHARE = 0.01
 FIGURE_CELL_PT = 24.0
+CHAIN_REACH_MM = 30.0
+CHAIN_OFFSET_HEIGHTS = 0.5
+MEASURED = ("dimension", "level_mark", "opening_size")
 _PT_PER_MM = 72 / 25.4
 _SAMPLE_CHUNK = 200_000
 
@@ -323,19 +327,44 @@ class _Placed:
         ]
         return min(close, key=lambda i: math.dist(self.figures[i][1], figure.centre), default=None)
 
+    def on_chain(self, figure: Figure, *, same_text: bool) -> int | None:
+        kind = classify(figure)
+        if kind not in MEASURED:
+            return None
+        key, (dx, dy) = _key(figure), _unit(figure.direction)
+        reach = CHAIN_REACH_MM * _PT_PER_MM
+        found = []
+        for index, (before, at) in enumerate(self.figures):
+            if index in self.claimed or before.angle != figure.angle or classify(before) != kind:
+                continue
+            if (_key(before) == key) != same_text:
+                continue
+            ox, oy = figure.centre[0] - at[0], figure.centre[1] - at[1]
+            along, across = abs(ox * dx + oy * dy), abs(ox * dy - oy * dx)
+            if along <= reach and across <= CHAIN_OFFSET_HEIGHTS * max(figure.height, self.reach[index]):
+                found.append((along, index))
+        return min(found, default=(0.0, None))[1]
+
+    def claim(self, index: int | None) -> bool:
+        if index is not None:
+            self.claimed.add(index)
+        return index is not None
+
+
+def _unit(direction: Point) -> Point:
+    length = math.hypot(*direction)
+    return (direction[0] / length, direction[1] / length) if length else (1.0, 0.0)
+
 
 def _figure_changes(older: Sheet, newer: Sheet, alignment: Alignment) -> list[FigureChange]:
     placed = _Placed.of(older, alignment)
-    left = []
-    for figure in newer.figures:
-        match = placed.same(figure)
-        if match is None:
-            left.append(figure)
-        else:
-            placed.claimed.add(match)
+    left = [figure for figure in newer.figures if not placed.claim(placed.same(figure))]
+    left = [figure for figure in left if not placed.claim(placed.on_chain(figure, same_text=True))]
     changes = []
     for figure in left:
         partner = placed.nearest(figure)
+        if partner is None:
+            partner = placed.on_chain(figure, same_text=False)
         if partner is None:
             changes.append(FigureChange("added", None, _key(figure), figure.centre, figure.box))
             continue
