@@ -62,7 +62,7 @@ describe('the dialog', () => {
         { documentId: 'd1', role: 'subject' },
         { documentId: 'd2', role: 'reference' },
       ],
-      points: ['Room areas against the room schedule', 'Usable areas per unit match'],
+      points: ['Room areas against the room list', 'Usable areas per unit match'],
     })
     expect(await screen.findByTestId('plan-check-plan')).toBeInTheDocument()
     expect(api.start).not.toHaveBeenCalled()

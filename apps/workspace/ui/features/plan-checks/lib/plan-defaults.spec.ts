@@ -25,7 +25,7 @@ describe('the focus chips', () => {
 
 describe('a plan’s defaults', () => {
   it('start with the points of each focus, in the reader’s language', () => {
-    expect(defaultPoints(['areas'], t)).toEqual(['Room areas against the room schedule', 'Usable areas per unit match'])
+    expect(defaultPoints(['areas'], t)).toEqual(['Room areas against the room list', 'Usable areas per unit match'])
     expect(defaultPoints(['areas'], de)).toHaveLength(2)
     expect(defaultPoints([], t)).toHaveLength(3)
     expect(defaultPoints(['areas', 'openings'], t)).toHaveLength(4)
