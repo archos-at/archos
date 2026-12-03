@@ -25,7 +25,10 @@ ONE_SYMBOL_PT = 1.5 * sheet_symbols.MAX_SYMBOL_PT
 MAX_SUGGESTIONS = 8
 NOTHING = "nothing to count"
 CLEAR = 0.6
-_NOTHING_LOOKS = "lettering, a dimension or its tick, a grid or axis mark, an arrow, a hatch or a piece of wall"
+_NOTHING_LOOKS = (
+    "lettering, a dimension or its tick, a grid or axis mark, an arrow, a hatch, a piece of wall, stair or railing, "
+    "or only a place where lines meet or end"
+)
 MAX_LISTED = 200
 MAX_WHAT_CHARS = 60
 BUDGET_S = 60.0
@@ -153,7 +156,7 @@ def count(
         tuple(share(box) for box in _reading_order(unsure))[:MAX_LISTED],
         share(area),
         what,
-        _suggestions(found, picked, kinds, area),
+        _suggestions(found, picked, kinds, area, wanted),
         picked is not None or not found,
         exemplar is not None and _a_sample(sheet, exemplar, asked.deadline),
         len(unanswered),
@@ -243,9 +246,13 @@ def _one_per_place(boxes: Sequence[Box]) -> list[Box]:
 
 
 def _suggestions(
-    found: Sequence[Group], picked: Sequence[Shares | None] | None, kinds: Kinds | None, area: Box
+    found: Sequence[Group],
+    picked: Sequence[Shares | None] | None,
+    kinds: Kinds | None,
+    area: Box,
+    wanted: frozenset[str] = frozenset(),
 ) -> tuple[Suggestion, ...]:
-    counted = set(kinds.counted) if kinds else set()
+    counted = set(kinds.counted) - wanted if kinds else set()
     totals: dict[str, int] = {}
     for group, shares in zip(found, picked or (), strict=False):
         kind = sheet_kinds.top(shares)

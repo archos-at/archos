@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from agent.common import decisions
+from agent.common import question_language
 from agent.drawings import sheet_reading
 from agent.drawings import symbol_groups
 from agent.drawings import symbol_views
@@ -15,7 +16,7 @@ from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
 from agent.drawings.symbol_groups import Group
 
-Namer = Callable[[bytes], tuple[Mapping[str, str], Mapping[str, str]]]
+Namer = Callable[[bytes, str | None], tuple[Mapping[str, str], Mapping[str, str]]]
 SORT_SLOT = "count:sort"
 MEANS_SLOT = "count:means"
 SAMPLE_SLOT = "count:sample"
@@ -73,11 +74,16 @@ def kinds_of(sheet: Sheet, namer: Namer | None) -> Kinds | None:
     buffer = io.BytesIO()
     sheet_reading.page_image(sheet, NAMED_PAGE_PX).convert("RGB").save(buffer, "JPEG", quality=90)
     try:
-        said = namer(buffer.getvalue())
+        said = namer(buffer.getvalue(), _language(sheet))
     except Exception:  # noqa: BLE001 - a sheet whose kinds could not be read is counted by what was pointed at
         said = {}, {}
     sheet.memo["sheet_kinds"] = _sorted(said)
     return sheet.memo["sheet_kinds"]
+
+
+def _language(sheet: Sheet) -> str | None:
+    found = question_language.detect(" ".join(figure.text for figure in sheet.figures))
+    return question_language.LANGUAGE_NAMES.get(found.code) if found.confidence > 0 else None
 
 
 def _state(sheet: Sheet, group: Group) -> list:

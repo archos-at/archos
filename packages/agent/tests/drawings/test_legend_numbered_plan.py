@@ -169,7 +169,7 @@ class TestCountingOnThePlan:
 
         assert found.read and found.looked_for == "doors" and found.example is None and found.unsure == ()
         assert found.total == sum(len(group.members) for group in groups[0::2])
-        assert found.suggestions[0].kind == "door"
+        assert [suggestion.kind for suggestion in found.suggestions] == ["window"]
 
     def test_a_box_without_a_symbol_named_offers_what_it_holds_to_count(self, monkeypatch):
         sorting.install(monkeypatch, lambda n: ("door", 0.9))

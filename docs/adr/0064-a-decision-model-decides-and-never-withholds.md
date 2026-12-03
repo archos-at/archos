@@ -273,20 +273,24 @@ derive it from heights, which is arithmetic.
 (`knowledge/revision_triage.py`, slot `revision:triage`). The geometric
 revision compare finds the places where linework or printed text differ; it
 cannot say what they mean. Each place but a markup drawn over the PDF (named as
-such already) is shown to Jev 1.14 as two crops, older
+such already) is shown to the image model as two crops, older
 first, the place framed in grey, with the text read from the files: a `kind`
 choice (dimension, walls, opening, wording, fittings, sheet, graphics) and a
 `matters` noul (would a checker need to look). It only orders and labels: every
 place stays boxed and listed, the ones below 0.5 under "probably no design
 change". The first use with image input: images go to `DECISIONS_IMAGE_MODEL`
 with TypeSafe's experimental image header, so the decision is shown as a
-suggestion and never used to drop a place. A licensed copy whose office has not
+suggestion and never used to drop a place. The image model is Liquid AI's d1.3-ultra since
+2026-12-03 (Jev 1.14 before): counting doors, WCs, windows and washbasins on four
+sheets twice each, it named the same groups both times and left 0 to 5 places to
+check where Jev 1.14 left up to 22 and once put all six WCs under check. Neither
+is reachable through OpenRouter's EU routing. A licensed copy whose office has not
 confirmed AI processing is not shown to it.
 
 **Use 14 — the whole sheet read once** (`drawings/sheet_reading.py`, slot
 `sheet:reading`; the count, `drawings/sheet_kinds.py`, slots `count:sort`,
 `count:means` and `count:sample`; rewritten 2026-12-03). Room
-detection asks Jev 1.14 once per page and keeps the answer with the sheet, so per
+detection asks the image model once per page and keeps the answer with the sheet, so per
 document version. The state is the whole page: the PDF's own raster where the
 file is at hand, else a render of its linework and text, with a red tag on each
 unlabelled space. The questions:
@@ -346,7 +350,7 @@ When a plan gets a new revision, every open mark of the older one is mapped
 through the geometric alignment onto the newer sheet. Where none of the drawing
 changed at the place, the answer is "still there" without a decision; where the
 place left the sheet, "no longer on the sheet". Only a changed place is shown to
-Jev 1.14: the older crop around the mark, the newer crop around where it lies now,
+the image model: the older crop around the mark, the newer crop around where it lies now,
 both framed in grey, with the mark's text. One `verdict` choice: `fixed`,
 `still`, `changed` (check it), `gone`, each criterion describing what it looks
 like. Where geometry loses the place (sheets that cannot be laid on one another,
@@ -365,7 +369,7 @@ copy whose office has not confirmed AI processing is not shown to it.
 
 **Use 16 — what each page of an upload is, and where its title block sits**
 (`knowledge_layer/ingest/page_map.py`, `page_map_look.py`, slot `ingest:page_map`).
-Every page of a project PDF, up to 120, is looked at by Jev 1.14 at ingest,
+Every page of a project PDF, up to 120, is looked at by the image model at ingest,
 beside the vision stage, in two calls per page, each a grey image of 280–1568 px
 a side (`knowledge_layer/sheet/page_images.py`):
 
@@ -417,7 +421,7 @@ or indexing.
 (`knowledge/site_photo_check.py`, slots `photo:which` and `photo:verdict`;
 added 2026-12-02). An architect files a photo from the building site in the
 project; the photo's side panel and the operation `site-photo-check` show it
-to Jev 1.14 with the project's open marks (at most 96, none in a restricted
+to the image model with the project's open marks (at most 96, none in a restricted
 folder). First, which marks: the photo is the state, and one `choice` per
 batch of 24 marks has each mark as an option holding its note and a crop of
 its plan around it, framed in grey, plus "none of them"; a pick at 0.5 or more

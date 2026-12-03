@@ -208,8 +208,9 @@ def _listed(text: str) -> dict[str, str]:
     return {name.strip(): f"{name.strip()}: {looks.strip()}" for name, _, looks in entries if name.strip()}
 
 
-def kinds_of(jpeg: bytes) -> tuple[dict[str, str], dict[str, str]]:
-    reading = asyncio.run(read_region(jpeg, KINDS_QUESTION))
+def kinds_of(jpeg: bytes, language: str | None) -> tuple[dict[str, str], dict[str, str]]:
+    asked = f"{KINDS_QUESTION} Write every name and how it looks in {language}." if language else KINDS_QUESTION
+    reading = asyncio.run(read_region(jpeg, asked))
     said = " ; ".join(line.text for line in reading.lines)
     counted, _, marks = said.partition("|")
     return _listed(counted), _listed(marks)

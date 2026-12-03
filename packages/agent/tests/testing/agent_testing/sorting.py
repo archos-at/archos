@@ -14,7 +14,7 @@ Said = tuple[str, float] | None
 
 
 def namer(*counted: str, marks: tuple[str, ...] = ("dimension tick",)) -> sheet_kinds.Namer:
-    return lambda _page: ({kind: f"{kind}: as drawn" for kind in counted}, {mark: mark for mark in marks})
+    return lambda _page, _language: ({kind: f"{kind}: as drawn" for kind in counted}, {mark: mark for mark in marks})
 
 
 def _choice(kind: str, share: float) -> Decision:

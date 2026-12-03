@@ -10,3 +10,6 @@ features:
   - |
     A symbol that may be what you count, but not clearly, is shown to check
     instead of being counted or dropped.
+  - |
+    A count on a busy floor plan comes out the same each time you ask, with far
+    fewer symbols left to check.
