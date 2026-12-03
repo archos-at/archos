@@ -27,7 +27,8 @@ describe('the plan-check golden cases', () => {
       'pc05-site-photo',
       'pc06-sheet-index',
     ])
-    const other = new Set([...pack('at-golden-cases.json'), ...pack('at-project-work-golden-cases.json')].map((record) => record.key))
+    const others = [...pack('at-golden-cases.json'), ...pack('at-project-work-golden-cases.json')] as GoldenRecord[]
+    const other = new Set(others.map((record) => record.key))
     expect(cases.filter((record) => other.has(record.key))).toEqual([])
   })
 
