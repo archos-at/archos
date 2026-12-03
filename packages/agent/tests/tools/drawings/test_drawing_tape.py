@@ -244,12 +244,12 @@ async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_
     assert measure_register.shape_of(measured).quantity == "area"
 
 
-async def test_a_count_takes_two_corners_and_answers_a_box_for_each(looked_up) -> None:
+async def test_a_count_takes_two_corners_and_answers_the_example_apart_from_the_others(looked_up) -> None:
     loaded = await _loaded()
 
     found = tape.measured(loaded, _request("count", [FLOOR.share(7.4, 1.9), FLOOR.share(5.9, 0.7)]))["count"]
 
-    assert found["total"] == 1 and len(found["boxes"]) == 1 and len(found["example"]) == 4
+    assert found["total"] == 0 and found["boxes"] == [] and found["withExample"] == 1 and len(found["example"]) == 4
 
 
 @pytest.mark.parametrize(("operation", "points"), [("room", 2), ("count", 1), ("count", 3)])

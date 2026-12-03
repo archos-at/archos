@@ -107,12 +107,39 @@ export const tapeSnapSchema = z.object({
 export type TapeSnap = z.infer<typeof tapeSnapSchema>
 
 const shareBox = z.tuple([z.number(), z.number(), z.number(), z.number()])
+type ShareBox = z.infer<typeof shareBox>
 
-export const tapeCountSchema = z.object({
-  total: z.number().int().min(0),
-  example: shareBox,
-  boxes: z.array(shareBox).max(200),
-})
+const SAME_PLACE = 0.5
+
+function sharedArea(first: ShareBox, second: ShareBox): number {
+  const width = Math.min(first[0] + first[2], second[0] + second[2]) - Math.max(first[0], second[0])
+  const height = Math.min(first[1] + first[3], second[1] + second[3]) - Math.max(first[1], second[1])
+  if (width <= 0 || height <= 0) return 0
+  return (width * height) / Math.max(Math.min(first[2] * first[3], second[2] * second[3]), 1e-12)
+}
+
+function setApartFromTheExample({ total, example, boxes }: { total: number; example: ShareBox; boxes: ShareBox[] }) {
+  const shares = boxes.map((box) => sharedArea(box, example))
+  const own = shares.indexOf(Math.max(-1, ...shares))
+  if (own < 0 || shares[own] < SAME_PLACE) return { total, withExample: total + 1, example, boxes }
+  return { total: total - 1, withExample: total, example, boxes: boxes.filter((_, index) => index !== own) }
+}
+
+export const tapeCountSchema = z
+  .object({
+    total: z.number().int().min(0).describe('How often the symbol recurs besides the boxed example.'),
+    withExample: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('`total` and the example: the count when the example itself sits on the drawing, not in a legend.'),
+    example: shareBox.describe('The box the example was drawn in; never among `boxes`.'),
+    boxes: z.array(shareBox).max(200).describe('Each place besides the example, in reading order.'),
+  })
+  .transform(({ withExample, ...count }) =>
+    withExample === undefined ? setApartFromTheExample(count) : { ...count, withExample } // drop after release 2026-W51
+  )
 export type TapeCount = z.infer<typeof tapeCountSchema>
 
 export const ROOM_USES = ['living', 'bedroom', 'kitchen', 'dining', 'bathroom', 'wc', 'hall', 'corridor', 'stair', 'lift', 'storage', 'wardrobe', 'utility', 'technical', 'shaft', 'office', 'meeting', 'classroom', 'shop', 'garage', 'balcony', 'terrace', 'outside', 'other'] as const

@@ -651,7 +651,8 @@ async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: _Stor
 
     text = await _run(operation="count", region=[min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)])
 
-    assert "count: 1 occurrences of the symbol" in text and "  1: [" in text
+    assert "count: 0 occurrences of the symbol besides the example" in text and "1 with the example" in text
+    assert "  example: [" in text and "  1: [" not in text
 
 
 async def test_rooms_detected_lists_every_room_with_its_area_its_stamp_and_the_total(store: _Store) -> None:

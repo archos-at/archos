@@ -1953,8 +1953,10 @@ export const files = {
       },
       roomStamp: 'Room stamp: {name}',
       count: {
-        found: '{total, plural, one {# found} other {# found}}',
-        keptNamed: '{name}: {total} counted',
+        found: '{total} besides the example',
+        withExample: 'If the example itself sits in the drawing, not in a legend: {withExample} in all',
+        example: 'Example',
+        keptNamed: '{name}: {total} besides the example',
         namePlaceholder: 'What, e.g. doors',
         keep: 'Keep as annotation',
         kept: 'Kept as annotation',

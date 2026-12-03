@@ -936,21 +936,32 @@ agent (`drawing_measure`) and an outside agent.
     0.75 pt) of a line, and the place is not crowded (hatching). Overlapping finds are
     one. Deterministic (sorted throughout), 60 ms for 60 doors among 30,000 lines.
     Needs no scale, so it is offered on a page without one.
+  * *The example is never one of the places (2026-12-03).* The usual example is the
+    symbol in the legend, so a count that held its own place read 15 for 14 sockets.
+    The find at the example's own place is set apart (`_besides`), and the answer is
+    the same for the person, the agent and an outside agent: `total` and `boxes` are
+    the places besides the example, `example` is the box drawn, and `withExample`
+    (`total` + 1) is the count when the example itself sits on the drawing. The agent's
+    text states both numbers; the BFF wire (`drawing-tape/wire.ts`) sets the example
+    apart in an answer that lacks `withExample` from a backend of the release before.
   * *Accuracy on the fixtures:* on the ground-truth set, four clicks into each room of
     every view (168 clicks): with a correct calibration all 168 are found and every true
     area lies in its interval; without one, 80 are stated, each holding its true value,
     and the other 88 are refused for the scale, as `area` is on those sheets. The FloorSheet's printed stamp area of 12,00 m2 agrees. Sixteen
     doors in four turns, mirrored, beside a larger door and a square of the leaf's
-    size: 16 counted from any one of them.
+    size: from any one of them the other 15 are counted, 16 with the example.
   * *The person:* the measure strip has Room (key A) and Count (key Z). A click
     into a room shows its outline and area in the draft card, with the room stamp and
     whether its printed area agrees, kept as a `polygon` like an area (the server
-    measures the kept points again). Two corners around a symbol show every find as a
-    numbered box; Keep as annotation keeps the count as one region annotation
-    over the example, named by the person ("Doors: 19 counted").
+    measures the kept points again). Two corners around a symbol show every find
+    besides the example as a numbered box and the example as a dashed box labelled
+    Example; the card reads "14 besides the example" and, under it, "If the example
+    itself sits in the drawing, not in a legend: 15 in all". Keep as annotation keeps
+    the count as one region annotation over the example, named by the person
+    ("Doors: 14 besides the example").
   * *Findings from a count (2026-12-02):* Mark all as findings, beside Keep, asks which
     finding (deviation, undecidable, met, not read) and turns every counted box into its
-    own region finding ("Doors 3 of 19"), in one request: `POST
+    own region finding ("Doors 3 of 14"), never the example, in one request: `POST
     /api/documents/{id}/annotations/batch`, operation `annotation-batch-create`, up to
     200 points or regions in one transaction, all or none, a shared `findingGroupId`
     optional. The request is held five seconds with Undo (and Ctrl+Z) before it is sent,

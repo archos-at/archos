@@ -1,0 +1,8 @@
+---
+# area: documents
+fixes:
+  - >
+    Counting a symbol no longer counts the example you boxed: boxing the door
+    in the legend now reads 14 for 14 doors, with the example marked as the
+    example, and the count also says how many there are with it, for an example
+    that sits in the drawing itself.

@@ -68,8 +68,9 @@ class TestCountingByExample:
 
         found = sheet_count.count(sheet, _box_around(page, places[0]), Request())
 
-        assert isinstance(found, Count) and found.total == 16 == len(found.boxes)
-        assert all(any(_holds(box, page, hinge) for box in found.boxes) for hinge in places)
+        assert isinstance(found, Count) and found.total == 15 == len(found.boxes) and found.with_example == 16
+        assert all(any(_holds(box, page, hinge) for box in found.boxes) for hinge in places[1:])
+        assert not any(_holds(box, page, places[0]) for box in found.boxes)
 
     def test_the_count_is_the_same_every_run_and_in_reading_order(self, sixteen):
         page, places = sixteen
@@ -88,7 +89,7 @@ class TestCountingByExample:
 
         totals = {sheet_count.count(sheet, _box_around(page, hinge), Request()).total for hinge in places}
 
-        assert totals == {16}
+        assert totals == {15}
 
     def test_a_box_holding_no_whole_line_is_refused_with_its_cause(self, sixteen):
         page, _ = sixteen
@@ -103,7 +104,7 @@ class TestCountingByExample:
 
         text = sheet_count.render_count(sheet_count.count(sheet_of(page), _box_around(page, places[0]), Request()))
 
-        assert text.startswith("count: 16 occurrences of the symbol") and "  16: [" in text
+        assert text.startswith("count: 15 occurrences of the symbol besides the example") and "  15: [" in text
 
 
 def test_a_dense_sheet_is_counted_whole_and_fast():
@@ -124,4 +125,4 @@ def test_a_dense_sheet_is_counted_whole_and_fast():
     found = sheet_count.count(sheet, _box_around(page, places[0]), Request())
 
     assert time.perf_counter() - started < 3.0
-    assert found.total == 60
+    assert found.total == 59 and found.with_example == 60

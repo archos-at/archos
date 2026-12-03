@@ -47,6 +47,10 @@ class Count:
     boxes: tuple[tuple[float, float, float, float], ...]
     total: int
 
+    @property
+    def with_example(self) -> int:
+        return self.total + 1
+
 
 @dataclass(frozen=True)
 class _Found:
@@ -172,6 +176,13 @@ def _kept(found: Sequence[_Found]) -> list[_Found]:
     return sorted(kept, key=lambda item: (round(item.box[1], 1), round(item.box[0], 1)))
 
 
+def _besides(kept: Sequence[_Found], example: Box) -> list[_Found]:
+    own = max(kept, key=lambda item: _overlap(item.box, example), default=None)
+    if own is None or _overlap(own.box, example) < _SAME_PLACE:
+        return list(kept)
+    return [item for item in kept if item is not own]
+
+
 def _too_many(request: Request, why: str) -> NoNumber:
     return NoNumber(why, "draw the box closely around one symbol", request.page, cause="too_dense")
 
@@ -215,7 +226,8 @@ def count(sheet: Sheet, region: Sequence[float], request: Request) -> Count | No
         for hypothesis in hypotheses
         if (hit := _check(sheet, coords, hypothesis, samples, corners, tolerance, crowded)) is not None
     ]
-    kept = _kept(found)
+    symbol = (float(low[0]), float(low[1]), float(high[0]), float(high[1]))
+    kept = _besides(_kept(found), symbol)
     boxes = tuple(sheet.share_box(item.box) for item in kept)
     return Count(request.page, sheet.share_box((x0, y0, x1, y1)), boxes[:MAX_LISTED], len(boxes))
 
@@ -224,8 +236,9 @@ def render_count(found: Count | NoNumber) -> str:
     if isinstance(found, NoNumber):
         return f"No count: {found.reason}.\nRemedy: {found.remedy}."
     lines = [
-        f"count: {found.total} occurrences of the symbol in the box {_box(found.example)} on page {found.page}, the "
-        "example included (the same linework turned by a quarter, half or three quarters, or mirrored, counts).",
+        f"count: {found.total} occurrences of the symbol besides the example boxed at {_box(found.example)} on page "
+        f"{found.page}; {found.with_example} with the example, if the example itself sits on the plan rather than in "
+        "a legend (the same linework turned by a quarter, half or three quarters, or mirrored, counts).",
         "Matched by linework only: a symbol drawn differently, or overlapped by other lines, is not counted; "
         "a person should look over the boxes before relying on the number.",
     ]
@@ -233,6 +246,7 @@ def render_count(found: Count | NoNumber) -> str:
     if found.total > len(shown):
         lines.append(f"{len(shown)} of {found.total} boxes are listed.")
     lines.extend(f"  {number}: {_box(box)}" for number, box in enumerate(shown, start=1))
+    lines.append(f"  example: {_box(found.example)}")
     return "\n".join(lines)
 
 

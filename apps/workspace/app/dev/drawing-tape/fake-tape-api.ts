@@ -123,10 +123,10 @@ function counted([a, b]: PagePoint[]) {
     Math.abs(b[1] - a[1]),
   ]
   const step = 140 / SHEET_WIDTH
-  const boxes = [-2, -1, 0, 1, 2]
+  const boxes = [-2, -1, 1, 2]
     .map((offset): [number, number, number, number] => [+(box[0] + offset * step).toFixed(5), box[1], box[2], box[3]])
     .filter(([x, , w]) => x >= 0 && x + w <= 1)
-  return { total: boxes.length, example: box, boxes }
+  return { total: boxes.length, withExample: boxes.length + 1, example: box, boxes }
 }
 
 const reading = ({ value, unit, low, high, provenance, scaleState, scaleRatio }: TapeMeasurement) => ({
