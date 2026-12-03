@@ -13,7 +13,7 @@ import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
 import { roomName } from '../../../lib/detected-rooms'
 import { differenceNumbers } from '../../../lib/room-schedule-findings'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../../lib/sheet-snap'
-import { countSubject, sentenceCase } from '../../../lib/count-label'
+import { countName, sentenceCase } from '../../../lib/count-label'
 import { decidedRun, fallsBackToRoom, keptRun } from '../../../lib/count-run'
 import {
   boundsOf,
@@ -328,9 +328,8 @@ export function useSheetScreen({
     agent.compose(askRegionOf({ page: at, x, y, w, h }))
   }
 
-  const kindLabel = (kind: string) => t(`count.kinds.${kind}` as 'count.kinds.other')
-  const subject = pointed?.kind === 'count' ? countSubject({ kind: countView?.kind ?? null, lookedFor: countView?.lookedFor ?? null, asked: pointed.what }) : null
-  const countLabel = subject ? (subject.words ? sentenceCase(subject.words, locale) : subject.kind ? kindLabel(subject.kind) : t('count.symbol')) : null
+  const name = pointed?.kind === 'count' ? countName({ kind: countView?.kind ?? null, lookedFor: countView?.lookedFor ?? null, asked: pointed.what }) : null
+  const countLabel = pointed?.kind === 'count' ? (name ? sentenceCase(name, locale) : t('count.symbol')) : null
   const sure = countedOf(hits)
   const unsure = toCheck(hits)
   const places = pointed?.kind === 'count' && countView ? hitsWithin(countView, pointed.scope, new Set(), new Set()).filter((hit) => hit.place !== null).length : 0
@@ -359,20 +358,19 @@ export function useSheetScreen({
         <SheetHint touch={touch} />
       </div>
     ) : null
-  const tallied = pointed?.kind === 'count' && phase === 'counted' && !pointed.scope && subject && (subject.kind || subject.words) ? { page: pointed.page, kind: subject.kind, words: subject.words } : null
+  const tallied = pointed?.kind === 'count' && phase === 'counted' && !pointed.scope && name ? { page: pointed.page, words: name } : null
   const talliedCount = sure.length
   const tallyPage = tallied?.page ?? null
-  const tallyKind = tallied?.kind ?? null
   const tallyWords = tallied?.words ?? null
   useEffect(() => {
-    if (tallyPage === null) return
-    const key = `${tallyKind ?? ''}|${tallyWords?.toLowerCase() ?? ''}`
+    if (tallyPage === null || tallyWords === null) return
+    const key = tallyWords.toLowerCase()
     setTallies((now) =>
       now[tallyPage]?.[key]?.count === talliedCount
         ? now
-        : { ...now, [tallyPage]: { ...now[tallyPage], [key]: { kind: tallyKind, words: tallyWords, count: talliedCount } } }
+        : { ...now, [tallyPage]: { ...now[tallyPage], [key]: { words: tallyWords, count: talliedCount } } }
     )
-  }, [tallyPage, tallyKind, tallyWords, talliedCount])
+  }, [tallyPage, tallyWords, talliedCount])
 
   const show = (index: number) => {
     const hit = hits.find((each) => each.index === index)
@@ -443,8 +441,8 @@ export function useSheetScreen({
         kept={pointed.saved}
         current={current?.index ?? null}
         suggestions={(countView?.suggestions ?? [])
-          .filter((each) => each.kind !== 'other' && each.kind !== subject?.kind)
-          .map((each) => ({ kind: each.kind, found: each.found, label: kindLabel(each.kind) }))}
+          .filter((each) => each.kind.toLocaleLowerCase(locale) !== name?.toLocaleLowerCase(locale))
+          .map((each) => ({ kind: each.kind, found: each.found, label: sentenceCase(each.kind, locale) }))}
         findings={
           review.canAnnotate ? (
             <CountFindings key={`${pointed.page}:${sure.length}:${countLabel}`} boxes={sure.map((hit) => hit.box)} page={pointed.page} name={countLabel ?? ''} onCreate={review.createBatch} />

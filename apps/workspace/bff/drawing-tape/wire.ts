@@ -131,19 +131,17 @@ function setApartFromTheExample({ total, example, boxes }: { total: number; exam
   return { total: total - 1, withExample: total, example, boxes: boxes.filter((_, index) => index !== own) }
 }
 
-export const SYMBOL_KINDS = ['door', 'window', 'wc', 'basin', 'shower', 'bath', 'column', 'stair', 'furniture', 'kitchen', 'electrical', 'plumbing', 'tree', 'car', 'mark', 'text', 'other'] as const
+const KIND_WORDS = z.string().trim().min(1).max(60)
 
 const symbolSchema = z
   .object({
-    kind: z.enum(SYMBOL_KINDS).catch('other'),
+    kind: KIND_WORDS.describe('What the symbol is, in the words the sheet uses for it.'),
     sure: z.number().min(0).max(1),
     meaning: z.string().max(200).nullable().describe('The line of the sheet (a legend) that says what the symbol means.'),
   })
   .nullish()
   .catch(null)
   .describe('What the symbol is, read from the whole sheet by the decision model; never the number.')
-
-const SUGGESTED_KINDS = SYMBOL_KINDS.filter((kind) => kind !== 'text' && kind !== 'mark')
 
 export const tapeCountSchema = z
   .object({
@@ -161,7 +159,7 @@ export const tapeCountSchema = z
     lookedFor: z.string().max(200).nullish().describe('What was counted, as the person named it.'),
     within: shareBox.nullish().describe('The area counted in.'),
     suggestions: z
-      .array(z.object({ kind: z.enum(SUGGESTED_KINDS).catch('other'), found: z.number().int().min(0) }))
+      .array(z.object({ kind: KIND_WORDS.describe('A kind the sheet names, in its words.'), found: z.number().int().min(0) }))
       .max(12)
       .default([])
       .describe('What the decision model saw in the area, to count next; never the result.'),

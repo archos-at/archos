@@ -248,8 +248,8 @@ describe('the room card', () => {
 
 describe('the read strip', () => {
   it('says what was read on the sheet', () => {
-    render(<SheetReadLine reading={{ state: 'read', scan: false, rooms: 9, printedAreas: 8, symbols: [{ kind: 'door', words: null, count: 6 }, { kind: null, words: 'socket outlets', count: 12 }], scaleRatio: 100 }} />)
-    expect(screen.getByTestId('sheet-read-line')).toHaveTextContent('9 rooms, 6 doors, Socket outlets: 12, scale 1:100')
+    render(<SheetReadLine reading={{ state: 'read', scan: false, rooms: 9, printedAreas: 8, symbols: [{ words: 'Tür', count: 6 }, { words: 'socket outlets', count: 12 }], scaleRatio: 100 }} />)
+    expect(screen.getByTestId('sheet-read-line')).toHaveTextContent('9 rooms, Tür: 6, Socket outlets: 12, scale 1:100')
   })
 
   it('says a scanned sheet measures approximately, never that it cannot', () => {
