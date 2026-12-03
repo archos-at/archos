@@ -10,7 +10,7 @@ describe('document check ids', () => {
 })
 
 describe('checkInstruction', () => {
-  const text = checkInstruction({ id: 'd-1', name: 'Brandschutzkonzept.pdf' })
+  const text = checkInstruction({ id: 'd-1', name: 'Brandschutzkonzept.pdf' }, 'de')
 
   it('is English and names the goal, not the reading tools, the cap, the silence and that nobody answers', () => {
     expect(text).toContain('Brandschutzkonzept.pdf')
@@ -23,6 +23,15 @@ describe('checkInstruction', () => {
     expect(text).not.toMatch(/[äöüß]/i)
   })
 
+  it('names the person’s language for the marks, never the language the document prints', () => {
+    expect(text).toContain('in German: the body and the basis of each mark')
+    expect(checkInstruction({ id: 'd-1', name: 'Brandschutzkonzept.pdf' }, 'en')).toContain('in English: the body')
+  })
+
+  it('cites a spreadsheet row by the number the passage prints for it', () => {
+    expect(text).toContain('a spreadsheet row by the number its Row column prints, never by counting')
+  })
+
   it('never calls a file a plan', () => {
     expect(text.toLowerCase()).not.toMatch(/\bplan\b/)
   })
@@ -30,12 +39,23 @@ describe('checkInstruction', () => {
 
 describe('checkMessage', () => {
   it('says what was checked, lists the findings and that it is no check against regulations', () => {
-    const message = checkMessage({ documentName: 'Konzept.pdf', marks: [{ page: 3, body: 'elf gegen zehn' }] })
+    const message = checkMessage({ documentName: 'Konzept.pdf', marks: [{ page: 3, body: 'elf gegen zehn' }] }, 'de')
 
     expect(message).toContain('Eine Stelle ist')
     expect(message).toContain('1. S. 3: elf gegen zehn')
     expect(message).toContain('keine Prüfung gegen Vorschriften')
-    expect(checkExcerpt([{ page: 3, body: 'elf gegen zehn' }])).toBe('S. 3: elf gegen zehn')
-    expect(checkExcerpt([])).toBeNull()
+    expect(checkExcerpt([{ page: 3, body: 'elf gegen zehn' }], 'de')).toBe('S. 3: elf gegen zehn')
+    expect(checkExcerpt([], 'de')).toBeNull()
+  })
+
+  it('is written in the person’s language', () => {
+    const marks = [{ page: 3, body: 'eleven against ten' }, { page: 4, body: 'two doors' }]
+    const message = checkMessage({ documentName: 'Concept.pdf', marks }, 'en')
+
+    expect(message).toContain('2 places are marked on the document as a proposal')
+    expect(message).toContain('1. p. 3: eleven against ten')
+    expect(message).toContain('no check against regulations')
+    expect(message).not.toMatch(/Stelle|Prüfung/)
+    expect(checkExcerpt(marks, 'en')).toBe('p. 3: eleven against ten')
   })
 })

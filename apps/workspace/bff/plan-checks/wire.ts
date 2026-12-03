@@ -3,6 +3,8 @@ import { ANNOTATION_KINDS, ANNOTATION_STATUSES, type AnnotationKind } from '@/li
 import type { FindingState } from '@/lib/annotations/finding'
 import { notRaisedViewSchema, setAsideViewSchema } from '@/lib/annotations/set-aside-wire'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
+import type { Locale } from '@/i18n/config'
+import { writtenLanguageLine } from '@/lib/turns/written-language'
 
 export const PLAN_CHECK_STATUSES = ['planned', 'running', 'done', 'cancelled'] as const
 export type PlanCheckStatus = (typeof PLAN_CHECK_STATUSES)[number]
@@ -37,7 +39,8 @@ export const isNotReachedReason = (reason: string | null): reason is NotReachedR
   reason === NOT_REACHED_REASONS.ended || reason === NOT_REACHED_REASONS.stopped
 
 /** What the person's request says in the run's conversation; the chat shows it in the reader's language. */
-export const runRequestText = (title: string): string => `Run the plan check “${title}”`
+export const runRequestText = (title: string, locale: Locale): string =>
+  `Run the plan check “${title}”. ${writtenLanguageLine(locale)}`
 
 export const runConversationTitle = (title: string): string => `Plan check: ${title}`
 

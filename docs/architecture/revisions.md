@@ -620,7 +620,11 @@ is proposed as marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.
    proposals and the pages not looked at, and carries the trace id; the marks'
    change rows point at it, so a decision on a mark is a `piloti-decision` on
    that trace. One inbox row, `piloti.revision_checked`, opens the Prüfansicht at
-   the first mark. Nothing found writes nothing but the score.
+   the first mark. Nothing found writes nothing but the score. Marks, basis and
+   message are in the person's language (`personLocale`: their own choice, else
+   the office's default, else German), and a place read from the drawings is
+   worded from its `change` data by the same words the compare view uses
+   (`apps/workspace/bff/documents/revision-change-words.ts`), never from the backend's label.
 6. **Measured.** `revision-notice` (how many marks) on the trace of the first
    compared page.
 
@@ -628,7 +632,12 @@ It never links, unlinks, sets a mark open or says whether a change is allowed.
 Checking what a new document states against the project's other documents is
 the second notice, the `document_check` job: a headless turn that proposes cited
 marks only where facts disagree, queued for a first upload too
-(ADR-0130, „Second slice“).
+(ADR-0130, „Second slice“). Its instruction, like a plan check's run request,
+names the language to write in (`personLocale`, `writtenLanguageLine` in
+`apps/workspace/bff/turns/written-language.ts`), and the agent takes no answer language from the
+wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
+`common/question_language.py`): before, the English instruction made the turn
+English and the marks followed whatever the sheet printed.
 
 ## Privacy
 

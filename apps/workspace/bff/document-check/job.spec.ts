@@ -18,6 +18,7 @@ vi.mock('@/lib/conversations/repository', () => ({
   insertMessages: vi.fn(),
 }))
 vi.mock('@/lib/changes/repository', () => ({ listTurnChangeRows: vi.fn() }))
+vi.mock('@/lib/user-preferences/person-locale', () => ({ personLocale: vi.fn() }))
 vi.mock('@/lib/annotations/repository', () => ({ listDocumentAnnotations: vi.fn() }))
 vi.mock('@/lib/annotations/document-thread', () => ({ ensureDocumentThread: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
@@ -52,6 +53,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { recordDocumentCheckScore } from '@/lib/langfuse/document-check-score'
 import { runHeadlessTurn } from '@/lib/turns/headless-turn'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 import { resolveTurnContext, TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import type { DocumentCheckPayload } from '@/lib/jobs-queue/types'
 import { documentCheckConversationId, documentCheckId, documentCheckMessageId } from './check'
@@ -114,12 +116,13 @@ beforeEach(() => {
   vi.mocked(ensureDocumentThread).mockResolvedValue('s_thread')
   vi.mocked(emitInboxItems).mockResolvedValue(1)
   vi.mocked(recordDocumentCheckScore).mockResolvedValue(undefined)
+  vi.mocked(personLocale).mockResolvedValue('de')
 })
 
 describe('checkTurnMessage', () => {
   it('focuses a renamed document by the filename retrieval matches, and names it by its display name', () => {
     const renamed = { ...DOCUMENT, displayName: 'Brandschutz Stand 3' }
-    const message = checkTurnMessage({ payload: start, conversationId: CONVERSATION, document: renamed, authorName: null })
+    const message = checkTurnMessage({ payload: start, conversationId: CONVERSATION, document: renamed, authorName: null, locale: 'de' })
 
     expect(message).toMatchObject({ focus_file_name: 'Brandschutzkonzept.pdf', focus_document_id: DOC_ID })
     expect(message.text).toContain('Brandschutz Stand 3')
@@ -156,6 +159,18 @@ describe('runDocumentCheckSlice — starting the turn', () => {
     expect(vi.mocked(insertMessages).mock.calls[0][0][0]).toMatchObject({ id: CHECK_ID, role: 'user', authorUserId: 'uploader' })
     expect(result).toMatchObject({ done: false, payload: { conversationId: CONVERSATION } })
     expect(result.notBefore).toBeInstanceOf(Date)
+  })
+
+  it('writes for the person in their language, not in the language the document prints', async () => {
+    vi.mocked(personLocale).mockResolvedValue('en')
+
+    await runDocumentCheckSlice(ORG, start, attempt)
+
+    expect(personLocale).toHaveBeenCalledWith(session)
+    expect(vi.mocked(insertConversation).mock.calls[0][0].title).toBe('Plan check: Brandschutzkonzept.pdf')
+    const [[request]] = vi.mocked(runHeadlessTurn).mock.calls
+    expect(request.message.text).toContain('Write everything you write for the person in English')
+    expect(vi.mocked(insertMessages).mock.calls[0][0][0].content).toBe(request.message.text)
   })
 
   it.each([
@@ -285,6 +300,19 @@ describe('runDocumentCheckSlice — waiting for the answer', () => {
       payload: { variant: 'check_many', openMarks: 2 },
     })
     expect(recordDocumentCheckScore).toHaveBeenCalledWith({ checkId: CHECK_ID, traceId: TRACE, findings: 2 })
+  })
+
+  it('leaves its message in the person’s language', async () => {
+    vi.mocked(personLocale).mockResolvedValue('en')
+    vi.mocked(listTurnChangeRows).mockResolvedValue([change('a1')])
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([mark('a1', 4, 'The concept names 11 flats, plan B shows 10.')])
+
+    await runDocumentCheckSlice(ORG, waiting, attempt)
+
+    const [[message]] = vi.mocked(insertMessages).mock.calls[0]
+    expect(message.content).toContain('One place is marked on the document as a proposal')
+    expect(message.content).toContain('1. p. 4: The concept names 11 flats')
+    expect(vi.mocked(emitInboxItems).mock.calls[0][0][0].payload).toMatchObject({ excerpt: 'p. 4: The concept names 11 flats, plan B shows 10.' })
   })
 
   it('never throws on its last attempt for a write that failed, and retries before', async () => {

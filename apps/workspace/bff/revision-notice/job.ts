@@ -18,12 +18,14 @@ import {
   maxNoticePages,
   noticeExcerpt,
   noticeMessage,
+  noticeWords,
   pagesToCompare,
   proposalsFrom,
   revisionNoticeMessageId,
   type PageComparison,
 } from './notice'
 import { leaveNotice, noticeThread } from './leave'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 
 export type NoticeOutcome =
   | { status: 'skipped'; reason: string }
@@ -64,10 +66,11 @@ async function leave(input: {
 }): Promise<number> {
   const { session, payload, newer, older } = input
   const olderName = documentDisplayName(older)
-  const found = proposalsFrom(input.comparisons, olderName)
+  const words = noticeWords(await personLocale(session))
+  const found = proposalsFrom(input.comparisons, olderName, words)
   if (found.length === 0) return 0
   const existing = await listDocumentAnnotations(session.organizationId, newer.id)
-  const fresh = proposalsFrom(input.comparisons, olderName, existing)
+  const fresh = proposalsFrom(input.comparisons, olderName, words, existing)
   const earlier = alreadyProposed(found, existing).flatMap((mark) => (mark.id ? [{ id: mark.id }] : []))
 
   const conversationId = await noticeThread(session, newer)
@@ -83,7 +86,7 @@ async function leave(input: {
       : null
   const marks = [...earlier, ...((result && 'proposed' in result ? result.proposed : undefined) ?? [])]
 
-  const excerpt = noticeExcerpt(fresh.length > 0 ? fresh : found)
+  const excerpt = noticeExcerpt(fresh.length > 0 ? fresh : found, words)
   await leaveNotice({
     session,
     newer,
@@ -95,7 +98,7 @@ async function leave(input: {
       compared: input.compared,
       skipped: input.skippedPages,
       proposals: found,
-    }),
+    }, words),
     metadata: {
       ...(input.traceId ? { trace_id: input.traceId } : {}),
       revisionNotice: { noticeId: payload.noticeId, olderDocumentId: older.id, pages: input.compared },

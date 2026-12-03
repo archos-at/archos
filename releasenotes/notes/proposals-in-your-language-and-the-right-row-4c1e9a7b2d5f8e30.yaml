@@ -1,0 +1,12 @@
+---
+# area: documents
+fixes:
+  - >
+    Marks proposed unasked, when a new document is checked against the
+    project's other documents, when a plan check runs or when a new revision is
+    compared, are now written in your language, whatever the plans print. Before,
+    one sheet could get German marks and the next English ones.
+  - >
+    A mark that cites a room schedule or another spreadsheet names the row you
+    see in the spreadsheet, for a spreadsheet uploaded from now on. Before, a
+    title line above the table could shift the row by one.

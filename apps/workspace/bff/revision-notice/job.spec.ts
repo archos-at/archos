@@ -20,6 +20,7 @@ vi.mock('@/lib/documents/revision-compare-service', () => ({
 }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
 vi.mock('@/lib/langfuse/revision-notice-score', () => ({ recordRevisionNoticeScore: vi.fn() }))
+vi.mock('@/lib/user-preferences/person-locale', () => ({ personLocale: vi.fn() }))
 
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import { runAgentAnnotationRequest } from '@/lib/annotations/agent'
@@ -31,6 +32,7 @@ import { findDocumentInOrg } from '@/lib/documents/repository'
 import { changedRevisionPages, compareRevisionPage } from '@/lib/documents/revision-compare-service'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { recordRevisionNoticeScore } from '@/lib/langfuse/revision-notice-score'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 import { noticeRevision, runRevisionNotice } from './job'
 import { revisionNoticeId, revisionNoticeMessageId } from './notice'
 
@@ -77,6 +79,7 @@ beforeEach(() => {
   } as Awaited<ReturnType<typeof runAgentAnnotationRequest>>)
   vi.mocked(emitInboxItems).mockResolvedValue(1)
   vi.mocked(recordRevisionNoticeScore).mockResolvedValue(undefined)
+  vi.mocked(personLocale).mockResolvedValue('de')
 })
 
 describe('noticeRevision', () => {
@@ -117,6 +120,18 @@ describe('noticeRevision', () => {
     })
     expect(message.content).toContain('Weitere geänderte Seite 6 habe ich nicht angesehen')
     expect(message.content).toContain('keine Prüfung gegen Vorschriften')
+  })
+
+  it('writes the marks and the message in the person’s language', async () => {
+    vi.mocked(personLocale).mockResolvedValue('en')
+
+    await noticeRevision(ORG, payload)
+
+    expect(personLocale).toHaveBeenCalledWith(session)
+    const [, , request] = vi.mocked(runAgentAnnotationRequest).mock.calls[0]
+    expect(request.op === 'propose' && request.proposals[0].body).toMatch(/^Changed from /)
+    const [[[message]]] = vi.mocked(insertMessages).mock.calls
+    expect(message.content).toContain('I did not look at the other changed page 6')
   })
 
   it('tells the person once in the inbox, anchored on the first mark, and scores the count', async () => {

@@ -17,6 +17,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
   withPlatformAccess: vi.fn((_why: string, fn: () => unknown) => fn()),
 }))
 vi.mock('./hand-off', () => ({ handOffRun: vi.fn() }))
+vi.mock('@/lib/user-preferences/person-locale', () => ({ personLocale: vi.fn(async () => 'en') }))
 vi.mock('./repository', () => ({
   closeOpenPoints: vi.fn(async () => 0),
   findPlanCheck: vi.fn(),
@@ -59,6 +60,7 @@ import {
   type CheckPointRecord,
 } from './repository'
 import type { HandOff } from './hand-off'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 import {
   cancelPlanCheck,
   createPlanCheck,
@@ -243,6 +245,17 @@ describe('startPlanCheck', () => {
     const view = await startPlanCheck(SESSION, PROJECT, CHECK, started)
     expect(moveCheck).toHaveBeenCalledWith(ORG, CHECK, ['planned'], { to: 'running', confirmedBy: 'user_anna', conversationId: THREAD })
     expect(view.status).toBe('running')
+  })
+
+  it('asks the run to write in the person’s language, whatever the plans print', async () => {
+    vi.mocked(personLocale).mockResolvedValueOnce('de')
+    let message = ''
+    await startPlanCheck(SESSION, PROJECT, CHECK, async (request) => {
+      message = request.message
+      return started(request)
+    })
+    expect(personLocale).toHaveBeenCalledWith(SESSION)
+    expect(message).toContain('Write everything you write for the person in German')
   })
 
   it('refuses the agent’s own word: only the person starts a check', async () => {

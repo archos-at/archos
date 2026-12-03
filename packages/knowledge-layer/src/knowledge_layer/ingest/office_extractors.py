@@ -43,21 +43,42 @@ def _sheet_rows(sheet: Any) -> tuple[list[tuple[int, list[str]]], int, int]:
     return rows, over_cap, cut
 
 
+ROW_COLUMN = "Row"
+
+
+def _filled(cells: list[str]) -> int:
+    return sum(1 for cell in cells if cell)
+
+
+def _header_index(rows: list[tuple[int, list[str]]]) -> int:
+    widest = max(_filled(cells) for _number, cells in rows)
+    if widest < 2:
+        return 0
+    return next(index for index, (_number, cells) in enumerate(rows) if _filled(cells) * 2 >= widest)
+
+
 def _sheet_units(
     title: str, rows: list[tuple[int, list[str]]], over_cap: int, cut: int = 0
 ) -> list[tuple[str, str, dict]]:
     from knowledge_layer.ingest.captioned_tables import Table
     from knowledge_layer.ingest.captioned_tables import markdown_row_groups
 
-    header_rows = 1 if len(rows) > 1 else 0
-    table = Table("", "", [cells for _number, cells in rows], page_start=0, page_end=0, header_rows=header_rows)
-    numbers = [number for number, _cells in rows[header_rows:]]
+    start = _header_index(rows)
+    lead = [" ".join(cell for cell in cells if cell) for _number, cells in rows[:start]]
+    body = rows[start:]
+    header_rows = 1 if len(body) > 1 else 0
+    numbered = [
+        [ROW_COLUMN if index < header_rows else str(number), *cells] for index, (number, cells) in enumerate(body)
+    ]
+    table = Table("", "", numbered, page_start=0, page_end=0, header_rows=header_rows)
+    numbers = [number for number, _cells in body[header_rows:]]
     groups = markdown_row_groups(table)
+    caption = "\n".join(lead) + "\n\n" if lead else ""
     units = []
     for part, (first, last, markdown) in enumerate(groups, start=1):
         rows_label = f"Zeilen {numbers[first]}-{numbers[last]}" if last != first else f"Zeile {numbers[first]}"
         suffix = f" (Teil {part} von {len(groups)})" if len(groups) > 1 else ""
-        text = f"Tabellenblatt „{title}“, {rows_label}{suffix}\n\n{markdown}"
+        text = f"Tabellenblatt „{title}“, {rows_label}{suffix}\n\n{caption}{markdown}"
         extra: dict[str, Any] = {"clause_id": f"{title}: {rows_label}", "table_part": part, "chunking": "table"}
         if part == len(groups) and over_cap:
             text += f"\n\n[Tabelle gekürzt: {over_cap} weitere Zeilen nach den ersten {MAX_TABLE_ROWS} nicht indexiert]"
