@@ -1019,6 +1019,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Counting what you type, such as \"toilets\", also counts every place ARCHOS recognises as that kind of symbol, so fewer are left among the unsure.",
+            "de": "Wenn Sie beispielsweise „Toiletten“ zählen, zählt ARCHOS auch alle Stellen, die es als dieses Symbol erkennt, sodass weniger unklare Fälle übrig bleiben."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "Counting looks at each symbol sharp and with its surroundings, and knows doors drawn as a diagonal line, so doors and WCs on real plans are found.",
             "de": "Beim Zählen wird jedes Symbol genau und im Kontext betrachtet. So erkennt das System auch Türen, die als diagonale Linie gezeichnet sind, und findet Türen und WCs in realen Plänen."
           }

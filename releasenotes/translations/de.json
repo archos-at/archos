@@ -2352,6 +2352,10 @@
     "de": "Symbole werden in Zeichnungen wieder gezählt: ARCHOS prüft jetzt jede Stelle, an der sie groß genug zum Erkennen sind, statt gar nichts zu zählen."
   },
   {
+    "en": "Counting what you type, such as \"toilets\", also counts every place ARCHOS recognises as that kind of symbol, so fewer are left among the unsure.",
+    "de": "Wenn Sie beispielsweise „Toiletten“ zählen, zählt ARCHOS auch alle Stellen, die es als dieses Symbol erkennt, sodass weniger unklare Fälle übrig bleiben."
+  },
+  {
     "en": "Creating a folder with a name that is already taken in that place now tells you the name is taken, instead of showing an error.",
     "de": "Wenn Sie einen Ordner mit einem Namen anlegen, der dort schon vergeben ist, sagt Piloti jetzt, dass der Name vergeben ist, statt einen Fehler anzuzeigen."
   },
