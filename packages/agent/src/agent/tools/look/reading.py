@@ -193,12 +193,13 @@ async def read_region(jpeg: bytes, question: str, *, region: bool = False) -> Re
 
 
 KINDS_QUESTION = (
-    "This is an architect's whole sheet. Name every kind of thing drawn on it as small repeated marks or symbols, "
-    "in the language of the sheet, each singular in one to three words as an architect would call it, with how it "
-    "is drawn here: '<name> = <how it looks on this sheet>'. Entries are separated by ';'; the readings hold as many "
-    "entries as fit. First the things one would count (door, window, WC, washbasin, shower, socket outlet, column), "
-    "then a reading that is only '|', then the marks nobody counts (dimension tick, grid mark, stair line, arrow, "
-    "north arrow, hatch). Read the legend for what its symbols mean."
+    "This is an architect's whole sheet. Name each kind of thing drawn on it as small repeated marks or symbols, "
+    "once, in the language of the sheet's own labels, singular, in one to three words as an architect would call "
+    "it, with how it is drawn here: '<name> = <how it looks on this sheet>'. Entries are separated by ';'; the "
+    "readings hold as many entries as fit. Name a whole thing, never a piece of it (a door, not its swing arc), and "
+    "no numbers. First only what is drawn on this sheet and a person would count, then a reading that is only '|', "
+    "then the drawing marks nobody counts, such as the ticks of dimensions, grid or axis marks, stair lines, arrows "
+    "and hatches. Read the legend for what its symbols mean."
 )
 
 

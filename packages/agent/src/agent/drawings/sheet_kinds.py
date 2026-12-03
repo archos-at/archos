@@ -25,7 +25,7 @@ TIMEOUT_S = 10.0
 NAMED_PAGE_PX = 2400
 MAX_KINDS = 40
 MAX_KIND_CHARS = 60
-LISTINGS = 3
+LISTINGS = 1
 MAX_LOOKS_CHARS = 160
 SAMPLE_YES = 0.5
 
@@ -96,9 +96,16 @@ def _state(sheet: Sheet, group: Group) -> list:
     ]
 
 
+Shares = Mapping[str, float]
+
+
+def top(shares: Shares | None) -> str | None:
+    return max(shares, key=lambda kind: shares[kind]) if shares else None
+
+
 def sorted_into(
     sheet: Sheet, found: Sequence[Group], options: Mapping[str, str], deadline: float
-) -> tuple[str | None, ...] | None:
+) -> tuple[Shares | None, ...] | None:
     key = ("sorted_into", symbol_groups.key_of(found), tuple(options.items()))
     if key in sheet.memo:
         return sheet.memo[key]
@@ -115,7 +122,7 @@ def sorted_into(
         )
     except Exception:  # noqa: BLE001 - groups not sorted are left to check
         return None
-    picked = tuple(None if answer is None else answer.choice("kind")[0] for answer in answers)
+    picked = tuple(None if answer is None else answer.choice("kind")[1] or None for answer in answers)
     if all(kind is None for kind in picked):
         return None
     if all(kind is not None for kind in picked):

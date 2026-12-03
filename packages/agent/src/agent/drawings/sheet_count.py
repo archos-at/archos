@@ -11,6 +11,7 @@ from agent.drawings import symbol_groups
 from agent.drawings.sheet_answers import NoNumber
 from agent.drawings.sheet_kinds import Kinds
 from agent.drawings.sheet_kinds import Namer
+from agent.drawings.sheet_kinds import Shares
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_measure import off_page
 from agent.drawings.sheet_types import Box
@@ -23,6 +24,7 @@ POINT_SHARE = 0.004
 ONE_SYMBOL_PT = 1.5 * sheet_symbols.MAX_SYMBOL_PT
 MAX_SUGGESTIONS = 8
 NOTHING = "nothing to count"
+CLEAR = 0.6
 _NOTHING_LOOKS = "lettering, a dimension or its tick, a grid or axis mark, an arrow, a hatch or a piece of wall"
 MAX_LISTED = 200
 MAX_WHAT_CHARS = 60
@@ -131,9 +133,10 @@ def count(
     if picked is None and what is not None and found:
         return _not_looked_at(request, what)
     wanted = _wanted(found, picked, what, meant, exemplar)
-    chosen = [group for group, kind in zip(found, picked or (), strict=False) if kind in wanted]
+    verdicts = [_verdict(shares, wanted) for shares in picked or ()]
+    chosen = [group for group, said in zip(found, verdicts, strict=False) if said == "sure"]
     chosen = chosen if picked else _drawn_alike(found, exemplar)
-    unseen = [group for group, kind in zip(found, picked or (), strict=False) if kind is None]
+    unseen = [group for group, said in zip(found, verdicts, strict=False) if said == "check"]
     sure = _one_per_place(_inside(chosen, area, exemplar))
     sure = [box for box in sure if box not in sheet_kinds.samples(sheet, sure, asked.deadline)]
     unsure = _inside(unseen, area, exemplar)
@@ -153,6 +156,14 @@ def count(
         len(unsure),
         places.left_out,
     )
+
+
+def _verdict(shares: Shares | None, wanted: frozenset[str]) -> str | None:
+    if shares is None:
+        return "check"
+    if sheet_kinds.top(shares) not in wanted:
+        return None
+    return "sure" if shares[sheet_kinds.top(shares)] >= CLEAR else "check"
 
 
 def _offered(
@@ -183,7 +194,7 @@ def _options(kinds: Kinds | None, what: str | None, meant: frozenset[str] | None
 
 def _wanted(
     found: Sequence[Group],
-    picked: Sequence[str | None] | None,
+    picked: Sequence[Shares | None] | None,
     what: str | None,
     meant: frozenset[str] | None,
     exemplar: Box | None,
@@ -191,7 +202,7 @@ def _wanted(
     if what is not None:
         return meant or frozenset({what})
     home = symbol_groups.group_of(found, exemplar) if exemplar is not None else None
-    kind = dict(zip(found, picked or (), strict=False)).get(home) if home else None
+    kind = sheet_kinds.top(dict(zip(found, picked or (), strict=False)).get(home)) if home else None
     return frozenset({kind}) if kind else frozenset()
 
 
@@ -230,18 +241,19 @@ def _one_per_place(boxes: Sequence[Box]) -> list[Box]:
 
 
 def _suggestions(
-    found: Sequence[Group], picked: Sequence[str | None] | None, kinds: Kinds | None, area: Box
+    found: Sequence[Group], picked: Sequence[Shares | None] | None, kinds: Kinds | None, area: Box
 ) -> tuple[Suggestion, ...]:
     counted = set(kinds.counted) if kinds else set()
     totals: dict[str, int] = {}
-    for group, kind in zip(found, picked or (), strict=False):
+    for group, shares in zip(found, picked or (), strict=False):
+        kind = sheet_kinds.top(shares)
         inside = len(_inside([group], area, None))
         totals[kind or ""] = totals.get(kind or "", 0) + inside
     ranked = sorted(((kind, n) for kind, n in totals.items() if kind in counted and n), key=lambda pair: -pair[1])
     return tuple(Suggestion(kind, number) for kind, number in ranked[:MAX_SUGGESTIONS])
 
 
-def _symbol(found: Sequence[Group], picked: Sequence[str | None] | None, exemplar: Box | None) -> Symbol | None:
+def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, exemplar: Box | None) -> Symbol | None:
     kind = next(iter(_wanted(found, picked, None, None, exemplar)), None) if exemplar is not None else None
     return Symbol(kind, 1.0, None) if kind else None
 
