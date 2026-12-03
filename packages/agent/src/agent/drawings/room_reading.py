@@ -67,7 +67,8 @@ def reading(sheet: Sheet, levels: Levels) -> sheet_reading.SheetReading | None:
     lightest = levels.lightest
     if lightest is None:
         return None
-    light = [Polygon(face.exterior) for face in lightest.faces]
+    wide = levels.wider().lightest
+    light = [Polygon(face.exterior) for level in (lightest, wide) if level for face in level.faces]
     tree = STRtree(light) if light else None
 
     def inside(place: Point) -> bool:
@@ -98,7 +99,7 @@ def _block_of(sheet: Sheet) -> dict[Point, int]:
 
 
 def _outline_for(levels: Levels, place: Point, others: np.ndarray, owners: list[int]) -> tuple[Polygon, float] | None:
-    for level in levels:
+    for level in (*levels, *levels.wider()):
         face = _face_at(level, place)
         if face is None:
             continue

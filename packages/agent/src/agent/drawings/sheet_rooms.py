@@ -12,6 +12,7 @@ from agent.drawings import room_reading
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
 from agent.drawings.room_hatch import hatched
+from agent.drawings.room_levels import MAX_UNGLAZED_OPENING_M
 from agent.drawings.room_levels import MIN_CLEAR_WIDTH_M
 from agent.drawings.room_levels import Face
 from agent.drawings.room_levels import Levels
@@ -268,7 +269,10 @@ def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
 
 def geometry_line(found: RoomsFound) -> str:
     scales = "; ".join(f"1:{display_ratio(scale.metres_per_point):.4g} ({scale.basis})" for scale in found.geometry)
-    return f"Outlines from the walls' linework, door openings up to {MAX_OPENING_M:g} m closed, at {scales}."
+    return (
+        f"Outlines from the walls' linework, door openings up to {MAX_OPENING_M:g} m closed "
+        f"(up to {MAX_UNGLAZED_OPENING_M:g} m around a named room), at {scales}."
+    )
 
 
 MAX_ROOMS_LISTED = 40

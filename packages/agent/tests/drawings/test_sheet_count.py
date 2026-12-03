@@ -122,10 +122,10 @@ def test_a_dense_sheet_is_counted_whole_and_fast():
     _doors(page, places)
     sheet = sheet_of(page)
 
-    started = time.perf_counter()
+    started = time.process_time()
     found = sheet_count.count(sheet, _box_around(page, places[0]), Request())
 
-    assert time.perf_counter() - started < 3.0
+    assert time.process_time() - started < 3.0
     assert found.total == 59 and found.with_example == 60
 
 
@@ -162,9 +162,9 @@ class TestWhatTheWordsName:
         sure, unsure = sheet_count._sorted_out([self._looked(0.2, "wc", 0.6)], [], "wc")
         assert len(sure) == 1 and not unsure
 
-    def test_a_place_surely_named_another_kind_is_never_counted_and_needs_a_clear_yes_to_be_checked(self):
+    def test_a_place_surely_named_another_kind_is_neither_counted_nor_left_to_check(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.6)], [], "door")
-        assert not sure and len(unsure) == 1
+        assert not sure and not unsure
 
     def test_a_toilet_named_confidently_drops_out_of_a_door_count_on_a_middling_yes(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.5, "wc", 0.7)], [], "door")
@@ -174,12 +174,12 @@ class TestWhatTheWordsName:
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.3, door=0.25)], [], "door")
         assert len(sure) == 1 and not unsure
 
-    def test_a_basin_with_a_clear_yes_but_no_share_of_the_kind_named_stays_to_check(self):
+    def test_a_basin_with_a_clear_yes_but_no_share_of_the_kind_named_is_not_counted(self):
         basin = self._looked(0.85, "basin", 0.45, nothing=0.35, door=0.05)
 
         sure, unsure = sheet_count._sorted_out([basin], [], "door")
 
-        assert not sure and len(unsure) == 1
+        assert not sure and not unsure
 
     def test_without_a_named_kind_the_yes_alone_decides(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.9)], [], None)

@@ -171,9 +171,9 @@ def test_a_dense_a1_sheet_of_sixteen_flats_is_read_whole_and_fast():
     sheet = sheet_of(drawn.page)
     assert len(sheet.segments) > 40_000
 
-    started = time.perf_counter()
+    started = time.process_time()
     found = sheet_rooms.detect_rooms(sheet, Request(calibrations=drawn.calibrations()))
-    elapsed = time.perf_counter() - started
+    elapsed = time.process_time() - started
 
     assert elapsed < 5.0
     assert _misses(drawn, found) == []

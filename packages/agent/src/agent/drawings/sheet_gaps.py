@@ -114,18 +114,17 @@ def _facing(places: np.ndarray, directions: np.ndarray, first: np.ndarray, secon
 
 
 def _spanned(sheet: Sheet, start: np.ndarray, end: np.ndarray) -> bool:
-    gap = float(np.hypot(*(end - start)))
-    table = sheet.segments
-    for index in sheet_probe.index_of(sheet).near_line(tuple(start), tuple(end)):
-        x0, y0, x1, y1 = table.ends(index)
-        ends = np.array([[x0, y0], [x1, y1]])
-        close = min(
-            np.hypot(*(ends[0] - start)) + np.hypot(*(ends[1] - end)),
-            np.hypot(*(ends[1] - start)) + np.hypot(*(ends[0] - end)),
-        )
-        if close <= 2 * IN_LINE_OFFSET_PT and abs(float(np.hypot(x1 - x0, y1 - y0)) - gap) <= 2 * IN_LINE_OFFSET_PT:
-            return True
-    return False
+    near = np.fromiter(sheet_probe.index_of(sheet).near_line(tuple(start), tuple(end)), dtype=np.int64)
+    if not len(near):
+        return False
+    coords = np.frombuffer(sheet.segments.coords, dtype=float).reshape(-1, 4)[near]
+    first, second = coords[:, :2], coords[:, 2:]
+    close = np.minimum(
+        np.linalg.norm(first - start, axis=1) + np.linalg.norm(second - end, axis=1),
+        np.linalg.norm(second - start, axis=1) + np.linalg.norm(first - end, axis=1),
+    )
+    same_length = np.abs(np.linalg.norm(second - first, axis=1) - np.hypot(*(end - start))) <= 2 * IN_LINE_OFFSET_PT
+    return bool(np.any((close <= 2 * IN_LINE_OFFSET_PT) & same_length))
 
 
 def openings(sheet: Sheet, barriers: Sequence[int], gap_pt: float) -> list[LineString]:
