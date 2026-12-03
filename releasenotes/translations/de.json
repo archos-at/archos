@@ -1144,6 +1144,10 @@
     "de": "Ein Blatt, das Grundriss, Schnitt, Diagramm und Foto mischt, wird Teil für Teil erkannt und passend ausgewertet. Abgelesene Diagrammwerte werden mit ihrer Bedeutung gespeichert."
   },
   {
+    "en": "A short answer that names the law it rests on, such as which edition of an OIB guideline binds in Vienna, now cites the passage it read instead of naming the law without a source.",
+    "de": "Eine kurze Antwort, die ihre Rechtsgrundlage nennt – etwa welche Ausgabe einer OIB-Richtlinie in Wien verbindlich ist –, zitiert nun die gelesene Passage, statt das Gesetz ohne Quellenangabe zu nennen."
+  },
+  {
     "en": "A short outage now shows as a temporary problem with a request to try again. A task started during an outage no longer shows as failed while it is still running.",
     "de": "Eine kurze Störung wird jetzt als vorübergehendes Problem mit der Bitte angezeigt, es erneut zu versuchen. Eine Aufgabe, die während einer Störung gestartet wurde, wird während ihres Laufs nicht mehr als fehlgeschlagen angezeigt."
   },

@@ -985,6 +985,14 @@
         },
         {
           "section": "fixes",
+          "area": "answers",
+          "text": {
+            "en": "A short answer that names the law it rests on, such as which edition of an OIB guideline binds in Vienna, now cites the passage it read instead of naming the law without a source.",
+            "de": "Eine kurze Antwort, die ihre Rechtsgrundlage nennt – etwa welche Ausgabe einer OIB-Richtlinie in Wien verbindlich ist –, zitiert nun die gelesene Passage, statt das Gesetz ohne Quellenangabe zu nennen."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "documents",
           "text": {
             "en": "\"Im Dokument zeigen\" on the marks the agent proposes now opens the document beside your personal chat too, at the mark, instead of saying the document could not be opened.",
