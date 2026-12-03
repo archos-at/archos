@@ -170,6 +170,20 @@ describe.skipIf(!url)('the page map against live Postgres', () => {
     expect(await list({ kind: 'photo' })).toEqual([])
   })
 
+  it('reads the pages of named documents, with their scale, and nothing of a held one for a screened read', async () => {
+    await inOrg(ORG, () =>
+      repo.replacePageMap(ORG, ids.older, 'jev', [page(1), page(2, { kind: 'text', view: null, scale: null })])
+    )
+    await inOrg(ORG, () => repo.replacePageMap(ORG, ids.held, 'jev', [page(1)]))
+
+    const pages = await inOrg(ORG, () => repo.listDocumentSheets(ORG, [ids.older, ids.held], readers.SCREENED_ONLY))
+    expect(pages).toEqual([
+      { documentId: ids.older, page: 1, kind: 'drawing', drawingNumber: 'EP-03', revisionIndex: 'B', scale: '1:100' },
+      { documentId: ids.older, page: 2, kind: 'text', drawingNumber: 'EP-03', revisionIndex: 'B', scale: null },
+    ])
+    expect(await inOrg(OTHER_ORG, () => repo.listDocumentSheets(OTHER_ORG, [ids.older], readers.SCREENED_ONLY))).toEqual([])
+  })
+
   it('keeps another organization out on both sides', async () => {
     await inOrg(ORG, () => repo.replacePageMap(ORG, ids.older, 'jev', [page(1)]))
     const foreign = await inOrg(OTHER_ORG, () =>

@@ -1,0 +1,7 @@
+---
+# area: documents
+fixes:
+  - >
+    When you link a newer Fassung of a drawing, the change summary now reads the scale and plan number that each
+    sheet's title block prints, and no longer says a scale is missing when the sheet shows one. A plan read from
+    its text now counts as a drawing in the document's reading status, as it does in the sheet list.

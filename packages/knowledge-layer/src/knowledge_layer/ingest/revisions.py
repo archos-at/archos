@@ -15,6 +15,8 @@ from agent.knowledge.document_revisions import RevisionDocument
 from agent.knowledge.document_revisions import judge_revision
 from agent.knowledge.document_revisions import summarize_change
 from agent.knowledge.document_revisions import title_block_reason
+from agent.knowledge.document_sheets import SheetFacts
+from agent.knowledge.document_sheets import read_document_sheets
 from agent.knowledge.title_block import compare_revisions
 from agent.knowledge.title_block import document_key
 from agent.knowledge.title_block import identifies_document
@@ -379,6 +381,9 @@ def confirm_revision(
     llm: Any,
     document_id: str | None = None,
     older_id: str | None = None,
+    revision_facts: dict[str, Any] | None = None,
+    sheets: Sequence[SheetFacts] = (),
+    organization_id: str | None = None,
 ) -> bool:
     if _is_own_row(SimpleNamespace(file_name=older, document_id=older_id), file_name, document_id):
         return False
@@ -401,8 +406,17 @@ def confirm_revision(
             summary=older_row.summary or "",
             doc_class=older_row.doc_class,
             tags=tuple(older_row.tags or ()),
+            revision_facts=getattr(older_row, "revision_facts", None),
+            sheets=read_document_sheets(organization_id, getattr(older_row, "document_id", None) or older_id),
         ),
-        RevisionDocument(file_name=file_name, summary=summary, doc_class=doc_class, tags=tuple(tags or ())),
+        RevisionDocument(
+            file_name=file_name,
+            summary=summary,
+            doc_class=doc_class,
+            tags=tuple(tags or ()),
+            revision_facts=revision_facts,
+            sheets=tuple(sheets),
+        ),
         llm,
     )
     if change:
@@ -426,6 +440,8 @@ def record_revisions(
     document_id: str | None = None,
     confirmed_older_id: str | None = None,
     sheet: Any = None,
+    sheets: Sequence[SheetFacts] = (),
+    organization_id: str | None = None,
 ) -> None:
     if (confirmed_older or confirmed_older_id) and confirm_revision(
         collection,
@@ -437,6 +453,9 @@ def record_revisions(
         llm=llm,
         document_id=document_id,
         older_id=confirmed_older_id,
+        revision_facts=revision_facts,
+        sheets=sheets,
+        organization_id=organization_id,
     ):
         return
     if replaced:

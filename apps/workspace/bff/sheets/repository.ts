@@ -1,11 +1,11 @@
 import 'server-only'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentPageMap } from '@/lib/db/schema/document-page-map'
 import { documents } from '@/lib/db/schema/documents'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo, internalRead, type DocumentReader } from '@/lib/documents/visibility'
-import type { MappedPage, PageKind, SheetEntry } from './sheet-wire'
+import type { DocumentSheet, MappedPage, PageKind, SheetEntry } from './sheet-wire'
 
 const NOT_IN_A_DELETED_FOLDER = sql`NOT EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`
 
@@ -128,4 +128,35 @@ export async function listProjectSheets(
     scale: row.scale,
     sources: row.sources ?? {},
   }))
+}
+
+export async function listDocumentSheets(
+  organizationId: string,
+  documentIds: readonly string[],
+  reader: DocumentReader
+): Promise<DocumentSheet[]> {
+  if (documentIds.length === 0) return []
+  return getDb()
+    .select({
+      documentId: documentPageMap.documentId,
+      page: documentPageMap.page,
+      kind: documentPageMap.kind,
+      drawingNumber: documentPageMap.drawingNumber,
+      revisionIndex: documentPageMap.revisionIndex,
+      scale: documentPageMap.scale,
+    })
+    .from(documentPageMap)
+    .innerJoin(
+      documents,
+      and(eq(documents.id, documentPageMap.documentId), eq(documents.organizationId, documentPageMap.organizationId))
+    )
+    .where(
+      and(
+        eq(documentPageMap.organizationId, organizationId),
+        eq(documents.organizationId, organizationId),
+        inArray(documentPageMap.documentId, [...documentIds]),
+        documentVisibleTo(reader)
+      )
+    )
+    .orderBy(asc(documentPageMap.documentId), asc(documentPageMap.page))
 }

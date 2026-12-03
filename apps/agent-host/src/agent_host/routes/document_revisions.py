@@ -28,6 +28,7 @@ from agent.knowledge.document_revisions import RevisionDocument
 from agent.knowledge.document_revisions import build_change_prompt
 from agent.knowledge.document_revisions import parse_change_summary
 from agent.knowledge.document_revisions import settled_change
+from agent.knowledge.document_sheets import read_document_sheets
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
@@ -38,14 +39,23 @@ from .generate_summary import _llm_settings
 logger = logging.getLogger(__name__)
 
 
+async def _revision_document(document: AvailableDocument, organization_id: str | None) -> RevisionDocument:
+    sheets = await asyncio.to_thread(read_document_sheets, organization_id, document.document_id)
+    return RevisionDocument(
+        file_name=document.file_name,
+        summary=document.summary or "",
+        doc_class=document.doc_class,
+        tags=tuple(document.tags or ()),
+        revision_facts=document.revision_facts,
+        sheets=sheets,
+    )
+
+
 async def _request_change_summary(
     older: AvailableDocument, newer: AvailableDocument, organization_id: str | None
 ) -> str | None:
-    before = RevisionDocument(
-        file_name=older.file_name, summary=older.summary or "", doc_class=older.doc_class, tags=tuple(older.tags or ())
-    )
-    after = RevisionDocument(
-        file_name=newer.file_name, summary=newer.summary or "", doc_class=newer.doc_class, tags=tuple(newer.tags or ())
+    before, after = await asyncio.gather(
+        _revision_document(older, organization_id), _revision_document(newer, organization_id)
     )
     settled, answer = settled_change(before, after)
     if settled:

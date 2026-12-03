@@ -3,6 +3,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from agent.knowledge.document_sheets import sheet_facts
+
 from . import chosen_document_type
 from . import limits
 from . import revisions
@@ -197,6 +199,8 @@ def _record_revisions(
         document_id=file.document_id,
         confirmed_older_id=facts.confirmed_older_id,
         sheet=_sheet_look(run, file),
+        sheets=sheet_facts(file.page_map.entries) if file.page_map is not None else (),
+        organization_id=run.organization_id,
     )
 
 

@@ -114,6 +114,13 @@ still have its text layer in the index, so the UI says "nicht vollständig geles
 not "fehlt". `reasons` keys: `render_cap`, `vision_failed`, `transcription_failed`,
 `transcription_cap`, `no_vision`. Written by `knowledge_layer.ingest.coverage.reading_coverage`.
 
+`drawings` counts the pages the ingest routed to a vision read, so a vector plan read
+from its text layer is not among them. `document-status` (`GET /api/documents/{id}/status`)
+raises it to the pages the sheet index classes as drawings (`kind: drawing` in the
+page map, as `project-sheet-list` lists them; `withMappedDrawings` in
+`apps/workspace/bff/documents/dossier.ts`), and never lowers it, so `drawingsRead`
+stays within `drawings`.
+
 A standalone image is one page the vision model reads (`image_coverage`): read, it
 is `{"pages": 1, "drawings": 1, "drawings_read": 1, "not_read": 0}`; not read, it is
 `not_read: 1` with `reasons: {"vision_failed": 1}`, and the file fails, since an

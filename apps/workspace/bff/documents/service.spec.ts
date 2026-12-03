@@ -115,6 +115,7 @@ vi.mock('@/lib/jobs-queue/repository', () => ({
 }))
 
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
 vi.mock('./reconcile-status', async (importOriginal) => ({
   extractIngestJobId: (await importOriginal<typeof import('./reconcile-status')>()).extractIngestJobId,
@@ -134,6 +135,7 @@ vi.mock('@/lib/compliance/repository', () => ({
 
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadRevisionLinks } from './revision-links-loader'
+import { countDrawingPages } from '@/lib/sheets/service'
 import { onDocumentsSettled } from '@/lib/upload-batches/settle'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
 import { eraseDocumentObjectsOrKeepRow } from '@/lib/documents/object-cleanup'
@@ -1937,6 +1939,17 @@ describe('getDocumentStatus', () => {
     vi.mocked(loadRevisionLinks).mockResolvedValueOnce(new Map([[projectDoc.id, facts]]))
 
     await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('revision', facts)
+  })
+
+  it('counts the pages the sheet index classes as drawings, as project-sheet-list does', async () => {
+    const vectorPlan = { pages: 1, text: 1, transcribed: 0, drawings: 0, drawingsRead: 0, notRead: 0, reasons: {} }
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, coverage: vectorPlan } as never)
+    vi.mocked(countDrawingPages).mockResolvedValueOnce(1)
+
+    const status = await getDocumentStatus(session, 'doc-1')
+
+    expect(status.coverage).toEqual({ ...vectorPlan, drawings: 1 })
+    expect(countDrawingPages).toHaveBeenCalledWith(session.organizationId, projectDoc.id, expect.anything())
   })
 
   it('carries the shelf for a document that is not on the project shelf', async () => {
