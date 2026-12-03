@@ -212,6 +212,10 @@
     "de": "Eine Korrektur der Dokument-Tags bleibt erhalten, wenn Piloti die Datei erneut einliest. Bisher wurde die Korrektur beim erneuten Einlesen überschrieben."
   },
   {
+    "en": "A count in words counts every symbol drawn exactly like one it is sure of, instead of leaving them to check, and never counts the legend's sample.",
+    "de": "Eine Zählung anhand von Bezeichnungen zählt jedes eingezeichnete Symbol, das exakt einem sicher erkannten Symbol entspricht, statt es zur Prüfung zurückzustellen, und zählt das Beispiel in der Legende nie mit."
+  },
+  {
     "en": "A count never offers the ticks at the ends of a dimension line as places to check.",
     "de": "Eine Zählung bietet die Striche an den Enden einer Maßlinie nie als Prüfpunkte an."
   },
@@ -2372,6 +2376,10 @@
     "de": "Beim Zählen eines Symbols wird das eingerahmte Beispiel nicht mehr mitgezählt: Wenn Sie die Tür in der Legende einrahmen, zeigt die Zählung 14 Türen an und kennzeichnet das Beispiel als solches. Befindet sich das Beispiel direkt in der Zeichnung, wird außerdem die Gesamtzahl angezeigt."
   },
   {
+    "en": "Counting doors finds the doors drawn as a leaf and a swing line beside their walls, also on plans where walls carry most of the ink.",
+    "de": "Die Türzählung erkennt Türen, die mit Türblatt und Öffnungsbogen neben den Wänden eingezeichnet sind – auch in Plänen, in denen die Wände den Großteil der Zeichnung ausmachen."
+  },
+  {
     "en": "Counting looks at each symbol sharp and with its surroundings, and knows doors drawn as a diagonal line, so doors and WCs on real plans are found.",
     "de": "Beim Zählen wird jedes Symbol genau und im Kontext betrachtet. So erkennt das System auch Türen, die als diagonale Linie gezeichnet sind, und findet Türen und WCs in realen Plänen."
   },
@@ -2822,6 +2830,10 @@
   {
     "en": "Every project now has its own mail address: put it in Cc when you write to the Behörde or the Statik, and mail waits in the project's E-Mail-Eingang until a person files it, with a folder suggested for each attachment. Your own mail to that address is filed directly, and a filed conversation becomes one E-Mail-Verlauf that answers can cite. DXF files such as a Katasterauszug open as a PDF to scale, and in the chat you can measure setbacks, boundaries and what remains buildable.",
     "de": "Jedes Projekt hat jetzt eine eigene E-Mail-Adresse: Setzen Sie sie in Cc, wenn Sie der Behörde oder der Statik schreiben, und die E-Mails warten im E-Mail-Eingang des Projekts, bis jemand sie ablegt, mit einem Ordnervorschlag für jeden Anhang. Ihre eigenen E-Mails an diese Adresse werden direkt abgelegt, und ein abgelegter Verlauf wird zu einem E-Mail-Verlauf, den Antworten zitieren können. DXF-Dateien wie ein Katasterauszug öffnen sich als maßstäbliches PDF, und im Chat messen Sie Abstände, Grenzen und was nach den Abständen bebaubar bleibt."
+  },
+  {
+    "en": "Every room of a plan is found when its name and area are printed on two lines: the area line no longer counts as a second room, and dimension figures, the dimension band around the building and the title block are never listed as rooms.",
+    "de": "Jeder Raum eines Plans wird erkannt, wenn Name und Fläche auf zwei Zeilen gedruckt sind: Die Flächenzeile wird nicht mehr als zweiter Raum gezählt, und Maßzahlen, die Bemaßungskette rund um das Gebäude und das Schriftfeld werden nie als Räume aufgeführt."
   },
   {
     "en": "Every step behind that figure is published with it: which numbers are our assumptions, which are yours, what a planner's week is assumed to look like, and what the calculation deliberately leaves out.",

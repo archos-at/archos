@@ -1521,6 +1521,30 @@
         },
         {
           "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Every room of a plan is found when its name and area are printed on two lines: the area line no longer counts as a second room, and dimension figures, the dimension band around the building and the title block are never listed as rooms.",
+            "de": "Jeder Raum eines Plans wird erkannt, wenn Name und Fläche auf zwei Zeilen gedruckt sind: Die Flächenzeile wird nicht mehr als zweiter Raum gezählt, und Maßzahlen, die Bemaßungskette rund um das Gebäude und das Schriftfeld werden nie als Räume aufgeführt."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "Counting doors finds the doors drawn as a leaf and a swing line beside their walls, also on plans where walls carry most of the ink.",
+            "de": "Die Türzählung erkennt Türen, die mit Türblatt und Öffnungsbogen neben den Wänden eingezeichnet sind – auch in Plänen, in denen die Wände den Großteil der Zeichnung ausmachen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
+            "en": "A count in words counts every symbol drawn exactly like one it is sure of, instead of leaving them to check, and never counts the legend's sample.",
+            "de": "Eine Zählung anhand von Bezeichnungen zählt jedes eingezeichnete Symbol, das exakt einem sicher erkannten Symbol entspricht, statt es zur Prüfung zurückzustellen, und zählt das Beispiel in der Legende nie mit."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "building-law",
           "text": {
             "en": "When an answer names the ordinance that makes an OIB guideline binding, such as the Styrian or Salzburg technical ordinance, it now quotes that ordinance's section from the official legal database instead of reporting that nothing was found.",
