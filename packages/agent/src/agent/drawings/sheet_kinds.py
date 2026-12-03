@@ -4,6 +4,8 @@ import io
 from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass
 
 from agent.common import decisions
@@ -23,6 +25,7 @@ TIMEOUT_S = 10.0
 NAMED_PAGE_PX = 2400
 MAX_KINDS = 40
 MAX_KIND_CHARS = 60
+LISTINGS = 3
 MAX_LOOKS_CHARS = 160
 SAMPLE_YES = 0.5
 
@@ -51,8 +54,25 @@ class Kinds:
 
 
 def _clean(said: Mapping[str, str]) -> dict[str, str]:
-    kept = {inert(name, MAX_KIND_CHARS): inert(looks, MAX_LOOKS_CHARS) for name, looks in said.items() if name.strip()}
+    kept: dict[str, str] = {}
+    for name, looks in said.items():
+        kept.setdefault(inert(name, MAX_KIND_CHARS).casefold(), inert(looks, MAX_LOOKS_CHARS))
+    kept = {name: looks for name, looks in kept.items() if name}
     return dict(list(kept.items())[:MAX_KINDS])
+
+
+def _merged(said: Sequence[tuple[Mapping[str, str], Mapping[str, str]]]) -> Kinds | None:
+    counted = _clean({name: looks for listed, _ in said for name, looks in listed.items()})
+    marks = _clean({name: looks for _, listed in said for name, looks in listed.items() if name not in counted})
+    found = Kinds(tuple(counted), tuple(marks), {**marks, **counted})
+    return found if found.every else None
+
+
+def _listed(namer: Namer, page: bytes) -> tuple[Mapping[str, str], Mapping[str, str]]:
+    try:
+        return namer(page)
+    except Exception:  # noqa: BLE001 - one listing that failed leaves the others
+        return {}, {}
 
 
 def kinds_of(sheet: Sheet, namer: Namer | None) -> Kinds | None:
@@ -62,13 +82,9 @@ def kinds_of(sheet: Sheet, namer: Namer | None) -> Kinds | None:
         return None
     buffer = io.BytesIO()
     sheet_reading.page_image(sheet, NAMED_PAGE_PX).convert("RGB").save(buffer, "JPEG", quality=90)
-    try:
-        counted, marks = namer(buffer.getvalue())
-    except Exception:  # noqa: BLE001 - without the sheet's kinds a count asks about the words alone
-        return None
-    counted, marks = _clean(counted), _clean(marks)
-    found = Kinds(tuple(counted), tuple(marks), {**marks, **counted})
-    sheet.memo["sheet_kinds"] = found if found.every else None
+    with ThreadPoolExecutor(max_workers=LISTINGS) as pool:
+        said = list(pool.map(lambda _: copy_context().run(_listed, namer, buffer.getvalue()), range(LISTINGS)))
+    sheet.memo["sheet_kinds"] = _merged(said)
     return sheet.memo["sheet_kinds"]
 
 

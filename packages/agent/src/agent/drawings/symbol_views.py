@@ -11,10 +11,10 @@ from agent.drawings.sheet_types import Sheet
 from agent.drawings.symbol_groups import Group
 
 PAGE_PX = sheet_reading.IMAGE_LONG_SIDE_PX
-TILE_PX = 160
+TILE_PX = 320
 GAP_PX = 6
 MIN_SIDE_PX = 280
-SYMBOL_PX = 128
+SYMBOL_PX = 256
 RENDER_SIDES = (2000, 4000, 8000)
 CONTEXT = 1.0
 FADE = 0.6

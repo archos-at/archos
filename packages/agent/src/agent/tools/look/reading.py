@@ -193,16 +193,18 @@ async def read_region(jpeg: bytes, question: str, *, region: bool = False) -> Re
 
 
 KINDS_QUESTION = (
-    "This is an architect's whole sheet. Give one reading whose text names every kind of thing drawn on it as small "
-    "repeated marks or symbols, in the language of the sheet, each singular in one to three words, as an architect "
-    "would call it, separated by ';'. First the things one would count (door, window, WC, washbasin, shower, socket "
-    "outlet, column), then '|', then the marks nobody counts (dimension tick, grid mark, stair line, arrow, north "
-    "arrow, hatch). Read the legend for what its symbols mean."
+    "This is an architect's whole sheet. Name every kind of thing drawn on it as small repeated marks or symbols, "
+    "in the language of the sheet, each singular in one to three words as an architect would call it, with how it "
+    "is drawn here: '<name> = <how it looks on this sheet>'. Entries are separated by ';'; the readings hold as many "
+    "entries as fit. First the things one would count (door, window, WC, washbasin, shower, socket outlet, column), "
+    "then a reading that is only '|', then the marks nobody counts (dimension tick, grid mark, stair line, arrow, "
+    "north arrow, hatch). Read the legend for what its symbols mean."
 )
 
 
 def _listed(text: str) -> dict[str, str]:
-    return {name.strip(): name.strip() for name in text.split(";") if name.strip()}
+    entries = (entry.partition("=") for entry in text.split(";"))
+    return {name.strip(): f"{name.strip()}: {looks.strip()}" for name, _, looks in entries if name.strip()}
 
 
 def kinds_of(jpeg: bytes) -> tuple[dict[str, str], dict[str, str]]:
