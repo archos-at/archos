@@ -23,7 +23,8 @@ PAGE_TIMEOUT_S = 45.0
 MAX_PAGES = 12
 SMALLEST_PLACE = 0.02
 MAX_NOTE = 300
-SURE_ENOUGH = 0.5
+SURE_ENOUGH = 2 / 3
+NOTICED_MM = 0.5
 
 Verdict = Literal["fixed", "still", "changed", "gone"]
 Reason = Literal["not_a_drawing", "page_missing", "not_aligned", "too_many_pages"]
@@ -128,21 +129,62 @@ def judged(found: dict[str, Any], decision: decisions.Decision | None) -> dict[s
     return {**found, "verdict": read[0], "sure": read[1], "method": "decision"}
 
 
-def _state(older: Any, newer: Any, found: Mark, where: Share, labels: Sequence[str]) -> list[dict[str, Any]]:
+def _overlap(a: Share, b: Share) -> float:
+    return max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
+def moved_from(where: Share, moves: Sequence[revision_geometry.Moved]) -> revision_geometry.Moved | None:
+    at = [move for move in moves if _meets(where, move.before)]
+    return max(at, key=lambda move: _overlap(where, move.before), default=None)
+
+
+def _shifted(box: Share, move: revision_geometry.Moved) -> Share:
+    dx, dy = move.after[0] - move.before[0], move.after[1] - move.before[1]
+    return box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy
+
+
+def _union(a: Share, b: Share) -> Share:
+    return min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
+
+
+def heading(shift_mm: tuple[float, float]) -> str:
+    dx, dy = shift_mm
+    parts = [
+        f"{abs(value):.1f} mm {word}"
+        for value, word in ((dx, "to the right" if dx > 0 else "to the left"), (dy, "down" if dy > 0 else "up"))
+        if abs(value) >= NOTICED_MM
+    ]
+    return " and ".join(parts) or "in place"
+
+
+def _state(
+    older: Any, newer: Any, found: Mark, where: Share, labels: Sequence[str], move: revision_geometry.Moved | None
+) -> list[dict[str, Any]]:
     note = found.text or "(the note has no text)"
     read = "; ".join(labels) or "lines changed"
+    said = f"The note, as written on the older revision: {note}\nRead from the files there: {read}"
+    now, shown = where, where
+    if move is not None:
+        now = _shifted(where, move)
+        shown = _union(where, now)
+        said += (
+            "\nMeasured from the files: the linework drawn at the note's place on the older revision is taken away "
+            f"there and drawn again, the same, {heading(move.shift_mm)} on the sheet. The second crop frames where "
+            "it is drawn now."
+        )
     return [
-        decisions.text_part(f"The note, as written on the older revision: {note}\nRead from the files there: {read}"),
+        decisions.text_part(said),
         decisions.image_part(crops.crop(older, crops.padded(found.box), found.box)),
-        decisions.image_part(crops.crop(newer, crops.padded(where), where)),
+        decisions.image_part(crops.crop(newer, crops.padded(shown), now)),
     ]
 
 
-def page_states(
-    older_pdf: bytes, newer_pdf: bytes, page: int, asked: Sequence[tuple[Mark, Share, list[str]]]
-) -> list[list[dict[str, Any]]]:
+Asked = tuple[Mark, Share, list[str], revision_geometry.Moved | None]
+
+
+def page_states(older_pdf: bytes, newer_pdf: bytes, page: int, asked: Sequence[Asked]) -> list[list[dict[str, Any]]]:
     older, newer = crops.render(older_pdf, page), crops.render(newer_pdf, page)
-    return [_state(older, newer, found, where, labels) for found, where, labels in asked]
+    return [_state(older, newer, found, where, labels, move) for found, where, labels, move in asked]
 
 
 def _where(found: dict[str, Any]) -> Share:
@@ -152,6 +194,15 @@ def _where(found: dict[str, Any]) -> Share:
 
 def _regions(pages: dict[int, revision_geometry.GeometricChanges], page: int) -> Sequence[dict[str, Any]]:
     return pages[page].regions if page in pages else ()
+
+
+def _moves(pages: dict[int, revision_geometry.GeometricChanges], page: int) -> Sequence[revision_geometry.Moved]:
+    return pages[page].moves if page in pages else ()
+
+
+def _asked(found: Mark, where: Share, pages: dict[int, revision_geometry.GeometricChanges]) -> Asked:
+    labels = [region["label"] for region in changes_at(where, _regions(pages, found.page))]
+    return found, where, labels, moved_from(where, _moves(pages, found.page))
 
 
 def _lost(found: dict[str, Any]) -> bool:
@@ -203,10 +254,7 @@ async def _looked(
     shown: list[list[dict[str, Any]]] = []
     order: list[int] = []
     for page, indices in asked.items():
-        entries = [
-            (marks[i], _where(answers[i]), [r["label"] for r in changes_at(_where(answers[i]), _regions(pages, page))])
-            for i in indices
-        ]
+        entries = [_asked(marks[i], _where(answers[i]), pages) for i in indices]
         shown.extend(await asyncio.to_thread(page_states, *pdfs, page, entries))
         order.extend(indices)
     if not shown:

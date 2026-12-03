@@ -27,6 +27,8 @@ class Plan:
     width_label: str = "3,51"
     extra_room: bool = False
     title: str = "Index C"
+    door_at: float | None = None
+    extra_room_at: float = 4.0
 
     def page(self, origin: tuple[float, float] = (120.0, 120.0), scale: float = 100.0) -> SheetPage:
         page = SheetPage()
@@ -45,7 +47,9 @@ class Plan:
         page.line(*p(self.wall_at, 3.4), *p(self.wall_at, 6))
         page.line(*p(7.0, 0), *p(7.0, 6))
         if self.extra_room:
-            page.line(*p(7.0, 4.0), *p(10.0, 4.0))
+            page.line(*p(7.0, self.extra_room_at), *p(10.0, self.extra_room_at))
+        if self.door_at is not None:
+            door_symbol(page, p, self.door_at)
         for x, name in ((-0.8, "A"), (self.wall_at, "B"), (7.0, "C"), (10.8, "D")):
             page.text(*p(x, -1.0), name, size=9)
         for x, y, name in ((1.2, 3.0, "1.01 Wohnen"), (5.0, 3.0, "1.02 Zimmer"), (8.0, 1.5, "1.03 Küche")):
@@ -55,6 +59,12 @@ class Plan:
         page.rect(950, 40, 200, 60)
         page.text(960, 60, self.title, size=9)
         return page
+
+
+def door_symbol(page: SheetPage, p, at: float, width: float = 0.8) -> None:
+    bend = 0.5523 * width
+    page.line(*p(at, 6.0), *p(at, 6.0 - width))
+    page.curve(p(at, 6.0 - width), p(at + bend, 6.0 - width), p(at + width, 6.0 - bend), p(at + width, 6.0))
 
 
 def _chain(door_at: float) -> SheetPage:
@@ -87,6 +97,35 @@ def _diff(older: Sheet, newer: Sheet, ignore=()) -> SheetDiff:
 
 def _share_box(sheet: Sheet, box) -> tuple[float, float, float, float]:
     return box[0] / sheet.width_pt, box[1] / sheet.height_pt, box[2] / sheet.width_pt, box[3] / sheet.height_pt
+
+
+class TestMoves:
+    def test_a_door_moved_along_its_wall_is_measured_where_it_went(self):
+        older, newer = _sheets(Plan(door_at=1.5).page(), Plan(door_at=2.6).page())
+
+        (move,) = _diff(older, newer).moves
+
+        assert move.shift_mm == (11.0, 0.0)
+        old_door = 120 + 1.5 * PT_PER_M_AT_100
+        assert move.box_before[0] == pytest.approx(old_door, abs=2)
+        assert move.box_after[0] == pytest.approx(old_door + 11.0 * 72 / 25.4, abs=2)
+
+    def test_a_door_taken_away_is_no_move(self):
+        older, newer = _sheets(Plan(door_at=1.5).page(), Plan().page())
+
+        assert _diff(older, newer).moves == ()
+
+    def test_a_wall_moved_with_its_door_is_measured(self):
+        older, newer = _sheets(Plan().page(), Plan(wall_at=4.25).page())
+
+        assert [move.shift_mm for move in _diff(older, newer).moves] == [(2.5, 0.0)]
+
+    def test_a_straight_line_that_moved_is_no_measured_move_since_it_could_slide_along_itself(self):
+        older, newer = _sheets(Plan(extra_room=True).page(), Plan(extra_room=True, extra_room_at=4.5).page())
+
+        diff = _diff(older, newer)
+
+        assert diff.changes and diff.moves == ()
 
 
 class TestAlign:

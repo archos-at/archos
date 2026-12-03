@@ -49,6 +49,18 @@ describe('parseRevisionVisualChanges', () => {
     expect(parsed.regions.map(isMinor)).toEqual([false, false, true])
   })
 
+  it("keeps each tagged opening of a consultant's plan with what the other plan draws at its place", () => {
+    const wall = { page: 1, x: 0.39, y: 0.39, w: 0.003, h: 0.034, tag: 'WD 05', size: '100/210', side: 'older', counterpart: 'wall' }
+    const parsed = parseRevisionVisualChanges({
+      method: 'geometry',
+      regions: [REGION],
+      summary: ['s'],
+      openings: [wall, { ...wall, tag: 'WD 01', counterpart: 'opening' }, { ...wall, counterpart: 'door' }, { ...wall, tag: '' }],
+    })
+
+    expect(parsed.openings).toEqual([wall, { ...wall, tag: 'WD 01', counterpart: 'opening' }])
+  })
+
   it('bounds the boxes and the sentences', () => {
     const parsed = parseRevisionVisualChanges({
       regions: Array.from({ length: 40 }, () => REGION),

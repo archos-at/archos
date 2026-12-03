@@ -337,10 +337,29 @@ adds `triage` (`kind`, `sure`, `matters`); the places come back ordered by
 `matters`, and the change list shows the ones below 0.5 under "probably no design
 change" (ADR-0064, use 13). The title block is no question for the model: the
 place whose printed text reads as a revision index („Index C“) or a date, with the
-text-only places on its rows, becomes one place with `change.title_block` set,
+text-only places on its rows and an Index letter printed alone in its own cell of that column (`B` → `C`, never an axis letter away from the title block), becomes one place with `change.title_block` set,
 labelled „Title block changed: index B → C“, and takes the fixed triage `sheet`,
 `matters` 0.05, whether or not the model ran (`packages/agent/src/agent/knowledge/revision_head.py`,
-`revision_triage.known`); the sheet index already reads the Index. A dimension
+`revision_triage.known`); the sheet index already reads the Index.
+
+The same compare lays a consultant's plan on ours (the engineer's Durchbruchsplan
+as `older`). There a diff of linework and text alone cannot single out an opening:
+every tag the engineer prints („WD 01“ to „WD 07“) is missing from our plan, so each
+reads „gone“ at its place, whether our plan has an opening there or not. So each
+plan's tagged openings are matched by place as well (`packages/agent/src/agent/drawings/sheet_openings.py`):
+an opening is a rectangle drawn with both diagonals, in a wall gap, with the
+tag printed nearest it within 12 mm on paper (a short code: letters and a number)
+and the size printed with it („100/210“). Its box is laid on the other plan
+through the alignment, and the other plan has `counterpart: "wall"` there when two
+wall faces, a wall's thickness apart, run across at least 90 % of the box's length,
+else `"opening"` (a door leaf or a threshold line across a gap is no wall). The
+answer's `openings` lists each with its `tag`, `size`, `side` (which plan tags it)
+and box on the newer page, those against a wall first; the summary says them in
+words right after the count („Opening "WD 05" (100/210) of the older plan has no
+opening at its place in the newer plan: the wall is drawn through.“), and the
+drawn place nearest such an opening starts its label with it. An opening a plan
+tags but draws without a gap is not judged; a turned alignment that is not a
+multiple of 90° judges none. A dimension
 pairs with the old number on its own line within 30 mm on paper when the
 number nearest it differs, and an unchanged number on that line is the same
 figure, moved (`sheet_diff._Placed.on_chain`). A place without an answer (a markup, a licensed
@@ -416,8 +435,18 @@ lies now:
 | `still` (Still there) | nothing of the drawing changed at the mark's place | No |
 | `gone` (Not on the new sheet) | the place left the newer sheet; or the decision model says what the mark points at is gone | No / Jev |
 | `changed` (Changed — check) | the place changed and no decision said more, or the decision was unsure | Jev or none |
-| `fixed` (Looks fixed) | the decision model, at 0.5 or more, sees the place changed the way the note asked | Jev |
+| `fixed` (Looks fixed) | the decision model, at two in three or more, sees the place changed the way the note asked | Jev |
 | `null` | not two PDF drawings, a page one file lacks, sheets that cannot be laid on one another and the decision model did not find the place, marks on more than 12 pages | No |
+
+A `fixed` or `gone` the model gives at less than two in three is said as
+`changed`: about as likely as another verdict is unclear, never a verdict.
+The model is shown evidence, not left to find it: where the compare measured
+that what stood at the mark's place was taken away and drawn again, the same,
+elsewhere (a door moved along its wall), it is told that shift in sheet
+millimetres and the newer crop frames where the piece went, beside the emptied
+place (`Move` in `sheet_diff.py`, `moved_from` in `revision_recheck.py`). A
+straight line alone is never measured as moved, since it could have slid along
+itself.
 
 Where geometry loses a place (the sheets cannot be laid on one another, or the
 place maps off the newer sheet), the decision model is first asked to find it

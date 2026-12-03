@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from agent.common.decisions import Decision
+from agent.knowledge import revision_geometry
 from agent.knowledge import revision_place
 from agent.knowledge import revision_recheck as recheck
 from agent.knowledge.revision_geometry import GeometricChanges
@@ -93,6 +94,12 @@ class TestTheVerdict:
 
         assert said == ("changed", 0.35)
 
+    @pytest.mark.parametrize("sure", [0.5, 0.59])
+    def test_a_fixed_about_as_likely_as_changed_is_unclear_and_asks_to_check(self, sure):
+        said = recheck.verdict_of(_said("fixed", {"fixed": sure, "changed": round(1 - sure, 2)}))
+
+        assert said == ("changed", round(1 - sure, 2))
+
     @pytest.mark.parametrize("decision", [None, Decision(answers={}), "unknown"])
     def test_no_answer_or_a_foreign_one_is_none(self, decision):
         if decision == "unknown":
@@ -108,7 +115,7 @@ class TestTheVerdict:
         assert recheck.judged(found, _said("fixed", {"fixed": 0.9}))["method"] == "decision"
 
 
-def _floor_plan(width_label: str = "3,51", wall_at: float = 4.0) -> bytes:
+def _floor_plan(width_label: str = "3,51", wall_at: float = 4.0, door_at: float | None = None) -> bytes:
     from knowledge_layer_testing.sheet_fixtures import SheetPage
     from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
     from knowledge_layer_testing.sheet_fixtures import dimension
@@ -128,7 +135,18 @@ def _floor_plan(width_label: str = "3,51", wall_at: float = 4.0) -> bytes:
         page.text(*p(x, y), name, size=7)
     dimension(page, p(0, -2.0), p(3.51, -2.0), width_label)
     dimension(page, p(0, 7.0), p(10, 7.0), "10,00")
+    if door_at is not None:
+        page.line(*p(door_at, 6.0), *p(door_at, 5.2))
+        page.curve(p(door_at, 5.2), p(door_at + 0.44, 5.2), p(door_at + 0.8, 5.56), p(door_at + 0.8, 6.0))
     return build_sheet_pdf([page])
+
+
+def _door_place(door_at: float) -> tuple[float, float, float, float]:
+    from knowledge_layer_testing.sheet_fixtures import A3_LANDSCAPE
+
+    unit, (width, height) = 72 / 25.4 * 10, A3_LANDSCAPE
+    left, top = (120.0 + door_at * unit) / width, 1 - (120.0 + 6.0 * unit) / height
+    return left, top, 0.8 * unit / width, 0.8 * unit / height
 
 
 @pytest.fixture
@@ -163,6 +181,37 @@ class TestTheDrawings:
         assert [(s["id"], s["verdict"], s["method"]) for s in said] == [
             ("dim", "fixed", "decision"),
             ("far", "still", "geometry"),
+        ]
+
+    async def test_a_door_moved_away_from_the_note_is_shown_where_it_went_with_the_measured_shift(self, looked):
+        older, newer = _floor_plan(door_at=1.5), _floor_plan(door_at=2.6)
+        marks = [recheck.mark("door", 1, *_door_place(1.5), "Tür schlägt gegen den Waschtisch, nach Osten versetzen")]
+        looked["answers"].append(_said("fixed", {"fixed": 0.9}))
+
+        said = await recheck.recheck(older, newer, marks, look=True)
+
+        ((state,),) = looked["states"]
+        assert "drawn again, the same, 11.0 mm to the right on the sheet" in state[0]["text"]
+        framed_at_the_old_place = self._newer_crop(newer, recheck.on_sheet(marks[0].box), framed=marks[0].box)
+        assert state[2]["image_url"]["url"] != framed_at_the_old_place
+        assert (said[0]["verdict"], said[0]["sure"]) == ("fixed", 0.9)
+
+    async def test_a_place_that_changed_without_a_move_names_no_move(self, looked):
+        older, newer = _floor_plan(), _floor_plan(width_label="3,26")
+        region = recheck_page(older, newer).regions[0]
+        marks = [recheck.mark("dim", 1, region["x"], region["y"], region["w"], region["h"], "")]
+
+        await recheck.recheck(older, newer, marks, look=True)
+
+        ((state,),) = looked["states"]
+        assert "Measured from the files" not in state[0]["text"]
+
+    @staticmethod
+    def _newer_crop(pdf: bytes, where, framed) -> str:
+        from agent.knowledge import revision_crops as crops
+
+        return recheck.decisions.image_part(crops.crop(crops.render(pdf, 1), crops.padded(where), framed))["image_url"][
+            "url"
         ]
 
     async def test_with_the_model_off_a_changed_place_stays_changed_never_invented(self, looked):
@@ -206,6 +255,29 @@ def recheck_page(older: bytes, newer: bytes) -> GeometricChanges:
     found = compare_pages(older, newer, 1)
     assert found is not None
     return found
+
+
+class TestTheMoveAtAPlace:
+    def _move(self, before, shift_mm=(11.0, 0.0)) -> revision_geometry.Moved:
+        after = (before[0] + 0.03, before[1], before[2] + 0.03, before[3])
+        return revision_geometry.Moved(before, after, shift_mm)
+
+    def test_the_move_that_took_the_most_of_the_place_is_the_one(self):
+        near, most = self._move((0.18, 0.1, 0.21, 0.2)), self._move((0.1, 0.1, 0.2, 0.2))
+
+        assert recheck.moved_from((0.1, 0.1, 0.2, 0.2), [near, most]) is most
+        assert recheck.moved_from((0.5, 0.5, 0.6, 0.6), [near, most]) is None
+
+    @pytest.mark.parametrize(
+        ("shift", "words"),
+        [
+            ((11.0, 0.0), "11.0 mm to the right"),
+            ((-3.0, 4.5), "3.0 mm to the left and 4.5 mm down"),
+            ((0.2, -2), "2.0 mm up"),
+        ],
+    )
+    def test_the_shift_is_said_in_sheet_directions(self, shift, words):
+        assert recheck.heading(shift) == words
 
 
 class TestFindingALostPlace:

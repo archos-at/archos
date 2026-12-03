@@ -448,8 +448,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Compare a document visually with the one it replaces',
     description:
-      'Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. ' +
-      'Both must be readable and screened. Candidates: document-revision-candidates.',
+      'Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. Both must be readable and screened. Candidates: document-revision-candidates. ' +
+      "Also lays a consultant's plan (`older`) on ours: `openings` lists each tagged opening of either plan (printed `tag`, `size`, `side`, box on this page) with `counterpart` `wall` when the other plan draws the wall through there, else `opening`.",
     method: 'POST',
     path: '/api/documents/[id]/revision-compare',
     params: documentParams,

@@ -1,0 +1,8 @@
+---
+# area: documents
+improvements:
+  - >
+    Comparing a consultant's opening plan with your own floor plan now names each opening
+    by the tag printed on that plan, such as „WD 05“, and says which ones meet a continuous
+    wall in your plan. You see at once which opening has no counterpart instead of every
+    engineer's label marked as gone.
