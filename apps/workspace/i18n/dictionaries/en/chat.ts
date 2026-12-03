@@ -207,7 +207,6 @@ export const chat = {
     gapAria: 'This answer cites no sources',
     sourceNumber: 'Source {number}',
     page: 'p. {page}',
-    pages: 'pp. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
     more: '+{count} more',

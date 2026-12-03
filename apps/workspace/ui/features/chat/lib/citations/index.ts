@@ -77,3 +77,16 @@ export {
   type AnswerBodySplit,
   type BibliographyRow,
 } from './views'
+
+export {
+  sourceLabel,
+  sourceListEntries,
+  sourceListLine,
+  sourceListMarkdown,
+  sourceTitle,
+  storedSourceList,
+  withSourceList,
+  type SourceListEntry,
+  type SourceLabelOptions,
+  type SourceListOptions,
+} from './source-list'

@@ -1,7 +1,7 @@
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
 import { createMessagesSchema, listMessagesQuerySchema } from '@/lib/conversations/conversation-wire'
-import { messagesForAgent } from '@/lib/conversations/messages-for-agent'
+import { agentMessagesQuery, messagesForAgent } from '@/lib/conversations/messages-for-agent'
 import { createConversationMessages, listConversationMessages } from '@/lib/conversations/service'
 import {
   DEFAULT_MUTATION_LIMIT,
@@ -13,8 +13,10 @@ type Params = { id: string }
 
 export const GET = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const page = await listConversationMessages(session, params.id, parseQuery(request, listMessagesQuerySchema))
-    return actingReaderIsAgent() ? messagesForAgent(page, params.id, session.organizationId) : page
+    const query = parseQuery(request, listMessagesQuerySchema)
+    if (!actingReaderIsAgent()) return listConversationMessages(session, params.id, query)
+    const page = await listConversationMessages(session, params.id, agentMessagesQuery(query))
+    return messagesForAgent(page, params.id, session.organizationId, query.include)
   },
   { authz: { enforcedBy: 'listConversationMessages (requireResourceAccess)' } }
 )

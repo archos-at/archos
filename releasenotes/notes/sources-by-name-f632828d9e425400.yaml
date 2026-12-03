@@ -1,0 +1,8 @@
+---
+# area: answers
+fixes:
+  - >
+    The sources in a Word or PDF export, in a copied or shared answer, and in
+    an answer {productName} hands to another agent are now named by title,
+    edition, clause and page, such as "OIB-Richtlinie 2, Ausgabe Mai 2023,
+    Pkt. 5.1.1, S. 4", never by an internal file name.

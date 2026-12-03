@@ -29,7 +29,9 @@ import {
   answerMarkdown,
   answerMarkdownWithSources,
   hasCopyableSources,
+  type AnswerSourceLabels,
 } from '../lib/answer-markdown'
+import { useCitationStyles } from '../hooks/use-citation-styles'
 import { answerDocuments, type CitationRef, type CitedDocument } from '../lib/citations'
 import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answer'
 import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
@@ -115,21 +117,26 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     capturePosthog('report_exported', { kind: 'answer', format: 'docx' })
   }, [conversationId, messageId, exporting, t])
 
+  const styles = useCitationStyles()
+  const sourceLabels = useMemo(
+    (): AnswerSourceLabels => ({
+      heading: t('answerActions.sourcesHeading'),
+      untitled: t('answerActions.untitledSource'),
+      styles,
+    }),
+    [t, styles]
+  )
+
   const handleCopyAnswer = useCallback((): void => {
-    void copy(answerMarkdown(content, strip, cardLabel), 'plain')
-  }, [copy, content, strip, cardLabel])
+    void copy(answerMarkdown(content, strip, cardLabel, { documents, labels: sourceLabels }), 'plain')
+  }, [copy, content, strip, cardLabel, documents, sourceLabels])
 
   const handleCopyWithSources = useCallback((): void => {
     void copy(
-      answerMarkdownWithSources(body, documents, {
-        heading: t('answerActions.sourcesHeading'),
-        page: (page) => t('answerSources.page', { page }),
-        pages: (pages) => t('answerSources.pages', { pages: pages.join(', ') }),
-        untitled: t('answerActions.untitledSource'),
-      }, strip, cardLabel),
+      answerMarkdownWithSources(body, documents, sourceLabels, strip, cardLabel),
       'withSources'
     )
-  }, [copy, body, documents, t, strip, cardLabel])
+  }, [copy, body, documents, sourceLabels, strip, cardLabel])
 
   const withSources = hasCopyableSources(documents)
   const citationRefs = useMemo(
@@ -140,13 +147,8 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
 
   const handleShare = useCallback(async (): Promise<void> => {
     const text = withSources
-      ? answerMarkdownWithSources(body, documents, {
-          heading: t('answerActions.sourcesHeading'),
-          page: (page) => t('answerSources.page', { page }),
-          pages: (pages) => t('answerSources.pages', { pages: pages.join(', ') }),
-          untitled: t('answerActions.untitledSource'),
-        }, strip, cardLabel)
-      : answerMarkdown(content, strip, cardLabel)
+      ? answerMarkdownWithSources(body, documents, sourceLabels, strip, cardLabel)
+      : answerMarkdown(content, strip, cardLabel, { documents, labels: sourceLabels })
     if (!text.trim()) return
     const outcome = await shareAnswer(
       {
@@ -162,7 +164,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     } else if (outcome === 'failed') {
       toast.error(t('answerActions.copyFailed'))
     }
-  }, [withSources, body, documents, content, strip, cardLabel, t, conversationId, raiseCopied])
+  }, [withSources, body, documents, sourceLabels, content, strip, cardLabel, t, conversationId, raiseCopied])
   const canExport = Boolean(conversationId && messageId)
   const showPlainCopy = !withSources
   const copyLabel = copied === 'plain' ? t('answerActions.copied') : t('answerActions.copy')
