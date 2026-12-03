@@ -83,14 +83,15 @@ export function finishedPlanCheckFixture(): PlanCheckView {
       },
     ],
     findingList: [
-      { annotationId: '00000000-0000-4000-8000-000000000a01', documentId: FIXTURE_DOCUMENT, number: 4, page: 1, kind: 'defect', group: 'deviation', status: 'proposed', body: 'Room 0.12 reads 18.4 m², the schedule 17.9 m².', setAside: null },
-      { annotationId: '00000000-0000-4000-8000-000000000a02', documentId: FIXTURE_DOCUMENT, number: 5, page: 1, kind: 'defect', group: 'deviation', status: 'open', body: 'Room 0.14 is missing from the schedule.', setAside: null },
-      { annotationId: '00000000-0000-4000-8000-000000000a03', documentId: FIXTURE_DOCUMENT, number: 6, page: 2, kind: 'question', group: 'undecidable', status: 'proposed', body: 'The storage area carries no figure.', setAside: null },
+      { annotationId: '00000000-0000-4000-8000-000000000a01', documentId: FIXTURE_DOCUMENT, number: 4, page: 1, region: [0.18, 0.3, 0.12, 0.1], kind: 'defect', group: 'deviation', status: 'proposed', body: 'Room 0.12 reads 18.4 m², the schedule 17.9 m².', setAside: null },
+      { annotationId: '00000000-0000-4000-8000-000000000a02', documentId: FIXTURE_DOCUMENT, number: 5, page: 1, region: [0.42, 0.52, 0.1, 0.12], kind: 'defect', group: 'deviation', status: 'open', body: 'Room 0.14 is missing from the schedule.', setAside: null },
+      { annotationId: '00000000-0000-4000-8000-000000000a03', documentId: FIXTURE_DOCUMENT, number: 6, page: 2, region: [0.6, 0.25, 0.08, 0.08], kind: 'question', group: 'undecidable', status: 'proposed', body: 'The storage area carries no figure.', setAside: null },
       {
         annotationId: '00000000-0000-4000-8000-000000000a04',
         documentId: FIXTURE_DOCUMENT,
         number: 7,
         page: 2,
+        region: [0.3, 0.62, 0.1, 0.08],
         kind: 'defect',
         group: 'deviation',
         status: 'dismissed',

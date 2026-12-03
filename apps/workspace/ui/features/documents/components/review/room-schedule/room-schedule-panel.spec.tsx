@@ -223,7 +223,7 @@ describe('the room schedule check in the review', () => {
 
     const earlier = await screen.findByTestId('not-raised-earlier')
     expect(screen.queryByText('0 deviations marked')).not.toBeInTheDocument()
-    expect(earlier).toHaveTextContent('One set aside earlier, not raised again')
+    expect(earlier).toHaveTextContent('One finding dismissed earlier was not raised again')
     await userEvent.click(within(earlier).getByText('Show'))
     expect(earlier).toHaveTextContent('Agreed with the client · Wardrobe built in · Anna Weber')
   })

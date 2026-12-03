@@ -17693,7 +17693,7 @@
       "get": {
         "operationId": "plan-check-get",
         "summary": "Read a plan check: files, check points, findings and coverage",
-        "description": "One plan check: files and revisions, check points with outcome and reason, findings (annotation ids), counts and coverage.",
+        "description": "One plan check: files and revisions, check points with outcome and reason, findings (annotation ids, each with its page and its place as [x, y, w, h] in page shares), counts and coverage.",
         "tags": [
           "review"
         ],

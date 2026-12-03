@@ -51,7 +51,7 @@ export const planCheckOperations = [
     domain: 'review',
     summary: 'Read a plan check: files, check points, findings and coverage',
     description:
-      'One plan check: files and revisions, check points with outcome and reason, findings (annotation ids), counts and coverage.',
+      'One plan check: files and revisions, check points with outcome and reason, findings (annotation ids, each with its page and its place as [x, y, w, h] in page shares), counts and coverage.',
     method: 'GET',
     path: '/api/projects/[id]/plan-checks/[checkId]',
     params: checkParams,

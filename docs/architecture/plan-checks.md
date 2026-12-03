@@ -131,25 +131,45 @@ changed in Platform → Skills in the same release.
 |---|---|
 | "Check plans" on two or more selected files | `ui/features/documents/components/selection-bar.tsx`, wired in `file-workspace.tsx` |
 | "Check plans…" in the review's header | `ui/features/documents/components/review/plan-check-action.tsx` |
-| The dialog: files with revision and role, focus chips, purpose, then the check plan | `ui/features/plan-checks/components/plan-check-dialog.tsx` |
-| The check plan with Start, Change, Discard | `ui/features/plan-checks/components/plan-check-plan.tsx` |
-| The check's page: header, live progress, findings by group, what was not checked, the cover sheet | `app/app/(shell)/projects/[id]/checks/[checkId]/`, `ui/features/plan-checks/components/plan-check-page.tsx` |
+| The dialog: files with revision and their role ("To check" or "Reference", one choice each), focus chips, purpose, then the check plan | `ui/features/plan-checks/components/plan-check-dialog.tsx` |
+| The check plan with Start check, Edit, Discard | `ui/features/plan-checks/components/plan-check-plan.tsx` |
+| The check's page: header; while it runs, each point checked, being checked or waiting; once ended, the result (a headline, the agent's summary, three counts: checked, to decide, couldn't check, and the next step); findings by group, each with a crop of the plan at its mark; what could not be checked; the cover sheet | `app/app/(shell)/projects/[id]/checks/[checkId]/`, `ui/features/plan-checks/components/plan-check-page.tsx` |
 | The chat card (`plan_check`, live) | `packages/agent/src/agent/cards/plan_check_card.py`, emitted by `tools/workspace/cards.py` from a `plan-check-create` result; drawn by `ui/features/plan-checks/components/plan-check-card.tsx` |
 | The preview | `/dev/plan-check` |
 
 The check's page lists the review beside it at desk width (`peek-room.ts`,
 `open-review.ts` treat the check's path as the chat's): a finding opens its
 place in the existing review with its marks; on a phone it opens the files'
-review. Taking a finding over or discarding it is the annotation's own
-proposal decision (`updateAnnotation` with `expectedStatus: 'proposed'`). The
-cover sheet is the project protocol export filtered to the check
-(`planCheckId` on `projectProtocolQuerySchema`). The page reads the check
-again every four seconds while it runs and the tab is visible.
+review. Each finding shows a crop of its sheet at its mark, drawn in the
+browser from the compared revision by `PageRegionThumbnail` (the same crop the
+inbox and the revision compare show), from `region` in `plan-check-get`: the
+mark's box as `[x, y, w, h]` in page shares, or the region around a pin
+(`markRegion` in `bff/annotations/types.ts`). Nothing is stored for it.
+Confirming a finding ("Confirm", the review's "take over") is the annotation's
+own proposal decision (`updateAnnotation` with `expectedStatus: 'proposed'`);
+dismissing it is setting it aside, below.
+
+**The result.** Once a check has ended, its headline says what waits for the
+person: how many findings need a decision (a proposal not set aside, a match
+excluded), else "All findings decided", else no deviations found. Three counts
+stand under it: the points checked of all, the findings to decide, and the
+points that could not be checked (not checked, not decidable, and, on an ended
+check, any never reached, with the reason `run_stopped`). While findings wait,
+the next step says to confirm or dismiss them and the cover sheet is the quiet
+press; once none waits, downloading the cover sheet is the area's one primary.
+`checkResult` in `ui/features/plan-checks/lib/findings.ts` counts it, and the
+chat card says the same headline. The cover sheet is the project protocol
+export filtered to the check (`planCheckId` on `projectProtocolQuerySchema`).
+The page reads the check again every four seconds while it runs and the tab
+is visible.
 
 **Findings by group.** A finding's group is the annotation's finding state
 (`document_annotations.finding`, migration 0286: deviation, undecidable, met,
 not read); an annotation without one is grouped by its kind (`findingGroupOf`):
-a defect is a deviation, a question is not decidable, a hint is a note.
+a defect is a deviation, a question is not decidable, a hint is a note. The
+page names the groups in the architect's words: Deviations, To clarify,
+Couldn't read, Notes, Matches (folded); a finding's file is named only when
+the findings lie on more than one.
 
 ## Set aside, not raised again
 
@@ -210,10 +230,11 @@ set-aside one in `details.notRaised`. The batch and the agent's marks answer
 result says it in one line, and the `plan-checks` skill (migration
 `0293_plan_checks_skill_set_aside.sql`) tells it never to propose them again.
 
-**What the person sees.** On the check's page a live finding offers "Set
-aside" beside "Take over"; it opens the three reasons and an optional line,
-and one tap sets it aside (`ui/features/plan-checks/components/set-aside.tsx`).
-Set-aside findings move to their own "Set aside" group, each with its reason
-and "Undo". Under the findings one quiet line says "2 set aside earlier, not
-raised again", and "Show" lists them with their reasons. The room-schedule
-panel and the count's findings say the same line after marking.
+**What the person sees.** On the check's page a live finding offers "Dismiss"
+(German „Beiseitelegen“) beside "Confirm"; it opens the three reasons and an
+optional line, and one tap sets it aside
+(`ui/features/plan-checks/components/set-aside.tsx`). Set-aside findings move
+to their own "Dismissed" group, each with its reason and "Undo". Under the
+findings one quiet line says "2 findings dismissed earlier were not raised
+again", and "Show" lists them with their reasons. The room-schedule panel and
+the count's findings say the same line after marking.
