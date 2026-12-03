@@ -1,13 +1,26 @@
 import { Forbidden } from 'payload';
-import { describe, expect, it } from 'vitest';
-import { draftsUnlessPublisher, livePosts, mayWrite } from '../src/access/editorial';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  deletePosts,
+  draftsUnlessPublisher,
+  livePosts,
+  mayWrite,
+  readPostVersions,
+  readPosts,
+  writePosts,
+} from '../src/access/editorial';
 import type { Principal } from '../src/access/roles';
 
 type HookArg = Parameters<typeof draftsUnlessPublisher>[0];
+type AccessArg = Parameters<typeof readPosts>[0];
+type WriteArg = Parameters<typeof writePosts>[0];
 
 type HookInput = { args: unknown; operation: string; overrideAccess?: boolean; req: { user: Principal } };
 
 const hookArg = (input: HookInput): HookArg => ({ ...input }) as HookArg;
+const accessArg = (user: Principal): AccessArg => ({ req: { user } }) as AccessArg;
+const writeArg = (user: Principal, data?: { _status?: unknown }): WriteArg =>
+  ({ req: { user }, data }) as WriteArg;
 
 describe('livePosts', () => {
   it('a date with milliseconds', () => {
@@ -56,6 +69,73 @@ describe('mayWrite', () => {
 
   it('an editor writes when the status is null', () => {
     expect(mayWrite({ role: 'editor' }, { _status: null })).toBe(true);
+  });
+});
+
+describe('readPosts', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-05T10:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('an editor reads every post', () => {
+    expect(readPosts(accessArg({ role: 'editor' }))).toBe(true);
+  });
+
+  it('the website reads the posts that are live and due', () => {
+    expect(readPosts(accessArg({ role: 'website' }))).toEqual({
+      and: [
+        { _status: { equals: 'published' } },
+        { publishedAt: { less_than_equal: '2026-11-05T10:00:00.000Z' } },
+      ],
+    });
+  });
+
+  it('the hand-off reads the posts that are live and due', () => {
+    expect(readPosts(accessArg({ role: 'social-handoff' }))).toEqual({
+      and: [
+        { _status: { equals: 'published' } },
+        { publishedAt: { less_than_equal: '2026-11-05T10:00:00.000Z' } },
+      ],
+    });
+  });
+
+  it('nobody signed in reads no post', () => {
+    expect(readPosts(accessArg(null))).toBe(false);
+  });
+});
+
+describe('writePosts', () => {
+  it('an editor cannot write published data', () => {
+    expect(writePosts(writeArg({ role: 'editor' }, { _status: 'published' }))).toBe(false);
+  });
+
+  it('an agent writes a draft', () => {
+    expect(writePosts(writeArg({ role: 'agent' }, { _status: 'draft' }))).toBe(true);
+  });
+});
+
+describe('deletePosts', () => {
+  it('a publisher deletes a post', () => {
+    expect(deletePosts(accessArg({ role: 'publisher' }))).toBe(true);
+  });
+
+  it('an editor deletes no post', () => {
+    expect(deletePosts(accessArg({ role: 'editor' }))).toBe(false);
+  });
+});
+
+describe('readPostVersions', () => {
+  it('an editor reads the versions', () => {
+    expect(readPostVersions(accessArg({ role: 'editor' }))).toBe(true);
+  });
+
+  it('the website reads no version', () => {
+    expect(readPostVersions(accessArg({ role: 'website' }))).toBe(false);
   });
 });
 

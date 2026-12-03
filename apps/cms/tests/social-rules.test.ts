@@ -1,9 +1,11 @@
+import { Forbidden } from 'payload';
 import { describe, expect, it } from 'vitest';
 import type { Principal } from '../src/access/roles';
 import {
   contentWritable,
   createSocialPosts,
   deleteSocialPosts,
+  guardSocialStatus,
   HANDED_OVER,
   notByHandoff,
   readSocialPosts,
@@ -17,9 +19,12 @@ import {
 
 type AccessArg = Parameters<typeof readSocialPosts>[0];
 type FieldArg = Parameters<typeof contentWritable>[0];
+type ChangeArg = Parameters<typeof guardSocialStatus>[0];
 
 const accessArg = (user: Principal): AccessArg => ({ req: { user } }) as AccessArg;
 const fieldArg = (user: Principal, doc?: { status?: string }): FieldArg => ({ req: { user }, doc }) as FieldArg;
+const changeArg = (user: Principal, data: { status?: string }): ChangeArg =>
+  ({ data, originalDoc: {}, operation: 'create', req: { user } }) as ChangeArg;
 
 describe('socialMoveExists', () => {
   it('a new post starts as a draft', () => {
@@ -268,5 +273,27 @@ describe('notByHandoff', () => {
 
   it('an editor writes the field', () => {
     expect(notByHandoff(fieldArg({ role: 'editor' }))).toBe(true);
+  });
+});
+
+describe('guardSocialStatus', () => {
+  it('an agent creates a draft', async () => {
+    await expect(guardSocialStatus(changeArg({ role: 'agent' }, { status: 'draft' }))).resolves.toEqual({
+      status: 'draft',
+    });
+  });
+
+  it('an agent cannot create a published post', async () => {
+    await expect(guardSocialStatus(changeArg({ role: 'agent' }, { status: 'published' }))).rejects.toThrow(Forbidden);
+  });
+
+  it('the website creates no post', async () => {
+    await expect(guardSocialStatus(changeArg({ role: 'website' }, { status: 'draft' }))).rejects.toThrow(Forbidden);
+  });
+
+  it('no user leaves the data alone', async () => {
+    await expect(guardSocialStatus(changeArg(null, { status: 'published' }))).resolves.toEqual({
+      status: 'published',
+    });
   });
 });
