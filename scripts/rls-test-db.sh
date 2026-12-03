@@ -202,77 +202,56 @@ run_step() {
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
 release_databases
-# Site resolution: alone and first. It asserts that no territory record holds a
-# Gemeinde yet (no_territory), and the platform suite in the batch below releases
-# that territory; in one batch whichever ran first decided the outcome (seen
-# 2026-11-10 once the batch's timing moved).
-echo "==> running the site-resolution suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step site-resolution npx vitest run
-echo "==> running the isolation, tenant keys, BIM query, memory consolidation, personal memory, profile-binding, legal-hold, chat-erasure, restricted-use, cross-project use, similar passages, project intake, run-reconciler, usage-ledger, answer-feedback, restricted memory, download-log, Papierkorb, closed-project, Steckbrief, Ausmisten, upload batches, quarantine decisions, the agent's proposed operations and solo reads, restricted-feedback, revision-subject, the hold on a document, permit-record, push subscription, inbox paging, Anmerkungen, Offene Punkte, folder cards and search providers, workspace search, inbound mail and mail thread suites as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step batch npx vitest run
 
-# Editions in time: alone, after the platform suite, since both release
-# Austria's territory and a release over one moved since a request was opened
-# is a 409 by design. In one batch the two raced, and whichever opened its
-# request first lost (seen 2026-11-10 once a file joined the batch).
-echo "==> running the editions-in-time suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step editions-in-time npx vitest run
+# Every group below that shares state with another (a territory it releases, the
+# job queue it sweeps) gets its own copy of the migrated database, taken before
+# any suite writes, and all groups run at once. Serial, they took 94 s of CI's
+# 2026-12-03 run: the batch 46 s, the six solo suites 17 s, the job-queue files
+# one at a time 24 s.
+#  - site-resolution asserts no territory holds a Gemeinde yet; the platform suite
+#    in the batch releases one (seen racing 2026-11-10).
+#  - editions-in-time, the onboarding door (ADR-0170), the synthetic country and the
+#    PDF source (ADR-0174) each release a territory, and a release over one moved
+#    since a request was opened is a 409 by design.
+#  - release transfer and carry use their own databases (release_databases), in turn.
+#  - the job-queue, scheduler, country-pack, visibility and Papierkorb suites take and
+#    sweep whole tables, so within a shard they still run one file at a time; each of
+#    the QUEUE_SHARDS shards has its own copy. `orchestrator.integration.spec.ts`
+#    skips without a Hatchet engine.
+QUEUE_SHARDS="${RLS_QUEUE_SHARDS:-4}"
+SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source"
+app_url() { echo "postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/$1"; }
+clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_app OWNER $OWNER;"; }
+for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done
+for shard in $(seq 1 "$QUEUE_SHARDS"); do clone_db "grid_queue_$shard"; done
 
-# The onboarding door (ADR-0170): a scripted client takes AT-9 through the
-# platform door to a stable release. Alone and after the platform suite, since
-# both release Austria's territories and a release over one moved since a
-# request was opened is a 409 by design.
-echo "==> running the onboarding door suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step onboarding-door npx vitest run
+solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" npx vitest run; }
+releases() { run_step release-transfer env $RELEASE_URLS npx vitest run && run_step carry env $RELEASE_URLS npx vitest run; }
+queue_shard() {
+  TEST_DATABASE_URL="$(app_url "grid_queue_$1")" TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_queue_$1" \
+    run_step one-at-a-time npx vitest run --no-file-parallelism --passWithNoTests --shard="$1/$QUEUE_SHARDS"
+}
+batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch npx vitest run; }
 
-# The onboarding tooling (ADR-0174): a scripted client onboards the synthetic
-# country XA (a source record, its testing hosts, an advice policy, counsel's
-# approval) and the source monitor opens a change request when the source changes.
-echo "==> running the synthetic country suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step synthetic-country npx vitest run
-
-# A source whose documents are PDFs (ADR-0174 amendment): a pdf_document source
-# record, a real public PDF captured through it, and a quote from its page 2
-# that passes KC-6. Its own synthetic country (XP), so it shares no territory.
-echo "==> running the PDF source suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step pdf-source npx vitest run
-
-# A country's release, exported from one deployment's database and imported as a
-# draft into another's (rollover-to-prod, step 2). Its own two databases.
-echo "==> running the release transfer suite as app_rw"
-run_step release-transfer env $RELEASE_URLS npx vitest run
-
-# Reviewed releases carried to a deployment by the promotion (ADR-0181): its own database.
-echo "==> running the knowledge carry suite as app_rw"
-run_step carry env $RELEASE_URLS npx vitest run
-
-# The tenant suites above may leave queued jobs behind: Ausmisten bins a
-# subfolder, and a Papierkorb delete queues its purge takeover and a refused
-# one its restore. The job-queue suites claim from the whole table and expect
-# only their own seeds, so they start from an empty one.
-$PSQL -d grid_app -v ON_ERROR_STOP=1 -q -c "DELETE FROM bff_job_queue" >/dev/null
-
-# The job-queue suites take and sweep ONE table, whichever lane a job is in, so
-# run in parallel they take each other's seeded jobs. One file at a time. The
-# scheduler's due-scan is the same shape over task_definitions, every tenant's.
-# `orchestrator.integration.spec.ts` also needs an engine (HATCHET_CLIENT_TOKEN and
-# HATCHET_CLIENT_HOST_PORT, CI's hatchet-lite); without one it skips.
-# The country-pack suite publishes Austria's real territory ids, which the
-# platform suite above publishes too: alone, so neither publish meets the other's.
-# The visibility suite reads the owner's URL to check the office predicate with
-# the row policy bypassed (`store/visibility.ts`).
-# The Papierkorb suites sweep the same deletion queue (`claimable()` in each), so
-# they run one at a time too.
-echo "==> running the job-queue and scheduling suites one file at a time as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_app" \
-  run_step one-at-a-time npx vitest run --no-file-parallelism
+STEP_LOGS="$WORKDIR/steps"
+mkdir -p "$STEP_LOGS"
+groups=()
+start_group() { ("${@:2}") >"$STEP_LOGS/$1.log" 2>&1 & groups+=("$!:$1"); }
+start_group batch batch
+for step in $SOLO_STEPS; do start_group "$step" solo "$step"; done
+start_group releases releases
+for shard in $(seq 1 "$QUEUE_SHARDS"); do start_group "queue-$shard" queue_shard "$shard"; done
+echo "==> running ${#groups[@]} groups of suites at once as app_rw, each in its own database"
+failed=()
+for group in "${groups[@]}"; do
+  if ! wait "${group%%:*}"; then failed+=("${group#*:}"); fi
+  echo "==> ${group#*:}"
+  cat "$STEP_LOGS/${group#*:}.log"
+done
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "error: these groups failed: ${failed[*]}" >&2
+  exit 1
+fi
 
 # A function, a table and a view created by a superuser (a restore, a hand-run
 # script) are what made `ALTER FUNCTION … RENAME` in migration 0190 fail on
