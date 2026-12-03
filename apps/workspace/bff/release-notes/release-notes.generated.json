@@ -833,6 +833,22 @@
         },
         {
           "section": "fixes",
+          "area": "building-law",
+          "text": {
+            "en": "An answer on which OIB edition binds in a Land now keeps the building-technology ordinance it cites as a source, where it used to drop it when the answer wrote the ordinance's name or section a little differently.",
+            "de": "Eine Antwort darauf, welche Ausgabe der OIB-Richtlinien in einem Bundesland verbindlich ist, behält die Bautechnikverordnung, die sie zitiert, jetzt als Quelle. Bisher fiel sie weg, wenn die Antwort Titel oder Paragraf der Verordnung etwas anders schrieb."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "building-law",
+          "text": {
+            "en": "Without a known site, a question about a limit or a distance is answered with a question for the site, and no longer with a figure from a guideline.",
+            "de": "Ist der Standort nicht bekannt, beantwortet ARCHOS eine Frage nach einem Grenzwert oder einer Entfernung mit der Frage nach dem Standort und nennt keine Zahl aus einer Richtlinie mehr."
+          }
+        },
+        {
+          "section": "fixes",
           "area": "documents",
           "text": {
             "en": "A mark carried over to the next revision of a plan now lands where it belongs on the new sheet, even when the sheet was cut or shifted, instead of at its old position.",
