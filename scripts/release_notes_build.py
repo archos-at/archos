@@ -155,8 +155,8 @@ def collect_strings(groups: list[dict[str, Any]]) -> list[str]:
 
 
 GENERATED = (
-    "GENERATED FILE, do not edit. Written by scripts/release_notes.py from releasenotes/ and committed "
-    "by .github/workflows/release-notes.yml on merge to develop. Regenerate with `task release:changelog`."
+    "GENERATED FILE, not in git. Written by scripts/release_notes.py from releasenotes/ when the app or "
+    "the website is installed or its image is built. Regenerate with `task release:artifacts`."
 )
 
 

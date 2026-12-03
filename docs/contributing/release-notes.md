@@ -32,13 +32,18 @@ way and kept in the repository: the notes are product news, not a bug register.
   `no-release-note` label instead. The job reads the label when it runs, so
   a label added after the push needs only a re-run of the **Repo checks**
   job, not a new commit.
-- **Destinations:** the pipeline writes two artifacts.
+- **Destinations:** the pipeline writes two artifacts, neither in git.
   `apps/workspace/bff/release-notes/release-notes.generated.json` (every customer
   note with its section and area, both languages) is read by the app's
   `/app/whats-new` and by `GET /api/release-notes`, which is also the agent door's
   `release-note-list`. `apps/website/src/data/changelog.json` (the weekly
   summaries, both languages) is rendered by `apps/website/src/views/ChangelogView.astro`.
-  Both images are built from the repo (`ci/image_inputs.py`).
+  `task workspace:install` and `task website:install` build both
+  (`task release:artifacts`, without translating), and so does CI before it
+  builds the `frontend` and `web` images (`ci/image_inputs.py` counts the notes
+  among their inputs). A checkout that skipped the install fails to compile
+  with `Cannot find module './release-notes.generated.json'`: run
+  `task release:artifacts`.
 - **Reader:** the architect using the product. Not the reviewer of your diff, and not
   the people who run the platform.
 
@@ -298,22 +303,23 @@ under Profil. The rules: ADR-0156, "Amendment".
 
 ## What happens on merge
 
-1. The PR merges to `develop`.
-2. [`release-notes.yml`](../../.github/workflows/release-notes.yml) runs
-   `scripts/release_notes.py publish`, which reads the notes as files; each new
-   English sentence is translated into German once and cached in
-   `releasenotes/translations/de.json`.
-3. Both regenerated artifacts, `apps/workspace/bff/release-notes/release-notes.generated.json`
-   and `apps/website/src/data/changelog.json`, are committed back to
-   `develop`. Publishing runs on pushes to `develop` only, and the push is
-   authenticated as the `RELEASE_PAT` owner when that secret is set (falling
-   back to `GITHUB_TOKEN`), because the branch ruleset requires changes to
-   arrive via pull request.
-4. That commit changes `apps/workspace` and `apps/website`, so CI rebuilds both
-   images, the staging deploy rolls them out, and the note is in the app (and
-   the summary on the site). (Until 2026-10-29
-   the file lived in the retired public site, which no image built: the bot's
-   commits from before then changed a file nothing served.)
+1. The PR merges to `develop`, and CI runs on the push.
+2. Its `release-notes-publish` job runs `scripts/release_notes.py publish`,
+   which reads the notes as files; each new English sentence is translated into
+   German once and cached in `releasenotes/translations/de.json`. The two
+   artifacts go to the same run's `image-push` job, which builds them into the
+   `frontend` and `web` images, so the note reaches staging with the commit
+   that added it.
+3. When a sentence was new, [`ci/commit_release_note_translations.sh`](../../ci/commit_release_note_translations.sh)
+   commits only `de.json` to `develop`, with `[skip ci]`: the images already
+   carry that German, so the commit has nothing to test. A `develop` that moved
+   on meanwhile is merged entry by entry, and a German sentence `develop`
+   already holds wins, so a hand correction is never overwritten. The push is
+   authenticated as the `RELEASE_PAT` owner, because the branch ruleset
+   requires changes to arrive via pull request.
+
+A pull request that only adds a note builds no image: the image hash of a pull
+request leaves the notes out (`plan_pull_request`), the push run counts them.
 
 ### Translation
 
@@ -331,20 +337,16 @@ publishes the English text on the German page, with a warning in the log.
 
 German on the page follows German typography: „…“ quotes and the spaced
 Gedankenstrich (–), never the English em dash. To fix a machine translation,
-edit the German side of the entry in `de.json` and run `task release:changelog`.
+edit the German side of the entry in `de.json` and run `task release:artifacts`.
 The cache is the source of truth and the translator never overwrites an entry
 that exists.
 
 ### The generated files
 
-Both artifacts are generated. Do not edit them; if two branches conflict in
-one, regenerate rather than hand-merge:
-
-```bash
-task release:changelog
-```
-
-They are committed, and the images are built from them as they stand.
+Both artifacts are built, never committed (`.gitignore`), so two branches
+cannot conflict in them. `task release:artifacts` rebuilds them from the notes
+and the cached German; `task release:changelog` also translates what is new,
+with `OPENROUTER_API_KEY` set.
 
 ## Setup checklist (once, per repository)
 
@@ -364,4 +366,5 @@ They are committed, and the images are built from them as they stand.
 | `task release:stamp` | Date every note that has no `# date:` line with today |
 | `task release:lint` | The house rules (CI runs them); also checks the area and date lines and `summaries.yaml` |
 | `task release:week -- <week>` | One week's customer notes by area, to write its summary from |
-| `task release:changelog` | Regenerate both artifacts (app and website) |
+| `task release:artifacts` | Build both artifacts (app and website) from the cached German |
+| `task release:changelog` | The same, translating new sentences first (needs `OPENROUTER_API_KEY`) |

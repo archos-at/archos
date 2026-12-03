@@ -68,6 +68,11 @@ tasks:
     cmds:
       - '{{.RELNOTES}} week {{.CLI_ARGS}}'
 
+  release:artifacts:
+    desc: Build the app's release notes and the website's changelog from releasenotes/, with the translations already cached (no API call)
+    cmds:
+      - '{{.RELNOTES}} publish --no-translate'
+
   release:changelog:
     desc: Regenerate the public changelog (website) and the customer list (app) from the notes
     cmds:

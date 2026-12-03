@@ -6,6 +6,7 @@ tasks:
     dir: '{{.UI}}'
     cmds:
       - bun install --frozen-lockfile
+      - task: release:artifacts
 
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports

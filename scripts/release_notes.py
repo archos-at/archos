@@ -107,15 +107,6 @@ def _report_due(due: list[str]) -> None:
 def cmd_publish(args: argparse.Namespace) -> int:
     rendered, untranslated, due, state = _render(args)
     _report_due(due)
-    if args.check:
-        stale = [path for path, text in rendered.items() if not path.exists() or path.read_text("utf-8") != text]
-        for path in stale:
-            print(f"{path} is out of date with releasenotes/. Run `task release:changelog`.", file=sys.stderr)
-        if stale:
-            return 1
-        print(f"Both artifacts are up to date ({len(state['strings'])} strings).")
-        return 0
-
     for path, text in rendered.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
@@ -151,6 +142,15 @@ def cmd_stamp(args: argparse.Namespace) -> int:
             path.write_text(dated, encoding="utf-8")
             stamped += 1
     print(f"Dated {stamped} note(s) {day}.")
+    return 0
+
+
+def cmd_keep_translations(args: argparse.Namespace) -> int:
+    target = Path(args.translations)
+    kept = load_translations(target)
+    added = {key: entry for key, entry in load_translations(Path(args.source)).items() if key not in kept}
+    save_translations(target, {**kept, **added})
+    print(f"Kept {len(added)} new translation(s) in {target.name}.")
     return 0
 
 
@@ -200,11 +200,6 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="fail instead of publishing an English sentence to a German reader",
     )
-    publish.add_argument(
-        "--check",
-        action="store_true",
-        help="verify the committed artifacts match the notes; write nothing",
-    )
     publish.set_defaults(func=cmd_publish)
 
     new = sub.add_parser("new", help="start a note for the change you are making, dated today")
@@ -216,6 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     stamp_notes = sub.add_parser("stamp", help="write today's date into every note that has none")
     stamp_notes.add_argument("--notes-dir", default=str(NOTES_DIR))
     stamp_notes.set_defaults(func=cmd_stamp)
+
+    keep = sub.add_parser("keep-translations", help="add the translations another cache has and this one lacks")
+    keep.add_argument("source", help="the cache a publish run wrote")
+    keep.add_argument("--translations", default=str(TRANSLATIONS_FILE))
+    keep.set_defaults(func=cmd_keep_translations)
 
     week = sub.add_parser("week", help="list one week's customer notes by area, to write its summary from")
     week.add_argument("week", help="an ISO week id, such as 2026-W44")
