@@ -308,6 +308,42 @@ class TestSummarizeChange:
         newer = _doc("b.pdf", summary="Grundriss EG.", sheets=(SheetFacts(page=1, scale="1:50"),))
         assert settled_change(older, newer) == (False, None)
 
+    def test_the_same_summaries_over_a_changed_index_or_drawing_number_are_not_settled(self):
+        older = _doc(
+            "a.pdf", summary="Grundriss EG.", sheets=(SheetFacts(page=1, drawing_number="101", revision_index="B"),)
+        )
+        newer = _doc(
+            "b.pdf", summary="Grundriss EG.", sheets=(SheetFacts(page=1, drawing_number="101", revision_index="C"),)
+        )
+        assert settled_change(older, newer) == (False, None)
+        renumbered = _doc(
+            "c.pdf", summary="Grundriss EG.", sheets=(SheetFacts(page=1, drawing_number="102", revision_index="B"),)
+        )
+        assert settled_change(older, renumbered) == (False, None)
+
+    def test_the_same_summaries_over_a_changed_title_block_are_not_settled(self):
+        older = _doc("a.pdf", summary="Grundriss EG.", revision_facts={"revision": "B", "scale": "1:100"})
+        newer = _doc("b.pdf", summary="Grundriss EG.", revision_facts={"revision": "B", "scale": "1:50"})
+        assert settled_change(older, newer) == (False, None)
+
+    def test_a_sheet_that_changed_past_the_prompt_budget_still_reaches_the_model(self):
+        same = tuple(SheetFacts(page=page, drawing_number=f"{page}", scale="1:100") for page in range(1, 13))
+        older = _doc(
+            "a.pdf", summary="Plansatz.", sheets=(*same, SheetFacts(page=13, drawing_number="13", scale="1:100"))
+        )
+        newer = _doc(
+            "b.pdf", summary="Plansatz.", sheets=(*same, SheetFacts(page=13, drawing_number="13", scale="1:50"))
+        )
+
+        prompt = build_change_prompt(older, newer)
+
+        older_sheets = json.loads(prompt.split("Older Fassung:\n", 1)[1].split("\n\nNewer Fassung:", 1)[0])["sheets"]
+        newer_sheets = json.loads(prompt.split("Newer Fassung:\n", 1)[1])["sheets"]
+        assert len(newer_sheets) == 12
+        assert {"page": 13, "drawing_number": "13", "scale": "1:50"} in newer_sheets
+        assert {"page": 13, "drawing_number": "13", "scale": "1:100"} in older_sheets
+        assert [sheet["page"] for sheet in newer_sheets] == sorted(sheet["page"] for sheet in newer_sheets)
+
     def test_a_failed_call_and_no_model_are_none(self):
         llm = MagicMock()
         llm.invoke.side_effect = RuntimeError("model down")
