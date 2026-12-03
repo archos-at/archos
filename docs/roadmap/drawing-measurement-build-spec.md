@@ -1049,11 +1049,14 @@ exactly.
   * *One reading per page* (`drawings/sheet_reading.py`, ADR-0064 use 14). It decides
     which printed texts label rooms, which legend line says what each means, and
     whether each unlabelled space is a room and what for. It is one decision call per
-    page, kept with the sheet (per document version). Each label takes, from the
-    heaviest weight to the lightest, the face holding that one label
-    (`sheet_rooms._outline_for`). A label whose walls do not close is listed as "seen
-    on the sheet, area not measured", with empty `points`. Faces nobody claims are
-    dropped. Without the decision model the closed outlines are listed as before. The
+    page, kept with the sheet (per document version). A printed measure (an area
+    alone, a decimal figure on a dimension line, a level, an opening size or a scale
+    note) is never offered as a label. Each label takes, from the heaviest weight to
+    the lightest, the face holding that one label, the lines of one room stamp
+    counting once (`room_reading.read_rooms`). A label whose walls do not close is
+    listed as "seen on the sheet, area not measured", with empty `points`. An
+    unlabelled space is offered only where walls close it, not dimension lines alone
+    (`room_reading._walled`). Faces nobody claims are dropped. Without the decision model the closed outlines are listed as before. The
     wire adds `label`, `name` and `use` to a room and `read` to the list.
   * *Count, one kind in an area* (`sheet_count.count`, `symbol_candidates.py`,
     `symbol_look.py`). The area is two corners, or none for the page. The kind is a

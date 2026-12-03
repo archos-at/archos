@@ -12,6 +12,7 @@ from typing import get_args
 
 from agent.common import decisions
 from agent.drawings import sheet_figures
+from agent.drawings import sheet_scale
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
@@ -26,6 +27,7 @@ MAX_LABELS = 40
 MAX_LINES = 200
 MAX_SPACES = 40
 MAX_LABEL_CHARS = 30
+_MEASURES = ("scale_note", "level_mark", "opening_size")
 MAX_LINE_CHARS = 80
 LIKELY = 0.5
 ALSO_MEANT = 0.2
@@ -207,11 +209,18 @@ def _key(text: str) -> str:
     return " ".join(text.split())
 
 
+def _a_measure(sheet: Sheet, figure: Figure) -> bool:
+    kind = sheet_figures.classify(figure)
+    if kind in _MEASURES or sheet_figures.only_an_area(figure):
+        return True
+    return sheet_figures.is_decimal(figure) and sheet_scale.dimension_ends(sheet, figure) is not None
+
+
 def label_candidates(sheet: Sheet, inside: Callable[[Point], bool]) -> list[LabelCandidate]:
     places: dict[str, list[Point]] = {}
     for figure in sheet.figures:
         text = _key(figure.text)
-        if not text or len(text) > MAX_LABEL_CHARS or not inside(figure.centre):
+        if not text or len(text) > MAX_LABEL_CHARS or not inside(figure.centre) or _a_measure(sheet, figure):
             continue
         places.setdefault(text, []).append(figure.centre)
     ordered = sorted(places.items(), key=lambda item: (-len(item[1]), item[0]))

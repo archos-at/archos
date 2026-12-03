@@ -1,0 +1,8 @@
+---
+# area: documents
+fixes:
+  - |
+    Every room of a plan is found when its name and area are printed on two
+    lines: the area line no longer counts as a second room, and dimension
+    figures, the dimension band around the building and the title block are
+    never listed as rooms.
