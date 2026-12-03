@@ -1635,10 +1635,10 @@
    "name": "site-photo-check",
    "domain": "review",
    "summary": "Say which open marks a site photo shows",
-   "description": "Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. Never resolves: where `proposal` is resolve, ask the person first.",
+   "description": "Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. An uploaded photo is checked on its own: read `site-photo-check-get` first. Never resolves.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"site-photo-check\",\"domain\":\"review\",\"summary\":\"Say which open marks a site photo shows\",\"description\":\"Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. Never resolves: where `proposal` is resolve, ask the person first.\",\"annotations\":{\"title\":\"Say which open marks a site photo shows\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"site-photo-check\",\"domain\":\"review\",\"summary\":\"Say which open marks a site photo shows\",\"description\":\"Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. An uploaded photo is checked on its own: read `site-photo-check-get` first. Never resolves.\",\"annotations\":{\"title\":\"Say which open marks a site photo shows\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "site-photo-check-get",
@@ -1648,6 +1648,15 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"site-photo-check-get\",\"domain\":\"review\",\"summary\":\"Read a site photo’s last check\",\"description\":\"The marks the photo in `id` was found to show, with each verdict.\",\"annotations\":{\"title\":\"Read a site photo’s last check\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "site-photo-proposal-decide",
+   "domain": "review",
+   "summary": "Close a mark a site photo shows fixed, or say not yet",
+   "description": "`close` resolves the mark `annotationId` the photo `id` shows fixed, with a note naming the photo; `not_yet` drops the proposal for this photo. Only on the person’s word.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"site-photo-proposal-decide\",\"domain\":\"review\",\"summary\":\"Close a mark a site photo shows fixed, or say not yet\",\"description\":\"`close` resolves the mark `annotationId` the photo `id` shows fixed, with a note naming the photo; `not_yet` drops the proposal for this photo. Only on the person’s word.\",\"annotations\":{\"title\":\"Close a mark a site photo shows fixed, or say not yet\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The mark’s id, from `site-photo-check-get`.\"}},\"required\":[\"id\",\"annotationId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"close\",\"not_yet\"]}},\"required\":[\"decision\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "answer-feedback-list",
@@ -2905,23 +2914,23 @@
   "list proposals": [
    "proposal-list",
    "annotation-list",
+   "site-photo-proposal-decide",
    "proposal-get",
    "plan-check-create",
    "project-list",
    "project-member-list",
    "document-list",
    "quarantine-list",
-   "office-shelf-folder-list",
-   "project-folder-list"
+   "office-shelf-folder-list"
   ],
   "offene Vorschläge": [
+   "site-photo-proposal-decide",
    "proposal-get",
    "proposal-list",
    "project-cleanup-confirm",
    "project-cleanup-propose",
    "annotation-list",
    "plan-check-create",
-   "site-photo-check",
    "conversation-message-update",
    "base-knowledge-recognize",
    "base-knowledge-update"

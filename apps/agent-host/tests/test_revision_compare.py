@@ -863,7 +863,7 @@ class TestAConsultantsOpeningPlan:
 
 
 class TestAMovedDoor:
-    async def test_the_answer_carries_the_door_moved_along_its_wall_with_its_shift_on_the_sheet(
+    async def test_the_answer_carries_the_door_moved_along_its_wall_on_the_sheet_and_in_metres_where_the_scale_holds(
         self, pages, ingested, stored_pdfs, tmp_path
     ):
         from agent_testing import plan_checks
@@ -876,7 +876,7 @@ class TestAMovedDoor:
         (move,) = body["moves"]
         assert move["page"] == 1 and move["shift_mm"] == {"x": 11.0, "y": 0.0}
         assert move["after"]["x"] > move["before"]["x"] and move["after"]["y"] == move["before"]["y"]
-        assert move["shift_m"] is None and move["scale"] is None
+        assert move["scale"] == 100 and move["shift_m"] == pytest.approx({"x": 1.1, "y": 0.0}, abs=0.01)
 
     async def test_two_pictures_have_no_measured_moves(self, pages, ingested):
         body = (await _post())[0].json()
