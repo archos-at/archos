@@ -200,7 +200,7 @@ async function viewOf(session: AuthorizedSession, check: PlanCheckRow): Promise<
   const byGroup = Object.fromEntries(FINDING_GROUPS.map((group) => [group, 0])) as Record<FindingGroup, number>
   const findingList = findings.map(({ finding: state, setAsideReason, setAsideNote, ...finding }) => {
     const group = findingGroupOf(finding.kind, state)
-    byGroup[group] += 1
+    if (!setAsideReason) byGroup[group] += 1
     return { ...finding, group, setAside: setAsideReason ? { reason: setAsideReason, note: setAsideNote } : null }
   })
   const pageCount = documents.every((document) => document.pages)

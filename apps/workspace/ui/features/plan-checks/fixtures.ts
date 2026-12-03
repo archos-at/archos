@@ -98,7 +98,7 @@ export function finishedPlanCheckFixture(): PlanCheckView {
         setAside: { reason: 'agreed_with_client', note: 'Built-in wardrobe, agreed on site 28.11.' },
       },
     ],
-    counts: { byGroup: { deviation: 3, undecidable: 1, not_read: 0, note: 0, met: 0 }, proposed: 2, taken: 1, discarded: 0, setAside: 1 },
+    counts: { byGroup: { deviation: 2, undecidable: 1, not_read: 0, note: 0, met: 0 }, proposed: 2, taken: 1, discarded: 0, setAside: 1 },
     notRaised: [
       {
         annotationId: '00000000-0000-4000-8000-000000000b01',
