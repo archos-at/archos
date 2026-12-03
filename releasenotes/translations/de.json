@@ -2228,6 +2228,10 @@
     "de": "Beim Vergleich des Öffnungsplans eines Fachplaners mit Ihrem Grundriss wird jede Öffnung jetzt anhand der Kennzeichnung im Öffnungsplan benannt, etwa „WD 05“, und es wird angezeigt, welche Öffnungen in Ihrem Plan auf eine durchgehende Wand treffen. So sehen Sie sofort, für welche Öffnung es kein Gegenstück gibt, statt dass jede Bezeichnung des Fachplaners als entfallen markiert wird."
   },
   {
+    "en": "Comparing a consultant's plan with ours no longer lists our room areas and labels as changes; the summary says how many were left out. A revision letter printed in its own box of the title block is now read too.",
+    "de": "Beim Vergleich eines Plans eines Konsulenten mit unserem werden unsere Raumflächen und Bezeichnungen nicht mehr als Änderungen aufgeführt; die Zusammenfassung gibt an, wie viele davon ausgelassen wurden. Auch ein Revisionsbuchstabe, der in einem eigenen Feld des Plankopfs gedruckt ist, wird jetzt ausgelesen."
+  },
+  {
     "en": "Comparing a new revision of a plan now rechecks the open marks of the older one: each says whether it looks fixed, is still there, changed and needs a look, or is no longer on the sheet, and where it lies now. Show it on both sheets, then resolve or carry it over with one click.",
     "de": "Beim Vergleich einer neuen Planrevision werden jetzt die offenen Markierungen der älteren erneut geprüft: Für jede wird angezeigt, ob sie behoben scheint, noch vorhanden ist, geändert wurde und geprüft werden muss oder auf dem Planblatt nicht mehr vorhanden ist – und wo sie sich jetzt befindet. Zeigen Sie die Markierungen auf beiden Planblättern an und schließen Sie sie mit einem Klick ab oder übernehmen Sie sie."
   },
@@ -2246,6 +2250,14 @@
   {
     "en": "Comparing two Fassungen on a phone opens with the swipe view and keeps the list of changes in a sheet, and marks and their list work by touch without getting in the way of moving around the drawing.",
     "de": "Beim Vergleich zweier Fassungen am Smartphone öffnet sich die Swipe-Ansicht, während die Änderungsliste in einem Sheet bleibt. Markierungen und ihre Liste lassen sich per Touch bedienen, ohne die Navigation in der Zeichnung zu beeinträchtigen."
+  },
+  {
+    "en": "Comparing two plans now lists each opening a consultant's plan names, such as „WD 05 · 100/210“, with whether your plan has an opening there or the wall drawn through, the mismatches first. You see at a glance which opening is missing, and choosing one rings it on the plan.",
+    "de": "Beim Vergleich zweier Pläne werden jetzt alle Öffnungen mit den Bezeichnungen aus dem Plan des Fachplaners aufgelistet, etwa „WD 05 · 100/210“. Dabei sehen Sie, ob Ihr Plan dort eine Öffnung oder eine durchgehende Wand zeigt – Abweichungen werden zuerst angezeigt. So sehen Sie auf einen Blick, welche Öffnung fehlt. Wenn Sie eine auswählen, wird sie im Plan eingekreist."
+  },
+  {
+    "en": "Comparing two plans now shows what was moved, such as a door shifted along its wall, with an arrow from its old place to its new one and how far it went, in metres where the drawing's scale is confirmed.",
+    "de": "Beim Vergleichen zweier Pläne sehen Sie jetzt, was verschoben wurde, etwa eine Tür entlang ihrer Wand: Ein Pfeil zeigt von der alten zur neuen Position und gibt an, wie weit sie verschoben wurde – in Metern, sofern der Maßstab der Zeichnung bestätigt ist."
   },
   {
     "en": "Comparing two revisions of a drawing now shows a changed dimension in a chain as one change from old to new, without listing the dimensions that only moved along as new. Changes in the title block, such as the new revision letter, date and change note, show as one minor place instead of a changed opening.",
@@ -6310,6 +6322,10 @@
   {
     "en": "When a filter in Dateien matches nothing, the list now names the filter and offers a way back to the full list, instead of saying the project has no documents.",
     "de": "Wenn ein Filter in Dateien nichts findet, nennt die Liste jetzt den Filter und bietet einen Weg zurück zur Gesamtliste an, statt zu melden, das Projekt habe keine Dokumente."
+  },
+  {
+    "en": "When a new revision moves the door or wall a note was about, checking the old notes again now points at where it was moved to, and carrying the note over places it there.",
+    "de": "Wenn eine neue Revision die Tür oder Wand verschiebt, auf die sich eine Notiz bezieht, verweist das erneute Prüfen der alten Notiz nun auf deren neuen Standort, und beim Übertragen wird die Notiz dort platziert."
   },
   {
     "en": "When a new version of a file cannot be read, the file preview beside the chat now says that Piloti is still citing the previous version, instead of saying the file cannot be cited at all.",
