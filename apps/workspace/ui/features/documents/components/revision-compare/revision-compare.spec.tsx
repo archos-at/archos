@@ -975,6 +975,36 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
     expect(row).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('keeps the chosen move bright and the others dimmed, and dims none for a chosen opening on another page', async () => {
+    visual.current = idleVisual({
+      state: 'done',
+      regions: [region({ label: 'Tür versetzt' })],
+      summary: [],
+      moves: [move(), move({ before: { x: 0.6, y: 0.2, w: 0.02, h: 0.02 }, after: { x: 0.6, y: 0.25, w: 0.02, h: 0.02 } })],
+    })
+    await open(setup(2, 2))
+    fireEvent.click(mark())
+    const dimmed = (): number =>
+      screen
+        .getAllByTestId('compare-move-arrow')
+        .filter((arrow) => (arrow.getAttribute('class') ?? '').includes('opacity-50')).length
+
+    fireEvent.click(within(screen.getByTestId('compare-moves')).getAllByTestId('compare-move')[0])
+    expect(dimmed()).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    visual.current = idleVisual({
+      state: 'done',
+      regions: [region({ page: 2, label: 'Durchbruch' })],
+      summary: [],
+      openings: [opening({ tag: 'WD 09', counterpart: 'wall' })],
+    })
+    fireEvent.click(mark())
+    fireEvent.click(await screen.findByRole('button', { name: /WD 09/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+    await waitFor(() => expect(dimmed()).toBe(0))
+  })
+
   it('says a move on the sheet when the drawing’s scale could not be confirmed', async () => {
     await answered({ moves: [move({ shift_m: null, scale: null, shift_mm: { x: 0, y: -6 } })] })
 
