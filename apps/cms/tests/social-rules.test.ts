@@ -101,6 +101,14 @@ describe('socialStatusAllowed', () => {
     expect(socialStatusAllowed({ role: 'publisher' }, undefined, 'scheduled')).toBe(false);
   });
 
+  it('an administrator cannot schedule a sending post', () => {
+    expect(socialStatusAllowed({ role: 'admin' }, 'sending', 'scheduled')).toBe(false);
+  });
+
+  it('a post does not move to its own status', () => {
+    expect(socialStatusAllowed({ role: 'publisher' }, 'draft', 'draft')).toBe(false);
+  });
+
   it('a publisher approves a post in review', () => {
     expect(socialStatusAllowed({ role: 'publisher' }, 'in_review', 'approved')).toBe(true);
   });
