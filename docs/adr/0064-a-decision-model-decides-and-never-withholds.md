@@ -283,16 +283,35 @@ with TypeSafe's experimental image header, so the decision is shown as a
 suggestion and never used to drop a place. A licensed copy whose office has not
 confirmed AI processing is not shown to it.
 
-**Use 14 — what each detected room is** (`drawings/room_reading.py`, slot
-`rooms:reading`). Detecting every room of a page finds closed outlines; it cannot
-say what a space is for. Each outline is drawn tinted on a crop rendered from
-the page's own linework and text, with its stamp, and Jev 1.14 answers three
-questions in one call: its `use` (24 uses, from living room to shaft), whether
-it is a `room` at all, and whether it holds `several` rooms because a wall is
-missing from the drawing. A space below 0.5 on `room` stays outlined and listed
-as "probably not a room" but is left out of the total and of "Keep all"; the
-person keeps it by hand. An outline that may hold several rooms is flagged. An
-unlabelled room is named by its use. No answer leaves the room as it was.
+**Use 14 — the whole sheet read once** (`drawings/sheet_reading.py`, slots
+`sheet:reading`, `sheet:symbol` and `count:look`; rewritten 2026-12-03). Room
+detection asks Jev 1.14 once per page and keeps the answer with the sheet, so per
+document version. The state is the whole page: the PDF's own raster where the
+file is at hand, else a render of its linework and text, with a red tag on each
+unlabelled space. The questions:
+
+- which printed texts label the room they stand in (a name, or a number or code);
+- which printed line of the sheet says what each label means, as a legend does
+  (up to two lines, so a bilingual legend gives "Küche / Kitchen");
+- for each unlabelled space, whether it is a room a person would list, and its
+  use.
+
+Names are printed text and areas come from the linework: each label takes, from
+the heaviest wall weight to the lightest, the face that holds exactly that one
+label. A label whose walls do not close it off is still listed, as "seen on the
+sheet, area not measured". A face no label and no "room" answer claims (a wall
+fill, hatch, door swing or cubicle) is dropped, not listed. Without an answer the
+closed outlines are listed as before, named by their stamps.
+
+`sheet:symbol` reads what a symbol pointed at is, and the legend line that
+explains it. `count:look` counts one kind in an area. Each symbol-sized place
+(the linework's touching thin lines, or the ink blobs of a scan) is shown to Jev
+as a crop, framed in red. Jev answers whether it is the same as the example
+pointed at, or the thing named in words ("doors"), and what kind it is. At 0.75
+or more a place is counted, at 0.4 or more, or where the linework matches the
+example, it is listed as unsure. The kinds seen are offered as what to count
+next, never as the result. No answer leaves the linework's match of the example.
+A count never refuses.
 
 **Use 15 — what became of an open mark on the newer revision**
 (`knowledge/revision_recheck.py`, slot `revision:recheck`; added 2026-12-02).

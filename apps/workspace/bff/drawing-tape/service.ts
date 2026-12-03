@@ -67,6 +67,7 @@ export async function measureOnReadDocument(
         page: request.page,
         operation: request.operation,
         points: request.points ?? [],
+        ...(request.what ? { what: request.what } : {}),
         stated_kinds: ['pdf'],
       }),
       cache: 'no-store',

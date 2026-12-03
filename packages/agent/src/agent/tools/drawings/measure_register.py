@@ -23,7 +23,6 @@ from agent.common.tool_declaration import declare
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
-from agent.drawings import room_reading
 from agent.drawings import sheet_count
 from agent.drawings import sheet_listing
 from agent.drawings import sheet_measure
@@ -69,7 +68,7 @@ Operation = Literal[
     "count",
 ]
 MEASURING: frozenset[str] = frozenset({"clearance", "distance", "path", "area", "room", "rooms_detected", "count"})
-ANSWER_TIMEOUT_S = 30
+ANSWER_TIMEOUT_S = 100
 NOT_ENABLED = (
     "drawing_measure is not available in this conversation: measuring from PDF drawings is not switched on for "
     "this organization, or this run has no project with a PDF. Look at the page instead, and state no length "
@@ -99,7 +98,9 @@ TOOL_DESCRIPTION = (
     "  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n"
     "  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the "
     "printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n"
-    "  'count'       - how often the symbol boxed by `region` (ONE door, socket) recurs, turned or mirrored.\n"
+    "  'count'       - how often ONE kind of symbol occurs inside `region` (none: the whole page): name it in `what` "
+    "('doors', 'sockets'), or point at one with `from`; a `region` around one symbol alone counts it on the whole "
+    "page. Answers the sure places and, apart, the unsure ones; with neither, what is seen there, to count next.\n"
     "\n"
     "`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from "
     "the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a "
@@ -146,6 +147,9 @@ class DrawingMeasureInput(BaseModel):
     points: list[list[float]] = Field(
         default_factory=list, max_length=60, description="[[x, y], ...] for 'path' and 'area', in order."
     )
+    what: str | None = Field(
+        default=None, max_length=60, description="For 'count': the kind of symbol to count, in words, e.g. 'doors'."
+    )
     snap: bool = Field(
         default=True,
         description="False: the points as given, off any linework.",
@@ -173,12 +177,9 @@ def measure(
     )
     sheet = loaded.sheet
     if arguments.operation == "rooms_detected":
-        found = sheet_rooms.detect_rooms(sheet, request)
-        return room_reading.with_readings(sheet, found) if isinstance(found, RoomsFound) else found
+        return sheet_rooms.detect_rooms(sheet, request)
     if arguments.operation == "count":
-        if arguments.region is None:
-            return NoNumber("'count' needs a box", "pass `region` as [x, y, w, h] around one symbol", loaded.page)
-        return sheet_count.count(sheet, arguments.region, request)
+        return sheet_count.count(sheet, arguments.region, request, at=arguments.start, what=arguments.what)
     if arguments.operation == "room":
         if arguments.start is None:
             return NoNumber("'room' needs a point", "pass `from` as [x, y] inside the room", loaded.page)

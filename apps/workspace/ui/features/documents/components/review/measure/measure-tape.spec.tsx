@@ -584,6 +584,9 @@ describe('the room and the count', () => {
       [0.4, 0.2, 0.05, 0.05],
       [0.6, 0.7, 0.05, 0.05],
     ] as [number, number, number, number][],
+    unsure: [],
+    suggestions: [],
+    pointed: true,
   }
 
   it('offers the room and the count beside the tape, with their keys', () => {

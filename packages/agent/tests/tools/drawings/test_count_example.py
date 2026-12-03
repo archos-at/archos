@@ -68,6 +68,6 @@ def test_an_example_on_the_plan_is_set_apart_and_counted_once_with_it(plan) -> N
 def test_the_text_states_the_number_besides_the_example_and_with_it(plan) -> None:
     text = sheet_count.render_count(sheet_count.count(sheet_of(plan), _box_around(plan, LEGEND), Request()))
 
-    assert text.startswith("count: 14 occurrences of the symbol besides the example")
-    assert "15 with the example, if the example itself sits on the plan rather than in a legend" in text
+    assert text.startswith("count: 14 sure place(s) of the symbol on page 1")
+    assert "the example at [" in text and "0 more unsure" in text
     assert "  14: [" in text and "  15: [" not in text and "  example: [" in text

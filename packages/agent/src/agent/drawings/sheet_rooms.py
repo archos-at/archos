@@ -2,19 +2,21 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import shapely
 from shapely.geometry import LineString
+from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry import Polygon
 from shapely.ops import polylabel
 from shapely.strtree import STRtree
 
 from agent.drawings import sheet_probe
+from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
-from agent.drawings.room_reading import RoomReading
 from agent.drawings.sheet_answers import CONFIRM_THE_SCALE
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
@@ -44,7 +46,6 @@ MAX_ROOMS = 400
 MIN_CLEAR_WIDTH_M = 0.6
 MIN_HATCH_LINES = 6
 ASSUMED_RATIO = 100
-NOT_A_ROOM_BELOW = 0.5
 _TOUCH_PT = 0.5
 _ON_EDGE_PT = 1.0
 _LABEL_PRECISION_PT = 1.0
@@ -65,6 +66,9 @@ class Face:
     weight: float
     anchor: Point
     stamps: tuple[Stamp, ...]
+    label: str | None = None
+    name: str | None = None
+    use: sheet_reading.Use | None = None
 
 
 @dataclass(frozen=True)
@@ -74,7 +78,13 @@ class FoundRoom:
     stamp: Stamp | None
     stamps_inside: int
     answer: Answer
-    reading: RoomReading | None = None
+    label: str | None = None
+    name: str | None = None
+    use: sheet_reading.Use | None = None
+
+    @property
+    def outlined(self) -> bool:
+        return bool(self.points)
 
 
 @dataclass(frozen=True)
@@ -83,6 +93,7 @@ class RoomsFound:
     rooms: tuple[FoundRoom, ...]
     geometry: tuple[GeometryScale, ...]
     capped: bool = False
+    read: bool = False
 
     @property
     def measured(self) -> list[Measurement]:
@@ -138,16 +149,166 @@ def _held_by(
 
 def _faces_by_scale(
     sheet: Sheet, barriers: Sequence[int], request: Request
-) -> tuple[list[Face], tuple[GeometryScale, ...]]:
+) -> tuple[list[Face], list[Seen], tuple[GeometryScale, ...], bool]:
     scales = geometry_scales(sheet, request)
     keys = {_key(scale) for scale in scales}
     passes = scales if _key(ASSUMED) in keys or _note_covers_page(sheet) else [*scales, ASSUMED]
-    held = [
-        (scale, _held_by(sheet, room_faces(sheet, barriers, scale.metres_per_point), scale, keys, request))
-        for scale in passes
-    ]
+    reading: sheet_reading.SheetReading | None = None
+    held: list[tuple[GeometryScale, list[Face]]] = []
+    seen: dict[Point, Seen] = {}
+    for scale in passes:
+        levels = _Levels(sheet, barriers, scale.metres_per_point)
+        if reading is None and scale is passes[0]:
+            reading = _reading(sheet, levels)
+        if reading is None:
+            faces = _closed_rooms(sheet, levels)
+        else:
+            faces, unclosed = _read_rooms(sheet, levels, reading)
+            seen = {room.place: room for room in unclosed} | seen
+        held.append((scale, _held_by(sheet, faces, scale, keys, request)))
     used = tuple(scale for scale, faces in held if scale in scales or faces)
-    return [face for _, faces in held for face in faces], used
+    faces = [face for _, faces in held for face in faces]
+    unmeasured = [
+        room for room in seen.values() if not any(face.filled.contains(ShapelyPoint(room.place)) for face in faces)
+    ]
+    return faces, unmeasured, used, reading is not None
+
+
+@dataclass(frozen=True)
+class Seen:
+    place: Point
+    label: str
+    name: str
+
+
+@dataclass(frozen=True)
+class _Level:
+    weight: float
+    drawn: list[Polygon]
+    faces: list[Polygon]
+
+
+def _tried_weights(weights: set[float]) -> list[float]:
+    ordered = sorted(weights, reverse=True)
+    return sorted(set(ordered[: MAX_WEIGHTS_TRIED - 1] + ordered[-1:]), reverse=True)
+
+
+class _Levels:
+    def __init__(self, sheet: Sheet, barriers: Sequence[int], metres: float) -> None:
+        self.sheet, self.barriers, self.metres = sheet, barriers, metres
+        self.weight_of = {index: sheet_room.weight_of(sheet, index) for index in barriers}
+        self.weights = _tried_weights(set(self.weight_of.values()))
+        self.built: dict[float, _Level] = {}
+
+    def at(self, weight: float) -> _Level:
+        if weight not in self.built:
+            kept = [index for index in self.barriers if self.weight_of[index] >= weight]
+            drawn = sheet_room.faces(self.sheet, kept, MAX_OPENING_M / self.metres)
+            skipped = sheet_furniture(self.sheet, drawn)
+            page_area = self.sheet.width_pt * self.sheet.height_pt
+            faces = [
+                face
+                for index, face in enumerate(drawn)
+                if index not in skipped and _room_sized(Polygon(face.exterior), self.metres, page_area)
+            ]
+            self.built[weight] = _Level(weight, drawn, faces)
+        return self.built[weight]
+
+    def __iter__(self) -> Iterator[_Level]:
+        return (self.at(weight) for weight in self.weights)
+
+    @property
+    def lightest(self) -> _Level | None:
+        return self.at(self.weights[-1]) if self.weights else None
+
+
+def _closed_rooms(sheet: Sheet, levels: _Levels) -> list[Face]:
+    for level in levels:
+        found = _rooms_among(sheet, level.drawn, level.weight, levels.metres)
+        if found:
+            return found
+    return []
+
+
+def _space_faces(sheet: Sheet, level: _Level, metres: float, places: Sequence[Point]) -> list[Polygon]:
+    spaces = []
+    for face in sorted(level.faces, key=lambda face: -face.area):
+        filled = Polygon(face.exterior)
+        if any(filled.contains(ShapelyPoint(place)) for place in places):
+            continue
+        if any(Polygon(other.exterior).contains(face.representative_point()) for other in spaces):
+            continue
+        _, clear = _anchor(face)
+        if 2 * clear * metres < MIN_CLEAR_WIDTH_M or hatched(sheet, face):
+            continue
+        spaces.append(face)
+        if len(spaces) == sheet_reading.MAX_SPACES:
+            break
+    return spaces
+
+
+def _reading(sheet: Sheet, levels: _Levels) -> sheet_reading.SheetReading | None:
+    if not sheet_reading.available():
+        return None
+    lightest = levels.lightest
+    if lightest is None:
+        return None
+    light = [Polygon(face.exterior) for face in lightest.faces]
+    tree = STRtree(light) if light else None
+
+    def inside(place: Point) -> bool:
+        return tree is not None and len(tree.query(ShapelyPoint(place), predicate="within")) > 0
+
+    labels = sheet_reading.label_candidates(sheet, inside)
+    places = [place for label in labels for place in label.places]
+    spaces = [
+        sheet_reading.SpaceCandidate(sheet_reading.tag_name(number), _anchor(face)[0])
+        for number, face in enumerate(_space_faces(sheet, lightest, levels.metres, places))
+    ]
+    return sheet_reading.read(sheet, labels, spaces)
+
+
+def _face_at(level: _Level, place: Point) -> Polygon | None:
+    here = ShapelyPoint(place)
+    return next((face for face in level.faces if Polygon(face.exterior).contains(here)), None)
+
+
+def _outline_for(levels: _Levels, place: Point, others: np.ndarray) -> tuple[Polygon, float] | None:
+    for level in levels:
+        face = _face_at(level, place)
+        if face is None:
+            continue
+        filled = Polygon(face.exterior)
+        if int(shapely.contains_xy(filled, others[:, 0], others[:, 1]).sum()) == 1:
+            return face, level.weight
+    return None
+
+
+def _read_rooms(sheet: Sheet, levels: _Levels, reading: sheet_reading.SheetReading) -> tuple[list[Face], list[Seen]]:
+    named = [(label, place) for label in reading.labels if label.is_room for place in label.places]
+    others = np.asarray([place for _, place in named], dtype=float).reshape(-1, 2)
+    faces: list[Face] = []
+    unclosed: list[Seen] = []
+    for label, place in named:
+        found = _outline_for(levels, place, others)
+        if found is None:
+            unclosed.append(Seen(place, label.text, label.name))
+            continue
+        face, weight = found
+        filled = Polygon(face.exterior)
+        anchor = _anchor(face)[0]
+        faces.append(Face(face, filled, weight, anchor, _stamps_inside(sheet, filled, anchor), label.text, label.name))
+    lightest = levels.lightest
+    for space in reading.spaces:
+        if space.is_room < sheet_reading.SURE or lightest is None:
+            continue
+        face = _face_at(lightest, space.anchor)
+        if face is None or any(room.filled.contains(face.representative_point()) for room in faces):
+            continue
+        filled = Polygon(face.exterior)
+        stamps = _stamps_inside(sheet, filled, space.anchor)
+        faces.append(Face(face, filled, lightest.weight, space.anchor, stamps, use=space.use))
+    return faces, unclosed
 
 
 def _stamp_centres(sheet: Sheet) -> tuple[np.ndarray, list[int]]:
@@ -218,7 +379,9 @@ def _angle(ends: tuple[float, float, float, float]) -> float:
 
 
 def _lines_at(sheet: Sheet, face: Polygon) -> tuple[np.ndarray, np.ndarray]:
-    near = sorted(sheet_probe.index_of(sheet).near_box(*face.bounds))
+    near = sorted(
+        index for index in sheet_probe.index_of(sheet).near_box(*face.bounds) if not sheet_room.faint(sheet, index)
+    )
     if not near:
         return np.empty((0, 4)), np.empty(0, dtype=bool)
     ends = np.asarray([sheet.segments.ends(index) for index in near], dtype=float)
@@ -297,17 +460,6 @@ def _rooms_among(sheet: Sheet, faces: Sequence[Polygon], weight: float, metres: 
     return found
 
 
-def room_faces(sheet: Sheet, barriers: Sequence[int], metres: float) -> list[Face]:
-    gap_pt = MAX_OPENING_M / metres
-    weights = {index: sheet_room.weight_of(sheet, index) for index in barriers}
-    for weight in sorted(set(weights.values()), reverse=True)[:MAX_WEIGHTS_TRIED]:
-        faces = sheet_room.faces(sheet, [index for index in barriers if weights[index] >= weight], gap_pt)
-        found = _rooms_among(sheet, faces, weight, metres)
-        if found:
-            return found
-    return []
-
-
 def _several(face: Face) -> tuple[str, ...]:
     if len(face.stamps) < 2:
         return ()
@@ -328,7 +480,19 @@ def _found(sheet: Sheet, face: Face, request: Request) -> FoundRoom:
         stamp,
         len(face.stamps),
         answer,
+        face.label,
+        face.name,
+        face.use,
     )
+
+
+NOT_CLOSED = "its walls do not close around it in the linework"
+NOT_CLOSED_REMEDY = "click inside it with 'room', or measure its corners with 'area'"
+
+
+def _unmeasured(sheet: Sheet, seen: Seen, request: Request) -> FoundRoom:
+    answer = NoNumber(NOT_CLOSED, NOT_CLOSED_REMEDY, request.page, cause="no_room")
+    return FoundRoom((), sheet.share(seen.place), None, 0, answer, seen.label, seen.name)
 
 
 def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
@@ -344,10 +508,12 @@ def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
             request.page,
             cause="too_dense",
         )
-    faces, scales = _faces_by_scale(sheet, barriers, request)
-    faces.sort(key=lambda face: (round(face.anchor[1] / 20), face.anchor[0]))
-    rooms = tuple(_found(sheet, face, request) for face in faces[:MAX_ROOMS])
-    return RoomsFound(request.page, rooms, scales, capped=len(faces) > MAX_ROOMS)
+    faces, unmeasured, scales, read = _faces_by_scale(sheet, barriers, request)
+    found = [_found(sheet, face, request) for face in faces[:MAX_ROOMS]]
+    found += [_unmeasured(sheet, seen, request) for seen in unmeasured[: max(0, MAX_ROOMS - len(found))]]
+    found.sort(key=lambda room: (round(room.label_at[1] * sheet.height_pt / 20), room.label_at[0]))
+    capped = len(faces) + len(unmeasured) > MAX_ROOMS
+    return RoomsFound(request.page, tuple(found), scales, capped=capped, read=read)
 
 
 def geometry_line(found: RoomsFound) -> str:
@@ -364,7 +530,14 @@ def _square_metres(value: float) -> str:
 
 
 def _named(room: FoundRoom) -> str:
-    return " / ".join(inert(line) for line in room.stamp.lines) if room.stamp and room.stamp.lines else "no stamp"
+    if room.name:
+        label = f" (labelled {inert(room.label)})" if room.label and room.label != room.name else ""
+        return f"{inert(room.name)}{label}"
+    if room.stamp and room.stamp.lines:
+        return " / ".join(inert(line) for line in room.stamp.lines)
+    if room.use:
+        return f"unlabelled, looks like: {sheet_reading.USES[room.use]}"
+    return "no stamp"
 
 
 def _printed(room: FoundRoom) -> str:
@@ -382,25 +555,11 @@ def _outline(room: FoundRoom) -> str:
     return " Outline: " + " -> ".join(f"[{x:.5f}, {y:.5f}]" for x, y in room.points) + "."
 
 
-def _is_room(room: FoundRoom) -> bool:
-    return room.reading is None or room.reading.room >= NOT_A_ROOM_BELOW
-
-
-def _read_as(room: FoundRoom) -> str:
-    reading = room.reading
-    if reading is None:
-        return ""
-    said = f" Looks like: {reading.use} (p {reading.sure:.2f})."
-    if not _is_room(room):
-        said += f" Probably not a room (p {reading.room:.2f})."
-    if reading.several >= 0.5:
-        said += f" May hold more than one room (p {reading.several:.2f})."
-    return said
-
-
 def _room_line(number: int, room: FoundRoom) -> str:
     answer = room.answer
-    where = f"{_read_as(room)} Point inside: [{room.label_at[0]:.5f}, {room.label_at[1]:.5f}].{_outline(room)}"
+    where = f" Point inside: [{room.label_at[0]:.5f}, {room.label_at[1]:.5f}].{_outline(room) if room.points else ''}"
+    if not room.outlined:
+        return f"  {number}. {_named(room)}: seen on the sheet, area not measured ({answer.reason}).{where}"
     if isinstance(answer, NoNumber):
         return f"  {number}. {_named(room)}: no number ({answer.reason}){_printed(room)}.{where}"
     low, high = answer.interval
@@ -412,7 +571,7 @@ def _room_line(number: int, room: FoundRoom) -> str:
 
 
 def _total_lines(found: RoomsFound) -> list[str]:
-    rooms = [room for room in found.rooms if _is_room(room)]
+    rooms = [room for room in found.rooms if room.outlined]
     measured = [room.answer for room in rooms if isinstance(room.answer, Measurement)]
     lines = []
     if not measured:
@@ -429,9 +588,12 @@ def _total_lines(found: RoomsFound) -> list[str]:
     left = len(rooms) - len(measured)
     if measured and left:
         lines.append(f"{left} room(s) without a number are not in the total.")
-    not_rooms = len(found.rooms) - len(rooms)
-    if not_rooms:
-        lines.append(f"{not_rooms} outline(s) the reading calls probably not a room are not in the total.")
+    unmeasured = len(found.rooms) - len(rooms)
+    if unmeasured:
+        lines.append(
+            f"{unmeasured} room(s) seen on the sheet have no outline in the linework and are not in the total; "
+            f"remedy: {NOT_CLOSED_REMEDY}."
+        )
     return lines
 
 
@@ -439,7 +601,7 @@ def render_rooms(found: RoomsFound | NoNumber) -> str:
     if isinstance(found, NoNumber):
         return render(found)
     head = f"rooms_detected: {len(found.rooms)} room(s) on page {found.page}, {len(found.measured)} with an area."
-    lines = [head, geometry_line(found)]
+    lines = [head, geometry_line(found), _reading_line(found)]
     if not found.rooms:
         return "\n".join([*lines, f"No closed room was found. Remedy: {sheet_room.NO_ROOM_REMEDY}."])
     shown = found.rooms[:MAX_ROOMS_LISTED]
@@ -451,6 +613,15 @@ def render_rooms(found: RoomsFound | NoNumber) -> str:
         lines.append(f"The page holds more than {MAX_ROOMS} rooms; only the first {MAX_ROOMS} were measured.")
     lines.append(
         "Each outline runs on the faces of its walls as drawn; no rule for what counts as floor area is applied. "
-        "A hatched stair or shaft without a stamp, the sheet frame and the title block are left out."
+        "Wall fills, hatches, door swings, cubicles, the sheet frame and the title block are left out."
     )
     return "\n".join(lines)
+
+
+def _reading_line(found: RoomsFound) -> str:
+    if found.read:
+        return (
+            "Which texts label rooms, and what a legend on the sheet says they mean, was read from the whole page by "
+            "the decision model: every name is printed on the sheet, every area comes from the linework."
+        )
+    return "The page was not read by the decision model: rooms are the closed outlines of the linework."

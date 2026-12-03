@@ -458,7 +458,15 @@ describe('the room at a point and counting by example', () => {
   })
 
   it('counts at the second corner of the box and places no draft', async () => {
-    const count = { total: 3, withExample: 4, example: [0.1, 0.1, 0.1, 0.1] as [number, number, number, number], boxes: [] }
+    const count = {
+      total: 3,
+      withExample: 4,
+      example: [0.1, 0.1, 0.1, 0.1] as [number, number, number, number],
+      boxes: [],
+      unsure: [],
+      suggestions: [],
+      pointed: true,
+    }
     const t = setup({ measure: vi.fn<TapeMeasure>(async () => ({ count })) })
     await t.loadPage()
     act(() => t.tape().setMode('count'))
