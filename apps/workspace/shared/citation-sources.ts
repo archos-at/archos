@@ -4,7 +4,7 @@ import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
-import { isHttpUrl, refHost, refPage, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
+import { isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { answerDocuments, bibliographyRows } from '@/features/chat/lib/citations/views'
 
@@ -60,6 +60,7 @@ export const sourceLabel = (ref: CitationRef, options: SourceLabelOptions): stri
       host: refHost(ref),
       locus: locus?.clause,
       page: refPage(ref),
+      pages: locus ? undefined : refPages(ref),
     },
     options.now ?? new Date(),
     options.styles ?? FALLBACK_CITATION_STYLES
@@ -102,7 +103,7 @@ export const sourceListMarkdown = (entries: SourceListEntry[], heading: string):
 
 export const withSourceList = (markdown: string, entries: SourceListEntry[], heading: string): string => {
   if (entries.length === 0) return markdown
-  const split = splitReportSources(markdown)
+  const split = splitReportSources(markdown, { unnumbered: true })
   const body = split.body.trimEnd()
   const list = sourceListMarkdown(entries, split.heading ?? heading)
   return body.trim() ? `${body}\n\n${list}` : list

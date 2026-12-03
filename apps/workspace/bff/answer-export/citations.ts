@@ -29,8 +29,8 @@ export interface ProseSplit {
   references: ReferenceEntry[]
 }
 
-export function splitProse(markdown: string): ProseSplit {
-  const split = splitReportSources(markdown)
+export function splitProse(markdown: string, options: { unnumbered?: boolean } = {}): ProseSplit {
+  const split = splitReportSources(markdown, options)
   return {
     body: split.body,
     references: split.entries.map((entry) => ({ number: entry.number, label: entry.markdown })),
@@ -38,7 +38,7 @@ export function splitProse(markdown: string): ProseSplit {
 }
 
 export function answerReferences(markdown: string, stored: StoredCitations, t: Translator): ProseSplit {
-  const { body, references: written } = splitProse(markdown)
   const verified = referencesFromStored(stored, t)
-  return { body, references: verified.length > 0 ? verified : written }
+  if (verified.length > 0) return { body: splitProse(markdown, { unnumbered: true }).body, references: verified }
+  return splitProse(markdown)
 }
