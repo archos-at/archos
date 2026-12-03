@@ -98,9 +98,8 @@ TOOL_DESCRIPTION = (
     "  'room'        - area of the room around the point `from`, from its walls, doors closed; names its stamp.\n"
     "  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the "
     "printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n"
-    "  'count'       - how often ONE kind of symbol occurs inside `region` (none: the whole page): name it in `what` "
-    "('doors', 'sockets'), or point at one with `from`; a `region` around one symbol alone counts it on the whole "
-    "page. Answers the sure places and, apart, the unsure ones; with neither, what is seen there, to count next.\n"
+    "  'count'       - how often ONE kind of symbol occurs in `region` (none: the page), named in `what` or "
+    "pointed at with `from`; sure and unsure places apart.\n"
     "\n"
     "`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which YOU pass from "
     "the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a "
@@ -147,9 +146,7 @@ class DrawingMeasureInput(BaseModel):
     points: list[list[float]] = Field(
         default_factory=list, max_length=60, description="[[x, y], ...] for 'path' and 'area', in order."
     )
-    what: str | None = Field(
-        default=None, max_length=60, description="For 'count': the kind of symbol to count, in words, e.g. 'doors'."
-    )
+    what: str | None = Field(default=None, max_length=60, description="For 'count': what to count, e.g. 'doors'.")
     snap: bool = Field(
         default=True,
         description="False: the points as given, off any linework.",
