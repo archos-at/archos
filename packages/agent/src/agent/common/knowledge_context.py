@@ -439,7 +439,9 @@ _GATE_NOTES: dict[str, str] = {
         "this project's requirement, derive no building class, name no edition as binding, and do not assume a "
         "country: a place the project memory, a note or a document mentions is not a confirmed site and settles "
         "nothing. {covered} When the answer turns on the jurisdiction, say that the site is missing and ask "
-        "for the country and Land."
+        "for the country and Land. A question for a limit, a distance, a class or another requirement turns on it: "
+        "the answer asks for the site and names no figure from any law or guideline, not even as an orientation "
+        "or an example, because the site decides which figure applies."
     ),
     "not_entitled": (
         "## Building law: {country}, not included\n\n"

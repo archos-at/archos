@@ -146,3 +146,71 @@ def test_a_shortened_source_line_does_not_shift_the_fenced_code_after_it():
     out = number_labelled_sources("**Quellen:**\n- [Example] Example\n```\n- [Example] example\n```")
 
     assert out.endswith("```\n- [Example] example\n```")
+
+
+STYRIAN_ORDINANCE = "Steiermärkische Bautechnikverordnung 2020 – StBTV 2020"
+VIENNESE_ORDINANCE_2020 = "Wiener Bautechnikverordnung 2020 – WBTV 2020"
+
+
+def _ris_hit(number: int, work: str, locus: str | None, state: str = "Wien") -> str:
+    version = "2020-09-01" if state == "Steiermark" else "2020-02-01"
+    locus_line = f"Punkt: {locus}\n" if locus else ""
+    key = f"{work}, {locus} (Fassung {version})" if locus else f"{work} (Fassung {version})"
+    return (
+        f"--- Result {number} ---\nSource: {work}\nCollection: ris/LrKons/{state}\nShelf: base\n"
+        f"Dokumentart: law — Gesetz / Bauordnung\n{locus_line}Citation: {key}\n"
+        f"Content Type: text\nRelevance Score: 1.00\n\n<document_content>\n{work}\n</document_content>\n"
+    )
+
+
+def _registry_of(*hits: str) -> SourceRegistry:
+    registry = SourceRegistry()
+    found = extract_sources_from_tool_result(
+        "law_lookup", _law_lookup(*hits), source_id=source_id_for_call("law_lookup")
+    )
+    for entry in found:
+        registry.add(entry)
+    return registry
+
+
+class TestALawLineWrittenInTheReadersWordsResolves:
+    def test_the_styrian_ordinance_resolves_to_the_paragraph_its_locus_names(self):
+        registry = _registry_of(
+            _ris_hit(1, STYRIAN_ORDINANCE, "§ 1 Abs 1", "Steiermark"),
+            _ris_hit(2, STYRIAN_ORDINANCE, "§ 1", "Steiermark"),
+        )
+        result = _verify(
+            "In der Steiermark gilt die Ausgabe April 2019. [1]\n\n**Quellen:**\n"
+            "- [1] Steiermärkische Bautechnikverordnung 2020, § 1 Abs. 1, Fassung vom 1. September 2020.",
+            registry,
+        )
+        assert _keys(result) == [f"{STYRIAN_ORDINANCE}, § 1 Abs 1 (Fassung 2020-09-01)"]
+        assert "Ausgabe April 2019. [1]" in result.verified_report
+
+    def test_the_viennese_ordinance_resolves_by_its_title_without_the_short_name(self):
+        registry = _registry_of(_ris_hit(1, VIENNESE_ORDINANCE_2020, "§ 1"))
+        result = _verify(
+            "Verbindlich durch § 1 der Wiener Bautechnikverordnung 2020. [1]\n\n**Quellen:**\n"
+            "- [1] Wiener Bautechnikverordnung 2020, § 1, Fassung vom 01.02.2020",
+            registry,
+        )
+        assert _keys(result) == [f"{VIENNESE_ORDINANCE_2020}, § 1 (Fassung 2020-02-01)"]
+
+    def test_a_line_naming_a_paragraph_and_an_annex_resolves_to_the_paragraph_read(self):
+        registry = _registry_of(_ris_hit(1, VIENNESE_ORDINANCE_2020, "§ 1"), _ris_hit(2, VIENNESE_ORDINANCE_2020, None))
+        result = _verify(
+            "Verbindlich durch § 1 und Anlage 5. [1]\n\n**Quellen:**\n\n- [1] Wiener Bautechnikverordnung 2020, "
+            "§ 1 und Anlage 5, Fassung vom 01.02.2020, LGBl. für Wien Nr. 4/2020.",
+            registry,
+        )
+        assert _keys(result) == [f"{VIENNESE_ORDINANCE_2020}, § 1 (Fassung 2020-02-01)"]
+
+    @pytest.mark.parametrize("locus", ["§ 10", "§ 12"])
+    def test_a_paragraph_the_lookup_did_not_return_is_not_taken_for_another(self, locus):
+        registry = _registry_of(
+            _ris_hit(1, STYRIAN_ORDINANCE, "§ 1", "Steiermark"), _ris_hit(2, STYRIAN_ORDINANCE, "§ 2", "Steiermark")
+        )
+        result = _verify(
+            f"Text. [1]\n\n**Quellen:**\n- [1] Steiermärkische Bautechnikverordnung 2020, {locus}", registry
+        )
+        assert result.valid_citations == []

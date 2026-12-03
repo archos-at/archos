@@ -1,0 +1,10 @@
+---
+# area: building-law
+fixes:
+  - >
+    An answer on which OIB edition binds in a Land now keeps the building-technology
+    ordinance it cites as a source, where it used to drop it when the answer wrote
+    the ordinance's name or section a little differently.
+  - >
+    Without a known site, a question about a limit or a distance is answered with a
+    question for the site, and no longer with a figure from a guideline.
