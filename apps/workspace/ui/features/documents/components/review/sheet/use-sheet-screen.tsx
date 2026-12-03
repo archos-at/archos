@@ -231,9 +231,11 @@ export function useSheetScreen({
 
   const startCount = useCallback(() => {
     rooms.select(null)
-    if (tape.mode === 'count') tape.clear()
+    setTrace(null)
+    if (draft) review.setDraft(null)
+    tape.clear()
     setPointed((now) => freshCount(page, { asking: true, scope: now?.kind === 'count' && now.page === page ? now.scope : null }))
-  }, [page, rooms, tape])
+  }, [page, rooms, tape, draft, review])
 
   const clear = useCallback(() => {
     setPointed(null)
