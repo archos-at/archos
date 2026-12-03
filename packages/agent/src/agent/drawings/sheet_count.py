@@ -4,6 +4,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from agent.drawings import kept_sorting
 from agent.drawings import sheet_kinds
 from agent.drawings import sheet_symbols
 from agent.drawings import symbol_candidates
@@ -124,6 +125,13 @@ def count(
         return off_page(request)
     what = " ".join(what.split()) if what and what.strip() else None
     exemplar, area = _example(sheet, _area(sheet, region), at, what)
+    with kept_sorting.one_at_a_time(sheet):
+        return _counted(sheet, request, what, namer, exemplar, area)
+
+
+def _counted(
+    sheet: Sheet, request: Request, what: str | None, namer: Namer | None, exemplar: Box | None, area: Box
+) -> Count | NoNumber:
     asked = _Asked(area, exemplar, what, time.monotonic() + BUDGET_S)
     places = symbol_candidates.places(sheet, _whole(sheet))
     found = symbol_groups.groups(sheet, places.boxes)

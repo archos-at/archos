@@ -1077,7 +1077,7 @@ exactly.
     check; another kind is not counted. A counted place seen as the legend's sample is
     left out. Every count answers `kinds`: each counted kind on the whole page with how
     many places are surely it, shown once as "Auf diesem Blatt"; the page is read and
-    sorted once per version and kept (ADR-0064, use 14). Without the decision model a point counts the places of its group
+    sorted once per version and kept (ADR-0064, use 14); two counts on one page at once take turns, and the second uses what the first sorted, its time budget starting once its turn comes (`kept_sorting.one_at_a_time`). Without the decision model a point counts the places of its group
     drawn like it. A count never refuses: an area with no symbol answers 0, a scan is
     counted from its image.
   * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,

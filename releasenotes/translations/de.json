@@ -7406,5 +7406,9 @@
   {
     "en": "„offen“ now counts the same everywhere: Piloti's proposals that nobody has taken over are no longer counted as open in Dateien, in the Prüfansicht or before a Freigabe. They are named on their own, „2 offen · 12 Vorschläge“, so the number matches Offene Punkte and the Protokoll.",
     "de": "„Offen“ wird jetzt überall gleich gezählt: Vorschläge von Piloti, die niemand übernommen hat, werden in Dateien, in der Prüfansicht oder vor einer Freigabe nicht mehr als offen gezählt. Sie werden separat ausgewiesen: „2 offen · 12 Vorschläge“, damit die Zahl mit „Offene Punkte“ und dem Protokoll übereinstimmt."
+  },
+  {
+    "en": "Asking for several counts on one plan at once no longer leaves symbols unchecked: the plan is read and sorted once, and every count uses it.",
+    "de": "Mehrere Zählungen auf einem Plan gleichzeitig lassen keine Symbole mehr ungeprüft: Der Plan wird einmal gelesen und sortiert, und jede Zählung nutzt das."
   }
 ]

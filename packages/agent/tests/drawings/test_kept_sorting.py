@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 from agent_testing import sorting
 from agent_testing.sheets import plan_sheet
 from knowledge_layer_testing.drawing_sheets import NumberedPlan
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import decisions
 from agent.drawings import kept_sorting
 from agent.drawings import sheet_count
 from agent.drawings import sheet_kinds
@@ -97,3 +102,54 @@ def test_a_kept_sorting_that_is_no_sorting_is_ignored():
     )
 
     assert kept_sorting.shares(sheet) == {"a": {}} and kept_sorting.KINDS not in sheet.memo
+
+
+def test_two_counts_at_once_on_one_page_read_and_sort_it_once(monkeypatch):
+    sorter = sorting.install(monkeypatch, lambda n: (("door", 0.9), ("window", 0.9))[n % 2])
+    sheet = plan_sheet(PLAN_PDF)
+    named = []
+    start = threading.Barrier(2)
+
+    def namer(page: bytes, language: str | None) -> tuple[dict, dict]:
+        named.append(page)
+        time.sleep(0.2)
+        return sorting.namer("door", "window")(page, language)
+
+    def count(what: str) -> Count:
+        start.wait()
+        return _count(sheet, what, namer=namer)
+
+    with ThreadPoolExecutor(2) as pool:
+        doors, windows = pool.map(count, ("door", "window"))
+
+    assert len(named) == 1 and sorter.sorted == _groups(sheet)
+    assert doors.total and windows.total
+
+
+def test_a_count_that_waits_for_another_still_has_its_whole_time_to_sort(monkeypatch):
+    sorter = sorting.install(monkeypatch, lambda n: ("door", 0.5))
+    left: list[float] = []
+    many = sorter.many
+
+    def timed(states: list, questions: dict, *, slot: str, deadline: float | None = None, **rest) -> list:
+        if slot == sheet_kinds.SORT_SLOT and deadline is not None:
+            left.append(deadline - time.monotonic())
+        return many(states, questions, slot=slot, deadline=deadline, **rest)
+
+    monkeypatch.setattr(decisions, "decide_many_blocking", timed)
+    sheet = plan_sheet(PLAN_PDF)
+    start = threading.Barrier(2)
+
+    def namer(page: bytes, language: str | None) -> tuple[dict, dict]:
+        time.sleep(1.0)
+        return sorting.namer("door")(page, language)
+
+    def count(what: str) -> Count:
+        start.wait()
+        return _count(sheet, what, namer=namer)
+
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(count, ("door", "socket")))
+
+    first, second = left
+    assert second >= first

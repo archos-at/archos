@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections.abc import Mapping
 from typing import Any
 
@@ -11,6 +12,7 @@ from agent.drawings.symbol_groups import Group
 KINDS = "sheet_kinds"
 SORTING = "kept_sorting"
 UNSAVED = "kept_sorting_unsaved"
+SORTING_TURN = "kept_sorting_turn"
 NOTHING = "nothing to count"
 MAX_KEPT_KINDS = 80
 MAX_KEPT_GROUPS = 600
@@ -20,10 +22,17 @@ ROLES = ("counted", "asked", "mark")
 
 Shares = Mapping[str, float]
 
+_TURNS = threading.Lock()
+
 
 def fingerprint(group: Group) -> str:
     places = ";".join(",".join(f"{value:.1f}" for value in box) for box in sorted(group.members))
     return hashlib.sha256(places.encode()).hexdigest()[:32]
+
+
+def one_at_a_time(sheet: Sheet) -> threading.RLock:
+    with _TURNS:
+        return sheet.memo.setdefault(SORTING_TURN, threading.RLock())
 
 
 def shares(sheet: Sheet) -> dict[str, Shares]:
