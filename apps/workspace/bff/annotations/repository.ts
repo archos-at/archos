@@ -256,6 +256,7 @@ export interface NewAnnotationValues {
   dueOn: string | null
   finding?: FindingState | null
   findingGroupId?: string | null
+  findingSubject?: string | null
 }
 
 export interface NewAnnotationsInput {
@@ -379,6 +380,7 @@ export async function carryAnnotationToDocument(input: {
             basis: source.basis,
             finding: source.finding,
             findingGroupId: source.findingGroupId,
+            findingSubject: source.findingSubject,
             authorKind: source.authorKind,
             status: 'open',
             assigneeUserId: input.values.assigneeUserId,
@@ -407,12 +409,15 @@ export interface AnnotationChanges {
   dueOn?: string | null
   finding?: FindingState | null
   findingGroupId?: string | null
+  findingSubject?: string | null
   transition?: {
     status: AnnotationStatus
     acceptedBy?: string
     acceptedAt?: Date
     closedBy: string | null
     closedAt: Date | null
+    setAsideReason?: null
+    setAsideNote?: null
   }
   delegation?: { delegatedBy: string; delegatedAt: Date } | { delegatedBy: null; delegatedAt: null }
   revision?: { from: string | null; to: string | null }

@@ -72,6 +72,16 @@ check (below, "Findings"):
 | `document_annotations.finding` | what the check found here: `deviation`, `undecidable`, `met`, `not_read`; null for an ordinary annotation | a known state (`…_finding_known`); on a point or a region, never a measurement (`…_finding_on_a_place`); `not_read` only on a region (`…_not_read_is_an_area`) |
 | `document_annotations.finding_group_id` | the same finding on several documents: one uuid per finding, minted for a finding that names none | set exactly on a finding (`…_finding_grouped`); `idx_document_annotations_finding_group` (partial) for "also in" |
 
+Migration `0292_finding_set_aside.sql` lets a person set a finding aside with
+a reason, so a later check does not raise it again ([plan-checks.md, "Set
+aside, not raised again"](plan-checks.md#set-aside-not-raised-again)):
+
+| Where | Holds | CHECK |
+|---|---|---|
+| `document_annotations.set_aside_reason`, `set_aside_note` | why a person set the finding aside (`intended`, `agreed_with_client`, `not_relevant`) and an optional line; who and when are `closed_by`, `closed_at` | a known reason (`…_set_aside_reason_known`); only on a dismissed finding (`…_set_aside_closes_a_finding`); a note of 1 to 200 characters only with a reason (`…_set_aside_note_with_reason`); `idx_document_annotations_set_aside` (partial) for the later check |
+| `document_annotations.finding_subject` | what the finding is about (a room number, a schedule row), part of the match key | 1 to 120 characters, only on a finding (`…_subject_on_a_finding`) |
+| `plan_check_not_raised` | a running plan check that held back a set-aside finding | `(check_id, annotation_id)`; RLS on the organization |
+
 Migration `0142_piloti_changes.sql` adds the change record: every change the agent
 applied to a mark or a thread, with the turn that made it. The chat card reads
 it, and undo runs from it (below, „In the chat“). Each change is also one

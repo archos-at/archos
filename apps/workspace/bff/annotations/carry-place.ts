@@ -29,6 +29,20 @@ export async function placeOnReplacement(
   newer: Document,
   mark: AnnotationRecord,
 ): Promise<CarriedPlace | null> {
+  return (await placeOnNewer(session, older, newer, [mark])).get(mark.id) ?? null
+}
+
+type PlacedMark = Pick<AnnotationRecord, 'id' | 'page' | 'x' | 'y' | 'w' | 'h' | 'body'>
+
+/** Where marks of an older revision lie on a newer one, by the alignment the recheck uses; a mark it cannot place is left out. */
+export async function placeOnNewer(
+  session: AuthorizedSession,
+  older: Document,
+  newer: Document,
+  marks: readonly PlacedMark[],
+): Promise<Map<string, CarriedPlace>> {
+  const places = new Map<string, CarriedPlace>()
+  if (marks.length === 0) return places
   try {
     const url = `${getBackendUrl()}/v1/collections/${encodeURIComponent(newer.collectionName)}/revision-recheck`
     const response = await postToBackend(session, url, {
@@ -36,13 +50,18 @@ export async function placeOnReplacement(
       newer: newer.filename,
       older_id: older.id,
       newer_id: newer.id,
-      marks: [{ id: mark.id, page: mark.page, x: share(mark.x), y: share(mark.y), w: share(mark.w), h: share(mark.h), text: mark.body }],
+      marks: marks.map((mark) => ({ id: mark.id, page: mark.page, x: share(mark.x), y: share(mark.y), w: share(mark.w), h: share(mark.h), text: mark.body })),
     })
-    if (!response.ok) return null
+    if (!response.ok) return places
     const parsed = backendRecheckSchema.safeParse(await response.json().catch(() => null))
-    const placed = parsed.success ? parsed.data.marks.find((answer) => answer.id === mark.id)?.placed : null
-    return placed ? landingOf(mark, placed) : null
+    if (!parsed.success) return places
+    const byId = new Map(marks.map((mark) => [mark.id, mark]))
+    for (const answer of parsed.data.marks) {
+      const mark = byId.get(answer.id)
+      if (mark && answer.placed) places.set(mark.id, landingOf(mark, answer.placed))
+    }
+    return places
   } catch {
-    return null
+    return places
   }
 }

@@ -52,4 +52,7 @@ outside agent over MCP.
 - **Results are codes and values**, never sentences. The UI words them through
   the `roomSchedule` i18n namespace; the marks it sets are `defect` annotations
   at the stamp's box, their body and basis in the viewer's language, skipped
-  when the same mark is already on the page.
+  when the same mark is already on the page. Each carries the room number as
+  its `subject`, so a deviation a person set aside on this plan or its earlier
+  index is not marked again; the panel says how many it held back
+  ([plan-checks.md](plan-checks.md#set-aside-not-raised-again)).

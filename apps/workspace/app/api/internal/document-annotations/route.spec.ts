@@ -155,6 +155,7 @@ beforeEach(() => {
   vi.mocked(listAnnotationsForAgent).mockResolvedValue({ documentId: DOC_ID, annotations: [] })
   vi.mocked(proposeAnnotations).mockResolvedValue({
     annotations: [{ id: 'ann_1', number: 4, ...PROPOSAL }] as never,
+    notRaised: [],
   })
 })
 
@@ -197,6 +198,7 @@ describe('POST /api/internal/document-annotations', () => {
       documentProjectId: 'proj_1',
       documentShelf: 'project',
       proposed: [{ id: 'ann_1', number: 4, page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.1, points: null, reading: null, kind: 'defect', body: PROPOSAL.body }],
+      notRaised: [],
     })
   })
 
@@ -454,6 +456,9 @@ const record = (patch: Partial<AnnotationRecord> = {}): AnnotationRecord => ({
   basis: null,
   finding: null,
   findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,
@@ -847,6 +852,7 @@ describe('POST /api/internal/document-annotations — what a turn changed is rec
   it('records each proposal the agent made as a create, and tells attention of a mark', async () => {
     vi.mocked(proposeAnnotations).mockResolvedValue({
       annotations: [{ ...record({ id: 'ann_1', status: 'proposed', authorKind: 'piloti' }) }] as never,
+      notRaised: [],
     })
 
     await post({ op: 'propose', answerMessageId: ANSWER, proposals: [PROPOSAL] })
@@ -1048,6 +1054,7 @@ describe('POST /api/internal/document-annotations — what a turn changed is in 
   it('records each proposed mark, a delete, and a reply as `reply`, none with what it says', async () => {
     vi.mocked(proposeAnnotations).mockResolvedValue({
       annotations: [record({ id: 'ann_1', number: 11, status: 'proposed', authorKind: 'piloti' }), record({ id: 'ann_2', number: 12, status: 'proposed', authorKind: 'piloti' })] as never,
+      notRaised: [],
     })
     await post({ op: 'propose', answerMessageId: ANSWER, proposals: [PROPOSAL, PROPOSAL] })
     marks.set(MARK_ID, record({ createdBy: 'user_1' }))

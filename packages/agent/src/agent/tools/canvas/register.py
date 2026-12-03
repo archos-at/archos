@@ -94,10 +94,10 @@ DESCRIPTIONS = {
         "measurement on a PDF drawing: `line`, `path` or `polygon` with ordered `points`, no number; `body` in the "
         "office's German, concrete and short; `basis` the norm it rests on. The result of a check or comparison is a "
         "`finding`: `deviation`, `undecidable`, `met` or `not_read` (an area you could not read, always a `region`); "
-        "its `basis` is then the evidence a person checks against the sheet: the measured value with its tolerance, "
-        "the printed figure, the schedule row, the clause. The same finding on several documents (floor plan and "
-        "elevation, a consultant's plan and the office's own): one call per document, each with the same short "
-        f"`link` label, e.g. `balcony-east`. At most {MAX_PROPOSALS_PER_CALL} per call, most important first. "
+        "its `basis` is then the evidence to check against the sheet: the measured value with its tolerance, "
+        "the printed figure, the schedule row, the clause. The same finding on several documents: one call per "
+        "document, one shared `link` label. "
+        f"At most {MAX_PROPOSALS_PER_CALL} per call, most important first. "
         f"The file is called Dokument or Fassung, never Plan. {_FRAME} {_DOCUMENT}"
     ),
     "update": (

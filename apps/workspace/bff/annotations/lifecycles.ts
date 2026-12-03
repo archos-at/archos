@@ -1,17 +1,23 @@
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 import type { AgentWakeStatus, AnnotationStatus } from './types'
 
-export const ANNOTATION_LIFECYCLE = defineLifecycle<AnnotationStatus, 'accept' | 'dismiss' | 'resolve' | 'reopen'>({
+export const ANNOTATION_LIFECYCLE = defineLifecycle<
+  AnnotationStatus,
+  'accept' | 'dismiss' | 'resolve' | 'reopen' | 'setAside' | 'undoSetAside'
+>({
   id: 'annotation',
   initial: 'proposed',
   bornAs: ['open'],
   states: {
-    proposed: { on: { accept: 'open', dismiss: 'dismissed' } },
-    open: { on: { resolve: 'resolved' } },
+    proposed: { on: { accept: 'open', dismiss: 'dismissed', setAside: 'dismissed' } },
+    open: { on: { resolve: 'resolved', setAside: 'dismissed' } },
     resolved: { on: { reopen: 'open' } },
-    dismissed: { on: { reopen: 'open' } },
+    dismissed: { on: { reopen: 'open', undoSetAside: 'proposed' } },
   },
 })
+
+/** Only a finding is set aside, with its reason (set-aside.ts); a PATCH dismisses only a proposal. */
+export const dismissesByUpdate = (from: AnnotationStatus): boolean => from === 'proposed'
 
 export const AGENT_WAKE_LIFECYCLE = defineLifecycle<
   AgentWakeStatus,

@@ -86,6 +86,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
+    'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
     'A correlated count beside the thread document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/review-read-repository.ts#findCandidateDocuments|documentVersions':

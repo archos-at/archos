@@ -15,6 +15,9 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
 import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
+import type { AnnotationBatchResponse } from '@/lib/annotations/client'
+import type { NotRaisedView } from '@/lib/annotations/set-aside-wire'
+import { NotRaisedEarlier } from '@/features/plan-checks'
 import type { AnnotationKind } from '@/lib/annotations/types'
 import type { TapeCount } from '@/lib/drawing-tape/wire'
 import { undoAction } from '../../../lib/last-undo'
@@ -52,7 +55,7 @@ type Phase =
   | { at: 'idle' }
   | { at: 'held'; finding: FindingState }
   | { at: 'busy' }
-  | { at: 'done'; total: number }
+  | { at: 'done'; total: number; notRaised: readonly NotRaisedView[] }
   | { at: 'undone' }
   | { at: 'failed'; finding: FindingState }
 
@@ -79,8 +82,9 @@ export function CountFindings({
     if (!held) return
     setPhase({ at: 'busy' })
     try {
-      await onCreate(held.marks)
-      setPhase({ at: 'done', total: held.marks.length })
+      const made = (await onCreate(held.marks)) as Partial<AnnotationBatchResponse> | undefined
+      const notRaised = made?.notRaised ?? []
+      setPhase({ at: 'done', total: made?.annotations?.length ?? held.marks.length, notRaised })
     } catch {
       setPhase({ at: 'failed', finding: held.finding })
     }
@@ -163,8 +167,11 @@ export function CountFindings({
   }
   if (phase.at === 'done') {
     return (
-      <span role="status" data-testid="measure-count-findings-done">
-        {t('review.measure.count.findings.done', { total: phase.total })}
+      <span className="flex flex-col gap-1">
+        <span role="status" data-testid="measure-count-findings-done">
+          {t('review.measure.count.findings.done', { total: phase.total })}
+        </span>
+        <NotRaisedEarlier items={phase.notRaised} />
       </span>
     )
   }

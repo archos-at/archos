@@ -32,7 +32,7 @@ reach alike.
 | Measure | Distance, path, area, clearance with interval, provenance and a three-valued verdict | built, flag on everywhere |
 | Lay sheets on one another | Placement from shared printed texts; linework and text that differ, as places | built (`sheet_diff`), in the Fassung compare |
 | Find a room, count a symbol | The room at a point from the linework, every room of a page; every instance of a symbol from one example | built (`drawing_measure` `room`, `rooms_detected`, `count`; `document-measure` at the door) |
-| Befund | An Anmerkung with a state (Abweichung, nicht entscheidbar, eingehalten, nicht gelesen), its Beleg and its links to the same Befund on other plans | built (migration 0286; findings from a count by `annotation-batch-create`) |
+| Befund | An Anmerkung with a state (Abweichung, nicht entscheidbar, eingehalten, nicht gelesen), its Beleg and its links to the same Befund on other plans; set aside with a reason, not raised again | built (migration 0286; findings from a count by `annotation-batch-create`; set aside by migration 0292) |
 | Abgleich | What is compared, what not and why, who started it, how far it is, its Befunde and its coverage | built: plan checks ([plan-checks.md](../architecture/plan-checks.md)) |
 | Fassung compare and open marks | What changed between two Indizes, triaged; each open mark of the older one fixed, still, changed or gone, carried to where it now lies | built (`document-revision-compare`, `annotation-recheck`, [revisions.md](../architecture/revisions.md#compare)) |
 | Sheet index | One row per page: drawing number, Index, scale and storey from the title block, and the later Index of a number | built (`project-sheet-list`) |
@@ -47,8 +47,12 @@ reach alike.
   on our own sheet; the same matrix aligns the person's overlay.
 - A scale a person confirmed serves every later measurement and check, the
   agent's and the person's.
-- A discarded Befund is remembered with its reason, so a re-check of the next
+- A Befund set aside is remembered with its reason, so a re-check of the next
   Fassung does not raise it again (from moddl: findings accepted with a reason).
+  Built: `annotation-set-aside` with `intended`, `agreed_with_client` or
+  `not_relevant`, and its undo; every later check (the next index, a plan
+  check, a count, the Raumbuch) holds back the same finding at the mapped place
+  and says how many ([plan-checks.md](../architecture/plan-checks.md#set-aside-not-raised-again)).
 - The new-Fassung notice (ADR-0130) runs the same comparison, now exact and
   without a model call, for every vector pair.
 

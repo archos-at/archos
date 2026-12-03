@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
@@ -7,6 +7,7 @@ import { documents } from '@/lib/db/schema/documents'
 import {
   planCheckDocuments,
   planCheckFindings,
+  planCheckNotRaised,
   planCheckPoints,
   planChecks,
   type PlanCheckRow,
@@ -16,6 +17,7 @@ import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import type { AnnotationKind, AnnotationStatus } from '@/lib/annotations/types'
 import type { FindingState } from '@/lib/annotations/finding'
+import type { SetAsideReason } from '@/lib/annotations/set-aside-wire'
 import type { PlanCheckFocus, PlanCheckRole, PlanCheckStarter, PlanCheckStatus, PointOutcome } from './wire'
 
 export interface CheckDocumentRow {
@@ -184,6 +186,8 @@ export interface FindingRecord {
   finding: FindingState | null
   status: AnnotationStatus
   body: string
+  setAsideReason: SetAsideReason | null
+  setAsideNote: string | null
 }
 
 export async function listCheckFindings(
@@ -203,6 +207,8 @@ export async function listCheckFindings(
         finding: documentAnnotations.finding,
         status: documentAnnotations.status,
         body: documentAnnotations.body,
+        setAsideReason: documentAnnotations.setAsideReason,
+        setAsideNote: documentAnnotations.setAsideNote,
       })
       .from(planCheckFindings)
       .innerJoin(documentAnnotations, eq(documentAnnotations.id, planCheckFindings.annotationId))
@@ -218,6 +224,87 @@ export async function listCheckFindings(
       .orderBy(asc(documentAnnotations.documentId), asc(documentAnnotations.page), asc(documentAnnotations.number))
   )
   return rows.map((row) => ({ ...row, number: Number(row.number), page: Number(row.page) }))
+}
+
+export interface NotRaisedRecord {
+  annotationId: string
+  documentId: string
+  number: number
+  page: number
+  body: string
+  reason: SetAsideReason
+  note: string | null
+  closedBy: string | null
+  closedAt: Date | null
+}
+
+/** The findings set aside earlier that this check met and did not raise again, while they stay set aside. */
+export async function listCheckNotRaised(
+  organizationId: string,
+  checkId: string,
+  scope: DocumentReadScope
+): Promise<NotRaisedRecord[]> {
+  const db = getDb()
+  const rows = await withTenant({ organizationId }, () =>
+    db
+      .select({
+        annotationId: documentAnnotations.id,
+        documentId: documentAnnotations.documentId,
+        number: documentAnnotations.number,
+        page: documentAnnotations.page,
+        body: documentAnnotations.body,
+        reason: documentAnnotations.setAsideReason,
+        note: documentAnnotations.setAsideNote,
+        closedBy: documentAnnotations.closedBy,
+        closedAt: documentAnnotations.closedAt,
+      })
+      .from(planCheckNotRaised)
+      .innerJoin(documentAnnotations, eq(documentAnnotations.id, planCheckNotRaised.annotationId))
+      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .where(
+        and(
+          eq(planCheckNotRaised.organizationId, organizationId),
+          eq(planCheckNotRaised.checkId, checkId),
+          isNotNull(documentAnnotations.setAsideReason),
+          documentVisibleTo(scope.reader),
+          ...outsideHiddenFolders(scope.hiddenFolderIds)
+        )
+      )
+      .orderBy(asc(documentAnnotations.documentId), asc(documentAnnotations.page), asc(documentAnnotations.number))
+  )
+  return rows.flatMap((row) =>
+    row.reason
+      ? [{ ...row, reason: row.reason, number: Number(row.number), page: Number(row.page), closedAt: row.closedAt ? new Date(row.closedAt) : null }]
+      : []
+  )
+}
+
+/** Notes on every running check that has this file that it met these set-aside findings and did not raise them. */
+export async function noteNotRaisedOnRunningChecks(
+  organizationId: string,
+  documentId: string,
+  annotationIds: readonly string[]
+): Promise<void> {
+  if (annotationIds.length === 0) return
+  const db = getDb()
+  await withTenant({ organizationId }, async () => {
+    const running = await db
+      .select({ checkId: planChecks.id })
+      .from(planChecks)
+      .innerJoin(planCheckDocuments, eq(planCheckDocuments.checkId, planChecks.id))
+      .where(
+        and(
+          eq(planChecks.organizationId, organizationId),
+          eq(planChecks.status, 'running'),
+          eq(planCheckDocuments.documentId, documentId)
+        )
+      )
+    if (running.length === 0) return
+    await db
+      .insert(planCheckNotRaised)
+      .values(running.flatMap(({ checkId }) => annotationIds.map((annotationId) => ({ checkId, organizationId, annotationId }))))
+      .onConflictDoNothing()
+  })
 }
 
 export interface PlanCheckListRow {

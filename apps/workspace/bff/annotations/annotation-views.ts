@@ -90,6 +90,8 @@ export function toView(
     basis: record.basis,
     finding: record.finding ?? null,
     findingGroupId: record.findingGroupId ?? null,
+    subject: record.findingSubject ?? null,
+    setAside: record.setAsideReason ? { reason: record.setAsideReason, note: record.setAsideNote ?? null } : null,
     alsoIn: alsoInOf(record, linked),
     authorKind: record.authorKind,
     status: record.status,

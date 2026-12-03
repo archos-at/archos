@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES, type AnnotationKind } from '@/lib/annotations/types'
 import type { FindingState } from '@/lib/annotations/finding'
+import { notRaisedViewSchema, setAsideViewSchema } from '@/lib/annotations/set-aside-wire'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 
 export const PLAN_CHECK_STATUSES = ['planned', 'running', 'done', 'cancelled'] as const
@@ -223,6 +224,7 @@ export const findingViewSchema = z.object({
   group: z.enum(FINDING_GROUPS),
   status: z.enum(ANNOTATION_STATUSES),
   body: z.string(),
+  setAside: setAsideViewSchema.nullable(),
 })
 export type FindingView = z.infer<typeof findingViewSchema>
 
@@ -256,7 +258,9 @@ export const planCheckViewSchema = planCheckSummaryViewSchema.extend({
     proposed: z.number().int(),
     taken: z.number().int(),
     discarded: z.number().int(),
+    setAside: z.number().int(),
   }),
+  notRaised: z.array(notRaisedViewSchema),
   coverage: z.object({
     checked: z.number().int(),
     notChecked: z.number().int(),

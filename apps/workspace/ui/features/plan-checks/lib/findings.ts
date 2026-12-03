@@ -21,10 +21,12 @@ export interface FindingSection {
 export function findingSections(findings: readonly FindingView[]): FindingSection[] {
   return FINDING_GROUPS.map((group) => ({
     group,
-    findings: findings.filter((finding) => finding.group === group),
+    findings: findings.filter((finding) => finding.group === group && !finding.setAside),
     folded: FOLDED_GROUPS.includes(group),
   })).filter((section) => section.findings.length > 0)
 }
+
+export const setAsideFindings = (findings: readonly FindingView[]): FindingView[] => findings.filter((finding) => finding.setAside)
 
 /** What was not checked, and why: the points the run could not check or decide, then those it never reached. */
 export function notCheckedPoints(points: readonly CheckPointView[]): CheckPointView[] {

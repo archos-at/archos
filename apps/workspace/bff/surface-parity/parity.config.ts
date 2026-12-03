@@ -163,6 +163,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/review/plan-check-action.tsx' },
     chat: { card: 'plan_check', component: 'features/plan-checks/components/plan-check-card.tsx' },
   },
+  setFindingAside: {
+    summary: 'Set a finding aside with its reason, so a later check does not raise it again; and undo it',
+    operations: ['annotation-set-aside', 'annotation-set-aside-undo'],
+    canvas: { component: 'features/plan-checks/components/set-aside.tsx' },
+    chat: { card: 'operation_proposal', component: 'features/cards/components/ProposalReceipt.tsx' },
+  },
   askAboutBox: {
     summary: 'Draw a box on a page and ask about it; ' + PRODUCT_NAME + ' answers in context of that box',
     canvas: { component: 'features/documents/hooks/use-canvas-ask.ts' },

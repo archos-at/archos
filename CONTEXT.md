@@ -256,6 +256,17 @@ without colour: its own line and its own glyph.
 _Avoid_: "error" or "hit" for a finding; "result" for one mark (the result is
 the check's, a finding is one place).
 
+**Beiseitegelegt** (set aside):
+A finding a person closed on purpose, with a reason: intended, agreed with the
+client, or not relevant here, and an optional line. Who and when are the close.
+A later check (a recheck on the next index, a plan check, a count, the room
+schedule) does not raise the same finding again: same state, same subject (a
+room number, a schedule row), at the same place mapped onto the newer sheet.
+It says quietly how many it held back, with their reasons. Undoing it brings
+the finding back where it was.
+_Code_: `setAsideReason`, `annotation-set-aside`; held back: `notRaised`.
+_Avoid_: "dismissed", "ignored" or "deleted" for it; it is a decision kept.
+
 **Zurückgehalten** (held back):
 An upload the content check (*Inhaltsprüfung*) keeps from every model until
 someone with the right *prüft* it and lets it through (*zulassen*, “allow”) or

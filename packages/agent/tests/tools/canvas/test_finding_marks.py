@@ -6,8 +6,39 @@ from agent.common.turn_file_kinds import stating
 from agent.tools.canvas.calls import Refused
 from agent.tools.canvas.marks import propose_payload
 from agent.tools.canvas.marks import render_list
+from agent.tools.canvas.marks import render_proposed
 
 REGION = {"page": 1, "shape": "region", "x": 0.1, "y": 0.2, "w": 0.2, "h": 0.1, "kind": "defect", "body": "Balcony"}
+
+
+def test_a_finding_names_its_subject_and_an_ordinary_mark_sends_none() -> None:
+    [found] = propose_payload([{**REGION, "finding": "deviation", "subject": " Room 0.12 "}])["proposals"]
+    [plain] = propose_payload([{**REGION, "subject": "Room 0.12"}])["proposals"]
+
+    assert found["subject"] == "Room 0.12"
+    assert "subject" not in plain
+
+
+def test_a_subject_too_long_is_refused_never_cut_into_another_findings_subject() -> None:
+    with pytest.raises(Refused, match="at most 120"):
+        propose_payload([{**REGION, "finding": "deviation", "subject": "R" * 121}])
+
+
+def test_findings_set_aside_earlier_are_said_once_and_not_proposed_again() -> None:
+    body = {
+        "documentName": "Grundriss EG.pdf",
+        "proposed": [{"number": 8, "page": 1}],
+        "notRaised": [
+            {"number": 3, "page": 1, "reason": "agreed_with_client", "setAsideByName": "Anna Weber"},
+            {"number": 4, "page": 2, "reason": "intended", "setAsideByName": None},
+        ],
+    }
+    said = render_proposed(body)
+
+    assert "Not raised again: 2 finding(s)" in said
+    assert "no. 3 on p. 1: agreed with the client (Anna Weber)" in said
+    assert "no. 4 on p. 2: intended" in said
+    assert "Not raised" not in render_proposed({**body, "notRaised": []})
 
 
 def test_a_finding_goes_with_its_state_its_evidence_and_its_link() -> None:

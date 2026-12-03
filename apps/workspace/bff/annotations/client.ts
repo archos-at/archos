@@ -22,6 +22,12 @@ import {
   type UpdateReplyRequest,
 } from './types'
 import { annotationBatchResponseSchema, type CreateAnnotationBatchRequest } from './batch-wire'
+import type { NotRaisedView, SetAsideRequest } from './set-aside-wire'
+
+export interface AnnotationBatchResponse {
+  annotations: AnnotationView[]
+  notRaised: NotRaisedView[]
+}
 
 export type AnnotationFetch = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -129,10 +135,31 @@ export function createAnnotationBatch(
   documentId: string,
   input: CreateAnnotationBatchRequest,
   { peerId, run = defaultFetch }: WriteOptions = {}
-): Promise<AnnotationView[]> {
-  return request(run, annotationBatchPath(documentId), json('POST', input, peerId), (value) =>
-    annotationBatchResponseSchema.parse(value).annotations
-  )
+): Promise<AnnotationBatchResponse> {
+  return request(run, annotationBatchPath(documentId), json('POST', input, peerId), (value) => {
+    const parsed = annotationBatchResponseSchema.parse(value)
+    return { annotations: parsed.annotations, notRaised: parsed.notRaised ?? [] }
+  })
+}
+
+const setAsidePath = (documentId: string, annotationId: string) =>
+  `${annotationsPath(documentId)}/${encodeURIComponent(annotationId)}/set-aside`
+
+export function setFindingAside(
+  documentId: string,
+  annotationId: string,
+  input: SetAsideRequest,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, setAsidePath(documentId, annotationId), json('POST', input, peerId), one)
+}
+
+export function undoFindingSetAside(
+  documentId: string,
+  annotationId: string,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, setAsidePath(documentId, annotationId), json('DELETE', {}, peerId), one)
 }
 
 export function updateAnnotation(

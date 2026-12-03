@@ -1242,7 +1242,7 @@
    "description": "Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations at once\",\"description\":\"Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.\",\"annotations\":{\"title\":\"Place many annotations at once\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"h\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"kind\":{\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"finding\":{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"kind\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"annotation-batch-create\",\"domain\":\"review\",\"summary\":\"Place many annotations at once\",\"description\":\"Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.\",\"annotations\":{\"title\":\"Place many annotations at once\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotations\":{\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"shape\":{\"type\":\"string\",\"enum\":[\"point\",\"region\"]},\"x\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"y\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"w\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"h\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"kind\":{\"type\":\"string\",\"enum\":[\"hint\",\"question\",\"defect\"]},\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"basis\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":300},\"finding\":{\"type\":\"string\",\"enum\":[\"deviation\",\"undecidable\",\"met\",\"not_read\"]},\"subject\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"description\":\"What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside.\"}},\"required\":[\"page\",\"shape\",\"x\",\"y\",\"kind\",\"body\"],\"additionalProperties\":false}},\"findingGroupId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"annotations\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "annotation-get",
@@ -1288,6 +1288,24 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"annotation-reply-update\",\"domain\":\"review\",\"summary\":\"Reword one of your own replies\",\"description\":\"Rewords one’s own reply while the annotation is live and ARCHOS has not taken it up (else 409). Returns the annotation with its thread.\",\"annotations\":{\"title\":\"Reword one of your own replies\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"},\"replyId\":{\"type\":\"string\",\"description\":\"The reply id, from the annotation’s `replies` in annotation-get.\"}},\"required\":[\"id\",\"annotationId\",\"replyId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"mentions\":{\"maxItems\":10,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"targetId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"display\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"required\":[\"targetId\",\"display\"],\"additionalProperties\":false}}},\"required\":[\"body\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "annotation-set-aside",
+   "domain": "review",
+   "summary": "Set a finding aside with a reason",
+   "description": "Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: annotation-set-aside-undo.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-set-aside\",\"domain\":\"review\",\"summary\":\"Set a finding aside with a reason\",\"description\":\"Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: annotation-set-aside-undo.\",\"annotations\":{\"title\":\"Set a finding aside with a reason\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"reason\":{\"type\":\"string\",\"enum\":[\"intended\",\"agreed_with_client\",\"not_relevant\"]},\"note\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"required\":[\"reason\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "annotation-set-aside-undo",
+   "domain": "review",
+   "summary": "Undo setting a finding aside",
+   "description": "Takes a set-aside finding back to where it was, so later checks raise it again.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-set-aside-undo\",\"domain\":\"review\",\"summary\":\"Undo setting a finding aside\",\"description\":\"Takes a set-aside finding back to where it was, so later checks raise it again.\",\"annotations\":{\"title\":\"Undo setting a finding aside\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-annotations-export",
@@ -2933,10 +2951,10 @@
    "annotation-get",
    "document-annotations-export",
    "annotation-batch-create",
-   "project-annotation-list",
-   "project-annotations-export",
    "feedback-thread-reply",
-   "annotation-recheck"
+   "annotation-set-aside",
+   "project-annotation-list",
+   "project-annotations-export"
   ],
   "Anmerkung beantworten": [
    "annotation-get",
@@ -2945,10 +2963,10 @@
    "annotation-batch-create",
    "annotation-reply-delete",
    "annotation-reply-update",
+   "annotation-set-aside",
    "project-annotation-list",
    "project-annotations-export",
-   "annotation-recheck",
-   "plan-check-finding-add"
+   "annotation-recheck"
   ],
   "conversation share": [
    "conversation-create",

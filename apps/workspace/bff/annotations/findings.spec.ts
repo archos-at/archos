@@ -40,6 +40,8 @@ describe('what a finding may be (the rules 0286 holds in the database)', () => {
     expect(createAnnotationRequestSchema.safeParse({ ...point, finding: 'broken' }).success).toBe(false)
     expect(annotationProposalSchema.safeParse({ ...region, finding: 'undecidable' }).success).toBe(true)
     expect(updateAnnotationRequestSchema.safeParse({ finding: 'met' }).success).toBe(true)
+    expect(createAnnotationRequestSchema.safeParse({ ...region, finding: 'deviation', subject: 'Room 0.12' }).success).toBe(true)
+    expect(createAnnotationRequestSchema.safeParse({ ...region, subject: 'Room 0.12' }).success).toBe(false)
   })
 
   it('takes a link label from the agent only with a finding, and never beside a group', () => {
@@ -82,7 +84,7 @@ describe('changing what a mark found (annotation-update)', () => {
   })
 
   it('makes a finding an ordinary annotation again, dropping its group', () => {
-    expect(findingChanges(found, { finding: null })).toEqual({ finding: null, findingGroupId: null })
+    expect(findingChanges(found, { finding: null })).toEqual({ finding: null, findingGroupId: null, findingSubject: null })
   })
 
   it('joins a finding to the group of the same finding on another document', () => {

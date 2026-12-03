@@ -93,7 +93,7 @@ const fakeReview = (overrides: Partial<DocumentReview> = {}) =>
     documentId: PLAN,
     canAnnotate: true,
     annotations: [],
-    createBatch: vi.fn().mockResolvedValue([{ id: 'mark-1' }]),
+    createBatch: vi.fn().mockResolvedValue({ annotations: [{ id: 'mark-1' }], notRaised: [] }),
     select: vi.fn(),
     ...overrides,
   }) as unknown as DocumentReview
@@ -182,8 +182,37 @@ describe('the room schedule check in the review', () => {
         body: 'Area plan 12.40 m², schedule 14.20 m²',
         basis: 'Room schedule "Raumbuch.xlsx", row 12',
         finding: 'deviation',
+        subject: '1.01',
       },
     ])
+    expect(screen.queryByTestId('not-raised-earlier')).not.toBeInTheDocument()
+  })
+
+  it('does not raise again a deviation set aside earlier, and says so with its reason', async () => {
+    const notRaised = [
+      {
+        annotationId: 'ann_old',
+        documentId: PLAN,
+        number: 3,
+        page: 2,
+        body: 'Area plan 12.40 m², schedule 14.20 m²',
+        reason: 'agreed_with_client',
+        note: 'Wardrobe built in',
+        setAsideBy: 'user_anna',
+        setAsideByName: 'Anna Weber',
+        setAsideAt: '2026-11-18T14:20:00.000Z',
+      },
+    ]
+    const review = fakeReview({ createBatch: vi.fn().mockResolvedValue({ annotations: [], notRaised }) } as Partial<DocumentReview>)
+    await runCheck(review)
+
+    await userEvent.click(screen.getByTestId('room-schedule-mark'))
+
+    const earlier = await screen.findByTestId('not-raised-earlier')
+    expect(screen.queryByText('0 deviations marked')).not.toBeInTheDocument()
+    expect(earlier).toHaveTextContent('One set aside earlier, not raised again')
+    await userEvent.click(within(earlier).getByText('Show'))
+    expect(earlier).toHaveTextContent('Agreed with the client · Wardrobe built in · Anna Weber')
   })
 
   it('does not mark a deviation twice', async () => {

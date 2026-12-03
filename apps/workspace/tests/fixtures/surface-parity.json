@@ -336,6 +336,27 @@
     "step": null
    }
   },
+  "setFindingAside": {
+   "summary": "Set a finding aside with its reason, so a later check does not raise it again; and undo it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-set-aside",
+    "annotation-set-aside-undo"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/plan-checks/components/set-aside.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/ProposalReceipt.tsx",
+    "card": "operation_proposal",
+    "step": null
+   }
+  },
   "askAboutBox": {
    "summary": "Draw a box on a page and ask about it; ARCHOS answers in context of that box",
    "tool": null,

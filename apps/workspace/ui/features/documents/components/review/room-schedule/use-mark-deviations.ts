@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
 import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
+import { MAX_FINDING_SUBJECT, type NotRaisedView } from '@/lib/annotations/set-aside-wire'
 import { isLive } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
@@ -12,7 +13,7 @@ import { deviations, markableOn, markBasis, type Finding } from '../../../lib/ro
 export type MarkState =
   | { phase: 'idle' }
   | { phase: 'running'; done: number; count: number }
-  | { phase: 'done'; count: number }
+  | { phase: 'done'; count: number; notRaised: NotRaisedView[] }
   | { phase: 'failed' }
 
 export interface PlannedMark {
@@ -44,7 +45,21 @@ export function useMarkDeviations(review: DocumentReview, check: RoomScheduleChe
       if (!plan) return []
       const [x, y, w, h] = plan.box
       const size = { w: Math.min(Math.max(w, 0.005), 1 - x), h: Math.min(Math.max(h, 0.005), 1 - y) }
-      return [{ page: plan.page, shape: 'region' as const, x, y, ...size, kind: 'defect' as const, body, basis, finding: 'deviation' as const }]
+      const subject = finding.number ?? finding.row?.number ?? null
+      return [
+        {
+          page: plan.page,
+          shape: 'region' as const,
+          x,
+          y,
+          ...size,
+          kind: 'defect' as const,
+          body,
+          basis,
+          finding: 'deviation' as const,
+          ...(subject ? { subject: subject.slice(0, MAX_FINDING_SUBJECT) } : {}),
+        },
+      ]
     })
     if (marks.length === 0) return
     setState({ phase: 'running', done: 0, count: marks.length })
@@ -54,7 +69,7 @@ export function useMarkDeviations(review: DocumentReview, check: RoomScheduleChe
       return
     }
     review.select(null)
-    setState({ phase: 'done', count: created.length })
+    setState({ phase: 'done', count: created.annotations.length, notRaised: created.notRaised })
   }, [open, review])
 
   return { planned: planned.length, open: open.length, state, mark }

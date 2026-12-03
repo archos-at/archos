@@ -26,6 +26,7 @@ vi.mock('./repository', () => ({
   insertPlanCheck: vi.fn(),
   listCheckDocuments: vi.fn(async () => []),
   listCheckFindings: vi.fn(async () => []),
+  listCheckNotRaised: vi.fn(async () => []),
   listCheckPoints: vi.fn(async () => []),
   listPlanChecks: vi.fn(async () => []),
   moveCheck: vi.fn(),
@@ -49,6 +50,7 @@ import {
   insertPlanCheck,
   listCheckDocuments,
   listCheckFindings,
+  listCheckNotRaised,
   listCheckPoints,
   moveCheck,
   recordPointOutcomes,
@@ -188,9 +190,13 @@ describe('getPlanCheck', () => {
     ])
     vi.mocked(listCheckDocuments).mockResolvedValue([fileRecord({ pages: [1, 2] })])
     vi.mocked(listCheckFindings).mockResolvedValue([
-      { annotationId: 'a1', documentId: DOC, number: 1, page: 1, kind: 'defect', finding: null, status: 'proposed', body: 'Area differs' },
-      { annotationId: 'a2', documentId: DOC, number: 2, page: 1, kind: 'question', finding: null, status: 'dismissed', body: 'Unclear' },
-      { annotationId: 'a3', documentId: DOC, number: 3, page: 2, kind: 'hint', finding: 'met', status: 'proposed', body: 'Door width holds' },
+      { annotationId: 'a1', documentId: DOC, number: 1, page: 1, kind: 'defect', finding: null, status: 'proposed', body: 'Area differs', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a2', documentId: DOC, number: 2, page: 1, kind: 'question', finding: null, status: 'dismissed', body: 'Unclear', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a3', documentId: DOC, number: 3, page: 2, kind: 'hint', finding: 'met', status: 'proposed', body: 'Door width holds', setAsideReason: null, setAsideNote: null },
+      { annotationId: 'a4', documentId: DOC, number: 4, page: 2, kind: 'defect', finding: 'deviation', status: 'dismissed', body: 'Wardrobe', setAsideReason: 'agreed_with_client', setAsideNote: 'Built in' },
+    ])
+    vi.mocked(listCheckNotRaised).mockResolvedValue([
+      { annotationId: 'a0', documentId: DOC, number: 9, page: 1, body: 'Shaft', reason: 'not_relevant', note: null, closedBy: 'user_anna', closedAt: new Date('2026-11-18T14:00:00Z') },
     ])
     const view = await getPlanCheck(SESSION, PROJECT, CHECK)
     expect(view.progress).toEqual({ done: 2, total: 3 })
@@ -198,7 +204,11 @@ describe('getPlanCheck', () => {
     expect(view.counts.byGroup.deviation).toBe(1)
     expect(view.counts.byGroup.undecidable).toBe(1)
     expect(view.counts.byGroup.met).toBe(1)
-    expect(view.counts).toMatchObject({ proposed: 2, discarded: 1, taken: 0 })
+    expect(view.counts).toMatchObject({ proposed: 2, discarded: 1, taken: 0, setAside: 1 })
+    expect(view.findingList.find((finding) => finding.annotationId === 'a4')?.setAside).toEqual({ reason: 'agreed_with_client', note: 'Built in' })
+    expect(view.notRaised).toEqual([
+      expect.objectContaining({ annotationId: 'a0', reason: 'not_relevant', setAsideBy: 'user_anna', setAsideAt: '2026-11-18T14:00:00.000Z' }),
+    ])
     expect(view.effort.pages).toBe(2)
     expect(view.documents[0]).toMatchObject({ name: 'Ground floor.pdf', isCurrentVersion: true })
   })

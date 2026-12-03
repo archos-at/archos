@@ -186,13 +186,14 @@ export function useDocumentReview(
 
   const createBatch = useCallback(
     async (marks: AnnotationBatchMark[]) => {
-      const created = await guard(() => createAnnotationBatch(documentId, { annotations: marks }, write))
+      const result = await guard(() => createAnnotationBatch(documentId, { annotations: marks }, write))
+      const created = result.annotations
       const ids = new Set(created.map((annotation) => annotation.id))
       setAnnotations((current) =>
         [...current.filter((annotation) => !ids.has(annotation.id)), ...created].sort(compareAnnotations)
       )
-      setFilter('open')
-      return created
+      if (created.length > 0) setFilter('open')
+      return result
     },
     [documentId, guard, setAnnotations, write]
   )
