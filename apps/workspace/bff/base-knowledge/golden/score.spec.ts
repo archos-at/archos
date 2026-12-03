@@ -228,12 +228,12 @@ describe('the kit on a case with follow-ups', () => {
     expect(missing.some((line) => line.includes('edition:no-such-edition'))).toBe(true)
   })
 
-  it('parses every case written before follow-ups unchanged: no follow-ups, no project', () => {
+  it('parses every case written before follow-ups unchanged: no follow-ups, and no project but the Munich site', () => {
     const single = goldenRecords.filter((record) => !record.tags.includes('multi-turn'))
     expect(single).toHaveLength(28)
     for (const record of single) {
       expect(record.followUps, record.key).toEqual([])
-      expect(record.context.projectName, record.key).toBeNull()
+      expect(record.context.projectName, record.key).toBe(record.key === 'at-b16-setback-areas-munich-project' ? 'Scorecard München' : null)
     }
   })
 })
