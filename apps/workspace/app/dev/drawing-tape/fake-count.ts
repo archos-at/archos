@@ -32,7 +32,18 @@ const answer = (fields: { kind: 'door' | 'window' | 'other'; example: Box | null
   within: fields.within,
   suggestions: SUGGESTIONS.filter((each) => each.kind !== fields.kind),
   read: true,
+  ...(asked('notes') ? { notLookedAt: 2, leftOut: 7 } : {}),
 })
+
+function asked(flag: string): number | null {
+  return typeof window === 'undefined' ? null : Number(new URL(window.location.href).searchParams.get(flag)) || null
+}
+
+const unsureDoors = (): number[] => {
+  const unsure = asked('unsure')
+  if (!unsure || unsure < 1) return [UNSURE_DOOR]
+  return DOORS.map((_, index) => index).slice(-Math.min(unsure, DOORS.length - 1))
+}
 
 export function counted(points: PagePoint[], what: string | null) {
   const small = points.length === 2 && boxOf(points)[2] < 0.06 && boxOf(points)[3] < 0.08
@@ -47,8 +58,9 @@ export function counted(points: PagePoint[], what: string | null) {
   const doors = DOORS.map(doorBox)
   const own = kind ? -1 : doors.findIndex((box) => pointedAt && holds(box, pointedAt, 0.01))
   if (kind === 'door' || own >= 0) {
-    const sure = doors.filter((box, index) => index !== own && index !== UNSURE_DOOR && inside(box))
-    const unsure = own === UNSURE_DOOR || !inside(doors[UNSURE_DOOR]) ? [] : [doors[UNSURE_DOOR]]
+    const unsureAt = unsureDoors()
+    const sure = doors.filter((box, index) => index !== own && !unsureAt.includes(index) && inside(box))
+    const unsure = unsureAt.filter((index) => index !== own && inside(doors[index])).map((index) => doors[index])
     return answer({ kind: 'door', example: own >= 0 ? doors[own] : null, sure, unsure, within, lookedFor: what })
   }
   return answer({ kind: 'other', example: small ? boxOf(points) : null, sure: [], unsure: [], within, lookedFor: what })

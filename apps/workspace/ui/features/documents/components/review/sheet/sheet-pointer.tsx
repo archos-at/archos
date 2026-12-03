@@ -6,12 +6,13 @@ import { labelAnchor } from '@/components/ui/measure-mark-recipe'
 import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import type { TapeRooms } from '@/lib/drawing-tape/wire'
 import { cn } from '@/lib/utils'
-import { boxFrom, type CountHit, type PageSize, type ShareBox, type Trace } from '../../../lib/sheet-pointing'
+import { boxFrom, type PageSize, type ShareBox, type ShownHit, type Trace } from '../../../lib/sheet-pointing'
 import { DetectedRoomsLayer } from '../measure/detected-rooms-layer'
 
 const SLOP_PX = 5
 const HOLD_MS = 380
 const PAD_PX = 3
+const MARK_PAD_PX = 3
 
 export interface SheetPointerHandlers {
   onClick: (page: number, at: PagePoint, size: PageSize) => void
@@ -24,7 +25,8 @@ export interface SheetPointerView {
   rooms: TapeRooms | null
   showRooms: boolean
   selectedRoom: number | null
-  hits: ReadonlyArray<CountHit & { index: number }>
+  hits: readonly ShownHit[]
+  focusHit: number | null
   scope: ShareBox | null
   picking: boolean
   trace: Trace | null
@@ -53,6 +55,13 @@ const boxOutline = ([x, y, w, h]: ShareBox, size: PageSize, pad = PAD_PX) => {
     [left, bottom],
   ] as const
 }
+
+const markBox = ([x, y, w, h]: ShareBox, size: PageSize): [number, number, number, number] => [
+  x * size.width - MARK_PAD_PX,
+  y * size.height - MARK_PAD_PX,
+  w * size.width + 2 * MARK_PAD_PX,
+  h * size.height + 2 * MARK_PAD_PX,
+]
 
 export function SheetPointer({
   page,
@@ -156,27 +165,30 @@ export function SheetPointer({
       )}
       <svg aria-hidden className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible" data-testid={`sheet-marks-${page}`}>
         {selected && !view.showRooms && <MeasureLine points={px(selected.points, size)} closed surface="paper" data-testid="sheet-room-outline" />}
-        {view.hits.map((hit) =>
-          hit.sure ? (
-            <MeasureLine key={hit.index} points={boxOutline(hit.box, size)} closed surface="paper" data-testid="sheet-count-hit" />
-          ) : (
-            <rect
-              key={hit.index}
-              data-testid="sheet-count-hit-unsure"
-              className="text-warning"
-              x={hit.box[0] * size.width - PAD_PX - 2}
-              y={hit.box[1] * size.height - PAD_PX - 2}
-              width={hit.box[2] * size.width + 2 * PAD_PX + 4}
-              height={hit.box[3] * size.height + 2 * PAD_PX + 4}
-              rx={2}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeDasharray="4 3"
-              vectorEffect="non-scaling-stroke"
-            />
+        {view.hits.map((hit) => {
+          const [x, y, w, h] = markBox(hit.box, size)
+          const lit = hit.index === view.focusHit
+          return (
+            <g key={hit.index} data-testid={hit.sure ? 'sheet-count-hit' : 'sheet-count-hit-unsure'} data-lit={lit || undefined} data-accepted={hit.accepted || undefined}>
+              {lit && <rect x={x - 4} y={y - 4} width={w + 8} height={h + 8} rx={3} fill="none" stroke="var(--paper-ink)" strokeOpacity={0.45} strokeWidth={1} vectorEffect="non-scaling-stroke" />}
+              <rect
+                x={x}
+                y={y}
+                width={w}
+                height={h}
+                rx={1.5}
+                fill="var(--paper-ink)"
+                fillOpacity={hit.sure ? 0.16 : 0.04}
+                style={{ mixBlendMode: 'multiply' }}
+                stroke="var(--paper-ink)"
+                strokeOpacity={hit.sure || lit ? 1 : 0.85}
+                strokeWidth={lit ? 2 : hit.sure ? 1.5 : 1.25}
+                strokeDasharray={hit.sure || lit ? undefined : '3 2.5'}
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
           )
-        )}
+        })}
         {(view.scope || liveBox) && (
           <MeasureLine points={boxOutline((liveBox ?? view.scope) as ShareBox, size, 0)} closed placing surface="paper" data-testid="sheet-count-scope" />
         )}
@@ -184,6 +196,27 @@ export function SheetPointer({
         {traced && !traced.closed && tracePoints.map((at, index) => <MeasureEnd key={index} at={at} kind={index === 0 ? 'vertex' : 'free'} surface="paper" />)}
         {liveLine && <MeasureLine points={liveLine} placing surface="paper" data-testid="sheet-trace-live" />}
       </svg>
+      {view.hits.map((hit) => {
+        if (hit.sure || hit.place === null) return null
+        const [x, y] = markBox(hit.box, size)
+        const lit = hit.index === view.focusHit
+        return (
+          <span
+            key={hit.index}
+            aria-hidden
+            data-testid="sheet-count-place"
+            data-place={hit.place}
+            data-lit={lit || undefined}
+            className={cn(
+              'bg-paper-ink text-paper-ink-foreground ring-paper-ink-foreground pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[3px] font-medium tabular-nums ring-[1.5px]',
+              lit ? 'z-[21] h-5 min-w-5 px-1 text-[11px]' : 'h-4 min-w-4 px-0.5 text-[10px]'
+            )}
+            style={{ left: x, top: y }}
+          >
+            {hit.place}
+          </span>
+        )
+      })}
       {view.differences.map(({ number, box, active }) => (
         <span
           key={number}

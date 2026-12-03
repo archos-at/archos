@@ -15,7 +15,6 @@ import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { isClosedMode, type PageSize } from '../../../hooks/use-sheet-tape'
-import { CountedBoxes, corners } from './counted-boxes'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
@@ -158,11 +157,9 @@ export function MeasureLayer({
   const hover = active && tape.hover?.page === page ? tape.hover : null
   const placing = tape.phase === 'placing'
   const placed = here ? [...tape.points, ...(hover && placing ? [hover.at] : [])] : []
-  const boxing = tape.mode === 'count' && placed.length === 2
-  const trail = boxing ? corners(placed[0], placed[1]) : placed
-  const closed = boxing || (isClosedMode(tape.mode) && trail.length >= 3)
+  const trail = placed
+  const closed = isClosedMode(tape.mode) && trail.length >= 3
   const shown = px(trail, size)
-  const counted = active && tape.count && tape.page === page ? tape.count : null
   const rooms = active && review.rooms?.page === page ? review.rooms : null
   const [lx, ly] = labelAnchor(shown, closed)
   const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
@@ -225,11 +222,10 @@ export function MeasureLayer({
           passThrough={active && !blocked && tape.points.length > 0}
         />
       ))}
-      {counted && <CountedBoxes count={counted} size={size} />}
       {rooms?.found && (
         <DetectedRoomsLayer found={rooms.found} size={size} selected={rooms.selected} onSelect={rooms.select} />
       )}
-      {(here || hover) && !counted && (
+      {(here || hover) && tape.mode !== 'count' && (
         <svg
           aria-hidden
           className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"

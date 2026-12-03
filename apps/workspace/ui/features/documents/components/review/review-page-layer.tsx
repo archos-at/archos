@@ -168,10 +168,12 @@ export function ReviewPageLayer({
   renderThread,
   renderAsk,
   blocked = false,
+  dimmed = false,
 }: {
   page: number
   review: DocumentReview
   blocked?: boolean
+  dimmed?: boolean
   focused: boolean
   onOpenMark?: (annotationId: string) => void
   onPinByKeyboard?: () => void
@@ -354,7 +356,13 @@ export function ReviewPageLayer({
   const askAnchor = openAsk ? anchorOf(openAsk.region) : null
 
   return (
-    <div ref={layerRef} className="pointer-events-none absolute inset-0" data-testid={`review-layer-${page}`}>
+    <div
+      ref={layerRef}
+      inert={dimmed || undefined}
+      className={cn('pointer-events-none absolute inset-0 transition-opacity', dimmed && 'opacity-0')}
+      data-dimmed={dimmed || undefined}
+      data-testid={`review-layer-${page}`}
+    >
       {/* The surface a tool works on. Over the text layer, so the click that
           sets a mark never starts a selection. */}
       {focused && tool !== 'select' && tool !== 'measure' && (

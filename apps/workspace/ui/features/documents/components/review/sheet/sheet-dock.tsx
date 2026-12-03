@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Columns2, History, Layers, ListChecks, MessageSquarePlus, MousePointer2, Sparkles, SquareStack, type LucideIcon } from 'lucide-react'
+import { Columns2, Hash, History, Layers, ListChecks, MessageSquarePlus, MousePointer2, Sparkles, SquareStack, type LucideIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -27,7 +27,7 @@ export interface SheetLayers {
   onRooms: (on: boolean) => void
 }
 
-export type SheetDockTool = 'select' | 'comment' | 'ask'
+export type SheetDockTool = 'select' | 'count' | 'comment' | 'ask'
 
 export function SheetDock({
   tool,
@@ -51,7 +51,7 @@ export function SheetDock({
   const shape = cn(
     'w-auto gap-1.5 px-2 text-xs font-medium @max-5xl:w-7 @max-5xl:px-0',
     'aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:text-background',
-    touch && 'h-12 min-w-14 flex-col gap-0.5 px-1 @max-5xl:w-auto @max-5xl:px-1 pointer-coarse:size-auto pointer-coarse:h-12 pointer-coarse:min-w-14'
+    touch && 'h-12 min-w-11 flex-col gap-0.5 px-1 @max-5xl:w-auto @max-5xl:px-1 pointer-coarse:size-auto pointer-coarse:h-12 pointer-coarse:min-w-11'
   )
   const press = (key: SheetDockTool, Icon: LucideIcon, text: string) => (
     <ToolbarIconButton
@@ -103,6 +103,7 @@ export function SheetDock({
   return (
     <div role="group" aria-label={t('dock.label')} data-testid="sheet-dock" className="flex items-center gap-0.5">
       {press('select', MousePointer2, t('dock.select'))}
+      {press('count', Hash, t('dock.count'))}
       {canComment && press('comment', MessageSquarePlus, t('dock.comment'))}
       {choices.length > 0 &&
         menu('compare', Columns2, t('dock.compare'), (

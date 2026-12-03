@@ -569,83 +569,41 @@ describe('the draft card for a measurement', () => {
   })
 })
 
-describe('the room and the count', () => {
+describe('the room beside the tape, and no count there', () => {
   const render = (ui: ReactElement) =>
     renderPlain(
       <I18nProvider initialLocale="en" fixedLocale>
         {ui}
       </I18nProvider>
     )
-  const COUNT = {
-    total: 2,
-    withExample: 3,
-    example: [0.1, 0.2, 0.05, 0.05] as [number, number, number, number],
-    boxes: [
-      [0.4, 0.2, 0.05, 0.05],
-      [0.6, 0.7, 0.05, 0.05],
-    ] as [number, number, number, number][],
-    unsure: [],
-    suggestions: [],
-    pointed: true,
-  }
 
-  it('offers the room and the count beside the tape, with their keys', () => {
+  it('offers the room beside the tape with its key, and leaves counting to the sheet', () => {
     render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} />)
     expect(screen.getByTestId('measure-mode-room')).toHaveTextContent('Room')
     expect(screen.getByTestId('measure-mode-room')).toHaveAttribute('aria-keyshortcuts', 'A')
-    expect(screen.getByTestId('measure-mode-count')).toHaveTextContent('Count')
-    expect(screen.getByTestId('measure-mode-count')).toHaveAttribute('aria-keyshortcuts', 'Z')
+    expect(screen.queryByTestId('measure-mode-count')).not.toBeInTheDocument()
   })
 
-  it('takes up the room with A and the count with Z', () => {
+  it('takes up the room with A, and Z no longer picks a count', () => {
     const setMode = vi.fn()
     const review = { tool: 'measure' as const, setTool: vi.fn(), tape: tapeWith({ setMode }) }
     expect(measureKey('a', review)).toBe(true)
-    expect(measureKey('z', review)).toBe(true)
-    expect(setMode.mock.calls).toEqual([['room'], ['count']])
+    expect(measureKey('z', review)).toBe(false)
+    expect(setMode.mock.calls).toEqual([['room']])
   })
 
-  it('numbers every box found besides the example, and marks the example as the example', () => {
-    const review: MeasureLayerReview = {
-      annotations: [],
-      selectedId: null,
-      select: vi.fn(),
-      tape: tapeWith({ mode: 'count', page: 1, phase: 'measured', count: COUNT }),
-    }
-    render(<MeasureLayer review={review} page={1} focused size={SIZE} />)
-    expect(screen.getByTestId('measure-counted')).toHaveAttribute('data-total', '2')
-    expect(screen.getAllByTestId('measure-counted-number').map((label) => label.textContent)).toEqual(['1', '2'])
-    expect(screen.getByTestId('measure-counted-example-label')).toHaveTextContent('Example')
-    expect(screen.getByTestId('measure-counted-example')).toHaveAttribute('data-placing', 'true')
-  })
-
-  it('keeps a count as one annotation over the example, named as the person wants', async () => {
-    const create = vi.fn(async () => null)
+  it('goes back to the tape when measuring opens after a count on the sheet', () => {
+    const setMode = vi.fn()
     render(
       <MeasureStack
-        review={{
-          tool: 'measure',
-          setTool: vi.fn(),
-          create,
-          tape: tapeWith({ mode: 'count', page: 1, phase: 'measured', count: COUNT }),
-        }}
+        review={{ tool: 'measure', setTool: vi.fn(), tape: tapeWith({ mode: 'count', page: 1, phase: 'measured', setMode }) }}
         page={1}
         touch={false}
         scale={<span />}
       />
     )
-    expect(screen.getByTestId('measure-count-besides')).toHaveTextContent('2 more like this one')
-    expect(screen.getByTestId('measure-count-with-example')).toHaveTextContent(
-      '3 in all with this one, if it is in the drawing and not in a legend'
-    )
-    await userEvent.type(screen.getByTestId('measure-count-name'), 'Doors')
-    await userEvent.click(screen.getByTestId('measure-count-keep'))
-    await waitFor(() =>
-      expect(create).toHaveBeenCalledWith(
-        { kind: 'hint', body: 'Doors: 2 more like this one' },
-        { page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.05, h: 0.05, points: null }
-      )
-    )
+    expect(setMode).toHaveBeenCalledWith('distance')
+    expect(screen.queryByTestId('measure-mode-strip')).not.toBeInTheDocument()
   })
 
   it('names the room stamp and words the printed area as an area', () => {

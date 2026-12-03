@@ -24,6 +24,8 @@ import {
 
 export const TAPE_MODES = ['distance', 'path', 'area', 'room', 'count'] as const
 export type TapeMode = (typeof TAPE_MODES)[number]
+export const STRIP_MODES = ['distance', 'path', 'area', 'room'] as const
+export type StripMode = (typeof STRIP_MODES)[number]
 type MeasuringMode = Exclude<TapeMode, 'count'>
 export const TAPE_SHAPE: Record<MeasuringMode, MeasureShape> = {
   distance: 'line',
