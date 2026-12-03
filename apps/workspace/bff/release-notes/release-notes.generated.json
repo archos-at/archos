@@ -1019,6 +1019,14 @@
           "section": "fixes",
           "area": "documents",
           "text": {
+            "en": "Counting looks at each symbol sharp and with its surroundings, and knows doors drawn as a diagonal line, so doors and WCs on real plans are found.",
+            "de": "Beim Zählen wird jedes Symbol genau und im Kontext betrachtet. So erkennt das System auch Türen, die als diagonale Linie gezeichnet sind, und findet Türen und WCs in realen Plänen."
+          }
+        },
+        {
+          "section": "fixes",
+          "area": "documents",
+          "text": {
             "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
             "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
           }
