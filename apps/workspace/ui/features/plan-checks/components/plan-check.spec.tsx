@@ -14,7 +14,6 @@ import { PlanCheckPlan } from './plan-check-plan'
 const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/app' }))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => false }))
-vi.mock('@/features/knowledge', () => ({ PageRegionThumbnail: () => null }))
 vi.mock('@/lib/annotations/client', () => ({
   updateAnnotation: vi.fn(async () => ({})),
   setFindingAside: vi.fn(async () => ({})),

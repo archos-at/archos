@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft,
@@ -28,7 +28,6 @@ import { Progress } from '@/components/ui/progress'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PageRegionThumbnail, type PagePlace } from '@/features/knowledge'
 import { useTranslations } from '@/i18n'
 import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 import { setFindingAside, undoFindingSetAside, updateAnnotation } from '@/lib/annotations/client'
@@ -69,16 +68,34 @@ type Decision = { kind: 'take' } | { kind: 'setAside'; reason: SetAsideReason; n
 /** Opens a place of a plan in the review: beside the page at desk width, the files' review on a phone. */
 export type OpenPlace = (target: { documentId: string; annotationId?: string }) => void
 
-function FindingPlace({ check, finding, label, onOpen }: { check: PlanCheckView; finding: FindingView; label: string; onOpen: () => void }): JSX.Element {
+export interface FindingPicture {
+  documentId: string
+  name: string
+  page: number
+  region: FindingView['region']
+  revisionId: string | null
+  label: string
+  width: number
+  height: number
+}
+
+export type PlacePicture = (picture: FindingPicture) => ReactNode
+
+function FindingPlace({
+  check,
+  finding,
+  label,
+  onOpen,
+  picture,
+}: {
+  check: PlanCheckView
+  finding: FindingView
+  label: string
+  onOpen: () => void
+  picture?: PlacePicture
+}): JSX.Element {
   const t = useTranslations(planChecksCopy)
   const file = check.documents.find((document) => document.documentId === finding.documentId)
-  const place: PagePlace = {
-    document: { id: finding.documentId, name: file?.name ?? '', shelf: 'stored' },
-    page: finding.page,
-    frame: 'page',
-    region: finding.region,
-    revisionId: file && !file.isCurrentVersion ? file.versionId : null,
-  }
   return (
     <button
       type="button"
@@ -93,14 +110,16 @@ function FindingPlace({ check, finding, label, onOpen }: { check: PlanCheckView;
         <FileText className="size-4" />
         <span className="text-meta tabular-nums">{t('view.page', { page: finding.page })}</span>
       </span>
-      <PageRegionThumbnail
-        place={place}
-        width={PLACE_WIDTH}
-        maxHeight={PLACE_HEIGHT}
-        fallback="none"
-        label={label}
-        className="absolute inset-0 items-center [&_[data-slot=page-sheet]]:rounded-control group-hover/place:[&_[data-slot=page-sheet]]:ring-foreground/30"
-      />
+      {picture?.({
+        documentId: finding.documentId,
+        name: file?.name ?? '',
+        page: finding.page,
+        region: finding.region,
+        revisionId: file && !file.isCurrentVersion ? file.versionId : null,
+        label,
+        width: PLACE_WIDTH,
+        height: PLACE_HEIGHT,
+      })}
     </button>
   )
 }
@@ -129,6 +148,7 @@ function FindingRow({
   onOpen,
   onDecide,
   deciding,
+  picture,
 }: {
   check: PlanCheckView
   finding: FindingView
@@ -136,6 +156,7 @@ function FindingRow({
   onOpen: (finding: FindingView) => void
   onDecide: (finding: FindingView, decision: Decision) => Promise<boolean>
   deciding: boolean
+  picture?: PlacePicture
 }): JSX.Element {
   const t = useTranslations(planChecksCopy)
   const document = documentNameOf(check, finding.documentId)
@@ -145,7 +166,7 @@ function FindingRow({
   const placeLabel = t('view.showOnPlan', { number: finding.number, document, page: finding.page })
   return (
     <li className={cn('flex items-start gap-3 py-3', ROW_HAIRLINE)} data-testid="plan-check-finding">
-      <FindingPlace check={check} finding={finding} label={placeLabel} onOpen={() => onOpen(finding)} />
+      <FindingPlace check={check} finding={finding} label={placeLabel} onOpen={() => onOpen(finding)} picture={picture} />
       <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <button
@@ -217,7 +238,17 @@ function GroupHeading({ group, label, count }: { group: FindingGroup | null; lab
   )
 }
 
-function Findings({ check, onReload, openPlace }: { check: PlanCheckView; onReload: () => Promise<void>; openPlace: OpenPlace }): JSX.Element | null {
+function Findings({
+  check,
+  onReload,
+  openPlace,
+  picture,
+}: {
+  check: PlanCheckView
+  onReload: () => Promise<void>
+  openPlace: OpenPlace
+  picture?: PlacePicture
+}): JSX.Element | null {
   const t = useTranslations(planChecksCopy)
   const [deciding, setDeciding] = useState<string | null>(null)
   const sections = findingSections(check.findingList)
@@ -248,6 +279,7 @@ function Findings({ check, onReload, openPlace }: { check: PlanCheckView; onRelo
           onOpen={open}
           onDecide={decide}
           deciding={deciding === finding.annotationId}
+          picture={picture}
         />
       ))}
     </ul>
@@ -561,6 +593,7 @@ export function PlanCheckPage({
   client,
   openPlace,
   placeOpen = false,
+  placePicture,
 }: {
   projectId: string
   checkId: string
@@ -568,6 +601,7 @@ export function PlanCheckPage({
   client?: PlanCheckClient
   openPlace: OpenPlace
   placeOpen?: boolean
+  placePicture?: PlacePicture
 }): JSX.Element {
   const t = useTranslations(planChecksCopy)
   const handle = usePlanCheck(projectId, checkId, { initial, client })
@@ -602,7 +636,7 @@ export function PlanCheckPage({
           ) : (
             <>
               {load.check.status === 'running' ? <Running check={load.check} /> : <Result check={load.check} result={checkResult(load.check)} />}
-              <Findings check={load.check} onReload={handle.reload} openPlace={openPlace} />
+              <Findings check={load.check} onReload={handle.reload} openPlace={openPlace} picture={placePicture} />
               {load.check.status !== 'running' && <NotChecked check={load.check} />}
             </>
           )}

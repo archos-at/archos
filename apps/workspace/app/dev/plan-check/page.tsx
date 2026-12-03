@@ -3,6 +3,7 @@
 import { useMemo, useState, type JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { PageRegionThumbnail } from '@/features/knowledge'
 import { PlanCheckCard, PlanCheckDialog, PlanCheckPage } from '@/features/plan-checks'
 import { FIXTURE_CHECK, FIXTURE_DOCUMENT, FIXTURE_PROJECT, finishedPlanCheckFixture, planCheckFixture } from '@/features/plan-checks/fixtures'
 import { PlanCheckRequestError, type PlanCheckClient } from '@/lib/plan-checks/client'
@@ -122,6 +123,16 @@ function PlanCheckPreview(): JSX.Element {
         </Button>
       </div>
       <PlanCheckPage
+        placePicture={({ documentId, name, page, region, revisionId, label, width, height }) => (
+          <PageRegionThumbnail
+            place={{ document: { id: documentId, name, shelf: 'stored' }, page, frame: 'page', region, revisionId }}
+            width={width}
+            maxHeight={height}
+            fallback="none"
+            label={label}
+            className="absolute inset-0 items-center"
+          />
+        )}
         key={shown}
         projectId={FIXTURE_PROJECT}
         checkId={FIXTURE_CHECK}
