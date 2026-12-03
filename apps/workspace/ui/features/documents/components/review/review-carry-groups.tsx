@@ -166,7 +166,7 @@ export function CarriedFrom({
               data-testid="review-carried-toggle"
               data-attr="review-carried-toggle"
               onClick={() => setUnfolded((open) => !open)}
-              className="text-foreground hover:bg-accent flex min-h-6 min-w-0 items-center gap-2 rounded-control px-1 text-left text-xs font-medium pointer-coarse:min-h-11"
+              className="text-foreground hover:bg-hover flex min-h-6 min-w-0 items-center gap-2 rounded-control px-1 text-left text-xs font-medium pointer-coarse:min-h-11"
             >
               <History className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
               <span className="min-w-0">{t('review.carriedLine', { count: group.annotations.length, name: group.from.filename })}</span>
