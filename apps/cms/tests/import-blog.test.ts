@@ -11,6 +11,41 @@ import { FIGURE_BLOCKS as CMS_FIGURES, POST_BLOCKS } from '../src/blocks/post-bl
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT = path.resolve(HERE, '../../website/src/content/blog');
 
+type Frontmatter = {
+  title: string;
+  description: string;
+  pubDate: Date | string;
+  category: string;
+  cover: string;
+  draft?: boolean;
+  translationSlug?: string;
+};
+
+type PostFile = {
+  locale: string;
+  slug: string;
+  file: string;
+  body: { root: { type: string } };
+  frontmatter: Frontmatter;
+};
+
+const postFile = (locale: string, slug: string, frontmatter: Partial<Frontmatter> = {}): PostFile => ({
+  locale,
+  slug,
+  file: `${locale}/${slug}.mdx`,
+  body: { root: { type: 'root' } },
+  frontmatter: { title: slug, description: 'd', pubDate: '2026-01-01', category: 'product', cover: 'welcome', ...frontmatter },
+});
+
+const messageOf = (run: () => unknown) => {
+  try {
+    run();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return '';
+};
+
 type Node = { type: string; children?: Node[]; text?: string; format?: number; tag?: string; fields?: Record<string, unknown> };
 const walk = (node: Node, visit: (n: Node) => void) => {
   visit(node);
@@ -102,13 +137,91 @@ test('MDX the CMS cannot hold fails with its line', () => {
   assert.throws(() => literalValue({ type: 'Identifier', name: 'x' }, 'here'), /not a literal/);
 });
 
-test('twins that disagree on what the CMS holds once are refused', () => {
-  const twin = (locale: string, slug: string, other: string, category: string) => ({
-    locale, slug, file: `${locale}/${slug}.mdx`, body: { root: {} },
-    frontmatter: { title: slug, description: 'd', pubDate: '2026-01-01', category, cover: 'welcome', translationSlug: other },
+describe('pairPosts', () => {
+  it('a file without a translationSlug', () => {
+    const de = postFile('de', 'a');
+    expect(pairPosts([de])).toEqual([[de]]);
   });
-  assert.throws(() => pairPosts([twin('de', 'a', 'b', 'product'), twin('en', 'b', 'a', 'practice')]), /disagree on category/);
-  assert.throws(() => pairPosts([twin('de', 'a', 'missing', 'product')]), /names no en post/);
+
+  it('a twin that names it back', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b' });
+    const en = postFile('en', 'b', { translationSlug: 'a' });
+    expect(pairPosts([en, de])).toEqual([[de, en]]);
+  });
+
+  it('a twin slug that names no post', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b' });
+    expect(messageOf(() => pairPosts([de]))).toEqual('de/a.mdx: translationSlug "b" names no en post');
+  });
+
+  it('a twin that does not name the file back', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b' });
+    const en = postFile('en', 'b', { translationSlug: 'c' });
+    expect(messageOf(() => pairPosts([de, en]))).toEqual('en/b.mdx: translationSlug should be "a", its twin\'s slug');
+  });
+
+  it('a category the twins disagree on', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b', category: 'product' });
+    const en = postFile('en', 'b', { translationSlug: 'a', category: 'practice' });
+    expect(messageOf(() => pairPosts([de, en]))).toEqual(
+      'de/a.mdx and en/b.mdx disagree on category (product / practice); the CMS holds it once per post',
+    );
+  });
+
+  it('a cover the twins disagree on', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b', cover: 'x' });
+    const en = postFile('en', 'b', { translationSlug: 'a', cover: 'y' });
+    expect(messageOf(() => pairPosts([de, en]))).toEqual(
+      'de/a.mdx and en/b.mdx disagree on cover (x / y); the CMS holds it once per post',
+    );
+  });
+
+  it('a draft flag the twins disagree on', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b', draft: true });
+    const en = postFile('en', 'b', { translationSlug: 'a', draft: false });
+    expect(messageOf(() => pairPosts([de, en]))).toEqual(
+      'de/a.mdx and en/b.mdx disagree on draft (true / false); the CMS holds it once per post',
+    );
+  });
+
+  it('a pubDate the twins disagree on', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b', pubDate: '2026-01-01' });
+    const en = postFile('en', 'b', { translationSlug: 'a', pubDate: '2026-01-02' });
+    expect(messageOf(() => pairPosts([de, en]))).toEqual(
+      'de/a.mdx and en/b.mdx disagree on pubDate (2026-01-01T00:00:00.000Z / 2026-01-02T00:00:00.000Z); the CMS holds it once per post',
+    );
+  });
+
+  it('an empty list', () => {
+    expect(pairPosts([])).toEqual([]);
+  });
+
+  it('a paired twin that appears once', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b' });
+    const en = postFile('en', 'b', { translationSlug: 'a' });
+    const other = postFile('de', 'c');
+    expect(pairPosts([en, de, other])).toEqual([[de, en], [other]]);
+  });
+
+  it('one twin omitting draft and the other setting false (today: throws)', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b' });
+    const en = postFile('en', 'b', { translationSlug: 'a', draft: false });
+    expect(messageOf(() => pairPosts([de, en]))).toEqual(
+      'de/a.mdx and en/b.mdx disagree on draft (undefined / false); the CMS holds it once per post',
+    );
+  });
+
+  it.skip('one twin omitting draft and the other setting false (bug: they agree)', () => {
+    const de = postFile('de', 'a', { translationSlug: 'b' });
+    const en = postFile('en', 'b', { translationSlug: 'a', draft: false });
+    expect(pairPosts([de, en])).toEqual([[de, en]]);
+  });
+
+  it('a post in a third locale (today: two locales assumed, so it pairs with de)', () => {
+    const fr = postFile('fr', 'a', { translationSlug: 'b' });
+    const de = postFile('de', 'b', { translationSlug: 'a' });
+    expect(pairPosts([fr, de])).toEqual([[fr, de]]);
+  });
 });
 
 describe('contentHash', () => {
