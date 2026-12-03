@@ -90,6 +90,7 @@ tasks, so there is no second copy to drift:
 - Python backend: `task be:lint`, `task be:test`.
 - Frontend: `task workspace:lint`, `task workspace:types`, `task workspace:test`, `task workspace:build` —
   or all four as `task workspace:verify`.
+  `task workspace:analyze` is the build plus Turbopack's bundle analysis.
 - Infra: `task infra:types`.
 - Everything at once: `task verify` — this is the merge gate: repo lint plus the
   same per-tier groups CI runs (`be:verify` with its coverage gate, `workspace:verify`,
