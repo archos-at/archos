@@ -1035,7 +1035,7 @@ export const chat = {
     yourResponse: 'Your response:',
     approvalInstructionThreeWay:
       'Start the research, have your question answered briefly instead, or cancel.',
-    durationHint: 'Deep research can take several minutes to run and consumes usage quota.',
+    durationHint: 'Research takes a few minutes and costs more than a short answer.',
     planPreviewHeading: 'Research plan',
     planTitleLabel: 'Title:',
     planSectionsLabel: 'Sections:',

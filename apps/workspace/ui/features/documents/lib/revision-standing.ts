@@ -22,6 +22,7 @@ export type AnswerBasis =
   | { kind: 'older'; number: number }
   | { kind: 'newer'; number: number }
   | { kind: 'notYet' }
+  | { kind: 'notYetPublished' }
   | { kind: 'notYetRead' }
   | { kind: 'never' }
   | { kind: 'retired' }
@@ -103,7 +104,8 @@ function answerBasis(
     return read === 'reading' ? { kind: 'notYetRead' } : { kind: 'never' }
   }
   if (live) return { kind: 'older', number: live.number }
-  return newest.state === 'rejected' ? { kind: 'never' } : { kind: 'notYet' }
+  if (newest.state === 'rejected') return { kind: 'never' }
+  return newest.state === 'approved' ? { kind: 'notYetPublished' } : { kind: 'notYet' }
 }
 
 function nextStepOf(

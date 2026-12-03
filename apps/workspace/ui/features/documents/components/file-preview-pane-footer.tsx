@@ -30,6 +30,7 @@ export function FilePreviewFooter({ controller }: { controller: FilePreviewContr
                   file={file}
                   hint={discussHint}
                   withIcon
+                  compact
                   size="default"
                   className="h-11 min-w-0 flex-1 gap-1.5"
                 />

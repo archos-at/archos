@@ -65,7 +65,7 @@ describe('SitePhotoCheckSection', () => {
     expect(rows.map((row) => within(row).getByTestId('site-photo-verdict').textContent)).toEqual([
       'Looks fixed',
       'Still there',
-      'Check it',
+      'Unclear',
     ])
     expect(screen.getByText('Grundriss EG.pdf, mark 4')).toBeInTheDocument()
     expect(screen.getByText('A suggestion. Nothing is closed until you mark it as fixed.')).toBeInTheDocument()

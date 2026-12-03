@@ -508,9 +508,14 @@ geometry's answers only (ADR-0064, use 15).
 
 ### A site photo against the open marks
 
-A photo from the building site filed in a project (an image document, not in a
-restricted folder) has an "Open marks on this photo" section in its side panel
-(`site-photo-check.tsx`). "Check photo" calls
+A photo from the building site filed in a project (not in a restricted folder)
+has an "Open marks on this photo" section in its side panel
+(`site-photo-check.tsx`). A photo is a JPEG, PNG or WebP whose name, if it has
+an extension, is one of theirs (`isSitePhoto`, `bff/annotations/site-photo-subject.ts`):
+the panel and the operation ask the same question, so a PDF that arrived
+labelled as an image, or an SVG drawing, is never offered the check and is
+refused with `not_a_photo`. Preview: `/dev/file-preview?variant=photo|photo-checked|photo-clear`.
+"Check photo" calls
 `POST /api/documents/[photoId]/site-photo-check`, operation `site-photo-check`;
 `GET` on the same path (`site-photo-check-get`) reads the last check back.
 `checkSitePhoto` needs write on the photo, lists the project's open marks the
@@ -530,7 +535,7 @@ photo shows built in reads as fixed although the plan draws only the opening:
 |---|---|---|
 | `fixed` | Looks fixed | the photo shows the note dealt with, at 0.5 or more |
 | `still` | Still there | the photo shows the problem as it was, at 0.5 or more |
-| `unclear` | Check it | the model chose it, was below 0.5 on the others, or the verdict did not run |
+| `unclear` | Unclear | the model chose it, was below 0.5 on the others, or the verdict did not run |
 
 Each mark the photo shows keeps it as evidence (`mark_site_photos`, one row per
 mark and photo; a recheck replaces the verdict and, when it ran in full, drops

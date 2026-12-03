@@ -24,7 +24,7 @@ describe('SitePhotoLines', () => {
 
     expect(screen.getAllByTestId('thread-site-photo').map((line) => line.textContent)).toEqual([
       'Site photo: Site 2026-12-01 10-00-00.jpg · Looks fixed',
-      'Site photo: Nord.jpg · Check it',
+      'Site photo: Nord.jpg · Unclear',
     ])
   })
 

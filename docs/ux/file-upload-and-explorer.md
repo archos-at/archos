@@ -330,7 +330,8 @@ Beyond Nielsen:
 Same lens, applied to the surface that opens when a document is clicked:
 
 **Preview:** `/dev/file-preview` (`?variant=review` for the approval state,
-`?variant=pdf` for the page jump); `/dev/file-ask-split/chat?variant=pdf` for the
+`?variant=pdf` for the page jump, `?variant=photo|photo-checked|photo-clear`
+for a site photo and its check against the open marks); `/dev/file-ask-split/chat?variant=pdf` for the
 chat peek's Details tab, which draws the same rail.
 
 **The rail is an inspector.** Inset grouped lists on the sunken rail, the shape
