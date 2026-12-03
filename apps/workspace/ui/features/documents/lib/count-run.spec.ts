@@ -18,7 +18,7 @@ describe('a kept count', () => {
 })
 
 describe('a tap that falls back to the room', () => {
-  const view = (read: boolean | null): SymbolCount => ({ kind: 'door', lookedFor: null, meaning: null, example: [0, 0, 1, 1], hits: [], suggestions: [], read, exampleInLegend: false, notLookedAt: 0, leftOut: 0 })
+  const view = (read: boolean | null): SymbolCount => ({ kind: 'door', lookedFor: null, meaning: null, example: [0, 0, 1, 1], hits: [], kinds: [], read, exampleInLegend: false, notLookedAt: 0, leftOut: 0 })
   const only: ShownHit[] = [{ box: [0.1, 0.1, 0.02, 0.02], sure: true, accepted: false, place: null, index: 0 }]
   const tapped = { asked: false, fallbackRoom: 3, revision: 0 }
 

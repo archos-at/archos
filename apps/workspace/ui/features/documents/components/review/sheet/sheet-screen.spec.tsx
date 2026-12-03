@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { renderHook } from '@testing-library/react'
 import { render, screen } from '@/test-utils'
 import type { ShownHit } from '../../../lib/sheet-pointing'
-import { CountCard, type CountCardProps } from './count-card'
+import { CountCard, type CountCardProps, type CountKinds } from './count-card'
 import { RoomCard } from './sheet-cards'
 import { SheetDock } from './sheet-dock'
 import { SHEET_HINT_KEY, SheetHint, useSheetHint } from './sheet-hint'
@@ -104,18 +104,44 @@ describe('the count card', () => {
     expect(props.onScope).toHaveBeenCalledWith('picking')
   })
 
-  it('offers what else was seen by its label, never as “other”', async () => {
-    const onSuggestion = vi.fn()
-    countCard({
-      suggestions: [
-        { kind: 'wc', label: 'WCs', found: 4 },
-        { kind: 'other', label: 'Symbols', found: 9 },
-      ],
-      onSuggestion,
-    })
-    expect(screen.getAllByTestId('sheet-count-suggestion')).toHaveLength(1)
-    await userEvent.click(screen.getByText('WCs · 4'))
-    expect(onSuggestion).toHaveBeenCalledWith('wc')
+  const KINDS = [
+    { kind: 'Tür', label: 'Tür', found: 23 },
+    { kind: 'Fenster', label: 'Fenster', found: 17 },
+    { kind: 'other', label: 'Other', found: 9 },
+    { kind: 'WC', label: 'WC', found: 6 },
+  ]
+  const kinds = (overrides: Partial<CountKinds> = {}): CountKinds => ({ reading: false, shown: KINDS, current: null, onPick: vi.fn(), ...overrides })
+
+  it('shows what is on the plan with how many, the kind counted pressed, and recounts by another', async () => {
+    const shown = kinds({ current: 'Tür' })
+    countCard({ kinds: shown })
+    const row = screen.getByRole('group', { name: 'On this plan' })
+    expect(row).toHaveAttribute('data-testid', 'sheet-count-kinds')
+    const chips = screen.getAllByTestId('sheet-count-kind')
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Tür23', 'Fenster17', 'WC6'])
+    expect(screen.getByRole('button', { name: 'Tür 23' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Fenster 17' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(screen.getByRole('button', { name: 'Tür 23' }))
+    expect(shown.onPick).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Fenster 17' }))
+    expect(shown.onPick).toHaveBeenCalledWith('Fenster')
+    expect(screen.queryByTestId('sheet-count-suggestions')).not.toBeInTheDocument()
+  })
+
+  it('shows eight kinds at first and the rest behind one press, the one counted always among them', async () => {
+    const many = Array.from({ length: 11 }, (_, at) => ({ kind: `kind ${at + 1}`, label: `Kind ${at + 1}`, found: 20 - at }))
+    countCard({ kinds: kinds({ shown: many, current: 'kind 10' }) })
+    expect(screen.getAllByTestId('sheet-count-kind')).toHaveLength(9)
+    expect(screen.getByRole('button', { name: 'Kind 10 11' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }))
+    expect(screen.getAllByTestId('sheet-count-kind')).toHaveLength(11)
+    expect(screen.queryByTestId('sheet-count-kinds-more')).not.toBeInTheDocument()
+  })
+
+  it('says nothing about the plan when it could not be read', () => {
+    countCard({ kinds: kinds({ shown: [] }) })
+    expect(screen.queryByTestId('sheet-count-kinds')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sheet-count-kinds-reading')).not.toBeInTheDocument()
   })
 
   it('says when there is only this one', () => {
@@ -159,6 +185,30 @@ describe('the count card', () => {
     expect([field.getAttribute('autocapitalize'), field.getAttribute('autocorrect'), field.getAttribute('spellcheck')]).toEqual(['none', 'off', 'false'])
     await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
     expect(props.onAsk).toHaveBeenCalledWith('toilets')
+  })
+
+  it('reads the plan quietly while the person may already type, then offers what is on it', async () => {
+    const reading = countCard({ phase: 'asking', kinds: kinds({ reading: true, shown: [] }) })
+    expect(screen.getByTestId('sheet-count-kinds-reading')).toHaveTextContent('Reading the plan …')
+    expect(screen.queryByTestId('sheet-count-kind')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
+    expect(reading.onAsk).toHaveBeenCalledWith('toilets')
+  })
+
+  it('counts a kind on the plan with one press while asking', async () => {
+    const shown = kinds()
+    countCard({ phase: 'asking', kinds: shown })
+    expect(screen.queryByTestId('sheet-count-kinds-reading')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('sheet-count-kind').every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'WC 6' }))
+    expect(shown.onPick).toHaveBeenCalledWith('WC')
+  })
+
+  it('asks with the input alone when the plan could not be read', () => {
+    countCard({ phase: 'asking', kinds: kinds({ shown: [] }) })
+    expect(screen.queryByTestId('sheet-count-kinds')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sheet-count-kinds-reading')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sheet-count-words')).toBeInTheDocument()
   })
 
   it('lets the keyboard reach and scroll the card body', () => {

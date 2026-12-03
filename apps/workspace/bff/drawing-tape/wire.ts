@@ -163,6 +163,14 @@ export const tapeCountSchema = z
       .max(12)
       .default([])
       .describe('What the decision model saw in the area, to count next; never the result.'),
+    kinds: z
+      .array(z.object({ kind: KIND_WORDS.describe('A kind the sheet names, in its words.'), found: z.number().int().min(0) }))
+      .max(40)
+      .default([])
+      .describe(
+        'Every kind the page names that a person would count, with how many places on the whole page were sorted into it ' +
+          '(sure or to check), most first; the kind just counted among them. Empty when the page could not be read.'
+      ),
     read: z.boolean().optional().describe('Whether the decision model looked at the places; false: linework only.'),
     exampleInLegend: z.boolean().optional().describe('The symbol pointed at is a legend’s sample, so it is not counted.'),
     notLookedAt: z.number().int().min(0).optional().describe('Places the model could not look at in time; they are among those to check.'),

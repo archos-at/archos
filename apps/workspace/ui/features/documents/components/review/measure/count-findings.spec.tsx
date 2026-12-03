@@ -15,6 +15,7 @@ const COUNT: TapeCount = {
   ],
   unsure: [],
   suggestions: [],
+  kinds: [],
   pointed: true,
 }
 

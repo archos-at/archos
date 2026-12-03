@@ -39,7 +39,7 @@ import { formatRounded } from '../../../lib/tape-format'
 import { useRevisionCompare } from '../../revision-compare'
 import { reviewToast } from '../review-toaster'
 import { CountFindings } from '../measure/count-findings'
-import { CountCard, type CountHow, type CountPhase } from './count-card'
+import { CountCard, type CountHow, type CountKinds, type CountPhase } from './count-card'
 import { RoomCard, type PointedRoom } from './sheet-cards'
 import { SheetDock, type SheetDockTool } from './sheet-dock'
 import { SheetHint, useSheetHint } from './sheet-hint'
@@ -157,6 +157,13 @@ export function useSheetScreen({
     load(page)
     if (roomsPhase !== 'detecting' && roomsPage !== page) detect(page)
   }, [open, drawing, page, load, detect, roomsPhase, roomsPage])
+
+  const { readKinds } = tape
+  const askingPage = pointed?.kind === 'count' && pointed.asking ? pointed.page : null
+  const askingRun = pointed?.kind === 'count' && pointed.asking ? pointed.run : null
+  useEffect(() => {
+    if (askingPage !== null) readKinds(askingPage)
+  }, [askingPage, askingRun, readKinds])
 
   const targets = tape.targetsOf(page)
   const found = rooms.page === page ? rooms.found : null
@@ -351,6 +358,10 @@ export function useSheetScreen({
               : countView.read === false && sure.length === 0 && unsure.length === 0
                 ? 'unread'
                 : 'counted'
+  const heldKinds = pointed?.kind === 'count' ? tape.kindsOf(pointed.page) : null
+  const pageKinds = heldKinds?.state === 'read' ? heldKinds.kinds : phase === 'counted' ? (countView?.kinds ?? []) : []
+  const sameWords = (a: string | null | undefined, b: string) => a != null && a.trim().toLocaleLowerCase(locale) === b.trim().toLocaleLowerCase(locale)
+  const countedKind = phase === 'counted' ? (pageKinds.find((each) => sameWords(countView?.kind, each.kind) || sameWords(name, each.kind))?.kind ?? null) : null
   const hintShown = useSheetHint(pointed?.kind === 'room' || (phase === 'counted' && hits.length > 1) || Boolean(trace && tape.reading))
   const hint = (touch: boolean): ReactNode =>
     drawing && hintShown && tool === 'select' && !pointed && !trace ? (
@@ -440,9 +451,14 @@ export function useSheetScreen({
         notes={countView ? { exampleInLegend: countView.exampleInLegend, notLookedAt: countView.notLookedAt, leftOut: countView.leftOut } : undefined}
         kept={pointed.saved}
         current={current?.index ?? null}
-        suggestions={(countView?.suggestions ?? [])
-          .filter((each) => each.kind.toLocaleLowerCase(locale) !== name?.toLocaleLowerCase(locale))
-          .map((each) => ({ kind: each.kind, found: each.found, label: sentenceCase(each.kind, locale) }))}
+        kinds={
+          {
+            reading: phase === 'asking' && heldKinds?.state === 'reading',
+            shown: pageKinds.map((each) => ({ kind: each.kind, found: each.found, label: sentenceCase(each.kind, locale) })),
+            current: countedKind,
+            onPick: (kind) => recount({ ...pointed, what: kind, how: 'words', asked: true, at: null, example: [], fallbackRoom: null }),
+          } satisfies CountKinds
+        }
         findings={
           review.canAnnotate ? (
             <CountFindings key={`${pointed.page}:${sure.length}:${countLabel}`} boxes={sure.map((hit) => hit.box)} page={pointed.page} name={countLabel ?? ''} onCreate={review.createBatch} />
@@ -462,7 +478,6 @@ export function useSheetScreen({
         onAsk={(words) => recount({ ...pointed, what: words, how: 'words', asked: true, at: null, example: [], fallbackRoom: null })}
         onAnother={startCount}
         onRetry={() => recount(pointed)}
-        onSuggestion={(kind) => recount({ ...pointed, what: kind, how: 'words', asked: true, at: null, example: [], fallbackRoom: null })}
         onKeep={review.canAnnotate ? () => void keepCount() : null}
         onClose={clear}
       />

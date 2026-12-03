@@ -170,6 +170,7 @@ let calibrated = 0
 const unscaled = () =>
   calibrated === 0 && typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scale') === 'none'
 const CALIBRATED_SCALE = { ...TAPE_TARGETS.scales[0], state: 'verified' as const, source: 'calibration' as const }
+const slowRead = () => typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('slowRead') === '1'
 const scanned = () => typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scan') === '1'
 const NO_SCALE = {
   code: 'uncalibrated',
@@ -207,7 +208,8 @@ export const tapeFetch = (inner: typeof fetch) => {
     }
     if (url.endsWith(`${root}/measure`) && method === 'POST') {
       const { operation, points, what } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[]; what?: string }
-      await new Promise((resolve) => setTimeout(resolve, 450))
+      const readsPage = operation === 'count' && points.length === 0 && !what
+      await new Promise((resolve) => setTimeout(resolve, readsPage && slowRead() ? 4000 : 450))
       if (operation === 'count') return json({ count: counted(points, what ?? null) })
       if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured, !unscaled() && !scanned()) })
       if (unscaled()) return json({ noNumber: NO_SCALE })

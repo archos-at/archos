@@ -112,8 +112,11 @@ export const sheetReview: typeof en = {
     keep: 'Zählung behalten',
     keptBody: '{label}: {count}',
     kept: 'Die Zählung bleibt als Hinweis auf dem Blatt',
-    also: 'Auch hier gesehen',
-    alsoCount: '{label} · {found}',
+    kinds: {
+      title: 'Auf diesem Plan',
+      reading: 'Plan wird gelesen …',
+      more: '{count} weitere zeigen',
+    },
     other: 'Etwas anderes zählen',
     ask: {
       title: 'Was soll gezählt werden?',
