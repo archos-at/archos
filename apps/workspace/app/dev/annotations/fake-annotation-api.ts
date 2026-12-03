@@ -2,7 +2,8 @@ import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import type { AnnotationReplyView, AnnotationView } from '@/lib/annotations/types'
-import { AGENT_PROPOSALS, ANNOTATION_FIXTURES, INDEX_B_ANNOTATION_FIXTURES } from './annotation-fixtures'
+import { AGENT_PROPOSALS, ANNOTATION_FIXTURES, INDEX_B_ANNOTATION_FIXTURES, SITE_PHOTO_ID } from './annotation-fixtures'
+import { SITE_PHOTO_SVG } from '../file-preview/photo-fixtures'
 import { ANNA, CARRY_HERE, FILE, INDEX_B, JAKOB, LENA, ME, NAMES, agentPeer, agentReply, base, reply, region } from './fixtures'
 import { buildSheet, protocolPdf } from './pdf-fixtures'
 import { broadcast } from './room-broadcast'
@@ -378,6 +379,26 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
     const wake = !added.addressesPiloti && !answersAgent ? 'none' : WAKES ? 'queued' : 'off'
     if (wake === 'queued') setTimeout(() => wakeReply(current.id), 4_000)
     return json({ annotation: next, replyId: added.id, wake }, 201)
+  }
+  if (url.endsWith(`/api/documents/${SITE_PHOTO_ID}/thumbnail`)) return json({ url: SITE_PHOTO_SVG })
+  const photoDecision = new RegExp(`/api/documents/${SITE_PHOTO_ID}/site-photo-check/([^/?]+)$`).exec(url)
+  if (photoDecision && method === 'POST') {
+    const current = annotations.find((annotation) => annotation.id === photoDecision[1])
+    if (!current) return json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+    const now = new Date().toISOString()
+    const next: AnnotationView =
+      body().decision === 'close'
+        ? {
+            ...current,
+            status: 'resolved',
+            closedBy: ME.userId,
+            closedByName: ME.name,
+            closedAt: now,
+            replies: [...current.replies, reply(current.id, ME, 0, 'Closed: looks fixed on the site photo “Baustelle 2026-11-30 07-15-00.jpg” of Nov 30, 2026.')],
+          }
+        : { ...current, sitePhotos: (current.sitePhotos ?? []).map((photo) => ({ ...photo, dismissed: true })) }
+    annotations = annotations.map((annotation) => (annotation.id === next.id ? next : annotation))
+    return json({ annotation: next })
   }
   const one = new RegExp(`/api/documents/${FILE.id}/annotations/([^/?]+)$`).exec(url)
   if (one) {

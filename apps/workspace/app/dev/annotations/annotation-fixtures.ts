@@ -2,6 +2,17 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { ANNA, CARRY_HERE, INDEX_B, JAKOB, ME, base, mention, minutesAgo, pt, region, reply } from './fixtures'
 
+export const SITE_PHOTO_ID = 'dev-site-photo'
+
+const sitePhoto = (verdict: 'fixed' | 'unclear') => ({
+  documentId: SITE_PHOTO_ID,
+  name: 'Baustelle 2026-11-30 07-15-00.jpg',
+  verdict,
+  checkedAt: '2026-11-30T07:20:00.000Z',
+  takenAt: '2026-11-30T07:15:00.000Z',
+  dismissed: false,
+})
+
 export const ANNOTATION_FIXTURES: AnnotationView[] = [
   {
     ...base,
@@ -16,6 +27,7 @@ export const ANNOTATION_FIXTURES: AnnotationView[] = [
     dueOn: '2026-10-10',
     canDelete: false,
     deleteRefused: 'discussed',
+    sitePhotos: [sitePhoto('fixed')],
     replies: [
       reply('ann-1', ANNA, 95, '@Miriam Hofer Kommt mit Index D. Gilt das auch für die Tür vom Bad?', [mention(ME)]),
       {
@@ -42,6 +54,7 @@ export const ANNOTATION_FIXTURES: AnnotationView[] = [
     delegatedBy: 'u-3',
     delegatedByName: JAKOB.name,
     delegatedAt: minutesAgo(20),
+    sitePhotos: [sitePhoto('unclear')],
   },
   {
     ...base,
