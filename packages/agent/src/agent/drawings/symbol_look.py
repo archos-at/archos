@@ -16,9 +16,10 @@ TIMEOUT_S = 10.0
 CONCURRENCY = 12
 CROP_PX = 384
 MIN_CROP_PX = 256
-SYMBOL_PX = 40
+SYMBOL_PX = 120
 MAX_PAGE_PX = 8000
-CONTEXT_SHARE = 1.0
+CONTEXT_SHARE = 2.0
+MIN_CONTEXT_PT = 24.0
 MAX_WHAT_CHARS = 60
 NOTHING = "nothing"
 NOT_COUNTED = frozenset({NOTHING, "text", "mark"})
@@ -66,7 +67,7 @@ def crop_png(sheet: Sheet, box: Box, long_side: int, framed: bool = True) -> byt
 
     image = sheet_reading.page_image(sheet, long_side)
     factor = sheet_reading.factor_of(sheet, image)
-    pad = CONTEXT_SHARE * max(box[2] - box[0], box[3] - box[1], 4.0)
+    pad = max(MIN_CONTEXT_PT, CONTEXT_SHARE * max(box[2] - box[0], box[3] - box[1]))
     window = (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad)
     crop = image.crop(tuple(round(value * factor) for value in window)).convert("RGB")
     if framed:

@@ -90,9 +90,9 @@ USES: dict[Use, str] = {
 assert set(USES) == set(get_args(Use))
 
 SYMBOL_KINDS: dict[str, str] = {
-    "door": "A door: a leaf with its swing arc",
+    "door": "A door: its leaf in a wall opening, drawn with a swing arc or as a diagonal line from the hinge",
     "window": "A window in a wall",
-    "wc": "A WC or urinal",
+    "wc": "A WC or urinal: a rounded or oval bowl against a wall",
     "basin": "A washbasin or sink",
     "shower": "A shower tray",
     "bath": "A bathtub",
