@@ -7,5 +7,6 @@ fixes:
     Rooms whose windows are drawn as plain gaps in the wall, as on a structural
     engineer's plan, are now measured too, instead of being left out.
   - |
-    A count no longer lists symbols of another kind as places to check: a door
-    count leaves the toilets and washbasins out.
+    A count decides every symbol it looked at by itself and no longer hands
+    doubtful ones over to check: only places it could not look at in time are
+    left to check, and a door count leaves toilets and washbasins out.

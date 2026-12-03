@@ -174,12 +174,12 @@ class TestWhatTheWordsName:
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.3, door=0.25)], [], "door")
         assert len(sure) == 1 and not unsure
 
-    def test_a_basin_with_a_clear_yes_but_no_share_of_the_kind_named_stays_to_check(self):
+    def test_a_basin_with_a_clear_yes_but_no_share_of_the_kind_named_is_not_counted(self):
         basin = self._looked(0.85, "basin", 0.45, nothing=0.35, door=0.05)
 
         sure, unsure = sheet_count._sorted_out([basin], [], "door")
 
-        assert not sure and len(unsure) == 1
+        assert not sure and not unsure
 
     def test_without_a_named_kind_the_yes_alone_decides(self):
         sure, unsure = sheet_count._sorted_out([self._looked(0.9, "wc", 0.9)], [], None)

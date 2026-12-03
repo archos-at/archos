@@ -1070,10 +1070,11 @@ exactly.
     lines (no heavier than the sheet's median weight, and lighter than its walls: the
     weight carrying most of the length of its long lines), or the ink blobs of a scan.
     A tick at the end of a dimension line is never a place. The decision model looks at each, framed in red
-    beside the example, in parallel, and answers whether it is the same kind. Sure
-    (0.75 or more) places are `boxes`; doubtful ones, or ones only the linework
-    matched, are `unsure`. A place the model names surely as another kind than the one
-    asked for (a WC in a door count) is neither counted nor left to check. Counted in words, a doubted place drawn exactly like a sure
+    beside the example, in parallel, and answers whether it is the same kind. The model
+    decides every place it looked at: a yes (0.5 or more, or 0.4 where the linework
+    matches the example) is counted in `boxes`, anything else is not. A place the
+    model names surely as another kind than the one asked for (a WC in a door count) is
+    never counted. Only places it could not look at in time are `unsure`, left to check. Counted in words, a doubted place drawn exactly like a sure
     one is sure (`sheet_count._twins_of_sure`), and a place with a line of text beside
     it explaining it, while the sure ones have none, is the legend's sample and is not
     counted. The kinds seen are `suggestions` of what to count next. The

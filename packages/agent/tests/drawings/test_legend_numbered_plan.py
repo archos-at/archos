@@ -167,9 +167,7 @@ class TestCountingOnThePlan:
             and found.within == (0.0, 0.0, 1.0, 1.0)
         )
 
-    def test_what_the_model_is_sure_of_and_its_twins_are_counted_and_the_other_doubts_are_listed_apart(
-        self, monkeypatch
-    ):
+    def test_every_place_the_model_looked_at_is_decided_and_none_is_left_to_check(self, monkeypatch):
         monkeypatch.setenv("DECISIONS_ENABLED", "true")
         monkeypatch.setattr(decisions, "decide_blocking", lambda *_, **__: None)
         monkeypatch.setattr(decisions, "decide_many_blocking", _looked(lambda n: (0.9, 0.5, 0.1)[n % 3]))
@@ -179,10 +177,8 @@ class TestCountingOnThePlan:
 
         looked_at = len(symbol_candidates.candidates(sheet, (0, 0, sheet.width_pt, sheet.height_pt)))
         assert found.read and found.looked_for == "doors" and found.example is None
-        sure, doubted = len(range(0, looked_at, 3)), len(range(1, looked_at, 3))
-        assert found.total > sure and found.unsure and found.total + len(found.unsure) == sure + doubted
+        assert found.total == len(range(0, looked_at, 3)) + len(range(1, looked_at, 3)) and found.unsure == ()
         assert found.suggestions[0].kind == "door"
-        assert "more to check («doors», page 1" in sheet_count.render_count(found)
 
     def test_a_box_without_a_symbol_named_offers_what_it_holds_to_count(self, monkeypatch):
         monkeypatch.setenv("DECISIONS_ENABLED", "true")

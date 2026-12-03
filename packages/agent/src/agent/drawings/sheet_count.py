@@ -21,7 +21,7 @@ from agent.drawings.sheet_types import inert
 ShareBox = tuple[float, float, float, float]
 POINT_SHARE = 0.004
 ONE_SYMBOL_PT = 1.5 * sheet_symbols.MAX_SYMBOL_PT
-CLEAR_YES = 0.75
+JUDGED_YES = 0.5
 SOME_YES = 0.4
 NAMED_SHARE = 0.2
 MAX_SUGGESTIONS = 8
@@ -255,14 +255,10 @@ def _verdict(item: symbol_look.Looked, matched: bool, kind: str | None) -> str |
     if not item.answered:
         return "sure" if matched else "unsure"
     seen_as = _seen_as(item)
-    if kind is not None and seen_as == kind:
-        return "sure"
     if kind is not None and seen_as is not None:
-        return None
-    yes = item.same >= CLEAR_YES or (item.same >= SOME_YES and matched)
-    if yes and _backs(item, kind):
-        return "sure"
-    return "unsure" if item.same >= SOME_YES or matched else None
+        return "sure" if seen_as == kind else None
+    yes = item.same >= JUDGED_YES or (item.same >= SOME_YES and matched)
+    return "sure" if yes and _backs(item, kind) else None
 
 
 def _seen_as(item: symbol_look.Looked) -> str | None:
