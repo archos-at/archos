@@ -117,7 +117,7 @@ there is a golden case that depends on the line.
 | The office's material first, then the corpus; the web only for what neither holds, never for law at a place outside coverage | Our ranking of sources. The tools do not rank themselves, and the first golden run searched the web twice for a place the record marks as not covered |
 | Independent lookups in the same round | Parallel tool calls are on (`middleware/turn.py`), but the first golden run made one lookup per round, and a round is seconds |
 | Stop when a retrieved passage or the platform's record answers; an amending act only when asked; a search that finds nothing is a result | Nothing bounds a search but the turn's token budget, which the model cannot see. In the first golden run `at-b20` spent about 50 s on the in-force date and promulgation of an amending act the record already settled |
-| A search hit is a retrieved passage: cite it as returned, open its file only for text the hit cut off | In the A/B runs of 2026-12-01 `at-b10` took 7 to 9 rounds: the model searched, then globbed, listed and grepped `/law/` and read the table it had already been handed |
+| A search hit is a retrieved passage: cite it by its id, open its file only for text the hit cut off | In the A/B runs of 2026-12-01 `at-b10` took 7 to 9 rounds: the model searched, then globbed, listed and grepped `/law/` and read the table it had already been handed |
 | Answer under the likelier assumption and name it; when to ask | Our threshold for interrupting the person |
 | Compute with `execute` from the data a tool returned | The sandbox exists and receives tool results by reference (`pw01`, `pw15`, `pw19`, `at-m5`) |
 | Answer about this building from its model or drawings; keep provenance; not published is not zero | Our measurement tools label each value, and an export that omits a property reads as empty (`pw06`, `pw07`, `pw18`) |
@@ -168,7 +168,7 @@ there is a golden case that depends on the line.
 | Uncertainty once, firm part first | The house rule on hedging. The confidence check reads the open point |
 | A false assumption: the correction is the answer | A recorded field case |
 | Numbers in the region's convention; non-breaking space; a class in its source's spelling | The values are copied into permit documents |
-| Quote verbatim, at most 40 words, as a quote line with `[N]` | The quote check reads this form (ADR-0067) |
+| Quote verbatim, at most 40 words, as a quote line ending in its passage id | The quote check reads this form (ADR-0067), after code has numbered the id |
 | Names as the workspace shows them; no paths or tool names; a file is a drawing only by its document type | The model sees paths and tool names the person never sees (`internal-text-shown` on every case) |
 
 ### `<formatting>`
@@ -197,9 +197,9 @@ and status words with `common/answer_dialect.py` and `status-marks.ts`.
 | The header: `---`, `topic` before `verdict`, `---`, before any prose; what the app does with it | `common/answer_markdown_stream.py` reads it first (ADR-0066) |
 | `topic` and `verdict`, their parts, when `verdict` is left out | Our format. A verdict the answer does not earn is shown as the result |
 | The card fence, one JSON object with its `type`, at most two, no repeated table; `{{ card_index }}` | Our card contract and catalog |
-| `[N]` inline, the sources heading, the two line forms, the key as returned | `citations/references.py` reads a fixed list of headings, and the verifier matches the key |
-| Records, model values and measurements have no key | Only passages are registered as sources |
-| Code checks every `[N]` and removes one that does not hold | Our verifier. It is the reason not to number an unsupported statement |
+| The passage id inline, `[S` and a number, and no sources list | Code prints the id on each passage and binds it to that passage, numbers the ids and writes the list (ADR-0208); the model cannot know the ids are bound, and a list it writes is read only from an answer without ids |
+| Records, model values and measurements have no id | Only passages are registered as sources |
+| Code checks every id and removes one that does not hold | Our verifier. It is the reason not to cite an unsupported statement |
 
 ## Cut
 
@@ -224,8 +224,8 @@ draft of this rewrite kept one for the header. The owner ruled that examples go
 stale and that the prompt teaches methods. `<answer_form>` now states the header
 in words. `test_static_prompt_deep.py` keeps the parser check on a fixture of
 its own: an answer written as the form describes must read back through
-`read_answer` with both keys, a verdict of three parts and a source line for
-every `[N]`.
+`read_answer` with both keys and a verdict of three parts, and its passage ids
+must verify to numbers with a source line each (ADR-0208).
 
 ### An `/examples/` folder was considered and not built
 

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import logging
+from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from urllib.parse import parse_qs
@@ -14,6 +17,7 @@ from agent.citations.citation_keys import parse_citation_ref
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
 from agent.common.grounding_block import SourceRegion
+from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +56,35 @@ def _merge_passage(existing: SourceEntry, entry: SourceEntry) -> None:
 
 NameIdentity = tuple[str | None, str, int | None]
 
+PASSAGE_ID_PREFIX = "S"
+
+
+@dataclass(frozen=True)
+class Passage:
+    id: str
+    entry: SourceEntry
+    held: SourceEntry
+
+
+def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
+    if entry.source_type == TOOL_RESULT_SOURCE_TYPE:
+        return None
+    text = entry.chunk_text or entry.read or ""
+    digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+    if entry.citation_key:
+        document = entry.document_id or (entry.collection or "").strip().lower()
+        return ("key", document, entry.citation_key.strip().lower(), _folder_key(entry), entry.clause, digest)
+    if entry.url:
+        return ("url", normalize_url(entry.url), digest)
+    return None
+
 
 def _folder_key(entry: SourceEntry) -> str:
     return (entry.folder_path or "").strip("/").casefold()
+
+
+def _snapshot(entry: SourceEntry) -> SourceEntry:
+    return dataclasses.replace(entry, regions=list(entry.regions))
 
 
 def bare_file_name(entry: SourceEntry) -> str:
@@ -73,6 +103,9 @@ class SourceRegistry:
         self._by_name: dict[NameIdentity, list[SourceEntry]] = {}
         self._by_document: dict[tuple[str, int | None], SourceEntry] = {}
         self._all: list[SourceEntry] = []
+        self._passages: dict[str, Passage] = {}
+        self._passage_keys: dict[tuple[str | None, ...], str] = {}
+        self._last_passage = 0
         self.licensed_text: dict[str, str] = {}
 
     def keep_licensed_text(self, key: str, body: str) -> None:
@@ -111,8 +144,10 @@ class SourceRegistry:
         if entry.document_id:
             self._by_document.setdefault((entry.document_id, identity[2]), entry)
 
-    def add(self, entry: SourceEntry) -> None:
+    def add(self, entry: SourceEntry) -> SourceEntry | None:
         added = False
+        held_by_url: SourceEntry | None = None
+        held_by_key: SourceEntry | None = None
         if entry.retrieved_at is None and (entry.url or entry.public_url):
             entry.retrieved_at = datetime.now(UTC).date().isoformat()
         if entry.url:
@@ -131,17 +166,69 @@ class SourceRegistry:
                 added = True
             if raw != normalized:
                 self._urls[raw] = self._urls[normalized]
+            held_by_url = self._urls[normalized]
         if entry.citation_key:
             held = self._held(entry)
             if held is None:
                 self._citation_keys.append(entry)
                 self._index(entry)
                 added = True
+                held_by_key = entry
             else:
                 _merge_passage(held, entry)
                 self._index(held)
+                held_by_key = held
         if added:
             self._all.append(entry)
+        return held_by_key or held_by_url
+
+    def add_passage(self, entry: SourceEntry) -> str | None:
+        key = _passage_key(entry)
+        held = self.add(entry)
+        if key is None or held is None:
+            return None
+        known = self._passage_keys.get(key)
+        if known is not None:
+            return known
+        passage_id = f"{PASSAGE_ID_PREFIX}{self._last_passage + 1}"
+        self._keep_passage(Passage(passage_id, _snapshot(entry), held), key)
+        return passage_id
+
+    def restore_passage(self, passage_id: str, entry: SourceEntry) -> None:
+        key = _passage_key(entry)
+        if key is None or passage_id in self._passages:
+            return
+        held = self._held(entry) if entry.citation_key else None
+        if held is None and entry.url:
+            held = self.entry_for_url(entry.url)
+        if held is None:
+            held = self.add(_snapshot(entry))
+        if held is not None:
+            self._keep_passage(Passage(passage_id, entry, held), key)
+
+    def _keep_passage(self, passage: Passage, key: tuple[str | None, ...]) -> None:
+        number = passage.id.removeprefix(PASSAGE_ID_PREFIX)
+        self._last_passage = max(self._last_passage, int(number) if number.isdigit() else 0)
+        self._passages[passage.id] = passage
+        self._passage_keys.setdefault(key, passage.id)
+
+    def passage(self, passage_id: str) -> Passage | None:
+        return self._passages.get(passage_id.strip().upper())
+
+    def passages(self) -> list[Passage]:
+        return list(self._passages.values())
+
+    def passage_ids_for(self, entry: SourceEntry) -> list[str]:
+        return [passage.id for passage in self._passages.values() if passage.held is entry]
+
+    def entry_for_citation(self, citation: dict) -> SourceEntry | None:
+        if citation.get("passage") and (passage := self.passage(citation["passage"])) is not None:
+            return passage.entry
+        if citation.get("citation_key"):
+            return self.entry_for_citation_key(citation["citation_key"])
+        if citation.get("url"):
+            return self.entry_for_url(citation["url"])
+        return None
 
     def has_url(self, url: str) -> bool:
         return normalize_url(url) in self._urls
@@ -267,3 +354,6 @@ class SourceRegistry:
         self._by_name.clear()
         self._by_document.clear()
         self._all.clear()
+        self._passages.clear()
+        self._passage_keys.clear()
+        self._last_passage = 0
