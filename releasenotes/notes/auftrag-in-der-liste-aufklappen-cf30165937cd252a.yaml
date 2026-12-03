@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-09-17
 features:
   - >
     Clicking a row in the task list now opens the run itself, with the same

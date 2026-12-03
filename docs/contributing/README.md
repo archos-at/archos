@@ -16,7 +16,7 @@ holds the depth behind it.
 | [local-stack.md](local-stack.md) | The whole app on one machine with a real signed-in session and no Docker or WorkOS account (`task local:up`): what runs, the users, a browser session, what a chat turn needs, what is left out, troubleshooting |
 | [naming.md](naming.md) | How to name anything: the explain test, no brand in a name, English only, casing per family, one word per concept, renaming a stored or external name, terms under review |
 | [code-conventions.md](code-conventions.md) | House rules with a history: the `any` ban, coercing raw `sql<T>` results, where a shared helper belongs, the capability doctrine, the rules that span services |
-| [release-notes.md](release-notes.md) | reno mechanics, what makes a note customer copy, publishing and the translation cache |
+| [release-notes.md](release-notes.md) | writing a note, what makes it customer copy, publishing and the translation cache |
 | [gotchas.md](gotchas.md) | Known failures indexed by the symptom you arrive with. Read it before debugging a surprise |
 | [agent-onboarding-files.md](agent-onboarding-files.md) | What `AGENTS.md` and its `CLAUDE.md` bridge are for, how each one loads, and which rules belong at the root versus in a service |
 | [agent-skills.md](agent-skills.md) | When a procedure is a skill and when it is a document, how `.claude/` is generated, which skills are installed and why, what to know before trusting them |

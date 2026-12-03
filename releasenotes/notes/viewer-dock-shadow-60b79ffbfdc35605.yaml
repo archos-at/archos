@@ -1,5 +1,6 @@
 ---
 # area: bim
+# date: 2026-11-25
 fixes:
   - >
     The toolbar at the bottom of the model viewer casts its full shadow again;

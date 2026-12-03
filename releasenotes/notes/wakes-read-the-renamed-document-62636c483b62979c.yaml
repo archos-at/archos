@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-05
 fixes:
   - >
     When you mention {productName} on a mark, reply in its thread, or hand it a

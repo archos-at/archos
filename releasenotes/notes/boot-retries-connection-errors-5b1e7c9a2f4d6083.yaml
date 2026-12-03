@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-18
 incident:
   - >
     2026-11-18: the Postgres instances restarted for under a minute during a

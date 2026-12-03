@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - >
     "Check photo" now appears only on a photo from the building site. The side

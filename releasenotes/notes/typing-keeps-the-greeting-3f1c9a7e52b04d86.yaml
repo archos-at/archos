@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     Typing the first letters of a new chat no longer flashes the loading

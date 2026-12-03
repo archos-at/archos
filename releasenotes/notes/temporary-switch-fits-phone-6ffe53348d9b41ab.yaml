@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     On a phone the composer's row fits the screen again. The temporary-chat

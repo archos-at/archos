@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-11
 features:
   - >
     A document is now one entry, however many revisions it has. The entry shows

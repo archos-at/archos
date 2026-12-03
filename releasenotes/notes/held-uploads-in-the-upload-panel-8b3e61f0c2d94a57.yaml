@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-13
 fixes:
   - >
     The upload panel and the chat now show a file the content check held back

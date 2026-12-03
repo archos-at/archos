@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-03
 operators:
   - >
     Request traces from the web app now go to PostHog Tracing, linked to the

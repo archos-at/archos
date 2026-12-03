@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-10-21
 operators:
   - >
     Your own agent can now work the operator console through its own MCP server,

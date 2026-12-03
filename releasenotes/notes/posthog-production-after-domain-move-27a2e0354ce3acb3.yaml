@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-17
 operators:
   - >
     Model usage now names each model once, so spend by model no longer splits

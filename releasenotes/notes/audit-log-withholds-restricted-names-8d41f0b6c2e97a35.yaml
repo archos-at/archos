@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-08
 security:
   - >
     New audit log entries no longer show the names of documents in folders that

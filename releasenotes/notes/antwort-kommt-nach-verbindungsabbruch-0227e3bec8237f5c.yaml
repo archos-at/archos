@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-25
 fixes:
   - >
     An answer that is still being written is kept when the connection drops

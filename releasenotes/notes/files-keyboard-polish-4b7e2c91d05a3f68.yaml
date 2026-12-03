@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-02
 improvements:
   - >
     In Dateien the arrow keys now walk the folders as well as the files, in the

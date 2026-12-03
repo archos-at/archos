@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-03
 fixes:
   - >
     The steps above an answer now say what {productName} actually did, in your

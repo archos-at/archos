@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-10
 security:
   - >
     An agent connected through the workspace's agent door no longer receives an

@@ -1,5 +1,6 @@
 ---
 # area: search
+# date: 2026-11-05
 fixes:
   - >
     A search for documents that refer to a standard or a plan now finds them

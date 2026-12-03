@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-03
 improvements:
   - >
     When reading a large PDF has to be tried again, for example after an

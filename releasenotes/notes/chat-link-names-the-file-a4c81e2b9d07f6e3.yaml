@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-01
 fixes:
   - >
     Opening a shared link to a project file works again, even when the link

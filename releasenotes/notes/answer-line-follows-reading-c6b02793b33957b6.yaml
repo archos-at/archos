@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-13
 fixes:
   - >
     When you upload a new revision of a file, the document now says that

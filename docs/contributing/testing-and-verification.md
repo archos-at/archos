@@ -156,6 +156,10 @@ specs). Each listed file carries a `RLS_SUITE_REQUIRED` guard so the CI job
 fails if the database goes missing instead of skipping green; CI sets that
 variable (`.github/workflows/ci.yml`), the script does not, so a local run can
 still skip green.
+The suites run in groups at once, each group that shares state with another
+(a territory it releases, a queue it sweeps) on its own `CREATE DATABASE … TEMPLATE grid_app`
+copy taken before any suite writes: 117 s serial became 63 s on 2026-12-03. A new
+suite that releases a territory or sweeps a whole table gets its own step there.
 The script takes the newest server binaries under `/usr/lib/postgresql` (or
 `PGBIN`): production runs 17, Ubuntu and `ubuntu-latest` ship 16, and the dev
 cluster's CI runners carry 17 (`deploy/ci-runner/Dockerfile`).

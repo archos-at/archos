@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-14
 operators:
   - >
     A retried run of the nightly search-index backup no longer takes every backup again, which had filled

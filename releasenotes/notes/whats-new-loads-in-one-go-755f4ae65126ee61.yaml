@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-12-02
 fixes:
   - >
     The page of what is new in the product no longer draws itself twice when it

@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-09-26
 fixes:
   - >
     Your organization's choice of AI model can be saved again. Saving had failed

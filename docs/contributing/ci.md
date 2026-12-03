@@ -511,9 +511,8 @@ What it was made of, and what was done about each:
   PR's critical path (`docs/audit/blast-radius-2026-10.md` §7). A pull
   request's Repo checks now start at depth 1 and `ci/fetch_merge_base.sh`
   deepens them only down to the merge base, which the release-note rule and
-  gitleaks read; reno's own lint, which walks the whole history, runs only
-  when the notes, reno's config or its pin change (`release:lint:house` is the
-  rest). A push keeps the full clone. `semgrep ci` finds its merge base itself,
+  gitleaks read; the release-note lint reads the notes as files. A push keeps
+  the full clone. `semgrep ci` finds its merge base itself,
   from the GitHub API (`GH_TOKEN`) or by deepening the shallow clone.
 
 **A pull request runs only the Python tests its change reaches.** Sharding

@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-26
 fixes:
   - >
     An answer no longer jumps back and retypes itself when its sources are
