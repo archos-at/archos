@@ -18,6 +18,7 @@ import { pinLabel } from '../../../lib/review-pin-label'
 import { useAgentByline } from '../agent-attribution'
 import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
 import { ballOfCard } from '../thread-card/ball-line'
+import { ChangeBeforeOutline } from '../revision-changes/change-before-outline'
 
 export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
   if (!isAgentKind(annotation.authorKind)) return paperInk(annotation.createdBy)
@@ -79,6 +80,7 @@ export const PageMarks = memo(function PageMarks({
         const tint = active ? `color-mix(in oklch, ${ink} 9%, transparent)` : 'transparent'
         return (
           <div key={annotation.id} className={cn('contents', active && '[&>*]:z-20')}>
+            {!ghost && <ChangeBeforeOutline annotation={annotation} ink={ink} faded={outside || (selectedId !== null && !active)} />}
             {annotation.shape === 'region' && annotation.w && annotation.h && (
               <span
                 data-testid="review-region"
@@ -200,7 +202,7 @@ function PinStack({
             <li key={annotation.id}>
               <button
                 type="button"
-                className="hover:bg-hover flex min-h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-sm pointer-coarse:min-h-11"
+                className="hover:bg-hover flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2 text-left text-sm pointer-coarse:min-h-11"
                 onClick={() => onPin(annotation.id, false)}
                 data-attr="review-pin-stack-item"
                 data-testid="review-pin-stack-item"

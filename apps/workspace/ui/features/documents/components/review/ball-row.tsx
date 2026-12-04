@@ -18,6 +18,8 @@ import { MarkBody } from './mark-body'
 import { useAgentByline } from './agent-attribution'
 import { markInk, pinLabel } from './review-page-layer'
 import { FindingGlyph } from './finding-look'
+import type { CarriedMeta } from '../../lib/revision-changes'
+import { CarriedMetaLine } from './revision-changes/carried-meta'
 
 /** A row of the one list: the pin, a title on one line, and one line that says where the item stands. */
 export const ballRowClassName = (selected = false): string =>
@@ -36,12 +38,14 @@ export function BallRowContent({
   unread = false,
   action = null,
   decided = null,
+  carried = null,
 }: {
   annotation: AnnotationView
   viewerId: string | null
   canDecide: boolean
   unread?: boolean
   decided?: MeetingRecordView | null
+  carried?: CarriedMeta | null
   /** A hover action, on the meta line's right: it never shortens the title. */
   action?: ReactNode
 }): JSX.Element {
@@ -70,7 +74,7 @@ export function BallRowContent({
         </span>
         <span className="flex h-4 items-center gap-2">
           <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs leading-4" data-testid="review-row-meta">
-            <RowMeta annotation={annotation} viewerId={viewerId} decided={decided} />
+            <RowMeta annotation={annotation} viewerId={viewerId} decided={decided} carried={carried} />
           </span>
           {action}
         </span>
@@ -83,10 +87,12 @@ function RowMeta({
   annotation,
   viewerId,
   decided,
+  carried,
 }: {
   annotation: AnnotationView
   viewerId: string | null
   decided: MeetingRecordView | null
+  carried: CarriedMeta | null
 }): ReactNode {
   const t = useTranslations(filesCopy)
   const tm = useTranslations(reviewMeetingsCopy)
@@ -122,6 +128,7 @@ function RowMeta({
     )
   }
   if (isChange(annotation)) return <ChangeMeta annotation={annotation} viewerId={viewerId} />
+  if (carried) return <CarriedMetaLine meta={carried} />
   if (annotation.doneAt) {
     const raiser = raisedBy(annotation)
     const doer = annotation.doneByName ?? t('review.someone')

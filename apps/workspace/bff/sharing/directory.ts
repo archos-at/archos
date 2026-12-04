@@ -35,9 +35,10 @@ export async function loadOrganizationDirectory(
 
 async function inksInJoiningOrder(
   organizationId: string,
-  users: readonly { id: string; createdAt?: string }[],
+  users: readonly { id: string; createdAt?: string | Date }[],
 ): Promise<Map<string, number>> {
-  const joined = [...users].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.id.localeCompare(b.id))
+  const joinedAt = (user: { createdAt?: string | Date }) => (user.createdAt ? new Date(user.createdAt).toISOString() : '')
+  const joined = [...users].sort((a, b) => joinedAt(a).localeCompare(joinedAt(b)) || a.id.localeCompare(b.id))
   try {
     return await assignInks(
       organizationId,

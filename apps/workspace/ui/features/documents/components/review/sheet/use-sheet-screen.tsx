@@ -552,8 +552,9 @@ export function useSheetScreen({
         clear()
         setTool(next === 'comment' ? (tool === 'point' ? 'select' : 'point') : next === 'ask' ? (tool === 'ask' ? 'select' : 'ask') : 'select')
       }}
-      canComment={review.canAnnotate}
-      canAsk={agent.available && review.canAnnotate}
+      canComment={review.writable}
+      commentOnlyCurrent={!review.revisions.isCurrent}
+      canAsk={agent.available && review.writable}
       compare={{
         older: older ? { name: older.filename, onPick: () => openRevisionCompare(older, { id: review.documentId, filename: documentName }, [], { page }) } : null,
         other: planCheck ? () => setCheckingOther(true) : null,

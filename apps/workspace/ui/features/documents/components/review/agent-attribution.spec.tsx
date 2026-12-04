@@ -192,6 +192,8 @@ function reviewOf(annotations: AnnotationView[]): DocumentReview {
     balls,
     round: roundOf(),
     meeting: { lineOf: () => null, lastMinutes: null } as unknown as DocumentReview['meeting'],
+    revisions: { isCurrent: true } as unknown as DocumentReview['revisions'],
+    revisionChanges: { changes: null, state: 'none', lensOn: false } as unknown as DocumentReview['revisionChanges'],
     focus: restingFocus(balls),
     counts: { open: annotations.length, proposed: 0, closed: 0, forYou: 0 },
     load: 'ready',

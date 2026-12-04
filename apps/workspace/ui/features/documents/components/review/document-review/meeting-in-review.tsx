@@ -21,6 +21,7 @@ export interface MeetingInReview {
   header: { status: ReactNode; people: ReactNode } | null
   dialog: ReactNode
   panel: ReviewMeetingActions
+  minutesOf: (reviewId: string) => { day: string; open: () => void } | null
 }
 
 const here = () => `${window.location.pathname}${window.location.search}`
@@ -40,7 +41,10 @@ export function useMeetingInReview(review: DocumentReview, { projectId, open }: 
     if (next) open(next, byKeyboard)
   }
   const next = walk?.next ?? null
-  const closed = review.round.review?.closedAt ? meeting.minutesOfReview(review.round.review.id) : null
+  const minutesOf = (reviewId: string) => {
+    const kept = review.canMeet ? meeting.minutesOfReview(reviewId) : null
+    return kept ? { day: kept.day, open: () => window.location.assign(minutesPageHref(documentId, { minutesId: kept.id, back: here() })) } : null
+  }
 
   return {
     walking: walk !== null,
@@ -58,9 +62,8 @@ export function useMeetingInReview(review: DocumentReview, { projectId, open }: 
     panel: {
       onStartMeeting: review.canMeet && !running ? () => setStarting(true) : undefined,
       onCreateMinutes: review.canMeet ? openMinutes : undefined,
-      minutes: closed
-        ? { day: closed.day, open: () => window.location.assign(minutesPageHref(documentId, { minutesId: closed.id, back: here() })) }
-        : null,
+      minutes: review.round.review?.closedAt ? minutesOf(review.round.review.id) : null,
     },
+    minutesOf,
   }
 }

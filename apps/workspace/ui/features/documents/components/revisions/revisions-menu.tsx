@@ -24,13 +24,14 @@ export interface RevisionsMenuProps {
   onOpen: (versionId: string) => void
   /** Opens the lens on what changed since that revision. */
   onCompare?: (revision: SheetRevision) => void
+  comparesWith?: number | null
   /** Picks a file to upload as the next revision; absent without the right to write. */
   onUpload?: () => void
   onOpenChange?: (open: boolean) => void
 }
 
 /** "Revision 4 ▾" in the header, and the sheet's revisions under it (v14). */
-export function RevisionsMenu({ revisions, failed = false, shownNumber, onOpen, onCompare, onUpload, onOpenChange }: RevisionsMenuProps): JSX.Element | null {
+export function RevisionsMenu({ revisions, failed = false, shownNumber, onOpen, onCompare, comparesWith = null, onUpload, onOpenChange }: RevisionsMenuProps): JSX.Element | null {
   const t = useTranslations(filesCopy, 'review.revisions')
   const { locale } = useLocale()
   const today = localCalendarDay()
@@ -67,7 +68,7 @@ export function RevisionsMenu({ revisions, failed = false, shownNumber, onOpen, 
               shown={revision.number === shownNumber}
               oldest={revision.number === oldest}
               onOpen={onOpen}
-              onCompare={onCompare && !revision.current ? onCompare : undefined}
+              onCompare={onCompare && !revision.current && revision.number === comparesWith ? onCompare : undefined}
             />
           ))
         )}

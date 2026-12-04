@@ -38,7 +38,7 @@ export const guestLinkViewSchema = z.object({
 export type GuestLinkView = z.infer<typeof guestLinkViewSchema>
 
 export const guestLinkListQuerySchema = z.object({ ...pageQueryShape }).strict()
-export type GuestLinkListQuery = z.input<typeof guestLinkListQuerySchema>
+export type GuestLinkListQuery = z.infer<typeof guestLinkListQuerySchema>
 
 export const guestLinkListResponseSchema = z.object({ links: z.array(guestLinkViewSchema), nextCursor: z.string().nullable() })
 export type GuestLinkListResponse = z.infer<typeof guestLinkListResponseSchema>

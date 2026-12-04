@@ -33,6 +33,13 @@ describe('ballOf', () => {
     expect(ballOf(proposal, ME)).toBe('you')
     expect(ballOf(proposal, { me: 'u_lena', canDecide: false })).toBe('office')
   })
+
+  it('shows a guest what the office holds as one group, and another guest by name', () => {
+    const guest = { me: 'guest_lena', canDecide: false }
+    expect(ballOf(mark(7, { assigneeUserId: 'u_anna' }), guest)).toBe('office')
+    expect(ballOf(mark(8, { assigneeUserId: 'guest_jakob' }), guest)).toBe('person:guest_jakob')
+    expect(ballOf(mark(9, { assigneeUserId: 'guest_lena' }), guest)).toBe('you')
+  })
 })
 
 describe('ballGroups', () => {

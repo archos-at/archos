@@ -8,6 +8,8 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
+import { isGuestId } from '@/lib/drawing-reviews/wire'
+import { FixedIn } from '@/features/guest-review/components/fixed-in'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { hasNoted, holderOf, isChange, raisedBy, raiserOf, type NextStep } from '../../../lib/review-balls'
 
@@ -92,6 +94,10 @@ export function BallActions({
           <Undo2 className="size-3.5" aria-hidden />
           {t('review.ballActions.undoDone')}
         </Button>
+      )
+    } else if (holder === me && !annotation.doneAt && annotation.kind !== 'question' && raiserOf(annotation) !== me && isGuestId(me)) {
+      buttons.push(
+        <FixedIn key="fixed-in" busy={busy} onDone={(place) => void act(() => review.update(annotation.id, { done: { how: 'changed', in: place } }))} />
       )
     } else if (holder === me && !annotation.doneAt && annotation.kind !== 'question' && raiserOf(annotation) !== me) {
       buttons.push(

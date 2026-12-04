@@ -910,6 +910,17 @@ same moment and makes every item read-only (`asTheyStood` in
 `ui/features/documents/lib/sheet-revisions.ts`); the file comes from
 `/api/documents/{id}/file?versionId=`.
 
+**In the view.** `useDocumentReview` holds the revision on the stage and the
+changes against the one before, so the pins, the list and the cards follow an
+older revision without asking (`useRevisionView`, `useRevisionChanges`, for a
+drawing the office reads; a guest has neither). On an older revision nothing
+takes a new item: Annotate stays in the dock, greyed, saying why, while
+measuring and asking the agent stay on. `revisions-in-review.tsx` mounts the
+menu, the changes chip, the "Revision 3 | Revision 4" segment and B held (the
+revision before, by the comparison's `olderVersionId`, in place), the bar back
+to the current revision, its read-only panel, and the upload's warning and
+receipt.
+
 **The older-file check.** An upload that replaces a document (`destinationFor`
 answers `replace` in `shelf-upload.ts`) and asked to be warned
 (`olderRevision: warn`, the default of `POST /api/documents/{id}/revisions`,

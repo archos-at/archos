@@ -67,7 +67,7 @@ describe('RevisionsMenu (v14)', () => {
     const user = userEvent.setup()
     const onOpen = vi.fn()
     const onCompare = vi.fn()
-    render(<RevisionsMenu revisions={REVISIONS} shownNumber={4} onOpen={onOpen} onCompare={onCompare} />)
+    render(<RevisionsMenu revisions={REVISIONS} shownNumber={4} onOpen={onOpen} onCompare={onCompare} comparesWith={3} />)
     await user.click(screen.getByRole('button', { name: 'Revision 4' }))
     const rows = await screen.findAllByTestId('review-revision-row')
     expect(within(rows[0]).queryByTestId('review-revision-compare')).toBeNull()

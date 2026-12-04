@@ -141,7 +141,7 @@ describe('what a guest sees of an item', () => {
         findingSubject: SECRET,
         delegatedBy: MIRIAM,
         delegatedAt: AT,
-        carriedFrom: { id: 'a', documentId: 'doc_other', number: 3 } as AnnotationRecord['carriedFrom'],
+        carriedFrom: { annotationId: 'a', documentId: 'doc_other', number: 3 },
       }),
       context
     )

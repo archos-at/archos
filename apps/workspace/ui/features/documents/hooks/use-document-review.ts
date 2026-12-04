@@ -47,6 +47,9 @@ import { useCarriedAnnotations } from './use-carried-annotations'
 import { useUnreadReviewMarks } from './use-unread-review-marks'
 import { useReviewMeeting } from './use-review-meeting'
 import { useReviewRound } from './use-review-round'
+import { useRevisionView } from './use-revision-view'
+import { useRevisionChanges } from './use-revision-changes'
+import { isGuestId } from '@/lib/drawing-reviews/wire'
 
 export type { BallKey, CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool }
 export { CARRY_GROUPS_MAX } from './use-carried-annotations'
@@ -97,6 +100,9 @@ export function useDocumentReview(
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
+  const drawingReview = enabled && canMeasure && !isGuestId(me ?? '')
+  const revisions = useRevisionView(documentId, { enabled: drawingReview })
+  const revisionChanges = useRevisionChanges({ documentId, enabled: drawingReview, room })
 
   const guard = useCallback(
     async <T,>(act: () => Promise<T>): Promise<T> => {
@@ -297,8 +303,8 @@ export function useDocumentReview(
     [stored, held]
   )
   const annotations = useMemo(
-    () => (meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
-    [everyAnnotation, meeting.hiding, meeting.shows]
+    () => revisions.items(meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
+    [everyAnnotation, meeting.hiding, meeting.shows, revisions]
   )
   const meetingWalk = useMemo(() => meeting.walk(everyAnnotation, selectedId), [meeting, everyAnnotation, selectedId])
 
@@ -509,7 +515,10 @@ export function useDocumentReview(
       annotations,
       listed,
       counts,
-      canAnnotate,
+      canAnnotate: canAnnotate && revisions.isCurrent,
+      writable: canAnnotate,
+      revisions,
+      revisionChanges,
       canInvite,
       canMeet,
       agentWakes: pilotiWakes,
@@ -564,6 +573,8 @@ export function useDocumentReview(
       listed,
       counts,
       canAnnotate,
+      revisions,
+      revisionChanges,
       canInvite,
       canMeet,
       pilotiWakes,

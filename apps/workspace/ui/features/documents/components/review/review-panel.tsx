@@ -21,7 +21,11 @@ import { BallRowContent, ballRowClassName } from './ball-row'
 import { ReviewPanelHead, SinceLastVisit } from './review-panel-head'
 import { ReviewPanelFoot, type ReviewMeetingActions } from './review-panel-foot'
 import { RESPONSE_BLOCK_ID, ReviewResponseBlock } from './review-response'
-import { NoteAll } from './note-all'
+import { ChangeGroups, GROUP_CHANGES_FROM, NoteAll } from './note-all'
+import { carriedOf, ChangesInPanel, lensOf } from './revision-changes/in-panel'
+import { AlsoWaitingRow } from './revision-changes/also-waiting'
+import type { BulkBy } from '@/lib/drawing-reviews/changes-wire'
+import type { CarriedMeta } from '../../lib/revision-changes'
 import { keptMeasurements, MeasurementsGroup } from './measurements-group'
 import { measurementTotals } from './measurement-total'
 import { FindingFilterBar, NoSuchFindings } from './finding-filter-bar'
@@ -42,6 +46,7 @@ const Row = memo(function Row({
   onOpen,
   onRemind,
   decided = null,
+  carried = null,
 }: {
   annotation: AnnotationView
   viewerId: string | null
@@ -53,6 +58,7 @@ const Row = memo(function Row({
   /** Someone else holds it: the reader may nudge them (the hover action, or E). */
   onRemind?: (annotation: AnnotationView) => Promise<unknown>
   decided?: MeetingRecordView | null
+  carried?: CarriedMeta | null
 }): JSX.Element {
   const [hovered, setHovered] = useState(false)
   return (
@@ -72,7 +78,7 @@ const Row = memo(function Row({
         }}
         className={ballRowClassName(selected)}
       >
-        <BallRowContent annotation={annotation} viewerId={viewerId} canDecide={canDecide} unread={unread} decided={decided} />
+        <BallRowContent annotation={annotation} viewerId={viewerId} canDecide={canDecide} unread={unread} decided={decided} carried={carried} />
       </button>
       {onRemind && <RemindAction annotation={annotation} armed={hovered || selected} onRemind={onRemind} />}
     </li>
@@ -170,6 +176,7 @@ function Pages({
                   onOpen={onOpen}
                   onRemind={onRemind}
                   decided={review.meeting.lineOf(annotation)}
+                  carried={carriedOf(review, annotation)}
                 />
               ))}
           </ul>
@@ -201,6 +208,7 @@ export function ReviewPanel({
   const measurements = keptMeasurements(review.annotations)
   const toggle = (key: BallKey) => setFocus(focus === key ? null : key)
   const empty = balls.groups.length === 0
+  const [by, setBy] = useState<BulkBy>('area')
 
   return (
     <aside
@@ -212,6 +220,7 @@ export function ReviewPanel({
       )}
     >
       <ReviewPanelHead review={review} />
+      <ChangesInPanel review={review} />
       <div className="px-4">
         <SinceLastVisit review={review} />
       </div>
@@ -252,9 +261,10 @@ export function ReviewPanel({
                 open={focus === group.key}
                 onToggle={() => toggle(group.key)}
                 onOpen={onOpen}
+                by={by}
                 action={
                   group.key === 'note' ? (
-                    <NoteAll review={review} changes={group.marks} />
+                    <NoteAll review={review} changes={group.marks} by={by} onBy={setBy} />
                   ) : group.key === 'you' && onWalkProposals && group.marks.some((annotation) => annotation.status === 'proposed') ? (
                     <Button
                       type="button"
@@ -399,6 +409,7 @@ function BallSection({
   open,
   onToggle,
   onOpen,
+  by = 'area',
   action = null,
 }: {
   group: BallGroup
@@ -406,14 +417,17 @@ function BallSection({
   open: boolean
   onToggle: () => void
   onOpen: OpenMark
+  by?: BulkBy
   action?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [all, setAll] = useState(false)
+  const [alsoOpen, setAlsoOpen] = useState(false)
+  const lens = group.key === 'you' ? lensOf(review, group.marks) : null
   const who = group.key === 'you' ? (review.room.self ? { userId: review.room.self.userId, name: review.room.self.name } : null) : group.person
   const note = group.key === 'note'
   const guarded = note ? group.marks.filter((annotation) => annotation.change?.guard && !hasNoted(annotation, review.me)) : []
-  const listed = note ? group.marks.filter((annotation) => !guarded.includes(annotation)) : group.marks
+  const listed = note ? group.marks.filter((annotation) => !guarded.includes(annotation)) : (lens?.inLens ?? group.marks)
   const shown = all ? listed : listed.slice(0, SHOWN)
   const tm = useTranslations(reviewMeetingsCopy)
   const { locale } = useLocale()
@@ -452,8 +466,12 @@ function BallSection({
       )}
       {open && (
         <div className="bg-card mt-2 overflow-hidden rounded-surface border">
-          <Pages marks={shown} review={review} onOpen={onOpen} onRemind={onRemind} />
-          {shown.length < listed.length && (
+          {note && listed.length >= GROUP_CHANGES_FROM ? (
+            <ChangeGroups review={review} changes={listed} by={by} renderItems={(items) => <Pages marks={items} review={review} onOpen={onOpen} />} />
+          ) : (
+            <Pages marks={shown} review={review} onOpen={onOpen} onRemind={onRemind} />
+          )}
+          {shown.length < listed.length && !(note && listed.length >= GROUP_CHANGES_FROM) && (
             <button
               type="button"
               data-attr="review-group-more"
@@ -481,6 +499,8 @@ function BallSection({
               <ResponseRow group={group} review={review} />
             </ul>
           )}
+          {lens && <AlsoWaitingRow count={lens.also.length} open={alsoOpen} onToggle={() => setAlsoOpen(!alsoOpen)} />}
+          {lens && alsoOpen && <Pages marks={lens.also} review={review} onOpen={onOpen} onRemind={onRemind} />}
         </div>
       )}
     </section>

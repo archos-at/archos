@@ -35,6 +35,7 @@ import { ReviewCard, type CardPlacement } from './thread-card/review-card'
 import { MessagePhotos } from './photos/message-photos'
 import { useShareMentioned } from './thread-card/share-mentioned'
 import { BallActions } from './thread-card/ball-actions'
+import { ChangeCardBody, ChangeKindLine } from './revision-changes/change-card-body'
 import { BallLine } from './thread-card/ball-line'
 import { VisibilityChip } from './thread-card/visibility-chip'
 import { CommentPin } from '@/components/ui/comment-pin'
@@ -282,7 +283,7 @@ export function ThreadCard({
         {/* What the card is about, which names it as a dialog: the kind, the number, its state. */}
         <span id={headerId} className="flex min-w-0 items-center gap-1.5">
           <span className="text-muted-foreground truncate text-[13px]">
-            {measured ? t('annotations.measurement') : t(`annotations.kinds.${annotation.kind}`)}
+            {measured ? t('annotations.measurement') : isChange(annotation) ? <ChangeKindLine annotation={annotation} /> : t(`annotations.kinds.${annotation.kind}`)}
             <span className="sr-only">{` #${annotation.number}`}</span>
             {!annotation.onCurrentRevision && annotation.revisionNumber !== null && ` · ${t('review.fromRevision', { number: annotation.revisionNumber })}`}
           </span>
@@ -382,6 +383,14 @@ export function ThreadCard({
               {t('review.editCancel')}
             </Button>
           </div>
+        ) : isChange(annotation) ? (
+          <ChangeCardBody
+            annotation={annotation}
+            revision={review.revisionChanges.changes?.revision ?? null}
+            personId={review.me}
+            onNoted={(ids) => review.round.note(ids)}
+            onAnnotate={() => review.setDraft({ page: annotation.page, shape: 'point', x: annotation.x, y: annotation.y, w: null, h: null })}
+          />
         ) : (
           <Message
             authorKind={annotation.authorKind}
@@ -447,8 +456,8 @@ export function ThreadCard({
         </div>
       )}
 
-      <div className="space-y-2 border-t px-3 py-2.5">
-        {!measured && (
+      <div className="space-y-2 border-t px-3 py-2.5 empty:hidden">
+        {!measured && !isChange(annotation) && (
           <ResponsibilityRow
             documentId={review.documentId}
             assigneeUserId={annotation.assigneeUserId}
@@ -461,7 +470,7 @@ export function ThreadCard({
             onDueOn={(dueOn) => void act(() => review.update(annotation.id, { dueOn }))}
           />
         )}
-        {annotation.canEdit && (
+        {annotation.canEdit && !isChange(annotation) && (
           <Composer
             testId="thread-reply"
             placeholder={t('review.replyPlaceholder')}
@@ -481,7 +490,7 @@ export function ThreadCard({
       </div>
       {meetingBlock && <div className="border-t px-3 pb-3">{meetingBlock}</div>}
       {share.dialog}
-      <BallActions review={review} annotation={annotation} />
+      {!isChange(annotation) && <BallActions review={review} annotation={annotation} />}
 
       <ConfirmDialog
         open={confirmDelete}

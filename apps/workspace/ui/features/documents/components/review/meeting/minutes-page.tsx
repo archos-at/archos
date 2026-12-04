@@ -67,7 +67,7 @@ export function MinutesPage(props: MinutesPageProps): JSX.Element {
   const t = useTranslations(reviewMeetingsCopy)
   const { locale } = useLocale()
   const router = useRouter()
-  const office = props.draft?.content ?? props.saved.content
+  const office = props.draft ? props.draft.content : props.saved.content
   const [contents, setContents] = useState<MinutesContents>(office.contents)
   const [copy, setCopy] = useState<MinutesCopy>('office')
   const [output, setOutput] = useState<Output>('pdf')

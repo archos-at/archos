@@ -235,9 +235,9 @@ export async function noteAsGuest(guest: GuestContext, input: NoteChangesRequest
   )
   const needsALook = input.bulk ? changes.filter((record) => record.change?.guard && GUARDED.has(record.change.guard)) : []
   const noting = changes.filter((record) => !needsALook.includes(record)).map((record) => record.id)
-  const noted = await insertNotes(guest.organizationId, guest.document.id, guest.guestId, noting, new Date())
+  const { noted } = await insertNotes(guest.organizationId, guest.document.id, guest.guestId, noting, new Date())
   if (noted.length > 0) announce(guest, noted, 'updated')
-  return { noted, needsALook: needsALook.map((record) => record.id) }
+  return { noted, needsALook: needsALook.map((record) => record.id), bulkNote: null }
 }
 
 async function roundView(guest: GuestContext): Promise<ReviewView> {

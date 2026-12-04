@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ToolbarIconButton } from '@/components/ui/floating-toolbar'
 import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import { cn } from '@/lib/utils'
 
@@ -33,6 +34,7 @@ export function SheetDock({
   tool,
   onTool,
   canComment,
+  commentOnlyCurrent = false,
   canAsk,
   compare,
   layers,
@@ -41,28 +43,31 @@ export function SheetDock({
   tool: SheetDockTool | null
   onTool: (tool: SheetDockTool) => void
   canComment: boolean
+  commentOnlyCurrent?: boolean
   canAsk: boolean
   compare: SheetCompareChoices
   layers: SheetLayers
   touch?: boolean
 }): JSX.Element {
   const t = useTranslations(sheetReviewCopy)
+  const tf = useTranslations(filesCopy)
   const label = (text: string) => <span className={cn(touch ? 'text-meta font-medium' : '@max-5xl:sr-only')}>{text}</span>
   const shape = cn(
     'w-auto gap-1.5 px-2 text-xs font-medium @max-5xl:w-7 @max-5xl:px-0',
     'aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:text-background',
     touch && 'h-12 min-w-11 flex-col gap-0.5 px-1 @max-5xl:w-auto @max-5xl:px-1 pointer-coarse:size-auto pointer-coarse:h-12 pointer-coarse:min-w-11'
   )
-  const press = (key: SheetDockTool, Icon: LucideIcon, text: string) => (
+  const press = (key: SheetDockTool, Icon: LucideIcon, text: string, off: string | null = null) => (
     <ToolbarIconButton
       key={key}
       aria-pressed={tool === key}
       aria-label={text}
-      title={text}
+      aria-disabled={off ? true : undefined}
+      title={off ?? text}
       data-testid={`sheet-dock-${key}`}
       data-attr={`review-dock-${key}`}
-      className={shape}
-      onClick={() => onTool(key)}
+      className={cn(shape, off && 'opacity-50 hover:bg-transparent')}
+      onClick={() => (off ? undefined : onTool(key))}
     >
       <Icon aria-hidden />
       {label(text)}
@@ -104,7 +109,7 @@ export function SheetDock({
     <div role="group" aria-label={t('dock.label')} data-testid="sheet-dock" className="flex items-center gap-0.5">
       {press('select', MousePointer2, t('dock.select'))}
       {press('count', Hash, t('dock.count'))}
-      {canComment && press('comment', MessageSquarePlus, t('dock.comment'))}
+      {canComment && press('comment', MessageSquarePlus, t('dock.comment'), commentOnlyCurrent ? tf('review.revisions.older.annotateOnlyCurrent') : null)}
       {choices.length > 0 &&
         menu('compare', Columns2, t('dock.compare'), (
           <>

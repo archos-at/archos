@@ -201,7 +201,7 @@ describe('a new version of the same file', () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version('v4', 'doc-a', 4))
     vi.mocked(findPreviousVersion).mockResolvedValue(version('v3', 'doc-a', 3))
     vi.mocked(saveComparison).mockResolvedValue(savedRow('aligned'))
-    const asked = { id: 'ann-11', kind: 'defect', status: 'open', shape: 'pin', versionId: 'v3', page: 1 } as AnnotationRecord
+    const asked = { id: 'ann-11', kind: 'defect', status: 'open', shape: 'pin', versionId: 'v3', page: 1 } as unknown as AnnotationRecord
     vi.mocked(listDocumentAnnotations).mockResolvedValue([
       asked,
       { ...asked, id: 'ann-24', kind: 'change' },
@@ -225,7 +225,7 @@ describe('a new version of the same file', () => {
 
 describe('askedOf', () => {
   it('keeps the open items, never a change, a closed one or one already on the new version', () => {
-    const base = { kind: 'question', status: 'open', shape: 'pin', versionId: 'v1' } as AnnotationRecord
+    const base = { kind: 'question', status: 'open', shape: 'pin', versionId: 'v1' } as unknown as AnnotationRecord
     const marks = [
       { ...base, id: 'a' },
       { ...base, id: 'b', kind: 'change' },

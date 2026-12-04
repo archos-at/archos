@@ -1,6 +1,6 @@
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
-import type { ReviewPersonView, ReviewRole } from '@/lib/drawing-reviews/wire'
+import { isGuestId, type ReviewPersonView, type ReviewRole } from '@/lib/drawing-reviews/wire'
 
 export type BallKey = 'you' | 'note' | 'office' | 'unassigned' | 'closed' | `person:${string}`
 
@@ -63,6 +63,7 @@ export function ballOf(annotation: Held, reader: BallReader): BallKey | null {
   const holder = holderOf(annotation)
   if (holder === null) return 'unassigned'
   if (holder === reader.me) return 'you'
+  if (reader.me && isGuestId(reader.me) && !isGuestId(holder)) return 'office'
   return `person:${holder}`
 }
 
