@@ -95,6 +95,11 @@ one before; the panel counts what came after the one before.
   and `remind` routes declare `authz`.
 * `rls-coverage.spec.ts`: every table of migration 0297 is behind
   `secure_table`.
+* `apps/workspace/bff/drawing-reviews/repository.integration.spec.ts`, against
+  Postgres: one open round per document, a response kept only while its person
+  still responds, a closed round refusing changes, the visit before last, a
+  change noted once per person, sending only what the drafter finished for that
+  raiser, and another organization reading none of it.
 
 ### Consequences
 
