@@ -1844,6 +1844,17 @@ export const files = {
     },
     mentions: {
       othersHeading: 'Can open this document',
+      office: 'Office',
+      external: 'External',
+      agentHere: 'replies here',
+      becomesAssignee: 'becomes assignee',
+      viaLink: 'via link',
+      externalNote: 'An external person you mention can see the annotation. You confirm first.',
+      share: {
+        title: 'Show this annotation to {names}?',
+        body: 'You mentioned someone from outside the office. They will see this annotation and its replies.',
+        confirm: 'Show and add',
+      },
       noResultsHint: 'You can mention anyone who can open this document.',
       untoldOne: '{name} was not told.',
       untoldMany: '{names} were not told.',

@@ -51,6 +51,10 @@ export interface MentionPickerProps {
   notice?: string
   className?: string
   instant?: boolean
+  participantsHeading?: string
+  agentAmongParticipants?: boolean
+  secondaryOf?: (candidate: MentionCandidate) => string | null
+  footnote?: string
 }
 
 export interface MentionCandidateGroups {
@@ -111,6 +115,7 @@ export function filterMentionCandidates(
   query: string,
   canInvite: boolean,
   agentLabel: string,
+  agentAmongParticipants = false,
 ): MentionCandidateGroups {
   const ranked = candidates.flatMap((candidate) => {
     const rank = rankOf(candidate, query, agentLabel)
@@ -119,8 +124,10 @@ export function filterMentionCandidates(
   ranked.sort((a, b) => a.rank - b.rank)
   const rankOfHit = new Map(ranked.map(({ candidate, rank }) => [candidate, rank]))
   const hits = ranked.map(({ candidate }) => candidate)
-  const agent = hits.filter((candidate) => candidate.isAgent)
-  const participants = hits.filter((candidate) => !candidate.isAgent && candidate.isParticipant)
+  const agents = hits.filter((candidate) => candidate.isAgent)
+  const people = hits.filter((candidate) => !candidate.isAgent && candidate.isParticipant)
+  const agent = agentAmongParticipants ? [] : agents
+  const participants = agentAmongParticipants ? [...people, ...agents] : people
   const others = hits.filter((candidate) => !candidate.isAgent && !candidate.isParticipant)
   const visible = [...agent, ...participants, ...others]
   const selectable = visible.filter((candidate) => !isBlocked(candidate, canInvite))
@@ -198,6 +205,10 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
       notice,
       className,
       instant = false,
+      participantsHeading,
+      agentAmongParticipants = false,
+      secondaryOf,
+      footnote,
     },
     ref,
   ) {
@@ -206,8 +217,8 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
     const resultsAria = t('mentions.picker.resultsAria')
 
     const groups = useMemo(
-      () => filterMentionCandidates(candidates, query, canInvite, agentLabel),
-      [candidates, query, canInvite, agentLabel],
+      () => filterMentionCandidates(candidates, query, canInvite, agentLabel, agentAmongParticipants),
+      [candidates, query, canInvite, agentLabel, agentAmongParticipants],
     )
     const { selectable } = groups
 
@@ -281,7 +292,9 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
     const renderRow = (candidate: MentionCandidate): JSX.Element => {
       const blocked = isBlocked(candidate, canInvite)
       const name = candidate.isAgent ? agentLabel : candidate.person.name
-      const secondary = candidate.isAgent
+      const secondary = secondaryOf && !blocked
+        ? secondaryOf(candidate)
+        : candidate.isAgent
         ? t('mentions.picker.agentHint')
         : blocked
           ? t('mentions.picker.cannotInvite')
@@ -323,7 +336,7 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
               )}
             </span>
 
-            {candidate.isAgent ? (
+            {candidate.isAgent && !agentAmongParticipants ? (
               <Badge variant="secondary" className="shrink-0 gap-1">
                 {t('mentions.picker.badgeAgent')}
               </Badge>
@@ -417,7 +430,7 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
 
                 {groups.participants.length > 0 && (
                   <CommandGroup
-                    heading={t('mentions.picker.participantsHeading')}
+                    heading={participantsHeading ?? t('mentions.picker.participantsHeading')}
                     className="p-0 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
                   >
                     {groups.participants.map(renderRow)}
@@ -440,6 +453,11 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
         {/* Footer: outside the scroll container on purpose — the hint has to stay
             visible while the list scrolls. Not on a touch screen: those are
             hardware keys, and the row it costs is a row of names. */}
+        {footnote ? (
+          <p className="text-muted-foreground shrink-0 border-t px-3 py-2.5 text-xs" data-testid="mention-picker-footnote">
+            {footnote}
+          </p>
+        ) : (
         <div
           className="bg-muted pointer-coarse:hidden flex shrink-0 items-center gap-2 border-t px-3 py-2"
           aria-label={t('mentions.picker.keyboardHint')}
@@ -452,6 +470,7 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
           <Kbd>↵</Kbd>
           <Kbd>Esc</Kbd>
         </div>
+        )}
       </div>
     )
   },

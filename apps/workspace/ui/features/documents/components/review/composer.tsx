@@ -27,6 +27,8 @@ import { AGENT_MENTION_ID, isAgentMentionId, MENTION_ERROR_REASONS, type Mention
 import { cn } from '@/lib/utils'
 import type { AnnotationPhotos } from '../../hooks/use-annotation-photos'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
+import { reviewMentions } from '../../lib/review-mentions'
+import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
 import { DraftPhotos, usePhotoDrop } from './photos/draft-photos'
 import { PhotoButton } from './photos/photo-button'
 
@@ -56,6 +58,8 @@ function withoutMention(text: string, mentions: readonly DraftMention[], isTarge
   return out
 }
 
+export class SendHeldBack extends Error {}
+
 export function Composer({
   placeholder,
   submitLabel,
@@ -75,6 +79,7 @@ export function Composer({
   handleRef,
   onDraftChange,
   photos,
+  round,
 }: {
   placeholder: string
   submitLabel: string
@@ -96,6 +101,7 @@ export function Composer({
   onDraftChange?: (draft: { body: string; mentions: readonly DraftMention[] }) => void
   /** Photos for this message: shown under it, pasted or dropped onto it; a bare composer's form puts the `PhotoButton`. */
   photos?: AnnotationPhotos
+  round?: { people: readonly ReviewPersonView[]; namesAssignee: boolean }
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const tCollab = useTranslations(collaborationCopy)
@@ -132,28 +138,41 @@ export function Composer({
     node.setSelectionRange(caret, caret)
   }, [body])
 
-  const candidates = useMemo<MentionCandidate[]>(
-    () => [
-      ...(mentionAgent
-        ? [
+  const agentCandidate = useMemo<MentionCandidate | null>(
+    () =>
+      mentionAgent
+        ? {
+            targetId: AGENT_MENTION_ID,
+            person: { userId: AGENT_MENTION_ID, name: agentName, email: null, profilePictureUrl: null },
+            isAgent: true,
+            isParticipant: true,
+            needsInvite: false,
+          }
+        : null,
+    [mentionAgent, agentName]
+  )
+  const inReview = useMemo(
+    () =>
+      round
+        ? reviewMentions(
+            { agent: agentCandidate, directory: people, round: round.people, namesAssignee: round.namesAssignee },
             {
-              targetId: AGENT_MENTION_ID,
-              person: { userId: AGENT_MENTION_ID, name: agentName, email: null, profilePictureUrl: null },
-              isAgent: true,
-              isParticipant: true,
-              needsInvite: false,
-            },
-          ]
-        : []),
-      ...people.map((person) => ({
-        targetId: person.userId,
-        person,
-        isAgent: false,
-        isParticipant: false,
-        needsInvite: false,
-      })),
-    ],
-    [mentionAgent, agentName, people]
+              agentHere: t('review.mentions.agentHere'),
+              becomesAssignee: t('review.mentions.becomesAssignee'),
+              viaLink: t('review.mentions.viaLink'),
+              role: (role) => t(`review.balls.does.${role}`),
+            }
+          )
+        : null,
+    [round, agentCandidate, people, t]
+  )
+  const candidates = useMemo<MentionCandidate[]>(
+    () =>
+      inReview?.candidates ?? [
+        ...(agentCandidate ? [agentCandidate] : []),
+        ...people.map((person) => ({ targetId: person.userId, person, isAgent: false, isParticipant: false, needsInvite: false })),
+      ],
+    [inReview, agentCandidate, people]
   )
   const standing = useMemo(() => reconcileMentions(body, picked), [body, picked])
   const agentMentioned = standing.some((mention) => isAgentMentionId(mention.targetId))
@@ -238,6 +257,7 @@ export function Composer({
       )
     } catch (error) {
       photos?.settle(false)
+      if (error instanceof SendHeldBack) return
       const rateLimited = error instanceof AnnotationRequestError && error.reason === MENTION_ERROR_REASONS.rateLimited
       setFailed(
         rateLimited
@@ -388,7 +408,15 @@ export function Composer({
             loading={loading && candidates.length === 0}
             onSelect={select}
             onAriaChange={setAria}
-            othersHeading={t('review.mentions.othersHeading')}
+            othersHeading={t(inReview ? 'review.mentions.external' : 'review.mentions.othersHeading')}
+            {...(inReview
+              ? {
+                  participantsHeading: t('review.mentions.office'),
+                  agentAmongParticipants: true,
+                  secondaryOf: inReview.secondaryOf,
+                  footnote: inReview.external ? t('review.mentions.externalNote') : undefined,
+                }
+              : {})}
             noResultsHint={t('review.mentions.noResultsHint')}
             notice={peopleFailed ? t('review.mentions.peopleFailed') : undefined}
             className="max-h-64"

@@ -33,6 +33,7 @@ import { SitePhotoLines } from './thread-card/site-photo-lines'
 import { FindingGlyph } from './finding-look'
 import { ReviewCard, type CardPlacement } from './thread-card/review-card'
 import { MessagePhotos } from './photos/message-photos'
+import { useShareMentioned } from './thread-card/share-mentioned'
 import { BallActions } from './thread-card/ball-actions'
 import { BallLine } from './thread-card/ball-line'
 import { VisibilityChip } from './thread-card/visibility-chip'
@@ -71,6 +72,7 @@ export function ThreadCard({
   const [editing, setEditing] = useState(false)
   const self = useSelfAssignee(review)
   const replyPhotos = useAnnotationPhotos(review.documentId)
+  const share = useShareMentioned()
   const headerId = useId()
   const measured = isMeasurement(annotation)
   const KindIcon = measured ? Ruler : KIND_ICONS[annotation.kind]
@@ -93,6 +95,9 @@ export function ThreadCard({
   )
 
   const sendReply = async (body: string, { piloti: mentioned, mentions, photoIds }: ComposerSend) => {
+    const before = annotation.sharedWith ?? []
+    const shownTo = annotation.canEdit ? await share.confirm(mentions, before) : before
+    if (shownTo.length > before.length) await review.update(annotation.id, { sharedWith: shownTo })
     thread.follow()
     const { annotation: after, wake, replyId } = await review.reply(annotation.id, body, {
       addressesPiloti: mentioned,
@@ -464,6 +469,7 @@ export function ThreadCard({
             mentionAgent={piloti.available}
             documentId={review.documentId}
             photos={replyPhotos}
+            round={{ people: review.round.review?.people ?? [], namesAssignee: false }}
             pickerSide="above"
             onSubmit={sendReply}
             onEscape={() => {
@@ -474,6 +480,7 @@ export function ThreadCard({
         {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
       </div>
       {meetingBlock && <div className="border-t px-3 pb-3">{meetingBlock}</div>}
+      {share.dialog}
       <BallActions review={review} annotation={annotation} />
 
       <ConfirmDialog

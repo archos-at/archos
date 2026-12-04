@@ -18,6 +18,7 @@ import { MeasureDraftBody } from '../measure/measure-reading'
 import { BallLineView } from './ball-line'
 import { KindMenu } from './kind-picker'
 import { PhotoButton } from '../photos/photo-button'
+import { useShareMentioned } from './share-mentioned'
 import { VisibilityPicker } from './visibility-chip'
 import { ResponsibilityRow } from './responsibility-row'
 import { ReviewCard, type CardPlacement } from './review-card'
@@ -74,6 +75,7 @@ function PinDraftCard({
   const [written, setWritten] = useState(false)
   const composer = useRef<ComposerHandle | null>(null)
   const photos = useAnnotationPhotos(review.documentId)
+  const share = useShareMentioned()
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const self = useSelfAssignee(review)
   const { piloti } = review
@@ -127,7 +129,9 @@ function PinDraftCard({
             onAskAgent={askAgent}
             documentId={review.documentId}
             photos={photos}
+            round={{ people: review.round.review?.people ?? [], namesAssignee: !assigneeChosen && !assignee }}
             onSubmit={async (body, { mentions, photoIds }) => {
+              const shownTo = await share.confirm(mentions, sharedWith)
               const created = await review.create({
                 kind,
                 ...(title.trim() ? { title: title.trim() } : {}),
@@ -135,7 +139,7 @@ function PinDraftCard({
                 mentions,
                 assigneeUserId: assignee?.userId ?? null,
                 dueOn,
-                ...(sharedWith.length > 0 ? { sharedWith } : {}),
+                ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
                 ...(photoIds ? { photoIds } : {}),
               })
               return created?.mentions
@@ -161,6 +165,7 @@ function PinDraftCard({
           />
           <VisibilityPicker people={review.round.review?.people ?? []} sharedWith={sharedWith} editable onChange={setSharedWith} />
           <PhotoButton photos={photos} testId="review-draft-photo" />
+          {share.dialog}
           <Button
             type="button"
             size="sm"

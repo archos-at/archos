@@ -119,7 +119,7 @@ export async function createAnnotation(
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
   if (parsed.sharedWith?.length) await requireShareable(session, doc, parsed.sharedWith)
   const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, parsed.photoIds)
-  const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { piloti: false })
+  const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { agent: false, sharedWith: parsed.sharedWith })
   const reading = await keptReadingFor(session, doc, parsed)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
   const values = {
@@ -286,7 +286,10 @@ export async function updateAnnotation(
   const mentions =
     parsed.body === undefined
       ? undefined
-      : await keepMentions(session, doc, parsed.body, parsed.mentions ?? existing.mentions, { piloti: false })
+      : await keepMentions(session, doc, parsed.body, parsed.mentions ?? existing.mentions, {
+          agent: false,
+          sharedWith: parsed.sharedWith ?? existing.sharedWith,
+        })
   const closes = parsed.status === 'resolved' || parsed.status === 'dismissed'
   const mentioned =
     mentions && !closes ? await spendMentions(session, newlyMentioned(mentions, existing.mentions, session.userId), false) : []

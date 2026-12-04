@@ -795,6 +795,19 @@ on the best match, so Enter after „@Le“ mentions Lena, not Anna whose addres
 reads `…@lehner-architekten.at`. The chat's composer ranks alike: it is the
 same picker.
 
+**In a review (v2)** the picker groups by who takes part
+(`ui/features/documents/lib/review-mentions.ts`): „Office“ lists the office,
+the round's people first with their role („drafts · becomes assignee“ while the
+draft has nobody assigned yet), then the agent („replies here“); „External“
+lists the round's guests with their trade, „via link“ while they have not
+answered and „follows“ for a follower. With a guest on the list the picker's
+foot says that an external person you mention can see the annotation, and
+sending asks first (`useShareMentioned`): yes adds them to who the item is
+shown to (on a reply, by updating the item), no keeps the draft. The server
+keeps a guest's mention only while the item is shown to that guest of the open
+round, by the name the round holds, and tells no guest through the inbox
+(`newlyMentioned`): their link shows them.
+
 The server keeps a mention only while its token stands in the text, the name is
 the directory's, and the person may open the document
 (`apps/workspace/bff/annotations/mentions.ts`); the agent by its product name, and only in a

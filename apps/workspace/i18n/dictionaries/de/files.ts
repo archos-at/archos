@@ -1864,6 +1864,17 @@ export const files: typeof en.files = {
     },
     mentions: {
       othersHeading: 'Können das Dokument öffnen',
+      office: 'Büro',
+      external: 'Extern',
+      agentHere: 'antwortet hier',
+      becomesAssignee: 'wird zuständig',
+      viaLink: 'per Link',
+      externalNote: 'Eine externe Person, die Sie erwähnen, sieht die Anmerkung. Sie bestätigen vorher.',
+      share: {
+        title: 'Diese Anmerkung {names} zeigen?',
+        body: 'Sie haben jemanden außerhalb des Büros erwähnt. Diese Person sieht die Anmerkung und ihre Antworten.',
+        confirm: 'Zeigen und anlegen',
+      },
       noResultsHint: 'Erwähnen können Sie alle, die dieses Dokument öffnen können.',
       untoldOne: '{name} wurde nicht benachrichtigt.',
       untoldMany: '{names} wurden nicht benachrichtigt.',

@@ -92,7 +92,7 @@ export async function postReply(
   const existing = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!existing) throw new NotFoundError()
   const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, picturing)
-  const mentions = actor.kind === 'person' ? await keepMentions(session, doc, body, picked ?? [], { piloti: true }) : []
+  const mentions = actor.kind === 'person' ? await keepMentions(session, doc, body, picked ?? [], { agent: true, sharedWith: existing.sharedWith }) : []
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), mentionsAgent(mentions))
   const addresses = actor.kind === 'person' && (Boolean(addressesPiloti) || mentionsAgent(mentions))
   const trigger = replyTrigger(existing, { authorKind: actor.kind, addressesPiloti: addresses })
@@ -232,7 +232,8 @@ export async function editReply(
   const { body, mentions: picked } = updateReplyRequestSchema.parse(input)
   const { doc, existing, reply } = await ownReplyOf(session, documentId, annotationId, replyId)
   const mentions = await keepMentions(session, doc, body, picked ?? reply.mentions, {
-    piloti: mentionsAgent(reply.mentions),
+    agent: mentionsAgent(reply.mentions),
+    sharedWith: existing.sharedWith,
   })
   const mentioned = await spendMentions(session, newlyMentioned(mentions, reply.mentions, session.userId), false)
   const others = existing.replies.filter((candidate) => candidate.id !== reply.id)
