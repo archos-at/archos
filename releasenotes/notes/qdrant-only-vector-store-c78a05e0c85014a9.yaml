@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-18
 operators:
   - >
     Qdrant is now the only vector store and Chroma is gone: AIQ_QDRANT_URL is

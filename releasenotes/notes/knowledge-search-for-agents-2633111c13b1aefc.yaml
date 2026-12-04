@@ -1,5 +1,6 @@
 ---
 # area: search
+# date: 2026-10-22
 fixes:
   - >
     When another AI assistant searches your documents through Piloti, a long

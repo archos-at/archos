@@ -1,4 +1,6 @@
 import { ROOM_PEER_HEADER } from './peer-header'
+import { annotationRecheckResponseSchema, type AnnotationRecheckResponse } from './recheck-wire'
+import { sitePhotoCheckSchema, type SitePhotoCheck, type SitePhotoDecision } from './site-photo-wire'
 import {
   projectMarksHref,
   projectMarksResponseSchema,
@@ -19,6 +21,13 @@ import {
   type UpdateAnnotationRequest,
   type UpdateReplyRequest,
 } from './types'
+import { annotationBatchResponseSchema, type CreateAnnotationBatchRequest } from './batch-wire'
+import type { NotRaisedView, SetAsideRequest } from './set-aside-wire'
+
+export interface AnnotationBatchResponse {
+  annotations: AnnotationView[]
+  notRaised: NotRaisedView[]
+}
 
 export type AnnotationFetch = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -98,6 +107,68 @@ export function createAnnotation(
   { peerId, run = defaultFetch }: WriteOptions = {}
 ): Promise<AnnotationView> {
   return request(run, annotationsPath(documentId), json('POST', input, peerId), one)
+}
+
+export function recheckMarks(
+  newerId: string,
+  olderId: string,
+  run: AnnotationFetch = defaultFetch
+): Promise<AnnotationRecheckResponse> {
+  return request(run, `${annotationsPath(newerId)}/recheck`, json('POST', { older: olderId }), (value) =>
+    annotationRecheckResponseSchema.parse(value)
+  )
+}
+
+const sitePhotoCheckPath = (photoId: string) => `${documentPath(photoId)}/site-photo-check`
+
+export function readSitePhotoCheck(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
+  return request(run, sitePhotoCheckPath(photoId), { method: 'GET' }, (value) => sitePhotoCheckSchema.parse(value))
+}
+
+export function checkSitePhoto(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
+  return request(run, sitePhotoCheckPath(photoId), json('POST', {}), (value) => sitePhotoCheckSchema.parse(value))
+}
+
+export function decideSitePhotoProposal(
+  photoId: string,
+  annotationId: string,
+  decision: SitePhotoDecision,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, `${sitePhotoCheckPath(photoId)}/${encodeURIComponent(annotationId)}`, json('POST', { decision }, peerId), one)
+}
+
+export const annotationBatchPath = (documentId: string) => `${annotationsPath(documentId)}/batch`
+
+export function createAnnotationBatch(
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationBatchResponse> {
+  return request(run, annotationBatchPath(documentId), json('POST', input, peerId), (value) => {
+    const parsed = annotationBatchResponseSchema.parse(value)
+    return { annotations: parsed.annotations, notRaised: parsed.notRaised ?? [] }
+  })
+}
+
+const setAsidePath = (documentId: string, annotationId: string) =>
+  `${annotationsPath(documentId)}/${encodeURIComponent(annotationId)}/set-aside`
+
+export function setFindingAside(
+  documentId: string,
+  annotationId: string,
+  input: SetAsideRequest,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, setAsidePath(documentId, annotationId), json('POST', input, peerId), one)
+}
+
+export function undoFindingSetAside(
+  documentId: string,
+  annotationId: string,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, setAsidePath(documentId, annotationId), json('DELETE', {}, peerId), one)
 }
 
 export function updateAnnotation(

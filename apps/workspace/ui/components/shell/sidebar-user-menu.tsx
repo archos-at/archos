@@ -207,6 +207,7 @@ export function SidebarUserMenu({
             {t('userMenu.memory')}
           </Link>
         </DropdownMenuItem>
+
         {(canViewOrganization || canManageOrganization) && (
           <DropdownMenuItem asChild className="gap-2">
             <Link href="/app/organization">
@@ -301,7 +302,7 @@ export function SidebarUserMenu({
         {authRequired && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => signOut()} className="gap-2">
+            <DropdownMenuItem onSelect={() => void signOut()} className="gap-2">
               <LogOut className="size-4 text-muted-foreground" aria-hidden />
               {tc('actions.signOut')}
             </DropdownMenuItem>

@@ -30,6 +30,34 @@ the door (`project-summary-generate`, `project-consistency-check`,
 `project-experience-extract`). The operator console (`platform`) is never on the
 office door; it waits for a server of its own for platform staff.
 
+## Nothing for the agent alone
+
+The rule runs both ways. A capability the agent has and a person does not helps
+nobody in the office: the person cannot check it, repeat it or build on it, and
+what the agent found cannot be found again. So the agent uses the same thing a
+person uses, never a parallel one:
+
+- **One operation.** The person's screen, the agent in the product and an outside
+  agent call the same catalog operation. A native Python tool is a cheaper binding
+  of that operation for the chat agent (`agent: 'native:<tool>'`), never a second
+  capability with its own logic beside the route.
+- **One result, in one place.** What the agent makes lands where a person works:
+  a comparison opens as the comparison a person sees, a finding is an Anmerkung on
+  the sheet, a measurement is the tape's reading. A result that exists only in the
+  agent's answer text is a capability the person does not have.
+- **Seen, not hidden.** A capability a person cannot find is one the office does
+  not have. Its surface names it where the work happens, not only behind a key.
+
+`agent-native-parity.spec.ts` holds the first point: every tool the chat agent
+binds names its operation, or stands in `AGENT_ONLY` with why no person needs it
+(the agent's own drafts and cards, a proxied service). What is `owed` there, a
+capability a person still lacks, may shrink and never grow.
+
+The phrase is PostHog's ("let agents do everything users can", and one shared
+infrastructure with one UX: lessons 13 and 17 of „38 things we've learned about
+building AI products“, October 2026), turned round: let users do everything
+agents can.
+
 ## The order
 
 PostHog's phrase is "headless first, then wire up the UI". Ours:

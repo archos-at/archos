@@ -19,7 +19,7 @@ const jar = {
   },
 }
 
-mock.module('next/headers', () => ({
+void mock.module('next/headers', () => ({
   cookies: async () => jar,
   headers: async () => new Headers({ 'x-redirect-uri': 'https://app.dev.piloti.at/api/auth/callback' }),
 }))

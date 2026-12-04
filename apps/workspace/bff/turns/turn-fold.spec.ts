@@ -261,6 +261,23 @@ describe('cards and snapshots', () => {
   })
 })
 
+describe('a turn that ends on an open question (awaiting_input)', () => {
+  const question = {
+    interaction_id: 'int-1',
+    input: 'choice',
+    text: 'Welches Modell?',
+    options: [{ id: '1', label: 'Castle.ifc' }],
+    expires_at: 0,
+  }
+
+  it('is finished and keeps the question open on the view', () => {
+    const view = fold([finished(1, { text: question.text, pending_interaction: question }, 'awaiting_input')])
+    expect(view.phase).toBe('finished')
+    expect(view.outcome).toBe('awaiting_input')
+    expect(view.interaction).toMatchObject({ interaction_id: 'int-1', input: 'choice' })
+  })
+})
+
 describe('a skill row replaced by a later phase', () => {
   it('keeps the authored title the activation carried', () => {
     const step = { id: 'skill:oib-brandschutznachweis', kind: 'skill', skill: 'oib-brandschutznachweis' }
@@ -420,5 +437,21 @@ describe('a note the asker typed while the turn ran (steer)', () => {
 
   it('reads a note the turn never acknowledged as unread', () => {
     expect(isSteerRead(fold(steered.slice(0, received)), 'steer_01JA1')).toBe(false)
+  })
+})
+
+describe('a read of the agent’s own files', () => {
+  const started = body(1, { type: 'RUN_STARTED', message_id: 'a' })
+  const read = (seq: number, mount: string) =>
+    body(seq, {
+      type: 'STEP_FINISHED',
+      step: { id: `tool:${seq}`, kind: 'tool', tool: 'read_file', status: 'ok', mount },
+    })
+
+  it('stores which of them it reached, and reads a mount this bundle does not know as none', () => {
+    const view = fold([started, read(2, 'results'), read(3, 'history'), read(4, 'somewhere-new')])
+    expect(view.steps['tool:2'].detail).toEqual({ mount: 'results' })
+    expect(view.steps['tool:3'].detail).toEqual({ mount: 'history' })
+    expect(view.steps['tool:4'].detail).toBeUndefined()
   })
 })

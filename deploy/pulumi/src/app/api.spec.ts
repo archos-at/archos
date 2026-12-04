@@ -205,7 +205,7 @@ describe("the api tier", () => {
 
     expect(spec.ingress).toEqual([{ from: [{ podSelector: {} }] }]);
     expect(spec.podSelector.matchExpressions[0].values).not.toContain("api");
-    const keda = RESOURCES.filter((r) => r.name === "allow-keda-to-aiq-api");
+    const keda = RESOURCES.filter((r) => r.name === "allow-keda-to-api");
     expect(keda).toEqual([]);
   });
 

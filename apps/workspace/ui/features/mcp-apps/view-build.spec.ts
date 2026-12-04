@@ -56,6 +56,7 @@ describe('the proposal card document', () => {
   })
 
   it('stays within its size budget', () => {
-    expect(Buffer.byteLength(html)).toBeLessThan(BUDGET_BYTES)
+    const bytes = Buffer.byteLength(html)
+    expect(bytes, `${bytes} bytes`).toBeLessThan(BUDGET_BYTES)
   })
 })

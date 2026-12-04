@@ -4,12 +4,15 @@ import { cardKey } from '../card-decision'
 import { ProjectProfilePatchCard } from './ProjectProfilePatchCard'
 import { MemoryProposalCard } from './MemoryProposalCard'
 import { OperationReceipt } from './ProposalReceipts'
+import { OperationProposalGroup } from './OperationProposalGroup'
+import { APPLY_MANY_LIMIT } from '@/lib/proposals/apply-many-wire'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
 import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
 import { FileOperationProposalCard } from './FileOperationProposalCard'
 import { CanvasActivityCard } from './CanvasActivityCard'
 import { LookCard } from './LookCard'
 import { RevisionCompareCard } from './RevisionCompareCard'
+import { PlanCheckCard } from '@/features/plan-checks'
 import { CalculationCard } from './CalculationCard'
 import { FormulaCard } from './FormulaCard'
 import { BuildingSectionCard } from '../schematics/BuildingSectionCard'
@@ -23,6 +26,7 @@ import { FireAccessPlanCard } from '../schematics/FireAccessPlanCard'
 import { DocumentAnswerCard } from './DocumentAnswerCard'
 import { DocumentDraftCard } from './DocumentDraftCard'
 import { FileDraftCard } from './FileDraftCard'
+import { ViewDraftCard } from './ViewDraftCard'
 import { isMarkdownDraft } from '@/lib/conversations/draft-media'
 import { TaskCreatedCard } from './TaskCreatedCard'
 import { IfcViewerCard } from './IfcViewerCard'
@@ -257,6 +261,14 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
     )
   }
 
+  if (card.type === 'document_draft' && card.view) {
+    return (
+      <FadeIn distance={6}>
+        <ViewDraftCard title={card.title} path={card.path} version={card.version} removed={card.removed} />
+      </FadeIn>
+    )
+  }
+
   if (card.type === 'document_draft' && !isMarkdownDraft(card.path, card.media_type)) {
     return (
       <FadeIn distance={6}>
@@ -441,6 +453,14 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
     )
   }
 
+  if (card.type === 'plan_check') {
+    return (
+      <FadeIn distance={6}>
+        <PlanCheckCard projectId={card.project_id} checkId={card.plan_check_id} title={card.title} />
+      </FadeIn>
+    )
+  }
+
   if (card.type === 'revision_compare') {
     return (
       <FadeIn distance={6}>
@@ -450,6 +470,7 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
           olderName={card.older_name}
           newerName={card.newer_name}
           page={card.page}
+          alignment={card.alignment}
           changes={card.changes}
           summary={card.summary}
         />
@@ -524,22 +545,47 @@ export const AnswerCards: FC<AnswerCardsProps> = ({
     return null
   }
 
+  const item = (index: number) => {
+    const card = cards[index]
+    if (!card) return null
+    return (
+      <AnswerCardItem
+        key={cardKey(card, index)}
+        card={card}
+        index={index}
+        projectId={projectId}
+        messageId={messageId}
+        decisionsMustPersist={decisionsMustPersist}
+      />
+    )
+  }
+
   return (
     <div className="flex w-full flex-col gap-3">
-      {positions.map((index) => {
-        const card = cards[index]
-        if (!card) return null
-        return (
-          <AnswerCardItem
-            key={cardKey(card, index)}
-            card={card}
-            index={index}
-            projectId={projectId}
-            messageId={messageId}
-            decisionsMustPersist={decisionsMustPersist}
-          />
+      {groupProposals(cards, positions).map((group) =>
+        group.length > 1 ? (
+          <OperationProposalGroup key={`proposals:${group.join(',')}`} count={group.length}>
+            {group.map(item)}
+          </OperationProposalGroup>
+        ) : (
+          item(group[0])
         )
-      })}
+      )}
     </div>
   )
+}
+
+function isGroupedProposal(card: AnswerCard | undefined): boolean {
+  return card?.type === 'operation_proposal' && !isCalibrationProposal(card.operation)
+}
+
+export function groupProposals(cards: readonly (AnswerCard | undefined)[], positions: readonly number[]): number[][] {
+  const groups: number[][] = []
+  for (const index of positions) {
+    const last = groups.at(-1)
+    const joins = last && last.length < APPLY_MANY_LIMIT && isGroupedProposal(cards[last[last.length - 1]])
+    if (last && joins && isGroupedProposal(cards[index])) last.push(index)
+    else groups.push([index])
+  }
+  return groups
 }

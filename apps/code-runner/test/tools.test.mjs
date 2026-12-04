@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { startRunner } from "./harness.mjs";
+
+let runner;
+before(async () => {
+  runner = await startRunner({ slots: 2 });
+});
+after(async () => {
+  await runner?.stop();
+});
+
+const rooms = { Erdgeschoss: [{ name: "Wohnen", area: 32.4 }, { name: "Bad", area: 4.1 }], Obergeschoss: [{ name: "Zimmer", area: 9.8 }] };
+
+test("a run calls a tool per storey and computes on the data", async () => {
+  const { http, body, calls } = await runner.runWithTools(
+    {
+      tools: ["ifc_query"],
+      source: `import tools from "agent-tools";
+        export default async () => {
+          const storeys = ["Erdgeschoss", "Obergeschoss"];
+          const answers = await Promise.all(storeys.map((storey) => tools.ifc_query({ operation: "schedule", storey })));
+          return answers.flatMap((answer) => answer.data.rooms).filter((room) => room.area < 10).map((room) => room.name);
+        };`,
+    },
+    async (call) => ({ ok: true, value: { text: "ok", data: { rooms: rooms[call.args.storey] } } }),
+  );
+  assert.equal(http, 200);
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value.sort(), ["Bad", "Zimmer"]);
+  assert.deepEqual(calls.map((call) => call.name), ["ifc_query", "ifc_query"]);
+});
+
+test("a tool's refusal is a thrown error the script can catch", async () => {
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["ifc_query"],
+      source: `import { callTool } from "agent-tools";
+        export default async () => { try { await callTool("ifc_query", {}); return "no"; } catch (error) { return error.message; } };`,
+    },
+    async () => ({ ok: false, error: "operation is required" }),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value, /ifc_query: operation is required/);
+});
+
+test("a tool the run was not started with is refused without reaching the caller", async () => {
+  const { body, calls } = await runner.runWithTools(
+    {
+      tools: ["ifc_query"],
+      source: `import tools from "agent-tools";
+        export default async () => tools.execute({ code: "" }).catch((error) => error.message);`,
+    },
+    async () => ({ ok: true, value: null }),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value, /cannot call "execute"/);
+  assert.equal(calls.length, 0);
+});
+
+test("a run calls tools at most 50 times", async () => {
+  const { body, calls } = await runner.runWithTools(
+    {
+      tools: ["ifc_measure"],
+      source: `import tools from "agent-tools";
+        export default async () => {
+          let done = 0;
+          try { for (;;) { await tools.ifc_measure({}); done += 1; } } catch (error) { return { done, message: error.message }; }
+        };`,
+    },
+    async () => ({ ok: true, value: { text: "", data: null } }),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value.done, 50);
+  assert.match(body.value.message, /at most 50 times/);
+  assert.equal(calls.length, 50);
+});
+
+test("a plain POST run that imports the tools gets a clear refusal", async () => {
+  const { body } = await runner.run({
+    source: `import tools from "agent-tools";
+      export default async () => tools.ifc_query({}).catch((error) => error.message);`,
+  });
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value, /can call no tools/);
+});
+
+test("a caller that goes away stops the run and its slot restarts for the next run", async () => {
+  const single = await startRunner({ slots: 1 });
+  try {
+    const before = single.slots[0].pid;
+    const { http } = await single.runWithTools(
+      { tools: ["ifc_query"], source: `import tools from "agent-tools"; export default async () => tools.ifc_query({});` },
+      async () => "close",
+    );
+    assert.equal(http, null);
+    const { body } = await single.runWhenFree({ source: "export default () => 42" });
+    assert.equal(body.status, "ok", body.stderr);
+    assert.equal(body.value, 42);
+    assert.notEqual(single.slots[0].pid, before, "the cancelled run's workerd was replaced");
+  } finally {
+    await single.stop();
+  }
+});
+
+test("a malformed first message is a 400 result", async () => {
+  const result = await new Promise((resolve) => {
+    const ws = new WebSocket(`${runner.url.replace("http", "ws")}/run`);
+    ws.addEventListener("open", () => ws.send(JSON.stringify({ source: "export default () => 1" })));
+    ws.addEventListener("message", (event) => resolve(JSON.parse(event.data)));
+  });
+  assert.equal(result.type, "result");
+  assert.equal(result.status, 400);
+});
+
+test("an invalid frame closes that connection and leaves the runner serving", async () => {
+  const { connect } = await import("node:net");
+  const port = new URL(runner.url).port;
+  await new Promise((resolve) => {
+    const socket = connect(Number(port), "127.0.0.1", () => {
+      socket.write(
+        "GET /run HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+          "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+      );
+      setTimeout(() => socket.write(Buffer.from([0x8f, 0x80, 0, 0, 0, 0])), 100);
+    });
+    socket.on("close", resolve);
+    socket.on("error", resolve);
+    setTimeout(() => socket.destroy(), 2000);
+  });
+  const { body } = await runner.runWhenFree({ source: "export default () => 7" });
+  assert.equal(body.value, 7);
+  const again = await runner.runWithTools({ tools: ["ifc_query"], source: "export default () => 8" }, async () => ({ ok: true }));
+  assert.equal(again.body.value, 8);
+});
+
+function rawUpgrade(url) {
+  return new Promise((resolve, reject) => {
+    import("node:net").then(({ connect }) => {
+      const { port } = new URL(url);
+      const socket = connect(Number(port), "127.0.0.1", () => {
+        socket.write(
+          "GET /run HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+        );
+      });
+      socket.once("data", (chunk) => resolve({ socket, status: chunk.toString("latin1").split(" ")[1] }));
+      socket.on("error", reject);
+    }, reject);
+  });
+}
+
+test("a caller that leaves a message unfinished and never closes holds its budget until the socket is gone", async () => {
+  const held = await startRunner({ slots: 1, bodyTimeoutMs: 300 });
+  try {
+    const unfinished = Buffer.from([0x01, 0x85, 0, 0, 0, 0, ...Buffer.from("hello")]);
+    const first = await rawUpgrade(held.url);
+    const second = await rawUpgrade(held.url);
+    assert.deepEqual([first.status, second.status], ["101", "101"]);
+    first.socket.write(unfinished);
+    second.socket.write(unfinished);
+    assert.equal((await rawUpgrade(held.url)).status, "503", "two unfinished messages hold the whole receive budget");
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    assert.equal(
+      (await rawUpgrade(held.url)).status,
+      "503",
+      "after the timeout answer, the budget stays held while the callers leave the close unanswered",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    const { body } = await held.runWithTools({ tools: ["ifc_query"], source: "export default () => 9" }, async () => ({ ok: true }));
+    assert.equal(body.value, 9, "the budget comes back once the server has terminated both sockets");
+  } finally {
+    await held.stop();
+  }
+});

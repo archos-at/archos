@@ -89,12 +89,12 @@ Consequences, where a reader looks for them.
 | [0015](0015-llm-budgets-and-usage-ledger.md) | LLM spend limits and the auditable usage ledger | Accepted |
 | [0016](0016-platform-tier-and-permission-registry.md) | Platform tier and the permission-driven authorization model | Accepted |
 | [0017](0017-bff-repository-service-architecture.md) | BFF repository/service architecture | Accepted |
-| [0018](0018-per-run-state-for-deep-research.md) | Per-run construction of deep research run state | Accepted |
+| [0018](0018-per-run-state-for-deep-research.md) | Per-run construction of deep research run state | Superseded by ADR-0202 |
 | [0019](0019-write-through-usage-rollups.md) | Write-through daily rollups for budget enforcement | Accepted |
 | [0020](0020-dragonfly-shared-cache.md) | Dragonfly as the shared cache tier | Accepted |
-| [0021](0021-db-claimed-research-workers.md) | DB-claimed workers for deep-research execution (claim and reclaim partly superseded by 0150) | Accepted |
+| [0021](0021-db-claimed-research-workers.md) | DB-claimed workers for deep-research execution (claim and reclaim partly superseded by 0150) | Superseded by ADR-0202 |
 | [0022](0022-org-byok-llm-credentials.md) | Enterprise BYOK LLM credentials per organization (WorkOS Vault) and the org web-search setting | Accepted |
-| [0023](0023-workflows-scheduled-research.md) | Workflows — saved research briefs with cron scheduling | Superseded by ADR-0046 |
+| [0023](0023-workflows-scheduled-research.md) | Workflows — saved research briefs with cron scheduling | Superseded by ADR-0202 |
 | [0024](0024-org-wide-document-archiv.md) | Org-wide document Archiv | Proposed |
 | [0025](0025-norm-registry.md) | Norm catalog — flat curated pointers + prose legal notes, admin-managed | Accepted |
 | [0026](0026-unified-source-kind-model.md) | Unified source-kind model for citations, Herleitung, and reports | Accepted |
@@ -123,7 +123,7 @@ Consequences, where a reader looks for them.
 | [0049](0049-folders-travel-as-a-materialised-path.md) | Folders reach the backend as a materialised path, mirrored on move | Proposed |
 | [0050](0050-scoped-agent-onboarding-guides.md) | Agent onboarding guides are scoped per service and bridged into Claude Code by import | Accepted |
 | [0051](0051-tasks-are-the-durable-unit-of-delegated-work.md) | A task row is the durable unit of delegated work: pinned requester, lifecycle and review, filing at completion | Accepted |
-| [0052](0052-one-answering-agent-no-intent-router.md) | One answering agent per turn, no intent router in front of it | Accepted |
+| [0052](0052-one-answering-agent-no-intent-router.md) | One answering agent per turn, no intent router in front of it (the escalation in the envelope superseded by 0201) | Accepted |
 | [0053](0053-credits-price-list-and-usd-cost.md) | Tenants see credits, the platform sees USD as charged, and a margin multiplier sits between them | Accepted |
 | [0054](0054-document-versions-and-the-publish-door.md) | A document has versions, and only a person opens the publish door | Accepted |
 | [0055](0055-api-first-workspace-primitives.md) | A workspace primitive is an HTTP route with a typed client, and every consumer is a client of it | Accepted |
@@ -137,7 +137,7 @@ Consequences, where a reader looks for them.
 | [0063](0063-short-skill-bodies-ride-the-prompt.md) | A short skill body rides the prompt; the catalog line is for the long ones | Proposed |
 | [0064](0064-a-decision-model-decides-and-never-withholds.md) | A decision model decides before the answer, and may only add to the turn | Proposed |
 | [0065](0065-a2ui-renders-every-card.md) | A2UI renders every card, and an answer may compose them | Accepted |
-| [0066](0066-the-answer-prose-streams-and-the-verified-frame-settles-it.md) | The answer's prose streams as it is written, and the verified frame settles it | Accepted |
+| [0066](0066-the-answer-prose-streams-and-the-verified-frame-settles-it.md) | The answer's prose streams as it is written, and the verified frame settles it (the envelope superseded by 0201) | Accepted |
 | [0067](0067-the-repair-corrects-a-misremembered-quote-in-place.md) | The repair corrects a misremembered quote in place, and nothing else | Accepted |
 | [0068](0068-use-nemo-agent-toolkit-as-designed.md) | Use the NeMo Agent Toolkit as designed: NAT runs the workflow, LangGraph streams natively, and the chat wire is ours | Accepted |
 | [0069](0069-the-answer-is-markdown-and-a-card-must-earn-its-place.md) | The answer is Markdown, drawn richly, and a card must carry what Markdown cannot | Accepted |
@@ -269,6 +269,16 @@ Consequences, where a reader looks for them.
 | [0197](0197-the-answer-check-judges-citations-and-statements-of-law-only.md) | The answer check judges citations and statements of law only; amends 0139 | Accepted |
 | [0198](0198-a-person-may-release-a-draft-drawn-from-confidential-sources-after-checking-it.md) | A person may release a draft drawn from confidential sources after checking it | Accepted |
 | [0199](0199-the-ingest-allowance-is-an-amount-per-budget-unit-set-per-office.md) | The ingest allowance is an amount per budget unit, set per office by the platform | Proposed |
+| [0200](0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md) | A document is its id, and its name is unique within its folder | Accepted |
+| [0201](0201-chat-runs-on-one-deepagents-graph-per-conversation.md) | Chat runs on one deepagents graph per conversation | Accepted |
+| [0202](0202-deep-research-is-retired-and-long-work-is-the-chat-agent-with-a-larger-budget.md) | Deep research is retired, and long work is the chat agent with a larger budget | Accepted |
+| [0203](0203-a-skill-is-a-way-of-working-held-by-a-person-an-office-or-a-project.md) | A skill is a way of working, held by a person, an office or a project | Accepted |
+| [0204](0204-what-the-chat-agent-is-told-is-placed-by-owner-and-by-how-often-it-changes.md) | What the chat agent is told is placed by its owner and by how often it changes | Accepted |
+| [0205](0205-a-tool-declares-what-the-registries-know-about-it-beside-its-code.md) | A tool declares what the registries know about it, beside its code | Accepted |
+| [0206](0206-every-skill-is-a-folder-in-the-database.md) | Every skill is a folder in the database, served whole and run in execute | Accepted |
+| [0207](0207-the-agent-shows-html-views-in-a-sandboxed-frame.md) | The agent shows HTML views in a sandboxed frame | Proposed |
+| [0208](0208-the-model-cites-a-passage-by-the-id-its-tool-result-printed.md) | The model cites a passage by the id its tool result printed | Accepted |
+| [0209](0209-tsrs-type-checks-the-javascript-projects.md) | tsrs type checks the JavaScript projects, and oxlint's type-aware rules run on it | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

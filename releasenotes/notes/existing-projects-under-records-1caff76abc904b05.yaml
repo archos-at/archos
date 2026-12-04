@@ -1,5 +1,6 @@
 ---
 # area: projects
+# date: 2026-11-14
 fixes:
   - >
     Projects keep the building class they already had while the law at their

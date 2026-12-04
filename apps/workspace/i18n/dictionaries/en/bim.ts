@@ -430,7 +430,7 @@ export const bim = {
     unavailable: {
       title: 'The 3D view could not be loaded',
       description:
-        'Only the picture is missing — the model is unaffected, and everything read from it is unchanged. A browser whose GPU is blocked, a remote desktop session, or an interrupted download all end here.',
+        'Only the picture is missing. The model and everything read from it are fine, and the figures beside it still hold.',
       cause: {
         expired: 'The download link has expired. Load again fetches a new one.',
         download: 'The model file could not be downloaded.',
@@ -447,7 +447,7 @@ export const bim = {
   },
   facts: {
     title: 'From the model',
-    caption: 'Read from the IFC when it was indexed. An unpublished quantity is left out rather than shown as zero.',
+    caption: 'Taken from the model file when it was uploaded. A figure the file does not contain is left out, never shown as zero.',
   },
   preview: {
     loading: 'Loading model…',

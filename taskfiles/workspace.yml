@@ -6,6 +6,7 @@ tasks:
     dir: '{{.UI}}'
     cmds:
       - bun install --frozen-lockfile
+      - task: release:artifacts
 
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports
@@ -33,7 +34,7 @@ tasks:
       - bun run lint:seams
 
   workspace:types:
-    desc: Typecheck the UI, specs included (next build checks production code only)
+    desc: 'The one type check of the UI (tsrs, ADR-0209), specs and Next''s generated route types included: `next build` skips it (typescript.ignoreBuildErrors)'
     dir: '{{.UI}}'
     cmds:
       - bun run type-check {{.CLI_ARGS}}
@@ -81,7 +82,7 @@ tasks:
       - bash scripts/rls-test-db.sh --only bff/site-resolution/register-spike.integration.spec.ts
 
   workspace:test:shard:
-    desc: 'One shard of the UI suite, split by recorded time (CI: SHARD=1/8 task workspace:test:shard)'
+    desc: 'One shard of the UI suite, split by recorded time (CI: SHARD=1/4 task workspace:test:shard)'
     dir: '{{.UI}}'
     requires:
       vars: [SHARD]
@@ -98,16 +99,16 @@ tasks:
     dir: '{{.UI}}'
     cmds:
       - rm -rf .timings && mkdir .timings
-      - for: ['1', '2', '3', '4', '5', '6', '7', '8']
+      - for: ['1', '2', '3', '4']
         cmd: >-
           echo '{"version":1,"files":{}}' > .timings/{{.ITEM}}.json &&
-          bun run test:specs --parallel --shard={{.ITEM}}/8
+          bun run test:specs --parallel --shard={{.ITEM}}/4
           --timings=.timings/{{.ITEM}}.json --timings=tests/test-timings.json --update-timings
       - node scripts/merge-test-timings.mjs .timings tests/test-timings.json
       - rm -rf .timings
 
   workspace:test:related:
-    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/8 FILES="...")'
+    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/4 FILES="...")'
     dir: '{{.UI}}'
     requires:
       vars: [SHARD, FILES]
@@ -126,6 +127,12 @@ tasks:
     dir: '{{.UI}}'
     cmds:
       - bun run build
+
+  workspace:analyze:
+    desc: 'Production build that also writes Turbopack bundle analysis to .next/diagnostics/analyze; `bunx next analyze` in apps/workspace opens the interactive view'
+    dir: '{{.UI}}'
+    cmds:
+      - bun run build --analyze
 
   workspace:provision:authz:
     desc: 'Check WorkOS authz drift against the catalog (add `-- --apply` to reconcile)'

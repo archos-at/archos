@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -18,6 +19,9 @@ from .render import _compared_with_own_upload
 from .rows import _SHELF_LABELS
 from .rows import USER_SHELVES
 from .rows import FileRow
+from .rows import RowIndex
+from .rows import _folder_matches
+from .rows import _in_folder
 from .rows import confirmed_revision_marks
 from .text import _words
 from .text import fold
@@ -36,34 +40,43 @@ def _series_ident(file_name: str) -> tuple[str, str]:
 
 def _chain_members(rows: Sequence[FileRow], start: FileRow) -> list[FileRow]:
     same = [row for row in rows if row.collection == start.collection]
-    by_name = {row.file_name: row for row in same}
-    neighbours: dict[str, set[str]] = {name: set() for name in by_name}
+    index = RowIndex(same)
+    by_key = {row.key: row for row in same}
+    neighbours: dict[tuple[str, str], set[tuple[str, str]]] = {key: set() for key in by_key}
     for row in same:
-        if row.superseded_by and row.superseded_by in by_name and row.superseded_by != row.file_name:
-            neighbours[row.file_name].add(row.superseded_by)
-            neighbours[row.superseded_by].add(row.file_name)
-    groups: dict[tuple[str, ...], list[str]] = {}
+        newer = index.newer(row)
+        if newer is not None and newer is not row:
+            neighbours[row.key].add(newer.key)
+            neighbours[newer.key].add(row.key)
+    groups: dict[tuple[str, ...], list[FileRow]] = {}
     for row in same:
-        groups.setdefault(("name", *_series_ident(row.file_name)), []).append(row.file_name)
+        groups.setdefault(("name", *_series_ident(row.file_name)), []).append(row)
         number = document_key((row.revision_facts or {}).get("document_number"))
         if number is not None:
-            groups.setdefault(("plankopf", number), []).append(row.file_name)
-    for names in groups.values():
-        for name in names:
-            neighbours[name].update(other for other in names if other != name)
-    seen = {start.file_name}
-    queue = [start.file_name]
+            groups.setdefault(("plankopf", number), []).append(row)
+    for members in groups.values():
+        names = [row.file_name for row in members]
+        namesakes = len(set(names)) < len(names)
+        for row in members:
+            neighbours[row.key].update(
+                other.key
+                for other in members
+                if other.file_name != row.file_name and (not namesakes or other.folder == row.folder)
+            )
+    seen = {start.key}
+    queue = [start.key]
     while queue:
         for other in neighbours[queue.pop()]:
             if other not in seen:
                 seen.add(other)
                 queue.append(other)
-    return [by_name[name] for name in sorted(seen, key=fold)]
+    return sorted((by_key[key] for key in seen), key=lambda row: (fold(row.file_name), row.key))
 
 
 def _with_supersedes(members: Sequence[FileRow]) -> list[FileRow]:
+    index = RowIndex(members)
     return [
-        replace(row, supersedes=tuple(sorted(old.file_name for old in members if old.superseded_by == row.file_name)))
+        replace(row, supersedes=tuple(sorted(old.file_name for old in members if index.newer(old) is row)))
         for row in members
     ]
 
@@ -74,33 +87,33 @@ def _by_title_block(members: Sequence[FileRow]) -> bool:
     )
 
 
-def _sheet_order(members: Sequence[FileRow]) -> list[str]:
-    ordered = newest_first(members, lambda row: row.revision_facts, lambda row: row.added_at or "")
-    return [row.file_name for row in ordered]
+def _sheet_order(members: Sequence[FileRow]) -> list[FileRow]:
+    return list(newest_first(members, lambda row: row.revision_facts, lambda row: row.added_at or ""))
 
 
-def _name_order(members: Sequence[FileRow]) -> list[str]:
-    names: list[str] = []
+def _name_order(members: Sequence[FileRow]) -> list[FileRow]:
+    ordered: list[FileRow] = []
     for series in find_revision_series(
         [row for row in members if parse_revision_name(row.file_name)],
         filename=lambda row: row.file_name,
         created_at=lambda row: row.added_at,
     ):
-        names += [series.current.item.file_name, *(entry.item.file_name for entry in series.older)]
-    return names
+        ordered += [series.current.item, *(entry.item for entry in series.older)]
+    return ordered
 
 
 def _chain_order(members: Sequence[FileRow]) -> list[FileRow]:
-    names_order = _sheet_order(members) if _by_title_block(members) else _name_order(members)
-    rest = sorted((row for row in members if row.file_name not in names_order), key=lambda row: fold(row.file_name))
+    index = RowIndex(members)
+    ranked = _sheet_order(members) if _by_title_block(members) else _name_order(members)
+    ranked_keys = {row.key for row in ranked}
+    rest = sorted((row for row in members if row.key not in ranked_keys), key=lambda row: fold(row.file_name))
     rest.sort(key=lambda row: row.added_at or "", reverse=True)
-    position = {name: index for index, name in enumerate([*names_order, *(row.file_name for row in rest)])}
+    position = {row.key: number for number, row in enumerate([*ranked, *rest])}
 
-    pending = sorted(members, key=lambda row: position[row.file_name])
+    pending = sorted(members, key=lambda row: position[row.key])
     ordered: list[FileRow] = []
     while pending:
-        waiting = {row.file_name for row in pending}
-        ready = [row for row in pending if row.superseded_by not in waiting]
+        ready = [row for row in pending if index.newer(row) not in pending]
         row = (ready or pending)[0]
         pending.remove(row)
         ordered.append(row)
@@ -134,13 +147,48 @@ def _chain_line(position: int, row: FileRow, *, current: bool, mark: str | None,
     return f"{position}. {row.file_name} · {' · '.join(bits)}"
 
 
-def _chain_candidates(rows: Sequence[FileRow], wanted: str) -> list[FileRow]:
+def named_rows(rows: Sequence[FileRow], wanted: str) -> list[FileRow]:
+    from knowledge_layer.document_address import addressed
+
+    named = addressed(
+        rows,
+        wanted,
+        names=lambda row: (row.file_name, row.display_title or ""),
+        folder=lambda row: row.folder,
+        document_id=lambda row: row.document_id,
+    )
+    if named:
+        return named
     folded = fold(wanted.strip())
-    exact = [row for row in rows if folded in (fold(row.file_name), fold(row.display_title or ""))]
+    return [row for row in rows if folded in (fold(row.file_name), fold(row.display_title or ""))]
+
+
+def _chain_candidates(rows: Sequence[FileRow], wanted: str) -> list[FileRow]:
+    exact = named_rows(rows, wanted)
     if exact:
         return exact
     words = set(_words(wanted))
     return [row for row in rows if words and words <= set(row.searchable.split())]
+
+
+def addresses(rows: Sequence[FileRow]) -> list[str]:
+    from knowledge_layer.document_address import citation_form
+
+    shared = Counter(fold(row.file_name) for row in rows)
+    return [
+        f"{citation_form(row.folder, row.file_name)} (Document-ID: {row.document_id})"
+        if shared[fold(row.file_name)] > 1 and row.document_id
+        else row.file_name
+        for row in rows
+    ]
+
+
+def _chains(scoped: Sequence[FileRow], matches: Sequence[FileRow]) -> dict[frozenset[tuple[str, str]], list[FileRow]]:
+    chains: dict[frozenset[tuple[str, str]], list[FileRow]] = {}
+    for row in matches:
+        members = _chain_members(scoped, row)
+        chains.setdefault(frozenset(member.key for member in members), members)
+    return chains
 
 
 def _resolve_chain(
@@ -149,6 +197,7 @@ def _resolve_chain(
     *,
     shelf: str | None,
     default_shelves: Sequence[str],
+    folder: str | None = None,
 ) -> tuple[list[FileRow], str]:
     shelves = (shelf,) if shelf else tuple(default_shelves)
     scoped = [row for row in rows if row.shelf in shelves or (not shelf and row.shelf is None)]
@@ -159,17 +208,25 @@ def _resolve_chain(
             f'No file on {where} is named or contains "{wanted.strip()}". Find the exact name with '
             "`list_files(name_contains=…)`."
         )
-    chains: dict[frozenset[tuple[str, str]], list[FileRow]] = {}
-    for row in matches:
-        members = _chain_members(scoped, row)
-        chains.setdefault(frozenset((member.collection, member.file_name) for member in members), members)
+    chains = _chains(scoped, matches)
+    folder = (folder or "").strip().strip("/")
+    if len(chains) > 1 and folder:
+        held = _folder_matches(scoped, folder)
+        inside = [row for row in matches if held is not None and _in_folder(row, held)]
+        if not inside:
+            return [], (
+                f'No file in folder "{folder}" is named or contains "{wanted.strip()}". Its documents: '
+                f"{'; '.join(addresses(matches)[:MAX_CHAIN_CANDIDATES])}."
+            )
+        matches, chains = inside, _chains(scoped, inside)
     if len(chains) > 1:
-        names = [row.file_name for row in matches[:MAX_CHAIN_CANDIDATES]]
+        names = addresses(matches)[:MAX_CHAIN_CANDIDATES]
         rest = len(matches) - len(names)
         return [], (
-            f'"{wanted.strip()}" matches {len(chains)} different documents: {", ".join(names)}'
-            f"{f' and {rest} more' if rest > 0 else ''}. Call `list_files(revisions_of=…)` with the exact "
-            "file name of one of them."
+            f'"{wanted.strip()}" matches {len(chains)} different documents: {"; ".join(names)}'
+            f"{f' and {rest} more' if rest > 0 else ''}. "
+            + (f'`folder="{folder}"` includes its subfolders, so it cannot tell these apart. ' if folder else "")
+            + "Call `list_files(revisions_of=…)` with one of them as written here."
         )
     return _chain_order(_with_supersedes(next(iter(chains.values())))), ""
 
@@ -180,27 +237,35 @@ def render_revisions(
     *,
     shelf: str | None = None,
     default_shelves: Sequence[str] = USER_SHELVES,
+    folder: str | None = None,
 ) -> str:
-    members, refusal = _resolve_chain(rows, wanted, shelf=shelf, default_shelves=default_shelves)
+    members, refusal = _resolve_chain(rows, wanted, shelf=shelf, default_shelves=default_shelves, folder=folder)
     if refusal:
         return refusal
     confirmed = confirmed_revision_marks(members)
     where = " and ".join(dict.fromkeys(_SHELF_LABELS.get(row.shelf or "", row.shelf or "") for row in members))
     basis = "by Plankopf" if _by_title_block(members) else "by file name"
     asked = wanted.strip()
-    lines = [
-        f'Fassungen of "{asked}" on {where}: {len(members)} files, newest first.'
-        if len(members) > 1
-        else f'"{asked}" on {where}: only this one Fassung.'
-    ]
+    replaced_in_place = len(members) == 1 and _compared_with_own_upload(members[0])
+    if len(members) > 1:
+        lines = [f'Fassungen of "{asked}" on {where}: {len(members)} files, newest first.']
+    elif replaced_in_place:
+        lines = [
+            f'"{asked}" on {where}: one file, uploaded again under the same name; the row is its current Fassung, '
+            "the earlier upload is not listed."
+        ]
+    else:
+        lines = [f'"{asked}" on {where}: only this one Fassung.']
     for number, row in enumerate(members[:MAX_CHAIN_LINES], start=1):
-        lines.append(
-            _chain_line(
-                number, row, current=number == 1, mark=confirmed.get((row.collection, row.file_name)), basis=basis
-            )
-        )
+        lines.append(_chain_line(number, row, current=number == 1, mark=confirmed.get(row.key), basis=basis))
     if len(members) > MAX_CHAIN_LINES:
         lines.append(f"… and {len(members) - MAX_CHAIN_LINES} more, older Fassungen.")
+    if replaced_in_place:
+        lines.append(
+            "No other file name on this shelf belongs to it by name (Index, date), and no person has confirmed a "
+            "replacement. Its change note compares it with its previous upload under the same name."
+        )
+        return "\n".join(lines)
     if len(members) == 1:
         lines.append(
             "No other file name on this shelf belongs to it by name (Index, date), and no person has confirmed a "

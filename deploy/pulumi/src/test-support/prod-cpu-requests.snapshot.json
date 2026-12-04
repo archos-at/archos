@@ -570,16 +570,6 @@
         "memory": "1536Mi"
       }
     },
-    "6b024c2d1570b1df": {
-      "limits": {
-        "cpu": "2",
-        "memory": "6Gi"
-      },
-      "requests": {
-        "cpu": "875m",
-        "memory": "1536Mi"
-      }
-    },
     "93094781ffbf62bf": {
       "limits": {
         "cpu": "4",
@@ -640,17 +630,7 @@
         "memory": "512Mi"
       }
     },
-    "79554c60b72471e8": {
-      "limits": {
-        "cpu": "500m",
-        "memory": "512Mi"
-      },
-      "requests": {
-        "cpu": "50m",
-        "memory": "128Mi"
-      }
-    },
-    "80a7e448306ed941": {
+    "f4a25c0c1b4be14d": {
       "limits": {
         "cpu": "1",
         "memory": "1Gi"
@@ -658,26 +638,6 @@
       "requests": {
         "cpu": "100m",
         "memory": "256Mi"
-      }
-    },
-    "e88692a89b823d49": {
-      "limits": {
-        "cpu": "4",
-        "memory": "8Gi"
-      },
-      "requests": {
-        "cpu": "400m",
-        "memory": "2Gi"
-      }
-    },
-    "b3b2cdac6f85fb9f": {
-      "limits": {
-        "cpu": "500m",
-        "memory": "256Mi"
-      },
-      "requests": {
-        "cpu": "100m",
-        "memory": "128Mi"
       }
     },
     "9e4b47c6d67f94fd": {
@@ -720,6 +680,16 @@
         "memory": "64Mi"
       }
     },
+    "448e15dfa96a87a8": {
+      "limits": {
+        "cpu": "500m",
+        "memory": "512Mi"
+      },
+      "requests": {
+        "cpu": "50m",
+        "memory": "128Mi"
+      }
+    },
     "efaae0b1e43301a6": {
       "limits": {
         "cpu": "250m",
@@ -749,6 +719,26 @@
         "cpu": "25m",
         "memory": "64Mi"
       }
+    },
+    "2756522f4bbbafe6": {
+      "limits": {
+        "cpu": "500m",
+        "memory": "512Mi"
+      },
+      "requests": {
+        "cpu": "50m",
+        "memory": "128Mi"
+      }
+    },
+    "b3b2cdac6f85fb9f": {
+      "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+      },
+      "requests": {
+        "cpu": "100m",
+        "memory": "128Mi"
+      }
     }
   },
   "cpuScalingTargets": {
@@ -763,10 +753,6 @@
       "value": "70"
     },
     "1c643d34ba6cc3c4": {
-      "averageUtilization": 40,
-      "type": "Utilization"
-    },
-    "1c575ddbd648f8c8": {
       "averageUtilization": 40,
       "type": "Utilization"
     },

@@ -25,8 +25,6 @@ from ..registry import get_agent_config
 if TYPE_CHECKING:
     from nat.builder.workflow_builder import WorkflowBuilder
 
-from ..jobs.job_cancellation import DOCUMENT_ADDED_EVENT_TYPE
-from ..jobs.job_cancellation import WRITE_NOW_EVENT_TYPE
 from ..jobs.job_status import _update_status_if_not_terminal
 from .internal_auth import _require_internal_token
 from .job_artifacts import get_job_artifacts
@@ -40,7 +38,6 @@ from .job_models import AgentListResponse
 from .job_models import DataSource
 from .job_models import DataSourcesResponse
 from .job_models import InternalJobOutcomeResponse
-from .job_models import JobDocumentRequest
 from .job_models import JobReportResponse
 from .job_models import JobStateResponse
 from .job_models import JobStatusResponse
@@ -265,46 +262,6 @@ class JobRouteHandlers:
         logger.info("Cancel requested for job %s: status updated", job_id)
 
         return {"job_id": job_id, "status": JobStatus.INTERRUPTED.value}
-
-    async def write_now(self, job_id: str, request: Request) -> dict:
-        from nat.front_ends.fastapi.async_jobs.job_store import JobStatus
-
-        from ..jobs.access import authorize_job_access
-        from ..jobs.event_store import EventStore
-
-        job = await authorize_job_access(self.job_store, self.db_url, job_id, _job_caller(request), "control")
-
-        if job.status != JobStatus.RUNNING.value:
-            raise HTTPException(400, f"Job is not running: {job_id} (status: {job.status})")
-
-        def _record() -> None:
-            EventStore(self.db_url, job_id).store(
-                {"type": WRITE_NOW_EVENT_TYPE, "data": {"reason": "requested by user"}}
-            )
-
-        await asyncio.get_running_loop().run_in_executor(None, _record)
-        logger.info("Write-now requested for job %s", job_id)
-        return {"job_id": job_id, "write_now": True}
-
-    async def add_document(self, job_id: str, body: JobDocumentRequest, request: Request) -> dict:
-        from nat.front_ends.fastapi.async_jobs.job_store import JobStatus
-
-        from ..jobs.access import authorize_job_access
-        from ..jobs.event_store import EventStore
-
-        job = await authorize_job_access(self.job_store, self.db_url, job_id, _job_caller(request), "control")
-
-        if job.status != JobStatus.RUNNING.value:
-            raise HTTPException(400, f"Job is not running: {job_id} (status: {job.status})")
-
-        data = body.model_dump(exclude_none=True)
-
-        def _record() -> None:
-            EventStore(self.db_url, job_id).store({"type": DOCUMENT_ADDED_EVENT_TYPE, "data": data})
-
-        await asyncio.get_running_loop().run_in_executor(None, _record)
-        logger.info("Document added to the Grundlage of job %s: %s", job_id, body.name)
-        return {"job_id": job_id, "document": data}
 
     async def get_job_state(self, job_id: str, request: Request) -> JobStateResponse:
         from ..jobs.access import authorize_job_access

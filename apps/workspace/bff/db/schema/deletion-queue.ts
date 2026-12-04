@@ -41,6 +41,7 @@ export const deletionQueue = pgTable(
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
     payload: jsonb('payload').$type<Record<string, unknown>>(),
+    ownerUserId: text('owner_user_id'),
   },
   (table) => ({
     statusKnown: check(

@@ -55,6 +55,24 @@ and answers `200` with
   144 MiB, or the run failed because every browser of the renderer was in use. The
   caller retries; the run left nothing behind.
 
+### A run that calls tools
+
+A caller that lets the script call its tools opens a WebSocket on `/run` instead of posting. The
+first message is the run, as in a POST, plus `"type": "run"` and `"tools"`: the tool names the
+script may call (at most 32, each `[a-z][a-z0-9_]*`). While it runs, the runner sends
+`{"type": "tool_call", "id", "name", "args"}`; the caller answers
+`{"type": "tool_result", "id", "ok": true, "value"}` or `{"ok": false, "error"}`, on the same
+connection. The last message is `{"type": "result", "status", "body"}`, with the status and body a
+POST would have got, and the runner closes. A caller that closes early stops the run.
+
+The script imports `agent-tools` (`src/tools/client.js`): `await tools.<name>(args)` resolves to
+the caller's `value` and throws its `error`. The host module `codemode:tools` (`src/tools/host.js`)
+runs in the run's Durable Object, refuses a name the run was not started with and a 51st call, and
+sends the call through the `TOOL_RELAY` binding to a Unix socket the front opens per slot
+(`bin/server.mjs`), which passes it to the run's WebSocket. The runner itself reaches no service: the
+caller holds the connection, so the pod keeps no secret and no egress. A POST run that imports
+`agent-tools` gets "can call no tools" as a thrown error.
+
 ## Limits
 
 | Limit | Value | Where |
@@ -70,6 +88,7 @@ and answers `200` with
 | Entries under `/workspace/` after a run | 10000 | `src/limits.js` |
 | Network | none: `globalOutbound: null` for the run, and the front worker's outbound is a network service that allows nothing | `src/runner.js`, `config.capnp` |
 | Browsers per run | 2, each with 10 pages and 190 s; 2 per renderer pod, then `503 busy` | `src/browser/host.js`, `apps/browser-renderer` |
+| Tool calls per run | 50, arguments 1 MiB each, an answer 16 MiB | `src/limits.js`, `bin/server.mjs` |
 | Memory per run | 768 MiB of anonymous resident memory per slot (`CODE_RUNNER_SLOT_MEMORY_MIB`); above it the run ends in `status: error` and the slot restarts | `bin/server.mjs`, [below](#memory-per-run) |
 
 ## How a run is held
@@ -188,7 +207,7 @@ task runner:serve     # build, then node bin/server.mjs on :8080
 `task runner:e2e` is the whole path from the agent's side
 (`packages/agent/tests/tools/execute/test_execute_with_the_runner.py`, marker `code_runner`): it
 starts `node bin/server.mjs` on a free port (`PORT=0`, the port read from its first log line), runs
-three office-skill examples (Word memo, Excel area schedule with `SUM`, vega chart) through
+three office modules from its `fixtures/` (Word memo, Excel area schedule with `SUM`, vega chart) through
 `agent.tools.execute.run.execute` into an in-memory draft store, checks the bytes with `zipfile` and
 openpyxl, rewrites the workbook in a second run (draft version 1 to 2), files all three through
 `file_draft` with only `bff_http.post_json` stubbed, and checks a thrown error and an endless loop.
@@ -197,12 +216,23 @@ It needs the root venv as well as this toolchain, so CI runs it in its own `runn
 grace. `pyproject.toml`'s `addopts` deselects the marker everywhere else; the test skips itself
 when node or the build is missing, which the task's build step rules out.
 
+The skills' scripts are not in this repository: every skill is a folder in the database
+(ADR-0206), so `test/skill-scripts.test.mjs` skips unless `SKILLS_DIR` names a folder of skill
+folders. A library change (`libraries.json`, `house-style`, the bundle) runs it against the skills
+live on dev: export each (`platform-skill-export` on the platform door, or Export in Platform →
+Skills), unzip them side by side, and run
+`SKILLS_DIR=<that folder> node --test test/skill-scripts.test.mjs` after `node build/build.mjs`.
+Each folder is mounted at `/workspace/skills/<name>/`; what a `scripts/sample-*` script writes is
+handed to the others under `/workspace/in/`; every other script runs, in as many passes as its
+inputs need, and each file it writes must open as its type. Without Docker the scripts that drive
+the browser are skipped and named. A script this breaks breaks for every office.
+
 The build (`build/build.mjs`) bundles each manifest library with esbuild into one ES module
 (browser/worker conditions, Node built-ins left to the isolate's `nodejs_compat` `node:*` modules),
 then bundles `src/worker.js` with those modules inlined as text into `dist/worker.js`, which
 `config.capnp` embeds. workerd needs `--experimental` for the worker loader; `bin/slot.mjs` passes it.
 
-`Dockerfile` builds on `node:22.23.4-bookworm-slim`, takes the workerd binary from the pinned
+`Dockerfile` builds on `node:22.23.5-bookworm-slim`, takes the workerd binary from the pinned
 `workerd` npm package, runs as the non-root user `runner`, and starts `node bin/server.mjs` on 8080.
 
 | Environment variable | Default | Meaning |

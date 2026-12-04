@@ -16,7 +16,7 @@ revision is marked on a drawing.
 Two options were on the table:
 
 - **(a) Export per release.** `scripts/release_notes.py publish` runs in
-  `.github/workflows/release-notes.yml` on a bare `ubuntu-latest` with only
+  the merge run's `release-notes-publish` job on a bare `ubuntu-latest` with only
   `uv`. An export there would need Node, the site's `bun install` (for sharp), the
   pinned kit clone, its `npm ci`, and a Firefox download, on every merge that
   touches a note, and it would commit two binary files per release forever.

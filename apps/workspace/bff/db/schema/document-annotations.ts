@@ -31,6 +31,8 @@ import {
   type AgentWakeStatus,
   type AgentWakeTrigger,
 } from '@/lib/annotations/types'
+import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
+import { SET_ASIDE_REASONS, type SetAsideReason } from '@/lib/annotations/set-aside-wire'
 import { MAX_MEASURE_POINTS, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
@@ -61,6 +63,11 @@ export const documentAnnotations = pgTable(
     body: text('body').notNull(),
     mentions: jsonb('mentions').$type<MarkMention[]>().notNull().default([]),
     basis: text('basis'),
+    finding: text('finding').$type<FindingState>(),
+    findingGroupId: uuid('finding_group_id'),
+    findingSubject: text('finding_subject'),
+    setAsideReason: text('set_aside_reason').$type<SetAsideReason>(),
+    setAsideNote: text('set_aside_note'),
     authorKind: text('author_kind').$type<AnnotationAuthor>().notNull(),
     status: text('status').$type<AnnotationStatus>().notNull(),
     assigneeUserId: text('assignee_user_id'),
@@ -156,6 +163,44 @@ export const documentAnnotations = pgTable(
       sql`${table.delegatedBy} IS NULL OR ${table.status} = 'open'`
     ),
     mentionsBounded: check('document_annotations_mentions_bounded', mentionsBounded(table.mentions)),
+    findingGroupIdx: index('idx_document_annotations_finding_group')
+      .on(table.organizationId, table.findingGroupId)
+      .where(sql`${table.findingGroupId} IS NOT NULL`),
+    findingKnown: check(
+      'document_annotations_finding_known',
+      sql`${table.finding} IS NULL OR ${table.finding} IN (${list(FINDING_STATES)})`
+    ),
+    findingOnAPlace: check(
+      'document_annotations_finding_on_a_place',
+      sql`${table.finding} IS NULL OR ${table.shape} IN ('point', 'region')`
+    ),
+    notReadIsAnArea: check(
+      'document_annotations_not_read_is_an_area',
+      sql`${table.finding} IS DISTINCT FROM 'not_read' OR ${table.shape} = 'region'`
+    ),
+    findingGrouped: check(
+      'document_annotations_finding_grouped',
+      sql`(${table.finding} IS NULL) = (${table.findingGroupId} IS NULL)`
+    ),
+    setAsideIdx: index('idx_document_annotations_set_aside')
+      .on(table.organizationId, table.documentId)
+      .where(sql`${table.setAsideReason} IS NOT NULL`),
+    setAsideReasonKnown: check(
+      'document_annotations_set_aside_reason_known',
+      sql`${table.setAsideReason} IS NULL OR ${table.setAsideReason} IN (${list(SET_ASIDE_REASONS)})`
+    ),
+    setAsideClosesAFinding: check(
+      'document_annotations_set_aside_closes_a_finding',
+      sql`${table.setAsideReason} IS NULL OR (${table.status} = 'dismissed' AND ${table.finding} IS NOT NULL)`
+    ),
+    setAsideNoteWithReason: check(
+      'document_annotations_set_aside_note_with_reason',
+      sql`${table.setAsideNote} IS NULL OR (${table.setAsideReason} IS NOT NULL AND char_length(btrim(${table.setAsideNote})) BETWEEN 1 AND 200)`
+    ),
+    subjectOnAFinding: check(
+      'document_annotations_subject_on_a_finding',
+      sql`${table.findingSubject} IS NULL OR (${table.finding} IS NOT NULL AND char_length(btrim(${table.findingSubject})) BETWEEN 1 AND 120)`
+    ),
   })
 )
 

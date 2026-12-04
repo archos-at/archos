@@ -19,7 +19,7 @@ HOST_ENV = "POSTHOG_HOST"
 PROJECT_TOKEN_ENV = "POSTHOG_PROJECT_TOKEN"  # pragma: allowlist secret
 IN_APP_MODULES = ["agent", "agent_host"]
 
-ServerEvent = Literal["answer_failed", "answer_finished"]
+ServerEvent = Literal["answer_failed", "answer_finished", "skill_activated"]
 """Every product event a Python process sends: the closed union, as ``ServerEvent`` is in the BFF.
 
 Each has a row in ``docs/observability/posthog-events.md``; ``tests/test_posthog_boundaries.py``

@@ -25,24 +25,10 @@ class TestResearchAgentState:
 
         assert state.user_info == {"name": "John", "role": "developer"}
 
-    def test_state_with_tools_info(self):
-        tools_info = [
-            {"name": "web_search", "description": "Search the web"},
-            {"name": "doc_search", "description": "Search documents"},
-        ]
-        state = ResearchAgentState(
-            messages=[HumanMessage(content="Test")],
-            tools_info=tools_info,
-        )
-
-        assert state.tools_info == tools_info
-        assert len(state.tools_info) == 2
-
     def test_state_defaults(self):
         state = ResearchAgentState(messages=[])
 
         assert state.user_info is None
-        assert state.tools_info is None
 
     def test_state_message_accumulation(self):
         state = ResearchAgentState(
@@ -62,8 +48,6 @@ class TestResearchAgentState:
                 AIMessage(content="CUDA is a parallel computing platform."),
             ],
             user_info={"role": "developer"},
-            tools_info=[{"name": "web_search", "description": "Search"}],
         )
 
         assert state.user_info["role"] == "developer"
-        assert len(state.tools_info) == 1

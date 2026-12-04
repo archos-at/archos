@@ -851,7 +851,11 @@ otherwise to state as „not verified because“ in the closing checklist.
     (`stated_kinds`), over the channel the turn context states it on; the
     route binds it for that one call (`turn_file_kinds.stating`). The generic
     tools route still states nothing, so the door's `drawing-measure` stays
-    refused.
+    refused. *Amended 2026-12-02:* the door now checks an operation's `feature`
+    per caller, so `document-measure`, `document-rooms-keep` and
+    `drawing-measure` are offered to an outside agent whose organization holds
+    the entitlement, and the tools route states `pdf` for `drawing-measure`
+    (`statedKinds`; [agent-surface.md](../architecture/agent-surface.md#operations-behind-a-feature-flag)).
   * *The BFF names the file.* It holds the document row, so it sends the file
     name and collection, and the engine skips naming the document; the bytes
     are still found through the scoped lookup under the person's envelope, so
@@ -903,11 +907,209 @@ otherwise to state as „not verified because“ in the closing checklist.
     scale is not named (the engine's scale reading does not carry the
     calibration's creator).
 
+### The room at a point and counting by example (2026-12-02)
+
+Dogfooding on dev: without printed room stamps the agent measured no room area, and it
+measured 3 of 19 doors one by one. Both are now one operation each, the same for the
+person's tape (`POST /api/documents/{id}/measure`, operation `document-measure`), the
+agent (`drawing_measure`) and an outside agent.
+
+* **As built:**
+  * *`room`* (one point; engine `drawings/sheet_room.py`). The walls are the heaviest
+    line weight near the point (filled outlines first), lighter weights added one at a
+    time only while no closed outline is found, so furniture, door swings and hatching
+    drawn lighter neither cut the room nor close it. A door opening is closed where two
+    wall lines end facing each other on one line, at most 1.2 m apart at the sheet's
+    scale (`MAX_OPENING_M`). The lines are noded and polygonized (shapely); the face
+    holding the point is the room, its holes filled in. It is refused as `no_room`
+    rather than leaked: no closed face, a face larger than a fifth of the page (the
+    sheet's frame), or under 0.5 m². The search starts in a window of 10 m around the
+    point and widens to 25 and 60 m only while the face reaches the window's edge.
+    The answer is an area `Measurement` on the outline's points (at most 60, simplified
+    within 4 pt), its interval as for `area` plus the line weight and the
+    simplification along the perimeter, the perimeter, the room stamp whose lines lie
+    inside (`room`) and its printed area as `printed` with whether it agrees.
+  * *`count`* (a box; engine `drawings/sheet_count.py`). The example is every line
+    wholly inside the box. Each line on the page as long as the example's longest is a
+    candidate place, in each of the eight quarter turns and mirrorings; a place counts
+    where 90 % of points sampled along the example lie within 3 % of its size (at least
+    0.75 pt) of a line, and the place is not crowded (hatching). Overlapping finds are
+    one. Deterministic (sorted throughout), 60 ms for 60 doors among 30,000 lines.
+    Needs no scale, so it is offered on a page without one.
+  * *The example is never one of the places (2026-12-03).* The usual example is the
+    symbol in the legend, so a count that held its own place read 15 for 14 sockets.
+    The find at the example's own place is set apart (`_besides`), and the answer is
+    the same for the person, the agent and an outside agent: `total` and `boxes` are
+    the places besides the example, `example` is the box drawn, and `withExample`
+    (`total` + 1) is the count when the example itself sits on the drawing. The agent's
+    text states both numbers; the BFF wire (`drawing-tape/wire.ts`) sets the example
+    apart in an answer that lacks `withExample` from a backend of the release before.
+  * *Accuracy on the fixtures:* on the ground-truth set, four clicks into each room of
+    every view (168 clicks): with a correct calibration all 168 are found and every true
+    area lies in its interval; without one, 80 are stated, each holding its true value,
+    and the other 88 are refused for the scale, as `area` is on those sheets. The FloorSheet's printed stamp area of 12,00 m2 agrees. Sixteen
+    doors in four turns, mirrored, beside a larger door and a square of the leaf's
+    size: from any one of them the other 15 are counted, 16 with the example.
+  * *The person:* the measure strip has Room (key A) and Count (key Z). A click
+    into a room shows its outline and area in the draft card, headed by the room stamp,
+    which also fills the name the kept area carries on the sheet, and
+    whether its printed area agrees, kept as a `polygon` like an area (the server
+    measures the kept points again). Two corners around a symbol show every find
+    besides the example as a numbered box and the example as a dashed box labelled
+    Example; the card reads "14 more like this one" and, under it, "15 in all with
+    this one, if it is in the drawing and not in a legend". Keep as annotation keeps
+    the count as one region annotation over the example, named by the person
+    ("Doors: 14 besides the example").
+  * *Findings from a count (2026-12-02):* Mark all as findings, beside Keep, asks which
+    finding (deviation, undecidable, met, not read) and turns every counted box into its
+    own region finding ("Doors 3 of 14"), never the example, in one request: `POST
+    /api/documents/{id}/annotations/batch`, operation `annotation-batch-create`, up to
+    200 points or regions in one transaction, all or none, a shared `findingGroupId`
+    optional. The request is held five seconds with Undo (and Ctrl+Z) before it is sent,
+    so undoing sends nothing. An outside agent runs the same operation (its door
+    `idempotencyKey` makes a repeat answer the first result); the agent's call is one
+    proposal card for the whole batch that the person accepts. No browser loop
+    (ADR-0121). The count list has no per-row selection, so it is all or nothing.
+  * *Not built:* openings wider than 1.2 m (an open kitchen) are not closed around a
+    clicked point, so such a room is refused (the page reading closes up to 2.5 m for a
+    labelled room); walls drawn in the same weight as furniture let furniture touching
+    a wall cut the room; a symbol drawn at another scale, rotated by other than a
+    quarter, or crossed by other lines is not counted.
+
+### Every room of a page (2026-12-02)
+
+Clicking twenty rooms one by one to fill a room list is the work the room engine was
+built to save. One operation answers every room of a page: `rooms_detected`, the same
+for the person's review view (`document-measure`, no points), the agent
+(`drawing_measure`) and an outside agent.
+
+* **As built:**
+  * *Engine* (`drawings/sheet_rooms.py`, `detect_rooms`). The page's walls are found as
+    the room engine finds them around a point, once for the whole page: the barriers
+    are polygonized by line weight, heaviest first, door openings up to 1.2 m closed
+    (`drawings/sheet_gaps.py`, now indexed by direction and line, so closing gaps on a
+    page of 40,000 lines costs tens of milliseconds and gives exactly what a search of
+    every pair gives). The first weight that yields rooms is the walls' weight. A face
+    is a room when its outline holds 0.5 m² to a fifth of the page and a circle 0.6 m
+    across fits inside (`MIN_CLEAR_WIDTH_M`: a wall's cavity is no room); a face whose
+    lines run from edge to edge in one direction (six or more: stair treads, tiles) or
+    crosswise corner to corner (a shaft's cross) is a fill, and is left out unless a
+    room stamp lies inside. Faces touching the sheet frame, or holding a scale note,
+    and every face connected to them by shared lines, are the title block, unless a
+    room stamp lies among them. The gap and the room size need a scale; the engine
+    uses each scale the page knows (a person's calibration, a stored region, a scale
+    note) for the rooms where it holds, and where none holds (no scale at all, or a
+    room outside every calibration and region) assumes 1:100 to find the outlines and
+    says so. Each room is then measured exactly as `room` measures it
+    (`measured_outline`): an area `Measurement` with interval, provenance and scale,
+    or no number where the scale is not usable, with the stamp inside, its printed
+    area and whether it agrees, and a label point inside the room (the pole of
+    inaccessibility). Two stamps in one outline are named: a wall may be missing.
+    At most 400 rooms, 250,000 lines.
+  * *Accuracy on the fixtures:* a plan of seven rooms with doors, furniture, a tiled
+    bath, a stair, a crossed duct, dimension chains, a frame and a title block: the
+    seven rooms found once, each true area inside its interval, the stair, the duct and
+    the title block left out; the FloorSheet's four rooms at its estimated scale, also
+    hatched, at 1:50 and turned; every room of every view of the ground-truth set once,
+    inside its interval.
+  * *Speed:* sixteen flats (112 rooms) with 40,000 lines of furniture on an A1 sheet:
+    0.4 s for the whole page.
+  * *The person:* the review of a drawing reads the rooms when it opens; the Rooms
+    layer of its dock (or Detect rooms in the measure strip, key R) outlines and labels every room on the sheet (name or number and area) and
+    lists them beside it: room, area ± tolerance, printed area and whether it agrees,
+    with the total of the measured rooms and their interval. A row (or ↑/↓ and Enter)
+    flies to the room. Keep all as measurements keeps every measured room as a polygon
+    measurement in one server call (`document-rooms-keep`, `POST
+    /api/documents/{id}/rooms`, which detects the page again and never trusts a
+    client's outline). Each kept room carries the label point the person saw: a room
+    the new detection no longer places there is skipped as `changed`, and a keep for an
+    older version of the drawing than the one shown is refused (409). One call takes
+    every room a page can hold (400). Export list downloads the list as CSV. Without a scale the rooms
+    are outlined without areas, with Set scale.
+  * *The room schedule check* takes the measured area of the room a stamp sits in when
+    the stamp prints none (`drawings/room_areas.py`), shown with its interval; it
+    decides the area only at a confirmed scale, and the check reads the plan's bytes
+    without the person's calibrations, so for now it shows the area and decides
+    nothing.
+  * *Not built:* a lighter partition inside a heavier envelope is not followed (the
+    first weight that yields rooms wins, as `room` does), so a flat drawn with heavy
+    outer walls and light partitions is one room; an opening wider than 2.5 m leaves
+    a labelled room open, and wider than 1.2 m an unlabelled one; the room schedule check does not yet pass the person's calibrations.
+
+### One reading of the whole sheet (2026-12-03)
+
+On the real Lacknergasse plans (Dev, "Holzbau Wien") the rooms carry numbers that a
+legend explains, faint grey dashed axes split rooms, and walls are drawn in several
+weights. Detection listed wall fills and door pockets as rooms and named none of them.
+Counting refused on "too many lines" and on any symbol the linework did not repeat
+exactly.
+
+* **As built:**
+  * *Faint lines are no walls* (`sheet_room.faint`): a stroke lighter than 80 % grey, or
+    a white fill, is neither a barrier nor a hatch line.
+  * *One reading per page* (`drawings/sheet_reading.py`, ADR-0064 use 14). It decides
+    which printed texts label rooms, which legend line says what each means, and
+    whether each unlabelled space is a room and what for. It is one decision call per
+    page, kept with the sheet (per document version). A printed measure (an area
+    alone, a decimal figure on a dimension line, a level, an opening size or a scale
+    note) is never offered as a label. Each label takes, from the heaviest weight to
+    the lightest, the face holding that one label, the lines of one room stamp
+    counting once (`room_reading.read_rooms`). A label no face holds at openings up to
+    1.2 m is tried again with openings up to 2.5 m closed (`Levels.wider`,
+    `MAX_UNGLAZED_OPENING_M`): a structural plan draws windows as bare gaps in the
+    wall, and the room behind them still has its outline. A text inside such a face is
+    offered to the model as a label too. A label whose walls do not close even then is
+    listed as "seen on the sheet, area not measured", with empty `points`. An
+    unlabelled space is offered only where walls close it, not dimension lines alone
+    (`room_reading._walled`). Faces nobody claims are dropped. Without the decision model the closed outlines are listed as before. The
+    wire adds `label`, `name` and `use` to a room and `read` to the list.
+  * *Count, one kind in an area* (`sheet_count.count`, `symbol_candidates.py`,
+    `symbol_groups.py`, `sheet_kinds.py`). The area is two corners, or none for the
+    page. The kind is a point at one symbol (or a box around one alone, counted on the
+    whole page), or `what` in words. The places are the symbol-sized groups of touching
+    thin lines (no heavier than the sheet's median weight, and lighter than its walls:
+    the weight carrying most of the length of its long lines), or the ink blobs of a
+    scan. A tick at the end of a dimension line is never a place. Places drawn alike,
+    turned or mirrored, form a group. The vision model lists once per sheet the kinds
+    it draws as repeated symbols, in the sheet's words; the decision model sorts each
+    group into one of them or "nothing to count". A group whose top choice is the kind
+    asked for at 0.6 or more is counted in `boxes`; under 0.6 it is `unsure`, left to
+    check; another kind is not counted. A counted place seen as the legend's sample is
+    left out. Every count answers `kinds`: each counted kind on the whole page with how
+    many places are surely it, shown once as "Auf diesem Blatt"; the page is read and
+    sorted once per version and kept (ADR-0064, use 14); two counts on one page at once take turns, and the second uses what the first sorted, its time budget starting once its turn comes (`kept_sorting.one_at_a_time`). Without the decision model a point counts the places of its group
+    drawn like it. A count never refuses: an area with no symbol answers 0, a scan is
+    counted from its image.
+  * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,
+    `tests/drawings/test_legend_numbered_plan.py`): hatched poché walls, door swings, a
+    door pocket, columns, windows, six WCs, a faint grey dashed axis and a white mask
+    across the corridor, a printed "90" inside a room, and a 14-line legend in two
+    languages, two columns to a printed line. With a reader that answers as a person
+    would, every one of its 15 rooms is named from the legend and measured to the
+    area drawn; with one partition left short, the two rooms it fails to part are
+    listed unmeasured. One click on a WC finds all 6 by linework alone. The scan is
+    the same page rasterized with noise in the test, so it has no linework.
+  * *Checked by hand on Dev* (the Lacknergasse plans, project "Holzbau Wien", page 2
+    at 1:101.3, with the same reader, since the decision model could not be reached
+    from the build container): 21 rooms, every one named from the legend ("WC Damen /
+    Women's Restroom", eight "Zimmer / Room", six "Büro / Office", two "Gang /
+    Hallway", "Aufenthaltsraum / Lounge" 36.81 m²), 403.8 m² in all, no wall fill or
+    door pocket among them. Page 1 gives the bilingual legend names ("Küche / Kitchen"
+    60.08 m²). The linework alone, from one click, finds 6 of 6 WCs, 6 of 6 columns
+    and 7 of about 30 door leaves. About 80 % of the doors are among the 110 places it
+    would show the decision model; the decision model's own hit rate is not yet
+    measured. No real plan is kept in the repository.
+* **Not built:** a scan's scale from its scale bar or scale note, point-to-point
+  measuring on a scan, and rooms on a scan (the decision model cannot transcribe a
+  room name; a scan's rooms still answer "read it with look"). The tape panel, the
+  labels on the sheet and the Count interaction are unchanged.
+
 ### Not in this build
 
 Computing a scale for a sheet that gives no hint; sheet facts at ingestion; layer
-switching; one merged drawing tool; DWG; the room at a point; counting by example;
-area rules by standard; straightening a scan.
+switching; one merged drawing tool; DWG; area rules by standard; straightening a scan;
+choosing some of the counted places for findings (all of them are marked, see
+"The room at a point and counting by example").
 
 ## What every pull request owes
 

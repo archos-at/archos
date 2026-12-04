@@ -12,6 +12,7 @@ import { CONTENT_MAX } from './file-browser-skeleton'
 import type { FileCardRenderer } from './file-browser-tile'
 import { FileGrid, FileCardSkeleton } from './file-grid'
 import { FileListSkeleton, FileListView } from './file-list-view'
+import type { FilePlace } from '../hooks/use-file-place'
 
 interface SemanticSearchResultsProps {
   search: FileSearch
@@ -21,6 +22,7 @@ interface SemanticSearchResultsProps {
   renderActions?: (file: FileItem) => ReactNode
   wrapFileRow?: (file: FileItem, row: ReactNode) => ReactNode
   fileCard: FileCardRenderer
+  place?: FilePlace
 }
 
 export function SemanticSearchResults({
@@ -31,6 +33,7 @@ export function SemanticSearchResults({
   renderActions,
   wrapFileRow,
   fileCard,
+  place,
 }: SemanticSearchResultsProps): ReactNode {
   const t = useTranslations(filesCopy)
   const { semantic } = search
@@ -96,6 +99,7 @@ export function SemanticSearchResults({
           onSelectFile={onSelectFile}
           renderActions={renderActions}
           wrapRow={wrapFileRow}
+          place={place}
         />
       </div>
     ) : (
@@ -103,7 +107,7 @@ export function SemanticSearchResults({
         <FileGrid>
           {semantic.hits.map((hit) => (
             <Fragment key={hit.id}>
-              {fileCard(hit, { match: { snippet: hit.snippet, page: hit.page, query: semantic.query } })}
+              {fileCard(hit, { match: { snippet: hit.snippet, page: hit.page, query: semantic.query }, where: place?.of(hit.folderId) })}
             </Fragment>
           ))}
         </FileGrid>

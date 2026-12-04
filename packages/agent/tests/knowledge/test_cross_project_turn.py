@@ -10,8 +10,8 @@ import pytest
 
 import agent.knowledge.project_memory as pm
 import agent.project_context as pc
-from agent.cards.envelope import REFUSED_CONFINED
-from agent.cards.envelope import validate_model_card
+from agent.cards.model_cards import REFUSED_CONFINED
+from agent.cards.model_cards import validate_model_card
 from agent.common import bff_http
 from agent.common.platform_lessons import LessonsResolution
 from agent.knowledge import scoping
@@ -93,7 +93,6 @@ class TestTheTurnLearnsIt:
         settled = settle_restriction(_context(), request)
 
         assert settled.confined
-        assert not settled.deep_research_allowed
         assert not settled.tasks_allowed
 
 

@@ -63,6 +63,7 @@ describe('search_issued', () => {
   it('describes the question by its shape and the answer by counts, never the words or an id', () => {
     const properties = searchIssuedProperties('page', issued())
     const total = Object.values(SEARCH_FIXTURE_RESPONSE.sections).reduce((sum, section) => sum + (section?.total ?? 0), 0)
+    const documents = SEARCH_FIXTURE_RESPONSE.sections.document?.hits ?? []
     expect(properties).toEqual({
       surface: 'page',
       session_source: 'ui',
@@ -78,6 +79,12 @@ describe('search_issued', () => {
       zero_results: total === 0,
       content_partial: SEARCH_FIXTURE_RESPONSE.contentPartial,
       building: SEARCH_FIXTURE_RESPONSE.building.length,
+      syntax: '',
+      similar_count: 0,
+      page_matched_name: documents.filter((hit) => hit.matchedOn.includes('name')).length,
+      page_matched_reading: documents.filter((hit) => hit.matchedOn.includes('reading')).length,
+      page_matched_content: documents.filter((hit) => hit.matchedOn.includes('content')).length,
+      page_similar_only: documents.filter((hit) => hit.matchedOn.join() === 'meaning').length,
       duration_ms: 123,
       sql_ms: 40,
       content_ms: 71,
@@ -85,6 +92,24 @@ describe('search_issued', () => {
     const serialized = JSON.stringify(properties)
     expect(serialized).not.toContain('Fluchtweg')
     for (const hit of SEARCH_FIXTURE_DOCUMENTS) expect(serialized).not.toContain(hit.id)
+  })
+
+  it('names the syntax the search read by its kinds and counts the hits only similar in meaning, never a token', () => {
+    const response: SearchResponse = {
+      ...SEARCH_FIXTURE_RESPONSE,
+      sections: { document: { hits: [], total: 9, totalIsLowerBound: false, nextCursor: null, similar: 6 } },
+      understood: {
+        parts: [
+          { kind: 'fileType', token: '*.ifc', value: 'ifc' },
+          { kind: 'exclude', token: '-Entwurf', value: 'Entwurf' },
+          { kind: 'exclude', token: '-alt', value: 'alt' },
+        ],
+        terms: ['Grundriss'],
+      },
+    }
+    const properties = searchIssuedProperties('palette', issued({ response }))
+    expect(properties).toMatchObject({ syntax: 'exclude,fileType', similar_count: 6 })
+    expect(JSON.stringify(properties)).not.toContain('Entwurf')
   })
 
   it('says zero results, and every kind when none was picked', () => {

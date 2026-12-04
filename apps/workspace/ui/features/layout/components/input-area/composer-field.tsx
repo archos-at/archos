@@ -9,19 +9,26 @@ import { ChatScreeningNotice } from '@/features/chat/components/ChatScreeningNot
 import { OtherProjectsNotice } from '@/features/chat/components/OtherProjectsNotice'
 import { LiveDictationStrip } from '@/features/dictation'
 import { InvokedSkillChip } from '@/features/skills/components/InvokedSkillChip'
+import { useEnterSends } from '../../hooks/use-enter-sends'
 import type { InputAreaController } from './use-input-area-controller'
 
 export function ComposerField({ controller }: { controller: InputAreaController }) {
+  const enterSends = useEnterSends()
   return (
     <>
       <Textarea
         ref={controller.textareaRef}
-        className="max-h-52 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base"
+        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base"
         value={controller.message}
         onChange={(e) => controller.handleValueChange(e.target.value, e.target.selectionStart)}
-        onKeyDown={controller.handleKeyDown}
+        onKeyDown={(e) => {
+          if (!controller.dictationShortcut.onKeyDown(e)) controller.handleKeyDown(e)
+        }}
         onFocus={controller.noteSendIntent}
-        onKeyUp={(e) => controller.syncMentionQueryFromElement(e.currentTarget)}
+        onKeyUp={(e) => {
+          controller.dictationShortcut.onKeyUp(e)
+          controller.syncMentionQueryFromElement(e.currentTarget)
+        }}
         onClick={(e) => controller.syncMentionQueryFromElement(e.currentTarget)}
         onPaste={controller.handlePaste}
         onSelect={controller.rememberDictationCaret}
@@ -30,7 +37,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
         disabled={controller.draftLocked}
         aria-describedby={controller.typingAhead ? controller.typeAheadHintId : undefined}
         rows={1}
-        enterKeyHint="send"
+        enterKeyHint={enterSends ? 'send' : 'enter'}
         aria-label={
           controller.isResponseMode
             ? controller.t('inputArea.responseInput')

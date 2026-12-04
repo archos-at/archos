@@ -467,7 +467,87 @@
    "withheld": null,
    "reason": null
   },
+  "document-bin-run-get": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-bin-run-restore": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-bin-run-start": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-bin-terms-get": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "document-by-name-resolve": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-copy-run-get": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-copy-run-resolve": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-copy-run-start": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-copy-run-undo": {
    "kind": "catalog",
    "domain": "documents",
    "sensitivity": null,
@@ -548,6 +628,46 @@
    "reason": null
   },
   "document-move": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-move-run-get": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-move-run-resolve": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-move-run-start": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-move-run-undo": {
    "kind": "catalog",
    "domain": "documents",
    "sensitivity": null,
@@ -760,6 +880,16 @@
    "withheld": null,
    "reason": null
   },
+  "project-sheet-list": {
+   "kind": "catalog",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "project-upload-list": {
    "kind": "catalog",
    "domain": "documents",
@@ -883,6 +1013,26 @@
   "workspace-search-suggest": {
    "kind": "catalog",
    "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "bin-entry-run-get": {
+   "kind": "catalog",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "bin-entry-run-start": {
+   "kind": "catalog",
+   "domain": "folders",
    "sensitivity": null,
    "external": true,
    "agent": true,
@@ -1436,6 +1586,16 @@
    "withheld": null,
    "reason": "a standing decision is the person’s own; the agent neither makes nor ends it"
   },
+  "annotation-batch-create": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "annotation-create": {
    "kind": "catalog",
    "domain": "review",
@@ -1476,6 +1636,16 @@
    "withheld": null,
    "reason": null
   },
+  "annotation-recheck": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "annotation-reply-create": {
    "kind": "catalog",
    "domain": "review",
@@ -1497,6 +1667,26 @@
    "reason": null
   },
   "annotation-reply-update": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "annotation-set-aside": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "annotation-set-aside-undo": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
@@ -1530,11 +1720,11 @@
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": "native:drawing_measure",
    "platform": false,
    "withheld": null,
-   "reason": "the review view’s tape on a PDF drawing; the chat agent measures with its own drawing_measure, and the door stays shut for it while the drawing-measure entitlement stands, as for the drawing-measure read tool"
+   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
   },
   "document-quarantine-allow": {
    "kind": "catalog",
@@ -1597,6 +1787,16 @@
    "reason": null
   },
   "document-revision-link-set": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "document-rooms-keep": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
@@ -1744,7 +1944,7 @@
    "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet, so `external: true` would list it for every outside agent"
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
   },
   "drawing-calibration-set": {
    "kind": "catalog",
@@ -1754,7 +1954,7 @@
    "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet, so `external: true` would list it for every outside agent"
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
   },
   "drawing-calibration-withdraw": {
    "kind": "catalog",
@@ -1764,7 +1964,97 @@
    "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing; behind the drawing-measure entitlement, which the route checks, and the door has no per-operation flag yet, so `external: true` would list it for every outside agent"
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
+  },
+  "plan-check-cancel": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-create": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-finding-add": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-finish": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-get": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-list": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-point-record": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-start": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "plan-check-update": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
   },
   "project-annotation-list": {
    "kind": "catalog",
@@ -1786,6 +2076,16 @@
    "withheld": null,
    "reason": null
   },
+  "project-room-schedule-compare": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "quarantine-decide": {
    "kind": "catalog",
    "domain": "review",
@@ -1795,6 +2095,36 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
+  },
+  "site-photo-check": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "site-photo-check-get": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "site-photo-proposal-decide": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
   },
   "agent-ask-cancel": {
    "kind": "catalog",
@@ -2666,16 +2996,6 @@
    "platform": false,
    "withheld": null,
    "reason": null
-  },
-  "task-run-commission": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": "native:create_task",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent proposes a task, or commissions a run, with its own `create_task`, whose card the person confirms"
   },
   "task-run-document-add": {
    "kind": "catalog",
@@ -3834,12 +4154,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "a model’s summary of ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-answer-feedback-export": {
    "kind": "catalog",
@@ -3847,12 +4164,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "an export of ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-answer-feedback-get": {
    "kind": "catalog",
@@ -3860,12 +4174,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-answer-feedback-options-get": {
    "kind": "catalog",
@@ -3873,12 +4184,9 @@
    "sensitivity": null,
    "external": false,
    "agent": false,
-   "platform": false,
-   "withheld": {
-    "category": "tenant-content",
-    "reason": "counts over ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text: a search over that text answers by its count"
-   },
-   "reason": null
+   "platform": true,
+   "withheld": null,
+   "reason": "a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content"
   },
   "platform-audit-portal-link": {
    "kind": "catalog",
@@ -4748,6 +5056,46 @@
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
   },
+  "platform-skill-export": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
+  "platform-skill-files-put": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
+  "platform-skill-get": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
+  "platform-skill-import": {
+   "kind": "catalog",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
+  },
   "platform-skill-list": {
    "kind": "catalog",
    "domain": "platform",
@@ -4855,11 +5203,11 @@
    "kind": "backend",
    "domain": "documents",
    "sensitivity": null,
-   "external": false,
+   "external": true,
    "agent": "native:drawing_measure",
    "platform": false,
    "withheld": null,
-   "reason": "reads and measures a page of a PDF drawing; the chat agent calls its own drawing_measure, bound only where the organization holds the drawing-measure entitlement, and the door has no per-operation flag yet"
+   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
   },
   "dxf-measure": {
    "kind": "backend",

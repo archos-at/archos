@@ -27,14 +27,7 @@ def _normalize_preset(value: object) -> str | None:
     return trimmed if trimmed in PRESETS else None
 
 
-def shelves_for_turn(*, focus_shelf: object = None, source_preset: object = None) -> frozenset[str] | None:
-    shelf = _normalize_shelf(focus_shelf)
-    if shelf == "session":
-        return frozenset({"session", "base"})
-    if shelf == "project":
-        return frozenset({"project", "session", "base"})
-    if shelf == "office_shelf":
-        return frozenset({"office_shelf", "session", "base"})
+def shelves_for_turn(*, source_preset: object = None) -> frozenset[str] | None:
     preset = _normalize_preset(source_preset)
     if preset == "law":
         return frozenset({"base"})
@@ -56,7 +49,7 @@ def set_turn_intent(
     _focused_file_name.set(trimmed or None)
     _focused_document_id.set(document_id.strip() or None if isinstance(document_id, str) else None)
     _focused_shelf.set(_normalize_shelf(shelf))
-    _turn_shelves.set(shelves_for_turn(focus_shelf=shelf, source_preset=source_preset))
+    _turn_shelves.set(shelves_for_turn(source_preset=source_preset))
 
 
 def set_focused_file_name(name: str | None) -> None:

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { FileOperationProposalCard } from '@/features/cards/components/FileOperationProposalCard'
 import { MemoryProposalCard } from '@/features/cards/components/MemoryProposalCard'
+import { OperationProposalGroup } from '@/features/cards/components/OperationProposalGroup'
 import { OperationReceipt } from '@/features/cards/components/ProposalReceipts'
 import { ProjectProfilePatchCard } from '@/features/cards/components/ProjectProfilePatchCard'
 import { DEMO, DEMO_PROJECT_ID, useFakeProposalClient } from '../_fixtures/fake-proposals'
@@ -122,6 +123,13 @@ export default function ProposalReceiptsPreview() {
 
             <Panel title="Aktion, deren Eingaben IDs sind" note="Projekt, Ordner, Dokument und Person beim Namen, die ID beim Darüberfahren; ein Dokument, das dieser Leser nicht sehen darf, bleibt die ID.">
               <OperationReceipt proposalId={DEMO.operationIds} title="Dokumente verschieben" operation="document-move" input={{}} />
+            </Panel>
+
+            <Panel title="Mehrere Aktionen einer Antwort" note="Unter einer Überschrift; „Alle übernehmen“ schickt eine Anfrage, und der Server übernimmt jede, die so übernommen werden kann. Die mit gekürztem Wert wartet, bis er gelesen ist.">
+              <OperationProposalGroup count={2}>
+                <OperationReceipt proposalId={DEMO.operationIds} title="Dokumente verschieben" operation="document-move" input={{}} />
+                <OperationReceipt proposalId={DEMO.operationOpen} title="Büroanweisungen setzen" operation="organization-instructions-set" input={{}} />
+              </OperationProposalGroup>
             </Panel>
 
             <Panel title="Dateien, ohne gespeicherten Vorschlag" note="Eine Antwort aus der Zeit vor den Vorschlägen auf dem Server, oder einer, den der Agent nicht ablegen konnte: lesbar, nicht übernehmbar, mit dem Grund.">

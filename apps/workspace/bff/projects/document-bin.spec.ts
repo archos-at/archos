@@ -66,7 +66,10 @@ describe('moveDocumentToBin', () => {
 
     await expect(moveDocumentToBin(session, 'd1')).rejects.toThrow('index did not confirm')
 
-    expect(moveDocumentToFolder).toHaveBeenLastCalledWith({ documentId: 'd1', folderId: 'f-plans', expectedFolderId: 'h1' }, session)
+    expect(moveDocumentToFolder).toHaveBeenLastCalledWith(
+      { documentId: 'd1', folderId: 'f-plans', expectedFolderId: 'h1', onConflict: 'keep_both' },
+      session
+    )
     expect(deleteEmptyCreatedFolder).toHaveBeenCalledWith('org-1', PROJECT, 'h1')
   })
 
@@ -103,8 +106,21 @@ describe('moveDocumentToBin', () => {
     expect(policy.createHolder).not.toHaveBeenCalled()
   })
 
-  it('refuses a document of a person’s own shelf, which has no bin (ADR-0193)', async () => {
+  it('bins a document of a person’s own shelf into that shelf’s bin, through its owner’s policy (ADR-0193)', async () => {
     vi.mocked(findDocumentForSession).mockResolvedValue({ ...doc, scope: 'personal', projectId: null, ownerUserId: 'u1' } as never)
+    vi.mocked(findFolderInOrg).mockResolvedValue({ id: 'f-plans', deletedAt: null } as never)
+    vi.mocked(moveFolderToBin).mockResolvedValue({ documentsBinned: 1, foldersBinned: 1, purgeAfter: new Date('2026-11-05T00:00:00Z') })
+    const own = { kind: 'personal', userId: 'u1' } as const
+
+    await moveDocumentToBin(session, 'd1')
+
+    expect(binPolicyOf).toHaveBeenCalledWith(own)
+    expect(policy.assertMayBinDocument).toHaveBeenCalled()
+    expect(moveFolderToBin).toHaveBeenCalledWith(session, { shelf: own, folderId: 'h1' }, undefined, expect.anything())
+  })
+
+  it('refuses a document on no shelf, which has no bin', async () => {
+    vi.mocked(findDocumentForSession).mockResolvedValue({ ...doc, scope: 'session', projectId: null, ownerUserId: null } as never)
     await expect(moveDocumentToBin(session, 'd1')).rejects.toMatchObject({ status: 409, details: { reason: 'document-has-no-bin' } })
     expect(policy.createHolder).not.toHaveBeenCalled()
   })
@@ -116,14 +132,17 @@ describe('restoreDocumentFromBin', () => {
     vi.mocked(findFolderInOrg).mockResolvedValue(holder as never)
   })
 
-  it('restores the holder, files the document back and removes the holder', async () => {
+  it('restores the holder, files the document back beside any namesake that arrived meanwhile, and removes the holder', async () => {
     vi.mocked(findActiveBinEntry).mockResolvedValue({ payload: { documentId: 'd1' } } as never)
     vi.mocked(restoreFolderFromBin).mockResolvedValue({ restoredTo: 'original', folders: 1, documents: 1 })
 
     const result = await restoreDocumentFromBin(session, 'd1')
 
     expect(restoreFolderFromBin).toHaveBeenCalledWith(session, { shelf: PROJECT, folderId: 'h1' }, undefined)
-    expect(moveDocumentToFolder).toHaveBeenCalledWith({ documentId: 'd1', folderId: 'f-plans', expectedFolderId: 'h1' }, session)
+    expect(moveDocumentToFolder).toHaveBeenCalledWith(
+      { documentId: 'd1', folderId: 'f-plans', expectedFolderId: 'h1', onConflict: 'keep_both' },
+      session
+    )
     expect(deleteEmptyCreatedFolder).toHaveBeenCalledWith('org-1', PROJECT, 'h1')
     expect(result).toEqual({ documentId: 'd1', folderId: 'f-plans', restoredTo: 'original' })
   })

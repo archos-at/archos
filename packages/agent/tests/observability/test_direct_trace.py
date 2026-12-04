@@ -16,6 +16,7 @@ _MESSAGES = [
 ]
 
 _RESPONSE = {
+    "id": "gen-1764561600-abc",
     "model": "openai/gpt-6-luna-20260901",
     "choices": [{"message": {"content": '{"title": "Brandschutz Stiegenhaus"}'}, "finish_reason": "stop"}],
     "usage": {
@@ -121,10 +122,11 @@ async def test_a_call_becomes_one_root_generation_with_usage_cost_and_content(ex
         "input": 100,
         "output": 30,
         "total": 160,
-        "input_cached_tokens": 20,
+        "input_cache_read": 20,
         "output_reasoning_tokens": 10,
     }
     assert json.loads(attributes["langfuse.observation.cost_details"]) == {"total": 0.00042}
+    assert attributes["langfuse.observation.metadata.provider_generation_id"] == "gen-1764561600-abc"
     assert json.loads(attributes["langfuse.observation.input"]) == _MESSAGES
     assert attributes["langfuse.observation.output"] == '{"title": "Brandschutz Stiegenhaus"}'
     assert "langfuse.observation.level" not in attributes
@@ -283,3 +285,11 @@ class TestObservedSpan:
         monkeypatch.setattr(direct_trace, "_current_tracer", lambda: None)
         with direct_trace.observed_span("ingest-file") as span:
             span.finish({"status": "success"})
+
+
+def test_a_reply_with_an_id_but_no_usage_still_names_its_generation() -> None:
+    reply = {"id": "gen-1764561600-xyz", "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
+
+    attributes = direct_trace.generation_result_attributes(reply)
+
+    assert attributes["langfuse.observation.metadata.provider_generation_id"] == "gen-1764561600-xyz"

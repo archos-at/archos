@@ -1,15 +1,14 @@
 'use client'
 
 import type { FC } from 'react'
-import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react'
 import { CountPill } from '@/components/ui/count-pill'
 import { SectionLabel } from '@/components/ui/section-label'
-import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { subagentStepId } from '@/lib/turns/turn-fold'
+import { AgentStepRow } from './AgentStepRow'
 
 export type SubagentGroupStatus = 'running' | 'ok' | 'error' | 'ended'
 
@@ -73,29 +72,20 @@ const KNOWN_NAMES: Readonly<Record<string, string>> = {
 
 type Translate = ReturnType<typeof useTranslations>
 
-const StatusGlyph: FC<{ status: SubagentGroupStatus }> = ({ status }) => {
-  if (status === 'running') return <Spinner size="xs" aria-hidden="true" />
-  const Icon = status === 'ok' ? CircleCheck : status === 'error' ? CircleAlert : CircleMinus
-  const tone = status === 'error' ? 'text-error' : 'text-muted-foreground'
-  return <Icon className={`size-3.5 shrink-0 ${tone}`} aria-hidden="true" />
-}
-
 const Group: FC<{ group: SubagentGroup; t: Translate }> = ({ group, t }) => {
   const known = KNOWN_NAMES[group.name]
-  const name = known ? t(`thinking.subagents.name.${known}`) : group.name
   return (
-    <li className="flex flex-col gap-1" data-testid="subagent-group" data-status={group.status}>
-      <div className="flex min-h-8 items-center gap-2 text-sm">
-        <StatusGlyph status={group.status} />
-        <span className={known ? 'text-foreground' : 'text-foreground font-mono'}>{name}</span>
-        <span className="text-muted-foreground text-xs">{t(`thinking.subagents.status.${group.status}`)}</span>
-        {group.steps.length > 0 && (
-          <CountPill>{t('thinking.subagents.steps', { count: group.steps.length })}</CountPill>
-        )}
-      </div>
-      {group.description && (
-        <p className="text-muted-foreground line-clamp-2 pl-5.5 text-xs">{group.description}</p>
-      )}
+    <AgentStepRow
+      testId="subagent-group"
+      status={group.status}
+      label={known ? t(`thinking.subagents.name.${known}`) : group.name}
+      mono={!known}
+      statusLabel={t(`thinking.subagents.status.${group.status}`)}
+      note={group.description}
+      aside={
+        group.steps.length > 0 && <CountPill>{t('thinking.subagents.steps', { count: group.steps.length })}</CountPill>
+      }
+    >
       {group.children.length > 0 && (
         <ul className="border-base ml-1.5 flex flex-col gap-1 border-l-2 pl-3">
           {group.children.map((child) => (
@@ -103,7 +93,7 @@ const Group: FC<{ group: SubagentGroup; t: Translate }> = ({ group, t }) => {
           ))}
         </ul>
       )}
-    </li>
+    </AgentStepRow>
   )
 }
 

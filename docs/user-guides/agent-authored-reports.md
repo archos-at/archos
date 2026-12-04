@@ -1,11 +1,11 @@
 # Reports ARCHOS Writes
 
-A deep-research run used to end as a long chat message. The report existed as a
-file for a few minutes inside the run and was then thrown away with it — so the
-only way to keep it was to copy it out, and the only place it could live was
-your Downloads folder.
+Deep research is retired: no new run starts. A report a run wrote earlier stays
+readable, and this guide describes how it was filed. A run used to end as a long
+chat message that was thrown away with it, so the only way to keep it was to copy
+it out.
 
-Now the finished report is **filed into the project**, as an ordinary file, in a
+The finished report was **filed into the project**, as an ordinary file, in a
 folder called **Berichte**. It behaves like every other file you have: you can
 find it, preview it, assign it, share it, download it and delete it. What is
 different is what it *says about itself*, and this guide is about that.
@@ -14,8 +14,8 @@ different is what it *says about itself*, and this guide is about that.
 
 ## Where the report goes, and how you are told
 
-A deep-research run is one block in the chat that commissioned it. While it
-goes, the block names where the run stands (Planen · Recherchieren · Prüfen ·
+A past deep-research run is one block in the chat that commissioned it. While it
+went, the block names where the run stands (Planen · Recherchieren · Prüfen ·
 Schreiben · Abgelegt) and, under **Abgelegt**, where the report will land: in
 this project, under **Berichte**. That is the moment the run can still be
 stopped, which is the only moment at which knowing the destination is worth
@@ -23,8 +23,8 @@ anything. There is no dialog and no "are you sure": a confirmation asked after
 a twenty-minute run is only ever answered yes, so it would be a receipt rather
 than a decision.
 
-It matters more than it looks, because a deep-research run does not always begin
-because you asked for one. ARCHOS escalates a question to deep research by
+It mattered more than it looks, because a deep-research run did not always begin
+because you asked for one. ARCHOS escalated a question to deep research by
 itself when a short answer would not hold, and when it does the Herleitung of
 that turn says so ("Eskaliert zur Tiefenrecherche: …"). In that case nobody
 ordered a report — so the block is the whole of what you were told, and it is
@@ -173,7 +173,7 @@ older documents linked under other names (see
 who submitted, approved and published it and when, the reviewer's words, and
 **Öffnen** for that Fassung's own bytes — including the replaced ones. Download
 and the text comparison are behind each row's ⋯. Re-uploading a corrected
-file under the same name no longer throws the old file away; it becomes the next
+file under the same name into its folder („Ersetzen“) no longer throws the old file away; it becomes the next
 Fassung and the previous one stays readable. „Was stand im März drin“ is a question
 with an answer.
 

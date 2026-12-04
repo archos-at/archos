@@ -141,6 +141,11 @@ const RECORD: AnnotationRecord = {
   kind: 'defect',
   body: 'Tür T30 fehlt im Fluchtweg',
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,
@@ -251,10 +256,12 @@ describe('GET /api/documents/[id]/annotations', () => {
     expect(listDocumentAnnotations).not.toHaveBeenCalled()
   })
 
-  it('carries none on a chat attachment', async () => {
+  it('carries the marks on a chat attachment, which a person can mark too', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, scope: 'session' } as Document)
 
-    await expect(listAnnotations('doc_1', run)).resolves.toEqual({ annotations: [], canAnnotate: false, canMeasure: false, pilotiWakes: false })
+    const listed = await listAnnotations('doc_1', run)
+    expect(listed.annotations).toHaveLength(1)
+    expect(listed.canAnnotate).toBe(true)
   })
 })
 

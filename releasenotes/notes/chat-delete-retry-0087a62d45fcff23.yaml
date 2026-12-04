@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-27
 fixes:
   - >
     A chat whose deletion failed while Piloti was briefly unreachable is now

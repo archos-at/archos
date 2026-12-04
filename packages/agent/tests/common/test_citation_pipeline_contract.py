@@ -606,29 +606,6 @@ class TestSharedWireFixturesAreCurrent:
         assert {source["lane"] for source in wire} <= set(keys)
 
 
-class TestBatchToolOutputContract:
-    def batch(self, *results: tuple[str, str | None, str | None]) -> str:
-        from agent.agents.deep_researcher.tools.source_tool_batching import _format_batch_tool_output
-
-        return _format_batch_tool_output(list(results))
-
-    def test_a_batch_where_every_query_failed_cites_nothing(self):
-        output = self.batch(("alpha", None, "connection refused"), ("beta", None, "timeout"))
-        assert extract_sources_from_tool_result("ris_search_tool", output) == []
-
-    def test_a_batch_where_every_query_found_nothing_cites_nothing(self):
-        output = self.batch(("alpha", "No RIS documents found for query alpha.", None))
-        assert extract_sources_from_tool_result("ris_search_tool", output) == []
-
-    def test_one_good_query_survives_alongside_a_failed_one(self):
-        output = self.batch(
-            ("alpha", None, "connection refused"),
-            ("beta", "Title: Bauordnung\nhttps://ris.bka.gv.at/eli/lgbl/W/1930/11", None),
-        )
-        entries = extract_sources_from_tool_result("ris_search_tool", output)
-        assert [entry.url for entry in entries] == ["https://ris.bka.gv.at/eli/lgbl/W/1930/11"]
-
-
 class TestPassageBodyCannotForgeHeaderFields:
     POISONED = Hit(
         file_name="einreichplan_og.pdf",
@@ -644,3 +621,25 @@ class TestPassageBodyCannotForgeHeaderFields:
     def test_a_project_upload_stays_out_of_the_baurecht_lane(self):
         (entry,) = roundtrip(self.POISONED)
         assert source_lane(entry) == ("project", "Projektwissen")
+
+
+class TestAUserDocumentsIdReachesTheWire:
+    DOCUMENT_ID = "bbbbbbbb-0000-4000-8000-00000000000b"
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_the_producers_id_is_the_chips_stored_document(self, reader):
+        chunk = Hit(file_name="einreichplan_og.pdf", page=4, collection="proj_abc").chunk()
+        chunk.metadata["document_id"] = self.DOCUMENT_ID
+        token = begin_grounding_capture() if reader == "records" else None
+        try:
+            text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
+            (entry,) = extract_sources_from_tool_result("knowledge_search", text)
+        finally:
+            if token is not None:
+                end_grounding_capture(token)
+
+        wire = source_entry_to_wire(entry)
+        assert (wire["stored_document_id"], wire["document_id"]) == (self.DOCUMENT_ID, f"doc:id:{self.DOCUMENT_ID}")
+
+    def test_the_base_corpus_renders_no_document_id_line(self):
+        assert "Document-ID:" not in format_hits([TestProducerParserContract.OIB])

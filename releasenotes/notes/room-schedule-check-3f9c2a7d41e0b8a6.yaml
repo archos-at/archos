@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    A PDF plan's review view can now check it against the project's room
+    schedule (xlsx, csv or a table in a PDF): every room is shown as matching,
+    deviating, only in the plan, only in the schedule or not decidable, a click
+    shows its stamp on the sheet, and the deviations are marked on the plan in
+    one step.

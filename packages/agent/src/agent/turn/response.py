@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
-from agent.common.wire_v2 import ConfidenceCheck
+from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import QuoteStamp
 from agent.common.wire_v2 import RunFinishedBody
@@ -48,18 +48,21 @@ def _run_handoff(state: ConversationState) -> RunHandoff | None:
     return None
 
 
+def _pending_interaction(state: ConversationState) -> InteractionRequestValue | None:
+    return InteractionRequestValue.model_validate(state.pending_interaction) if state.pending_interaction else None
+
+
 def build_result(state: ConversationState, cards: list[dict[str, Any]], message_id: str) -> TurnResult:
     skills_activated = list(state.skills_activated or [])
+    pending = _pending_interaction(state)
     return TurnResult(
         message_id=message_id,
-        text=answer_text(state),
+        text=pending.text if pending is not None else answer_text(state),
         cards=[KeyedCard(key=card_key(card), card=card) for card in cards],
         sources=list(state.verified_sources or []),
         read_sources=list(state.read_sources or []),
         answer_meta=state.answer_meta or None,
-        answer_confidence=state.answer_confidence,
         answer_confidence_reason=state.answer_confidence_reason or None,
-        answer_confidence_capped_reason=state.answer_confidence_capped_reason,
         routing_decision=state.routing_decision,
         escalation_reason=state.escalation_reason or None,
         citations_removed=state.citations_removed or None,
@@ -70,15 +73,17 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
         skills_hidden=list(state.skills_hidden or []) if skills_activated else [],
         retrieval_ledger=list(state.retrieval_ledger or []),
         quote_stamps=[QuoteStamp.model_validate(stamp) for stamp in state.quote_stamps or []],
-        confidence_check=ConfidenceCheck.model_validate(state.confidence_check) if state.confidence_check else None,
-        answer_confidence_version=state.answer_confidence_version if state.answer_confidence else None,
         lookup_found_nothing=bool(state.lookup_found_nothing),
         run=_run_handoff(state),
+        confidence_pending=state.confidence_pending and _run_handoff(state) is None,
         reasoning_effort=state.reasoning_effort,
+        pending_interaction=pending,
     )
 
 
 def finished(result: TurnResult) -> RunFinishedBody:
+    if result.pending_interaction is not None:
+        return RunFinishedBody(outcome="awaiting_input", result=result)
     if result.run is not None:
         return RunFinishedBody(outcome="handed_off", result=result)
     if result.job_admission_rejected:
@@ -148,7 +153,6 @@ def post_answer_turn_facts(
         research_truncated=bool(state.research_truncated),
         run_id=state.run_id,
         emitted_card_types=emitted_card_types(cards),
-        answer_confidence=state.answer_confidence,
         remembered_this_turn=remembered_this_turn,
         noted_this_turn=noted_this_turn,
         drew_on_other_projects=drew_on_other_projects(),

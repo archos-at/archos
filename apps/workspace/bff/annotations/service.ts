@@ -13,13 +13,13 @@ import {
   type AnnotationChanges,
   type AnnotationRecord,
 } from './repository'
-import { toMark } from './mark-values'
+import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { isTapeDocument } from '@/lib/drawing-tape/wire'
 import { isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
-import { ANNOTATION_LIFECYCLE } from './lifecycles'
+import { ANNOTATION_LIFECYCLE, dismissesByUpdate } from './lifecycles'
 import { enqueueWake, wakeOutcomeOf, wakesEnabled, type EnqueuedWake } from './wake'
 import { delegationEventId } from './wake-ids'
 import { latestWakesFor } from './agent-work'
@@ -43,6 +43,7 @@ import {
   type UpdateAnnotationRequest,
   type WakeOutcome,
 } from './types'
+import { createAnnotationBatchRequestSchema, type CreateAnnotationBatchRequest } from './batch-wire'
 import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 import {
   type AnnotationActor,
@@ -62,6 +63,7 @@ import {
   carryWayOf,
   viewOf,
   documentAnnotationViews,
+  withItsSitePhotos,
 } from './annotation-views'
 import { announce, markEvent, traceMove } from './annotation-events'
 import { limitReached, conflict } from './annotation-errors'
@@ -76,6 +78,8 @@ import {
 import { delegationOfMark, delegationOf, takeBackAudit, auditHeldWake } from './annotation-delegation'
 import { carryToCurrent } from './annotation-carry'
 import { postReply } from './annotation-replies'
+import { holdBackSetAside, setAsideEarlier } from './set-aside'
+import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
@@ -98,6 +102,8 @@ export async function createAnnotation(
 ): Promise<{ annotation: AnnotationView }> {
   const parsed = createAnnotationRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
+  const held = await holdBackSetAside(session, doc, [parsed])
+  if (held.notRaised.length > 0) throw setAsideEarlier(held.notRaised)
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { piloti: false })
   const reading = await keptReadingFor(session, doc, parsed)
@@ -118,11 +124,46 @@ export async function createAnnotation(
   return { annotation: await viewOf(session, doc, row.id) }
 }
 
+export async function createAnnotationBatch(
+  session: AuthorizedSession,
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  actor: AnnotationActor = PERSON
+): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
+  const parsed = createAnnotationBatchRequestSchema.parse(input)
+  const doc = await requireWritableDocument(session, documentId)
+  const held = await holdBackSetAside(
+    session,
+    doc,
+    parsed.annotations.map((mark) => ({ ...mark, findingGroupId: parsed.findingGroupId }))
+  )
+  const marks = held.kept
+  if (marks.length === 0) return { annotations: [], notRaised: held.notRaised }
+  const rows = await insertDocumentAnnotations({
+    organizationId: session.organizationId,
+    documentId: doc.id,
+    versionId: doc.publishedVersionId ?? null,
+    authorKind: 'person',
+    createdBy: session.userId,
+    marks: marks.map((mark) => toMark(mark)),
+  }).catch(limitReached)
+  const ids = rows.map((row) => row.id)
+  announce(session, doc.id, ids, 'created', { ...actor, kind: 'person' })
+  for (const row of rows) {
+    markEvent(session, 'annotation_created', doc.id, { author_kind: 'person', kind: row.kind, status: row.status })
+    if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
+  }
+  traceSet(session, doc, 'created', rows.map((row) => ({ ...row, toldOtherwise: [row.assigneeUserId] })))
+  const records = (await listDocumentAnnotations(session.organizationId, doc.id)).filter((record) => ids.includes(record.id))
+  const annotations = await documentAnnotationViews(session, doc, records, { writable: true })
+  return { annotations: annotations.sort(compareAnnotations), notRaised: held.notRaised }
+}
+
 export async function proposeAnnotations(
   session: AuthorizedSession,
   documentId: string,
   proposals: readonly AnnotationProposal[]
-): Promise<{ annotations: AnnotationView[] }> {
+): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
   return insertAgentMarks(session, documentId, proposals, null)
 }
 
@@ -130,7 +171,7 @@ export async function setAnnotationsForAsker(
   session: AuthorizedSession,
   documentId: string,
   marks: readonly AnnotationProposal[]
-): Promise<{ annotations: AnnotationView[] }> {
+): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
   return insertAgentMarks(session, documentId, marks, session.userId)
 }
 
@@ -139,12 +180,14 @@ async function insertAgentMarks(
   documentId: string,
   proposals: readonly AnnotationProposal[],
   acceptedBy: string | null
-): Promise<{ annotations: AnnotationView[] }> {
+): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
   if (proposals.length === 0 || proposals.length > MAX_PROPOSALS_PER_CALL) {
     throw new BadRequestError(`Between 1 and ${MAX_PROPOSALS_PER_CALL} marks per call.`)
   }
-  const parsed = proposals.map((proposal) => annotationProposalSchema.parse(proposal))
   const doc = await requireWritableDocument(session, documentId)
+  const held = await holdBackSetAside(session, doc, proposals.map((proposal) => annotationProposalSchema.parse(proposal)))
+  const parsed = held.kept
+  if (parsed.length === 0) return { annotations: [], notRaised: held.notRaised }
   const readings = await Promise.all(parsed.map((mark) => keptReadingFor(session, doc, mark)))
   const rows = await insertDocumentAnnotations({
     organizationId: session.organizationId,
@@ -173,7 +216,7 @@ async function insertAgentMarks(
   const annotations = records
     .filter((record) => ids.includes(record.id))
     .map((record) => toView(record, doc, session, true, names))
-  return { annotations }
+  return { annotations, notRaised: held.notRaised }
 }
 
 export function transition(
@@ -186,7 +229,7 @@ export function transition(
   const closed = { closedBy: userId, closedAt: now }
   const reopened = { closedBy: null, closedAt: null }
   const acceptance = record.acceptedBy ? {} : { acceptedBy: userId, acceptedAt: now }
-  if (!ANNOTATION_LIFECYCLE.canTransition(from, to)) {
+  if (!ANNOTATION_LIFECYCLE.canTransition(from, to) || (to === 'dismissed' && !dismissesByUpdate(from))) {
     throw new ConflictError(`An Anmerkung cannot go from ${from} to ${to}.`)
   }
   if (to !== 'open') return { status: to, ...closed }
@@ -208,6 +251,10 @@ export async function updateAnnotation(
   if (parsed.expectedStatus && parsed.expectedStatus !== existing.status) throw conflict()
   if (parsed.carryToCurrent) return carryToCurrent(session, doc, existing, actor)
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
+  if (existing.setAsideReason && parsed.finding === null) {
+    throw new UnprocessableError('A finding set aside stays a finding; undo the set-aside first.', { reason: SET_ASIDE_REFUSALS.notSetAside })
+  }
+  const finding = findingChanges(existing, parsed)
   const mentions =
     parsed.body === undefined
       ? undefined
@@ -227,10 +274,12 @@ export async function updateAnnotation(
     ...(parsed.basis !== undefined && { basis: parsed.basis }),
     ...(parsed.assigneeUserId !== undefined && { assigneeUserId: parsed.assigneeUserId }),
     ...(parsed.dueOn !== undefined && { dueOn: parsed.dueOn }),
+    ...finding,
   }
   const moves = parsed.status !== undefined && parsed.status !== existing.status
   if (moves && parsed.status) {
-    changes.transition = transition(existing.status, parsed.status, existing, session.userId, now)
+    const moved = transition(existing.status, parsed.status, existing, session.userId, now)
+    changes.transition = existing.setAsideReason ? { ...moved, setAsideReason: null, setAsideNote: null } : moved
   }
   const delegation = delegationOf(session, existing, { ...parsed, status: moves ? parsed.status : undefined }, actor, now)
   if (delegation) changes.delegation = delegation
@@ -367,7 +416,7 @@ export async function readAnnotation(
     linkedDocuments(session, [record]),
   ])
   const carryWay = writable ? await carryWayOf(session, doc, [record]) : null
-  return toView(record, doc, session, writable, names, wakes, work, linked, carryWay)
+  return withItsSitePhotos(session, doc, toView(record, doc, session, writable, names, wakes, work, linked, carryWay))
 }
 
 export interface AskedChange {
@@ -443,6 +492,8 @@ export async function listAnnotationsForAgent(
       authorKind: annotation.authorKind,
       body: annotation.body,
       basis: annotation.basis,
+      finding: annotation.finding,
+      alsoIn: (annotation.alsoIn ?? []).map(({ documentName, number, page }) => ({ documentName, number, page })),
       assigneeName: annotation.assigneeName,
       dueOn: annotation.dueOn,
       onCurrentRevision: annotation.onCurrentRevision,

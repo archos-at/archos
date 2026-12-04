@@ -27,6 +27,10 @@ export const documentListFilterSchema = z.object({
   includeArchived: z.literal('true').optional(),
   cursor: documentListCursorParam,
   folderId: z.union([z.literal('root'), z.guid()]).optional(),
+  subtree: z
+    .literal('true')
+    .optional()
+    .describe('With a folder uuid as folderId: that folder and every folder under it, not its level alone.'),
   sort: z.enum(DOCUMENT_LEVEL_SORTS).optional(),
   dir: z.enum(DOCUMENT_LEVEL_DIRECTIONS).optional(),
   q: z.string().max(DOCUMENT_LEVEL_QUERY_MAX_LENGTH).optional(),
@@ -60,6 +64,7 @@ export type DocumentSummaryFilter = z.infer<typeof documentSummaryFilterSchema>
 
 export interface DocumentLevelQuery {
   folderId?: string | null
+  subtree?: boolean
   sort: DocumentLevelSort
   dir: DocumentLevelDirection
   q?: string
@@ -86,8 +91,11 @@ export function documentLevelQuery(query: DocumentListFilter): DocumentLevelQuer
   const sort = query.sort ?? 'added'
   const dir = query.dir ?? (sort === 'name' ? 'asc' : 'desc')
   const q = query.q?.trim() ?? ''
+  const folderId = query.folderId === undefined ? undefined : query.folderId === 'root' ? null : query.folderId
+  const subtree = query.subtree === 'true'
   return {
-    folderId: query.folderId === undefined ? undefined : query.folderId === 'root' ? null : query.folderId,
+    folderId: subtree && folderId === null ? undefined : folderId,
+    ...(subtree && typeof folderId === 'string' ? { subtree: true } : {}),
     sort,
     dir,
     ...(q === '' ? {} : { q }),

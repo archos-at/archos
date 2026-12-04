@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./use-live-events', () => ({ useLiveEvents: () => ({ connected: false }) }))
 vi.mock('@/lib/push/browser', () => ({ closeNotifications: vi.fn(async () => undefined), setAppBadge: vi.fn() }))
 
-import type { InboxClient } from '@/lib/inbox/client'
+import type { InboxClient, ListInboxQuery } from '@/lib/inbox/client'
 import type { InboxItemView, InboxListFilter, InboxListResponse } from '@/lib/inbox/types'
 import { useInboxList } from './use-inbox'
 
@@ -22,7 +22,7 @@ const page = (ids: string[], nextCursor: string | null): InboxListResponse => ({
 function client(pages: Record<string, InboxListResponse>): InboxClient {
   const ok = async () => ({ affected: 1, pending: 0 })
   return {
-    list: vi.fn(async ({ cursor } = {}) => pages[cursor ?? 'first']),
+    list: vi.fn(async ({ cursor }: ListInboxQuery = {}) => pages[cursor ?? 'first']),
     summary: vi.fn(async () => ({ pending: 0 })),
     markRead: vi.fn(ok),
     markAllRead: vi.fn(ok),
@@ -98,7 +98,7 @@ describe('useInboxList', () => {
   it('drops an older page that arrives after the filter changed', async () => {
     let release: (value: InboxListResponse) => void = () => undefined
     const inbox = client({ first: page(['a'], 'c1') })
-    vi.mocked(inbox.list).mockImplementation(async ({ cursor } = {}) =>
+    vi.mocked(inbox.list).mockImplementation(async ({ cursor }: ListInboxQuery = {}) =>
       cursor ? new Promise<InboxListResponse>((resolve) => (release = resolve)) : page(['a'], 'c1')
     )
     const { result, rerender } = renderHook(({ filter }) => useInboxList(true, filter, inbox), {

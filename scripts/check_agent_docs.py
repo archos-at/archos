@@ -18,7 +18,7 @@ MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)#]+)(?:#[^)]*)?\)")
 
 GENERATED = ("node_modules/", ".claude/", ".agents/", "apm_modules/", ".venv/")
 
-LINKS_NOT_CHECKED = frozenset({"packages/agent/src/agent/skills/review/skill-check/SKILL.md"})
+LINKS_NOT_CHECKED = frozenset({"apps/agent-host/src/agent_host/routes/prompts/skill-check.md"})
 
 BASELINE = Path("ci/agent_docs_baseline.json")
 

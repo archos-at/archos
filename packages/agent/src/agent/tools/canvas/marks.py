@@ -33,6 +33,9 @@ def _normalized(value: object) -> object:
 Kind = Annotated[Literal["hint", "question", "defect"], BeforeValidator(_normalized)]
 Shape = Annotated[Literal["point", "region", "line", "path", "polygon"], BeforeValidator(_normalized)]
 
+Finding = Annotated[Literal["deviation", "undecidable", "met", "not_read"], BeforeValidator(_normalized)]
+MAX_FINDING_LINK = 80
+
 
 class AnnotationProposal(BaseModel):
     page: int
@@ -45,7 +48,12 @@ class AnnotationProposal(BaseModel):
     kind: Kind
     body: str
     basis: str | None = None
+    finding: Finding | None = None
+    link: str | None = None
+    subject: str | None = None
 
+
+MAX_FINDING_SUBJECT = 120
 
 _PROPOSED = (
     "These are PROPOSALS: NOTHING has been confirmed YET. They appear in the document as proposals from you "
@@ -60,6 +68,12 @@ _STATUS_LABELS = {
     "open": "open",
     "resolved": "resolved",
     "dismissed": "dismissed",
+}
+_FINDING_LABELS = {
+    "deviation": "finding: deviation",
+    "undecidable": "finding: undecidable",
+    "met": "finding: met",
+    "not_read": "finding: area not read",
 }
 _LIVE = ("proposed", "open")
 
@@ -127,10 +141,18 @@ def _reply_lines(replies: list[Any]) -> list[str]:
 def _annotation_lines(item: dict[str, Any]) -> list[str]:
     kind = _KIND_LABELS.get(str(item.get("kind")), _text(item.get("kind")))
     status = _STATUS_LABELS.get(str(item.get("status")), _text(item.get("status")))
-    head = f"No. {item.get('number')} · p. {item.get('page')} · {kind} · {status} · by {_author(item)}"
+    finding = _FINDING_LABELS.get(str(item.get("finding")))
+    what = f"{kind} · {finding}" if finding else kind
+    head = f"No. {item.get('number')} · p. {item.get('page')} · {what} · {status} · by {_author(item)}"
     lines = [head, f"  {_clipped(item.get('body'), MAX_LISTED_BODY)}"]
     if basis := _text(item.get("basis")):
-        lines.append(f"  Basis: {basis}")
+        lines.append(f"  {'Evidence' if finding else 'Basis'}: {basis}")
+    also = [entry for entry in item.get("alsoIn") or [] if isinstance(entry, dict)]
+    if also:
+        places = "; ".join(
+            f'"{_text(entry.get("documentName"))}" no. {entry.get("number")}, p. {entry.get("page")}' for entry in also
+        )
+        lines.append(f"  Same finding also in: {places}")
     if assignee := _text(item.get("assigneeName")):
         lines.append(f"  Assignee: {assignee}" + (f", due {_text(item.get('dueOn'))}" if item.get("dueOn") else ""))
     elif item.get("dueOn"):
@@ -226,7 +248,29 @@ def _proposal_payload(proposal: AnnotationProposal, index: int) -> dict[str, Any
         payload["points"] = points
     if basis := _text(proposal.basis):
         payload["basis"] = basis[:MAX_BASIS]
+    link = _text(proposal.link)
+    if proposal.finding:
+        if proposal.shape in MEASURE_SHAPES:
+            raise Refused(
+                f"Error: Proposal {index}: a `finding` sits on a `point` or a `region`, not on a measurement."
+            )
+        if proposal.finding == "not_read" and proposal.shape != "region":
+            raise Refused(f"Error: Proposal {index}: `not_read` marks an area: use a `region`.")
+        payload["finding"] = proposal.finding
+        if link:
+            payload["link"] = link[:MAX_FINDING_LINK]
+        if subject := _subject(proposal, index):
+            payload["subject"] = subject
+    elif link:
+        raise Refused(f"Error: Proposal {index}: `link` joins findings; give the proposal a `finding`.")
     return payload
+
+
+def _subject(proposal: AnnotationProposal, index: int) -> str | None:
+    subject = _text(proposal.subject)
+    if subject and len(subject) > MAX_FINDING_SUBJECT:
+        raise Refused(f"Error: Proposal {index}: `subject` has at most {MAX_FINDING_SUBJECT} characters.")
+    return subject or None
 
 
 def _coerced(proposals: list[Any]) -> list[AnnotationProposal]:
@@ -262,10 +306,33 @@ def _on(body: dict[str, Any]) -> str:
     return f" on „{body['documentName']}“" if body.get("documentName") else " on the document"
 
 
+_SET_ASIDE_REASONS = {
+    "intended": "intended",
+    "agreed_with_client": "agreed with the client",
+    "not_relevant": "not relevant here",
+}
+
+
+def render_not_raised(body: dict[str, Any]) -> str:
+    held = [item for item in body.get("notRaised") or [] if isinstance(item, dict)]
+    if not held:
+        return ""
+    each = "; ".join(
+        f"no. {item.get('number')} on p. {item.get('page')}: "
+        f"{_SET_ASIDE_REASONS.get(str(item.get('reason')), str(item.get('reason')))}"
+        + (f" ({item.get('setAsideByName')})" if item.get("setAsideByName") else "")
+        for item in held
+    )
+    return (
+        f" Not raised again: {len(held)} finding(s) a person set aside earlier at the same place ({each}). "
+        "Say so in one quiet line; do not propose them again."
+    )
+
+
 def render_proposed(body: dict[str, Any]) -> str:
     proposed = _proposed(body)
     where = ", ".join(f"no. {item.get('number')} on p. {item.get('page')}" for item in proposed)
-    return f"Proposed: {len(proposed)} annotation(s){_on(body)} ({where}). {_PROPOSED}"
+    return f"Proposed: {len(proposed)} annotation(s){_on(body)} ({where}). {_PROPOSED}{render_not_raised(body)}"
 
 
 def create_payload(proposals: list[Any]) -> dict[str, Any]:
@@ -275,7 +342,10 @@ def create_payload(proposals: list[Any]) -> dict[str, Any]:
 def render_created(body: dict[str, Any]) -> str:
     created = _set_marks(body, "created")
     where = ", ".join(f"no. {item.get('number')} on p. {item.get('page')}" for item in created)
-    return f"Set: {len(created)} annotation(s){_on(body)} ({where}), open, in the name of the person who asked you to."
+    return (
+        f"Set: {len(created)} annotation(s){_on(body)} ({where}), open, in the name of the person who asked you to."
+        f"{render_not_raised(body)}"
+    )
 
 
 def _box(item: dict[str, Any]) -> dict[str, Any]:

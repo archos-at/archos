@@ -76,7 +76,11 @@ export async function startDevServer() {
     WORKOS_COOKIE_PASSWORD: 'a11y-audit-placeholder-cookie-password-32+',
   }
   const env = { ...placeholder, ...process.env, NEXT_TELEMETRY_DISABLED: '1' }
-  for (const step of ['scripts/copy-pdfjs-assets.mjs', 'scripts/copy-excalidraw-assets.mjs']) {
+  for (const step of [
+    'scripts/copy-pdfjs-assets.mjs',
+    'scripts/copy-excalidraw-assets.mjs',
+    'scripts/copy-view-libs.mjs',
+  ]) {
     await run(process.execPath, [step], env)
   }
   const next = require.resolve('next/dist/bin/next')

@@ -135,6 +135,40 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: 'features/documents/components/document-revisions.tsx' },
     chat: { card: 'revision_compare', component: 'features/cards/components/RevisionCompareCard.tsx' },
   },
+  recheckMarks: {
+    summary: 'Say what became of each open mark of an older revision on the newer one, then resolve or carry it',
+    operations: ['annotation-recheck'],
+    canvas: { component: 'features/documents/components/revision-compare/recheck-list.tsx' },
+    chat: { step: 'action' },
+  },
+  sitePhotoCheck: {
+    summary: 'Say which open marks a site photo shows and whether each looks fixed, then close one or say not yet',
+    operations: ['site-photo-check', 'site-photo-check-get', 'site-photo-proposal-decide'],
+    canvas: { component: 'features/documents/components/review/site-photo-proposals.tsx' },
+    chat: { step: 'action' },
+  },
+  planCheck: {
+    summary: 'Check plans against each other: a check plan a person starts, its findings set on the sheets',
+    operations: [
+      'plan-check-create',
+      'plan-check-get',
+      'plan-check-list',
+      'plan-check-update',
+      'plan-check-start',
+      'plan-check-point-record',
+      'plan-check-finding-add',
+      'plan-check-finish',
+      'plan-check-cancel',
+    ],
+    canvas: { component: 'features/documents/components/review/plan-check-action.tsx' },
+    chat: { card: 'plan_check', component: 'features/plan-checks/components/plan-check-card.tsx' },
+  },
+  setFindingAside: {
+    summary: 'Set a finding aside with its reason, so a later check does not raise it again; and undo it',
+    operations: ['annotation-set-aside', 'annotation-set-aside-undo'],
+    canvas: { component: 'features/plan-checks/components/set-aside.tsx' },
+    chat: { card: 'operation_proposal', component: 'features/cards/components/ProposalReceipt.tsx' },
+  },
   askAboutBox: {
     summary: 'Draw a box on a page and ask about it; ' + PRODUCT_NAME + ' answers in context of that box',
     canvas: { component: 'features/documents/hooks/use-canvas-ask.ts' },
@@ -144,6 +178,11 @@ export const SURFACE_CAPABILITIES = {
     summary: 'Select part of an answer and ask about it; the next answer is about exactly that part',
     canvas: { exempt: 'The canvas shows a document, not an answer; its form of this is the box drawn on a page (askAboutBox)' },
     chat: { component: 'features/chat/components/AnswerExcerptAsk.tsx' },
+  },
+  askFromView: {
+    summary: 'A view in an answer proposes a follow-up question; it lands in the composer, and the person sends it',
+    canvas: { exempt: 'The canvas shows documents, whose HTML is foreign and gets no back-channel' },
+    chat: { component: 'features/chat/view-ask.tsx' },
   },
   readSelectedRegion: {
     summary: PRODUCT_NAME + ' reads what the person selected or points at when the question says "here"',
@@ -170,17 +209,29 @@ export const SURFACE_CAPABILITIES = {
     chat: { component: 'features/chat/components/ViewerActionRow.tsx' },
   },
   measureOnSheet: {
-    summary: 'Measure a distance, a path or an area on a page of a PDF drawing, tied to its linework, and keep it on the sheet',
+    summary: 'Measure a distance, a path, an area or every room on a page of a PDF drawing, tied to its linework, and keep it on the sheet',
     tool: 'drawing_measure',
-    operations: ['document-measure', 'drawing-measure'],
+    operations: ['document-measure', 'drawing-measure', 'document-rooms-keep'],
     canvas: { component: `${REVIEW}/measure/measure-layer.tsx` },
     chat: { step: 'action' },
+  },
+  findingsFromCount: {
+    summary: 'Turn every place a count of a symbol found into a finding on the sheet, in one step',
+    operations: ['annotation-batch-create'],
+    canvas: { component: `${REVIEW}/measure/count-findings.tsx` },
+    chat: { card: 'operation_proposal', component: 'features/cards/components/ProposalReceipt.tsx' },
   },
   calibrateScale: {
     summary: 'Calibrate a drawing’s scale: two points on a page, their true length and the region the scale holds for',
     operations: ['drawing-calibration-list', 'drawing-calibration-set', 'drawing-calibration-withdraw'],
     canvas: { component: 'features/documents/components/review/measure/scale-control.tsx' },
     chat: { card: 'operation_proposal', component: 'features/cards/components/CalibrationProposalPreview.tsx' },
+  },
+  roomScheduleCheck: {
+    summary: 'Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations',
+    operations: ['project-room-schedule-compare'],
+    canvas: { component: `${REVIEW}/room-schedule/room-schedule-panel.tsx` },
+    chat: { step: 'action' },
   },
 } as const satisfies Readonly<Record<string, SurfaceCapability>>
 
@@ -191,6 +242,7 @@ export const CANVAS_RELATED_OPERATIONS = [
   'document-revision-compare',
   'document-revision-candidates',
   'document-revision-link-set',
+  'project-room-schedule-compare',
 ] as const
 
 export function isCanvasOperation(name: string): boolean {

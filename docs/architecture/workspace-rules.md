@@ -17,9 +17,9 @@ root: they are other process types of the same image.
 
 ## What the gate does not cover
 
-`next build` typechecks production code only (`tsconfig.build.json`); run
-`task workspace:types` (`bun check`, TypeScript 7's checker) for the specs. Bun is
-the toolchain here (install, scripts, bundling the deploy scripts, type checking)
+`next build` does not typecheck (`typescript.ignoreBuildErrors`); run
+`task workspace:types` (`next typegen`, then tsrs, TypeScript 7.1's checker in Rust,
+ADR-0209). Bun is the toolchain here (install, scripts, bundling the deploy scripts)
 and Node the runtime (ADR-0103): run scripts without `--bun`, which exports
 `NODE_OPTIONS=--bun` and kills Turbopack's PostCSS step.
 
@@ -38,6 +38,7 @@ and Node the runtime (ADR-0103): run scripts without `--bun`, which exports
 | Add or change a capability on the review canvas or in the chat (a mark action, a pointer, a look, a compare, a box to ask about) | Give it an entry in `bff/surface-parity/parity.config.ts`: its canvas form and its chat form, each a rendering, an `exempt` reason or a `gap` naming the slice that closes it. Regenerate `tests/fixtures/surface-parity.json` with `task generate`. [`agent-surface.md`](../architecture/agent-surface.md#surface-parity-canvas-and-chat) | `surface-parity/parity.config.spec.ts`; `packages/agent/tests/tools/test_surface_parity.py` for a canvas-group tool or `look` |
 | Write anything an agent reads: an operation's name, summary or description, a schema's `.describe()`, a refusal or result text under `bff/agent-api/` | English, one word per concept, the glossary's word ([Agent surface and standard terms](../glossary.md#agent-surface-and-standard-terms)); German only for domain data, listed in the spec's `DOMAIN_DATA` with a reason. A route's own refusal reaches an agent in English through `getLocale()` | `bff/agent-api/english-only.spec.ts` |
 | Write an endpoint | Route is a thin adapter, service owns logic and authorization, repository owns the SQL and bounds every list | Review. `publicApiRoute` needs an ADR |
+| Write a route handler outside `apiRoute` / `internalApiRoute` / `publicApiRoute` | Read the request or `await connection()` before reading the environment. Cache Components (`cacheComponents` in `next.config.ts`) prerenders a `GET` that reads neither, and it serves build-time values. The factories already run per request | Review |
 | Query the `documents` table, or a table carrying one document's facts (versions, roles, IFC models and elements, Prüfbuch confirmations, assignments) | Take a `DocumentReader` and AND `documentVisibleTo(reader)` (`bff/documents/visibility.ts`) into THAT query's WHERE; a session's item path loads the row with `findDocumentForSession`. A person's upload is held from everyone but its uploader and reviewers until its screening of the bytes it holds passes (ADR-0086). Make an `internalRead(why)` or the reviewer's reader only where the spec lists it; a person-facing path takes `shelfReaderFor` | `documents/document-visibility.spec.ts`, unless one of its allowlists says why |
 | Read a raw `sql<T>` result | Coerce at the repository boundary (`new Date(row.x)`, `Number(row.x)`) | Nothing. `tsc` believes the annotation and you get `toISOString is not a function` at runtime |
 | Reach for `any` | Use the real type, `Partial<T>`, `unknown`, or the fixtures in `@/test-utils/*` | `typescript/no-explicit-any` is an error in `.oxlintrc.json`, in tests too |

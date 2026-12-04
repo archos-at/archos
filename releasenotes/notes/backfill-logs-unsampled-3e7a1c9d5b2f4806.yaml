@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-18
 operators:
   - >
     Every backfill count line of a deploy now reaches PostHog Logs. The log

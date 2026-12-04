@@ -57,9 +57,10 @@ export function documentShelf(doc: {
   return null
 }
 
-export function binShelfOf(folder: { scope: string; projectId: string | null }): SharedShelf | null {
+export function binShelfOf(folder: { scope: string; projectId: string | null; ownerUserId: string | null }): DocumentShelf | null {
   if (folder.scope === 'project' && folder.projectId) return projectShelf(folder.projectId)
   if (folder.scope === 'office_shelf') return OFFICE_SHELF
+  if (folder.scope === 'personal' && folder.ownerUserId) return personalShelf(folder.ownerUserId)
   return null
 }
 

@@ -195,6 +195,21 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
     assert mod.plan_pull_request(base, week=WEEK)[0] == build
 
 
+def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, repo):
+    write(repo, {"releasenotes/notes/a.yaml": "features:\n  - one\n", "scripts/release_notes.py": "pass\n"})
+    base = git(repo, "rev-parse", "HEAD")
+    pushed = mod.hashes("HEAD", week=WEEK)
+    git(repo, "checkout", "-q", "-b", "note")
+    write(repo, {"releasenotes/notes/b.yaml": "fixes:\n  - two\n"})
+
+    after = mod.hashes("HEAD", week=WEEK)
+    assert [name for name in after if after[name] != pushed[name]] == ["frontend", "web"]
+    assert mod.plan_pull_request(base, week=WEEK)[0] == [], "a note alone builds no image on a pull request"
+
+    write(repo, {"scripts/release_notes.py": "print()\n"})
+    assert [entry["name"] for entry in mod.plan_pull_request(base, week=WEEK)[0]] == ["frontend", "web"]
+
+
 def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
     git(repo, "mv", "apps/website", "site-before-the-move")
     git(repo, "commit", "-q", "-m", "the old layout")

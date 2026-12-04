@@ -19,6 +19,8 @@ import { AsksYouChip } from '@/components/ui/asks-you-chip'
 import type { BulkReingestProgress } from '../hooks/use-bulk-reingest'
 import { FolderReadState } from './folder-read-state'
 import { DocumentFindingsSection, useOpenOnFindingsLink } from './document-findings-panel'
+import { SheetIndexSection } from './sheet-index-section'
+import type { SheetListResponse } from '@/lib/sheets/sheet-wire'
 import { BRIEF_CHEVRON, BriefDisclosure } from './brief-disclosure'
 import type { MissingDocument } from '@/lib/document-roles/prompt-loader'
 import {
@@ -66,6 +68,7 @@ export interface FolderBriefProps {
   onLoadDetails?: () => void
   detailsLoading?: boolean
   findings?: { projectId: string; response: DocumentFindingsResponse } | null
+  sheets?: { projectId: string; response: SheetListResponse } | null
   hasSubfolders?: boolean
 }
 
@@ -83,6 +86,7 @@ export function FolderBrief({
   onLoadDetails,
   detailsLoading = false,
   findings,
+  sheets,
   hasSubfolders = false,
 }: FolderBriefProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
@@ -178,6 +182,7 @@ export function FolderBrief({
             />
             {found && <DocumentFindingsSection projectId={found.projectId} response={found.response} />}
             {folderName === null && missing && missing.length > 0 && <MissingSection missing={missing} />}
+            {folderName === null && sheets && <SheetIndexSection projectId={sheets.projectId} response={sheets.response} />}
             {brief.partial ? (
               <DeferredAboutSection tally={tally} onLoadDetails={onLoadDetails} loading={detailsLoading} />
             ) : (

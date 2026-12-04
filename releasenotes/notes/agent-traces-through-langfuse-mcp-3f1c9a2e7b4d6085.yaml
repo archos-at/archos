@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-17
 operators:
   - >
     Platform owners can read agent traces from their own AI assistant through

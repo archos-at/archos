@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-10-28
 fixes:
   - >
     Piloti now answers in the language you ask in, also when the project's documents are in German, and no longer

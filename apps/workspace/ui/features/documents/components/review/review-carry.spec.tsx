@@ -107,7 +107,7 @@ describe('a mark goes on with the current Fassung', () => {
     render(<Harness transport={scriptedRoom().transport} />)
 
     const bar = await screen.findByTestId('review-earlier-bar')
-    expect(bar).toHaveTextContent('Open from earlier revisions: 2')
+    expect(bar).toHaveTextContent('2 open annotations from earlier revisions')
     await userEvent.click(within(bar).getByTestId('review-carry-all-earlier'))
 
     await waitFor(() => expect(patched.map((patch) => patch.annotationId)).toEqual(['ann_1', 'ann_2']))
@@ -195,7 +195,7 @@ describe('a mark goes on with the current Fassung', () => {
 
     expect(await within(bar).findByText('Not every annotation could be carried on. Please try again.')).toBeInTheDocument()
     expect(counts.patches).toBe(30)
-    expect(bar).toHaveTextContent('Open from earlier revisions: 2')
+    expect(bar).toHaveTextContent('2 open annotations from earlier revisions')
   })
 
   it('lists the open marks of the document this one replaces, read-only, and carries one on as a mark of this one', async () => {
@@ -223,12 +223,15 @@ describe('a mark goes on with the current Fassung', () => {
     )
 
     const group = await screen.findByTestId('review-carried-group')
-    expect(group).toHaveTextContent('From revision “Grundriss Index B.pdf”')
+    expect(group).toHaveAccessibleName('From revision “Grundriss Index B.pdf”')
+    expect(group).toHaveTextContent('2 open annotations from “Grundriss Index B.pdf”')
+    expect(within(group).queryByTestId('review-carried-row')).toBeNull()
+    expect(within(group).getByTestId('review-carry-all-from')).toHaveTextContent('Carry over')
+    await userEvent.click(within(group).getByTestId('review-carried-toggle'))
     const rows = within(group).getAllByTestId('review-carried-row')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('Brüstung unter 1,00 m')
     expect(within(rows[1] as HTMLElement).queryByTestId('review-carry-from')).toBeNull()
-    expect(within(group).queryByTestId('review-carry-all-from')).toBeNull()
     expect(within(group).queryByTestId('review-row')).toBeNull()
 
     await userEvent.click(within(group).getByRole('button', { name: 'Carry annotation 4 to the current revision' }))
@@ -261,6 +264,7 @@ describe('a mark goes on with the current Fassung', () => {
     expect(within(group).queryByTestId('review-carried-row')).toBeNull()
 
     await userEvent.click(within(group).getByRole('button', { name: 'Try again' }))
+    await userEvent.click(within(group).getByTestId('review-carried-toggle'))
 
     expect(await within(group).findByTestId('review-carried-row')).toHaveTextContent('Brüstung unter 1,00 m')
     expect(within(group).queryByTestId('review-carried-error')).toBeNull()

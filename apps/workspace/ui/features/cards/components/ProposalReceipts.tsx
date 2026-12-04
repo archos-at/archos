@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -16,6 +16,7 @@ import { useServerProposal } from '../hooks/use-server-proposal'
 import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
 import { humanizeKey, isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
 import { OperationList } from './FileOperationRows'
+import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
 import { ProposalReceipt } from './ProposalReceipt'
 
@@ -198,6 +199,17 @@ export function OperationReceipt({
     setRead((now) => new Set(now).add(key))
   }
   const unread = rows.filter((row, index) => row.long && !read.has(rowKey(row, index))).length
+  const group = useProposalGroup()
+  const readiness = proposal?.status !== 'proposed' ? 'decided' : unread === 0 ? 'ready' : 'waiting'
+  useEffect(() => {
+    group?.report(proposalId, readiness)
+  }, [group, proposalId, readiness])
+  const refresh = useRef(server.refresh)
+  refresh.current = server.refresh
+  const applied = group?.applied ?? 0
+  useEffect(() => {
+    if (applied > 0) refresh.current()
+  }, [applied])
 
   return (
     <ProposalReceipt

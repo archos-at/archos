@@ -1,10 +1,12 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { PayloadTooLargeError } from '@/lib/api/errors'
+import { ApiError, PayloadTooLargeError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { contentDisposition } from '@/lib/documents/content-disposition'
 import { AGENT_FILE_MAX_BYTES } from '@/lib/documents/agent-file-types'
+import { htmlViewResponse } from '@/lib/html-views/respond'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { decodeTextBytes } from '@/lib/text/decode-text'
 import { fetchDraftFromBackend } from './draft-backend'
 import { draftFileName, draftFileType, type DraftFileType } from './draft-media'
 
@@ -50,5 +52,23 @@ export async function downloadConversationDraft(
       'Cache-Control': 'private, no-cache',
       ETag: draft.etag,
     },
+  })
+}
+
+export async function viewConversationDraft(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+): Promise<Response> {
+  const draft = await readConversationDraftBytes(session, conversationId, path)
+  if (draft.type.preview !== 'html') {
+    throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Only an HTML draft opens as a view', {
+      extension: draft.type.extension,
+    })
+  }
+  return htmlViewResponse(decodeTextBytes(draft.bytes).text, {
+    trust: 'agent',
+    filename: draft.filename,
+    etag: draft.etag,
   })
 }

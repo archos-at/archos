@@ -1,0 +1,217 @@
+import 'server-only'
+import { isApiError } from '@/lib/api/api-error'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
+import { moveDocumentToFolder, type MoveDocumentOutcomeResult } from '@/lib/documents/move-to-folder'
+import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
+import type { DocumentMoveRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
+import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
+import { findDocumentMoveRun, updateDocumentMoveRun } from './repository'
+import type { MoveConflict, MovedItem, MoveItem, MoveRefusal, MoveRefusalReason } from './types'
+
+export const MOVE_SLICE_ITEMS = 10
+export const MOVE_SLICE_BUDGET_MS = 120_000
+
+type DocumentOutcome =
+  | { moved: MovedItem; placeIn: string | null }
+  | { conflict: MoveConflict['conflict'] }
+  | { reason: MoveRefusalReason }
+
+export function refusalOf(error: unknown): MoveRefusalReason {
+  if (!isApiError(error)) return 'failed'
+  if (error.status === 403) return 'forbidden'
+  if (error.status === 404) return 'gone'
+  const code = (error.details as { code?: unknown } | undefined)?.code
+  if (error.status === 409 && code === IFC_IN_RESTRICTED_FOLDER) return 'ifc_restricted'
+  return 'failed'
+}
+
+export function documentRefusalOf(message: string): MoveRefusalReason {
+  if (/not found|moved since/i.test(message)) return 'gone'
+  if (/still being processed/i.test(message)) return 'in_flight'
+  return 'failed'
+}
+
+export function folderRefusalOf(message: string): MoveRefusalReason {
+  if (message === FOLDER_NAME_TAKEN) return 'name_taken'
+  if (/into itself|own subfolder/i.test(message)) return 'into_itself'
+  if (/not found/i.test(message)) return 'gone'
+  return 'failed'
+}
+
+async function moveDocument(
+  session: AuthorizedSession,
+  run: DocumentMoveRun,
+  item: Pick<MoveItem, 'id' | 'from' | 'choice'>,
+  folderId: string | null,
+  expectedFolderId?: string | null
+): Promise<DocumentOutcome> {
+  try {
+    if (run.scope === 'office_shelf') {
+      const { assertMoveKeepsOutOfStandards } = await import('@/lib/office-shelf/service')
+      await assertMoveKeepsOutOfStandards(session, item.id, folderId)
+    }
+    const result: MoveDocumentOutcomeResult = await moveDocumentToFolder(
+      { documentId: item.id, folderId, onConflict: item.choice, expectedFolderId },
+      session,
+      { deferPlacement: true }
+    )
+    if (!result.ok) return result.conflict ? { conflict: result.conflict } : { reason: documentRefusalOf(result.error) }
+    const renamed = item.choice === 'keep_both' && result.document.filename ? { filename: result.document.filename } : {}
+    const replaced = result.replacedInto ? { replacedInto: result.replacedInto } : {}
+    return {
+      moved: { kind: 'document', id: item.id, from: item.from, ...renamed, ...replaced },
+      placeIn: result.placementDue?.projectId ?? null,
+    }
+  } catch (error) {
+    const reason = refusalOf(error)
+    if (reason === 'failed') console.warn(`[move-run] moving document ${item.id} failed:`, error)
+    return { reason }
+  }
+}
+
+async function moveFolder(
+  session: AuthorizedSession,
+  run: DocumentMoveRun,
+  folderId: string,
+  parentId: string | null
+): Promise<MoveRefusalReason | null> {
+  try {
+    const outcome = await folderMoveOf(session, run, folderId, parentId)
+    return outcome.ok ? null : folderRefusalOf(outcome.error)
+  } catch (error) {
+    const reason = refusalOf(error)
+    if (reason === 'failed') console.warn(`[move-run] moving folder ${folderId} failed:`, error)
+    return reason
+  }
+}
+
+async function folderMoveOf(
+  session: AuthorizedSession,
+  run: DocumentMoveRun,
+  folderId: string,
+  parentId: string | null
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (run.scope === 'project' && run.projectId) {
+    const { updateProjectFolder } = await import('@/lib/projects/folder-service')
+    return updateProjectFolder({ projectId: run.projectId, folderId, parentId }, session)
+  }
+  if (run.scope === 'office_shelf') {
+    const { updateOfficeShelfFolder } = await import('@/lib/office-shelf/folder-service')
+    return updateOfficeShelfFolder(session, { folderId, parentId })
+  }
+  const { updatePersonalShelfFolder } = await import('@/lib/personal-shelf/folder-service')
+  return updatePersonalShelfFolder(session, { folderId, parentId })
+}
+
+async function placeMoved(organizationId: string, projectIds: ReadonlySet<string>): Promise<void> {
+  if (projectIds.size === 0) return
+  const { placeProjectDocuments } = await import('@/lib/projects/collection-placement')
+  for (const projectId of projectIds) {
+    try {
+      await placeProjectDocuments(organizationId, projectId)
+    } catch (error) {
+      console.warn(`[move-run] placement of project ${projectId} failed; the placement sweep finishes it`, error)
+    }
+  }
+}
+
+async function ownWorkingRun(
+  session: AuthorizedSession,
+  runId: string,
+  status: 'moving' | 'returning'
+): Promise<DocumentMoveRun | null> {
+  const run = await findDocumentMoveRun(session.organizationId, runId)
+  return run && run.status === status && run.requestedBy === session.userId ? run : null
+}
+
+function sliceOf<T>(items: readonly T[], from: number): { take: () => T | undefined; next: () => number } {
+  const started = Date.now()
+  let at = from
+  return {
+    take: () => {
+      if (at >= items.length || at - from >= MOVE_SLICE_ITEMS || Date.now() - started > MOVE_SLICE_BUDGET_MS) return undefined
+      at += 1
+      return items[at - 1]
+    },
+    next: () => at,
+  }
+}
+
+export async function runMoveItemsSlice(
+  session: AuthorizedSession,
+  payload: DocumentMoveRunPayload
+): Promise<JobSliceResult<DocumentMoveRunPayload>> {
+  const run = await ownWorkingRun(session, payload.runId, 'moving')
+  if (!run) return { done: true, payload }
+  const moved = [...run.moved]
+  const refusals: MoveRefusal[] = [...run.refusals]
+  const conflicts: MoveConflict[] = [...run.conflicts]
+  const placeIn = new Set<string>()
+  const slice = sliceOf(run.items, run.cursor)
+  for (let item = slice.take(); item !== undefined; item = slice.take()) {
+    if (item.kind === 'folder') {
+      const reason = await moveFolder(session, run, item.id, run.targetFolderId)
+      if (reason) refusals.push({ kind: 'folder', id: item.id, reason })
+      else moved.push({ kind: 'folder', id: item.id, from: item.from })
+      continue
+    }
+    const outcome = await moveDocument(session, run, item, run.targetFolderId)
+    if ('conflict' in outcome) conflicts.push({ documentId: item.id, conflict: outcome.conflict })
+    else if ('reason' in outcome) refusals.push({ kind: 'document', id: item.id, reason: outcome.reason })
+    else {
+      moved.push(outcome.moved)
+      if (outcome.placeIn) placeIn.add(outcome.placeIn)
+    }
+  }
+  await placeMoved(session.organizationId, placeIn)
+  const cursor = slice.next()
+  const finished = cursor >= run.items.length
+  const saved = await updateDocumentMoveRun(
+    session.organizationId,
+    run.id,
+    ['moving'],
+    { cursor, moved, refusals, conflicts, ...(finished ? { status: 'moved', finishedAt: new Date() } : {}) },
+    { cursor: run.cursor }
+  )
+  return { done: finished || !saved, payload }
+}
+
+export async function runReturnMovedItemsSlice(
+  session: AuthorizedSession,
+  payload: DocumentMoveRunPayload
+): Promise<JobSliceResult<DocumentMoveRunPayload>> {
+  const run = await ownWorkingRun(session, payload.runId, 'returning')
+  if (!run) return { done: true, payload }
+  const returned = [...run.returned]
+  const returnFailures: MoveRefusal[] = [...run.returnFailures]
+  const placeIn = new Set<string>()
+  const slice = sliceOf(run.moved, run.returnCursor)
+  for (let item = slice.take(); item !== undefined; item = slice.take()) {
+    if (item.replacedInto) continue
+    if (item.kind === 'folder') {
+      const reason = await moveFolder(session, run, item.id, item.from)
+      if (reason) returnFailures.push({ kind: 'folder', id: item.id, reason })
+      else returned.push(item)
+      continue
+    }
+    const outcome = await moveDocument(session, run, { id: item.id, from: run.targetFolderId }, item.from, run.targetFolderId)
+    if ('conflict' in outcome) returnFailures.push({ kind: 'document', id: item.id, reason: 'name_taken' })
+    else if ('reason' in outcome) returnFailures.push({ kind: 'document', id: item.id, reason: outcome.reason })
+    else {
+      returned.push(item)
+      if (outcome.placeIn) placeIn.add(outcome.placeIn)
+    }
+  }
+  await placeMoved(session.organizationId, placeIn)
+  const returnCursor = slice.next()
+  const finished = returnCursor >= run.moved.length
+  const saved = await updateDocumentMoveRun(
+    session.organizationId,
+    run.id,
+    ['returning'],
+    { returnCursor, returned, returnFailures, ...(finished ? { status: 'returned', finishedAt: new Date() } : {}) },
+    { returnCursor: run.returnCursor }
+  )
+  return { done: finished || !saved, payload }
+}

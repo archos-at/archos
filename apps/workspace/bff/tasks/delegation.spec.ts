@@ -30,9 +30,8 @@ vi.mock('@/lib/documents/repository', () => ({ findProjectDocumentsByFilenames: 
 
 import { ConversationConfinedError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { recordedRestrictedFolders } from '@/lib/conversations/restricted-use'
-import type { AccessFolder } from '@/lib/authz/folder-access'
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
-import { findProjectDocumentsByFilenames, type DocumentListRow } from '@/lib/documents/repository'
+import { findProjectDocumentsByFilenames } from '@/lib/documents/repository'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -44,7 +43,6 @@ import { resolveSkillSnapshot } from '@/lib/skills/service'
 import * as repository from './repository'
 import { recordSubmission } from './run-moves'
 import {
-  commissionResearchRun,
   delegateTask,
   isDelegatableTaskKind,
   TASK_GOAL_MAX_CHARS,
@@ -491,170 +489,9 @@ describe('what a delegated run is told to produce', () => {
 })
 
 
-describe('commissionResearchRun — an escalated question becomes a run', () => {
-  const THREAD = 's_where_it_was_asked'
-  const QUESTION = 'Gilt für das Atrium in Haus A OIB 2 oder OIB 2.3? Bitte mit den Wiener Abweichungen.'
-
-  it('writes one run with no definition behind it, in the thread it was asked in', async () => {
-    const result = await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-    })
-
-    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
-    expect(inserted).toMatchObject({
-      definitionId: null,
-      kind: 'deep-research',
-      trigger: 'delegated',
-      triggeredBy: 'user_asker',
-      status: 'queued',
-      requesterUserId: 'user_asker',
-      projectId: PROJECT,
-    })
-    expect(inserted.plan?.prompt).toBe(QUESTION)
-    expect(inserted.title).toBe('Gilt für das Atrium in Haus A OIB 2 oder OIB 2.3?')
-
-    expect(vi.mocked(submitAgentRun).mock.calls[0][0]).toMatchObject({
-      output: 'deep-research',
-      conversationId: THREAD,
-      runId: 'run-1',
-    })
-    expect(createTaskThread).not.toHaveBeenCalled()
-
-    expect(result).toEqual({
-      runId: 'run-1',
-      runMessageId: 'msg-run-1',
-      conversationId: THREAD,
-      status: 'running',
-    })
-  })
-
-  it('composes what the turn already settled below the question, and keeps it out of the title', async () => {
-    await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-      context: 'Frage: Welches Geschoss? Antwort: Das Erdgeschoss.',
-    })
-
-    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
-    expect(inserted.plan?.prompt).toBe(
-      `${QUESTION}\n\nWas in der Unterhaltung bereits geklärt wurde:\nFrage: Welches Geschoss? Antwort: Das Erdgeschoss.`,
-    )
-    expect(inserted.title).toBe('Gilt für das Atrium in Haus A OIB 2 oder OIB 2.3?')
-  })
-
-  it('carries the Rahmen and the Unterlagen onto the run and to the worker, and the context as the clarifier result', async () => {
-    const documents = {
-      basis: [{ name: 'Einreichplan.pdf', title: 'Einreichplan EG', shelf: 'project' }],
-      excluded: [{ name: 'alt.pdf' }],
-    }
-    await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-      context: 'Frage: Welches Geschoss? Antwort: Das Erdgeschoss.',
-      dataSources: ['knowledge_base'],
-      documents,
-    })
-
-    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
-    expect(inserted.plan).toMatchObject({
-      dataSources: ['knowledge_base'],
-      context: 'Frage: Welches Geschoss? Antwort: Das Erdgeschoss.',
-      documents,
-    })
-    expect(vi.mocked(submitAgentRun).mock.calls[0][0]).toMatchObject({
-      dataSources: ['knowledge_base'],
-      clarifierResult: 'Frage: Welches Geschoss? Antwort: Das Erdgeschoss.',
-      documents,
-    })
-  })
-
-  it('records no Unterlagen when the lists are empty', async () => {
-    await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-      documents: { basis: [], excluded: [] },
-    })
-    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
-    expect(inserted.plan).not.toHaveProperty('documents')
-  })
-
-  it('asks for the same permissions handing over a task asks for', async () => {
-    await commissionResearchRun(session, { projectId: PROJECT, conversationId: THREAD, question: QUESTION })
-    expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT, [
-      'project:edit',
-      'project:documents:write',
-    ])
-  })
-
-  it('refuses a question that says nothing, and one past the bound', async () => {
-    await expect(
-      commissionResearchRun(session, { projectId: PROJECT, conversationId: THREAD, question: '   ' }),
-    ).rejects.toBeInstanceOf(UnprocessableError)
-    await expect(
-      commissionResearchRun(session, {
-        projectId: PROJECT,
-        conversationId: THREAD,
-        question: 'x'.repeat(TASK_GOAL_MAX_CHARS + 1),
-      }),
-    ).rejects.toBeInstanceOf(UnprocessableError)
-    expect(repository.insertRun).not.toHaveBeenCalled()
-  })
-
-  it('records a refused submission as a failed run instead of throwing', async () => {
-    vi.mocked(submitAgentRun).mockRejectedValue(new JobSubmitError('backend unreachable', 502))
-
-    const result = await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-    })
-
-    expect(result.status).toBe('failed')
-    expect(vi.mocked(repository.closeActiveRun).mock.calls[0][2]).toEqual({
-      status: 'failed',
-      error: 'backend unreachable',
-    })
-  })
-
-  it('lets a refused gate through: there is no run to record yet', async () => {
-    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError('Unknown project'))
-    await expect(
-      commissionResearchRun(session, { projectId: PROJECT, conversationId: THREAD, question: QUESTION }),
-    ).rejects.toBeInstanceOf(NotFoundError)
-    expect(repository.insertRun).not.toHaveBeenCalled()
-  })
-})
-
 describe('nothing is handed over from a conversation that drew on a restricted folder (ADR-0087)', () => {
   const THREAD = 's_confined'
   const RESTRICTED = '01234567-89ab-4cde-8f01-23456789abcd'
-  const QUESTION = 'Welches Honorar ist für LP 5 vereinbart?'
-
-  it('refuses a research run from a thread that recorded a restricted folder, in German, before any row exists', async () => {
-    vi.mocked(recordedRestrictedFolders).mockResolvedValue([RESTRICTED])
-    const error = await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-    }).catch((caught: unknown) => caught)
-
-    expect(error).toBeInstanceOf(ConversationConfinedError)
-    expect((error as ConversationConfinedError).action).toBe('deepResearch')
-    expect((error as ConversationConfinedError).message).toContain('keine Tiefenrecherche')
-    expect(recordedRestrictedFolders).toHaveBeenCalledWith(THREAD, 'org_1')
-    expect(repository.insertRun).not.toHaveBeenCalled()
-    expect(submitAgentRun).not.toHaveBeenCalled()
-  })
-
-  it('commissions a research run from a thread that recorded nothing, whatever its socket could search', async () => {
-    await commissionResearchRun(session, { projectId: PROJECT, conversationId: THREAD, question: QUESTION })
-    expect(repository.insertRun).toHaveBeenCalled()
-  })
 
   it('refuses a task from a thread that recorded a restricted folder, in the reader’s language when one is given', async () => {
     vi.mocked(recordedRestrictedFolders).mockResolvedValue([RESTRICTED])
@@ -677,80 +514,5 @@ describe('nothing is handed over from a conversation that drew on a restricted f
     await delegateTask(session, { projectId: PROJECT, kind: 'compliance_check', goal: 'Prüf das Haus A' })
     expect(recordedRestrictedFolders).not.toHaveBeenCalled()
     expect(repository.insertDefinitionWithRun).toHaveBeenCalled()
-  })
-})
-
-describe('a run’s Unterlagen never name a document from a restricted folder (ADR-0087)', () => {
-  const THREAD = 's_open_thread'
-  const QUESTION = 'Was steht in der Abmahnung?'
-  const PERSONAL = 'folder-personal'
-  const OPEN = 'folder-plaene'
-  const TREE: AccessFolder[] = [
-    { id: PERSONAL, parentId: null, accessMode: 'custom', everyoneReads: false },
-    { id: OPEN, parentId: null, accessMode: 'inherit', everyoneReads: false },
-  ]
-  const row = (filename: string, folderId: string | null) =>
-    ({ id: `doc-${filename}`, filename, folderId }) as DocumentListRow
-
-  beforeEach(() => {
-    vi.mocked(listProjectFolderTree).mockResolvedValue(TREE)
-    vi.mocked(findProjectDocumentsByFilenames).mockImplementation(async (_project, _org, names) =>
-      [row('Abmahnung_Meier_2026.pdf', PERSONAL), row('Einreichplan.pdf', OPEN)].filter((r) =>
-        names.includes(r.filename),
-      ),
-    )
-  })
-
-  it('refuses a restricted-folder document on the Grundlage before any row exists, whoever names it', async () => {
-    const error = await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-      documents: {
-        basis: [{ name: 'Abmahnung_Meier_2026.pdf', title: 'Abmahnung Meier', shelf: 'project' }],
-        excluded: [],
-      },
-    }).catch((caught: unknown) => caught)
-
-    expect(error).toBeInstanceOf(ConversationConfinedError)
-    expect((error as ConversationConfinedError).action).toBe('planDocument')
-    expect((error as ConversationConfinedError).message).toContain('Ordner mit eingeschränktem Zugriff')
-    expect(findProjectDocumentsByFilenames).toHaveBeenCalledWith(PROJECT, 'org_1', ['Abmahnung_Meier_2026.pdf'], {
-      includeArchived: true,
-      reader: { kind: 'internal', why: 'identity' },
-    })
-    expect(repository.insertRun).not.toHaveBeenCalled()
-    expect(submitAgentRun).not.toHaveBeenCalled()
-  })
-
-  it('refuses one on the excluded list too: the plan names it to everyone either way', async () => {
-    const error = await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-      documents: { basis: [], excluded: [{ name: 'Abmahnung_Meier_2026.pdf' }] },
-    }).catch((caught: unknown) => caught)
-    expect(error).toBeInstanceOf(ConversationConfinedError)
-    expect(submitAgentRun).not.toHaveBeenCalled()
-  })
-
-  it('commissions a run whose Unterlagen sit in open folders, and never looks up an Archiv entry', async () => {
-    await commissionResearchRun(session, {
-      projectId: PROJECT,
-      conversationId: THREAD,
-      question: QUESTION,
-      documents: {
-        basis: [
-          { name: 'Einreichplan.pdf', shelf: 'project' },
-          { name: 'Abmahnung_Meier_2026.pdf', shelf: 'office_shelf' },
-        ],
-        excluded: [],
-      },
-    })
-    expect(findProjectDocumentsByFilenames).toHaveBeenCalledWith(PROJECT, 'org_1', ['Einreichplan.pdf'], {
-      includeArchived: true,
-      reader: { kind: 'internal', why: 'identity' },
-    })
-    expect(submitAgentRun).toHaveBeenCalled()
   })
 })

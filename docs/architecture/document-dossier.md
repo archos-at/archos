@@ -61,8 +61,8 @@ building height, storeys) are added to the dossier's own (`lifted_drawing_facts`
 ```
 
 A dossier of a new Fassung also carries `changes` and `changed_against` when the
-Fassung it replaces (a re-upload under the same name, or the one a person linked at
-upload) had a dossier: per fact key, `{key, before, after, page}`, where a key only
+Fassung it replaces (a re-upload under the same name into its folder, or the one a person
+linked at upload) had a dossier: per fact key, `{key, before, after, page}`, where a key only
 one of them states has `before` or `after` null. At most 12, compared folded (case,
 spaces, decimal comma), no model (`dossier.fact_changes`). The search projects them
 (`document_search_facets.changed_facts`, the filters `factsChanged` and
@@ -113,6 +113,13 @@ a scan past the transcription cap, or no vision model configured. Such a page ma
 still have its text layer in the index, so the UI says "nicht vollständig gelesen",
 not "fehlt". `reasons` keys: `render_cap`, `vision_failed`, `transcription_failed`,
 `transcription_cap`, `no_vision`. Written by `knowledge_layer.ingest.coverage.reading_coverage`.
+
+`drawings` counts the pages the ingest routed to a vision read, so a vector plan read
+from its text layer is not among them. `document-status` (`GET /api/documents/{id}/status`)
+raises it to the pages the sheet index classes as drawings (`kind: drawing` in the
+page map, as `project-sheet-list` lists them; `withMappedDrawings` in
+`apps/workspace/bff/documents/dossier.ts`), and never lowers it, so `drawingsRead`
+stays within `drawings`.
 
 A standalone image is one page the vision model reads (`image_coverage`): read, it
 is `{"pages": 1, "drawings": 1, "drawings_read": 1, "not_read": 0}`; not read, it is

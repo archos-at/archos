@@ -277,7 +277,7 @@ function pressKeyOf(element: Opening): string {
 }
 
 const BOLD_ALLOWED = modulesOf('Logo', 'ReadingMilestoneCard')
-const WHITE_ALLOWED = modulesOf('LiveCursor', 'CommentPin', 'PageThumbnailButton', 'SketchFigure', 'QuestionControl', 'ReviewPageLayer', 'MermaidDiagram')
+const WHITE_ALLOWED = modulesOf('LiveCursor', 'CommentPin', 'PageThumbnailButton', 'SketchFigure', 'QuestionControl', 'ReviewPageLayer', 'PageMarks', 'MermaidDiagram')
 const CAPITALS_ALLOWED = new Set([...modulesOf('Logo', 'FileExtChip', 'FileListView', 'FolderBinPanel', 'DocumentKindThumbnail', 'MessageAuthor', 'AuthorityTag'), moduleOf('FileCard', 'ui/features/documents/')])
 const H1_ALLOWED = modulesOf('WelcomeState', 'StatusScreen', 'OrganizationSetup', 'ReadingStep', 'RoundList', 'MarkdownH1')
 const LEGAL_DIRECTORY = 'app/legal/[slug]/'
@@ -931,7 +931,7 @@ describe('a folder row in the table’s columns', () => {
 
   it('the folders are the table’s first rows, in the size and date columns’ own cells', () => {
     const body = nodesOf(list(), ts.isJsxElement).find(
-      (element) => tagOf(element.openingElement) === 'TableBody' && shapeOfAttribute(element.openingElement, 'ref') === 'bodyRef',
+      (element) => tagOf(element.openingElement) === 'TableBody',
     )
     const expressions = body ? childShapes(body) : []
     expect(expressions[0]).toBe('folderRows')

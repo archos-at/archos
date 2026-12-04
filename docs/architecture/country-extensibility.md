@@ -19,7 +19,7 @@ context and chain text from them (ADR-0173), and the agent reads nothing else.
 | Which countries a turn may retrieve, the gate, coverage | `knowledgeContext` in the turn context, or `knowledge_context` in a research run's payload | `common/knowledge_context.py` |
 | Which edition binds at the site, and every edition's role | the same `knowledgeContext`: its `text` (the chain) and its `uses` (role, qualifier, `sourceRefs` as `{scheme, value}`), corrected for coverage, freshness and connecting factor. A use whose `applicability` is `check`, or has `open` building facts, gets no binding badge: the chain text says it neither binds nor does not bind until then (ADR-0178). There is no second answer: `buildingLaw` is gone | `citations/roles.py`, `common/law_gate.turn_building_law_block` |
 | Whether the law lookup may run | the gate, and the turn's released source of a country it may read (`law_sources_withheld(reads_turn_sources=True)`); without one, the country of the repository record it falls back to (`law_lookup.turn_source.withheld_note`). Deep research's three RIS tools by their adapter's country (`law_gate.LAW_SOURCE_COUNTRIES`: `ris` is `AT`) until they go (#1644) | `common/law_gate.law_sources_withheld` |
-| How to reason about building law anywhere | constant: `<legal_method>` in `chat_static.md`, `law_gate.LEGAL_METHOD` for deep research | |
+| How to reason about building law anywhere | constant: `<legal_method>` in `chat_static_deep.md`, `law_gate.LEGAL_METHOD` for deep research | |
 
 Absent or malformed, the context is `knowledge_unavailable`: no verdict, no
 edition named binding, no legal-database tool, the gate's note.
@@ -159,12 +159,12 @@ What it counts: Python, TypeScript and JavaScript under `apps/` and
 `packages/`, comments and docstrings left out, string literals and file and
 directory names included; and every prompt whole, because the model reads it on
 every turn and ADR-0168 requires the static prompt to be country-neutral: the
-`.j2` templates, Markdown under a `prompts/` directory (`chat_static.md`, the
-door's MCP prompts), the built-in `SKILL.md` files and the guides the agent
-door serves. What it leaves alone, as data by nature: tests and fixtures, the
+`.j2` templates, Markdown under a `prompts/` directory (`chat_static_deep.md`, the
+door's MCP prompts) and the guides the agent door serves. A platform skill is
+not in the repository; `bff/skills/folder.ts` runs the same token check on every
+file of it at the write (ADR-0206). What it leaves alone, as data by nature: tests and fixtures, the
 i18n dictionaries, the legal texts, the public site and its CMS, the component
-gallery (`app/dev`), migrations and generated files (`platform-skills.ts` is
-written from the `SKILL.md` files, which are counted). Documentation in Markdown
+gallery (`app/dev`), migrations and generated files. Documentation in Markdown
 is prose about the code and is not counted. One thing it does not see and a
 burn-down must: `configs/` itself, where a record that should be a platform
 record is still a file.
@@ -200,7 +200,7 @@ The prompts, counted in the rows above, as a kind of their own:
 | Prompts | Files | Hits | Becomes |
 |---|---:|---:|---|
 | Deep research templates (`agents/deep_researcher/prompts/*.j2`) | 5 | 52 | The works, sources and territories the run's knowledge context names, rendered in; the tool the template tells the model to call is the neutral legal-source lookup |
-| Chat prompts (`chat_static.md` 11, `plan_generation.j2`, `research_clarification.j2`, the turn template) and the intake prompt | 5 | 39 | A static prompt that names no country (ADR-0168); every example an edition, a Land or a law comes from the turn's context |
+| Chat prompts (`chat_static_deep.md` 11, `plan_generation.j2`, `research_clarification.j2`, the turn template) and the intake prompt | 5 | 39 | A static prompt that names no country (ADR-0168); every example an edition, a Land or a law comes from the turn's context |
 | Built-in skills (`skills/builtin/**/SKILL.md`, the `oib/` directory among them) | 10 | 33 | Skills named for the subject (fire safety, building class) that ask the knowledge context which works bind at the site |
 | The agent door (`door/guide.md`, `platform/onboarding-guide.md`, `prompts/building-law-check.md`) | 3 | 22 | Guides whose examples are a placeholder country, not Austria |
 | **Total** | 23 | 146 | territory 57, standards_body 50, legal_database 26, law_name 10, corpus_file_name 3 |
@@ -231,7 +231,14 @@ OGD API v2.6 (`data.bka.gv.at`) and the fixture
   (`https://www.ris.bka.gv.at/eli/bgbl/i/1997/55/P0/NOR11013163`,
   `https://ris.bka.gv.at/eli/lgbl/WI/1930/11/A1/LWI40000064`), so a work and a
   provision can be addressed through the `http_eli` access type that already
-  reads Fedlex.
+  reads Fedlex. `law_lookup` reads a paragraph ELI (`…/P<n>`, with or without
+  its document number) through the engine's `provision_link`: one search by
+  the gazette number, the hit under the same ELI path, the § cut out of the
+  whole law, as for "§ 1 S.BTV 2025". `…/P0/<number>` is the instrument's
+  contents page (title, promulgation clause, headings): the lookup reads the
+  whole law in its place, and a page whose every § is only a heading
+  (`sections.is_listing`) is never a passage, never ingested, and is
+  answered through `coverage_gap` with its headings as an index.
 - **Akoma Ntoso: no.** A hit offers four content types, `Xml`, `Html`, `Pdf`
   and `Rtf`, and the XML is RIS's own schema: the root is `<risdok
   xmlns="http://www.bka.gv.at">` with `<nutzdaten>`, `<abschnitt>` and
@@ -294,7 +301,7 @@ module names, routes, document classes and rule ids.
 | `agent-host/routes/oib.py` (106), `agent/oib_status.py`, `agent/oib_sync.py`, the BFF's backend operations for them | `/v1/admin/oib/*`, `sync_oib_documents`, `OibFileState`: the base corpus named for its first publisher | The platform base corpus, per country: routes and modules named for the base corpus, the files a country's manifestations name |
 | `knowledge/doc_class_vocabulary.py`, `bff/knowledge/doc-class.ts`, `bff/source-kinds.ts`, `ui/.../citations/model.ts`, `common/norm_registry.py` (61) | Document classes and lanes `oib_guideline`, `building_law_oib_*`, their labels ("OIB-Richtlinie") and `isOibBinding` | A work's `kind` and `designation` from the records; whether it binds is the relation the chain resolves (ADR-0168), never the class name |
 | `bff/bim/rules.ts` (32), `packages/ifc-spatial-py` (9) | Rule ids `oib4-stair-rise-run-ratio`, `designation: 'OIB-Richtlinie 4'` with `edition: 'Ausgabe Mai 2023'`, the thresholds in code. Whether a rule judges at a site is read from the knowledge context (`bff/bim/rule-basis.ts`), not from a territory in code | Rulesets run by the one evaluator (ADR-0166), selected by the site |
-| The built-in skills under `skills/builtin/oib/` (23) and the prompts (50 in all), tool descriptions in `agent/tools` | OIB named in skill, prompt and tool text a model reads | Text that names the kind of source; the turn's knowledge context names the works |
+| The prompts (the built-in skills were done by ADR-0203: `test_no_shipped_skill_holds_country_content`), tool descriptions in `agent/tools` | OIB named in prompt and tool text a model reads | Text that names the kind of source; the turn's knowledge context names the works |
 
 ### 4. Corpus file names (33 hits)
 

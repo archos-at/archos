@@ -10,7 +10,7 @@ export const SessionStatusIcon: FC<{ session: Session }> = ({ session }) => {
     return <MessageCircleQuestion className={cn(base, 'text-accent-primary')} aria-hidden="true" />
   }
 
-  if (session.activity === 'working' || session.hasActiveDeepResearch) {
+  if (session.activity === 'working') {
     return <Loader2 className={cn(base, 'text-accent-primary animate-spin motion-reduce:animate-none')} aria-hidden="true" />
   }
 
@@ -18,7 +18,7 @@ export const SessionStatusIcon: FC<{ session: Session }> = ({ session }) => {
     return <CircleCheck className={cn(base, 'text-success')} aria-hidden="true" />
   }
 
-  if (session.activity === 'failed' || session.hasFailedResearch) {
+  if (session.activity === 'failed') {
     return <CircleAlert className={cn(base, 'text-destructive')} aria-hidden="true" />
   }
 

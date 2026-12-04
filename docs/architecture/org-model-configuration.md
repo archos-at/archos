@@ -222,29 +222,28 @@ freely. Registry: `apps/workspace/bff/model-config/agent-groups.ts` (with
 capability requirements) mirrored by `AgentGroup` in
 `packages/agent/src/agent/common/model_overrides.py` (**keep in sync**).
 
-| Group id | Covers (config LLMs) | Requirements (catalog) |
-|---|---|---|
-| `clarifier` | `clarifier_llm` (agent + planner) | `tools`, ≥32k |
-| `shallow_research` | `research_llm` | `tools`, ≥64k |
-| `deep_research` | `deep_orchestrator_llm`, `deep_planner_llm`, `deep_researcher_llm` (+ writer) | `tools`, ≥128k |
-| `deep_research_router` | `deep_router_llm` | text input, ≥16k |
-| `memory_reflection` | `memory_reflection_llm` (= `card_llm` in the reference config) | text input, ≥32k |
-| `follow_ups` | `follow_ups_llm` | text input, ≥32k, reasoning off |
-| `ingest_vlm` | the ingestion VLM (image captioning + rendered-drawing description) | **image input** (`requiresImageInput`) — vision models only |
+| Slot (label) | Group id | Covers (config LLMs) | Requirements (catalog) | Reasoning effort |
+|---|---|---|---|---|
+| Agent | `agent` | `research_llm`: the chat agent and project intake | `tools`, ≥64k | one platform knob |
+| Small | `small` | `law_planner_llm` (law look-up and RIS planner), `rerank_llm` (rerank, requery fallback, HyDE), `card_llm` (memory reflection, remember judge, quote repair, report cards), `follow_ups_llm` (follow-ups, answer check), `summary_llm` (document summaries, dossiers, tags, permit extraction, folder cards) | ≥32k, reasoning off | per job, from each LLM ref in the YAML (`perJobEffort`) |
+| Vision | `vision` | the VLM: captions, drawing reads, OCR fallback, the `look` tool, revision compare | **image input** (`requiresImageInput`) | one platform knob |
 
-The id `shallow_research` is a PERSISTED KEY and is deliberately not
-renamed. The agent it covers is now called the agent — the
-registry's `label` says so, which is what a label is for — but the id is the
-value stored in `platform_model_defaults.agent_group`, in
-`platform_models.agent_group` and in the `X-Grid-Model-Overrides` header.
-An unknown group id is dropped silently on both sides
-(`sanitize_model_overrides`), so changing it would revert every live
-override to the platform default with nothing logged.
+The decision model (Jev, `DECISIONS_MODEL`, ADR-0064) is not a slot: it is a
+classifier endpoint, not a chat model.
+
+A stage is handed its LLM by stage id (`conversation_register.py`), so several
+stages share the Small slot and each keeps its own YAML ref, token cap and
+timeout. `rerank_llm`, `requery_llm` and the ingestor's `summary_llm` follow the
+slot through `follow_group` (`model_overrides.py`), resolved per call from the
+turn's overrides; with no organization in context they keep the YAML model.
+
+Migration `0276_model_slots` renamed the stored ids. An unknown group id is
+dropped silently on both sides (`sanitize_model_overrides`).
 
 Requirements are enforced twice: the picker endpoint only lists passing
 models, and the save endpoint re-validates server-side (422 on mismatch).
 
-**`ingest_vlm` specifics.** Unlike the chat groups it re-points a bespoke
+**`vision` specifics.** Unlike the chat groups it re-points a bespoke
 *vision* call site in the ingestion plane (not a chat model of the agent runtime), and it is
 resolved by org id inside a detached ingest thread rather than from the request
 header (the org id is captured at `/v1/ingest` — see the "Submission paths"

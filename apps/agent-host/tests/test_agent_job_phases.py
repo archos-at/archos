@@ -29,8 +29,8 @@ def _request(**overrides: Any) -> JobRequest:
         "config_file_path": "config.yml",
         "job_id": "job-1",
         "input_text": "Wie hoch darf das Gebäude sein?",
-        "agent_type": "deep_researcher",
-        "agent_config_name": "deep_research_agent",
+        "agent_type": "researcher",
+        "agent_config_name": "research_agent",
     }
     return JobRequest(**{**base, **overrides})
 
@@ -66,7 +66,6 @@ def statuses(monkeypatch) -> list[str]:
 def released(monkeypatch) -> list[str]:
     seen: list[str] = []
 
-    monkeypatch.setattr(agent_job, "_purge_deep_checkpoint", lambda job_id: seen.append(f"purge:{job_id}"))
     monkeypatch.setattr(agent_job.AgentEventCallback, "cleanup_job_urls", lambda job_id: seen.append(f"urls:{job_id}"))
     return seen
 
@@ -79,8 +78,8 @@ def _payload(**overrides: Any) -> dict[str, Any]:
         "config_file_path": "config.yml",
         "job_id": "job-1",
         "input_text": "q",
-        "agent_type": "deep_researcher",
-        "agent_config_name": "deep_research_agent",
+        "agent_type": "researcher",
+        "agent_config_name": "research_agent",
         **overrides,
     }
 
@@ -97,7 +96,7 @@ async def test_a_job_already_terminal_is_never_prepared(monkeypatch, statuses, r
     await run_agent_job(**_payload())
 
     assert statuses == ["refused", "running"]
-    assert released == ["urls:job-1", "purge:job-1"]
+    assert released == ["urls:job-1"]
 
 
 @pytest.mark.asyncio
@@ -131,7 +130,7 @@ async def test_a_failure_in_prepare_is_recorded_and_the_job_released(monkeypatch
     assert [event["type"] for event in stored] == ["job.error"]
     assert stored[0]["data"]["error_type"] == "OSError"
     assert job_auth_token.get() is None, "the job's token outlived the job"
-    assert released == ["urls:job-1", "purge:job-1"]
+    assert released == ["urls:job-1"]
 
 
 class _Provider:
@@ -187,7 +186,7 @@ def test_a_job_sends_no_unsigned_scope_or_project_context_only_its_model_overrid
     monkeypatch.setattr(agent_job_setup, "_inject_worker_headers", lambda _state, headers: injected.update(headers))
     request = _request(project_context="Hof", model_overrides={"research": "m"})
 
-    agent_job_setup._inject_scope_headers(object(), request, SimpleNamespace(type="deep_research_agent"))
+    agent_job_setup._inject_scope_headers(object(), request, SimpleNamespace(type="research_agent"))
 
     assert json.loads(_decoded(injected["x-model-overrides"])) == {"research": "m"}
     assert injected[MODEL_OVERRIDES_HEADER] == injected["x-model-overrides"]
@@ -244,11 +243,9 @@ class _Store:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("agent_type", ["research_agent", "deep_research_agent"])
-async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatch, statuses, released, agent_type):
+async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatch, statuses, released):
     from contextlib import asynccontextmanager
 
-    from agent.agents.deep_researcher.anatomy import ReportAnatomy
     from agent.cards.generate import CardGenerationResult
     from agent_host.jobs.agent_job_setup import JobModels
 
@@ -262,7 +259,7 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
 
     async def models(_builder, _request):
         return JobModels(
-            fn_config=SimpleNamespace(type=agent_type), provider=None, llm=None, org_credential=None, zdr=True
+            fn_config=SimpleNamespace(type="research_agent"), provider=None, llm=None, org_credential=None, zdr=True
         )
 
     async def tools(*_args):
@@ -274,7 +271,7 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
 
     async def passes(**kwargs):
         seen["passes"] = kwargs
-        return CardGenerationResult(cards=None), ReportAnatomy(), None
+        return CardGenerationResult(cards=None), None
 
     async def turn(**kwargs):
         seen["turn"] = kwargs
@@ -305,72 +302,7 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
     assert seen["passes"]["report"] == "Die Traufhöhe beträgt 9 m."
     assert (seen["turn"]["conversation_id"], seen["turn"]["answer"]) == ("c-1", "Die Traufhöhe beträgt 9 m.")
     assert seen["notify"] == "success"
-    assert released == ["urls:job-1", "purge:job-1"]
-    assert (agent_type == "deep_research_agent") == any(e.get("type") == "job.phase" for e in store.events)
-
-
-def test_reflection_follows_the_flag_for_an_ordinary_conversation():
-    identity = {"identity": {"project_id": "proj-1", "conversation_id": "conv-1"}}
-    assert job_outcome.reflection_enabled(_request(memory_reflection_enabled=True, usage_context=identity)) is True
-    assert job_outcome.reflection_enabled(_request(memory_reflection_enabled=False, usage_context=identity)) is False
-    assert job_outcome.reflection_enabled(_request(memory_reflection_enabled=True)) is True
-
-
-def test_reflection_is_skipped_by_name_for_a_temporary_conversation(caplog):
-    request = _request(
-        memory_reflection_enabled=True,
-        usage_context={"identity": {"project_id": "proj-1"}, "temporary_conversation": True},
-    )
-    with caplog.at_level("INFO", logger=job_outcome.logger.name):
-        assert job_outcome.reflection_enabled(request) is False
-
-    skips = [record for record in caplog.records if "memory reflection skipped" in record.getMessage()]
-    assert [record.levelname for record in skips] == ["INFO"]
-    assert skips[0].getMessage() == "Job job-1: memory reflection skipped: temporary_conversation"
-
-
-def test_a_disabled_reflection_logs_no_skip_for_a_temporary_conversation(caplog):
-    request = _request(memory_reflection_enabled=False, usage_context={"temporary_conversation": True})
-    with caplog.at_level("INFO", logger=job_outcome.logger.name):
-        assert job_outcome.reflection_enabled(request) is False
-    assert not [record for record in caplog.records if "memory reflection skipped" in record.getMessage()]
-
-
-@pytest.mark.parametrize("value", ["true", 1, None, False])
-def test_only_a_literal_true_marks_the_run_temporary(value):
-    request = _request(memory_reflection_enabled=True, usage_context={"temporary_conversation": value})
-    assert job_outcome.reflection_enabled(request) is True
-
-
-@pytest.mark.asyncio
-async def test_persist_hands_the_skip_to_the_report_passes_so_no_reflection_model_is_built(monkeypatch):
-    seen: dict[str, Any] = {}
-
-    async def passes(**kwargs: Any):
-        seen.update(kwargs)
-        from agent_host.jobs.report_passes import CardGenerationResult
-        from agent_host.jobs.report_passes import ReportAnatomy
-
-        return CardGenerationResult(cards=None), ReportAnatomy(), None
-
-    monkeypatch.setattr(job_outcome, "_run_report_passes", passes)
-    monkeypatch.setattr(job_outcome, "_transparency", lambda *args, **kwargs: {})
-    monkeypatch.setattr(job_outcome, "extract_verified_sources", lambda result: None)
-    monkeypatch.setattr(job_outcome, "extract_skills_activated", lambda result: None)
-    request = _request(
-        memory_reflection_enabled=True,
-        memory_reflection_llm="card_llm",
-        usage_context={"identity": {"project_id": "proj-1"}, "temporary_conversation": True},
-    )
-    scope = SimpleNamespace(card_snapshot=[], agent_event_callback=SimpleNamespace(), event_store=SimpleNamespace())
-    models = SimpleNamespace(llm=object(), org_credential=None, zdr=True, fn_config=SimpleNamespace(type="chat"))
-    run = SimpleNamespace(memory_digest=None)
-
-    await job_outcome.persist(
-        scope, request, run, "report", agent_cls=object, models=models, builder=object(), config=None
-    )
-
-    assert seen["reflection_enabled"] is False
+    assert released == ["urls:job-1"]
 
 
 def test_the_workflow_span_says_the_conversation_is_temporary_and_only_then():
@@ -399,7 +331,7 @@ async def test_a_run_without_an_envelope_binds_its_identity_so_residency_and_byo
 
     await agent_job_setup._inject_identity_headers(object(), _request(usage_context={"identity": identity}))
 
-    assert counted == [{"agent_type": "deep_researcher", "renewal": False}]
+    assert counted == [{"agent_type": "researcher", "renewal": False}]
     bound = RequestContext.from_context()
     assert (bound.organization_id, bound.user_id, bound.project_id) == ("org-1", "user-1", "proj-1")
     assert bound.collection_scope is None

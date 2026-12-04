@@ -3,6 +3,9 @@
  */
 import { describe, test, expect } from 'vitest'
 import { fixtureSteps, storedStep } from '@/test-utils/wire-v2-steps'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { getByPath } from '@/i18n/translate'
+import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 import { deriveExecutedSteps, stepNameLabel } from './executed-steps'
 
 const t = (key: string) => (key === 'thinking.stepName.skill' ? 'Skill: {name}' : key)
@@ -40,6 +43,16 @@ describe('stepNameLabel', () => {
     expect(stepNameLabel('search', t)).toBeNull()
     expect(stepNameLabel('describe', t)).toBeNull()
     expect(stepNameLabel('my_knowledge_thing', t)).toBeNull()
+  })
+})
+
+describe('every declared step kind has words in every locale', () => {
+  test.each(['de', 'en'] as const)('%s names every step kind a tool declares', (locale) => {
+    const chat = chatCopy.messages[locale]
+    const missing = Object.entries(TOOL_STEP_KINDS).filter(
+      ([, kind]) => typeof getByPath(chat, `thinking.stepName.${kind}`) !== 'string'
+    )
+    expect(missing.map(([tool]) => tool)).toEqual([])
   })
 })
 
@@ -87,6 +100,25 @@ describe('deriveExecutedSteps', () => {
       'thinking.stepName.reading',
       'thinking.stepName.documents',
       'thinking.stepName.draft',
+    ])
+  })
+
+  test('a read of the agent’s own files is named for them, never as a document read', () => {
+    const fileStep = (name: string, mount: string) =>
+      storedStep({ id: `tool:${(n += 1)}`, kind: 'tool', tool: name, status: 'ok', mount })
+    const chips = deriveExecutedSteps(
+      [
+        fileStep('read_file', 'results'),
+        fileStep('grep', 'history'),
+        fileStep('read_file', 'skills'),
+        tool('deep_research'),
+      ],
+      t
+    )
+    expect(chips.map((chip) => chip.label)).toEqual([
+      'thinking.stepName.results',
+      'thinking.stepName.history',
+      'thinking.stepName.deepResearch',
     ])
   })
 

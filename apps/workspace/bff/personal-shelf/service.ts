@@ -84,7 +84,7 @@ export function uploadToPersonalShelf(
   session: AuthorizedSession,
   file: File,
   request: Request,
-  { folderId = null, ...input }: PersonalShelfUploadInput = {},
+  { folderId = null, ...input }: PersonalShelfUploadInput,
 ): Promise<UploadDocumentResult> {
   return uploadToShelf(session, ownShelf(session), { ...input, file, folderId }, request)
 }
@@ -92,7 +92,7 @@ export function uploadToPersonalShelf(
 export async function deletePersonalShelfDocument(
   session: AuthorizedSession,
   documentId: string,
-  request: Request,
+  request?: Request,
 ): Promise<void> {
   const doc = await findPersonalShelfDocument(documentId, session.organizationId, session.userId, ownReader(session))
   if (!doc) throw new NotFoundError()

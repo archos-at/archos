@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     On a phone, the search register opens as the stacked list straight away.

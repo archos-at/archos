@@ -48,6 +48,7 @@ vi.mock('@/lib/annotations/attention', () => ({
   onMarkDeleted: vi.fn(),
 }))
 vi.mock('@/lib/langfuse/decision-score', () => ({ recordDecisionScore: vi.fn() }))
+vi.mock('@/lib/annotations/site-photo-evidence', () => ({ sitePhotosOfMarks: vi.fn().mockResolvedValue(new Map()) }))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},
@@ -160,6 +161,11 @@ const MARK: AnnotationRecord = {
   kind: 'defect',
   body: 'Türbreite prüfen',
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: 'user_2',

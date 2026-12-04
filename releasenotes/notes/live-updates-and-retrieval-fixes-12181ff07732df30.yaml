@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-10-22
 fixes:
   - >
     A question sent the moment the chat opens now searches your sources like

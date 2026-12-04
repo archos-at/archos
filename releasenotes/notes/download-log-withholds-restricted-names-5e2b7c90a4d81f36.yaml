@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-08
 security:
   - >
     The download log no longer shows the document and folder names of entries

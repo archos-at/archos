@@ -52,8 +52,16 @@ vi.mock('@/features/documents/components/file-preview-dialog', () => ({ FilePrev
 
 vi.mock('@/features/dictation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/dictation')>()),
-  DictationButton: ({ onTranscript, onError }: DictationButtonProps) => (
+  DictationButton: ({ onTranscript, onError, readContext }: DictationButtonProps) => (
     <>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.currentTarget.dataset.context = readContext?.() ?? ''
+        }}
+      >
+        read context
+      </button>
       <button type="button" onClick={() => onTranscript('the fire rating')}>
         fake transcript
       </button>
@@ -112,5 +120,20 @@ describe('InputArea dictation', () => {
 
     expect(screen.getByRole('alert').textContent).toContain('The recording could not be transcribed.')
     expect(composer().value).toBe('Mein Entwurf')
+  })
+
+  test('the cleanup reads only the draft before the caret, masked like a chat message', async () => {
+    const user = userEvent.setup()
+    render(<InputArea isAuthenticated={true} />)
+    const draft = 'Bitte an AT61 1904 3002 3457 3201 überweisen. Danach:'
+    await user.type(composer(), draft)
+    const caret = draft.indexOf(' Danach')
+    composer().setSelectionRange(caret, caret)
+    fireEvent.select(composer())
+
+    const reader = screen.getByRole('button', { name: 'read context' })
+    fireEvent.click(reader)
+
+    expect(reader.dataset.context).toBe('Bitte an [IBAN entfernt] überweisen.')
   })
 })

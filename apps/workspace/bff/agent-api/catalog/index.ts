@@ -16,9 +16,11 @@ import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
+import { planCheckOperations } from './plan-checks'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
+import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
@@ -31,6 +33,8 @@ export type OperationName = (
   | typeof binOperations
   | typeof mailOperations
   | typeof reviewOperations
+  | typeof planCheckOperations
+  | typeof sitePhotoOperations
   | typeof conversationsOperations
   | typeof consultOperations
   | typeof collaborationOperations
@@ -57,6 +61,8 @@ const unordered: readonly AgentOperation[] = [
   ...binOperations,
   ...mailOperations,
   ...reviewOperations,
+  ...planCheckOperations,
+  ...sitePhotoOperations,
   ...conversationsOperations,
   ...consultOperations,
   ...collaborationOperations,
@@ -112,7 +118,6 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
   'job-run-list': 'project-task-run-list',
   'task-run-list': 'project-task-run-list',
   'task-review': 'task-run-review',
-  'run-commission': 'task-run-commission',
   'run-get': 'task-run-get',
   'run-cancel': 'task-run-cancel',
   'run-document-add': 'task-run-document-add',

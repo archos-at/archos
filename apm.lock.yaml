@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-11-18T14:35:58.147809+00:00'
+generated_at: '2026-12-03T19:55:59.547353+00:00'
 apm_version: 0.28.0
 dependencies:
 - repo_url: _local/querying-product-analytics
@@ -12,8 +12,8 @@ dependencies:
   - .claude/skills/querying-product-analytics
   - .claude/skills/querying-product-analytics/SKILL.md
   deployed_file_hashes:
-    .agents/skills/querying-product-analytics/SKILL.md: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
-    .claude/skills/querying-product-analytics/SKILL.md: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
+    .agents/skills/querying-product-analytics/SKILL.md: sha256:695e84329f98a74656e26e65eb2afe4eb9426ee0afdbb7367d7c420720958d1c
+    .claude/skills/querying-product-analytics/SKILL.md: sha256:695e84329f98a74656e26e65eb2afe4eb9426ee0afdbb7367d7c420720958d1c
   source: local
   local_path: ./skills/querying-product-analytics
 - repo_url: _local/updating-tickets
@@ -30,6 +30,40 @@ dependencies:
     .claude/skills/updating-tickets/SKILL.md: sha256:cf0e988402c1af7067ca9755707f86da29e77498514695a373e8a78a07d5ecaa
   source: local
   local_path: ./skills/updating-tickets
+- repo_url: _local/verify-locally
+  name: verify-locally
+  version: 0.0.0
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/verify-locally
+  - .agents/skills/verify-locally/SKILL.md
+  - .agents/skills/verify-locally/features/README.md
+  - .agents/skills/verify-locally/features/memory.md
+  - .agents/skills/verify-locally/features/office-library.md
+  - .agents/skills/verify-locally/features/personal-chat.md
+  - .agents/skills/verify-locally/features/projects.md
+  - .claude/skills/verify-locally
+  - .claude/skills/verify-locally/SKILL.md
+  - .claude/skills/verify-locally/features/README.md
+  - .claude/skills/verify-locally/features/memory.md
+  - .claude/skills/verify-locally/features/office-library.md
+  - .claude/skills/verify-locally/features/personal-chat.md
+  - .claude/skills/verify-locally/features/projects.md
+  deployed_file_hashes:
+    .agents/skills/verify-locally/SKILL.md: sha256:c16014405cbafe5fe387999c36faf8c88da971e1d91ea34ec7a7185a586e63d7
+    .agents/skills/verify-locally/features/README.md: sha256:53aa08e74c6c1d915dc9530291d68a3c9b3b02f6c4a5a3dab5c3f45c9ce62c5b
+    .agents/skills/verify-locally/features/memory.md: sha256:d9cefaad6e7569255bc65405a27d1dfb786dfe49c8e7a3fe297810d7a550c655
+    .agents/skills/verify-locally/features/office-library.md: sha256:8c6b20940b36fe811b74eb3218436a71e7ac16fbd82043b43e09b6d8ed68c58e
+    .agents/skills/verify-locally/features/personal-chat.md: sha256:b910cb1ef01a982e5c43bce18f2f1884c3dd68ec122fffcda818dcd511513a3b
+    .agents/skills/verify-locally/features/projects.md: sha256:b46bb8f547a765cc851b5aad665b46814c94317ad62fbca4a024de841bd4e0da
+    .claude/skills/verify-locally/SKILL.md: sha256:c16014405cbafe5fe387999c36faf8c88da971e1d91ea34ec7a7185a586e63d7
+    .claude/skills/verify-locally/features/README.md: sha256:53aa08e74c6c1d915dc9530291d68a3c9b3b02f6c4a5a3dab5c3f45c9ce62c5b
+    .claude/skills/verify-locally/features/memory.md: sha256:d9cefaad6e7569255bc65405a27d1dfb786dfe49c8e7a3fe297810d7a550c655
+    .claude/skills/verify-locally/features/office-library.md: sha256:8c6b20940b36fe811b74eb3218436a71e7ac16fbd82043b43e09b6d8ed68c58e
+    .claude/skills/verify-locally/features/personal-chat.md: sha256:b910cb1ef01a982e5c43bce18f2f1884c3dd68ec122fffcda818dcd511513a3b
+    .claude/skills/verify-locally/features/projects.md: sha256:b46bb8f547a765cc851b5aad665b46814c94317ad62fbca4a024de841bd4e0da
+  source: local
+  local_path: ./skills/verify-locally
 - repo_url: _local/verify-on-dev
   name: verify-on-dev
   version: 0.0.0
@@ -85,6 +119,36 @@ dependencies:
     .claude/skills/blast-radius/SKILL.md: sha256:4248d03e22365207d2e5f90c9542720f80a88a6b42fd542ef88dde3cf9f9223f
   content_hash: sha256:2d3a5300788bfd4e4dd2ffde5b2904e97cfa0d350e67f4e3a632f5920221dcc1
 - repo_url: cursor/plugins
+  name: create-verification-skill
+  host: github.com
+  resolved_commit: bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
+  resolved_ref: bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
+  version: unknown
+  virtual_path: pstack/skills/create-verification-skill
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/create-verification-skill
+  - .agents/skills/create-verification-skill/SKILL.md
+  - .agents/skills/create-verification-skill/references/feature-map-example/README.md
+  - .agents/skills/create-verification-skill/references/feature-map-example/create-note.md
+  - .agents/skills/create-verification-skill/references/feature-map-example/search.md
+  - .claude/skills/create-verification-skill
+  - .claude/skills/create-verification-skill/SKILL.md
+  - .claude/skills/create-verification-skill/references/feature-map-example/README.md
+  - .claude/skills/create-verification-skill/references/feature-map-example/create-note.md
+  - .claude/skills/create-verification-skill/references/feature-map-example/search.md
+  deployed_file_hashes:
+    .agents/skills/create-verification-skill/SKILL.md: sha256:d353973547bf8ad8977eca645f4cd4feaed0d32f4b43d1448f906b0a76c4d694
+    .agents/skills/create-verification-skill/references/feature-map-example/README.md: sha256:cb7bd782cf89968a4ba3d58a5151db837430db92d19a6f52a906973b77b516ba
+    .agents/skills/create-verification-skill/references/feature-map-example/create-note.md: sha256:644a44c74f35d38c2feb7cd05a0121fdebbb623e8dc376c185b565a581d1ccf7
+    .agents/skills/create-verification-skill/references/feature-map-example/search.md: sha256:6e87b9e7f2791a7776ba1bb83f371cd285c306c67f19d245cc4dd6ca3015c823
+    .claude/skills/create-verification-skill/SKILL.md: sha256:d353973547bf8ad8977eca645f4cd4feaed0d32f4b43d1448f906b0a76c4d694
+    .claude/skills/create-verification-skill/references/feature-map-example/README.md: sha256:cb7bd782cf89968a4ba3d58a5151db837430db92d19a6f52a906973b77b516ba
+    .claude/skills/create-verification-skill/references/feature-map-example/create-note.md: sha256:644a44c74f35d38c2feb7cd05a0121fdebbb623e8dc376c185b565a581d1ccf7
+    .claude/skills/create-verification-skill/references/feature-map-example/search.md: sha256:6e87b9e7f2791a7776ba1bb83f371cd285c306c67f19d245cc4dd6ca3015c823
+  content_hash: sha256:135c762c1a1dbe063c536366c13392fd6ae6e71a09fd18d00e122ec1543a100f
+- repo_url: cursor/plugins
   name: how
   host: github.com
   resolved_commit: bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
@@ -120,6 +184,24 @@ dependencies:
     .agents/skills/interrogate/SKILL.md: sha256:3f3c2e9b8cf6b180dba9f32a4aff85e5691b09805232468e37a0ba45437a9984
     .claude/skills/interrogate/SKILL.md: sha256:3f3c2e9b8cf6b180dba9f32a4aff85e5691b09805232468e37a0ba45437a9984
   content_hash: sha256:36d72cec7e0f25fc0641df0c19f002e07a72641d44f7f49df8158499e82542e3
+- repo_url: cursor/plugins
+  name: maintain-verification-skill
+  host: github.com
+  resolved_commit: bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
+  resolved_ref: bf0c7cd80abdbf7fe47b634978a7d1b4071f71a7
+  version: unknown
+  virtual_path: pstack/skills/maintain-verification-skill
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/maintain-verification-skill
+  - .agents/skills/maintain-verification-skill/SKILL.md
+  - .claude/skills/maintain-verification-skill
+  - .claude/skills/maintain-verification-skill/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/maintain-verification-skill/SKILL.md: sha256:515c0eaa054b3f6be1b1fb06f2c2f173c80fddb58bbcac57576f89c479bc68e8
+    .claude/skills/maintain-verification-skill/SKILL.md: sha256:515c0eaa054b3f6be1b1fb06f2c2f173c80fddb58bbcac57576f89c479bc68e8
+  content_hash: sha256:283083c9547641392a58c38edeb147e75aa99912e7fba55edaa7b1a02021ffec
 - repo_url: cursor/plugins
   name: principle-model-the-domain
   host: github.com
@@ -1221,6 +1303,80 @@ dependencies:
     .claude/skills/skill/SKILL.md: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
     .claude/skills/skill/scripts/format.mjs: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
   content_hash: sha256:9d5d920c2c911797fec38b46cfccf268b4c4988a0ac065fa51d9f7b3bd3c6863
+- repo_url: vercel/next.js
+  name: next-bundle-optimizer
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-bundle-optimizer
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-bundle-optimizer
+  - .agents/skills/next-bundle-optimizer/SKILL.md
+  - .agents/skills/next-bundle-optimizer/references/client-dependencies.md
+  - .agents/skills/next-bundle-optimizer/references/fix-patterns.md
+  - .agents/skills/next-bundle-optimizer/references/graph-methods.md
+  - .claude/skills/next-bundle-optimizer
+  - .claude/skills/next-bundle-optimizer/SKILL.md
+  - .claude/skills/next-bundle-optimizer/references/client-dependencies.md
+  - .claude/skills/next-bundle-optimizer/references/fix-patterns.md
+  - .claude/skills/next-bundle-optimizer/references/graph-methods.md
+  deployed_file_hashes:
+    .agents/skills/next-bundle-optimizer/SKILL.md: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+    .agents/skills/next-bundle-optimizer/references/client-dependencies.md: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+    .agents/skills/next-bundle-optimizer/references/fix-patterns.md: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+    .agents/skills/next-bundle-optimizer/references/graph-methods.md: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+    .claude/skills/next-bundle-optimizer/SKILL.md: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+    .claude/skills/next-bundle-optimizer/references/client-dependencies.md: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+    .claude/skills/next-bundle-optimizer/references/fix-patterns.md: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+    .claude/skills/next-bundle-optimizer/references/graph-methods.md: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+  content_hash: sha256:db0acce362ff86c4816d769c6e323d86e0bc6ddb4abc4159f154c44405c3d3ea
+- repo_url: vercel/next.js
+  name: next-cache-components-adoption
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-cache-components-adoption
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-cache-components-adoption
+  - .agents/skills/next-cache-components-adoption/SKILL.md
+  - .agents/skills/next-cache-components-adoption/references/dev-only-validations.md
+  - .agents/skills/next-cache-components-adoption/references/per-page-decisions.md
+  - .claude/skills/next-cache-components-adoption
+  - .claude/skills/next-cache-components-adoption/SKILL.md
+  - .claude/skills/next-cache-components-adoption/references/dev-only-validations.md
+  - .claude/skills/next-cache-components-adoption/references/per-page-decisions.md
+  deployed_file_hashes:
+    .agents/skills/next-cache-components-adoption/SKILL.md: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+    .agents/skills/next-cache-components-adoption/references/dev-only-validations.md: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+    .agents/skills/next-cache-components-adoption/references/per-page-decisions.md: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+    .claude/skills/next-cache-components-adoption/SKILL.md: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+    .claude/skills/next-cache-components-adoption/references/dev-only-validations.md: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+    .claude/skills/next-cache-components-adoption/references/per-page-decisions.md: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+  content_hash: sha256:9a51a4ba0eb8f3d842a2e96047739d0f8fd0308b75f1be8acd477e8349055cc3
+- repo_url: vercel/next.js
+  name: next-performance
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-performance
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-performance
+  - .agents/skills/next-performance/SKILL.md
+  - .claude/skills/next-performance
+  - .claude/skills/next-performance/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+    .claude/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+  content_hash: sha256:fc8d90e3880f130af65f341c05abfc43995ec285bcf51e01449200c22de42787
 deployments:
 - kind: project-relative
   target: agent-skills
@@ -1303,6 +1459,51 @@ deployments:
   - mattpocock/skills/skills/engineering/codebase-design
   active_owner: mattpocock/skills/skills/engineering/codebase-design
   content_hash: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-skill
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-skill/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:d353973547bf8ad8977eca645f4cd4feaed0d32f4b43d1448f906b0a76c4d694
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-skill/references/feature-map-example/README.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:cb7bd782cf89968a4ba3d58a5151db837430db92d19a6f52a906973b77b516ba
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-skill/references/feature-map-example/create-note.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:644a44c74f35d38c2feb7cd05a0121fdebbb623e8dc376c185b565a581d1ccf7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-skill/references/feature-map-example/search.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:6e87b9e7f2791a7776ba1bb83f371cd285c306c67f19d245cc4dd6ca3015c823
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/domain-modeling
@@ -1492,6 +1693,24 @@ deployments:
   - cursor/plugins/pstack/skills/interrogate
   active_owner: cursor/plugins/pstack/skills/interrogate
   content_hash: sha256:3f3c2e9b8cf6b180dba9f32a4aff85e5691b09805232468e37a0ba45437a9984
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-skill
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/maintain-verification-skill
+  active_owner: cursor/plugins/pstack/skills/maintain-verification-skill
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-skill/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/maintain-verification-skill
+  active_owner: cursor/plugins/pstack/skills/maintain-verification-skill
+  content_hash: sha256:515c0eaa054b3f6be1b1fb06f2c2f173c80fddb58bbcac57576f89c479bc68e8
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/modern-web-guidance
@@ -3393,6 +3612,105 @@ deployments:
   content_hash: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/next-bundle-optimizer
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/references/client-dependencies.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/references/fix-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-bundle-optimizer/references/graph-methods.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption/references/dev-only-validations.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-cache-components-adoption/references/per-page-decisions.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-performance
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/next-performance/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/principle-model-the-domain
   runtime: null
   scope: project
@@ -3426,7 +3744,7 @@ deployments:
   owners:
   - ./skills/querying-product-analytics
   active_owner: ./skills/querying-product-analytics
-  content_hash: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
+  content_hash: sha256:695e84329f98a74656e26e65eb2afe4eb9426ee0afdbb7367d7c420720958d1c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/skill
@@ -3508,6 +3826,69 @@ deployments:
   - ./skills/updating-tickets
   active_owner: ./skills/updating-tickets
   content_hash: sha256:cf0e988402c1af7067ca9755707f86da29e77498514695a373e8a78a07d5ecaa
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:c16014405cbafe5fe387999c36faf8c88da971e1d91ea34ec7a7185a586e63d7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally/features/README.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:53aa08e74c6c1d915dc9530291d68a3c9b3b02f6c4a5a3dab5c3f45c9ce62c5b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally/features/memory.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:d9cefaad6e7569255bc65405a27d1dfb786dfe49c8e7a3fe297810d7a550c655
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally/features/office-library.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:8c6b20940b36fe811b74eb3218436a71e7ac16fbd82043b43e09b6d8ed68c58e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally/features/personal-chat.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:b910cb1ef01a982e5c43bce18f2f1884c3dd68ec122fffcda818dcd511513a3b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally/features/projects.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:b46bb8f547a765cc851b5aad665b46814c94317ad62fbca4a024de841bd4e0da
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-on-dev
@@ -3643,6 +4024,51 @@ deployments:
   - mattpocock/skills/skills/engineering/codebase-design
   active_owner: mattpocock/skills/skills/engineering/codebase-design
   content_hash: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-skill
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-skill/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:d353973547bf8ad8977eca645f4cd4feaed0d32f4b43d1448f906b0a76c4d694
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-skill/references/feature-map-example/README.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:cb7bd782cf89968a4ba3d58a5151db837430db92d19a6f52a906973b77b516ba
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-skill/references/feature-map-example/create-note.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:644a44c74f35d38c2feb7cd05a0121fdebbb623e8dc376c185b565a581d1ccf7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-skill/references/feature-map-example/search.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/create-verification-skill
+  active_owner: cursor/plugins/pstack/skills/create-verification-skill
+  content_hash: sha256:6e87b9e7f2791a7776ba1bb83f371cd285c306c67f19d245cc4dd6ca3015c823
 - kind: project-relative
   target: claude
   value: .claude/skills/domain-modeling
@@ -3832,6 +4258,24 @@ deployments:
   - cursor/plugins/pstack/skills/interrogate
   active_owner: cursor/plugins/pstack/skills/interrogate
   content_hash: sha256:3f3c2e9b8cf6b180dba9f32a4aff85e5691b09805232468e37a0ba45437a9984
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-skill
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/maintain-verification-skill
+  active_owner: cursor/plugins/pstack/skills/maintain-verification-skill
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-skill/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - cursor/plugins/pstack/skills/maintain-verification-skill
+  active_owner: cursor/plugins/pstack/skills/maintain-verification-skill
+  content_hash: sha256:515c0eaa054b3f6be1b1fb06f2c2f173c80fddb58bbcac57576f89c479bc68e8
 - kind: project-relative
   target: claude
   value: .claude/skills/modern-web-guidance
@@ -5733,6 +6177,105 @@ deployments:
   content_hash: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
 - kind: project-relative
   target: claude
+  value: .claude/skills/next-bundle-optimizer
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a0cba357640fdba9077e529547a512062db50665e456485bc234bf096589edda
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/references/client-dependencies.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:a5e66602efddb544fb6f67b16f45beda1d5ed1f15309e335bf517a21a4d03d2d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/references/fix-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-bundle-optimizer/references/graph-methods.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-bundle-optimizer
+  active_owner: vercel/next.js/skills/next-bundle-optimizer
+  content_hash: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:8cd4f1b295d86013d2f14ebcd52f98c8b3fd734e996a8fc93b6f2478a43c9a76
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption/references/dev-only-validations.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:57383f4216cf0409041cf0129f97bad0f489246f7c4fa9e7308576b6b843817f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-cache-components-adoption/references/per-page-decisions.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-cache-components-adoption
+  active_owner: vercel/next.js/skills/next-cache-components-adoption
+  content_hash: sha256:5064a7efdfe073bb644883edfa00ae919b60b8c76bf12d25b2e1e83b49913c83
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-performance
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/next-performance/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/next.js/skills/next-performance
+  active_owner: vercel/next.js/skills/next-performance
+  content_hash: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+- kind: project-relative
+  target: claude
   value: .claude/skills/principle-model-the-domain
   runtime: null
   scope: project
@@ -5766,7 +6309,7 @@ deployments:
   owners:
   - ./skills/querying-product-analytics
   active_owner: ./skills/querying-product-analytics
-  content_hash: sha256:d52ca1da5c4dda4e9cb8de584d05272ef7f16d52d9f3f637004c5988b2b11dbc
+  content_hash: sha256:695e84329f98a74656e26e65eb2afe4eb9426ee0afdbb7367d7c420720958d1c
 - kind: project-relative
   target: claude
   value: .claude/skills/skill
@@ -5848,6 +6391,69 @@ deployments:
   - ./skills/updating-tickets
   active_owner: ./skills/updating-tickets
   content_hash: sha256:cf0e988402c1af7067ca9755707f86da29e77498514695a373e8a78a07d5ecaa
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:c16014405cbafe5fe387999c36faf8c88da971e1d91ea34ec7a7185a586e63d7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally/features/README.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:53aa08e74c6c1d915dc9530291d68a3c9b3b02f6c4a5a3dab5c3f45c9ce62c5b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally/features/memory.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:d9cefaad6e7569255bc65405a27d1dfb786dfe49c8e7a3fe297810d7a550c655
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally/features/office-library.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:8c6b20940b36fe811b74eb3218436a71e7ac16fbd82043b43e09b6d8ed68c58e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally/features/personal-chat.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:b910cb1ef01a982e5c43bce18f2f1884c3dd68ec122fffcda818dcd511513a3b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally/features/projects.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:b46bb8f547a765cc851b5aad665b46814c94317ad62fbca4a024de841bd4e0da
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-on-dev

@@ -9,6 +9,9 @@ GEN_AI_REQUEST_MODEL = "gen_ai.request.model"
 OBSERVATION_USAGE_DETAILS = "langfuse.observation.usage_details"
 OBSERVATION_COST_DETAILS = "langfuse.observation.cost_details"
 OBSERVATION_MODEL_NAME = "langfuse.observation.model.name"
+OBSERVATION_GENERATION_ID = "langfuse.observation.metadata.provider_generation_id"
+CACHE_READ_DETAIL = "input_cache_read"
+CACHE_WRITE_DETAIL = "input_cache_creation"
 
 
 def normalize_langchain_usage(usage: dict[str, Any]) -> dict[str, Any]:
@@ -36,6 +39,7 @@ def usage_observation_attributes(
     cost_usd: int | float | None = None,
     model: str | None = None,
     cache_write_tokens: int = 0,
+    generation_id: str | None = None,
 ) -> dict[str, Any]:
     exclusive_input = max(0, prompt_tokens - cached_tokens - cache_write_tokens)
     exclusive_output = max(0, completion_tokens - reasoning_tokens)
@@ -45,9 +49,9 @@ def usage_observation_attributes(
         "total": total_tokens,
     }
     if cached_tokens > 0:
-        details["input_cached_tokens"] = cached_tokens
+        details[CACHE_READ_DETAIL] = cached_tokens
     if cache_write_tokens > 0:
-        details["input_cache_write_tokens"] = cache_write_tokens
+        details[CACHE_WRITE_DETAIL] = cache_write_tokens
     if reasoning_tokens > 0:
         details["output_reasoning_tokens"] = reasoning_tokens
     attributes: dict[str, Any] = {
@@ -58,6 +62,8 @@ def usage_observation_attributes(
     if model:
         attributes[GEN_AI_REQUEST_MODEL] = model
         attributes[OBSERVATION_MODEL_NAME] = model
+    if generation_id:
+        attributes[OBSERVATION_GENERATION_ID] = generation_id
     if isinstance(cost_usd, int | float):
         attributes[OBSERVATION_COST_DETAILS] = json.dumps({"total": float(cost_usd)}, separators=(",", ":"))
     return attributes

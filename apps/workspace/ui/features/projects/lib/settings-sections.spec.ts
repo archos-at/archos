@@ -16,6 +16,16 @@ describe('visibleSettingsSections', () => {
     ])
   })
 
+  test('the project’s skills are a section wherever the skills feature is on (ADR-0203)', () => {
+    expect(visibleSettingsSections({ manageMembers: false, manageBudget: false, showSkills: true })).toEqual([
+      'overview',
+      'memory',
+      'skills',
+      'documents',
+      'references',
+    ])
+  })
+
   test('a viewer is offered no section whose API would refuse them', () => {
     expect(visibleSettingsSections({ manageMembers: false, manageBudget: false })).toEqual([
       'overview',

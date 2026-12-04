@@ -1,0 +1,18 @@
+---
+# area: documents
+# date: 2026-12-02
+improvements:
+  - >
+    In Dateien the arrow keys now walk the folders as well as the files, in the
+    list and in the cards: Enter opens a folder, Backspace or Alt+↑ (⌘↑ on a
+    Mac) goes back up, F2 renames the file you are on and Delete removes it.
+  - >
+    Going back up a folder returns you to the place in the list you left, with
+    the folder you came from selected; a folder you open starts at the top.
+fixes:
+  - >
+    After you close a file's rename or delete dialog, you are back on that file
+    instead of at the top of the page.
+  - >
+    In a folder you may only read, a file's menu now says „Nur lesen“ instead
+    of leaving out rename, move and delete without a word.

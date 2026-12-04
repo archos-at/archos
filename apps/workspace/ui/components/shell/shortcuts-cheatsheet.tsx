@@ -81,7 +81,7 @@ export function ShortcutsCheatsheet({
   onOpenChange,
   canViewOrganization = false,
   showKnowledge = false,
-  showSkills = false,
+  showAutomation = false,
   canAccessOfficeShelf = false,
   canAccessOfficeStandards = false,
   canCollaborate = false,
@@ -98,14 +98,14 @@ export function ShortcutsCheatsheet({
       shortcutSections({
         canViewOrganization,
         showKnowledge,
-        showSkills,
+        showAutomation,
         canAccessOfficeShelf,
         canAccessOfficeStandards,
         canCollaborate,
         canAccessInbox,
         inboundMail,
       }),
-    [canViewOrganization, showKnowledge, showSkills, canAccessOfficeShelf, canAccessOfficeStandards, canCollaborate, canAccessInbox, inboundMail],
+    [canViewOrganization, showKnowledge, showAutomation, canAccessOfficeShelf, canAccessOfficeStandards, canCollaborate, canAccessInbox, inboundMail],
   )
   const columns = React.useMemo(() => splitColumns(sections), [sections])
 

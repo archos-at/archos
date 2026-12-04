@@ -140,16 +140,7 @@ async def prepare_models(builder: Any, request: JobRequest) -> JobModels:
 
 
 def _function_config(builder: Any, name: str) -> Any:
-    fn_config = builder.get_function_config(name)
-    if getattr(fn_config, "type", None) != "deep_research_agent":
-        return fn_config
-    from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-    from agent.agents.deep_researcher.register import resolve_deep_research_runtime_config
-
-    if not isinstance(fn_config, DeepResearchAgentConfig):
-        return fn_config
-    skills_config, sandbox_config = resolve_deep_research_runtime_config(fn_config, builder)
-    return fn_config.model_copy(update={"skills": skills_config, "sandbox": sandbox_config})
+    return builder.get_function_config(name)
 
 
 async def prepare_tools(builder: Any, fn_config: Any, data_sources: list[str] | None) -> list[Any]:
@@ -215,27 +206,12 @@ def bind_knowledge(request: JobRequest) -> None:
 
 
 def _inject_scope_headers(state: Any, request: JobRequest, fn_config: Any) -> None:
-    if not request.request_envelope and getattr(fn_config, "type", None) == "deep_research_agent":
-        _warn_unscoped(request)
     if request.model_overrides:
         _inject_service_headers(state, {"x-model-overrides": _b64url_encode_text(json.dumps(request.model_overrides))})
 
 
 def _inject_service_headers(state: Any, headers: dict[str, str]) -> None:
     _inject_worker_headers(state, with_legacy_header_names(headers))
-
-
-def _warn_unscoped(request: JobRequest) -> None:
-    identity = request.identity
-    logger.warning(
-        "Job %s: async deep-research job has no signed envelope, so no collection scope; knowledge "
-        "retrieval will search only the base/OIB and s_<conversation> session "
-        "collections for this job — project collections will be invisible "
-        "(authenticated=%s, project_scoped=%s)",
-        request.job_id,
-        bool(identity.get("organization_id") or identity.get("user_id")),
-        bool(identity.get("project_id") or request.project_context),
-    )
 
 
 async def _inject_identity_headers(state: Any, request: JobRequest) -> dict | None:

@@ -111,7 +111,7 @@ stack's YAML, and a generated file a spec compares with its generator all pass.
 A spec that checks what a Python file says belongs on the Python side, or
 asserts against the shared contract in `contracts/`, or against a module a
 generator writes from the Python values (`scripts/generate_vocabularies.py`,
-`generate_agent_host_contract.py`, `generate_provider_limits.py`, each kept in
+`generate_agent_host_contract.py`, `generate_provider_limits.py`, `generate_tool_declarations.py`, each kept in
 sync by its pre-commit hook).
 
 **A spec sets the environment through `vi.stubEnv`**, never by assigning to
@@ -169,7 +169,8 @@ naming rule.
 ## Python
 
 Ruff, line length 120, Python 3.14. New tools use `@register_function` with a
-`FunctionBaseConfig` subclass.
+`FunctionBaseConfig` subclass and a `ToolDeclaration` beside it
+([how to add a tool](../architecture/agent-tool-surface.md#how-to-add-a-tool)).
 
 What runs on the runner's own `python3` (3.12 on ubuntu-24.04) or through
 `uv run --no-project`, CI's scripts, the hook checkers and the release-note tool,

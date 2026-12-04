@@ -26,6 +26,8 @@ import { ReviewAnnouncer } from './review-announcer'
 import { ReviewExportMenu } from './review-export-menu'
 import type { ProtocolFilingTarget } from '../../lib/protocol-filing'
 import { useCheckFixed } from './check-fixed'
+import { PlanCheckAction } from './plan-check-action'
+import type { PlanCheckFile } from '@/features/plan-checks'
 import { ReviewToaster, reviewToast } from './review-toaster'
 import { clearReviewParams, setReviewParams } from '../../lib/open-review'
 import { ReviewStageContext, STAGE_FOOT, STAGE_HEAD, type StageBounds } from './review-stage'
@@ -46,6 +48,15 @@ import { CalibrationPageLayer } from './calibration-page-layer'
 import { useReviewCalibration } from '../../hooks/use-review-calibration'
 import { pageWideRatio } from '../../lib/sheet-snap'
 import { measureKey, tapeInHand } from './measure/measure-keys'
+import { useRoomScheduleCheck } from '../../hooks/use-room-schedule-check'
+import type { Finding } from '../../lib/room-schedule-findings'
+import { RoomSchedulePanel, panelShown } from './room-schedule/room-schedule-panel'
+import { SchedulePicker } from './room-schedule/schedule-picker'
+import { StampHighlight } from './room-schedule/stamp-highlight'
+import { roomCentreY } from '../../lib/detected-rooms'
+import { DetectedRoomsPanel } from './measure/detected-rooms-panel'
+import { SheetReadLine } from './sheet/sheet-read-line'
+import { useSheetScreen } from './sheet/use-sheet-screen'
 
 export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
 export { walkPosition } from '../../lib/proposal-walk'
@@ -68,6 +79,8 @@ export function DocumentReviewMode({
   initialTool,
   onPage,
   protocolFiling = null,
+  planCheck = null,
+  projectId = null,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -77,9 +90,12 @@ export function DocumentReviewMode({
   canPickAssignee: boolean
   focusRequest?: { annotationId: string; key: number } | null
   popoutHref?: string | null
-  initialTool?: ReviewTool
+  initialTool?: ReviewTool | 'count'
   onPage?: (page: number) => void
   protocolFiling?: ProtocolFilingTarget | null
+  /** The file as a plan check starts from it; null where no check can be made (outside a project). */
+  planCheck?: { projectId: string; file: PlanCheckFile } | null
+  projectId?: string | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const calibration = useReviewCalibration(review)
@@ -87,7 +103,7 @@ export function DocumentReviewMode({
   useEffect(() => {
     refresh()
   }, [calibration.calibrations, refresh])
-  const [focus, setFocus] = useState<{ page: number; y: number; key: string; instant?: boolean } | null>(null)
+  const [focus, setFocus] = useState<{ page: number; x?: number; y: number; key: string; instant?: boolean; anchor?: number } | null>(null)
   const [following, setFollowing] = useState<string | null>(null)
   const { annotations, select, setTool, tool, selectedId, draft, setDraft, room, piloti: agent } = review
   const [viewPage, setViewPage] = useState<number | null>(null)
@@ -120,14 +136,22 @@ export function DocumentReviewMode({
     setFocus({ page, y, key: `jump:${state.peer.peerId}:${Date.now()}` })
   }, [])
   const openAsk = agent.asks.find((ask) => ask.id === agent.openId) ?? null
+  const roomCheck = useRoomScheduleCheck({ projectId: projectId ?? '', documentId: review.documentId })
+  const stampShown = roomCheck.items.find((item) => item.key === roomCheck.activeKey) ?? null
+  const { setActiveKey } = roomCheck
+  const showStamp = useCallback((finding: Finding) => {
+    setActiveKey(finding.key)
+    if (finding.plan) setFocus({ page: finding.plan.page, y: finding.plan.box[1] + finding.plan.box[3] / 2, key: `stamp:${finding.key}:${Date.now()}` })
+  }, [setActiveKey])
   const list = useReviewList(review)
   const { beside: listBeside, sheetOpen: listOpen, setSheetOpen: setListOpen } = list
   const docked = useMediaQuery(DOCKED_CARDS)
+  const sheet = useSheetScreen({ review, agent, open, page: viewPage ?? 1, documentName, projectId, planCheck, roomCheck, docked, onShow: (page, [x, y]) => setFocus({ page, x, y, anchor: docked ? 0.25 : 0.5, key: `count:${Date.now()}` }) })
 
   const [intro, setIntro] = useState(false)
   useEffect(() => {
-    if (open && !touch && !toolsIntroSeen()) setIntro(true)
-  }, [open, touch])
+    if (open && !touch && !toolsIntroSeen() && !sheet.drawing) setIntro(true)
+  }, [open, touch, sheet.drawing])
   const foldIntro = useCallback(() => {
     setIntro(false)
     rememberToolsIntro()
@@ -145,10 +169,11 @@ export function DocumentReviewMode({
       armed.current = false
       return
     }
-    if (armed.current || !initialTool || !toolOffered(initialTool, review)) return
+    if (armed.current || !initialTool || (initialTool === 'count' ? !sheet.drawing : !toolOffered(initialTool, review))) return
     armed.current = true
-    setTool(initialTool)
-  }, [open, initialTool, review, setTool])
+    if (initialTool === 'count') sheet.startCount()
+    else setTool(initialTool)
+  }, [open, initialTool, review, setTool, sheet])
 
   const bring = useCallback(
     (annotation: AnnotationView) => {
@@ -311,6 +336,7 @@ export function DocumentReviewMode({
       return
     }
     if (typing(event.target) && !draft && !openAsk) return
+    if (!openAsk && !draft && sheet.stepBack()) return
     if (openAsk) agent.open(null)
     else if (draft) setDraft(null)
     else if (following) setFollowing(null)
@@ -318,6 +344,7 @@ export function DocumentReviewMode({
     else if (tool === 'measure' && selectedId) select(null)
     else if (tool !== 'select') setTool('select')
     else if (selectedId) select(null)
+    else if (panelShown(roomCheck)) roomCheck.close()
     else close()
   }
 
@@ -482,12 +509,16 @@ export function DocumentReviewMode({
           copyText={copyText}
           list={list}
           exportMenu={exportMenu}
+          sheet={sheet.drawing}
+          planCheckAction={planCheck && !sheet.drawing ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
           walkProposals={walkProposals}
           agentOffered={agent.available && review.canAnnotate}
+          onRoomSchedule={projectId && !sheet.drawing ? roomCheck.open : undefined}
         />
+        {sheet.drawing && <SheetReadLine reading={sheet.reading} />}
 
         <ReviewStageContext.Provider value={stage}>
-          <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 flex-1">
             <div
               ref={canvasRef}
               className="relative min-w-0 flex-1"
@@ -515,14 +546,12 @@ export function DocumentReviewMode({
                   review={review}
                   page={viewPage ?? 1}
                   touch={touch}
-                  scale={<ScaleControl
-                      calibration={calibration}
-                      page={viewPage ?? 1}
-                      estimatedRatio={
-                        pageWideRatio(review.tape.scaleOf(viewPage ?? 1))
-                      }
-                    />}
+                  scale={<ScaleControl calibration={calibration} page={viewPage ?? 1} estimatedRatio={pageWideRatio(review.tape.scaleOf(viewPage ?? 1))} />}
                   onSetScale={calibration.beginSetting}
+                  onShow={(page, shown) => {
+                    setFollowing(null)
+                    setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })
+                  }}
                   settingScale={calibration.setting}
                 />
                 {toolHint && (
@@ -556,7 +585,7 @@ export function DocumentReviewMode({
               )}
               {touch && (
                 <FloatingToolbar className="pointer-events-auto absolute bottom-[4.75rem] left-1/2 z-30 -translate-x-1/2">
-                  {toolsPalette('touch')}
+                  {sheet.drawing ? sheet.dock(true) : toolsPalette('touch')}
                 </FloatingToolbar>
               )}
               <PdfDocumentView
@@ -564,12 +593,16 @@ export function DocumentReviewMode({
                 title={documentName}
                 focus={focus}
                 onViewport={onViewport}
-                toolbarLead={touch ? undefined : toolsPalette(intro ? 'intro' : 'icons')}
+                toolbarLead={touch ? undefined : sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons')}
+                toolbarLeadFirst={sheet.drawing}
                 pageOverlay={(page) => (
                   <>
                   <CalibrationPageLayer page={page} calibration={calibration} />
+                  {sheet.pageLayer(page)}
+                  <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
                   <ReviewPageLayer
                     page={page}
+                    dimmed={sheet.counting}
                     review={review}
                     blocked={calibration.setting}
                     focused
@@ -588,9 +621,15 @@ export function DocumentReviewMode({
                 )}
                 className="size-full"
               />
+              {sheet.hint(touch)}
+              {sheet.card}
               <ReviewToaster foot={foot} />
             </div>
-            <div hidden={!list.columnOpen} className="flex shrink-0" data-testid="review-list-column">
+            {panelShown(roomCheck) && <RoomSchedulePanel check={roomCheck} review={review} onShow={showStamp} />}
+            {sheet.roomsLayer && !panelShown(roomCheck) && (
+              <DetectedRoomsPanel column rooms={review.rooms} onClose={() => sheet.setRoomsLayer(false)} onShow={(page, shown) => setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })} />
+            )}
+            <div hidden={!list.columnOpen || panelShown(roomCheck) || sheet.roomsLayer} className="flex shrink-0" data-testid="review-list-column">
               <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} />
             </div>
           </div>
@@ -618,6 +657,8 @@ export function DocumentReviewMode({
           />
         )}
         <ReviewAnnouncer review={review} />
+        {projectId && <SchedulePicker check={roomCheck} />}
+        {sheet.overlays}
       </DialogContent>
     </Dialog>
   )

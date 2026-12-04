@@ -433,7 +433,7 @@ export const bim: typeof en.bim = {
     unavailable: {
       title: 'Die 3D-Ansicht konnte nicht geladen werden',
       description:
-        'Es fehlt nur das Bild — das Modell selbst ist davon nicht betroffen, alles daraus Gelesene bleibt unverändert. Ein Browser mit gesperrter GPU, eine Remote-Desktop-Sitzung oder ein abgebrochener Download sind die üblichen Ursachen.',
+        'Es fehlt nur das Bild. Das Modell und alles daraus Gelesene sind in Ordnung, die Zahlen daneben gelten weiter.',
       cause: {
         expired: 'Der Download-Link ist abgelaufen. Erneut laden holt einen neuen.',
         download: 'Die Modelldatei konnte nicht heruntergeladen werden.',
@@ -451,7 +451,7 @@ export const bim: typeof en.bim = {
   facts: {
     title: 'Aus dem Modell',
     caption:
-      'Beim Einlesen direkt aus der IFC-Datei übernommen. Eine Menge, die die Datei nicht führt, fehlt hier — sie wird nicht als Null angezeigt.',
+      'Beim Hochladen aus der Modelldatei übernommen. Eine Zahl, die die Datei nicht enthält, fehlt hier und wird nie als Null gezeigt.',
   },
   preview: {
     loading: 'Modell wird geladen…',

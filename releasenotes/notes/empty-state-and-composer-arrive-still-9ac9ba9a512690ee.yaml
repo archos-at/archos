@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-24
 improvements:
   - >
     An empty list, such as an empty Dateien or Meine Ablage, now simply stands

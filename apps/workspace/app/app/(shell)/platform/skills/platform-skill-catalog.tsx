@@ -2,7 +2,9 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Lock, Pencil, Plus, Sparkles, Tags, Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { FileArchive, Lock, Plus, Sparkles, Tags, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -20,14 +22,18 @@ import {
   createPlatformSkillCategory,
   deletePlatformSkillCategory,
   deletePlatformSkill,
+  folderProblemsOf,
+  importPlatformSkill,
   listPlatformSkillCategories,
+  SkillApiError,
   listPlatformSkills,
   updatePlatformSkillCategory,
   updatePlatformSkill,
   type PlatformSkillItem,
   type SkillCategoryListItem,
 } from '@/adapters/api/skills-client'
-import { PlatformSkillEditorDialog } from './platform-skill-editor-dialog'
+import { PlatformSkillCreateDialog } from './platform-skill-create-dialog'
+import { bytesToBase64, readFileBytes } from './skill-folder'
 import { SkillCategoryManager } from '@/features/skills/components/skill-category-manager'
 
 export function PlatformSkillCatalog(): JSX.Element {
@@ -39,9 +45,11 @@ export function PlatformSkillCatalog(): JSX.Element {
   const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [error, setError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editing, setEditing] = useState<PlatformSkillItem | null>(null)
-  const [editorKey, setEditorKey] = useState(0)
+  const router = useRouter()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [replaceZip, setReplaceZip] = useState<string | null>(null)
+  const zipInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<string[]>([])
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<PlatformSkillItem | null>(null)
@@ -71,10 +79,30 @@ export function PlatformSkillCatalog(): JSX.Element {
     load()
   }, [load])
 
-  const openEditor = (skill: PlatformSkillItem | null) => {
-    setEditing(skill)
-    setEditorKey((key) => key + 1)
-    setEditorOpen(true)
+  const importZip = async (zipBase64: string, replace: boolean) => {
+    setImporting(true)
+    try {
+      const skill = await importPlatformSkill(replace ? { zipBase64, replace } : { zipBase64 })
+      toast.success(t(replace ? 'skills.importReplaced' : 'skills.imported', { name: skill.name }))
+      router.push(`/app/platform/skills/${encodeURIComponent(skill.id)}`)
+    } catch (error) {
+      const problems = folderProblemsOf(error)
+      if (!replace && error instanceof SkillApiError && error.status === 409) {
+        setReplaceZip(zipBase64)
+      } else if (problems) {
+        toast.error(t('skills.importInvalid'), {
+          description: problems.map(({ path, message }) => (path ? `${path}: ${message}` : message)).join('\n'),
+        })
+      } else {
+        toast.error(error instanceof SkillApiError && error.serverMessage ? error.serverMessage : t('skills.importError'))
+      }
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  const pickZip = async (file: File) => {
+    void importZip(bytesToBase64(await readFileBytes(file)), false)
   }
 
   const setPublished = async (skill: PlatformSkillItem, published: boolean) => {
@@ -131,10 +159,31 @@ export function PlatformSkillCatalog(): JSX.Element {
   }, [skills])
 
   const newButton = (
-    <Button size="sm" onClick={() => openEditor(null)}>
+    <Button size="sm" onClick={() => setCreateOpen(true)}>
       <Plus aria-hidden />
       {t('skills.new')}
     </Button>
+  )
+
+  const importButton = (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => zipInput.current?.click()} loading={importing} disabled={importing}>
+        <FileArchive aria-hidden />
+        {t('skills.importZip')}
+      </Button>
+      <input
+        ref={zipInput}
+        type="file"
+        accept=".zip,application/zip"
+        className="hidden"
+        data-testid="platform-skill-zip-input"
+        onChange={(event) => {
+          const chosen = event.target.files?.[0]
+          event.target.value = ''
+          if (chosen) void pickZip(chosen)
+        }}
+      />
+    </>
   )
 
   const headerActions = canManage ? (
@@ -145,6 +194,7 @@ export function PlatformSkillCatalog(): JSX.Element {
           {tSkills('toolbox.categories.button')}
         </Button>
       ) : null}
+      {importButton}
       {newButton}
     </div>
   ) : undefined
@@ -197,18 +247,32 @@ export function PlatformSkillCatalog(): JSX.Element {
                   )}
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <p className="text-foreground min-w-0 truncate font-mono text-sm font-medium">
+                    <Link
+                      href={`/app/platform/skills/${encodeURIComponent(skill.id)}`}
+                      className="text-foreground min-w-0 truncate font-mono text-sm font-medium hover:underline"
+                      aria-label={t('skills.openAria', { name: skill.name })}
+                    >
                       <span aria-hidden className="text-muted-foreground">
                         /
                       </span>
                       {skill.name}
-                    </p>
+                    </Link>
+                    {skill.delivery === 'always' ? (
+                      <Badge variant="outline" title={t('skills.page.deliveryAlwaysHint')}>
+                        {t('skills.page.deliveryAlways')}
+                      </Badge>
+                    ) : null}
                     {/* The category, and only when there is one: most rows
                         start unsorted, and a badge every row carries tells
                         you nothing anyway. */}
                     {category ? <Badge variant="secondary">{category}</Badge> : null}
                   </div>
                   <p className="text-muted-foreground line-clamp-2 text-sm">{skill.description}</p>
+                  {skill.fileCount !== undefined ? (
+                    <p className="text-meta text-muted-foreground" data-testid="platform-skill-file-count">
+                      {t('skills.fileCount', { count: skill.fileCount })}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Switch
@@ -224,15 +288,6 @@ export function PlatformSkillCatalog(): JSX.Element {
                   </span>
                   {canManage ? (
                     <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openEditor(skill)}
-                        aria-label={t('skills.editAria', { name: skill.name })}
-                      >
-                        <Pencil aria-hidden />
-                        {t('skills.edit')}
-                      </Button>
                       <Button
                         size="icon"
                         variant="ghost"
@@ -282,15 +337,20 @@ export function PlatformSkillCatalog(): JSX.Element {
         }}
       />
 
-      <PlatformSkillEditorDialog
-        key={editorKey}
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        skill={editing}
-        categories={categories}
-        onSaved={() => {
-          setEditorOpen(false)
-          load()
+      <PlatformSkillCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
+
+      <ConfirmDialog
+        open={replaceZip !== null}
+        onOpenChange={(open) => !open && setReplaceZip(null)}
+        tone="warning"
+        title={t('skills.importReplaceTitle')}
+        description={t('skills.importReplaceDescription')}
+        confirmLabel={t('skills.importReplaceConfirm')}
+        cancelLabel={t('skills.cancel')}
+        onConfirm={() => {
+          const zip = replaceZip
+          setReplaceZip(null)
+          if (zip) void importZip(zip, true)
         }}
       />
 

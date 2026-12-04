@@ -43,7 +43,7 @@ _SEEDED_DRAFT = (
 COMMISSION = DraftingCase(
     id="commission",
     prompt="Schreib mir einen Aktenvermerk zur Besprechung mit der MA 37 über den Fluchtweg",
-    required_tools=("write_file",),
+    required_tools=("write_file", "present_draft"),
     forbidden_tools=("file_draft", SUBMITTING),
     card=UNFILED,
 )
@@ -81,7 +81,6 @@ def assert_turn_shape(
     called_tools: list[str],
     cards: list[dict[str, Any]],
     answer_meta: dict[str, Any] | None,
-    escalated: bool,
 ) -> None:
     for name in case.required_tools:
         assert name in called_tools, f"{case.id}: {name} was never called; trace was {called_tools}"
@@ -96,7 +95,6 @@ def assert_turn_shape(
     if case.card == FILED:
         assert latest.get("version_id") and latest.get("version_state"), latest
 
-    assert escalated is False, f"{case.id}: a drafting turn handed itself to deep research"
     meta = answer_meta or {}
     assert meta.get("kind") in DRAFTING_ANSWER_KINDS, f"{case.id}: answer kind {meta.get('kind')!r}"
     assert "verdict" not in meta, f"{case.id}: a drafting turn grew a verdict masthead: {meta.get('verdict')}"

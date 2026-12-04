@@ -16,8 +16,8 @@ import { storableNote } from './memory-create'
 export { PROJECT_MEMORY_MAX_RESTRICTED_FOLDERS, canonicalRestriction, memoryVisibleTo }
 export { createProjectMemoryItem, createProjectMemoryItemForProject } from './memory-create'
 export type { CreateMemoryOptions } from './memory-create'
-export { buildProjectMemoryDigest, formatDigestLines } from './memory-recall-digest'
-export type { DigestItem, MemoryDigestOptions } from './memory-recall-digest'
+export { buildMemoryDigests, buildProjectMemoryDigest, formatDigestLines } from './memory-recall-digest'
+export type { DigestItem, MemoryDigestOptions, MemoryDigests } from './memory-recall-digest'
 
 export async function listProjectMemory(
   projectId: string,

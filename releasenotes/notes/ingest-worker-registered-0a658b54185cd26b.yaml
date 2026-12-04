@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-12
 operators:
   - >
     A base-corpus text that fails to index now records the knowledge backend's

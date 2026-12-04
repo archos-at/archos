@@ -220,21 +220,39 @@ function quoteProblems(
   return []
 }
 
+type GoldenExpected = Extract<ProposedRecord, { type: 'golden_case' }>['expected']
+
+const expectationCount = ({ values, edition, citations }: GoldenExpected) => values.length + citations.length + (edition ? 1 : 0)
+
+const decidingExpectation = ({ values, edition, citations }: GoldenExpected) =>
+  [...values.map((value) => value.grounding), ...(edition ? [edition.grounding] : []), ...citations.map((citation) => citation.grounding)].some((grounding) => grounding !== 'unconfirmed')
+
 function goldenCaseProblems(record: ProposedRecord): Problem[] {
   if (record.type !== 'golden_case') return []
-  const { values, edition, citations } = record.expected
   const found: Problem[] = []
   const hint = 'Give the case an expected value, edition or citation, or a must-not, and each must-not its own id.'
-  if (values.length === 0 && !edition && citations.length === 0 && record.mustNot.length === 0) {
+  if (expectationCount(record.expected) === 0 && record.mustNot.length === 0) {
     found.push(kitProblem('KC-1', record, '/expected', 'states nothing an answer is held to.', hint))
   }
-  const decides = [...values.map((value) => value.grounding), ...(edition ? [edition.grounding] : []), ...citations.map((citation) => citation.grounding)].some((grounding) => grounding !== 'unconfirmed')
-  if (!decides && record.mustNot.length === 0 && values.length + citations.length + (edition ? 1 : 0) > 0) {
+  if (!decidingExpectation(record.expected) && record.mustNot.length === 0 && expectationCount(record.expected) > 0) {
     found.push(kitProblem('KC-1', record, '/expected', 'has only unconfirmed expectations and no must-not, so no run could pass or fail it.', 'Confirm one expectation against its source (grounding records or text), or add a must-not.'))
   }
   const ids = record.mustNot.map((rule) => rule.id)
   const twice = ids.findIndex((id, index) => ids.indexOf(id) !== index)
   if (twice >= 0) found.push(kitProblem('KC-1', record, `/mustNot/${twice}/id`, `the must-not "${ids[twice]}" is named twice.`, hint))
+  record.followUps.forEach((followUp, turn) => {
+    const at = `/followUps/${turn}`
+    if (expectationCount(followUp.expected) === 0 && followUp.mustNot.length === 0) {
+      found.push(kitProblem('KC-1', record, at, `turn ${turn + 2} states nothing its own answer is held to.`, 'Give each follow-up an expectation or a must-not of its own; the case’s must-nots alone do not say what that turn is for.'))
+    }
+    const own = followUp.mustNot.map((rule) => rule.id)
+    const clash = own.findIndex((id, index) => own.indexOf(id) !== index || ids.includes(id))
+    if (clash >= 0) found.push(kitProblem('KC-1', record, `${at}/mustNot/${clash}/id`, `the must-not "${own[clash]}" is named twice in turn ${turn + 2}.`, hint))
+  })
+  const { projectName, territoryId, facts } = record.context
+  if (projectName && (territoryId || Object.keys(facts).length > 0)) {
+    found.push(kitProblem('KC-1', record, '/context', 'is asked in a project and also states a site or facts.', 'A project case takes its site and facts from the project; state neither.'))
+  }
   return found
 }
 

@@ -470,6 +470,32 @@ describe('replyAsCustomer', () => {
 })
 
 describe('listCustomerVisibleMessages', () => {
+  test('carries an image the team pasted in PostHog, which lives only in the rich content', async () => {
+    const src = 'https://eu.posthog.com/uploaded_media/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
+    const { impl } = fakeFetch(() =>
+      json(200, {
+        count: 1,
+        next: null,
+        previous: null,
+        results: [
+          {
+            id: 'm1',
+            message_type: 'sent_reply',
+            content: 'So sieht es bei uns aus:',
+            rich_content: { type: 'doc', content: [{ type: 'image', attrs: { src } }, { type: 'image', attrs: { src: 'javascript:x' } }] },
+            author_name: 'Matthias',
+            is_private: false,
+            created_at: '2026-10-20T08:20:00Z',
+          },
+        ],
+      })
+    )
+
+    const [message] = await listCustomerVisibleMessages(config, 'ticket-1', impl)
+
+    expect(message?.content).toBe(`So sieht es bei uns aus:\n\n![](${src})`)
+  })
+
   test('keeps the reporter’s messages and the replies sent to them, never notes or AI drafts', async () => {
     const { impl, calls } = fakeFetch(() =>
       json(200, {

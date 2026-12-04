@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from agent.common.knowledge_context import base_update_note
 from agent.common.knowledge_context import gate_note
 from agent.common.knowledge_context import gate_policy
 from agent.common.knowledge_context import law_tools_allowed
@@ -60,6 +61,10 @@ def jurisdiction_note() -> str | None:
     return gate_note(turn_knowledge_context())
 
 
+def law_base_update() -> str | None:
+    return base_update_note(turn_knowledge_context())
+
+
 def building_law_block(chain_text: str | None) -> str | None:
     if not chain_text or not chain_text.strip() or turn_knowledge_context().withholds_law:
         return None
@@ -105,7 +110,7 @@ grandfathering and transitional provisions may apply and must be checked."""
 
 
 def research_doctrine() -> str:
-    parts = [LEGAL_METHOD, jurisdiction_note(), turn_building_law_block()]
+    parts = [LEGAL_METHOD, jurisdiction_note(), law_base_update(), turn_building_law_block()]
     return "\n\n".join(part for part in parts if part)
 
 

@@ -40,16 +40,22 @@ export const formatDate = (isoDate: string, locale?: string): string => {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)
 }
 
-export const formatDayRange = (from: string, to: string, locale?: string): string => {
+// Node 22's ICU 78 puts thin spaces around the range dash, Chromium plain ones (2026-12-02): one
+// string for both, or React rejects the server's HTML with #418.
+const ICU_RANGE_SPACES = /[\u2009\u202f]/g
+
+export const formatDayRange = (
+  from: string,
+  to: string,
+  locale?: string,
+  month: 'short' | 'long' = 'short',
+): string => {
   const start = new Date(`${from}T00:00:00Z`)
   const end = new Date(`${to}T00:00:00Z`)
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${from} – ${to}`
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).formatRange(start, end)
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' })
+    .formatRange(start, end)
+    .replace(ICU_RANGE_SPACES, ' ')
 }
 
 export const formatTokens = (value: number, locale?: string): string => {

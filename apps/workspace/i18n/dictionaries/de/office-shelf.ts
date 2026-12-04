@@ -55,6 +55,8 @@ export const officeShelf = {
     open: 'Öffnen',
     ask: 'Danach fragen',
     select: 'Auswählen',
+    copyLink: 'Link kopieren',
+    openNewTab: 'In neuem Tab öffnen',
     copyOriginPath: 'Herkunftspfad kopieren',
     moved: '„{name}“ nach {folder} verschoben',
     moveError: 'Das Dokument konnte nicht verschoben werden. Bitte versuchen Sie es erneut.',
@@ -79,6 +81,7 @@ export const officeShelf = {
       empty: 'Bitte einen Namen eingeben.',
       tooLong: 'Dieser Name ist zu lang.',
       invalidCharacters: 'Ein Name darf keine Schrägstriche oder Zeilenumbrüche enthalten.',
+      nameTaken: 'In diesem Ordner heißt schon ein Dokument „{name}“. Wählen Sie einen anderen Namen.',
     },
   },
   delete: {

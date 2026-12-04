@@ -35,7 +35,7 @@ export const VIEWS_DIR = join(process.cwd(), 'mcp-app-views')
 const documents = new Map<string, Promise<string>>()
 
 export function viewDocument(view: Pick<AppView, 'file'>, dir: string = VIEWS_DIR): Promise<string> {
-  const key = join(dir, view.file)
+  const key = join(/* turbopackIgnore: true */ dir, view.file)
   let read = documents.get(key)
   if (!read) {
     read = readFile(key, 'utf8').catch((error: unknown) => {

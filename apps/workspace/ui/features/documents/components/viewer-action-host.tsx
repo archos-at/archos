@@ -4,6 +4,7 @@ import { useEffect, useRef, type JSX } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { noteViewerLocation, noteViewerRoom, registerViewerActionRunner } from '@/features/chat/lib/viewer-actions'
 import { useIsMobile } from '@/hooks/use-is-mobile'
+import { onRevisionCompareRequest } from '@/lib/documents/compare-request'
 import { createViewerActionRunner } from '../lib/viewer-action-runner'
 import { peekHasRoom } from '../lib/peek-room'
 import { useRevisionCompare } from './revision-compare'
@@ -28,6 +29,12 @@ export function ViewerActionHost(): JSX.Element | null {
         })
       ),
     [openRevisionCompare, closeRevisionCompare, router]
+  )
+
+  useEffect(
+    () =>
+      onRevisionCompareRequest(({ older, newer, overlays, page }) => openRevisionCompare(older, newer, overlays, { page })),
+    [openRevisionCompare]
   )
 
   const hasRoom = room.current

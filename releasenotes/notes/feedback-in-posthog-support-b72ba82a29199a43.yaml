@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-20
 operators:
   - >
     Every feedback report now opens a ticket in PostHog Support, and the

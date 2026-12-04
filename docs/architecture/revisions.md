@@ -7,7 +7,9 @@ and does: [`documents.md`](../user-guides/documents.md#fassungen-und-freigabe).
 Why the link is not a merge:
 [ADR-0099](../adr/0099-fassungen-across-file-names-are-a-confirmed-link-not-a-merge.md).
 Why a same-name re-upload is a version:
-[ADR-0054](../adr/0054-document-versions-and-the-publish-door.md).
+[ADR-0054](../adr/0054-document-versions-and-the-publish-door.md). Why only in
+the same folder:
+[ADR-0200](../adr/0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md).
 
 A file name with an index says a file has Fassungen. It does not say what kind of
 file it is; only the Dokumentart says that.
@@ -24,11 +26,11 @@ A Fassung is stored in one of two ways, and the reader sees one of them.
 
 | | Same name | Another name |
 |---|---|---|
-| Gesture | Drop `EG_Grundriss.pdf` on a collection that holds `EG_Grundriss.pdf` | Drop `EG_Grundriss_Index_C.pdf` where `EG_Grundriss_Index_B.pdf` lies |
+| Gesture | Drop `EG_Grundriss.pdf` into the folder that holds `EG_Grundriss.pdf` and keep „Ersetzen“ | Drop `EG_Grundriss_Index_C.pdf` where `EG_Grundriss_Index_B.pdf` lies |
 | Stored as | A new row in `document_versions` of the same `documents` row (ADR-0054) | Two `documents` rows, and a link on the knowledge layer's `document_metadata` row |
 | The link | None. The item keeps its id | `superseded_by` on the OLDER row, set only by a person |
 | What else is stored there | State per version, who approved, who published | `revision_suggestion`, `change_summary`, `change_basis`, `revision_facts` (the title block) |
-| Who decides it is one | The name, so nobody has to | A person, after a suggestion |
+| Who decides it is one | The name in its folder, and the person's „Ersetzen“ when the upload asks (the folder-upload dialog preselects it) | A person, after a suggestion |
 | Undo | Not needed, the old bytes stay | Unlink. No citation, share, assignment or folder placement moves |
 | Owner | `apps/workspace/bff/documents/lifecycle*.ts`, `version-repository.ts` | `packages/agent/src/agent/knowledge/document_metadata_store.py` |
 
@@ -67,13 +69,15 @@ the listing is read.
 
 ## Detection
 
-The agent recognises a new Fassung in five places, cheapest first. Each one produces
+The agent recognises a new Fassung in seven places, cheapest first. Each one produces
 a suggestion or a decision. None of them links two documents without a person.
 
 | Layer | Reads | Says | Model call | Code |
 |---|---|---|---|---|
 | Name grammar | The file name: `Index C`, `idx-B`, `Rev 12`, `v3`, a date as `2026-08-14`, `14.08.2026`, `260814_…`, a bare letter after a sheet number (`A-101_C_…`) | Which names are one series, and which looks current | No | `apps/workspace/bff/documents/revision-series.ts`, `packages/knowledge-layer/src/knowledge_layer/revision_series.py` |
 | Title block | The Plankopf: document number, Index, date, scale, title, read once per drawing page during ingestion | Same `document_number` means same document. Higher Index, else later date, means later state | No extra call: it rides the drawing analysis | `packages/agent/src/agent/knowledge/title_block.py`, `packages/knowledge-layer/src/knowledge_layer/ingest/visual_analysis.py` |
+| Page map | Where the title block sits on each page (a decision), then the PDF's text layer inside it: drawing number, Index, scale | The same, for a document the drawing analysis read no title block of: a CAD sheet with a text layer, a page past the render cap, an office without a vision key | Two decisions per page (the page, then its title block cropped), no generative call | `packages/knowledge-layer/src/knowledge_layer/ingest/page_map.py`, `knowledge_layer/sheet/title_block_text.py` |
+| Sheet look | When no drawing number was read: the new upload's first drawing page beside thumbnails of up to eight existing PDFs of the collection | Which existing sheet is an earlier revision of this one, or none; at 0.8 a suggestion with `basis: sheet` | One decision, images only | `packages/knowledge-layer/src/knowledge_layer/ingest/sheet_match.py` |
 | LLM judge | Name, Dokumentart, tags and one-line summary of up to eight candidates in the collection | Whether the new file is a newer Fassung of exactly one of them | One, on the summary model | `packages/agent/src/agent/knowledge/document_revisions.py` |
 | Derived on read | The rows already stored: title blocks first, then the name grammar | A suggestion for documents ingested before the Fassung step existed | No | `packages/knowledge-layer/src/knowledge_layer/ingest/revisions.py`, `derive_suggestions` |
 | Upload decision | A tick in the upload dialog | „Als neue Fassung von X ablegen“ | No (only the change summary) | `revision_of`, below |
@@ -107,6 +111,14 @@ drawing body or the file name, and a field that is not printed stays empty.
   are not merged. The record carries the `page` it came from.
 - `adapter.py` writes it with `set_document_revision_facts` right after
   `register_summary`. A re-upload without a title block clears the old record.
+- When no page's drawing analysis named the document, the page map's reading
+  is the record (`row_facts.store_read_facts`, `page_map.revision_facts_of`):
+  the first page whose title block, read from the PDF's text layer, prints a
+  drawing number or an Index. Nothing in it comes from a model's reading of the
+  sheet, only from text the PDF holds inside the box the decision model drew
+  (ADR-0064 use 16). So `EP-03 Index C` uploaded as `scan_0314.pdf` is offered
+  as the newer Fassung of `Planung_alt.pdf` printing `EP-03 Index B`, with
+  `basis: title_block`, and a person confirms it.
 - A title block beats the file name, because it is what the office printed on
   the sheet. `compare_revisions` answers „unknown“ rather than guess when one
   side has an Index and the other has none, or when a letter meets a number.
@@ -118,8 +130,8 @@ by `REVISION_TIMEOUT_SECONDS` (45 s) and fail-open: it cannot fail an ingest.
 
 1. A `revision_of` choice from the upload dialog is written as a confirmed link
    (`confirm_revision`).
-2. A name that was already in the collection is a same-name version. Only a
-   change line is written (`record_change`).
+2. A document that already had chunks (the same id, uploaded again into its
+   folder) is a same-name version. Only a change line is written (`record_change`).
 3. A new name goes to `suggest_revision`. The title blocks settle it first
    (`settle_by_title_block`): the newest older state with the same number is
    stored with `basis: title_block` and confidence 0.95, and no model is called.
@@ -128,7 +140,7 @@ by `REVISION_TIMEOUT_SECONDS` (45 s) and fail-open: it cannot fail an ingest.
    candidate exactly, with confidence of at least 0.7 and a reason.
 
 A suggestion carries `of`, `confidence`, `reason` (German, at most 160
-characters), `basis` (`title_block`, `name` or `content`), `dismissed` and
+characters), `basis` (`title_block`, `name`, `content` or `sheet`), `dismissed` and
 `dismissed_of`: every file a person refused as the older Fassung of this one.
 A refused pair is not offered again, by the judge, by a suggestion derived on
 read, or by a later write: `set_revision_suggestion` keeps the refusals and stores
@@ -161,14 +173,14 @@ A row of the timeline can also **unlink** an older Fassung.
 **At upload.** The form field `revisionOf` carries the older document's id.
 `resolveRevisionOf` checks it before a byte is stored: write access to the older
 document, same shelf and collection, active, past screening, a person's upload.
-Equal names return nothing, since that is a version and never a Fassung. A
+A name the older document holds in the same folder returns nothing, since that is a version and never a Fassung; the same name in another folder is another document, and can be linked like any other. A
 choice that fails a check (the older document moved into a restricted folder
 after the dialog asked, was archived, is not this person's to change) never
 refuses the upload: the file is stored as a document of its own, the answer
 carries `revisionOfIgnored` with the reason, and the `document.uploaded` audit
 event records it. A document the person may not see and one they may not
 change are both `unavailable`, so the answer says nothing about which. The
-dispatch then sends `revision_of: <older file name>` to `POST /v1/ingest`. Once
+dispatch then sends `revision_of: <older file name>` and `revision_of_id: <older document id>`, which wins, to `POST /v1/ingest`. Once
 the new file has been read, `confirm_revision` writes what the PUT below writes,
 through the same store step. The link is the person's and waits for nothing: it
 is written when the summary model is off (then without a change line) and when no
@@ -187,8 +199,8 @@ is dropped, since the release can come days later.
 **After reading.** `PUT /api/documents/[id]/revision` takes `{ older, linked }`.
 `setRevisionLink` loads both documents with write access and refuses a held
 upload, a chat attachment, an archived document and two collections. It calls
-`PUT /v1/collections/{c}/revision` with `{ newer, older, linked }` by file name
-and the organization and user headers, so the change summary runs on the
+`PUT /v1/collections/{c}/revision` with `{ newer, older, linked }` and their ids
+(`newer_id`, `older_id`, which win over the names), and the organization and user headers, so the change summary runs on the
 organization's credential and data policy (BYOK, ZDR) and its spend is booked
 to it,
 audits `document.revision_changed`, and answers with the facts of both documents
@@ -203,6 +215,13 @@ replaced by another file X until now, drops X's change line told against it. Two
 people confirming A over B and B over A at once therefore store one link, not a
 loop. Then the summary model writes what changed onto the newer row with the older
 name as `change_basis`; a model failure leaves the link and an empty change line.
+The model reads each document's description, its title block, and its `sheets`:
+what each page's title block prints (drawing number, Index, scale), as the sheet
+index holds it (`GET /api/internal/document-pages`, `read_document_sheets` in
+`packages/agent/src/agent/knowledge/document_sheets.py`; at upload, the newer
+file's own page map). A scale the sheet prints is never reported missing because
+a description leaves it out; without the BFF the sheets are empty and the title
+block remains.
 `linked=false` lifts the link, removes the change line written against it, and adds
 the older name to the newer row's refusals (`dismiss_revision_suggestion`).
 
@@ -226,19 +245,20 @@ The flag is one option of the one purge call, `purgeIngestedChunks(…, { perman
 reversible purge, and the specs of each caller above pin which one it sends.
 
 **Without `permanent`** the row goes, and what a person made on it is kept under
-`(collection, file name)` in `document_revision_retained`: the row's own
+its document id (else `(collection, file name)`) in `document_revision_retained`: the row's own
 `superseded_by`, its refusals (`dismissed_of`), and a change line whose
 `change_basis` is another file (one told against the document's own earlier
 upload describes bytes the re-read replaces, and an open suggestion is the agent's,
 read again). The links other rows hold TO it are left alone. While it is gone they
 read as nothing, because `_attach_supersedes` and `get_superseded_files` count a
 link only while both rows exist: the older Fassung it replaced answers again. The
-next `register` of the name takes the kept facts back in the same transaction, and
+next `register` of the document (its id, else its name) takes the kept facts back in the same transaction, and
 a column the row already fills wins. A kept link that would now close a loop (the
 other direction was linked while the file was gone) is not taken back.
 
 **With `permanent`** nothing is kept, and every link to the file, on a live row or
-a kept one, is cleared: a later upload under the same name is another document.
+a kept one, is cleared: a later upload under the same name is another document,
+with an id of its own.
 
 „Erneut lesen" does not purge. A re-read of the same name keeps the row, so the
 link was never at risk there (`register` writes only the summary, tags and topics).
@@ -281,7 +301,7 @@ content of a version. It is not the link between two documents.
   bytes are sent, so a failed dispatch stops the document answering instead of
   answering from the version somebody replaced. ADR-0104 rule 2 (every read
   Fassung stays indexed, keyed by its id) is accepted and not built: until it
-  is, search sees only the current Fassung of a name. Fassungen under
+  is, search sees only the current Fassung of a document. Fassungen under
   different file names are both indexed.
 - **Actors.** Approve, request changes, reject and publish are a person's. The agent
   may create, update and submit.
@@ -291,20 +311,101 @@ name shows as „Ersetzt“, while a same-name version shows its approval state.
 
 ## Compare
 
-Four things, in rising cost.
+Four things, in rising cost. A plan that replaces an earlier revision says so
+under its name in the preview, with „Änderungen zeigen“ beside it
+(`revision-compare-row.tsx`): the compare is one click from the plan, not only
+from the revision timeline, an inbox item or the chat.
 
 | | What | Model | Code |
 |---|---|---|---|
 | **Look** | Two Fassungen side by side, overlaid (older cyan, newer orange) or swiped, page by page, through the preview's pdf.js runtime | No | `features/documents/components/revision-compare/` |
 | **Pages and values** | For the agent: which pages changed, the values that moved in the printed text, the quantities and dimension strings that changed in the drawing reading, and the Plankopf. Read from the index, so nothing is read again | No | `packages/agent/src/agent/knowledge/revision_diff.py`, `list_files(compare_to=…)` |
 | **Rows** | For the agent: tables and lists (xlsx, csv, tables in a PDF) row by row. Rows are matched by the column that identifies a row in both files, else in their order; a deviating row names its column, both values and its place in both files. A list that runs over several pages is one table, whatever the page breaks, and each row keeps its page. A sheet is its own table, whatever its name, and is paired with the sheet of the same name and header before any other of that header. The same number written two ways (`12,50`, `12.5`) is no deviation; a trailing zero is ignored only beside a unit or another decimal mark, so `1.1` and `1.10` differ, and a code with a leading zero (`01`) and a dot before exactly three digits (`1.250`) are compared as text | No | `packages/agent/src/agent/knowledge/table_diff.py`, in the same `list_files(compare_to=…)` report |
-| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the agent boxes what changed on the newer page and says it in words | One vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_compare.py` |
-| **Words** | The change summary: what differs between two descriptions | Summary model, at ingest or at confirmation | `document_revisions.py`, `summarize_change` |
+| **Marks** | On request, or unasked where the office switched it on (below, „Piloti notices a new Fassung“), the newer page's changes are boxed and said in words. Two vector PDFs are compared from their files: laid on one another by the texts both print once (a different Blattschnitt or scale lines up), linework and printed text that differ become places, a changed dimension reads „3,51“ jetzt „3,26“ (also inside a dimension chain whose numbers shifted, while a number that only moved along its chain is no change), the title block's changes (its index, date and change line) are folded into one place, and markups drawn over the PDF are named as such. Anything else goes to the vision model | Geometry: the decision model, one call per place. Otherwise one vision call per page pair, cached | `lib/documents/revision-compare-service.ts`, `routes/revision_compare.py`, `packages/agent/src/agent/knowledge/revision_geometry.py` on `packages/agent/src/agent/drawings/sheet_diff.py`, else `packages/agent/src/agent/knowledge/revision_compare.py` |
+| **Words** | The change summary: what differs between two descriptions, title blocks and the sheets each page prints (number, Index, scale, as the sheet index reads them) | Summary model, at ingest or at confirmation | `document_revisions.py`, `summarize_change`, facts from `document_sheets.py` |
 
 `POST /api/documents/[id]/revision-compare` takes `{ older, page }`.
 `compareRevisionVisually` requires read access to both, neither held, both active,
 one collection, and refuses a restricted folder (422, `restricted_folder`). It
-forwards to `POST /v1/collections/{c}/revision-compare`, which
+forwards to `POST /v1/collections/{c}/revision-compare`, which first reads both
+stored originals as drawings when both are PDFs (`revision_geometry.compare_pages`):
+with linework on both pages and a placement found from shared printed texts, it
+answers `method: "geometry"` with the places, the sentences and `alignment.matrix`,
+which the overlay uses to lay the older page exactly on the newer one. The
+decision model then looks at each place, older and newer crop side by side, and
+adds `triage` (`kind`, `sure`, `matters`); the places come back ordered by
+`matters`, and the change list shows the ones below 0.5 under "probably no design
+change" (ADR-0064, use 13). The title block is no question for the model: the
+place whose printed text reads as a revision index („Index C“) or a date, with the
+text-only places on its rows and an Index letter printed alone in its own cell of that column (`B` → `C`, never an axis letter away from the title block), becomes one place with `change.title_block` set,
+labelled „Title block changed: index B → C“, and takes the fixed triage `sheet`,
+`matters` 0.05, whether or not the model ran (`packages/agent/src/agent/knowledge/revision_head.py`,
+`revision_triage.known`); the sheet index already reads the Index.
+
+The same compare lays a consultant's plan on ours (the engineer's Durchbruchsplan
+as `older`). There a diff of linework and text alone cannot single out an opening:
+every tag the engineer prints („WD 01“ to „WD 07“) is missing from our plan, so each
+reads „gone“ at its place, whether our plan has an opening there or not. So each
+plan's tagged openings are matched by place as well (`packages/agent/src/agent/drawings/sheet_openings.py`):
+an opening is a rectangle drawn with both diagonals, in a wall gap, with the
+tag printed nearest it within 12 mm on paper (a short code: letters and a number)
+and the size printed with it („100/210“). Its box is laid on the other plan
+through the alignment, and the other plan has `counterpart: "wall"` there when two
+wall faces, a wall's thickness apart, run across at least 90 % of the box's length,
+else `"opening"` (a door leaf or a threshold line across a gap is no wall). The
+answer's `openings` lists each with its `tag`, `size`, `side` (which plan tags it)
+and box on the newer page, those against a wall first; the summary says them in
+words right after the count („Opening "WD 05" (100/210) of the older plan has no
+opening at its place in the newer plan: the wall is drawn through.“), and the
+drawn place nearest such an opening starts its label with it. An opening a plan
+tags but draws without a gap is not judged; a turned alignment that is not a
+multiple of 90° judges none. The compare view lists these openings beside the
+changes (`plan-findings.tsx`): those against a wall first, each as its tag and
+size and „No opening in the newer revision: the wall is drawn through“, those
+the other plan opens too folded under one line; choosing one rings its box on
+the newer sheet in every view.
+
+When the openings come only from the older plan (a consultant's, which our plan
+does not tag), a place where only the newer plan prints text and no linework
+changed is left out: our plan's room areas and stamps are no change against
+another discipline's plan. The summary says how many („Left out: 3 places where
+only the newer plan prints a label …“). The title block reads its index from
+either cell form, „Rev. 2“ in one text or „Index:“ with „C“ in the cell beside
+or under it, so the head reads „index 2 → C“.
+
+The answer's `moves` carry what the diff measured as moved: linework taken away
+at one place and drawn again, the same, elsewhere (`sheet_moves.py`, a door moved
+along its wall). One new place takes one moved piece: where two equal pieces
+taken away fit the same new place, only the nearer is a move. Each has `before` and `after` on the newer page and `shift_mm`
+on the sheet (x to the right, y down). `shift_m` is that shift in metres of the
+building, with the `scale` it was read at, only where the sheet's scale holds at
+the new place by the rule every drawing measurement keeps (`sheet_scale.scale_at`:
+a stored region or a printed scale note that the sheet's dimension figures bear
+out; the compare has no person's calibration); otherwise it is null, never a
+guess from a scale note nothing confirms. The compare view says each move as
+„Door or window moved 1.10 m to the right“, naming what moved by the triaged
+place around it, or in sheet millimetres with „on the sheet“ and why, and draws
+an arrow from the old place to the new on the newer sheet. A move whose old or
+new place meets a numbered change is said in that change's row („Measured: 0.60 m
+to the right“, the most important change taking it), so one place is said once;
+only a move no change covers is listed under „Moved“. The side list puts a
+consultant plan's openings above the changes, the ones our plan draws a wall
+through first, and choosing a change lets go of a chosen opening or move. A dimension
+pairs with the old number on its own line within 30 mm on paper when the
+number nearest it differs, and an unchanged number on that line is the same
+figure, moved (`sheet_diff._Placed.on_chain`). A place without an answer (a markup, a licensed
+copy not confirmed for AI processing, a decision that did not run) carries no
+`triage` and is listed with the places that matter, never under the minor ones.
+The compare view numbers the places page by page and, on a page, by `matters`
+(untriaged first among equals), so the numbered boxes on the sheet and the rows
+of the list agree (`numberRegions`, `byImportance`); a page's sentences stay
+paired with the place they were said of. The chat card orders its lines the
+same way and folds the minor ones into „und 1 kleinere Änderung“
+(`RevisionCompareCard`, `rankedChanges`); `triage` reaches it on each change
+(`tools/workspace/cards.py`, `_compare_triage`). Nothing is cached: reading is faster than a cache round trip. A scan, a
+page without enough linework, two sheets that share no texts and differ in size,
+or two drawings that differ in more than a third of their linework fall through to
+the picture comparison, which
 
 1. renders the same page of both stored originals,
 2. sends both pages, older first, in one call on the organization's vision
@@ -321,6 +422,150 @@ Errors are 404 (page missing), 409 (not ingested), 503 (no vision model) and 502
 (model failed). The text comparison of two same-name versions is a line diff
 (`client.diff` in `document-revisions.tsx`).
 
+### The compare view
+
+The dialog's title names the plan both files are of, without what tells them
+apart („Grundriss 1OG: was sich geändert hat“, `sharedSheetName`); each file
+name stands once, on its pane (side by side) or its tag (swiped); overlaid, the
+colour key says older and newer and names the file under the pointer. „Einpassen“ fits the whole sheet at the largest scale its pane allows
+in both width and height, centred; side by side, the two panes stand beside each
+other or one above the other, whichever shows the sheet larger
+(`sideArrangement`: a landscape plan on a phone is stacked, a tall schedule on a
+desk is not). **The plans are the hero.** The view opens in the mode that shows
+the drawing largest for the page's aspect, measured once the stage and the first
+page are known (`largestView` in `revision-compare/lib/pages.ts`): side by side,
+in columns or rows, while its sheets stand at 90% or more of one sheet's scale
+(`SIDE_BY_SIDE_SHARE`: both drawings unblended, nearly as large), else overlaid
+(Wischen on a phone). At 1440×900 a landscape A3 opens overlaid (one sheet
+998×706 against two of 660×467), a portrait sheet side by side, and on a 390px
+phone a landscape plan stacked. A view the person chose by hand (a press or the
+keys 1, 2, 3) wins from then on and is remembered in their browser
+(`revisionCompare.mode`, `lib/compare-memory.ts`); one a caller passes
+(`initialMode`) wins for that opening. **The change list folds to a 48px rail**
+on a desk (the glyph press at its top, or the key L; the rail's press or L opens it again) and
+the numbered markers stay on the sheet; the fold is remembered the same way
+(`revisionCompare.changes`). Folded, each side-by-side sheet of a landscape A3
+at 1440×900 is 660×467 px against 524×371 beside the open list (+59% area). On
+a phone the changes open from a button under the sheet, so the three views keep
+the toolbar's row; L opens and closes that sheet below desk width too. Opened from a chat card, the view starts at
+the card's page with the card's changes: the card asks through `requestRevisionCompare` (`apps/workspace/bff/documents/compare-request.ts`, which imports nothing of the view) and the app's `ViewerActionHost` opens it.
+
+### Open marks on the new revision
+
+When the compare view opens, it asks once for the open marks of the older
+Fassung (`POST /api/documents/[newerId]/annotations/recheck` `{ older }`,
+operation `annotation-recheck`). `recheckAnnotations` checks the pair as the
+compare does (read on both, screened, one collection, no restricted folder),
+lists the older document's open marks the reader may see, leaves out
+measurements, and forwards them to `POST /v1/collections/{c}/revision-recheck`.
+No open mark, no backend call. Each mark comes back with a verdict and where it
+lies now:
+
+| Verdict | When | Model |
+|---|---|---|
+| `still` (Still there) | nothing of the drawing changed at the mark's place | No |
+| `gone` (Not on the new sheet) | the place left the newer sheet; or the decision model says what the mark points at is gone | No / Jev |
+| `changed` (Changed — check) | the place changed and no decision said more, or the decision was unsure | Jev or none |
+| `fixed` (Looks fixed) | the decision model, at two in three or more, sees the place changed the way the note asked | Jev |
+| `null` | not two PDF drawings, a page one file lacks, sheets that cannot be laid on one another and the decision model did not find the place, marks on more than 12 pages | No |
+
+A `fixed` or `gone` the model gives at less than two in three is said as
+`changed`: about as likely as another verdict is unclear, never a verdict.
+The model is shown evidence, not left to find it: where the compare measured
+that what stood at the mark's place was taken away and drawn again, the same,
+elsewhere (a door moved along its wall), it is told that shift in sheet
+millimetres, with the compass direction a north-up sheet gives it (notes say
+„nach Osten versetzen“, not „to the right“), and the newer crop frames where the
+piece went, beside the emptied place; the answer's `placed` is the new place, so
+carrying the mark lands on the door, not on the wall it left (`Move` in
+`sheet_diff.py`, `moved_from` in `revision_recheck.py`). A
+straight line alone is never measured as moved, since it could have slid along
+itself.
+
+Where geometry loses a place (the sheets cannot be laid on one another, or the
+place maps off the newer sheet), the decision model is first asked to find it
+again: one choice whose options are up to 24 crops of the newer page, each an
+image inside the option (the changed places, then tiles around where the place
+is expected), and "none of them". A sure pick becomes `placed`
+(`method: "decision"`) and the verdict is asked on it; anything else keeps the
+geometry's answer (`revision_place.py`, at most 12 marks per recheck).
+
+The list stands after the changes, since the changes are what the view was
+opened for. When the recheck fails, one quiet line after the changes says so,
+with „Erneut versuchen“; it is never shown when the older Fassung had no open
+mark to recheck (`useMarkRecheck` asks for the older document's marks before it
+says anything).
+
+The list in the compare view ("Open marks from …") shows each mark's number,
+text and verdict; "Show" frames its place on the older sheet and where it lies
+on the newer one; "Resolve" and "Carry over" are the mark's own update
+(`status: resolved`, `carryToCurrent`), so the agent does the same through the
+operation and the same update, its writes a proposal where the office says so.
+A mark carried to a replacing document lands where the recheck finds it on the
+newer sheet (`carry-place.ts`; a pin at the centre of that place); where nothing
+is found it keeps its old place. A licensed copy not confirmed for AI processing gets the
+geometry's answers only (ADR-0064, use 15).
+
+### A site photo against the open marks
+
+A photo from the building site uploaded into a project (not in a restricted
+folder) is checked against the open marks by itself, no button: when its upload
+settles, `announceSettledVersions` hands it to `queueSitePhotoCheck`
+(`bff/annotations/site-photo-queue.ts`), which queues the BFF job
+`site_photo_check` once per photo; `runSitePhotoCheckJob`
+(`site-photo-job.ts`) runs the check as the uploader, within the project's
+budget for unasked spend, and records `upload` as the checker. A refusal (not a
+photo, no write, a restricted folder) ends the job; an unreachable model lets
+Hatchet try again. A photo is a JPEG, PNG or WebP whose name, if it has
+an extension, is one of theirs (`isSitePhoto`, `bff/annotations/site-photo-subject.ts`):
+the queue and the operation ask the same question, so a PDF that arrived
+labelled as an image, or an SVG drawing, is never checked and is
+refused with `not_a_photo`. Preview: `/dev/file-preview?variant=photo|photo-checked|photo-clear`.
+The photo's side panel shows the result quietly once it exists, "Shows 2 open
+marks fixed" with those marks, or nothing (`site-photo-findings.tsx`).
+The agent runs the same check on demand through
+`POST /api/documents/[photoId]/site-photo-check`, operation `site-photo-check`
+(an older photo, or a check again);
+`GET` on the same path (`site-photo-check-get`) reads the last check back.
+`checkSitePhoto` needs write on the photo, lists the project's open marks the
+reader may see (measurements left out, at most 96, none on the photo itself or
+in a restricted folder) and forwards them to `POST /v1/site-photo-check`. The
+decision model is asked which mark the photo shows, among each mark's note and
+a crop of its plan, in batches of 24 with "none of them", and for every mark it
+picks at 0.5 or more whether it looks fixed, is still there or needs a look
+(ADR-0064, use 17). The verdict is shown in time order, each image after its
+own label: the note, then the plan crop "as drawn when the note was written",
+then the photo "taken later", and it is asked from the photo alone. The crop is
+the mark's own revision, which is the state the note speaks of; a plan that
+still draws the old state is no evidence that the building does, so a door the
+photo shows built in reads as fixed although the plan draws only the opening:
+
+| Verdict | Said as | When |
+|---|---|---|
+| `fixed` | Looks fixed | the photo shows the note dealt with, at 0.5 or more |
+| `still` | Still there | the photo shows the problem as it was, at 0.5 or more |
+| `unclear` | Unclear | the model chose it, was below 0.5 on the others, or the verdict did not run |
+
+Each mark the photo shows keeps it as evidence (`mark_site_photos`, one row per
+mark and photo; a recheck replaces the verdict and, when it ran in full, drops
+the marks it no longer found). The mark's thread names the photo and its
+verdict. The check itself never resolves. A check whose decision did not run
+answers `failed` or `partly`, never "the photo shows none", and keeps the
+earlier links.
+
+**Needs you.** Where a mark's newest photo shows it fixed, the mark is open and
+the reader may change it, the review's list opens with one row for it under
+"Needs you" (`review/site-photo-proposals.tsx`, the rule in
+`sitePhotoProposalOf`): the photo's thumbnail, the mark's text, "Looks fixed on
+the site photo of <date>" (the date the photo was taken, else its upload), and
+two presses. "Close it" resolves the mark and leaves a reply naming the photo
+and its date; "Not yet" stores who said it and when on that mark and photo
+(`dismissed_at`, `dismissed_by`, migration 0295), and a recheck keeps it, so the
+same photo never asks again while a newer one may. "Still there" and "Unclear"
+ask nothing. Both presses are
+`POST /api/documents/[photoId]/site-photo-check/[annotationId]` with
+`decision` `close` or `not_yet`, operation `site-photo-proposal-decide`.
+
 ## The agent
 
 The agent reads the same facts the UI does, through the knowledge layer.
@@ -328,7 +573,7 @@ The agent reads the same facts the UI does, through the knowledge layer.
 | Tool | What it does with Fassungen | Code |
 |---|---|---|
 | `list_files` | Marks a row that a person replaced („ersetzt durch X (bestätigt)“), then rows that share a title-block number („aktuelle / ältere Fassung laut Plankopf“), then the name reading. A confirmed link beats the sheets, which beat the name. Prints `Plankopf: Nr. …, Index …, Stand …` | `packages/knowledge-layer/src/knowledge_layer/browse/rows.py`, `confirmed_revision_marks`, `title_block_marks` |
-| `list_files(revisions_of=…)` | The whole chain of one document, newest first, with Index and date, upload date and what changed against the one before. The chain follows a confirmed link in both directions, the same title-block number and the name series, transitively | `browse/revisions.py`, `render_revisions`, `_chain_members`, `_chain_order` |
+| `list_files(revisions_of=…)` | The whole chain of one document, newest first, with Index and date, upload date and what changed against the one before. The chain follows a confirmed link in both directions, the same title-block number and the name series, transitively. The index keeps only a document's current version, so a file uploaded again under its own name reads as one file whose change note compares it with that earlier upload, never as its only Fassung | `browse/revisions.py`, `render_revisions`, `_chain_members`, `_chain_order` |
 | `list_files(revisions_of=…, compare_to=…)` | What changed between two Fassungen of the chain: the Plankopf, pages aligned by their text, values that moved in printed lines, quantities and dimension strings from the drawing analysis, and tables row by row. No model call; the stored change line rides along when its basis is exactly that older file. When `compare_to` names a file that is no Fassung of the chain, the two are compared the same way as two different documents, first → second, with no older or newer and no change line ([below](#two-different-documents)) | `browse/compare.py`, `resolve_compare`, `compare_files`; `packages/agent/src/agent/knowledge/revision_diff.py`, `table_diff.py` |
 | `knowledge_search` | Leaves confirmed older Fassungen out of the ranking on the user shelves, so an older state cannot outrank its replacement on similarity. Says „Ältere Fassungen ausgeblendet: …“. `file_name=…` bypasses the exclusion, and when the named file is an older Fassung the result carries the same line `read_passage` gives („Ältere Fassung: … ist durch … ersetzt“, the end of the chain). The base corpus is untouched | `packages/knowledge-layer/src/knowledge_layer/register.py`, `_superseded_files`, `_named_older_revision_notice`; `document_metadata_store.get_superseded_files` |
 | `read_passage` | Reading an older Fassung is allowed, because „Index B“ and „die alte Fassung“ ask for it. A one-line notice names the current one and tells the answer to say it read the older state | `packages/knowledge-layer/src/knowledge_layer/read_passage/revisions.py`, `_current_revision`, `_older_revision_notice` |
@@ -464,7 +709,11 @@ is proposed as marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.
    proposals and the pages not looked at, and carries the trace id; the marks'
    change rows point at it, so a decision on a mark is a `piloti-decision` on
    that trace. One inbox row, `piloti.revision_checked`, opens the Prüfansicht at
-   the first mark. Nothing found writes nothing but the score.
+   the first mark. Nothing found writes nothing but the score. Marks, basis and
+   message are in the person's language (`personLocale`: their own choice, else
+   the office's default, else German), and a place read from the drawings is
+   worded from its `change` data by the same words the compare view uses
+   (`apps/workspace/bff/documents/revision-change-words.ts`), never from the backend's label.
 6. **Measured.** `revision-notice` (how many marks) on the trace of the first
    compared page.
 
@@ -472,7 +721,12 @@ It never links, unlinks, sets a mark open or says whether a change is allowed.
 Checking what a new document states against the project's other documents is
 the second notice, the `document_check` job: a headless turn that proposes cited
 marks only where facts disagree, queued for a first upload too
-(ADR-0130, „Second slice“).
+(ADR-0130, „Second slice“). Its instruction, like a plan check's run request,
+names the language to write in (`personLocale`, `writtenLanguageLine` in
+`apps/workspace/bff/turns/written-language.ts`), and the agent takes no answer language from the
+wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
+`common/question_language.py`): before, the English instruction made the turn
+English and the marks followed whatever the sheet printed.
 
 ## Privacy
 
@@ -522,6 +776,8 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
 | Model call | Where it runs | Langfuse |
 |---|---|---|
 | Title block | Inside the drawing analysis, the vision call that reads the page | No generation of its own. Ingest spend is on the usage ledger as `activity=ingest` |
+| Page map | Two decisions per page at ingest (`ingest:page_map`) | Generation `decide.ingest:page_map`, its answers as numbers, never the page image |
+| Sheet look | One decision per new upload without a drawing number (`revision:sheet_match`) | Generation `decide.revision:sheet_match`, never the thumbnails |
 | Judge and ingest-time change summary | On the summary model at ingest (`record_revisions`) | Same as above |
 | Change summary at confirmation | `PUT /v1/collections/{c}/revision` | Generation `change-summary` |
 | Visual compare | `POST /v1/collections/{c}/revision-compare` | Generation `revision-visual-compare`, pixels left out |
@@ -593,12 +849,18 @@ sequenceDiagram
   documents under different names compare visually.
 - **Compare is page for page.** Page `n` of the older Fassung meets page `n` of
   the newer one. A sheet added in the middle shifts every pair after it.
+- **Geometry is exact for what the file holds, not for what it shows.** A wall
+  plotted as a filled polygon is read by its edges; AutoCAD SHX text is linework,
+  so its change reads as „Linien geändert“, not as old and new text; a raster
+  image placed in the PDF is not compared. The title block is compared like the
+  drawing: a new Index or date is a change.
 - **Live vision quality is unmeasured.** Title-block reading and the change boxes
   are tested against fixtures and mocks. No set of real drawings has been scored
   for the Index and number the model reads, or for how many boxes land on the
   right spot. Treat both as suggestions, as the UI does.
 - **The change summary compares descriptions, not drawings.** It can miss a
-  changed dimension, and the UI says so. The visual marks are the check on the
+  changed dimension, and the UI says so. Only what a title block prints (number,
+  Index, scale) comes from the sheets themselves. The visual marks are the check on the
   page itself.
 - **One title block per document.** The first page that names the document or its
   state is stored. A set of sheets under one file name has one number and one

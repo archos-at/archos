@@ -267,6 +267,97 @@
     "step": null
    }
   },
+  "recheckMarks": {
+   "summary": "Say what became of each open mark of an older revision on the newer one, then resolve or carry it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-recheck"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/revision-compare/recheck-list.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  },
+  "sitePhotoCheck": {
+   "summary": "Say which open marks a site photo shows and whether each looks fixed, then close one or say not yet",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "site-photo-check",
+    "site-photo-check-get",
+    "site-photo-proposal-decide"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/site-photo-proposals.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  },
+  "planCheck": {
+   "summary": "Check plans against each other: a check plan a person starts, its findings set on the sheets",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "plan-check-create",
+    "plan-check-get",
+    "plan-check-list",
+    "plan-check-update",
+    "plan-check-start",
+    "plan-check-point-record",
+    "plan-check-finding-add",
+    "plan-check-finish",
+    "plan-check-cancel"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/plan-check-action.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/plan-checks/components/plan-check-card.tsx",
+    "card": "plan_check",
+    "step": null
+   }
+  },
+  "setFindingAside": {
+   "summary": "Set a finding aside with its reason, so a later check does not raise it again; and undo it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-set-aside",
+    "annotation-set-aside-undo"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/plan-checks/components/set-aside.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/ProposalReceipt.tsx",
+    "card": "operation_proposal",
+    "step": null
+   }
+  },
   "askAboutBox": {
    "summary": "Draw a box on a page and ask about it; ARCHOS answers in context of that box",
    "tool": null,
@@ -297,6 +388,22 @@
    "chat": {
     "kind": "rendering",
     "component": "features/chat/components/AnswerExcerptAsk.tsx",
+    "card": null,
+    "step": null
+   }
+  },
+  "askFromView": {
+   "summary": "A view in an answer proposes a follow-up question; it lands in the composer, and the person sends it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [],
+   "canvas": {
+    "kind": "exempt",
+    "reason": "The canvas shows documents, whose HTML is foreign and gets no back-channel"
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/chat/view-ask.tsx",
     "card": null,
     "step": null
    }
@@ -376,12 +483,13 @@
    }
   },
   "measureOnSheet": {
-   "summary": "Measure a distance, a path or an area on a page of a PDF drawing, tied to its linework, and keep it on the sheet",
+   "summary": "Measure a distance, a path, an area or every room on a page of a PDF drawing, tied to its linework, and keep it on the sheet",
    "tool": "drawing_measure",
    "annotationOp": null,
    "operations": [
     "document-measure",
-    "drawing-measure"
+    "drawing-measure",
+    "document-rooms-keep"
    ],
    "canvas": {
     "kind": "rendering",
@@ -394,6 +502,26 @@
     "component": null,
     "card": null,
     "step": "action"
+   }
+  },
+  "findingsFromCount": {
+   "summary": "Turn every place a count of a symbol found into a finding on the sheet, in one step",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-batch-create"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/measure/count-findings.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/ProposalReceipt.tsx",
+    "card": "operation_proposal",
+    "step": null
    }
   },
   "calibrateScale": {
@@ -416,6 +544,26 @@
     "component": "features/cards/components/CalibrationProposalPreview.tsx",
     "card": "operation_proposal",
     "step": null
+   }
+  },
+  "roomScheduleCheck": {
+   "summary": "Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "project-room-schedule-compare"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/room-schedule/room-schedule-panel.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
    }
   }
  }

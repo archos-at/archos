@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    On a computer, Files can now show a folder tree beside the listing: turn it
+    on with the sidebar button next to the view controls, and it stays on until
+    you turn it off. Click a folder in the tree to open it, move through it with
+    the arrow keys, and drop files or folders on any folder there to move or
+    upload them into it.

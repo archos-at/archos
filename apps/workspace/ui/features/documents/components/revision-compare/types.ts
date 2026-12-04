@@ -3,7 +3,7 @@ export interface CompareFile {
   filename: string
 }
 
-export type { CompareRegion } from '@/lib/documents/revision-compare-types'
+export type { CompareAlignment, CompareRegion } from '@/lib/documents/revision-compare-types'
 
 export type CompareMode = 'side' | 'overlay' | 'swipe'
 

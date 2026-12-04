@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Undo2, X } from 'lucide-react'
+import { ScanSearch, Undo2, X } from 'lucide-react'
 import {
   FloatingToolbar,
   ToolbarDivider,
@@ -13,20 +13,26 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { TAPE_MODES, type SheetTape, type TapeMode } from '../../../hooks/use-sheet-tape'
+import { STRIP_MODES, type SheetTape, type StripMode } from '../../../hooks/use-sheet-tape'
 
-export const MODE_KEYS: Record<TapeMode, string> = { distance: 'D', path: 'W', area: 'F' }
+export const MODE_KEYS: Record<StripMode, string> = { distance: 'D', path: 'W', area: 'F', room: 'A' }
+
+export const DETECT_ROOMS_KEY = 'R'
 
 export function MeasureModeStrip({
   unscaled = false,
   tape,
   scale,
   onExit,
+  onDetectRooms,
+  detecting = false,
 }: {
   unscaled?: boolean
   tape: SheetTape
   scale: ReactNode
   onExit: () => void
+  onDetectRooms?: () => void
+  detecting?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const undoable = tape.points.length > 0 && tape.phase !== 'measuring'
@@ -41,20 +47,20 @@ export function MeasureModeStrip({
         segmented
         size="sm"
         value={tape.mode}
-        disabled={unscaled}
         aria-label={t('review.measure.modesLabel')}
         onValueChange={(value) => {
-          if ((TAPE_MODES as readonly string[]).includes(value)) tape.setMode(value as TapeMode)
+          if ((STRIP_MODES as readonly string[]).includes(value)) tape.setMode(value as StripMode)
         }}
       >
-        {TAPE_MODES.map((mode) => (
+        {STRIP_MODES.map((mode) => (
           <Tooltip key={mode}>
             <TooltipTrigger asChild>
               <ToggleGroupItem
                 value={mode}
+                disabled={unscaled}
                 aria-keyshortcuts={MODE_KEYS[mode]}
                 data-testid={`measure-mode-${mode}`}
-                className="h-7 px-2 text-xs pointer-coarse:h-11"
+                className="h-7 px-2 text-xs pointer-coarse:h-11 max-sm:px-1.5"
               >
                 {t(`review.measure.modes.${mode}`)}
               </ToggleGroupItem>
@@ -83,7 +89,7 @@ export function MeasureModeStrip({
           {t('review.measure.undoPoint')} <Kbd className="ml-1">⌫</Kbd>
         </TooltipContent>
       </Tooltip>
-      {tape.mode !== 'distance' && (
+      {(tape.mode === 'path' || tape.mode === 'area') && (
         <ToolbarTextButton
           disabled={!tape.canFinish}
           aria-keyshortcuts="Enter"
@@ -93,6 +99,31 @@ export function MeasureModeStrip({
         >
           {t('review.measure.finish')}
         </ToolbarTextButton>
+      )}
+      {onDetectRooms && (
+        <>
+          <ToolbarDivider className="max-sm:hidden" />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <ToolbarTextButton
+                aria-keyshortcuts={DETECT_ROOMS_KEY}
+                data-testid="measure-detect-rooms"
+                className="text-foreground gap-1.5 font-medium max-sm:hidden"
+                aria-disabled={detecting || undefined}
+                aria-busy={detecting || undefined}
+                onClick={() => {
+                  if (!detecting) onDetectRooms()
+                }}
+              >
+                <ScanSearch className="size-3.5" aria-hidden />
+                {t('review.measure.rooms.detect')}
+              </ToolbarTextButton>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="max-w-56">
+              {t('review.measure.rooms.detectHelp')} <Kbd className="ml-1">{DETECT_ROOMS_KEY}</Kbd>
+            </TooltipContent>
+          </Tooltip>
+        </>
       )}
       <span className={unscaled ? 'contents' : 'contents pointer-coarse:max-sm:hidden'}>
         <ToolbarDivider />

@@ -149,3 +149,18 @@ Revisit when a pilot office's sheets are mostly scans (nothing here reads
 them), or when the per-look text read shows up in turn latency. The facts about
 the two libraries that cost time to find are in the build specification under
 „Facts about the readers“.
+
+## Amendment (2026-12-02): the door checks the flag per operation
+
+The decision kept the door operation `external: false` because a backend
+operation carried no flag. It carries one now (`feature` in
+`backend-operations.ts`, as catalog operations already did), and `canSee`
+(`policy.ts`) offers an operation with a `feature` only to a caller whose
+organization holds it; a call without the flag gets the route's own
+`feature_disabled` refusal. `drawing-measure`, `document-measure` and
+`document-rooms-keep` are `external: true`: a person and an outside agent measure
+with the same operations. The tool still asks for the `pdf` statement; the door's
+call states it (`statedKinds`), because the door checked the entitlement before
+it. The calibration operations stay shut on the door for another reason: an
+outside agent would set a person's scale without the card the chat agent's
+proposal shows.

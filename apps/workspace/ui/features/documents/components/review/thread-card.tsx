@@ -28,6 +28,8 @@ import { Message } from './thread-card/message'
 import { ReplyEntry } from './thread-card/reply-entry'
 import { ResponsibilityRow } from './thread-card/responsibility-row'
 import { RevisionLines } from './thread-card/revision-lines'
+import { SitePhotoLines } from './thread-card/site-photo-lines'
+import { FindingGlyph } from './finding-look'
 import { ReviewCard, type CardPlacement } from './thread-card/review-card'
 
 export { DraftCard } from './thread-card/draft-card'
@@ -361,12 +363,20 @@ export function ThreadCard({
             proposal={proposed}
           />
         )}
-        {annotation.basis && (
-          <p className="text-muted-foreground ml-8.5 flex items-center gap-1.5 text-[11px]">
-            <Scale className="size-3 shrink-0" aria-hidden />
-            <span className="font-mono">{annotation.basis}</span>
+        {annotation.finding && (
+          <p className="text-foreground ml-8.5 flex items-center gap-1.5 text-[11px] font-medium" data-testid="thread-finding">
+            <FindingGlyph finding={annotation.finding} />
+            {t('review.finding.label')}: {t(`review.finding.states.${annotation.finding}`)}
           </p>
         )}
+        {annotation.basis && (
+          <p className="text-muted-foreground ml-8.5 flex items-start gap-1.5 text-[11px]" data-testid="thread-basis">
+            <Scale className="mt-px size-3 shrink-0" aria-hidden />
+            {annotation.finding && <span className="sr-only">{t('review.finding.evidence')}: </span>}
+            <span className="font-mono whitespace-pre-line">{annotation.basis}</span>
+          </p>
+        )}
+        <SitePhotoLines annotation={annotation} busy={busy} onResolve={() => void move('resolved')} />
         {annotation.replies.map((reply) => (
           <ReplyEntry key={reply.id} review={review} annotation={annotation} reply={reply} />
         ))}

@@ -1,5 +1,6 @@
 'use client'
 
+import { documentKey } from '@/features/documents/lib/selection-key'
 import type { JSX } from 'react'
 import { Suspense, useEffect, useState } from 'react'
 import { CheckSquare, FolderPlus } from 'lucide-react'
@@ -62,7 +63,7 @@ function FilesPage({ inShell = false }: { inShell?: boolean }): JSX.Element {
     if (query) setQuery(query)
   }, [query, setQuery])
   const levelFiles = FILES.filter((file) => (file.folderId ?? null) === folderNav.currentFolderId)
-  const picked = new Set(levelFiles.slice(0, 2).map((file) => file.id))
+  const picked = new Set(levelFiles.slice(0, 2).map((file) => documentKey(file.id)))
   const currentFolderName = FOLDERS.find((folder) => folder.id === folderNav.currentFolderId)?.name ?? null
   const projectName = projectNameFor(real)
 
@@ -110,7 +111,7 @@ function FilesPage({ inShell = false }: { inShell?: boolean }): JSX.Element {
               view={view}
               onViewChange={setView}
               folderNav={folderNav}
-              selection={{ active: picking, selectedIds: picking ? picked : new Set(), onToggle: () => {}, onStart: () => {} }}
+              selection={{ active: picking, selectedKeys: picking ? picked : new Set(), onToggle: () => {}, onStart: () => {} }}
               rootToolsInMenu={phone}
               unreadHint={params?.get('unread') === '1' ? <UnreadHint count={2} onShow={() => {}} /> : undefined}
               brief={

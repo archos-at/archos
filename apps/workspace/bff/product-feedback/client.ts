@@ -8,6 +8,7 @@ import type {
   ProductFeedbackReportView,
   ProductFeedbackStatusFilter,
   SubmittedProductFeedbackView,
+  UploadedFeedbackImageView,
   SupportTicketStatus,
 } from './types'
 
@@ -23,6 +24,15 @@ export interface SubmitProductFeedbackRequest {
 export type SubmitProductFeedbackResult =
   | { ok: true; report: SubmittedProductFeedbackView }
   | { ok: false; reason: 'rate-limited' | 'failed' }
+
+export async function uploadFeedbackImage(file: File): Promise<{ src: string; alt?: string }> {
+  const form = new FormData()
+  form.set('image', file)
+  const response = await fetch('/api/feedback/images', { method: 'POST', credentials: 'same-origin', body: form })
+  if (!response.ok) throw new Error(`feedback image upload failed: ${response.status}`)
+  const { src } = (await response.json()) as UploadedFeedbackImageView
+  return { src }
+}
 
 export async function submitProductFeedback(
   request: SubmitProductFeedbackRequest

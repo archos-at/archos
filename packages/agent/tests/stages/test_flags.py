@@ -51,8 +51,8 @@ class TestFetchEnabledStages:
             return_value=_body({"enabled": [], "features": {"deepResearch": False, "tasks": False}}),
         ) as urlopen:
             turn = flags.fetch_turn_flags(organization_id="org_1", project_id="p-closed")
+        assert turn.tasks_allowed is False
         assert "projectId=p-closed" in urlopen.call_args.args[0].full_url
-        assert (turn.deep_research_allowed, turn.tasks_allowed) == (False, False)
 
     def test_a_malformed_body_raises_so_the_caller_can_fall_back(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"stages": ["memory_reflection"]})):
@@ -88,28 +88,10 @@ class TestResolveEnabledStages:
 
 
 class TestFetchTurnFlags:
-    def test_reads_the_deep_research_feature(self):
-        with patch.object(
-            bff_http._opener, "open", return_value=_body({"enabled": [], "features": {"deepResearch": False}})
-        ):
-            assert flags.fetch_turn_flags(organization_id="org_1").deep_research_allowed is False
-
-    def test_an_enabled_feature_reads_as_allowed(self):
-        with patch.object(
-            bff_http._opener, "open", return_value=_body({"enabled": [], "features": {"deepResearch": True}})
-        ):
-            assert flags.fetch_turn_flags(organization_id="org_1").deep_research_allowed is True
-
     def test_an_older_bff_without_features_keeps_deep_research(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": ["memory_reflection"]})):
             resolved = flags.fetch_turn_flags(organization_id="org_1")
-        assert resolved.deep_research_allowed is True
         assert resolved.enabled_stages == frozenset({"memory_reflection"})
-
-    @pytest.mark.parametrize("features", [None, {}, {"deepResearch": None}, "nonsense"])
-    def test_only_an_explicit_false_withdraws_it(self, features):
-        with patch.object(bff_http._opener, "open", return_value=_body({"enabled": [], "features": features})):
-            assert flags.fetch_turn_flags(organization_id="org_1").deep_research_allowed is True
 
     @pytest.mark.parametrize(
         ("features", "expected"),
@@ -123,7 +105,6 @@ class TestFetchTurnFlags:
         payload = {"enabled": [], "features": {"deepResearch": True, "tasks": False}}
         with patch.object(bff_http._opener, "open", return_value=_body(payload)):
             resolved = flags.fetch_turn_flags(organization_id="org_1")
-        assert resolved.deep_research_allowed is True
         assert resolved.tasks_allowed is False
 
     def test_an_older_bff_keeps_tasks_too(self):
@@ -141,7 +122,6 @@ class TestResolveTurnFlags:
     async def test_a_bff_failure_without_a_decision_keeps_deep_research_and_tasks_off(self):
         with patch.object(bff_http._opener, "open", side_effect=OSError("connection refused")):
             resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=False)
-        assert resolved.deep_research_allowed is False
         assert resolved.tasks_allowed is False
 
     @pytest.mark.asyncio
@@ -152,20 +132,10 @@ class TestResolveTurnFlags:
                 resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=False)
         finally:
             reset_turn_decision(token)
-        assert resolved.deep_research_allowed is True
         assert resolved.tasks_allowed is False
 
     @pytest.mark.asyncio
     async def test_a_malformed_body_keeps_the_legacy_stages_and_closes_the_features(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"stages": []})):
             resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=True)
-        assert resolved.deep_research_allowed is False
         assert "memory_reflection" in resolved.enabled_stages
-
-    @pytest.mark.asyncio
-    async def test_the_live_withdrawal_reaches_this_turn(self):
-        with patch.object(
-            bff_http._opener, "open", return_value=_body({"enabled": [], "features": {"deepResearch": False}})
-        ):
-            resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=True)
-        assert resolved.deep_research_allowed is False

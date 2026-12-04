@@ -27,14 +27,20 @@ const file = (id: string, filename: string): FileItem => ({
 
 const FILES = [file('p1', 'IMG_0001.jpg'), file('p2', 'IMG_0002.jpg'), file('p3', 'IMG_0003.jpg')]
 
+const FOLDERS = [{ id: 'f1', name: 'Bestand', parentId: null, path: 'Bestand', createdAt: '2026-01-01T00:00:00Z' }]
+
 function Pane({
   selection,
   onSelectFile = vi.fn(),
+  onNavigate = vi.fn(),
   view = 'cards',
+  folders = [],
 }: {
   selection: FileBrowserSelection
   onSelectFile?: (id: string | null) => void
+  onNavigate?: (id: string | null) => void
   view?: 'cards' | 'list'
+  folders?: typeof FOLDERS
 }) {
   const search = useFileSearch(undefined)
   return (
@@ -47,9 +53,9 @@ function Pane({
       view={view}
       selection={selection}
       folderNav={{
-        folders: [],
+        folders,
         currentFolderId: null,
-        onNavigate: vi.fn(),
+        onNavigate,
         onCreateFolder: vi.fn(async () => true),
         onRenameFolder: vi.fn(async () => true),
         onDeleteFolder: vi.fn(async () => true),
@@ -66,26 +72,65 @@ describe('a card in selection mode', () => {
     render(
       <Pane
         onSelectFile={onSelectFile}
-        selection={{ active: true, selectedIds: new Set(['p2']), onToggle }}
+        selection={{ active: true, selectedKeys: new Set(['document:p2']), onToggle }}
       />
     )
 
     const cards = screen.getAllByTestId('file-card')
     await user.click(cards[0]!)
-    expect(onToggle).toHaveBeenCalledWith(expect.stringMatching(/^p\d$/))
+    expect(onToggle).toHaveBeenCalledWith(expect.stringMatching(/^document:p\d$/))
     expect(onSelectFile).not.toHaveBeenCalled()
   })
 
   it('says which cards are picked, and offers no ⋯ while picking', () => {
     render(
       <Pane
-        selection={{ active: true, selectedIds: new Set(['p2']), onToggle: vi.fn() }}
+        selection={{ active: true, selectedKeys: new Set(['document:p2']), onToggle: vi.fn() }}
       />
     )
     const pressed = screen.getAllByTestId('file-card').filter((card) => card.getAttribute('aria-pressed') === 'true')
     expect(pressed).toHaveLength(1)
     expect(within(pressed[0]!.parentElement!).getByTestId('file-card-check')).toHaveAttribute('data-checked')
     expect(screen.getAllByTestId('file-card-check')).toHaveLength(3)
+  })
+})
+
+describe('a folder in selection mode', () => {
+  it('carries the same mark as a file, and a press toggles it instead of opening it', async () => {
+    const user = userEvent.setup()
+    const onToggle = vi.fn()
+    const onNavigate = vi.fn()
+    render(<Pane folders={FOLDERS} onNavigate={onNavigate} selection={{ active: true, selectedKeys: new Set(['folder:f1']), onToggle }} />)
+    expect(screen.getByTestId('folder-card-check')).toHaveAttribute('data-checked')
+    await user.click(screen.getByRole('button', { name: /Bestand/ }))
+    expect(onToggle).toHaveBeenCalledWith('folder:f1')
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  it('shows a checkbox on a folder row of the list too', async () => {
+    const user = userEvent.setup()
+    const onToggle = vi.fn()
+    render(<Pane view="list" folders={FOLDERS} selection={{ active: true, selectedKeys: new Set(), onToggle }} />)
+    await user.click(screen.getByTestId('folder-list-check'))
+    expect(onToggle).toHaveBeenCalledWith('folder:f1')
+  })
+
+  it('Ctrl-click on a folder selects it and does not open it', async () => {
+    const user = userEvent.setup()
+    const onReplace = vi.fn()
+    const onNavigate = vi.fn()
+    render(
+      <Pane
+        folders={FOLDERS}
+        onNavigate={onNavigate}
+        selection={{ active: true, selectedKeys: new Set(['document:p1']), onToggle: vi.fn(), onReplace }}
+      />
+    )
+    await user.keyboard('{Control>}')
+    await user.click(screen.getByRole('button', { name: /Bestand/ }))
+    await user.keyboard('{/Control}')
+    expect(onReplace).toHaveBeenLastCalledWith(['document:p1', 'folder:f1'])
+    expect(onNavigate).not.toHaveBeenCalled()
   })
 })
 
@@ -96,7 +141,7 @@ describe('a card outside selection mode', () => {
     render(
       <Pane
         onSelectFile={onSelectFile}
-        selection={{ active: false, selectedIds: new Set(), onToggle: vi.fn(), onStart: vi.fn() }}
+        selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn(), onStart: vi.fn() }}
       />
     )
     expect(screen.queryByTestId('file-card-check')).not.toBeInTheDocument()
@@ -108,14 +153,14 @@ describe('a card outside selection mode', () => {
     const user = userEvent.setup()
     const onStart = vi.fn()
     render(
-      <Pane selection={{ active: false, selectedIds: new Set(), onToggle: vi.fn(), onStart }} />
+      <Pane selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn(), onStart }} />
     )
     await user.click(screen.getByTestId('selection-start'))
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 
   it('has no „Auswählen" where the shelf gives no way in', () => {
-    render(<Pane selection={{ active: false, selectedIds: new Set(), onToggle: vi.fn() }} />)
+    render(<Pane selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn() }} />)
     expect(screen.queryByTestId('selection-start')).not.toBeInTheDocument()
   })
 })
@@ -129,7 +174,7 @@ describe('a list row in selection mode', () => {
       <Pane
         view="list"
         onSelectFile={onSelectFile}
-        selection={{ active: true, selectedIds: new Set(['p1']), onToggle }}
+        selection={{ active: true, selectedKeys: new Set(['document:p1']), onToggle }}
       />
     )
     const checks = screen.getAllByTestId('file-list-check')
@@ -144,7 +189,7 @@ describe('a list row in selection mode', () => {
     render(
       <Pane
         view="list"
-        selection={{ active: false, selectedIds: new Set(), onToggle: vi.fn() }}
+        selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn() }}
       />
     )
     expect(screen.queryByTestId('file-list-check')).not.toBeInTheDocument()

@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 from release_notes_areas import lint_area
+from release_notes_areas import lint_date
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _IDENTITY = json.loads((REPO_ROOT / "packages" / "brand" / "identity.json").read_text(encoding="utf-8"))
@@ -205,7 +206,7 @@ def lint_note(filename: str, raw: str, valid_sections: set[str]) -> list[str]:
     if not content:
         return [f"{filename}: the file is empty. Fix: write the note, or delete the file."]
 
-    problems: list[str] = lint_area(filename, raw)
+    problems: list[str] = lint_area(filename, raw) + lint_date(filename, raw)
     for section, body in content.items():
         entries, problem = _section_entries(section, body, valid_sections)
         if problem:

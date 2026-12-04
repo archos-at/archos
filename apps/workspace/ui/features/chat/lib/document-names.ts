@@ -101,6 +101,28 @@ function humanizeFileName(fileName: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
+const STORED_NAME_RE = /(?:^|[-_])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{10,}$/i
+const CORPUS_TEXT_RE = /-text-[0-9a-f]/i
+
+export function personDocumentName(name: string | null | undefined): string | null {
+  const raw = baseName(name?.trim() ?? '').replace(/…$/, '').trim()
+  if (!raw) return null
+  const [outer, outerExt] = splitExtension(raw)
+  const [stem, ext] = outerExt === 'md' ? splitExtension(outer) : [outer, outerExt]
+  if (CORPUS_TEXT_RE.test(stem) || STORED_NAME_RE.test(stem)) return null
+  return documentDisplayName(ext ? `${stem}.${ext}` : stem)
+}
+
+export function looksLikeFileName(name: string | null | undefined): boolean {
+  const raw = name?.trim().replace(/…$/, '') ?? ''
+  if (!raw) return false
+  const [stem, ext] = splitExtension(baseName(raw))
+  return DOC_EXTENSIONS.has(ext) || CORPUS_TEXT_RE.test(stem) || STORED_NAME_RE.test(stem)
+}
+
+export const nameForPerson = (name: string | null | undefined): string | null =>
+  looksLikeFileName(name) ? personDocumentName(name) : name?.trim() || null
+
 export function documentDisplayName(name: string, title?: string | null): string {
   const wire = title?.trim()
   if (wire) return wire
@@ -108,6 +130,9 @@ export function documentDisplayName(name: string, title?: string | null): string
   if (!raw) return ''
   return oibDisplayTitle(raw) ?? humanizeFileName(raw)
 }
+
+export const placeDocumentLabel = (document: { name: string; title?: string }): string =>
+  document.title?.trim() || nameForPerson(document.name) || documentDisplayName(document.name)
 
 export function documentShortName(name: string, title?: string | null): string {
   const full = documentDisplayName(name, title)

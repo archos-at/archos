@@ -26,7 +26,10 @@ function scriptedLink() {
 }
 
 const SHELF = { kind: 'project', projectId: 'proj-1' } as const
-const settle = () => act(() => vi.advanceTimersByTime(LIVE_HINT_COALESCE_MS + LIVE_HINT_JITTER_MS))
+const settle = () =>
+  act(() => {
+    vi.advanceTimersByTime(LIVE_HINT_COALESCE_MS + LIVE_HINT_JITTER_MS)
+  })
 
 beforeEach(() => {
   vi.useFakeTimers()

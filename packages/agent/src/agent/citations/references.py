@@ -126,9 +126,11 @@ def _filename_occurs_as_token(haystack_lower: str, needle_lower: str) -> int | N
     return next(_filename_token_ends(haystack_lower, needle_lower), None)
 
 
-def document_identity(entry: SourceEntry) -> tuple[str | None, str]:
+def document_identity(entry: SourceEntry) -> tuple[str | None, ...]:
+    if entry.document_id:
+        return ("id", entry.document_id)
     collection, filename, _page = SourceRegistry._identity(entry)
-    return collection, filename
+    return ("name", collection, filename)
 
 
 def _match_registry_filename(ref_text: str, registry: SourceRegistry) -> str | None:
@@ -178,6 +180,10 @@ def _title_occurs_as_token(haystack_lower: str, title_lower: str) -> int | None:
         start = at + 1
 
 
+_LAW_DOC_CLASS = "law"
+_SHORT_NAME_SEPARATOR_RE = re.compile(r"\s+[–—-]\s+")
+
+
 def _registry_titles(entry: SourceEntry) -> list[str]:
     title = (entry.title or "").strip()
     if not title:
@@ -186,12 +192,40 @@ def _registry_titles(entry: SourceEntry) -> list[str]:
     head = title.split(",", 1)[0].strip()
     if head != title and len(head) >= _MIN_TITLE_HEAD_CHARS:
         names.append(head)
+    long_title = _SHORT_NAME_SEPARATOR_RE.split(title, maxsplit=1)[0].strip()
+    if entry.doc_class == _LAW_DOC_CLASS and long_title != title and len(long_title) >= _MIN_TITLE_HEAD_CHARS:
+        names.append(long_title)
     return names
+
+
+def _locus_words(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"§\s*", "§ ", text.replace(".", " "))).strip().lower()
+
+
+def _locus_end(line_words: str, clause: str) -> int | None:
+    wanted = _locus_words(clause)
+    at = line_words.find(wanted)
+    while at != -1:
+        end = at + len(wanted)
+        if (at == 0 or not line_words[at - 1].isalnum()) and not line_words[end : end + 1].isalnum():
+            return end
+        at = line_words.find(wanted, at + 1)
+    return None
+
+
+def _by_locus(ref_text: str, entries: list[SourceEntry]) -> list[SourceEntry]:
+    line_words = _locus_words(ref_text)
+    named = [(len(_locus_words(entry.clause or "")), entry) for entry in entries if entry.clause]
+    named = [(length, entry) for length, entry in named if _locus_end(line_words, entry.clause or "") is not None]
+    if not named:
+        return entries if not re.search(r"§\s*\d", ref_text) else []
+    longest = max(length for length, _ in named)
+    return [entry for length, entry in named if length == longest]
 
 
 def _match_registry_title(ref_text: str, registry: SourceRegistry) -> str | None:
     lowered = ref_text.lower()
-    matches: dict[str, set[str]] = {}
+    matches: dict[str, dict[str, SourceEntry]] = {}
     ends: dict[str, int] = {}
     for entry in registry._citation_keys:
         entry_file, _ = parse_citation_key(entry.citation_key or "")
@@ -201,8 +235,12 @@ def _match_registry_title(ref_text: str, registry: SourceRegistry) -> str | None
             end = _title_occurs_as_token(lowered, name.lower())
             if end is None:
                 continue
-            matches.setdefault(name.lower(), set()).add(entry_file)
+            matches.setdefault(name.lower(), {})[entry_file] = entry
             ends[name.lower()] = end
+    for name, files in matches.items():
+        if len(files) > 1 and all(entry.doc_class == _LAW_DOC_CLASS for entry in files.values()):
+            located = _by_locus(ref_text[ends[name] :], list(files.values()))
+            matches[name] = {parse_citation_key(entry.citation_key or "")[0]: entry for entry in located}
     unambiguous = [(name, files) for name, files in matches.items() if len(files) == 1]
     if not unambiguous:
         return None

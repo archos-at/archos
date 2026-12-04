@@ -60,7 +60,7 @@ export default function PersonalDraftCardPreview() {
             bytes={288_000}
             version={1}
             cardKey="personal-new"
-            urls={{ rendition: '/dev/no-such-rendition.pdf', download: '/dev/no-such-file' }}
+            urls={{ rendition: '/dev/no-such-rendition.pdf', download: '/dev/no-such-file', view: '/dev/html-views/frame' }}
           />
         </Panel>
 
@@ -71,7 +71,7 @@ export default function PersonalDraftCardPreview() {
             bytes={288_000}
             version={1}
             cardKey="personal-conflict"
-            urls={{ rendition: '/dev/no-such-rendition.pdf', download: '/dev/no-such-file' }}
+            urls={{ rendition: '/dev/no-such-rendition.pdf', download: '/dev/no-such-file', view: '/dev/html-views/frame' }}
           />
         </Panel>
 

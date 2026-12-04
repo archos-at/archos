@@ -27,7 +27,7 @@ def _resolve_vlm_model_override(organization_id: str | None) -> str | None:
         from agent.common.model_overrides import AgentGroup
         from agent.common.model_overrides import resolve_org_model_overrides
 
-        return resolve_org_model_overrides(organization_id).get(AgentGroup.INGEST_VLM.value)
+        return resolve_org_model_overrides(organization_id).get(AgentGroup.VISION.value)
     except Exception:  # noqa: BLE001 - model selection must never take ingestion down
         logger.warning("VLM model-override resolution failed for org %s", organization_id, exc_info=True)
         return None

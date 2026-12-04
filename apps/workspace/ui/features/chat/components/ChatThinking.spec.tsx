@@ -121,7 +121,8 @@ describe('ChatThinking', () => {
 
       render(<ChatThinking steps={steps} isThinking={true} />)
 
-      expect(screen.getByText(/^Searching .+: “Fluchtweg”$/)).toBeInTheDocument()
+      expect(screen.getByText('Searching the documents …')).toBeInTheDocument()
+      expect(screen.queryByText(/Fluchtweg/)).not.toBeInTheDocument()
     })
 
     test('settled, the label stays the summary: no „Done" word moves it', () => {

@@ -9,6 +9,12 @@ from pydantic import Field
 from agent.common.action_rows import ActionRow
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.observability.retrieval_trace import emit_step_span
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -54,6 +60,28 @@ DESCRIPTION = (
 )
 
 
+declare(
+    ToolDeclaration(
+        name="look",
+        nat_type="look",
+        chat=True,
+        evidence=NotASource(
+            "shows a page, a region of it or an image of a document already searchable; an image is no passage"
+        ),
+        corpus=None,
+        status="status.action.look",
+        step="drawing",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read",
+        ),
+    )
+)
+
+
 class LookToolConfig(FunctionBaseConfig, name="look"):
     max_dim: int = Field(
         default_factory=_default_max_dim,
@@ -96,7 +124,13 @@ async def licence_of(resolved: Any) -> Any:
     if not collection:
         return None if getattr(resolved, "target", None) is None else unknown
     office = legacy_shelf_for_collection_name(collection) == Shelf.OFFICE_SHELF
-    return await asyncio.to_thread(document_licence, collection, resolved.file_name, unknown if office else None)
+    return await asyncio.to_thread(
+        document_licence,
+        collection,
+        resolved.file_name,
+        unknown if office else None,
+        document_id=getattr(resolved, "document_id", None),
+    )
 
 
 def refuse_unattested_look(licence: Any) -> None:
@@ -226,7 +260,14 @@ async def _run_look(
             result: list[dict] | str = resolved
         else:
             render = render_view(
-                resolved.file_name, page, resolved.collection, image_index, region, limits=limits, tool=TOOL
+                resolved.file_name,
+                page,
+                resolved.collection,
+                image_index,
+                region,
+                limits=limits,
+                tool=TOOL,
+                document_id=resolved.document_id,
             )
             if _may_glow(resolved):
                 _, rendered = await asyncio.gather(

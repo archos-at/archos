@@ -66,8 +66,8 @@ Browser WebSocket
 ```
 
 Key files:
-- Graph build: `packages/agent/src/agent/core/conversation.py` (`_build_graph`,
-  nodes). The escalation edge and the conversation-scoped state belong to the agent; the workflow only wires them up.
+- Graph build: `packages/agent/src/agent/core/deep/build.py` (`compose_deep_chat`, one
+  `create_deep_agent` graph); the turn runs through `core/deep/harness.py` (ADR-0201).
 - Workflow registration + response creation: `packages/agent/src/agent/core/conversation_register.py`.
 - Wire types: `packages/agent/src/agent/common/wire_v2.py`, the contract both tiers are
   generated from and tested against (`contracts/wire/v2/`).
@@ -599,7 +599,7 @@ load-bearing:
   keeps its WorkOS folder resource, ADR-0097). Migration 0115's triggers refuse
   filing anything into a deleted folder, and its CHECK refuses a deleted Archiv
   folder. `folder-bin.integration.spec.ts` pins it against Postgres. An Archiv
-  folder has no bin: `deleteShelfFolder` re-files its documents and child
+  folder, and a Thema of Normen & Richtlinien, have no bin: `deleteShelfFolder` re-files its documents and child
   folders into its parent inside the transaction, then removes the row
   (`shelf-folders.spec.ts`, `shelf-folders.integration.spec.ts`).
 
@@ -687,24 +687,24 @@ unplaced project's answer said a released OIB text could not be read.
 
 The signed header is the **authorization ceiling**, not the turn's search set.
 The client states **intent** on the user message — `focus_file_name`,
-`focus_shelf` (the composer subject's shelf), `source_preset` (the shortcut
-chip) — never an expanded collection list. `shelves_for_turn`
-(`packages/agent/src/agent/common/focus_file.py`) is the one mapping from that intent
-to the shelves retrieval may keep; the knowledge layer **subtracts** other
-shelves from the ceiling at the retrieve site and, when the focused file has
-hits, does not pad the merge with Archiv/project leftovers (#429, #436).
-A subject shelf wins over a preset. Absence of both leaves the signed scope
-intact (ADR-0024: Archiv stays in every unscoped project turn).
+`focus_shelf` (the composer subject's shelf), `source_preset` (the shortcut the
+person chose) — never an expanded collection list. Only `source_preset` narrows:
+`shelves_for_turn` (`packages/agent/src/agent/common/focus_file.py`) maps it to the
+shelves retrieval may keep, and the knowledge layer **subtracts** the others from
+the ceiling at the retrieve site. No preset leaves the signed scope intact
+(ADR-0024: Archiv stays in every unscoped project turn). `law` subtracts every
+other shelf, because there the reader asked for the law alone; `project` and
+`office` keep `base`.
 
-**A subject file never subtracts `base`.** A subject narrows which *documents*
-a turn reads, which is what #429 and #436 asked for; neither was about the
-building-code corpus. Dropping it left a turn about one document without the
-building-code corpus that must sit beside it — bind a document, ask whether it
-meets the escape-route requirement, and retrieval held that document and no OIB. The asymmetry that exposed
-it: the `project` PRESET kept `base` and the `project` SHELF did not, although a
-reader reaches for either to say the same thing. `law` is the one branch that
-still subtracts everything else, because there the reader asked for the law
-alone.
+**An open file is a hint, never a restriction.** Until 2026-12 the subject's shelf
+was a shelf ceiling and the merge kept only the open file's chunks whenever it had
+any (#429, #436), so a person with a Baubeschreibung open could not ask how it
+compares with the Brandschutzkonzept, the office's Musterbaubeschreibung or the
+OIB. Now the open file is searched on its own beside every ordinary search (a
+channel of its own in the fusion, so a generic query cannot miss it), and
+`fusion.open_file_first` puts its best passages, up to the per-document cap, at
+the head of the result; every other document fills the remaining slots in rank
+order under the same cap. `focus_shelf` only labels the file in the prompt.
 
 **The subject is also a prompt fact, not only a retrieval hint.** Scoping
 retrieval to the right file answers "where do I look"; it does not answer "what
@@ -1220,10 +1220,15 @@ unsupported.
 It is charged to the research budget like a search, because it reads evidence
 and that budget is what bounds evidence-gathering; it is simply the cheapest
 thing the budget can buy. The live line names what is being read rather than a
-corpus: `status.retrieval.punkt` / `status.retrieval.page`
-("Liest OIB-Richtlinie 2, Pkt. 3.5.2").
+corpus: `status.retrieval.clause` / `status.retrieval.page`
+("Liest OIB-Richtlinie 2, Ausgabe Mai 2023, Pkt. 3.5.2"). The document is the title
+the session's sources carry for that file (`person_document_name` in
+`common/tool_calls.py`), or the file's own name for the person's upload; a stored
+corpus file no search has titled reads `status.retrieval.read` ("Liest ein
+Dokument …"). The announcement names no page: it is written before the call
+runs, so the pages are said by the call's action row, from what was served.
 
-A fetch it already made this turn is not made twice. `core/agent.py` derives a
+A fetch it already made this turn was not made twice: the retired chat loop derived a
 signature per call (`fetch_signature` in `common/tool_calls.py`: the tool plus
 its locus or its query and narrowing) and carries the turn's `executed_fetches`
 on the state; a `knowledge_search` or `read_passage` call whose signature already
@@ -1392,8 +1397,10 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    `common/image_view_budget.py`, a per-turn ContextVar bound beside the card
    registry in `core/conversation_register.py`); past that it answers with a
    text block. Because the SeaweedFS `storage_key` lives only in the frontend's
-   `documents` table, the tool resolves `(collection, filename)` through a new
-   token-guarded BFF route `GET /api/internal/document-file`
+   `documents` table, the tool resolves the document (by its `documentId` when the
+   turn's row carries one, else by `(collection, filename)`, which answers `409`
+   for a name two documents hold, ADR-0200) through a token-guarded BFF route
+   `GET /api/internal/document-file`
    (`lib/documents/{service,repository}.ts`, ADR-0017 layering) and fetches the
    bytes itself via boto3 (S3, path-style, read-only `get_object`) — which is
    why the aiq-agent tier now carries the `SEAWEED_*` credential set
@@ -1507,7 +1514,7 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    base corpus (`knowledge_layer.search.scoped_collections_for_site`), the
    OIB family prefetch, and every edition's binding role, and the turn reads
    the gate's note (`knowledge_context.gate_note`). The method that holds in
-   every country is constant: `<legal_method>` in `chat_static.md`, and
+   every country is constant: `<legal_method>` in `chat_static_deep.md`, and
    `law_gate.LEGAL_METHOD` for deep research's `{{ norm_doctrine }}`, which
    appends the gate's note or the chain. Deep research's **Jurisdiction**
    block (`law_gate.JURISDICTION_GROUNDING`) says to follow them.
@@ -1797,8 +1804,8 @@ answer are unaffected, and the fallback says so.
 
 ## 7. Deep research (a commissioned run)
 
-- The `deep_research` graph node no longer submits anything itself. It asks the
-  BFF to commission a RUN (`turn/commission.py` → `POST /api/internal/tasks`,
+- Retired by ADR-0201; this records what a stored run was. The `deep_research` graph node asked the
+  BFF to commission a RUN (`POST /api/internal/tasks`,
   `op: "research"`), which writes the `task_runs` row, mints the run's message
   in this thread and submits the job with that run's id (ADR-0062). The turn
   returns an EMPTY answer plus `run_id` / `run_message_id`, threaded through
@@ -1874,66 +1881,16 @@ and the worker writes the question and answer into that thread at completion
 This replaces the ADR-0023 Workflows scheduler, which was removed. See
 `docs/architecture/agent-skills.md`.
 
-**Deep-research agent graph internals**: the orchestrator/planner/researcher/
-writer middleware stack, structured-output contracts, and graph invariants
-(concurrency, recursion limit, skill filesystem permissions) live in
-`packages/agent/src/agent/agents/deep_researcher/README.md`. Its "Known limitations"
-section covers the remaining open defects found by a source audit against the
-installed `deepagents`/`langchain`/`langgraph` versions, several of which are
-now fixed — summarized in §9 below.
-
-### The deep researcher's seams
-
-The deep researcher (`packages/agent/src/agent/agents/deep_researcher/`) runs as
-an async job on a research worker, not on a chat turn, and it is the one agent
-built on **deepagents** rather than a LangGraph `StateGraph` of ours: an
-orchestrator LLM delegates to planner, researcher and writer subagents over a
-shared filesystem. `README.md` beside it has the diagram; `custom_middleware.py`
-is what that framework costs.
-
-- **Every call stays off the event loop.** A research worker heartbeats from the
-  same loop, and the ghost reaper (`apps/agent-host/src/agent_host/routes/job_reaper.py`)
-  fails a job with no sign of life for 300 s. A synchronous HTTP call inline
-  (the skill resolver was one) fails healthy jobs with a timeout that names
-  nothing, so it is wrapped in `asyncio.to_thread`, as `agent.py` does for
-  `_resolve_skills_blocking`. The runner heartbeats only once
-  `run_with_cancellation` (`apps/agent-host/src/agent_host/jobs/job_cancellation.py`) is
-  entered, so slow pre-run work belongs inside it. The symptom is in
-  [`gotchas.md`](../contributing/gotchas.md) ("no heartbeat received from worker").
-- **Nothing request-scoped is read from context.** There is no request in a
-  worker: the organization, the skills and the force list come off the state
-  (ADR-0018). Per-run state is built per run, because the agent instance is
-  shared across runs and tenants.
-- **The graph is streamed so a cutoff has something to salvage.** `cutoff.py`
-  keeps the newest full state seen; `finalize.py` is the pure pipeline over it.
-  A complete run and a salvaged one both go through `_finalize` in `agent.py`,
-  which calls `finalize_report`, so verification, sanitisation and the
-  confidence label cannot diverge between them. Post-processing of the report
-  therefore goes in `finalize.py` as a function of the state; anywhere else, the
-  salvage path skips it and a cut-off report ships unverified.
-- **A step that fetches evidence announces its round.** It opens
-  `retrieval_round_scope` around the dispatch and calls
-  `record_round_announcement` beside it, both from the same derived calls
-  (`tools/research.py`, `_query_call`). The round ledger lives on
-  `DeepResearchRunArtifacts`, per run. Without it the hits land under the round
-  before them, and the Herleitung draws a batch that fetched nothing.
-- **`deep_researcher` is a stored identifier.** It is stored in
-  `workflows.agent_type` (`apps/workspace/migrations/0017_workflows.sql`) and in
-  skills' `grid-agents` metadata, and listed in `AGENT_REGISTRY`
-  (`apps/agent-host/src/agent_host/registry.py`), `KNOWN_AGENTS`
-  (`skills/resolver.py`), `SKILL_AGENTS` and `KNOWN_SKILL_AGENTS`. The package
-  name follows it, not the other way round; renaming it drops every scoped skill
-  off deep research. `packages/agent/tests/skills/test_seeded_platform_skills.py`
-  guards a name nothing delivers to.
+**The deep researcher is retired** (ADR-0201): its package, its NAT registration and its
+job type are gone. `deep_researcher` stays a stored identifier: `workflows.agent_type`,
+skills' `grid-agents` metadata and `RETIRED_AGENTS` (`skills/resolver.py`), so a skill scoped
+to it alone is never served to chat.
 
 ## 8. Backend agent architecture & DRY debt
 
 Registered agents (via the runtime's `@register_function` + `FunctionBaseConfig`):
 `chat_deepresearcher_agent` (entrypoint), `shallow_research_agent`,
-`deep_research_agent` (+ eval/placeholder wrappers). The clarifier is no longer
-among them: it is a step of the conversation graph
-(`core/clarify.py`) configured by the `clarifier:` block on
-`chat_deepresearcher_agent`.
+`project_intake_agent`. The clarifier and deep research are no longer among them (ADR-0201).
 
 No shared base-agent class exists; the remaining agent classes each repeat: tool
 resolution/exclusion, `LLMProvider` construction, verbose/trace callback setup,
@@ -1951,46 +1908,46 @@ refactor that should be verified against a running stack before merge.
 ### Prompts: three layers, and where each is authored
 
 What reaches a model besides the transcript is assembled from three layers
-with three different owners, in two messages. Confusing them is how a prompt
-change lands in the wrong place and appears not to work.
+with three different owners. Confusing them is how a prompt change lands in
+the wrong place and appears not to work.
 
-A request is `[system prompt, *earlier turns, turn context, newest question,
-*this turn]` (`prompt.request_messages`). The system prompt is the static half
-alone, the same bytes on every turn; the turn context (`system.j2`) is its own
-message right before the newest question, request-only (never stored in the
-transcript). So the system prompt and every earlier turn are a prefix the next
-round and the next turn share byte for byte, and the provider's cache reaches
-past the system prompt into the history.
+A request is `[system message, *earlier turns, newest question, *this turn]`.
+The system message holds the static prompt and the office's instructions, each
+block with its own cache breakpoint (`prompt.with_static_block`). What the agent
+is told about the person, the project and the office is a conversation head:
+stored files under `/context/`, sent once and then only as a `<context_update>`
+when a part changes (ADR-0204, `core/deep/head.py`). The per-turn facts are a
+turn note stored with the question (`prompt.render_turn_note`). Because all of
+it is stored, turn N+1's request starts with turn N's byte for byte, and the
+provider's cache reaches through the history.
 
-1. **The platform prompt** — the system prompt, `chat_static.md` (≤ 5,000
+1. **The platform prompt** — the system prompt, `chat_static_deep.md` (≤ 5,000
    tokens plus the envelope schema rendered from the models). Identical for
    every tenant and every turn, which is what makes it both cacheable by the
    provider and manageable outside a release. **Authored and versioned in
    Langfuse**, under the prompt name `piloti-system-static` and the label
    `production`, and pulled by the agent at render time
    (`packages/agent/src/agent/common/prompt_store.py`). What each line of it is for, and
-   what was cut and why: [`docs/audit/prompt-value-audit-2026-10.md`](../audit/prompt-value-audit-2026-10.md).
+   what was cut and why: [`docs/audit/prompt-value-audit-2026-12.md`](../audit/prompt-value-audit-2026-12.md).
 2. **The office's standing instructions** — the tenant's own preferences,
    arriving per request on the `x-grid-org-instructions` header
-   (`project_context.py`, bounded at 1500 characters) and rendered in the turn
-   context, because they vary per tenant. The template frames them as
+   (`project_context.py`, bounded at 1500 characters) and sent as the second
+   block of the system message, after the platform prompt
+   (`core/deep/middleware/prompt.with_static_block`). The block frames them as
    preferences that neither supply a normative value nor outrank the static
-   rules, and the system prompt's `<rules>` says so too.
+   rules, and the system prompt's `<good_result>` says so too.
 3. **Skills** — chosen by the model, per turn, from the L1 catalog the register
    layer collates (ADR-0046, §8d). Nothing here is authored in a prompt file at
    all: a skill is a document the agent decides to read.
 
-**What the turn context carries, and why it is short.** `system.j2`
-renders per-turn FACTS and nothing standing: the date and user, what this turn
-cannot do (a restricted conversation, deep research off), the one drafting
-sentence no tool can carry (what „mach daraus ein File" refers to), the skills
-catalog, which file the composer has open, the knowledge-base inventory, what
-this conversation already read, the project's parcel documents, the
-OIB-Richtlinien this project's own facts make applicable, the platform lessons,
-the office block and the Project Context, followed by a one-line legend for
-each record block the Project Context actually holds (`PROJECT_MEMORY`,
-`PROPOSAL_DECISIONS`, `REVIEW_DECISIONS`, `FOLDER_DESCRIPTIONS`,
-`documents_missing:`). It lists no tool names: the bound schemas carry them.
+**What the turn note carries, and why it is short.** The turn note
+(`prompt.NOTE_VALUES`) renders per-turn facts and nothing standing: the date and
+asker, what this turn cannot do, the file the composer has open, the focus and
+the workspace block. Standing context sits in the head by owner: office folders,
+the project's facts, law and folders before its breakpoint, and platform
+lessons, project decisions, office and project memory, review decisions and
+personal notes after it (`head.HEAD_PARTS`). It lists no tool names: the bound
+schemas carry them.
 When a tool search arrives (ADR-0048's deferred loading was removed on
 2026-10-27; a standards-based one replaces it in its own change), check whether
 the model still finds the deferred tools without a name index.
@@ -2000,7 +1957,7 @@ which lives in the tool description that owns it (ADR-0060 (d)), a rail code
 enforces, or gone; the 2026-10 audit lists each line.
 
 **Git is the source of truth** (ADR-0060 (a)).
-`packages/agent/src/agent/core/prompts/chat_static.md` is the prompt review
+`packages/agent/src/agent/core/prompts/chat_static_deep.md` is the prompt review
 reads, and it is pushed to Langfuse, where labels carry experiments. It is also
 what a process renders when prompt management is off (the default), when the
 Langfuse keys are absent, when Langfuse is unreachable, or when it holds no
@@ -2184,19 +2141,18 @@ run's read-only `SkillsBackend` and records what was DELIVERED for
 prompt, and the office's own bounded block (`X-Grid-Org-Instructions`, rendered
 in the turn context as `## Office instructions`).
 
-The set per run = builtin (`packages/agent/src/agent/skills/builtin/`, discovered
-deterministically, validated strictly) + org rows from the BFF internal
-`GET /api/internal/skills/resolve` (org shadows builtin by name), resolved
-fail-open and cached in the shared cache
+The set per run = what the BFF internal `GET /api/internal/skills/resolve`
+answers: the published `always` platform skills, the offers the office took up,
+and the office's, person's and project's own rows (an `always` name wins;
+ADR-0206). Every skill lives in the database; there are no skill files in the
+repository. Resolved fail-open to the last-known `always` skills and cached in the shared cache
 (`SKILLS_CACHE_TTL_SECONDS`, default 60). `shallow_research_agent`
 config gate: `skills_enabled` (default true) + `skill_allowlist` (empty =
 all). The catalog and the skill `read_file` are there on every turn; whether a
 greeting reads a skill is the model's call (ADR-0052). The agent renders the
 catalog into its turn context, because its graph cannot host the middleware.
 Deep research lists the same backend through the middleware in each subagent:
-`DeepResearchSkillsConfig` assigns `oib`/`bim` to the researcher and `synthesis`
-to the writer (curated builtins left out), and the writer also lists the
-office's skills (`resolve_served_skills`) under `/skills/office/`. Full design and tests:
+the same resolved set. Full design and tests:
 `docs/architecture/agent-skills.md`.
 
 ## 9. Known issues / open items
@@ -2243,9 +2199,9 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   `docs/architecture/llm-providers.md` and `docs/audit/scaling-review-2026-07.md` §6.1).
   Model-call retries were narrowed in the same change: `ModelRetryMiddleware`
   now retries only rate limits, timeouts, transport errors, and 5xx (was any
-  exception). See `packages/agent/src/agent/agents/deep_researcher/README.md`
+  exception). See the retired deep researcher's README (ADR-0201)
   "Known limitations" for details.
-- **Researcher-worker step cap — fixed 2026-07-27 (`tools/research.py`)** —
+- **Researcher-worker step cap — fixed 2026-07-27 (the retired deep researcher's research tool)** —
   each single-query researcher runnable now receives an explicit
   `recursion_limit=100` in its invoke config (was: relying on LangGraph's
   default of 25, which triggered `GraphRecursionError` early and fed the
@@ -2256,7 +2212,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   (`factory.py:569`)** — `_ORCHESTRATOR_RECURSION_LIMIT` changed from 2000
   to 150 so the step-count ceiling can actually fire as a hard stop before
   the 40-minute wall-clock killer surfaces as a generic internal error.
-- **Code-level query resubmission cap (`tools/research.py`) — fixed
+- **Code-level query resubmission cap (the retired deep researcher's research tool) — fixed
   2026-07-27** — the batch tool now tracks submitted query digests per run
   instance. After `MAX_QUERY_SUBMISSIONS=3` submissions of the same digest
   (was: prompt prose only that the model could ignore), the query is returned
@@ -2268,7 +2224,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   special-cases `TimeoutError` (matching "wall-clock" in the message to
   produce a German UI string), so users now see "Die Recherche hat ihr
   Zeitlimit erreicht" instead of a generic internal error.
-- **Research-note size cap (`tools/research.py`) — fixed 2026-07-27** —
+- **Research-note size cap (the retired deep researcher's research tool) — fixed 2026-07-27** —
   `_research_note_files` now truncates serialised payloads exceeding
   `RESEARCH_NOTE_MAX_CHARS=40_000` with a suffix marker, preventing a single
   oversized note from blowing the writer's context late in a run.
@@ -2295,7 +2251,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   degrades to 100 instead of failing) while `preferred_tools` still raises on
   empty (no tool name to invent). `ResearchNotes`/`ResearchPlan.model_json_schema()`
   no longer emit `minimum`/`maximum`/`minLength`/`maxLength`/`pattern`
-  anywhere in the nested tree. `tools/research.py`'s fenced-JSON fallback
+  anywhere in the nested tree. the retired deep researcher's research tool's fenced-JSON fallback
   parser remains as a second line of defense for non-conformant completions
   in general. See the same README section.
 - **Deep-research planner ceremony overhead** — deepagents' `StateBackend`
@@ -2334,7 +2290,7 @@ office's skills (`resolve_served_skills`) under `/skills/office/`. Full design a
   (`DeepResearcherAgent._prepare_run()`, ADR-0018), but that one instance was
   then shared as a single `callbacks` entry across every concurrent
   researcher *worker* inside the run (up to `max_research_concurrency`,
-  default 6). `_run_research_query` (`tools/research.py`) now builds a
+  default 6). `_run_research_query` (the retired deep researcher's research tool) now builds a
   per-worker callbacks list via `cb.for_new_run()` (falling back to the same
   instance for callbacks without it) before each `researcher_runnable.ainvoke()`
   call — the outer/batch-level callbacks list itself is untouched. This

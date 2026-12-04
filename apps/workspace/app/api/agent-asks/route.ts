@@ -3,8 +3,6 @@ import { CHAT_TURN_LIMIT } from '@/lib/limits/catalog'
 import { createAskSchema, isTerminalAskState } from '@/lib/agent-asks/ask-wire'
 import { askAgent } from '@/lib/agent-asks/service'
 
-export const dynamic = 'force-dynamic'
-
 export const POST = apiRoute(
   async ({ session, request }) => {
     const ask = await askAgent(session, await parseJsonBody(request, createAskSchema))

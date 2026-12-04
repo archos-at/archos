@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-20
 upgrade:
   - >
     The Büroablage now opens at /app/office-shelf. Bookmarks, shared links and

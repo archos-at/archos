@@ -145,7 +145,7 @@ the evidence tool surface went from 5,560 to 3,111 tokens per call (o200k).
 | The descriptions, bare schema fields, `conclusion` on `grep` and `read_file` | `packages/agent/src/agent/tools/documents/tools.py` (`_ESTATE_DESCRIPTIONS`), `filesystem.py` |
 | `knowledge_search` (ranked only, `path`) and `list_files` (no tree view) where the estate is read | `packages/knowledge-layer/src/knowledge_layer/chat_binding.py`, applied in `core/register._chat_bound` only when `filesystem` is set (`estate_paths.reads_the_estate`) |
 | A retired argument is an error that names it and its replacement | the chat schemas forbid unknown arguments; `packages/agent/src/agent/common/retired_calls.py` adds the replacement in `tool_errors.render_tool_error` |
-| Shared hints state facts and name no tool | `read_passage/tool.py`, `register.py`, `browse/tool.py`, `document_groups.py`, `chunk_noise.py`, `vector_store/folders.py`, `already_read.py`, `revision_diff.py` |
+| Shared hints state facts and name no tool | `read_passage/tool.py`, `register.py`, `browse/tool.py`, `document_groups.py`, `chunk_noise.py`, `vector_store/folders.py`, `revision_diff.py` |
 | A citation written as a path resolves to its key | `citations/citation_keys.py::citation_key_of_path` |
 | The coverage line and the `Herkunft:` line say what they mean | `common/grounding_block.COVERAGE_GAP_NOTE`, `AGENT_DOCUMENT_NOTE` |
 | The literal prefetch of a quoted term or a code | `core/decisions._corpus_prefetch`: a `grep` with `output_mode="content"` on the shelf's mount, narrowed to the open document by `glob` |
@@ -207,11 +207,12 @@ the turn's one.
 
 **Path rules.**
 
-- **The leaf is `documents.filename`**, the immutable identity, NFC-normalised,
-  with umlauts, spaces and case as the office wrote them
-  (`/project/Einreichung/Pläne/EP-01_Grundrisse_Index-B.pdf.md`). The same name is
-  the citation key's stem and the Qdrant `file_name`, so a path, a hit and a
-  citation name one thing.
+- **The leaf is `documents.filename`**, NFC-normalised, with umlauts, spaces and
+  case as the office wrote them
+  (`/project/Einreichung/Pläne/EP-01_Grundrisse_Index-B.pdf.md`). It is a label:
+  the document is its id (`documents.id`, ADR-0200), which every row, hit and
+  citation carries beside the name (`document_id`), so a path, a hit and a
+  citation of one document agree even when another folder holds its name.
 - **Extracted text gets `.md` appended** (`Brandschutzkonzept_Hubergasse14.pdf.md`).
   The stock `read_file` decides by extension, and a `.pdf` path that returns text is
   sent as a base64 file block (ADR-0133). Appending, rather than replacing the
@@ -222,13 +223,15 @@ the turn's one.
   keep their own name.
 - **A rename** (`display_name`) shows on the `ls` row and resolves in `read_file`;
   the path keeps the file name and does not move.
-- **Duplicates.** A file name is unique per collection
-  (`uniq_documents_live_name_per_collection`), so inside one collection the leaf
-  identifies a document and the folder part is a hint: a stale folder still
-  resolves, with "moved to …". A restricted folder is its own collection, so the
-  same leaf can exist there and beside it; the folder part decides, and without it
-  the listable one wins. The same name on two shelves is two paths, which is what
-  the qualified citation key already says (`x.pdf (Bürobibliothek), p.9`).
+- **Duplicates.** A file name is unique within its folder, compared NFC,
+  trimmed and case-insensitively (ADR-0200), so two folders of one collection may
+  each hold `Plan.pdf`, and the folder part of the path decides between them.
+  A path whose folder holds no such leaf still resolves to a listable document of
+  that name elsewhere, with "Moved: … is now …" (`estate/glob.resolve_in`); when
+  several folders hold the name, that is the first of them, which is why a path
+  carries its folder. A restricted folder is its own collection, and without a folder
+  part the listable one wins. The same name on two shelves is two paths, which
+  is what the qualified citation key already says (`x.pdf (Bürobibliothek), p.9`).
 - **Agent-filed documents** (`filename = 'piloti/<name>'`) appear as `<name>` in
   their folder; the prefix is never shown as a directory.
 - **Matching** for `glob` and resolution is case-insensitive, NFC, and folds ä→ae,
@@ -519,6 +522,12 @@ so `ls` renders each as the same "No file".
   UI maps `read_file` and `ls` to the draft chip (`executed-steps.ts`). The step gains a
   typed, optional `mount: "drafts" | "project" | "office" | "chat" | "law"`; missing
   means `drafts`, which every stored turn is.
+  `results` names a tool result the agent set aside under `/large_tool_results/` and reads
+  back in parts, `history` the earlier conversation summarization moved to
+  `/conversation_history/`. Both are the agent's own files, like a draft: no retrieval
+  round, no data source and no repeat guard (`estate_paths.AGENT_FILE_ROOTS`). The field
+  reads an unknown value as none (`x-unknown-as-null`), so the next mount needs no client
+  release first.
 - **Repeat-fetch guard.** Estate `read_file` (path, pages, clause) and `grep` are signed;
   `/drafts/` never is, since a draft read after `edit_file` is not a repeat.
 - **Per-mount source toggles.** `ls` and `read_file` serve both drafts and the estate, so

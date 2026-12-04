@@ -33,6 +33,8 @@ import type { AnnotationExportOptions } from './export-request'
 import {
   blocksToMarkdown,
   buildProtocol,
+  entryBlocks,
+  formatters,
   exportAnnotationProtocol,
   protocolFileName,
   selectMarks,
@@ -404,5 +406,44 @@ describe('exportAnnotationProtocol', () => {
       status: 422,
     })
     expect(recordAuditEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe('a finding in the protocol (migration 0286)', () => {
+  const f = formatters('en', new Date('2026-10-09T10:00:00.000Z'))
+  const en = translatorFor(filesCopy, 'en')
+
+  it('names its state in the heading, its basis as the evidence, and where else the same finding is marked', () => {
+    const text = blocksToMarkdown(
+      entryBlocks(
+        mark({
+          number: 7,
+          page: 2,
+          kind: 'defect',
+          shape: 'region',
+          w: 0.1,
+          h: 0.1,
+          body: 'Balcony narrower than in the floor plan.',
+          basis: 'measured 1.18 m +/- 0.02 m; required 1.20 m',
+          finding: 'deviation',
+          findingGroupId: '7d1b2c3e-0000-4000-8000-000000000001',
+          alsoIn: [{ annotationId: 'b1', documentId: 'doc_2', documentName: 'Elevation East.pdf', number: 3, page: 1 }],
+        }),
+        en,
+        f
+      )
+    )
+    expect(text).toContain('Finding: Deviation')
+    expect(text).toContain('Evidence')
+    expect(text).toContain('measured 1.18 m')
+    expect(text).toContain('Also in')
+    expect(text).toContain('Elevation East.pdf')
+    expect(text).not.toContain('Basis')
+  })
+
+  it('leaves an ordinary annotation as it was: its basis is labelled Basis, and no state is named', () => {
+    const text = blocksToMarkdown(entryBlocks(mark({ basis: 'clause 2.3' }), en, f))
+    expect(text).toContain('Basis')
+    expect(text).not.toContain('Finding')
   })
 })

@@ -15,15 +15,16 @@ import type { JobAttempt, RevisionNoticePayload } from '@/lib/jobs-queue/types'
 import { recordRevisionNoticeScore } from '@/lib/langfuse/revision-notice-score'
 import {
   alreadyProposed,
-  maxNoticePages,
   noticeExcerpt,
   noticeMessage,
+  noticeWords,
   pagesToCompare,
   proposalsFrom,
-  revisionNoticeMessageId,
   type PageComparison,
 } from './notice'
+import { maxNoticePages, revisionNoticeMessageId } from './settings'
 import { leaveNotice, noticeThread } from './leave'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 
 export type NoticeOutcome =
   | { status: 'skipped'; reason: string }
@@ -41,10 +42,16 @@ const isFinal = (error: unknown): boolean =>
 async function comparePage(
   session: AuthorizedSession,
   payload: RevisionNoticePayload,
-  page: number,
+  page: number
 ): Promise<(PageComparison & { traceId: string | null }) | null> {
   try {
-    const { changes, traceId } = await compareRevisionPage(session, payload.newerId, payload.olderId, page, 'notice')
+    const { changes, traceId } = await compareRevisionPage(
+      session,
+      payload.newerId,
+      payload.olderId,
+      page,
+      'notice'
+    )
     return { page, changes, traceId }
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null
@@ -64,11 +71,14 @@ async function leave(input: {
 }): Promise<number> {
   const { session, payload, newer, older } = input
   const olderName = documentDisplayName(older)
-  const found = proposalsFrom(input.comparisons, olderName)
+  const words = noticeWords(await personLocale(session))
+  const found = proposalsFrom(input.comparisons, olderName, words)
   if (found.length === 0) return 0
   const existing = await listDocumentAnnotations(session.organizationId, newer.id)
-  const fresh = proposalsFrom(input.comparisons, olderName, existing)
-  const earlier = alreadyProposed(found, existing).flatMap((mark) => (mark.id ? [{ id: mark.id }] : []))
+  const fresh = proposalsFrom(input.comparisons, olderName, words, existing)
+  const earlier = alreadyProposed(found, existing).flatMap((mark) =>
+    mark.id ? [{ id: mark.id }] : []
+  )
 
   const conversationId = await noticeThread(session, newer)
   const messageId = revisionNoticeMessageId(payload.noticeId)
@@ -78,27 +88,37 @@ async function leave(input: {
           session,
           { id: newer.id, name: newer.filename, projectId: newer.projectId ?? null },
           { op: 'propose', proposals: fresh, answerMessageId: messageId },
-          { organizationId: session.organizationId, conversationId, onBehalfOf: session.userId },
+          { organizationId: session.organizationId, conversationId, onBehalfOf: session.userId }
         )
       : null
-  const marks = [...earlier, ...((result && 'proposed' in result ? result.proposed : undefined) ?? [])]
+  const marks = [
+    ...earlier,
+    ...((result && 'proposed' in result ? result.proposed : undefined) ?? []),
+  ]
 
-  const excerpt = noticeExcerpt(fresh.length > 0 ? fresh : found)
+  const excerpt = noticeExcerpt(fresh.length > 0 ? fresh : found, words)
   await leaveNotice({
     session,
     newer,
     conversationId,
     messageId,
-    content: noticeMessage({
-      newerName: documentDisplayName(newer),
-      olderName,
-      compared: input.compared,
-      skipped: input.skippedPages,
-      proposals: found,
-    }),
+    content: noticeMessage(
+      {
+        newerName: documentDisplayName(newer),
+        olderName,
+        compared: input.compared,
+        skipped: input.skippedPages,
+        proposals: found,
+      },
+      words
+    ),
     metadata: {
       ...(input.traceId ? { trace_id: input.traceId } : {}),
-      revisionNotice: { noticeId: payload.noticeId, olderDocumentId: older.id, pages: input.compared },
+      revisionNotice: {
+        noticeId: payload.noticeId,
+        olderDocumentId: older.id,
+        pages: input.compared,
+      },
     },
     marks,
     excerpt,
@@ -108,17 +128,22 @@ async function leave(input: {
   return marks.length
 }
 
-export async function noticeRevision(organizationId: string, payload: RevisionNoticePayload): Promise<NoticeOutcome> {
+export async function noticeRevision(
+  organizationId: string,
+  payload: RevisionNoticePayload
+): Promise<NoticeOutcome> {
   const session = await resolvePinnedRequesterSession({ ...payload.actor, organizationId })
   if (!session) return skipped('the person is no longer a member')
-  if (!isAgentNoticesEnabled(session)) return skipped('revision-suggestions is off for the organization')
+  if (!isAgentNoticesEnabled(session))
+    return skipped('revision-suggestions is off for the organization')
 
   const [newer, older] = await Promise.all([
     findDocumentInOrg(payload.newerId, organizationId, SCREENED_ONLY),
     findDocumentInOrg(payload.olderId, organizationId, SCREENED_ONLY),
   ])
   if (!newer || !older) return skipped('a document is gone or held')
-  if (!(await unaskedSpendAllowed(session, newer.projectId ?? null))) return skipped('the budget is spent')
+  if (!(await unaskedSpendAllowed(session, newer.projectId ?? null)))
+    return skipped('the budget is spent')
 
   try {
     const changed = await changedRevisionPages(session, newer.id, older.id)
@@ -132,7 +157,16 @@ export async function noticeRevision(organizationId: string, payload: RevisionNo
     }
     const compared = comparisons.map((comparison) => comparison.page)
     const traceId = comparisons.find((comparison) => comparison.traceId)?.traceId ?? null
-    const marks = await leave({ session, payload, newer, older, compared, skippedPages, comparisons, traceId })
+    const marks = await leave({
+      session,
+      payload,
+      newer,
+      older,
+      compared,
+      skippedPages,
+      comparisons,
+      traceId,
+    })
     void recordRevisionNoticeScore({
       noticeId: payload.noticeId,
       traceId,
@@ -142,7 +176,8 @@ export async function noticeRevision(organizationId: string, payload: RevisionNo
     })
     return marks === 0 ? { status: 'silent', compared } : { status: 'proposed', compared, marks }
   } catch (error) {
-    if (isFinal(error)) return skipped(`refused: ${error instanceof Error ? error.message : String(error)}`)
+    if (isFinal(error))
+      return skipped(`refused: ${error instanceof Error ? error.message : String(error)}`)
     throw error
   }
 }
@@ -150,7 +185,7 @@ export async function noticeRevision(organizationId: string, payload: RevisionNo
 export async function runRevisionNotice(
   organizationId: string,
   payload: RevisionNoticePayload,
-  attempt: JobAttempt,
+  attempt: JobAttempt
 ): Promise<void> {
   try {
     await noticeRevision(organizationId, payload)

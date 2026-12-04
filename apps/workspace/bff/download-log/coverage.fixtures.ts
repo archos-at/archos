@@ -16,6 +16,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::getDocumentPreview': { logged: ['preview'] },
   'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['pdf'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
+  'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
@@ -39,7 +40,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/bim/service.ts::fetchObject': { exempt: 'server-side IFC extraction reads the file to build the model; nothing is handed to a person.' },
   'lib/documents/stored-copy.ts::storedFileOf': {
     exempt:
-      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, and to read its cover page for the values the offer shows (only those values are kept); nobody receives them.',
+      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them.',
   },
   'lib/documents/rendition.ts::readOriginal': { exempt: 'server-side conversion of an office file to its PDF rendition.' },
   'lib/documents/ingest-dispatch.ts::dispatchIngest': { exempt: 'presigns the file for the ingest backend, a machine.' },
@@ -58,6 +59,16 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   },
   'lib/inbound-mail/staging.ts::stagedObjectUrlForBackend': {
     exempt: 'presigns the staged raw message for the Python mail reader, a machine (`POST /v1/mail/read`). Nobody downloads it.',
+  },
+  'lib/product-feedback/image-service.ts::feedbackImageResponse': {
+    exempt:
+      'a screenshot the member put into their own feedback, handed to them, their office admin or platform staff; it is no project document, so the document access log has no row to record it against.',
+  },
+  'lib/documents/zip-archive/storage.ts::zipEntryOf': { logged: ['download'] },
+  'lib/documents/zip-archive/storage.ts::zipDownloadUrl': {
+    servesPerson: true,
+    exempt:
+      'presigns the ZIP the person asked for, an archive the zip job wrote; the job read each document in it through zipEntryOf, which asked getAccessibleDocument and recorded it as a download.',
   },
   'lib/s3.ts::presignForBackend': {
     exempt:
@@ -367,8 +378,8 @@ function objectUnits(owner: string, literal: ts.ObjectLiteralExpression, around?
   const thisAround = around === undefined ? {} : { thisPrefix: around }
   return literal.properties.flatMap((property): Unit[] => {
     if (ts.isSpreadAssignment(property)) {
-      const line = property.getSourceFile().getLineAndCharacterOfPosition(property.getStart()).line + 1
-      return [{ name: `${owner}.(spread, line ${line})`, node: property, ...thisAround }]
+      const { line, character } = property.getSourceFile().getLineAndCharacterOfPosition(property.getStart())
+      return [{ name: `${owner}.(spread, line ${line + 1}, column ${character + 1})`, node: property, ...thisAround }]
     }
     if (ts.isShorthandPropertyAssignment(property)) return []
     const key = `${owner}.${accessorPrefix(property)}${propertyKey(property.name)}`

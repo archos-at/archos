@@ -11,6 +11,12 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -35,6 +41,7 @@ from .matches import _matched_strings  # noqa: F401
 from .matches import _occurrences  # noqa: F401
 from .matches import distinct_matches  # noqa: F401
 from .matches import group_matches  # noqa: F401
+from .matches import label_namesakes  # noqa: F401
 from .matches import pick_passages  # noqa: F401
 from .messages import MAX_CONTEXT_LINES  # noqa: F401
 from .messages import MAX_SNIPPET_LINES  # noqa: F401
@@ -196,6 +203,26 @@ def _in_flight(collections: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(name for names in pending.values() for name in names))
 
 
+declare(
+    ToolDeclaration(
+        name="list_files",
+        nat_type="list_files",
+        chat=True,
+        evidence=Source(source="knowledge_layer"),
+        corpus="documents",
+        status=None,
+        step="documents",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.LISTS_NOTHING_RESTRICTED,
+            "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed",
+        ),
+    )
+)
+
+
 class ListFilesConfig(FunctionBaseConfig, name="list_files"):
     knowledge_search: FunctionRef = Field(
         default=FunctionRef("knowledge_search"),
@@ -277,7 +304,7 @@ async def _list_body(
     if refusal:
         return refusal
     if (revisions_of or "").strip():
-        return await _revisions_answer(search_config, outcome, shelf, revisions_of, compare_to)
+        return await _revisions_answer(search_config, outcome, shelf, revisions_of, compare_to, folder)
     sort = (sort or "folder").strip().lower()
     if sort not in ("folder", "name", "newest"):
         return "`sort` must be folder, name or newest."
@@ -318,19 +345,20 @@ async def _revisions_answer(
     shelf: str | None,
     revisions_of: str | None,
     compare_to: str | None,
+    folder: str | None,
 ) -> str:
     turn = restrict_rows_to_turn(await _turn_rows(search_config))
     if shelf and turn.allowed is not None and shelf not in turn.allowed:
         return shelf_restricted_message(shelf, turn.allowed)
     if compare_to is not None:
         pair, refusal = resolve_compare(
-            turn.rows, revisions_of or "", compare_to, shelf=shelf, default_shelves=turn.own_shelves
+            turn.rows, revisions_of or "", compare_to, shelf=shelf, default_shelves=turn.own_shelves, folder=folder
         )
         if pair is None:
             return refusal
         return await compare_files(pair)
     outcome.completed = True
-    return render_revisions(turn.rows, revisions_of or "", shelf=shelf, default_shelves=turn.own_shelves)
+    return render_revisions(turn.rows, revisions_of or "", shelf=shelf, default_shelves=turn.own_shelves, folder=folder)
 
 
 def _canonical_doc_class(doc_class: str | None) -> tuple[str | None, str | None]:

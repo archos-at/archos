@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 
-import { answerRoundMachine, roundIsQuiet, roundIsReturning, roundReopened } from './answer-round-machine'
+import { answerRoundMachine, roundIsQuiet, roundReopened } from './answer-round-machine'
 
 const start = (fadeMs = 180, returnMs = 240) => createActor(answerRoundMachine, { input: { fadeMs, returnMs } }).start()
 
@@ -26,7 +26,7 @@ describe('answerRoundMachine', () => {
     round.send({ type: 'retract' })
     vi.advanceTimersByTime(180)
     round.send({ type: 'resume' })
-    expect(roundIsReturning(round.getSnapshot())).toBe(true)
+    expect(round.getSnapshot().matches('returning')).toBe(true)
     vi.advanceTimersByTime(240)
     expect(round.getSnapshot().matches('writing')).toBe(true)
     expect(roundReopened(round.getSnapshot())).toBe(true)

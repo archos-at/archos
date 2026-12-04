@@ -23,6 +23,7 @@ import { readStoredExcerpt } from './answer-excerpt'
 import { validateAnswerCards } from '@/shared/cards/schemas'
 import { sanitizeCardInteractions } from '@/features/cards/card-decision'
 import { decodeCitations } from './citations'
+import { settleStoredConfidence } from './confidence-stage'
 
 const MESSAGE_TYPES: ReadonlySet<string> = new Set([
   'user',
@@ -61,7 +62,18 @@ function markedAt(mark: unknown): string | undefined {
   return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : undefined
 }
 
+function readPlanCheckRun(value: unknown): { checkId: string; title: string } | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  const { checkId, title } = value as { checkId?: unknown; title?: unknown }
+  return typeof checkId === 'string' && typeof title === 'string' ? { checkId, title } : undefined
+}
+
 export const mapServerMessageToChatMessage = (message: ServerMessageInput): ChatMessage | null => {
+  const mapped = mapStoredMessage(message)
+  return mapped ? settleStoredConfidence(mapped) : null
+}
+
+const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
   if (message.role !== 'user' && message.role !== 'assistant') return null
 
   const metadata = (message.metadata ?? {}) as Record<string, unknown>
@@ -129,6 +141,10 @@ export const mapServerMessageToChatMessage = (message: ServerMessageInput): Chat
     ...(() => {
       const answerExcerpt = readStoredExcerpt(metadata.answerExcerpt)
       return answerExcerpt ? { answerExcerpt } : {}
+    })(),
+    ...(() => {
+      const run = readPlanCheckRun(metadata.planCheck)
+      return run ? { planCheckRun: run } : {}
     })(),
     ...(() => {
       const stages = sanitizeStages(metadata.stages)
@@ -244,6 +260,7 @@ const restoreProvenance = (value: unknown): Partial<ChatMessage> => {
   if (provenance.answerConfidenceVersion === 1 || provenance.answerConfidenceVersion === 2) {
     out.answerConfidenceVersion = provenance.answerConfidenceVersion
   }
+  if (provenance.confidencePending === true) out.confidencePending = true
   if (provenance.lookupFoundNothing === true) out.lookupFoundNothing = true
 
   return out

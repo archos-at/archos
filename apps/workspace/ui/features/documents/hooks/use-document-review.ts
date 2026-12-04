@@ -4,13 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AnnotationRequestError,
   createAnnotation,
+  createAnnotationBatch,
+  decideSitePhotoProposal,
   deleteAnnotation,
   deleteReply,
   editReply as editReplyRequest,
   replyToAnnotation,
   updateAnnotation,
 } from '@/lib/annotations/client'
+import { showsUnderFindingFilter, type FindingFilter, type FindingState } from '@/lib/annotations/finding'
 import {
+  compareAnnotations,
   isForReader,
   isGhostMark,
   isLive,
@@ -23,6 +27,8 @@ import {
   type MarkMention,
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
+import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
+import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
@@ -32,6 +38,7 @@ import { reviewFocusOf } from '../lib/review-focus'
 import { rebased, type HeldDecision } from '../lib/held-decision'
 import type { CarriedGroup, ReviewDraft, ReviewFilter, ReviewRevision, ReviewTool } from '../lib/review-types'
 import { useSheetTape } from './use-sheet-tape'
+import { useDetectedRooms } from './use-detected-rooms'
 import { useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 import { useDocumentRoom, type RoomTransport } from './use-document-room'
 import { useAnnotationList } from './use-annotation-list'
@@ -80,6 +87,7 @@ export function useDocumentReview(
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [filter, setFilter] = useState<ReviewFilter>('open')
   const [mine, setMine] = useState(false)
+  const [findingFilter, setFindingFilter] = useState<FindingFilter>('all')
   const [notice, setNotice] = useState<'conflict' | null>(null)
   const { carried, fetchCarried, retryCarried } = useCarriedAnnotations({ enabled, documentId, revision, canvas })
 
@@ -155,9 +163,11 @@ export function useDocumentReview(
       content: {
         kind: AnnotationKind
         body: string
+        basis?: string | null
         mentions?: MarkMention[]
         assigneeUserId?: string | null
         dueOn?: string | null
+        finding?: FindingState | null
       },
       place: ReviewDraft | null = draft
     ) => {
@@ -174,6 +184,20 @@ export function useDocumentReview(
       return created
     },
     [documentId, draft, guard, replace, write]
+  )
+
+  const createBatch = useCallback(
+    async (marks: AnnotationBatchMark[]) => {
+      const result = await guard(() => createAnnotationBatch(documentId, { annotations: marks }, write))
+      const created = result.annotations
+      const ids = new Set(created.map((annotation) => annotation.id))
+      setAnnotations((current) =>
+        [...current.filter((annotation) => !ids.has(annotation.id)), ...created].sort(compareAnnotations)
+      )
+      if (created.length > 0) setFilter('open')
+      return result
+    },
+    [documentId, guard, setAnnotations, write]
   )
 
   const [held, setHeld] = useState<ReadonlyMap<string, HeldDecision>>(new Map())
@@ -301,6 +325,15 @@ export function useDocumentReview(
     [documentId, guard, replace, write]
   )
 
+  const decideSitePhoto = useCallback(
+    async (annotationId: string, photoId: string, decision: SitePhotoDecision) => {
+      const updated = await guard(() => decideSitePhotoProposal(photoId, annotationId, decision, write))
+      replace(updated)
+      return updated
+    },
+    [guard, replace, write]
+  )
+
   const editReply = useCallback(
     async (annotationId: string, replyId: string, body: string, mentions: MarkMention[]) => {
       const updated = await guard(() => editReplyRequest(documentId, annotationId, replyId, { body, mentions }, write))
@@ -406,9 +439,10 @@ export function useDocumentReview(
         (annotation) =>
           !isMeasurement(annotation) &&
           (filter === 'open' ? isLive(annotation) : !isLive(annotation)) &&
-          (!mine || isForReader(annotation, me))
+          (!mine || isForReader(annotation, me)) &&
+          showsUnderFindingFilter(annotation, findingFilter)
       ),
-    [annotations, filter, mine, me]
+    [annotations, filter, mine, me, findingFilter]
   )
 
   const step = useCallback(
@@ -439,6 +473,8 @@ export function useDocumentReview(
     placeDraft,
   })
 
+  const rooms = useDetectedRooms({ documentId, available: canMeasure && canAnnotate, canKeep: canAnnotate, peerId: room.peerId, afterKeep: fetchList })
+
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
   const dismissNotice = useCallback(() => setNotice(null), [])
 
@@ -455,6 +491,7 @@ export function useDocumentReview(
       canAnnotate,
       pilotiWakes,
       tape,
+      rooms,
       tool,
       setTool,
       draft,
@@ -467,13 +504,17 @@ export function useDocumentReview(
       setFilter,
       mine,
       setMine,
+      findingFilter,
+      setFindingFilter,
       notice,
       dismissNotice,
       create,
+      createBatch,
       update,
       decide,
       undoDecision,
       reply,
+      decideSitePhoto,
       editReply,
       removeReply,
       remove,
@@ -500,6 +541,7 @@ export function useDocumentReview(
       canAnnotate,
       pilotiWakes,
       tape,
+      rooms,
       tool,
       setTool,
       draft,
@@ -509,14 +551,17 @@ export function useDocumentReview(
       hoveredId,
       filter,
       mine,
+      findingFilter,
       notice,
       dismissNotice,
       create,
+      createBatch,
       update,
       decide,
       undoDecision,
       me,
       reply,
+      decideSitePhoto,
       editReply,
       removeReply,
       remove,

@@ -135,7 +135,7 @@ describe('projectLawFor', () => {
     findProjectProfileInOrg.mockResolvedValue(placedWith([]))
     const turn = await knowledgeContextForTurn('org_at', 'project_offen')
     expect(turn.uses.find((use) => use.workId === 'work:oib-rl-2-1')?.applicability).toMatchObject({ verdict: 'check', open: ['uses'] })
-    expect(turn.text).toContain("applies only if the building's uses put it in scope, not yet known")
+    expect(turn.text).toContain("applies only if the building's uses put it in scope, which the project does not state yet")
   })
 
   it('names nothing where the office is not entitled to the site’s country, and reads no graph', async () => {

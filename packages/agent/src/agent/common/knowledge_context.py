@@ -439,7 +439,9 @@ _GATE_NOTES: dict[str, str] = {
         "this project's requirement, derive no building class, name no edition as binding, and do not assume a "
         "country: a place the project memory, a note or a document mentions is not a confirmed site and settles "
         "nothing. {covered} When the answer turns on the jurisdiction, say that the site is missing and ask "
-        "for the country and Land."
+        "for the country and Land. A question for a limit, a distance, a class or another requirement turns on it: "
+        "the answer asks for the site and names no figure from any law or guideline, not even as an orientation "
+        "or an example, because the site decides which figure applies."
     ),
     "not_entitled": (
         "## Building law: {country}, not included\n\n"
@@ -500,9 +502,13 @@ def gate_note(context: KnowledgeContext) -> str | None:
         lines.append(WEB_IS_INFORMATION)
     if context.site_assumed and gate_policy(context.gate).may_bind:
         lines.append(ASSUMED_SITE_NOTE)
-    if context.updated_since_last_answer:
-        lines.append(
-            "The building-law base was updated since this conversation's last answer "
-            f"({', '.join(context.updated_since_last_answer)}). Where this answer differs from an earlier one, say so."
-        )
     return "\n\n".join(lines) or None
+
+
+def base_update_note(context: KnowledgeContext) -> str | None:
+    if not context.updated_since_last_answer:
+        return None
+    return (
+        "The building-law base was updated since this conversation's last answer "
+        f"({', '.join(context.updated_since_last_answer)}). Where this answer differs from an earlier one, say so."
+    )

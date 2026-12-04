@@ -20,6 +20,7 @@ export const settings: typeof en.settings = {
       overview: 'Übersicht',
       members: 'Mitglieder',
       memory: 'Projektgedächtnis',
+      skills: 'Skills',
       usage: 'Nutzung & Budget',
       documents: 'Dokumente & Index',
       references: 'Ähnliche Projekte',

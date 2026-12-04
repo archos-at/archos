@@ -12,14 +12,16 @@ import { cn } from '@/lib/utils'
 import { PaneCaption, PaperSheet, SheetTag } from './compare-atoms'
 import { PageCanvas } from './page-canvas'
 import { RegionBoxes } from './region-boxes'
+import { MarkPlace, type MarkPlaces } from './mark-place'
+import { FindingPlaces, type StageFindings } from './finding-places'
 import { SwipeDivider } from './swipe-divider'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
-import { hasPage } from './lib/pages'
+import { hasPage, type PaneDirection } from './lib/pages'
 import type { NumberedRegion } from './lib/regions'
 import { NEWER_INK, OLDER_INK } from './lib/tint'
 import type { ActiveRegion } from './use-active-region'
 import type { SideState } from './use-page-sources'
-import type { CompareFile, CompareMode, PageSize, PageSource } from './types'
+import type { CompareAlignment, CompareFile, CompareMode, PageSize, PageSource } from './types'
 
 export interface Side {
   file: CompareFile
@@ -29,6 +31,7 @@ export interface Side {
 
 export interface StageProps {
   mode: CompareMode
+  arrangement?: PaneDirection
   sides: { older: Side; newer: Side }
   page: number
   stage: PageSize | null
@@ -39,9 +42,35 @@ export interface StageProps {
   regions: NumberedRegion[]
   activeRegion: ActiveRegion
   pannable: boolean
+  alignment?: CompareAlignment | null
+  markPlace?: MarkPlaces | null
+  findings?: StageFindings | null
 }
 
-const FRAME_CLASS = 'bg-surface-sunken flex min-h-0 overflow-auto p-4 touch-pan-x touch-pan-y'
+/** The CSS transform that lays the older page, drawn at `older` pixels, on the newer one drawn at `newer`. */
+export function alignedTransform(
+  alignment: CompareAlignment | null | undefined,
+  older: { width: number; height: number },
+  newer: { width: number; height: number },
+): CSSProperties | undefined {
+  if (!alignment || older.width <= 0 || older.height <= 0) return undefined
+  const [a, b, c, d, e, f] = alignment
+  const values = [
+    (a * newer.width) / older.width,
+    (b * newer.height) / older.width,
+    (c * newer.width) / older.height,
+    (d * newer.height) / older.height,
+    e * newer.width,
+    f * newer.height,
+  ]
+  if (values.every((value, index) => Math.abs(value - [1, 0, 0, 1, 0, 0][index]) < 1e-4)) return undefined
+  return { transform: `matrix(${values.map((value) => value.toFixed(6)).join(',')})`, transformOrigin: '0 0' }
+}
+
+
+const drawnAt = (size: PageSize, scale: number): PageSize => ({ width: size.width * scale, height: size.height * scale })
+
+const FRAME_CLASS = 'bg-surface-sunken flex min-h-0 overflow-auto p-2 touch-pan-x touch-pan-y'
 const PAN_CLASS = 'cursor-grab data-[panning=true]:cursor-grabbing data-[panning=true]:select-none'
 
 export function Stage(props: StageProps): JSX.Element {
@@ -61,7 +90,7 @@ const tails = (sides: { older: Side; newer: Side }): { older: number; newer: num
 const sourceHasPage = (side: Side, page: number): boolean =>
   side.source !== null && hasPage(side.source.pageCount, page)
 
-function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable }: StageProps & { stage: PageSize }): JSX.Element {
+function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable, markPlace, findings, arrangement = 'columns' }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const olderFrame = useRef<HTMLDivElement | null>(null)
   const newerFrame = useRef<HTMLDivElement | null>(null)
@@ -91,7 +120,16 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
           {side.source && sourceHasPage(side, page) && side.size ? (
             <PaperSheet width={width} height={height}>
               <PageCanvas source={side.source} page={page} size={side.size} scale={scale} label={named} />
-              {key === 'newer' && <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} />}
+              {key === 'newer' && <RegionBoxes regions={regions} size={drawnAt(side.size, scale)} activeRegion={activeRegion} />}
+              {key === 'newer' && <FindingPlaces findings={findings} size={drawnAt(side.size, scale)} />}
+              {markPlace && (key === 'older' || markPlace.newer) && (
+                <MarkPlace
+                  box={key === 'older' ? markPlace.older : (markPlace.newer ?? markPlace.older)}
+                  size={drawnAt(side.size, scale)}
+                  label={markPlace.labels[key]}
+                  side={key}
+                />
+              )}
             </PaperSheet>
           ) : (
             <p className="text-muted-foreground text-sm" data-testid={`missing-${key}`}>
@@ -104,7 +142,11 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
   }
 
   return (
-    <div className="flex h-full flex-col gap-3 md:flex-row" data-testid="stage-side">
+    <div
+      className={cn('flex h-full gap-2', arrangement === 'rows' ? 'flex-col' : 'flex-row')}
+      data-testid="stage-side"
+      data-arrangement={arrangement}
+    >
       {pane('older', olderFrame, newerFrame)}
       {pane('newer', newerFrame, olderFrame)}
     </div>
@@ -123,6 +165,9 @@ function SingleSheet({
   regions,
   activeRegion,
   pannable,
+  alignment,
+  markPlace,
+  findings,
 }: StageProps & { stage: PageSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const trackRef = useRef<HTMLDivElement | null>(null)
@@ -137,8 +182,17 @@ function SingleSheet({
   const sheet = (key: 'older' | 'newer', label: string, extra?: { className?: string; style?: CSSProperties }): ReactNode => {
     const side = sides[key]
     if (!side.source || !side.size || !sourceHasPage(side, page)) return null
+    const newerSize = sides.newer.size
+    const laid =
+      key === 'older' && newerSize
+        ? alignedTransform(
+            alignment,
+            { width: side.size.width * scale, height: side.size.height * scale },
+            { width: newerSize.width * scale, height: newerSize.height * scale },
+          )
+        : undefined
     return (
-      <div className={cn('absolute top-0 left-0', extra?.className)} style={extra?.style}>
+      <div className={cn('absolute top-0 left-0', extra?.className)} style={{ ...extra?.style, ...laid }}>
         <PageCanvas
           source={side.source}
           page={page}
@@ -173,7 +227,15 @@ function SingleSheet({
             </div>
           </>
         )}
-        <RegionBoxes regions={regions} size={{ width, height }} activeRegion={activeRegion} dashed={overlay} />
+        {sides.newer.size && (
+          <>
+            <RegionBoxes regions={regions} size={drawnAt(sides.newer.size, scale)} activeRegion={activeRegion} dashed={overlay} />
+            <FindingPlaces findings={findings} size={drawnAt(sides.newer.size, scale)} />
+            {markPlace?.newer && (
+              <MarkPlace box={markPlace.newer} size={drawnAt(sides.newer.size, scale)} label={markPlace.labels.newer} side="newer" />
+            )}
+          </>
+        )}
         {!overlay && <SwipeDivider value={divider} onChange={onDividerChange} trackRef={trackRef} />}
       </PaperSheet>
     </div>

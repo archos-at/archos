@@ -30,29 +30,15 @@ vi.mock('@/lib/conversation-context', () => ({
   }),
 }))
 
-vi.mock('@/lib/model-config/service', () => ({
-  getEffectiveModelOverrides: vi.fn(),
-}))
-
-vi.mock('@/lib/project-profile/prompt-view', () => ({
-  loadProjectFederalState: vi.fn().mockResolvedValue(null),
-}))
-
-vi.mock('@/lib/documents/commissioned-report', () => ({
-  fileCommissionedReport: vi.fn(),
-}))
 vi.mock('@/lib/projects/repository', () => ({
   findProjectTenancy: vi.fn(async () => ({ organizationId: 'org_1', deletedAt: null, status: 'active' })),
 }))
 
 import { DELETE, GET, POST } from './route'
 import { requireAuthorizedSession } from '@/lib/auth/require-auth'
-import { getEffectiveModelOverrides } from '@/lib/model-config/service'
 import { resolveConversationScope } from '@/lib/conversation-context'
 import type { ConversationScope } from '@/lib/conversation-context/resolve'
 import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
-import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
-import { fileCommissionedReport } from '@/lib/documents/commissioned-report'
 import { verifyRequestContextEnvelope } from '@/lib/request-context'
 
 const mockResolveConversationScope = vi.mocked(resolveConversationScope)
@@ -97,9 +83,6 @@ const postRequest = (url: string, body?: unknown): Request =>
 
 const streamParams = (path: string[]) => ({ params: Promise.resolve({ path }) })
 const postParams = (path: string[]) => ({ params: Promise.resolve({ path }) })
-
-const decodeModelOverridesHeader = (value: string): unknown =>
-  JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
 
 describe('/api/jobs/async/[...path] proxy — SSE reconnection resume', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>
@@ -188,92 +171,6 @@ describe('/api/jobs/async/[...path] proxy — SSE reconnection resume', () => {
   })
 })
 
-describe('/api/jobs/async/[...path] proxy — POST org model overrides', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>
-
-  const session = {
-    userId: 'user-1',
-    organizationId: 'org-1',
-    email: 'user@app.example',
-    name: 'Test User',
-    accessToken: 'token-abc',
-    organizationMembershipId: 'membership-1',
-    role: 'member',
-    permissions: [] as string[],
-    featureFlags: ['deep-research'],
-  }
-
-  beforeEach(() => {
-    vi.stubEnv('REQUIRE_AUTH', 'true')
-    vi.mocked(requireAuthorizedSession).mockResolvedValue(session)
-    vi.mocked(loadProjectFederalState).mockResolvedValue(null)
-    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ job_id: 'job-1' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    )
-    vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-    if (originalRequireAuth === undefined) {
-      vi.stubEnv('REQUIRE_AUTH', undefined)
-    } else {
-      vi.stubEnv('REQUIRE_AUTH', originalRequireAuth)
-    }
-  })
-
-  it('forwards X-Model-Overrides with the base64url payload when the org has overrides', async () => {
-    vi.mocked(getEffectiveModelOverrides).mockResolvedValue({ deep_research: 'openrouter/model-x' })
-
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
-    )
-
-    expect(res.status).toBe(200)
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    const init = fetchSpy.mock.calls[0][1] as RequestInit
-    const headers = init.headers as Record<string, string>
-    expect(headers['X-Model-Overrides']).toBeDefined()
-    expect(decodeModelOverridesHeader(headers['X-Model-Overrides'])).toEqual({
-      deep_research: 'openrouter/model-x',
-    })
-  })
-
-  it('omits the header cleanly when the org has no overrides configured', async () => {
-    vi.mocked(getEffectiveModelOverrides).mockResolvedValue(null)
-
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
-    )
-
-    expect(res.status).toBe(200)
-    const init = fetchSpy.mock.calls[0][1] as RequestInit
-    const headers = init.headers as Record<string, string>
-    expect(headers['X-Model-Overrides']).toBeUndefined()
-  })
-
-  it('still proxies the submission without the header when override resolution throws', async () => {
-    vi.mocked(getEffectiveModelOverrides).mockRejectedValue(new Error('db unavailable'))
-
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
-    )
-
-    expect(res.status).toBe(200)
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    const init = fetchSpy.mock.calls[0][1] as RequestInit
-    const headers = init.headers as Record<string, string>
-    expect(headers['X-Model-Overrides']).toBeUndefined()
-  })
-})
-
 describe('/api/jobs/async/[...path] proxy — signed X-Request-Context envelope', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>
 
@@ -286,7 +183,7 @@ describe('/api/jobs/async/[...path] proxy — signed X-Request-Context envelope'
     organizationMembershipId: 'membership-1',
     role: 'member',
     permissions: [] as string[],
-    featureFlags: ['deep-research'],
+    featureFlags: [] as string[],
   }
 
   beforeEach(() => {
@@ -302,8 +199,6 @@ describe('/api/jobs/async/[...path] proxy — signed X-Request-Context envelope'
       verifiedConversationId: undefined,
       restrictedCollections: [],
     }))
-    vi.mocked(getEffectiveModelOverrides).mockResolvedValue(null)
-    vi.mocked(loadProjectFederalState).mockResolvedValue(null)
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ job_id: 'job-1' }), {
         status: 200,
@@ -331,9 +226,9 @@ describe('/api/jobs/async/[...path] proxy — signed X-Request-Context envelope'
   it('attaches an unsigned envelope carrying org/user/project/scope when no internal token is configured', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', undefined)
 
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
+    const res = await GET(
+      getRequest('https://grid.example/api/jobs/async/job/job-1?projectId=proj-1'),
+      streamParams(['job', 'job-1'])
     )
 
     expect(res.status).toBe(200)
@@ -362,208 +257,15 @@ describe('/api/jobs/async/[...path] proxy — signed X-Request-Context envelope'
   it('signs the envelope when INTERNAL_API_TOKEN is configured', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-secret')
 
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
+    const res = await GET(
+      getRequest('https://grid.example/api/jobs/async/job/job-1?projectId=proj-1'),
+      streamParams(['job', 'job-1'])
     )
 
     expect(res.status).toBe(200)
     const init = fetchSpy.mock.calls[0][1] as RequestInit
     const headers = init.headers as Record<string, string>
     expect(headers['X-Request-Context-Sig']).toMatch(/^[0-9a-f]{64}$/)
-  })
-
-  it('still attaches the envelope when model-overrides resolution throws (envelope is not best-effort)', async () => {
-    vi.mocked(getEffectiveModelOverrides).mockRejectedValue(new Error('db unavailable'))
-
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
-    )
-
-    expect(res.status).toBe(200)
-    const init = fetchSpy.mock.calls[0][1] as RequestInit
-    const headers = init.headers as Record<string, string>
-    expect(headers['X-Request-Context']).toBeDefined()
-  })
-
-  it('carries the resolved federal-state fact structurally on the envelope (backlog T3-9 follow-up, 2026-07-16)', async () => {
-    vi.mocked(loadProjectFederalState).mockResolvedValue('tyrol')
-
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
-    )
-
-    expect(res.status).toBe(200)
-    expect(loadProjectFederalState).toHaveBeenCalledWith('proj-1', 'org-1')
-    const init = fetchSpy.mock.calls[0][1] as RequestInit
-    const headers = init.headers as Record<string, string>
-    const decoded = JSON.parse(
-      Buffer.from(headers['X-Request-Context'], 'base64url').toString('utf8')
-    )
-    expect(decoded.federalState).toBe('tyrol')
-  })
-
-  it('omits the federal state from the envelope cleanly when the project has no valid fact', async () => {
-    vi.mocked(loadProjectFederalState).mockResolvedValue(null)
-
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
-    )
-
-    expect(res.status).toBe(200)
-    const init = fetchSpy.mock.calls[0][1] as RequestInit
-    const headers = init.headers as Record<string, string>
-    const decoded = JSON.parse(
-      Buffer.from(headers['X-Request-Context'], 'base64url').toString('utf8')
-    )
-    expect(decoded.federalState).toBeUndefined()
-  })
-
-  it('still proxies the submission without the federal state when the lookup throws (best-effort)', async () => {
-    vi.mocked(loadProjectFederalState).mockRejectedValue(new Error('db unavailable'))
-
-    const res = await POST(
-      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
-      postParams(['submit'])
-    )
-
-    expect(res.status).toBe(200)
-    const init = fetchSpy.mock.calls[0][1] as RequestInit
-    const headers = init.headers as Record<string, string>
-    expect(headers['X-Request-Context']).toBeDefined()
-    const decoded = JSON.parse(
-      Buffer.from(headers['X-Request-Context'], 'base64url').toString('utf8')
-    )
-    expect(decoded.federalState).toBeUndefined()
-  })
-})
-
-describe('/api/jobs/async/[...path] proxy — filing a commissioned report', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>
-
-  const session = {
-    userId: 'user-1',
-    organizationId: 'org-1',
-    email: 'user@app.example',
-    name: 'Test User',
-    accessToken: 'token-abc',
-    organizationMembershipId: 'membership-1',
-    role: 'member',
-    permissions: ['project:documents:write'],
-    featureFlags: ['deep-research'],
-  }
-
-  const reportResponse = (body: Record<string, unknown>) =>
-    new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
-
-  const REPORT_BODY = {
-    job_id: 'job-1',
-    has_report: true,
-    report: '# Bericht\n\nText.',
-    project_collection: 'proj_abc',
-  }
-
-  const readReport = () =>
-    GET(
-      getRequest('https://grid.example/api/jobs/async/job/job-1/report?projectId=proj-1'),
-      streamParams(['job', 'job-1', 'report'])
-    )
-
-  beforeEach(() => {
-    vi.stubEnv('REQUIRE_AUTH', 'true')
-    vi.mocked(requireAuthorizedSession).mockResolvedValue(session)
-    vi.mocked(fileCommissionedReport).mockResolvedValue({ outcome: 'queued' })
-    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(reportResponse(REPORT_BODY))
-    vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.mocked(fileCommissionedReport).mockReset()
-    if (originalRequireAuth === undefined) {
-      vi.stubEnv('REQUIRE_AUTH', undefined)
-    } else {
-      vi.stubEnv('REQUIRE_AUTH', originalRequireAuth)
-    }
-  })
-
-  it('hands the run id, the reader’s session and the upstream body to the filing', async () => {
-    await readReport()
-
-    expect(fileCommissionedReport).toHaveBeenCalledWith({
-      runId: 'job-1',
-      session: expect.objectContaining({ userId: 'user-1', organizationId: 'org-1' }),
-      body: REPORT_BODY,
-    })
-  })
-
-  it('tells the client a queued filing is on its way, beside the untouched report', async () => {
-    const res = await readReport()
-
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject(REPORT_BODY)
-    expect(body.filingQueued).toBe(true)
-    expect(body.filed).toBeUndefined()
-    expect(body.filingFailed).toBeUndefined()
-  })
-
-  it('tells the client where a filed report landed', async () => {
-    vi.mocked(fileCommissionedReport).mockResolvedValue({
-      outcome: 'filed',
-      filed: { documentId: 'doc-1', filename: 'bericht-2026-08-20.pdf', alreadyFiled: true },
-    })
-
-    const body = await (await readReport()).json()
-
-    expect(body).toMatchObject(REPORT_BODY)
-    expect(body.filed).toEqual({ documentId: 'doc-1', filename: 'bericht-2026-08-20.pdf', alreadyFiled: true })
-    expect(body.filingQueued).toBeUndefined()
-  })
-
-  it.each(['failed', 'refused'] as const)('reports a %s filing as the broken promise, and still returns the report', async (outcome) => {
-    vi.mocked(fileCommissionedReport).mockResolvedValue({ outcome })
-
-    const res = await readReport()
-
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject(REPORT_BODY)
-    expect(body.filingFailed).toBe(true)
-    expect(body.filed).toBeUndefined()
-    expect(body.filingQueued).toBeUndefined()
-  })
-
-  it('returns the body untouched when no promise was made', async () => {
-    vi.mocked(fileCommissionedReport).mockResolvedValue(null)
-
-    const body = await (await readReport()).json()
-
-    expect(body).toEqual(REPORT_BODY)
-  })
-
-  it('files nothing on the status endpoint — only a report is a document', async () => {
-    fetchSpy.mockResolvedValue(reportResponse({ job_id: 'job-1', status: 'completed' }))
-
-    await GET(getRequest('https://grid.example/api/jobs/async/job/job-1'), streamParams(['job', 'job-1']))
-
-    expect(fileCommissionedReport).not.toHaveBeenCalled()
-  })
-
-  it('hands no session to the filing in anonymous mode', async () => {
-    vi.stubEnv('REQUIRE_AUTH', undefined)
-
-    await GET(getRequest('https://grid.example/api/jobs/async/job/job-1/report'), streamParams(['job', 'job-1', 'report']))
-
-    expect(fileCommissionedReport).toHaveBeenCalledWith(expect.objectContaining({ session: null }))
   })
 })
 
@@ -580,7 +282,7 @@ describe('/api/jobs/async/[...path] proxy — every method carries the signed en
     organizationMembershipId: 'membership-1',
     role: 'member',
     permissions: [] as string[],
-    featureFlags: ['deep-research'],
+    featureFlags: [] as string[],
   }
 
   const sentHeaders = (call = 0): Record<string, string> =>
@@ -612,7 +314,6 @@ describe('/api/jobs/async/[...path] proxy — every method carries the signed en
       verifiedConversationId: 'conv-1',
       restrictedCollections: [],
     }))
-    vi.mocked(getEffectiveModelOverrides).mockResolvedValue(null)
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () =>
         new Response(JSON.stringify({ job_id: 'job-1', status: 'running' }), {
@@ -659,7 +360,7 @@ describe('/api/jobs/async/[...path] proxy — every method carries the signed en
     expect(verifiedEnvelope()).toMatchObject({ organizationId: 'org-1', userId: 'user-1', projectId: 'proj-1' })
   })
 
-  it('signs a cancel’s `?projectId=` without loading what only a submit configures', async () => {
+  it('signs a cancel’s `?projectId=`', async () => {
     await POST(
       postRequest('https://grid.example/api/jobs/async/job/job-1/cancel?projectId=proj-1'),
       postParams(['job', 'job-1', 'cancel'])
@@ -667,7 +368,6 @@ describe('/api/jobs/async/[...path] proxy — every method carries the signed en
 
     expect(resolveConversationScope).toHaveBeenCalledWith(session, { projectId: 'proj-1', conversationId: undefined, kind: 'run' })
     expect(verifiedEnvelope()).toMatchObject({ projectId: 'proj-1' })
-    expect(getEffectiveModelOverrides).not.toHaveBeenCalled()
   })
 
   it('signs nothing as a conversation the context module did not find and authorize', async () => {
@@ -685,6 +385,16 @@ describe('/api/jobs/async/[...path] proxy — every method carries the signed en
     await GET(getRequest('https://grid.example/api/jobs/async/job/job-1?conversationId=conv-new'), streamParams(['job', 'job-1']))
 
     expect(verifiedEnvelope()?.conversationId).toBeNull()
+  })
+
+  it('no longer starts a run: a submission is refused and nothing reaches the backend', async () => {
+    const res = await POST(
+      postRequest('https://grid.example/api/jobs/async/submit', { agent_type: 'deep_research' }),
+      postParams(['submit'])
+    )
+
+    expect(res.status).toBe(404)
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('lists no runs: the run ledger behind /api/projects/{projectId}/runs is the one list', async () => {

@@ -64,6 +64,24 @@ Migration `0152_annotation_reply_edits.sql` adds when a reply was reworded
 |---|---|---|
 | `document_annotation_replies.edited_at` | when its author last changed its text, by the database's clock (`now()` in the edit's UPDATE); null for one never changed | never before `created_at` (`…_edited_after_created`) |
 
+Migration `0286_annotation_findings.sql` makes a mark a **finding** of a
+check (below, "Findings"):
+
+| Where | Holds | CHECK |
+|---|---|---|
+| `document_annotations.finding` | what the check found here: `deviation`, `undecidable`, `met`, `not_read`; null for an ordinary annotation | a known state (`…_finding_known`); on a point or a region, never a measurement (`…_finding_on_a_place`); `not_read` only on a region (`…_not_read_is_an_area`) |
+| `document_annotations.finding_group_id` | the same finding on several documents: one uuid per finding, minted for a finding that names none | set exactly on a finding (`…_finding_grouped`); `idx_document_annotations_finding_group` (partial) for "also in" |
+
+Migration `0292_finding_set_aside.sql` lets a person set a finding aside with
+a reason, so a later check does not raise it again ([plan-checks.md, "Set
+aside, not raised again"](plan-checks.md#set-aside-not-raised-again)):
+
+| Where | Holds | CHECK |
+|---|---|---|
+| `document_annotations.set_aside_reason`, `set_aside_note` | why a person set the finding aside (`intended`, `agreed_with_client`, `not_relevant`) and an optional line; who and when are `closed_by`, `closed_at` | a known reason (`…_set_aside_reason_known`); only on a dismissed finding (`…_set_aside_closes_a_finding`); a note of 1 to 200 characters only with a reason (`…_set_aside_note_with_reason`); `idx_document_annotations_set_aside` (partial) for the later check |
+| `document_annotations.finding_subject` | what the finding is about (a room number, a schedule row), part of the match key | 1 to 120 characters, only on a finding (`…_subject_on_a_finding`) |
+| `plan_check_not_raised` | a running plan check that held back a set-aside finding | `(check_id, annotation_id)`; RLS on the organization |
+
 Migration `0142_piloti_changes.sql` adds the change record: every change the agent
 applied to a mark or a thread, with the turn that made it. The chat card reads
 it, and undo runs from it (below, „In the chat“). Each change is also one
@@ -188,8 +206,8 @@ role name:
 
 | Who | May |
 |---|---|
-| whoever may open the document (`project:view` and read in its folder; on the Bürobibliothek every member) | read the marks and their threads, export the Protokoll, be @mentioned and be told |
-| whoever may write it (`project:documents:write` or `project:edit`, and write in its folder; on the Bürobibliothek `org:office_shelf:manage`) | set a mark, answer in a thread, take over, dismiss, resolve or reopen, assign, set or clear a date, delegate to the agent, carry an open mark to the current Fassung (to a replacing document only with the right to write that one too); **be made Zuständige** (`isAssignable`), because the Zuständige answers and closes the mark |
+| whoever may open the document (`project:view` and read in its folder; on the Bürobibliothek every member; on a file uploaded into a chat, whoever may see that chat) | read the marks and their threads, export the Protokoll, be @mentioned and be told |
+| whoever may write it (`project:documents:write` or `project:edit`, and write in its folder; on the Bürobibliothek `org:office_shelf:manage`; on a file uploaded into a chat, a collaborator of that chat, whose viewers read its marks) | set a mark, answer in a thread, take over, dismiss, resolve or reopen, assign, set or clear a date, delegate to the agent, carry an open mark to the current Fassung (to a replacing document only with the right to write that one too); **be made Zuständige** (`isAssignable`), because the Zuständige answers and closes the mark |
 | the author (`createdBy`, a person's own mark) | reword it („Bearbeiten“ in the card's menu; the server lets any writer change a `body`, the card offers it to the author) and delete it (`mayDeleteMark`), while nothing but its author and the agent stands on it (below) |
 | the author of a reply (a person's own, `created_by`), who may still write the document | reword it and delete it, while the mark is live and the agent has not taken the reply up (below); never a colleague's reply, never the agent's (a note the agent posted for them goes by the chat card's undo) |
 
@@ -216,6 +234,54 @@ mention asks less: whoever may open the document. A held upload (ADR-0086)
 narrows both rows to its uploader and the people who may review its
 quarantine, as `findDocumentForSession` does for a session.
 
+## Findings
+
+A finding (see [`CONTEXT.md`](../../CONTEXT.md))
+is an annotation with a state (`finding`) and a group (`findingGroupId`);
+everything else is the mark's, so a check's results land in the review, the
+project's open points, the protocol and the carry with no path of their own.
+Why there is no table of its own and no copy of anything:
+
+- **The evidence is the `basis`** every mark has (up to 300 characters, lines
+  apart by a line break): the measured value with its tolerance, the printed
+  figure, the room-schedule row, the clause. A measured reading stays on a
+  measurement mark (`reading`), which is never a finding.
+- **The group is a value**, `finding_group_id`, with no attributes of its own
+  and so no table. "Also in" is read, never stored: `listFindingSiblings`
+  (`repository.ts`) reads the group's other marks by id, number and page, skips
+  one a carry replaced, and `linkedDocuments` (`annotation-views.ts`) names
+  each to a reader who may open its document (`getAccessibleDocument`), as for
+  a carry's other end. The view's `alsoIn` is `[{annotationId, documentId,
+  documentName, number, page}]`.
+- **Which check found it** is not a column here: the comparison slice keeps
+  that relation itself.
+
+Every client sets and changes a finding through the same operations:
+`annotation-create` and `annotation-update` take `finding` and `findingGroupId`
+(to join the group of a mark on another document; `finding: null` makes it an
+ordinary annotation again, 422 `finding-not-here` for a state its place cannot
+carry), `annotation-list` and `annotation-get` answer `finding`,
+`findingGroupId` and `alsoIn`. The agent's `canvas__mark` takes `finding` and a
+short `link` label: the BFF turns the label into the group
+(`findingLinkGroupId`, `mark-values.ts`: uuid5 of the organization, the
+conversation and the label), so one label in one conversation links its marks
+across the documents of separate calls. The agent's findings are proposals like
+every mark it finds (accept, dismiss). The states, the wire fields and the
+review's filter predicate live in `finding.ts`.
+
+**How it reads without colour.** Each state has its own stroke on the page and
+its own glyph beside the pin (`finding-look.tsx`): deviation a double line
+(not-equal), undecidable a dotted one (question mark), met a thin one (tick),
+not read a hatched region (an eye struck through). A proposed finding keeps its
+stroke; the dashed pin says it is a proposal. The list row says the state in
+words beside the glyph, the evidence under the text and "also in"; the thread
+card names the state and links each other mark (`revision-lines.tsx`). The
+review's filter by finding (`finding-filter-bar.tsx`, shown when the document
+has any) defaults to all but met, on the list and on the page alike
+(`showsUnderFindingFilter`), and says how many it hides. The protocol (one
+document's and the project's open points') names the state in each heading,
+the `basis` as evidence and the other marks as "also in".
+
 ## The Prüfansicht
 
 `features/documents/components/review/` holds the canvas. `document-review.tsx`
@@ -228,6 +294,50 @@ is the document opened full screen:
 
 Everything drawn on the page is in `--paper-ink`, never `--foreground`: the
 page stays white in dark mode, and the theme's ink there is paper-white.
+
+**A drawing has no modes.** When the drawing tape is available for the file
+(`tape.available`), `useSheetScreen` (`review/sheet/use-sheet-screen.tsx`) takes
+over the select tool, and nothing has to be chosen first:
+
+- a strip under the header says what was read: rooms, the symbols counted, the
+  scale; on a scan, that measuring is approximate and which areas come from the
+  numbers printed on the sheet (`sheet-read-line.tsx`, `lib/sheet-reading.ts`);
+- a click in a room opens its card: name (the engine's `name` from a legend, else
+  the stamp), area, perimeter, „Auf dem Blatt behalten“ (`document-rooms-keep`)
+  and „Zu diesem Raum fragen“ (an ask on the room's box); a printed area only is
+  shown as printed, and a room whose walls do not close says so;
+- a click on a symbol (three short strokes close together in the snap targets,
+  `symbolAt`) counts it with `document-measure` `count`, two corners round it:
+  the card says „Tür · 6 auf diesem Blatt“, every place is marked, the `unsure`
+  ones dashed in the warning colour with „Mitzählen“ / „Nicht das“. Under the
+  number „Auf diesem Blatt“ lists what the page names, each kind with its places
+  on the whole page (the count's `kinds`), the one counted pressed; a press
+  counts that kind with `what`. „Etwas anderes zählen“ (or Zählen in the dock)
+  reads the page once in the background, a `count` with no points and no `what`,
+  while the person may already type; the hook keeps the kinds per document,
+  version and page (`kindsOf`, `readKinds` in `use-sheet-tape.ts`), and every
+  count's `kinds` refresh them. „Nur in einem
+  Bereich“ lets the person draw a frame and counts again with its two corners
+  and the point on the symbol; „Ganzes Blatt“ goes back. „Zählung behalten“
+  keeps it as a note on the example;
+- a drag measures a distance; a drag on from its end makes a line with bends, one
+  that ends on the start an area (`traceDrag`), measured by the engine as the
+  draft card shows it;
+- the dock at the foot (`sheet-dock.tsx`) holds Auswählen, Kommentieren,
+  Vergleichen (an older Fassung, another drawing through the plan check, a room
+  list), Ebenen (Räume: their labels on the sheet and the room list with total
+  and export in the right column) and Fragen; the header holds Teilen, the
+  export and „{productName} prüfen lassen“. Differences of a room-list compare are
+  numbered alike in the list and on the sheet (`differenceNumbers`). On a
+  phone-wide stage the dock keeps the tools and the page turning, and the zoom
+  steps and search drop out (`toolbarLeadFirst`; pinch zooms);
+- until the person's first room card, count or measurement, one quiet line above
+  the dock says what a click, or a tap and a hold, does (`sheet-hint.tsx`). It is
+  remembered in the browser (`review.sheetHintSeen`) and never comes back.
+
+Every one of these is an operation the agent runs too; the screen adds none of
+its own. `/dev/sheet-review` shows it on the annotations sheet with doors, a
+room list and `?scan=1` for a scan.
 
 Keys:
 
@@ -500,7 +610,7 @@ longer fits is resolved and set again instead.
   people carrying it at once move it once. Its number, its thread, and every
   inbox row, wake and change record anchored on it stay whole, and it is drawn
   again. Nobody is told: the new Fassung already told them, and the room
-  re-reads. The list's „Offen aus früheren Fassungen: 4 · Alle übernehmen“
+  re-reads. The list's „4 offene Anmerkungen aus früheren Fassungen · Übernehmen“
   carries each the same way, one PATCH per mark, four at a time
   (`CARRY_AT_ONCE`, `inPool`); a mark moved in place takes its PATCH's
   answer, and nothing is read again.
@@ -541,12 +651,13 @@ chain the carry walks (`replacingDocumentOf`), so when C was replaced by D in
 turn, B's card names D, not the direct successor its notice names. A list read
 whose chain cannot be read offers no carry rather than failing.
 
-The review shows both sides. C's review lists B's open marks read-only under
-„Aus Fassung „B““ (the hook reads B's list through the same typed client,
+The review shows both sides. C's review folds B's open marks into one line,
+„2 offene Anmerkungen aus „B“ · Übernehmen · {productName} prüfen lassen“
+(`review-carry-groups.tsx`); unfolded, it lists them read-only (the hook reads B's list through the same typed client,
 `useDocumentReview`'s `carried`, the direct predecessors from the file's
 `revision` facts, at most three), each with „Auf aktuelle Fassung übernehmen“
 where it has a `carryTarget` (labelled for a screen reader with its number,
-„Anmerkung 4 auf aktuelle Fassung übernehmen“), „Alle übernehmen“ for several
+„Anmerkung 4 auf aktuelle Fassung übernehmen“), „Übernehmen“ on the line for all
 (the same PATCHes, four at a time, and this list and B's read ONCE after the
 last, not after each: thirty marks are thirty PATCHes and two reads; a mark
 that did not go leaves „Nicht alle Anmerkungen konnten übernommen werden“),
@@ -577,7 +688,7 @@ one question.
 The agent answers in each mark's thread with `canvas__reply`, „In Fassung 3
 behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
 name from the turn's inventory). It changes no status: the question says so,
-and the `canvas` tools' descriptions hold it on every path, `piloti-acts` on or
+and the `canvas` tools' descriptions hold it on every path, `agent-direct-edits` on or
 off (`update`: a request to check what is fixed asks for no change; `reply`: the
 verdict's form, and no status change; `packages/agent/tests/tools/canvas/test_parity.py`).
 Closing stays the person's: „Erledigt“ in the mark's thread, or for B's marks
@@ -725,7 +836,7 @@ The agent reaches marks in two ways.
 `look` (`packages/agent/src/agent/tools/look/`, ADR-0128), a tool of its own bound in every
 context, renders the page or a box on it and makes the box glow here. The turn sends `leave` when it ends, so the agent's cursor goes with it.
 
-- A tool may name a document (`document`: a file name from the turn's inventory, or an id); the name is resolved against the inventory and its id read from `GET /api/internal/document-file` with the envelope echoed. Without one it acts on the document open on the canvas (`focus_document_id`), then on the conversation's *subject*. The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
+- A tool may name a document (`document`: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the conversation's *subject*. The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
 - With no document named and no subject, the tool gets a typed 422 and asks which document is meant.
 - A reply, a proposal, a highlight and a labelled pointer are seen by everyone who opens the document, so a conversation that drew on a restricted folder or another project may write none of them (`tools/canvas/policy.py`).
 - A held upload reaches no model.
@@ -755,10 +866,10 @@ mark; `update` only when they asked for that change to that mark; `delete`
 only on explicit request.
 
 **Only where the office switched it on.** Acting is the organization's choice:
-the WorkOS flag `piloti-acts`, an entitlement off by default, so a pilot office
+the WorkOS flag `agent-direct-edits`, an entitlement off by default, so a pilot office
 starts with the agent proposing only. With it off, `runAgentAnnotationRequest`
 refuses `create`, `update` and `delete` before reading or writing anything, a
-403 with code `PILOTI_ACTS_OFF` and `details.reason` `piloti-acts-off`; the
+403 with code `AGENT_DIRECT_EDITS_OFF` and `details.reason` `agent-direct-edits-off`; the
 canvas tools turn it into a sentence (`tools/canvas/calls.py`): a mark the
 person asked for is proposed instead (`canvas__mark` without `open`), and a
 change or a deletion is left to the person, in the document. Reads, the room,

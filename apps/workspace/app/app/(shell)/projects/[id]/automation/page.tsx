@@ -1,21 +1,20 @@
 import type { JSX } from 'react'
 import { type Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
-import { canManageSkills } from '@/lib/authz/organizations'
-import { isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { isAutomationEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { AutomationPanel } from '@/features/automation/components/automation-panel'
-import { parseAutomationTab } from '@/features/automation/lib/automation-tab'
+import { skillsHrefFor } from '@/features/automation/lib/skills-moved'
 import { parseTasksView } from '@/features/tasks/lib/tasks-view'
 
 interface AutomationPageProps {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ tab?: string; view?: string }>
+  searchParams: Promise<{ tab?: string; view?: string; skill?: string }>
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -32,8 +31,13 @@ export default async function AutomationPage({
       notFound()
     }
     const { id } = await params
-    const { tab, view } = await searchParams
+    const { tab, view, skill } = await searchParams
     await requireProjectAccess(session, id, 'project:view')
+    const movedTo = skillsHrefFor(id, { tab, skill })
+    if (movedTo) redirect(movedTo)
+    if (!isAutomationEnabled(session)) {
+      notFound()
+    }
 
     const project = await findProjectInOrg(id, session.organizationId)
     if (!project) {
@@ -60,10 +64,8 @@ export default async function AutomationPage({
     return (
       <AutomationPanel
         projectId={id}
-        canManageOrgSkills={canManageSkills(session)}
         canManageJobs={canManageJobs}
         canChatInProject={canChatInProject}
-        initialTab={parseAutomationTab(tab)}
         initialView={initialView}
       />
     )

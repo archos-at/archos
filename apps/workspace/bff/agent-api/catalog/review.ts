@@ -1,3 +1,4 @@
+import { createAnnotationBatchRequestSchema } from '@/lib/annotations/batch-wire'
 import { quarantineDecisionsSchema } from '@/lib/upload-screening/decisions-wire'
 import { z } from 'zod'
 import {
@@ -18,18 +19,21 @@ import {
 } from '@/lib/documents/lifecycle-types'
 import { revisionCandidatesRequestSchema } from '@/lib/documents/name-probe-types'
 import { revisionCompareBodySchema } from '@/lib/documents/revision-compare-types'
+import { roomScheduleCompareBodySchema } from '@/lib/documents/room-schedule-compare-wire'
 import {
   ANNOTATION_EXPORT_FORMATS,
   ANNOTATION_EXPORT_REVISIONS,
   ANNOTATION_EXPORT_SCOPES,
 } from '@/lib/annotations/export-request'
 import { projectProtocolQuerySchema } from '@/lib/annotations/project-types'
+import { annotationRecheckBodySchema } from '@/lib/annotations/recheck-wire'
+import { setAsideRequestSchema } from '@/lib/annotations/set-aside-wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wire'
 import { setCalibrationRequestSchema } from '@/lib/drawing-calibrations/wire'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { measureRequestSchema } from '@/lib/drawing-tape/wire'
+import { keepRoomsRequestSchema, measureRequestSchema } from '@/lib/drawing-tape/wire'
 
 const documentParams = z.object({
   id: z.string().describe('The document id, from a project document listing or workspace-search.'),
@@ -218,8 +222,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'List the annotations on a document',
     description:
-      'Every annotation on the document with its place, status, assignee and replies, including ' + PRODUCT_NAME + '’s open proposals. ' +
-      'The ids feed annotation-get.',
+      'Every annotation on the document: place, status, assignee, replies, and ' + PRODUCT_NAME + '’s open proposals. ' +
+      'A finding carries `finding` and `alsoIn` (the same finding on other documents).',
     method: 'GET',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -230,8 +234,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Place an annotation on a document',
     description:
-      'Sets an annotation at a place on the document (page position or text range) with a kind and a body. ' +
-      'Returns it with its number. Colleagues in `mentions` are told.',
+      'Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a ' +
+      '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told.',
     method: 'POST',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -245,10 +249,23 @@ export const reviewOperations = [
     load: () => import('@/app/api/documents/[id]/annotations/route'),
   },
   {
+    name: 'annotation-batch-create',
+    domain: 'review',
+    summary: 'Place many annotations at once',
+    description:
+      'Up to 200 points or regions on one document at once, all or none (the places a count found). ' +
+      'A shared `findingGroupId` makes them one finding.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/batch',
+    params: documentParams,
+    body: createAnnotationBatchRequestSchema,
+    load: () => import('@/app/api/documents/[id]/annotations/batch/route'),
+  },
+  {
     name: 'annotation-get',
     domain: 'review',
     summary: 'Read one annotation with its thread',
-    description: 'One annotation with its whole reply thread, status and carry links (id from annotation-list).',
+    description: 'One annotation with its thread, status and carry links (id from annotation-list).',
     method: 'GET',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -259,8 +276,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Change, resolve or reassign an annotation',
     description:
-      'Rewords, assigns, dates or moves the status (open, resolved, dismissed) of an annotation; send at least one field. ' +
-      '`expectedStatus` guards against overwriting a colleague’s change; `carryToCurrent` carries it onto the current revision.',
+      'Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. ' +
+      '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -268,11 +285,50 @@ export const reviewOperations = [
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/route'),
   },
   {
+    name: 'annotation-set-aside',
+    domain: 'review',
+    summary: 'Set a finding aside with a reason',
+    description:
+      'Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: annotation-set-aside-undo.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/[annotationId]/set-aside',
+    params: annotationParams,
+    body: setAsideRequestSchema,
+    load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/set-aside/route'),
+  },
+  {
+    name: 'annotation-set-aside-undo',
+    domain: 'review',
+    summary: 'Undo setting a finding aside',
+    description: 'Takes a set-aside finding back to where it was, so later checks raise it again.',
+    method: 'DELETE',
+    path: '/api/documents/[id]/annotations/[annotationId]/set-aside',
+    params: annotationParams,
+    destructive: false,
+    load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/set-aside/route'),
+  },
+  {
+    name: 'annotation-recheck',
+    domain: 'review',
+    summary: 'Recheck an older revision’s open marks here',
+    description:
+      'What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; ' +
+      'null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the ' +
+      'person’s yes, resolve the older mark or carry it where `canCarry`.',
+    method: 'POST',
+    path: '/api/documents/[id]/annotations/recheck',
+    params: documentParams,
+    body: annotationRecheckBodySchema,
+    readOnly: true,
+    examples: [{ params: { id: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e' }, body: { older: '2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11' } }],
+    load: () => import('@/app/api/documents/[id]/annotations/recheck/route'),
+  },
+  {
     name: 'annotation-delete',
     domain: 'review',
     summary: 'Delete one of your own annotations',
     description:
-      'Deletes an annotation its author set, permanently. A discussed or carried one is refused (409): resolve it with annotation-update.',
+      'Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.',
     method: 'DELETE',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -284,7 +340,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Reply in an annotation’s thread',
     description:
-      'Replies in an annotation’s thread; `addressesPiloti` or a mention of ' + PRODUCT_NAME + ' asks it to answer. Returns the annotation with its thread.',
+      'Replies in an annotation’s thread; `addressesPiloti` or a mention of ' + PRODUCT_NAME + ' asks it to answer.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/[annotationId]/replies',
     params: annotationParams,
@@ -392,14 +448,34 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Compare a document visually with the one it replaces',
     description:
-      'Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. ' +
-      'Both must be readable and screened. Candidates: document-revision-candidates.',
+      'Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. Both must be readable and screened. Candidates: document-revision-candidates. ' +
+      "Also lays a consultant's plan (`older`) on ours: `openings` lists each tagged opening of either plan (printed `tag`, `size`, `side`, box on this page) with `counterpart` `wall` when the other plan draws the wall through there, else `opening`. " + '`moves` lists what was taken away at one place and drawn again elsewhere (a door moved along its wall): `before` and `after` on this page, `shift_mm` on the sheet (x right, y down), `shift_m` in metres of the building with its `scale` only where the plan’s scale was confirmed, else null.',
     method: 'POST',
     path: '/api/documents/[id]/revision-compare',
     params: documentParams,
     body: revisionCompareBodySchema,
     readOnly: true,
     load: () => import('@/app/api/documents/[id]/revision-compare/route'),
+  },
+  {
+    name: 'project-room-schedule-compare',
+    domain: 'review',
+    summary: 'Compare the rooms of floor plans with a room schedule',
+    description:
+      'Reads the room stamps (number, name, printed area, floor finish) of this project\'s PDF plans and the rows of a room schedule ' +
+      '(`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check ' +
+      'plans against a room schedule or area list. Answers matched rooms with a check per column (area within ' +
+      '±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area ' +
+      '(with `measured`: the detected room\'s area, deciding only at a confirmed scale), ' +
+      'and every page or file not read. Each plan room has its page and box (page shares). Read-only: record ' +
+      'each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. ' +
+      'Document ids: a project document listing.',
+    method: 'POST',
+    path: '/api/projects/[id]/room-schedule-compare',
+    params: projectParams,
+    body: roomScheduleCompareBodySchema,
+    readOnly: true,
+    load: () => import('@/app/api/projects/[id]/room-schedule-compare/route'),
   },
   {
     name: 'document-revision-link-set',
@@ -465,12 +541,14 @@ export const reviewOperations = [
     name: 'document-measure',
     feature: FEATURE_FLAGS.drawingMeasure,
     domain: 'review',
-    summary: 'Measure a distance, a path or an area on a page of a PDF drawing, or snap points to its linework',
+    summary: 'Measure lengths, areas and rooms, or count a symbol, on a page of a PDF drawing',
     description:
-      'Measures on a page of the document’s current version, from the file’s linework: `distance` (two points), `path` (two or ' +
-      'more), `area` (three or more corners in order); `snap` says where each point ties to a line end or corner. Points are ' +
-      'shares of the page, origin top left. Returns a measurement with its interval, provenance and scale state, or no number ' +
-      'with a `code`, reason and remedy. State a number with its interval; never recompute one. Keep it with annotation-create.',
+      'Measures a page of the document’s current version from its linework, by `operation`: `room` gives the area from ' +
+      'the walls, doors closed, with outline `points` and stamp; `rooms_detected` every room (keep them with ' +
+      'document-rooms-keep), each with its `name` (from a legend on the sheet) and empty `points` where its walls do not close; ' +
+      '`count` one kind of symbol in an area (two corners, none for the page): name it in `what` or point at one; sure places ' +
+      '(`total`, `boxes`), `unsure` ones and `suggestions` apart; `snap` where points tie to linework. Returns a number ' +
+      'with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).',
     method: 'POST',
     path: '/api/documents/[id]/measure',
     params: documentParams,
@@ -483,6 +561,20 @@ export const reviewOperations = [
       },
     ],
     load: () => import('@/app/api/documents/[id]/measure/route'),
+  },
+  {
+    name: 'document-rooms-keep',
+    feature: FEATURE_FLAGS.drawingMeasure,
+    domain: 'review',
+    summary: 'Keep detected rooms of a PDF drawing on the sheet',
+    description:
+      'Keeps rooms `rooms_detected` found on a page as measurements on the sheet: each a polygon on its outline with its ' +
+      'area, interval and provenance.',
+    method: 'POST',
+    path: '/api/documents/[id]/rooms',
+    params: documentParams,
+    body: keepRoomsRequestSchema,
+    load: () => import('@/app/api/documents/[id]/rooms/route'),
   },
   {
     name: 'drawing-calibration-list',

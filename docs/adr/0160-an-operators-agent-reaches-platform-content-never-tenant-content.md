@@ -193,6 +193,29 @@ no operator's agent vendor.
   customer's office, changes nothing here; the list changes only by a reviewed
   commit to `Pulumi.prod.yaml`.
 
+## Amendment (2026-12-02): a vote opens the turn it rates
+
+A platform owner triaging a down-vote from the platform door could read
+neither the vote nor the turn behind it, and had to paste both into the chat
+by hand (a „Sonstiges" vote on 2026-12-02 whose note named the defect). The
+product owner decided: whoever rates an answer lets the platform read that
+turn, in every office. The rule above stands for everything else.
+
+* **What opens.** The reads of rated turns: `platform-answer-feedback-get`
+  (each vote with its question, answer, reason, note, expected answer and
+  trace link), `-options-get`, `-digest-get` and `-export`. They carry
+  `RATED_TURN` in `exposure/platform.ts`: on the platform door, on no other.
+* **What stays shut.** The rest of a conversation
+  (`platform-profiler-conversation-*`), lessons, product feedback, citation
+  health, spend per person and project names
+  (`platform-quality-scope-options`) remain `tenant-content`; every write too.
+  `exposure/platform.spec.ts` pins both lists.
+* **Bad**, because the votes reach the operator's agent vendor, whichever
+  office cast them. A vote's note can name a project, a person or a figure
+  from the office's documents.
+* **Bad**, because an office is not told that a vote opens its turn this way.
+  The vote already reached platform staff in the console; the vendor is new.
+
 ## Pros and Cons of the Options
 
 ### A second, knowledge-only door

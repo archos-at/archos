@@ -1,17 +1,47 @@
 'use client'
 
+import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { FileItem, FolderItem } from '../file-types'
-import { refusalOf, shelfRefusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
+import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
+import type { NameConflict } from '@/lib/documents/name-conflict-wire'
+import {
+  moveConflictRow,
+  movePatchBody,
+  nameConflictOfResponse,
+  replaceUnavailableOfResponse,
+  type SentConflictChoice,
+} from '../lib/name-conflict'
+import type { AskNameConflicts } from './use-name-conflict-prompt'
+import { documentPathIn } from '../lib/folder-path-label'
+
+const patchFolder = (documentId: string, folderId: string | null, onConflict?: SentConflictChoice): Promise<Response> =>
+  fetch(`/api/documents/${documentId}/folder`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: movePatchBody(folderId, onConflict),
+  })
+
+const storedFilename = async (response: Response, conflict: NameConflict): Promise<string> => {
+  const body: unknown = await response.json().catch(() => null)
+  const filename = body && typeof body === 'object' ? (body as { filename?: unknown }).filename : undefined
+  return typeof filename === 'string' && filename ? filename : conflict.suggestedName
+}
+
+interface HeldName {
+  file: FileItem
+  conflict: NameConflict
+}
 
 export function useDocumentMoves(
   files: readonly FileItem[],
   setFiles: Dispatch<SetStateAction<FileItem[]>>,
-  folders: readonly FolderItem[]
+  folders: readonly FolderItem[],
+  askConflicts?: AskNameConflicts
 ) {
   const t = useTranslations(filesCopy)
   const inFlight = useRef(0)
@@ -48,6 +78,39 @@ export function useDocumentMoves(
     [t]
   )
 
+  const settleResolved = useCallback(
+    (file: FileItem, folderId: string | null, choice: SentConflictChoice, filename: string) => {
+      seen.current.delete(file.id)
+      setFiles((prev) =>
+        choice === 'replace'
+          ? prev.filter((f) => f.id !== file.id)
+          : prev.map((f) => (f.id === file.id ? { ...f, folderId, filename, displayName: null } : f))
+      )
+    },
+    [setFiles]
+  )
+
+  const askAbout = useCallback(
+    async (held: readonly HeldName[], folderId: string | null): Promise<Map<string, SentConflictChoice>> => {
+      const chosen = new Map<string, SentConflictChoice>()
+      if (!askConflicts || held.length === 0) return chosen
+      const answer = await askConflicts({
+        operation: 'move',
+        folderName: folderLabel(folderId),
+        rows: held.map(({ file, conflict }) => {
+          const name = documentDisplayName(file)
+          return moveConflictRow({ id: file.id, name, path: documentPathIn(folders, file.folderId, name) }, conflict)
+        }),
+      })
+      for (const { file } of held) {
+        const choice = answer?.get(file.id)
+        if (choice && choice !== 'skip') chosen.set(file.id, choice)
+      }
+      return chosen
+    },
+    [askConflicts, folderLabel, folders]
+  )
+
   const undo = useRef<(documentId: string, folderId: string | null) => Promise<void>>(async () => {})
 
   const dropInFolder = useCallback(
@@ -61,22 +124,38 @@ export function useDocumentMoves(
       seen.current.set(documentId, { ...file, folderId })
       inFlight.current += 1
       try {
-        await throwUnlessOk(
-          await fetch(`/api/documents/${documentId}/folder`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ folderId }),
-          })
-        )
+        const response = await patchFolder(documentId, folderId)
+        const conflict = askConflicts ? await nameConflictOfResponse(response) : null
+        if (conflict) {
+          moved(documentId, previousFolderId)
+          seen.current.set(documentId, file)
+          let asking = conflict
+          let choice = (await askAbout([{ file, conflict: asking }], folderId)).get(documentId)
+          let resolved = choice ? await patchFolder(documentId, folderId, choice) : null
+          for (let narrowed = resolved && (await replaceUnavailableOfResponse(resolved)); narrowed; ) {
+            asking = { ...asking, choices: narrowed }
+            choice = (await askAbout([{ file, conflict: asking }], folderId)).get(documentId)
+            resolved = choice ? await patchFolder(documentId, folderId, choice) : null
+            narrowed = resolved && (await replaceUnavailableOfResponse(resolved))
+          }
+          if (!choice || !resolved) return
+          await throwUnlessOk(resolved)
+          const filename = await storedFilename(resolved, conflict)
+          settleResolved(file, folderId, choice, filename)
+          toast.success(
+            choice === 'replace'
+              ? t('nameConflicts.movedAsRevision', { name, existing: conflict.existingName })
+              : t('actions.moved', { name: filename, folder: folderLabel(folderId) })
+          )
+          return
+        }
+        await throwUnlessOk(response)
         if (!undoable) {
           toast.success(t('folders.movedBack', { name, folder: folderLabel(folderId) }))
           return
         }
         toast.success(t('actions.moved', { name, folder: folderLabel(folderId) }), {
-          action: {
-            label: t('folders.moveUndo'),
-            onClick: () => void undo.current(documentId, previousFolderId),
-          },
+          action: undoAction(t('folders.moveUndo'), () => undo.current(documentId, previousFolderId)),
         })
       } catch (error) {
         moved(documentId, previousFolderId)
@@ -86,56 +165,9 @@ export function useDocumentMoves(
         inFlight.current -= 1
       }
     },
-    [files, moved, folderLabel, refusalMessage, t]
+    [files, moved, folderLabel, refusalMessage, askConflicts, askAbout, settleResolved, t]
   )
   undo.current = (documentId, folderId) => dropInFolder(documentId, folderId, { undoable: false })
 
-  const moveMany = useCallback(
-    async (documentIds: readonly string[], folderId: string | null, folderName: string): Promise<number> => {
-      const targets = files.filter((file) => documentIds.includes(file.id) && (file.folderId ?? null) !== folderId)
-      if (targets.length === 0) return 0
-      const previous = new Map(targets.map((file) => [file.id, file.folderId ?? null]))
-      for (const file of targets) moved(file.id, folderId)
-
-      const outcome = { moved: 0, refused: 0 }
-      const queue = [...targets]
-      const worker = async (): Promise<void> => {
-        for (let file = queue.shift(); file; file = queue.shift()) {
-          const restore = (): void => moved(file.id, previous.get(file.id) ?? null)
-          try {
-            const response = await fetch(`/api/documents/${file.id}/folder`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ folderId }),
-            })
-            if (response.ok) outcome.moved += 1
-            else {
-              if ((await shelfRefusalOf(response)) === 'ifcRestricted') outcome.refused += 1
-              restore()
-            }
-          } catch {
-            restore()
-          }
-        }
-      }
-      inFlight.current += 1
-      try {
-        await Promise.all(Array.from({ length: Math.min(MOVE_CONCURRENCY, targets.length) }, worker))
-      } finally {
-        inFlight.current -= 1
-      }
-
-      if (outcome.moved > 0) toast.success(t('selection.moved', { count: outcome.moved, folder: folderName }))
-      const failed = targets.length - outcome.moved
-      if (failed > 0) {
-        toast.error(outcome.refused === failed ? t('folders.access.ifcRefused') : t('selection.moveFailed', { count: failed }))
-      }
-      return outcome.moved
-    },
-    [files, moved, t]
-  )
-
-  return { moved, dropInFolder, moveMany, isMoving }
+  return { moved, dropInFolder, isMoving }
 }
-
-const MOVE_CONCURRENCY = 4

@@ -152,6 +152,18 @@ describe('the mode strip', () => {
     expect(screen.getByTestId('measure-undo-point')).toBeDisabled()
   })
 
+  it('keeps Detect rooms focusable while it detects, and starts no second detection', async () => {
+    const onDetectRooms = vi.fn()
+    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} onDetectRooms={onDetectRooms} detecting />)
+    const press = screen.getByTestId('measure-detect-rooms')
+
+    await userEvent.click(press)
+
+    expect(press).toBeEnabled()
+    expect(press).toHaveAttribute('aria-disabled', 'true')
+    expect(onDetectRooms).not.toHaveBeenCalled()
+  })
+
   it('says what each mode measures, and leaves measuring from the strip', async () => {
     const onExit = vi.fn()
     render(<MeasureModeStrip tape={tapeWith()} onExit={onExit} scale={null} />)
@@ -554,5 +566,61 @@ describe('the draft card for a measurement', () => {
     await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: 'hint', body: 'Weglänge' }))
     await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     expect(setDraft).toHaveBeenCalledWith(null)
+  })
+})
+
+describe('the room beside the tape, and no count there', () => {
+  const render = (ui: ReactElement) =>
+    renderPlain(
+      <I18nProvider initialLocale="en" fixedLocale>
+        {ui}
+      </I18nProvider>
+    )
+
+  it('offers the room beside the tape with its key, and leaves counting to the sheet', () => {
+    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} />)
+    expect(screen.getByTestId('measure-mode-room')).toHaveTextContent('Room')
+    expect(screen.getByTestId('measure-mode-room')).toHaveAttribute('aria-keyshortcuts', 'A')
+    expect(screen.queryByTestId('measure-mode-count')).not.toBeInTheDocument()
+  })
+
+  it('takes up the room with A, and Z no longer picks a count', () => {
+    const setMode = vi.fn()
+    const review = { tool: 'measure' as const, setTool: vi.fn(), tape: tapeWith({ setMode }) }
+    expect(measureKey('a', review)).toBe(true)
+    expect(measureKey('z', review)).toBe(false)
+    expect(setMode.mock.calls).toEqual([['room']])
+  })
+
+  it('goes back to the tape when measuring opens after a count on the sheet', () => {
+    const setMode = vi.fn()
+    render(
+      <MeasureStack
+        review={{ tool: 'measure', setTool: vi.fn(), tape: tapeWith({ mode: 'count', page: 1, phase: 'measured', setMode }) }}
+        page={1}
+        touch={false}
+        scale={<span />}
+      />
+    )
+    expect(setMode).toHaveBeenCalledWith('distance')
+    expect(screen.queryByTestId('measure-mode-strip')).not.toBeInTheDocument()
+  })
+
+  it('names the room stamp and words the printed area as an area', () => {
+    render(
+      <MeasureReadingLines
+        reading={{
+          ...READING,
+          unit: 'm2',
+          value: 12,
+          low: 11.7,
+          high: 12.3,
+          room: ['Living'],
+          printedCheck: { text: '12,00 m2', agrees: true },
+        }}
+      />
+    )
+    expect(screen.getByTestId('measure-reading-room')).toHaveTextContent('Living')
+    expect(screen.getByTestId('measure-reading-printed')).toHaveTextContent('Printed area 12,00 m2 agrees')
   })
 })

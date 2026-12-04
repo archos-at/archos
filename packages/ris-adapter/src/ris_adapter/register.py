@@ -139,7 +139,7 @@ def _apply_org_llm_policy(llm):
     except ImportError:
         return llm
     try:
-        return apply_model_override(apply_org_credential(llm), AgentGroup.DEEP_RESEARCH_ROUTER)
+        return apply_model_override(apply_org_credential(llm), AgentGroup.SMALL)
     except Exception:
         logger.warning("ris_search: could not apply org LLM policy to the planner", exc_info=True)
         return apply_zdr_routing(llm)

@@ -10,20 +10,21 @@ export interface InvocableSkillsState {
   available: boolean
 }
 
-export function useInvocableSkills(enabled: boolean): InvocableSkillsState {
+export function useInvocableSkills(enabled: boolean, projectId?: string | null): InvocableSkillsState {
   const [skills, setSkills] = useState<InvocableSkill[]>([])
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [available, setAvailable] = useState(false)
-  const requested = useRef(false)
+  const requested = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!enabled || requested.current) return
-    requested.current = true
+    const reach = projectId ?? ''
+    if (!enabled || requested.current === reach) return
+    requested.current = reach
     let cancelled = false
 
     setLoading(true)
-    listInvocableSkills()
+    listInvocableSkills(projectId ?? undefined)
       .then((result) => {
         if (cancelled) return
         setSkills(result)
@@ -43,7 +44,7 @@ export function useInvocableSkills(enabled: boolean): InvocableSkillsState {
     return () => {
       cancelled = true
     }
-  }, [enabled])
+  }, [enabled, projectId])
 
   return { skills, loading, loaded, available }
 }

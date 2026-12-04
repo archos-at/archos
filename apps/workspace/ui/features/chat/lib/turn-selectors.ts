@@ -1,4 +1,5 @@
-import type { PendingInteraction } from '../types'
+import { v5 as uuidv5 } from 'uuid'
+import type { ChatMessage, PendingInteraction } from '../types'
 import type { TurnView } from '@/lib/turns/turn-fold'
 
 export const runningTurnIn = (
@@ -46,3 +47,14 @@ export const turnStateFor = (
       : null,
   }
 }
+
+const SAID: ReadonlySet<string> = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
+
+export const openQuestionIn = (messages: readonly ChatMessage[] | undefined): PendingInteraction | null => {
+  const last = messages?.findLast((message) => SAID.has(message.messageType ?? ''))
+  if (last?.messageType !== 'prompt' || last.isPromptResponded || !last.promptId) return null
+  return { turnId: last.promptParentId ?? last.id, interactionId: last.promptId, input: last.promptInputType ?? 'text' }
+}
+
+export const replyTurnId = (conversationId: string, question: PendingInteraction): string =>
+  uuidv5(`grid:reply:${conversationId}:${question.turnId}:${question.interactionId}`, uuidv5.URL)

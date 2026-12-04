@@ -88,7 +88,7 @@ describe('ZdrPolicySection', () => {
     section({
       coverage: {
         status: 'checked',
-        blockedGroups: [{ group: 'deep_research', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
+        blockedGroups: [{ group: 'small', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
         unresolvedGroups: [],
       },
     })
@@ -100,21 +100,21 @@ describe('ZdrGroupNotice', () => {
   it('names the model, where it comes from, and that requests are refused', () => {
     render(
       <ZdrGroupNotice
-        groupId="deep_research"
+        groupId="small"
         coverage={{
           status: 'checked',
-          blockedGroups: [{ group: 'deep_research', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
+          blockedGroups: [{ group: 'small', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
           unresolvedGroups: [],
         }}
       />
     )
-    expect(screen.getByTestId('zdr-notice-deep_research')).toHaveTextContent(
+    expect(screen.getByTestId('zdr-notice-small')).toHaveTextContent(
       'vendor/x (platform default) has no zero-data-retention endpoint'
     )
   })
 
   it('renders nothing for an unaffected task', () => {
-    const { container } = render(<ZdrGroupNotice groupId="clarifier" coverage={CHECKED} />)
+    const { container } = render(<ZdrGroupNotice groupId="vision" coverage={CHECKED} />)
     expect(container).toBeEmptyDOMElement()
   })
 })

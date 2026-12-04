@@ -27,24 +27,24 @@ describe.skipIf(!url)('platform model defaults against live Postgres', () => {
     expect(await getPlatformModelDefaults()).toEqual({})
 
     await savePlatformModelDefaults({
-      defaults: { shallow_research: 'vendor/fast', deep_research: 'vendor/deep' },
-      modelSnapshot: { shallow_research: { id: 'vendor/fast' }, deep_research: { id: 'vendor/deep' } },
+      defaults: { agent: 'vendor/fast', small: 'vendor/deep' },
+      modelSnapshot: { agent: { id: 'vendor/fast' }, small: { id: 'vendor/deep' } },
       note: 'initial fleet default',
       ...actor,
     })
-    expect(await getPlatformModelDefaults()).toEqual({ shallow_research: 'vendor/fast', deep_research: 'vendor/deep' })
+    expect(await getPlatformModelDefaults()).toEqual({ agent: 'vendor/fast', small: 'vendor/deep' })
 
     await savePlatformModelDefaults({
-      defaults: { shallow_research: 'vendor/faster' },
-      modelSnapshot: { shallow_research: { id: 'vendor/faster' } },
+      defaults: { agent: 'vendor/faster' },
+      modelSnapshot: { agent: { id: 'vendor/faster' } },
       note: 'model bump',
       ...actor,
     })
-    expect(await getPlatformModelDefaults()).toEqual({ shallow_research: 'vendor/faster' })
+    expect(await getPlatformModelDefaults()).toEqual({ agent: 'vendor/faster' })
 
     const rows = await listPlatformModelDefaults()
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ agentGroup: 'shallow_research', model: 'vendor/faster', note: 'model bump' })
+    expect(rows[0]).toMatchObject({ agentGroup: 'agent', model: 'vendor/faster', note: 'model bump' })
 
     await savePlatformModelDefaults({ defaults: {}, modelSnapshot: {}, note: null, ...actor })
     expect(await getPlatformModelDefaults()).toEqual({})

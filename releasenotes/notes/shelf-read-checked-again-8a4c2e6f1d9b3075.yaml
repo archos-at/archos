@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-24
 operators:
   - >
     When the agent reads another chat, it checks again once the read is back

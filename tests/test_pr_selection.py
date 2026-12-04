@@ -23,7 +23,7 @@ TESTS = {
 READERS = {"bff/authz/authz-coverage.spec.ts": None}
 DECLARED = {
     "app/api/authz-coverage.spec.ts": ("apps/workspace/app/api/**",),
-    "bff/skills/legacy-names.spec.ts": ("packages/agent/src/agent/skills/builtin.py",),
+    "bff/skills/legacy-names.spec.ts": ("packages/agent/src/agent/skills/legacy_names.py",),
     "tests/english-names.spec.ts": None,
 }
 
@@ -248,6 +248,7 @@ def test_a_ui_change_selects_its_files_and_every_disk_reader(mod):
         "apps/workspace/ui/features/documents/types.ts",
         "taskfiles/workspace.yml",
         ".github/actions/setup-bun/action.yml",
+        ".github/actions/setup-workspace/action.yml",
         "ci/pr_selection.py",
     ],
 )
@@ -292,7 +293,7 @@ def test_a_declaring_reader_runs_only_when_its_inputs_change(mod):
 
 
 def test_a_declared_input_outside_the_ui_selects_its_reader(mod):
-    mode, files, _ = mod.decide_ui(["packages/agent/src/agent/skills/builtin.py"], DECLARED)
+    mode, files, _ = mod.decide_ui(["packages/agent/src/agent/skills/legacy_names.py"], DECLARED)
 
     assert mode == "select"
     assert files == ["bff/skills/legacy-names.spec.ts", "tests/english-names.spec.ts"]

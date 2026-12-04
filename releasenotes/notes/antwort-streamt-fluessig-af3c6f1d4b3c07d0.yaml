@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-25
 fixes:
   - >
     The page stays smooth while an answer is arriving, even in a long

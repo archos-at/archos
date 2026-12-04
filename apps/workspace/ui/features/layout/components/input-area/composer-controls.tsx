@@ -161,6 +161,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               locale={controller.locale}
               disabled={controller.cannotContribute || controller.draftLocked}
               onTranscript={controller.handleTranscript}
+              readContext={controller.readDictationContext}
               onError={controller.reportDictationError}
               onExplain={controller.explainDictation}
               channel={controller.dictationChannel}

@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-24
 fixes:
   - >
     Deleting a file in Meine Ablage works again. It failed because it tried to

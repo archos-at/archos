@@ -12,9 +12,8 @@
  * invalid ones are the shapes a leak arrives in.
  */
 
-import { RuleTester } from './rule-tester.mjs'
+import { RuleTester, describe, it } from './rule-tester.mjs'
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
 import rule from './require-tenant-cache-key.mjs'
 import { GLOBAL_CACHE_KEYS } from './global-cache-keys.mjs'
 

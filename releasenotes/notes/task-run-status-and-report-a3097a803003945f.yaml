@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-10-22
 fixes:
   - >
     A task's run history now shows how each run actually ended, so a failed run

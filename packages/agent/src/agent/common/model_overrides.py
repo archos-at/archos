@@ -45,13 +45,9 @@ _MODEL_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}(/[A-Za-z0-9_.:-]{1,128})?$")
 
 
 class AgentGroup(StrEnum):
-    CLARIFIER = "clarifier"
-    RESEARCH = "shallow_research"
-    DEEP_RESEARCH = "deep_research"
-    DEEP_RESEARCH_ROUTER = "deep_research_router"
-    MEMORY_REFLECTION = "memory_reflection"
-    FOLLOW_UPS = "follow_ups"
-    INGEST_VLM = "ingest_vlm"
+    AGENT = "agent"
+    SMALL = "small"
+    VISION = "vision"
 
 
 def parse_model_overrides(raw: str | None) -> dict[str, str]:
@@ -334,3 +330,13 @@ def apply_model_override(
     if zdr_only:
         result = apply_zdr_routing(result)
     return result
+
+
+def follow_group(llm: object, group: AgentGroup) -> object:
+    if llm is None:
+        return None
+    try:
+        return apply_model_override(llm, group)
+    except Exception:  # noqa: BLE001 - a failed lookup keeps the configured model
+        logger.warning("Agent group %s: model override failed; using the configured model", group.value, exc_info=True)
+        return llm

@@ -7,11 +7,12 @@ import { Download, RotateCcw, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
-import { documentFileUrl } from '@/lib/documents/urls'
+import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
 
+import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { PdfDocumentView } from '@/features/knowledge/components/pdf-document-view'
 
 import { dropFileSubject } from '../lib/open-file-peek'
@@ -25,7 +26,7 @@ import { IfcFilePreview } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewDocumentPanel({ controller }: { controller: FilePreviewController }) {
-  const { actions, annotateLead, canPreview, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, setPreviewFailed, setPreviewImageUrl, setPreviewUrl, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
+  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
   return (
     <>
           {/* Left: live preview, or a decorative page mock while loading / when
@@ -72,6 +73,19 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                   canOpenWorkspace={showModels}
                   className="size-full"
                 />
+              ) : isHtmlView ? (
+                <div
+                  className="bg-sheet h-full min-h-[320px] w-full max-w-[960px] overflow-hidden rounded-surface shadow-md"
+                  data-testid="file-preview-html"
+                >
+                  <HtmlView
+                    key={file.id}
+                    title={actions.name}
+                    source={{ src: documentViewUrl(file.id) }}
+                    trust="foreign"
+                    layout="fill"
+                  />
+                </div>
               ) : isTextual && isLoading ? (
                 <PageMock skeleton />
               ) : isTextual && previewText ? (
@@ -111,6 +125,7 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                         </>
                       )}
                       toolbarLead={annotateLead}
+                      stageHead={drawingTools}
                       className="size-full"
                     />
                   ) : (
@@ -124,11 +139,7 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                     height={0}
                     sizes="(min-width: 1536px) 720px, 90vw"
                     unoptimized={!isOptimizerEligible(previewImageUrl ?? previewUrl)}
-                    onError={() => {
-                      setPreviewUrl(null)
-                      setPreviewImageUrl(null)
-                      setPreviewFailed(true)
-                    }}
+                    onError={handlePdfFailed}
                     className={cn(
                       'bg-sheet h-fit max-h-full w-auto max-w-full rounded-surface object-contain',
                       !reader && '@2xl:max-h-none',
@@ -172,10 +183,11 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                         variant="secondary"
                         size="sm"
                         className="gap-1.5"
-                        onClick={loadPreview}
+                        onClick={previewFailures >= 2 ? () => window.location.reload() : loadPreview}
+                        data-testid="file-preview-retry"
                       >
                         <RotateCcw className="size-3.5" aria-hidden />
-                        {t('preview.tryAgain')}
+                        {previewFailures >= 2 ? t('preview.reloadPage') : t('preview.tryAgain')}
                       </Button>
                     ) : (
                       <Button

@@ -165,6 +165,7 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...some('query', step.query),
           ...some('mode', step.mode),
           ...some('target', step.target),
+          ...some('title', step.title),
           ...some('documentId', step.document_id),
           ...some('pages', step.pages),
           ...some('shelf', step.shelf),
@@ -377,7 +378,7 @@ const apply = (view: TurnView, event: WireEvent): TurnView => {
         sources: event.result.sources ?? [],
         answerMeta: event.result.answer_meta ?? undefined,
         cards: settleCards(view.cards, event.result.cards ?? []),
-        interaction: undefined,
+        interaction: event.outcome === 'awaiting_input' ? (event.result.pending_interaction ?? undefined) : undefined,
         steps: closeSteps(view.steps),
       }
     case 'RUN_ERROR':

@@ -332,21 +332,48 @@ const FEEDBACK_REPORT_LIMIT = { name: 'feedback-report', limit: 10, windowMs: 60
 const FEEDBACK_REPLY_LIMIT = { name: 'feedback-reply', limit: 60, windowMs: 60 * 60 * 1000 }
 
 /**
+ * An image a member puts into feedback, uploaded into their office's bucket.
+ *
+ * Each upload is stored before the message is sent, so this rule bounds what one
+ * member can leave there. Ten images a report and a few reports an hour stay
+ * well inside it.
+ * @type {LimitRule}
+ */
+const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 * 60 * 1000 }
+
+/**
+ * Reading a feedback image back through the BFF.
+ *
+ * Every read fetches the bytes from object storage, or from PostHog for an
+ * image the team put in a reply, whose rate limits the platform's Support work
+ * shares. A thread holds a few dozen images at most and the browser keeps each
+ * for a day, so this stops a loop, never a reader.
+ * @type {LimitRule}
+ */
+const FEEDBACK_IMAGE_READ_LIMIT = {
+  name: 'feedback-image-read',
+  limit: 600,
+  windowMs: 60 * 60 * 1000,
+  burst: { limit: 120, windowMs: 60 * 1000 },
+}
+
+/**
  * Dictating into the chat composer.
  *
  * Every call is a paid transcription the member is never billed for and no
  * budget counts (ADR-0015 budgets deliberately skip it), so this rule is the
- * only bound on what one member can make the platform spend. A recording is at
- * most 45 seconds, so one a minute is a person talking without pause; the
- * hourly clause is a long working session of dictated messages, and the burst
- * clause stops a stuck retry loop within the minute.
+ * only bound on what one member can make the platform spend. A recording is
+ * sent in parts of 30 to 90 seconds, cut at a pause, each one call; a person
+ * talking without pause makes two a minute. The hourly clause is a long working
+ * session of dictated messages, and the burst clause stops a stuck retry loop
+ * within the minute.
  * @type {LimitRule}
  */
 const DICTATION_LIMIT = {
   name: 'dictation',
-  limit: 120,
+  limit: 300,
   windowMs: 60 * 60 * 1000,
-  burst: { limit: 6, windowMs: 60 * 1000 },
+  burst: { limit: 10, windowMs: 60 * 1000 },
 }
 
 /**
@@ -458,6 +485,8 @@ module.exports = {
   DICTATION_LIMIT,
   FEEDBACK_REPORT_LIMIT,
   FEEDBACK_REPLY_LIMIT,
+  FEEDBACK_IMAGE_LIMIT,
+  FEEDBACK_IMAGE_READ_LIMIT,
   POSTHOG_SUPPORT_POKE_LIMIT,
   POSTHOG_SUPPORT_POKE_TICKET_LIMIT,
   BIM_QUERY_LIMIT,

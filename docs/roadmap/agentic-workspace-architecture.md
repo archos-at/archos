@@ -363,7 +363,7 @@ flowchart LR
 
 The first two task kinds already have their engines: the compliance checker
 (`agents/compliance_checker/`, bounded, deterministic, produces a matrix) and
-the `einreichcheck` skill (`skills/builtin/oib/einreichcheck/SKILL.md`, whose
+the `einreichcheck` skill (now `skills/builtin/processes/submission-check/SKILL.md`, whose
 "Done" section literally says *"the open points are the work list"*). Neither
 needs a new agent. Both need a row to live on.
 
@@ -526,7 +526,7 @@ The one new table, and the seams that already exist hung off it.
 | Audit actions `task.created … task.accepted`; per-task budget and deadline enforced by `CostTracker` and `BudgetGuardCallback` | `lib/audit/schemas.mjs`, `common/budget_guard.py`, `lib/request-context.ts` | generalisation |
 | A review surface: the `Unvergeben + Vom Agenten` preset becomes the inbox row's landing view; accept / reject / edit writes a decision the next run reads | `documents/lib/file-filters.ts:20,80`, `file-filter-menu.tsx` | generalisation |
 | One shared claim library; `research_job_queue` gets a migration, RLS and a `kind`; overlap policy checked in `fireJob` | `agent_host/jobs/queue.py`, `scheduler/db.js`, `purger/db.js`, `lib/jobs/service.ts:354` | consolidation of four copies |
-| First two task kinds: `compliance_check` and `einreichcheck`, each producing a filed report and a work list | `agents/compliance_checker/`, `skills/builtin/oib/einreichcheck/` | wiring, no new agent |
+| First two task kinds: `compliance_check` and `einreichcheck`, each producing a filed report and a work list | `agents/compliance_checker/`, `skills/builtin/processes/submission-check/` | wiring, no new agent |
 
 **Verification pass C.** A member writes "@Agent prüf die Einreichung gegen
 OIB 2 und 4 bis Freitag" in a project thread; a task appears with a plan; they

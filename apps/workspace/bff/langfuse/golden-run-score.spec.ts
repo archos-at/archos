@@ -73,3 +73,44 @@ describe('toGoldenScores', () => {
     expect(goldenDatasetItemId('XA', 'xa-stair')).toBe('golden-case-xa-xa-stair')
   })
 })
+
+describe('toGoldenScores on a case with follow-ups', () => {
+  const turnOf = (turn: number, passed: boolean, traceId: string | null) => ({
+    turn,
+    askId: `ask-${turn}`,
+    passed,
+    checks: [{ kind: 'value' as const, id: `value ${turn}`, passed, decides: true, detail: passed ? 'present' : 'none is in the answer', turn }],
+    scores: { 'golden-turn-passed': passed, 'golden-must-not-violations': 0, 'golden-expected-values': passed ? 1 : 0, 'golden-seconds': 12 },
+    unconfirmed: 0,
+    unverified: false,
+    confidence: 'medium' as const,
+    seconds: 12,
+    costUsd: null,
+    traceId,
+  })
+  const conversation: GoldenCaseResult = {
+    ...result,
+    checks: [
+      { kind: 'value', id: 'value 1', passed: true, decides: true, detail: 'present', turn: 1 },
+      { kind: 'value', id: 'value 2', passed: false, decides: true, detail: 'none is in the answer', turn: 2 },
+    ],
+    scores: { 'golden-case-passed': false, 'golden-expected-values': 0.5, 'golden-must-not-violations': 0, 'golden-seconds': 24 },
+    traceId: 'trace-2',
+    turns: [turnOf(1, true, 'trace-1'), turnOf(2, false, 'trace-2'), turnOf(3, true, null)],
+  }
+  const scores = toGoldenScores({ runId: 'run-1', countryId: 'XA', key: 'xa-talk', traceId: 'trace-2', result: conversation })
+
+  it('writes each turn’s scores on that turn’s trace, and the conversation’s verdict once, on the last', () => {
+    const on = (traceId: string) => scores.filter((score) => score.traceId === traceId).map((score) => score.name).sort()
+    expect(on('trace-1')).toEqual(['golden-expected-values', 'golden-must-not-violations', 'golden-seconds', 'golden-turn-passed'])
+    expect(on('trace-2')).toEqual(['golden-case-passed', 'golden-expected-values', 'golden-must-not-violations', 'golden-seconds', 'golden-turn-passed'])
+    expect(scores.filter((score) => score.name === 'golden-case-passed')).toHaveLength(1)
+    expect(new Set(scores.map((score) => score.id)).size).toBe(scores.length)
+    for (const score of scores) expect(score.dataType, score.name).toBe(golden.find((definition) => definition.name === score.name)?.dataType)
+  })
+
+  it('names the turn of each failed check, and the turn on each turn’s scores', () => {
+    expect(scores.find((score) => score.name === 'golden-case-passed')).toMatchObject({ id: 'golden-case-passed-run-1-xa-talk', comment: 'turn 2 value:value 2', value: 0 })
+    expect(scores.find((score) => score.id === 'golden-turn-passed-run-1-xa-talk-turn-2')).toMatchObject({ metadata: { golden_turn: 2 }, comment: 'turn 2 value:value 2' })
+  })
+})

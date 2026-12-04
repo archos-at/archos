@@ -12,6 +12,7 @@ import type { AddresseeSet } from '@/lib/mentions/types'
 import { useChatStore } from '../store'
 import { isTransientConnectionError } from '@/features/layout/lib/thread-phase'
 import { registerStopStreamingHandler, runningTurnIn } from '../stores/messages-store'
+import { openQuestionIn, replyTurnId } from '../lib/turn-selectors'
 import { useConnectionRecovery } from './use-connection-recovery'
 import { useEffortStore } from '../stores/effort-store'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -573,12 +574,14 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
 
   const respondToInteraction = useCallback(
     (response: string) => {
-      const { pendingInteraction: pending, currentConversation } = useChatStore.getState()
+      const { pendingInteraction: waiting, currentConversation, beginTurn } = useChatStore.getState()
+      const pending = waiting ?? openQuestionIn(currentConversation?.messages)
       if (!pending || !currentConversation) return
       const prompt = currentConversation.messages.findLast(
         (m) => m.messageType === 'prompt' && m.promptId === pending.interactionId
       )
       if (prompt) respondToPrompt(prompt.id, response)
+      if (!waiting) beginTurn(currentConversation.id, replyTurnId(currentConversation.id, pending))
       ensureDriver(currentConversation.id).deliver({
         type: 'interaction_response',
         conversation_id: currentConversation.id,

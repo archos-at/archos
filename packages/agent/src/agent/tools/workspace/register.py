@@ -11,6 +11,14 @@ from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_declaration import Member
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.common.turn_status import record_lane_hit
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
@@ -23,8 +31,10 @@ from nat.plugin_api import register_function_group
 from ..execute.tool_data import WORKSPACE_ABOUT
 from ..execute.tool_data import ToolData
 from ..execute.tool_data import keep_tool_data
+from .cards import PLAN_CHECK_CREATE_OPERATION
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
+from .cards import emit_plan_check_card
 from .cards import emit_revision_compare_card
 from .cards import proposal_from
 from .client import WorkspaceError
@@ -68,6 +78,45 @@ def _descriptions() -> dict[str, str]:
 
 
 DESCRIPTIONS = _descriptions()
+
+
+declare(
+    ToolDeclaration(
+        name="workspace",
+        nat_type="workspace_tools",
+        chat=True,
+        evidence=NotASource(
+            "the agent's own MCP server: finds and runs workspace operations as the asker, a write comes "
+            "back as a proposal; its results are records of the office's own state, not passages a reader "
+            "cites. They ground sentences through their own channel (common/workspace_records, ADR-0125), "
+            "never the registry"
+        ),
+        corpus=None,
+        status=None,
+        step=None,
+        writes_project_state=False,
+        needs=frozenset({Needs.PERSON}),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "returns workspace records and proposals, not passages; the BFF catalog owns the restricted-folder gate",
+        ),
+        members=(
+            Member(name="search", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
+            Member(name="describe", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN),
+            Member(
+                name="call",
+                status="status.action.workspaceCall",
+                step="workspace",
+                writes_project_state=False,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="report_missing", status=None, step=None, writes_project_state=False, scripts=Scripts.NOT_CALLABLE
+            ),
+        ),
+    )
+)
 
 
 class WorkspaceConfig(FunctionGroupBaseConfig, name="workspace_tools"): ...
@@ -123,6 +172,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             observed["compare_card"] = number
             if number is not None:
                 text = f"{text}\n\nThe person sees both pages side by side, the changes boxed: [[card:{number}]]."
+        text = _show_plan_check(result, arguments, text, observed)
         _record_read(result, arguments, observed)
         handed = await _hand_over_read(result, arguments, observed)
         text = f"{text}\n\n{handed}" if handed else text
@@ -130,16 +180,29 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
     return text
 
 
+def _show_plan_check(result: Any, arguments: dict[str, Any], text: str, observed: dict[str, Any]) -> str:
+    if arguments.get("name") != PLAN_CHECK_CREATE_OPERATION or result.is_error:
+        return text
+    number = emit_plan_check_card(result.structured)
+    observed["plan_check_card"] = number
+    if number is None:
+        return text
+    return (
+        f"{text}\n\nThe person sees the check plan with Start, Change and Discard: [[card:{number}]]. "
+        "It runs only once they press Start."
+    )
+
+
 async def _hand_over_read(result: Any, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
     structured = result.structured
     operation = str(arguments.get("name") or "").strip()
-    if operation not in WORKSPACE_ABOUT or "proposed" in outcome or result.is_error or not structured:
+    if "proposed" in outcome or result.is_error or not structured or not operation:
         return ""
     return await keep_tool_data(
         ToolData(
             tool="workspace",
             operation=operation,
-            about=WORKSPACE_ABOUT[operation],
+            about=WORKSPACE_ABOUT.get(operation, operation),
             content=structured,
             provenance="As the workspace answered the operation for the signed-in person; nothing was computed.",
         )

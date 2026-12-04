@@ -1,0 +1,496 @@
+# What counts as using each feature, for PostHog's feature-usage views (deploy/posthog/README.md, "Features").
+# Held to the event unions, the catalogue and APP_ROUTE_URLS by tests/test_feature_map.py;
+# scripts/generate_feature_views.py writes the views from it.
+
+areas:
+  Projects: Projekte
+  Chat and answers: Chat und Antworten
+  Documents and the Ablage: Dokumente und Ablage
+  Project mail: Projekt-E-Mail
+  The building model: Gebäudemodell
+  Knowledge and law: Wissen und Recht
+  Memory: Gedächtnis
+  Work handed to {name}: An den Agenten übergeben
+  Working as a team: Im Team
+  The office: Büro
+  The person: Person
+  The office's own agents: Eigene Agenten
+
+features:
+  - id: projects.overview
+    capability: Projects
+    label: Projekte anlegen und öffnen
+    uses:
+      - event: project_created
+    visits: [/app/projects, '/app/projects/[id]']
+    agent_tools: [project_lookup]
+  - id: projects.setup
+    capability: Projects
+    label: Projekt einrichten
+    visits: ['/app/projects/[id]/setup', '/app/projects/[id]/intake']
+    uses:
+      - event: project_setup_completed
+    agent_tools: [intake_needs, record_values, finish_intake]
+    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents]
+  - id: projects.settings
+    capability: Projects
+    label: Steckbrief, Status, ähnliche Projekte
+    uses:
+      - event: proposal_decided
+        where: {kind: [project_profile]}
+      - event: project_status_changed
+    visits: ['/app/projects/[id]/settings', '/app/projects/[id]/settings/references', '/app/projects/[id]/referenzen']
+  - id: projects.members
+    capability: Projects
+    label: Projektmitglieder
+    uses:
+      - event: project_member_access_changed
+    visits: ['/app/projects/[id]/members', '/app/projects/[id]/settings/members']
+  - id: projects.usage
+    capability: Projects
+    label: Verbrauch und Budget
+    uses:
+      - event: usage_notice_dismissed
+    visits: ['/app/projects/[id]/settings/usage']
+
+  - id: chat.ask
+    capability: Chat and answers
+    label: Fragen und Antworten
+    uses:
+      - event: chat_message_sent
+      - event: answer_completed
+      - event: answer_retry_thorough
+      - event: answer_finished
+        where: {door: [chat]}
+    visits:
+      - /app/chat
+      - /app/personal
+      - /app/personal/chat
+      - '/app/projects/[id]/chat'
+      - '/app/projects/[id]/history'
+    clicks: [effort-dial-trigger]
+  - id: chat.sources
+    capability: Chat and answers
+    label: Quellen öffnen und im Viewer zeigen
+    uses:
+      - event: citation_opened
+      - event: viewer_action_outcome
+      - event: viewer_actions_auto_changed
+    agent_tools: [show_in_viewer, surface_documents]
+  - id: chat.similar_passages
+    capability: Chat and answers
+    label: Ähnliche Stellen
+    uses:
+      - event: similar_passages_searched
+      - event: similar_passage_opened
+    clicks: [similar-passage-open, pdf-find-similar]
+  - id: chat.feedback
+    capability: Chat and answers
+    label: Antworten bewerten
+    uses:
+      - event: answer_feedback_submitted
+  - id: chat.export
+    capability: Chat and answers
+    label: Antwort exportieren
+    uses:
+      - event: report_exported
+        where: {kind: [answer]}
+    clicks: [chat-download-docx, chat-copy-with-sources, chat-copy-answer, answer-share, search-export]
+  - id: chat.views
+    capability: Chat and answers
+    label: HTML-Ansichten ansehen
+    agent_tools: [show_view, view_guide]
+    clicks: [html-view-fullscreen, html-view-expand, html-view-link-cancel, html-view-zoom-in, html-view-zoom-out, html-view-zoom-reset, html-view-download, html-view-link-open, html-view-mode-view, html-view-mode-source, html-code-fence-view, html-code-fence-source]
+  - id: chat.attachments
+    capability: Chat and answers
+    label: Dateien in den Chat legen
+    uses:
+      - event: document_uploaded
+        where: {source: [chat]}
+  - id: chat.dictation
+    capability: Chat and answers
+    label: Diktieren
+    uses:
+      - event: dictation_used
+    clicks: [dictation-start, dictation-stop]
+  - id: chat.skills
+    capability: Chat and answers
+    label: Skills in einer Antwort
+    uses:
+      - event: skill_activated
+  - id: chat.proposals
+    capability: Chat and answers
+    label: Vorschläge des Agenten entscheiden
+    uses:
+      - event: proposal_decided
+        where: {kind: [operation]}
+    agent_tools: [ask_user]
+  - id: chat.research
+    capability: Chat and answers
+    label: Tiefe Recherche
+    uses:
+      - event: job_run_finished
+        where: {output: [deep-research]}
+    visits: ['/app/projects/[id]/research']
+
+  - id: docs.project_files
+    capability: Documents and the Ablage
+    label: Projektdateien
+    uses:
+      - event: document_uploaded
+        where: {source: [web], shelf: [project, null]}
+    visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
+    agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
+    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand]
+  - id: docs.office_shelf
+    capability: Documents and the Ablage
+    label: Bürobibliothek
+    uses:
+      - event: document_uploaded
+        where: {source: [web], shelf: [office_shelf]}
+    visits: [/app/office-shelf]
+  - id: docs.personal_shelf
+    capability: Documents and the Ablage
+    label: Meine Ablage
+    uses:
+      - event: document_uploaded
+        where: {source: [web], shelf: [personal_shelf]}
+    visits: [/app/personal-shelf]
+  - id: docs.preview
+    capability: Documents and the Ablage
+    label: Dokumente ansehen
+    uses:
+      - event: document_opened
+      - event: document_downloaded
+        where: {access: [open]}
+  - id: docs.annotations
+    capability: Documents and the Ablage
+    label: Anmerkungen und offene Punkte
+    uses:
+      - event: annotation_created
+      - event: annotation_closed
+      - event: annotation_reopened
+      - event: annotation_carried
+      - event: report_exported
+        where: {kind: [annotations, open_points]}
+    visits: ['/app/projects/[id]/files/open-points']
+    agent_tools: [canvas__mark, canvas__marks]
+    clicks: [inline-annotate, review-dock-select, review-dock-comment, review-dock-ask, review-card-close, review-with-agent]
+  - id: docs.plan_checks
+    capability: Documents and the Ablage
+    label: Plan checks
+    visits: ['/app/projects/[id]/checks/[checkId]']
+    clicks: [files-selection-compare, review-plan-check, plan-check-review, plan-check-start, plan-check-edit, plan-check-save, plan-check-discard, plan-check-open, plan-check-card-open, plan-check-finding-open, plan-check-finding-take, plan-check-finding-set-aside, plan-check-finding-set-aside-intended, plan-check-finding-set-aside-agreed_with_client, plan-check-finding-set-aside-not_relevant, plan-check-finding-set-aside-undo, not-raised-earlier-show, plan-check-cover-sheet, plan-check-cancel]
+  - id: docs.measure
+    capability: Documents and the Ablage
+    label: Pläne kalibrieren und messen
+    uses:
+      - event: drawing_calibration_set
+      - event: drawing_calibration_withdrawn
+    agent_tools: [drawing_measure]
+    clicks: [drawing-measure-open, drawing-room-open, drawing-count-open, review-detect-rooms, measure-detect-rooms, detected-rooms-keep, detected-rooms-export, review-room-keep, review-room-ask, review-count-area, review-count-whole, review-count-cancel-area, review-count-keep, review-count-unsure-keep, review-count-unsure-remove, review-count-kind, review-count-kinds-more, review-layer-rooms, review-dock-layers]
+  - id: docs.versions
+    capability: Documents and the Ablage
+    label: Fassungen vergleichen und freigeben
+    uses:
+      - event: document_release_changed
+      - event: revision_compared
+    clicks: [revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-dock-compare, review-compare-older, review-compare-other, review-compare-list, review-carried-toggle, review-carried-retry]
+  - id: docs.search
+    capability: Documents and the Ablage
+    label: Suchen
+    uses:
+      - event: search_issued
+      - event: search_result_opened
+      - event: search_refined
+      - event: saved_search_created
+      - event: saved_search_run
+      - event: search_suggestion_picked
+      - event: report_exported
+        where: {kind: [plan_list]}
+    visits: [/app/search]
+    agent_tools: [knowledge_search, workspace__search]
+    clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder, files-search-clear]
+  - id: docs.filing
+    capability: Documents and the Ablage
+    label: Ablagevorschläge
+    uses:
+      - event: proposal_decided
+        where: {kind: [file_operation]}
+    agent_tools: [write_file, edit_file]
+  - id: docs.bin
+    capability: Documents and the Ablage
+    label: Papierkorb
+    visits: ['/app/projects/[id]/files/bin']
+    clicks: [bin-open, bin-folder-purge, bin-folder-restore, project-bin-restore, bin-purge-confirm, bin-entry-select, bin-entries-select-all, bin-entries-restore, bin-entries-empty]
+  - id: docs.download
+    capability: Documents and the Ablage
+    label: Herunterladen
+    uses:
+      - event: document_downloaded
+        where: {access: [download]}
+    clicks: [document-download, document-download-pdf, document-version-download, document-zip-download, folder-zip-download]
+  - id: docs.agent_authored
+    capability: Documents and the Ablage
+    label: Entwürfe des Agenten
+    uses:
+      - event: document_uploaded
+        where: {source: [agent]}
+    agent_tools: [file_draft]
+
+  - id: mail.inbox
+    capability: Project mail
+    label: Projekt-E-Mail ablegen
+    uses:
+      - event: inbound_mail_decided
+      - event: inbound_mail_reported
+      - event: inbound_mail_filed_as_suggested
+      - event: inbound_mail_details_opened
+      - event: inbound_mail_filed_outcome_opened
+      - event: mail_thread_followed
+      - event: mail_thread_original_downloaded
+      - event: inbound_mail_received
+    visits: ['/app/projects/[id]/files/mail', '/app/projects/[id]/files/mail/[mailId]']
+    clicks: [decision-file, decision-open, filing-next]
+  - id: mail.address
+    capability: Project mail
+    label: Projekt-Adresse
+    uses:
+      - event: inbound_mail_address_created
+      - event: inbound_mail_address_rotated
+      - event: inbound_mail_address_forwards_changed
+      - event: inbound_mail_address_copied
+      - event: inbound_mail_address_contact_saved
+    clicks: [address-copy, address-create, address-save-contact, address-manage, inbound-mail-address-open]
+  - id: mail.archive_import
+    capability: Project mail
+    label: Mail-Archiv importieren
+    uses:
+      - event: document_uploaded
+        where: {source: [mail]}
+    clicks: [mail-import-choose]
+
+  - id: model.viewer
+    capability: The building model
+    label: 3D-Modell
+    uses:
+      - event: ifc_model_opened
+    visits: ['/app/projects/[id]/model']
+  - id: model.tables
+    capability: The building model
+    label: Raumbuch und Mengen
+    uses:
+      - event: report_exported
+        where: {kind: [room_schedule]}
+    clicks: [model-schedule-export]
+  - id: model.check
+    capability: The building model
+    label: Modell prüfen
+    uses:
+      - event: model_check_run
+      - event: model_check_exported
+    clicks: [model-check-run, model-check-export-bcf, bim-confirm-save]
+  - id: model.in_chat
+    capability: The building model
+    label: Modell im Chat
+    uses:
+      - event: bim_query_executed
+    agent_tools: [ifc_query, ifc_measure]
+
+  - id: knowledge.office_norms
+    capability: Knowledge and law
+    label: Normen des Büros
+    uses:
+      - event: norm_dialog_settled
+      - event: norm_unlisted
+      - event: norm_relisted
+      - event: norm_recognized_at_upload
+      - event: office_norm_cited
+    visits: [/app/base-knowledge]
+    clicks: [norm-dialog-confirm]
+  - id: knowledge.law
+    capability: Knowledge and law
+    label: Gesetze und Normen nachschlagen
+    visits: ['/app/projects/[id]/knowledge']
+    agent_tools: [law_lookup]
+  - id: knowledge.web
+    capability: Knowledge and law
+    label: Websuche
+    agent_tools: [tavily_search, web_search_tool]
+
+  - id: memory.personal
+    capability: Memory
+    label: Mein Gedächtnis
+    uses:
+      - event: personal_memory_changed
+    visits: [/app/memory]
+    agent_tools: [remember]
+    clicks: [memory-personal-add, memory-personal-add-save, memory-personal-pin, memory-personal-edit, memory-personal-delete, memory-personal-clear]
+  - id: memory.project
+    capability: Memory
+    label: Projektgedächtnis
+    uses:
+      - event: proposal_decided
+        where: {kind: [memory]}
+    visits: ['/app/projects/[id]/settings/memory']
+    clicks: [memory-project-add, memory-project-add-save, memory-project-pin, memory-project-confirm, memory-project-edit, memory-project-delete]
+
+  - id: automation.tasks
+    capability: Work handed to {name}
+    label: Aufgaben und Zeitpläne
+    uses:
+      - event: job_created
+      - event: job_updated
+      - event: job_enabled_changed
+      - event: job_run_submitted
+      - event: job_deleted
+      - event: job_run_finished
+        where: {output: [chat, null]}
+    visits: ['/app/projects/[id]/automation', '/app/projects/[id]/jobs']
+    clicks: [job-run-now, job-save, job-toggle, tasks-new, tasks-delegate, wizard-save-and-run]
+  - id: automation.skills
+    capability: Work handed to {name}
+    label: Skills verwalten
+    uses:
+      - event: skill_created
+      - event: skill_updated
+      - event: skill_deleted
+      - event: skill_enabled_changed
+    visits: ['/app/projects/[id]/skills', '/app/projects/[id]/settings/skills']
+    clicks: [skill-open, skill-toggle, skill-save, new-skill]
+
+  - id: team.sharing
+    capability: Working as a team
+    label: Teilen
+    uses:
+      - event: resource_shared
+    clicks: [share-open, share-invite-add, share-escalate, share-leave, share-link-button]
+  - id: team.mentions_assignments
+    capability: Working as a team
+    label: Erwähnen und zuweisen
+    uses:
+      - event: mention_released
+      - event: task_assigned
+    clicks: [mention-someone-open, assign-open, assign-to-me, assign-remove, assign-person-pick, assign-pick-self]
+  - id: team.inbox
+    capability: Working as a team
+    label: Postfach
+    visits: [/app/inbox]
+    clicks: [inbox-archive-all, inbox-mail-open, inbox-mail-select]
+  - id: team.push
+    capability: Working as a team
+    label: Benachrichtigungen aufs Handy
+    uses:
+      - event: push_device_registered
+      - event: push_device_removed
+    clicks: [push-enable, push-device-toggle, push-device-remove]
+
+  - id: office.admin
+    capability: The office
+    label: Büro verwalten
+    uses:
+      - event: organization_created
+    visits:
+      - /app/organization
+      - /app/organization/access
+      - /app/organization/budgets
+      - /app/organization/compliance
+      - /app/organization/download-log
+      - /app/organization/enterprise
+      - /app/organization/models
+      - /app/organization/quarantine
+      - /app/organization/screening
+      - /app/organization/storage
+    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save]
+
+  - id: person.profile
+    capability: The person
+    label: Profil und Einstellungen
+    uses:
+      - event: whats_new_opted_out
+      - event: whats_new_opted_in
+    visits: [/app/profile]
+  - id: person.whats_new
+    capability: The person
+    label: Neuigkeiten
+    uses:
+      - event: whats_new_opened
+      - event: whats_new_dismissed
+    visits: [/app/whats-new]
+  - id: person.onboarding
+    capability: The person
+    label: Einführung
+    uses:
+      - event: product_tour_completed
+      - event: product_tour_skipped
+    visits: [/app/onboarding/organization]
+  - id: person.product_feedback
+    capability: The person
+    label: Rückmeldung ans Team
+    uses:
+      - event: product_feedback_submitted
+      - event: product_feedback_ticket_opened
+      - event: product_feedback_reply_sent
+
+  - id: agents.own_agents
+    capability: The office's own agents
+    label: Eigene Agenten (MCP, A2A)
+    uses:
+      - event: agent_operation_called
+        where: {door: [mcp, a2a]}
+      - event: agent_operation_missing
+      - event: answer_finished
+        where: {door: [mcp, a2a]}
+
+not_a_use:
+  events:
+    - {event: user_signed_in, reason: being active is the baseline every feature is read against}
+    - {event: document_ingest_started, reason: the system reading a file after an upload}
+    - {event: document_ingest_finished, reason: the system reading a file after an upload}
+    - {event: llm_usage_hourly, reason: cost ledger}
+    - {event: llm_usage_by_outcome, reason: cost ledger}
+    - {event: organization_budget_snapshot, reason: cost ledger}
+    - {event: budget_threshold_crossed, reason: the system crossing a limit}
+    - {event: budget_blocked, reason: the system refusing a turn over budget}
+    - {event: push_notification_sent, reason: the system sending}
+    - {event: annotation_due_reminders_sent, reason: the system sending}
+    - {event: job_run_started, reason: the system starting a scheduled run; its finish is counted}
+    - {event: inbound_mail_refused, reason: delivery failure}
+    - {event: inbound_mail_dropped, reason: delivery failure}
+    - {event: inbound_mail_expired, reason: delivery housekeeping}
+    - {event: inbound_mail_receive_failed, reason: delivery failure}
+    - {event: inbound_mail_suggested, reason: the system proposing a folder; the decision is counted}
+    - {event: inbound_mail_sender_filed, reason: the system filing by a sender rule}
+    - {event: answer_failed, reason: failure}
+    - {event: document_preview_failed, reason: failure}
+    - {event: ifc_model_load_failed, reason: failure}
+    - {event: ifc_model_load_stopped, reason: failure}
+    - {event: usage_notice_shown, reason: exposure, not action}
+    - {event: whats_new_shown, reason: exposure, not action}
+    - {event: norm_dialog_shown, reason: exposure, not action; its settling is counted}
+    - {event: document_uploaded, reason: source web_batch is the browser's copy of the server's upload event}
+    - {event: agent_operation_called, reason: every door but mcp and a2a is the in-product agent's own plumbing}
+    - {event: answer_finished, reason: door event or none is a turn nobody asked for (wakes, schedules)}
+    - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
+  tools:
+    - {tool: workspace__describe, reason: reads an operation's input before workspace__call runs it}
+    - {tool: workspace__call, reason: the agent's door to every workspace operation; the operation is in its input}
+    - {tool: execute, reason: code the agent runs for any feature; what it serves is in its input}
+  routes:
+    - {route: /app, reason: a redirect}
+    - {route: /app/platform, reason: the operator console}
+    - {route: /app/platform/agents, reason: the operator console}
+    - {route: /app/platform/cards, reason: the operator console}
+    - {route: /app/platform/feedback, reason: the operator console}
+    - {route: /app/platform/lessons, reason: the operator console}
+    - {route: /app/platform/maintenance, reason: the operator console}
+    - {route: /app/platform/models, reason: the operator console}
+    - {route: /app/platform/countries, reason: the operator console}
+    - {route: '/app/platform/countries/[countryId]', reason: the operator console}
+    - {route: '/app/platform/countries/[countryId]/map', reason: the operator console}
+    - {route: '/app/platform/organizations/[id]', reason: the operator console}
+    - {route: /app/platform/quality, reason: the operator console}
+    - {route: /app/platform/retrieval, reason: the operator console}
+    - {route: /app/platform/skills, reason: the operator console}
+    - {route: '/app/platform/skills/[skillId]', reason: the operator console}
+    - {route: /app/platform/storage, reason: the operator console}

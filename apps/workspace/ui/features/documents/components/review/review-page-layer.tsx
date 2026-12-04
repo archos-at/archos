@@ -16,6 +16,7 @@ import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { showsUnderFindingFilter } from '@/lib/annotations/finding'
 import { isGhostMark, isLive } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import { askRegionOf, type CanvasAsk } from '../../hooks/use-canvas-ask'
@@ -167,10 +168,12 @@ export function ReviewPageLayer({
   renderThread,
   renderAsk,
   blocked = false,
+  dimmed = false,
 }: {
   page: number
   review: DocumentReview
   blocked?: boolean
+  dimmed?: boolean
   focused: boolean
   onOpenMark?: (annotationId: string) => void
   onPinByKeyboard?: () => void
@@ -187,7 +190,7 @@ export function ReviewPageLayer({
     start: null,
     cancelled: false,
   })
-  const { annotations, tool, draft, selectedId, hoveredId, room, filter, piloti: agent, select, setDraft, hover, unread } = review
+  const { annotations, tool, draft, selectedId, hoveredId, room, filter, findingFilter, piloti: agent, select, setDraft, hover, unread } = review
   const { sendCursor, sendDraft } = room
   const selfUserId = room.self?.userId ?? null
   const highlights = useStoreSelector(
@@ -233,9 +236,10 @@ export function ReviewPageLayer({
         (annotation) =>
           annotation.page === page &&
           annotation.onCurrentRevision &&
-          (isLive(annotation) || (focused && filter === 'closed') || annotation.id === selectedId)
+          (annotation.id === selectedId ||
+            ((isLive(annotation) || (focused && filter === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
       ),
-    [annotations, page, focused, filter, selectedId]
+    [annotations, page, focused, filter, selectedId, findingFilter]
   )
   const ghosts = useMemo(
     () =>
@@ -352,7 +356,13 @@ export function ReviewPageLayer({
   const askAnchor = openAsk ? anchorOf(openAsk.region) : null
 
   return (
-    <div ref={layerRef} className="pointer-events-none absolute inset-0" data-testid={`review-layer-${page}`}>
+    <div
+      ref={layerRef}
+      inert={dimmed || undefined}
+      className={cn('pointer-events-none absolute inset-0 transition-opacity', dimmed && 'opacity-0')}
+      data-dimmed={dimmed || undefined}
+      data-testid={`review-layer-${page}`}
+    >
       {/* The surface a tool works on. Over the text layer, so the click that
           sets a mark never starts a selection. */}
       {focused && tool !== 'select' && tool !== 'measure' && (

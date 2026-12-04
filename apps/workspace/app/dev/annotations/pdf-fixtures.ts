@@ -1,4 +1,5 @@
 import { assemblePdf, buildPdf, pdfString } from '../_fixtures/sample-pdf'
+import { DOORS, doorLines } from './doors'
 import { SHEET_HEIGHT, SHEET_WIDTH } from './fixtures'
 
 const sheetContent = (): string => {
@@ -17,9 +18,9 @@ const sheetContent = (): string => {
     line(x, 320, x, 500, 1.2)
     line(x, 80, x, 270, 1.2)
   }
-  for (const x of [110, 250, 380, 500]) {
-    ops.push(`1 1 1 RG 3 w ${x} 320 m ${x + 26} 320 l S 0 0 0 RG`)
-    line(x, 320, x, 346, 0.4)
+  for (const door of DOORS) {
+    ops.push(`1 1 1 RG 3 w ${door.x} ${door.wall} m ${door.x + 26} ${door.wall} l S 0 0 0 RG`)
+    for (const [x1, y1, x2, y2] of doorLines(door)) line(x1, y1, x2, y2, 0.4)
   }
   rect(470, 110, 80, 140, 0.8)
   for (let step = 0; step <= 9; step += 1) line(470, 110 + step * 14, 550, 110 + step * 14, 0.5)

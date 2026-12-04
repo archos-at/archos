@@ -20,6 +20,8 @@ Cause = Literal[
     "two_regions",
     "scan",
     "not_an_area",
+    "no_room",
+    "no_symbol",
     "other",
 ]
 CAUSES: tuple[Cause, ...] = (
@@ -31,6 +33,8 @@ CAUSES: tuple[Cause, ...] = (
     "two_regions",
     "scan",
     "not_an_area",
+    "no_room",
+    "no_symbol",
     "other",
 )
 CAUSE_OF_UNSNAPPED: dict[str, Cause] = {"none": "none_in_reach", "several": "several_in_reach", "dense": "too_dense"}
@@ -77,6 +81,7 @@ class Measurement:
     outcome: Outcome | None = None
     notes: tuple[str, ...] = ()
     perimeter: float | None = None
+    room: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.provenance not in PROVENANCES:
@@ -200,9 +205,12 @@ def _measurement_lines(answer: Measurement) -> list[str]:
     if answer.moved_pt:
         moved = ", ".join(f"{distance:.1f}" for distance in answer.moved_pt)
         lines.append(f"Each point was moved to linework by {moved} pt; {answer.inside} lines cross the span inside.")
+    if answer.room:
+        lines.append(f"Room stamp inside the outline, as printed: {' / '.join(inert(line) for line in answer.room)}.")
     if answer.printed is not None:
         agrees = {True: "agrees", False: "DISAGREES", None: "not compared"}[answer.printed.agrees]
-        lines.append(f"Printed figure on the span: {inert(answer.printed.text)} ({agrees}).")
+        where = "Printed area in the room stamp" if answer.unit == "m2" else "Printed figure on the span"
+        lines.append(f"{where}: {inert(answer.printed.text)} ({agrees}).")
     if answer.outcome is not None:
         lines.append(f"Verdict: {answer.outcome.verdict}." + "".join(f"\n  - {r}" for r in answer.outcome.reasons))
     lines.extend(answer.notes)

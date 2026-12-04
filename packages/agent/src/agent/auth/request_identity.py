@@ -7,7 +7,7 @@ from typing import Any
 
 _current_user: ContextVar[dict[str, Any]] = ContextVar(
     "_current_user",
-    default={"type": "internal", "skip_clarifier": False},
+    default={"type": "internal"},
 )
 
 
@@ -22,10 +22,6 @@ def user_context(user: dict[str, Any]) -> Iterator[None]:
         yield
     finally:
         _current_user.reset(token)
-
-
-def skip_clarifier_requested() -> bool:
-    return bool(get_current_user().get("skip_clarifier"))
 
 
 def headless_turn_requested() -> bool:

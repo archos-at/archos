@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-24
 fixes:
   - >
     A link to a chat now always opens it where it belongs: a personal chat

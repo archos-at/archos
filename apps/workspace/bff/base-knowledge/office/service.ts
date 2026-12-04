@@ -262,6 +262,7 @@ export async function uploadBaseKnowledge(
   let entryId: string | null = null
   const uploaded = await uploadOfficeShelfDocument(session, file, request, {
     folderId: target,
+    onConflict: 'keep_both',
     beforeDispatch: async (documentId) => {
       entryId = await recordProposal(session, { ...given, documentId }, file.name, 'person', editionOf, { filedFrom: FRESH_UPLOAD })
     },
@@ -400,7 +401,7 @@ export async function dropBaseKnowledgeRecords(session: AuthorizedSession, store
 export async function unlistBaseKnowledge(session: AuthorizedSession, entryId: string): Promise<BaseKnowledgeUnlisting> {
   requireManage(session)
   const { stored, entry } = await findEntry(session, entryId)
-  const moved = await moveDocumentToFolder({ documentId: stored.documentId, folderId: null }, session)
+  const moved = await moveDocumentToFolder({ documentId: stored.documentId, folderId: null, onConflict: 'keep_both' }, session)
   if (!moved.ok) throw new UnprocessableError(moved.error)
   await unlistDocumentEntry(session.organizationId, stored.documentId)
   await keepAsOrdinaryFiles(session.organizationId, [stored.documentId], session.userId)
@@ -414,7 +415,7 @@ export async function relistBaseKnowledge(session: AuthorizedSession, entryId: s
   const parked = (await readOfficeEntries(session.organizationId, undefined, { unlisted: true })).find((entry) => entry.editionId === entryId)
   if (!parked) throw new NotFoundError('No entry taken off the norms with this id: its file was proposed again or removed.')
   const target = folderId && (await isStandardsFolder(session, folderId)) ? folderId : (await standardsRoot(session.organizationId)).id
-  const moved = await moveDocumentToFolder({ documentId: parked.documentId, folderId: target }, session)
+  const moved = await moveDocumentToFolder({ documentId: parked.documentId, folderId: target, onConflict: 'keep_both' }, session)
   if (!moved.ok) throw new UnprocessableError(moved.error)
   if (!(await relistDocumentEntry(session.organizationId, parked.documentId))) {
     throw new NotFoundError('No entry taken off the norms with this id: its file was proposed again or removed.')
@@ -443,14 +444,16 @@ export async function baseKnowledgeForTurn(
   organizationId: string,
   projectId: string | null,
   knowledge: Promise<TurnKnowledge> | null = null,
+  conversationDay: string | null = null,
 ): Promise<BaseKnowledgeTurn | null> {
   const [all, profile] = await Promise.all([
     readOfficeEntries(organizationId),
     projectId ? findProjectProfileInOrg(projectId, organizationId) : Promise.resolve(null),
   ])
   const facts = profile?.profile?.facts ?? {}
-  const today = dayOf(new Date())
-  const reference = referenceDayOfProfile(facts, today)
+  const officeDay = dayOf(new Date())
+  const today = conversationDay ?? officeDay
+  const reference = referenceDayOfProfile(facts, officeDay)
   const day: TurnDay = { day: reference ?? today, basis: reference ? 'reference_day' : projectId ? 'no_reference_day' : 'no_project' }
   const documents = await visibleOfficeDocuments(organizationId, all.map((entry) => entry.documentId), SCREENED_ONLY)
   const readable = all.filter((entry) => documents.has(entry.documentId))

@@ -22,7 +22,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { after, before, describe, it } from 'node:test'
+import { after, before } from 'node:test'
+import { describe, it } from './rule-tester.mjs'
 
 import { PRE_EXISTING_DB_IMPORTERS } from './route-db-access-allowlist.mjs'
 
@@ -85,6 +86,7 @@ const EXPECTED = [
   ['app/canary/page.tsx', 'next(no-img-element)'],
   ['app/canary/page.tsx', 'grid(field-focus-inside)'],
   ['app/canary/page.tsx', 'grid(touch-target)'],
+  ['app/canary/page.tsx', 'grid(click-label)'],
   ['bff/canary.ts', 'grid(require-tenant-cache-key)'],
   ['bff/canary.ts', 'grid(no-restricted-syntax)'],
   ['app/api/canary/route.ts', 'eslint(no-restricted-imports)'],
@@ -147,7 +149,7 @@ describe('.oxlintrc.json', () => {
       execFileSync(process.execPath, [OXLINT, '-c', path.join(UI, '.oxlintrc.json'), '--print-config'], { encoding: 'utf8' }),
     )
     const exempt = overrides.filter(
-      (o) => o.rules?.['typescript/no-restricted-imports'] === 'allow' && !o.files.some((f) => f.includes('spec')),
+      (o) => o.rules?.['no-restricted-imports'] === 'allow' && !o.files.some((f) => f.includes('spec')),
     )
     assert.deepEqual(exempt.flatMap((o) => o.files), PRE_EXISTING_DB_IMPORTERS)
   })

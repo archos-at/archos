@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-27
 fixes:
   - >
     If a file is deleted right after someone uploaded it to a project or the

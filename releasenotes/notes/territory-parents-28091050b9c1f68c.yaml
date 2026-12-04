@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-10
 operators:
   - >
     A territory record now takes one list of parents, each with an optional

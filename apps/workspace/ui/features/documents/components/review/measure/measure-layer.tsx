@@ -14,14 +14,16 @@ import { isMeasureShape, type PagePoint } from '@/lib/annotations/measure-shapes
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { TAPE_SHAPE, type PageSize } from '../../../hooks/use-sheet-tape'
+import { isClosedMode, type PageSize } from '../../../hooks/use-sheet-tape'
+import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
 
 export type MeasureLayerReview = Pick<
   DocumentReview,
   'annotations' | 'selectedId' | 'select' | 'tape'
->
+> &
+  Partial<Pick<DocumentReview, 'rooms'>>
 
 const share = (
   element: HTMLElement,
@@ -154,9 +156,11 @@ export function MeasureLayer({
   const here = active && tape.page === page
   const hover = active && tape.hover?.page === page ? tape.hover : null
   const placing = tape.phase === 'placing'
-  const trail = here ? [...tape.points, ...(hover && placing ? [hover.at] : [])] : []
-  const closed = TAPE_SHAPE[tape.mode] === 'polygon' && trail.length >= 3
+  const placed = here ? [...tape.points, ...(hover && placing ? [hover.at] : [])] : []
+  const trail = placed
+  const closed = isClosedMode(tape.mode) && trail.length >= 3
   const shown = px(trail, size)
+  const rooms = active && review.rooms?.page === page ? review.rooms : null
   const [lx, ly] = labelAnchor(shown, closed)
   const engineValue = here && tape.reading ? formatRounded(tape.reading, locale) : null
   const provisional =
@@ -179,7 +183,8 @@ export function MeasureLayer({
     kept.map((annotation) => {
       const [x, y] = labelAnchor(px(annotation.points ?? [], size), annotation.shape === 'polygon')
       return { x, y, text: keptValue(annotation, t, locale) ?? '' }
-    })
+    }),
+    size.width
   )
   const onMove = (event: ReactPointerEvent<HTMLDivElement>) =>
     tape.pointer(page, share(event.currentTarget, event), size, override(event))
@@ -217,7 +222,10 @@ export function MeasureLayer({
           passThrough={active && !blocked && tape.points.length > 0}
         />
       ))}
-      {(here || hover) && (
+      {rooms?.found && (
+        <DetectedRoomsLayer found={rooms.found} size={size} selected={rooms.selected} onSelect={rooms.select} />
+      )}
+      {(here || hover) && tape.mode !== 'count' && (
         <svg
           aria-hidden
           className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"

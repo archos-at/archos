@@ -4,6 +4,10 @@ import re
 
 import pytest
 
+from agent.citations.entries import SourceEntry
+from agent.citations.registry import SourceRegistry
+from agent.citations.session import reset_session_registry
+from agent.citations.session import set_session_registry
 from agent.common import retrieval_status
 from agent.common import status_keys
 from agent.common import tool_calls
@@ -11,6 +15,8 @@ from agent.common import turn_notices
 from agent.common import turn_status
 from agent.common.wire_v2 import StatusStep
 from agent.skills.events import ALL_SKILL_KEYS
+
+_STORED_OIB = "oib-rl-2-2023-text-80c174ce27a0.pdf"
 
 
 @pytest.fixture(autouse=True)
@@ -152,14 +158,46 @@ class TestRetrieval:
         assert payload.values == {"document": "OIB-Richtlinie 2", "clause": "3.5.2"}
         assert payload.tools == ["read_passage"]
 
-    def test_a_page_locator_uses_its_own_key(self, steps) -> None:
+    def test_a_page_locator_names_the_document_and_no_page_it_only_asked_for(self, steps) -> None:
         retrieval_status.emit_retrieval(
             [{"name": "read_passage", "args": {"document": "Brandschutzkonzept.pdf", "page": 12}}],
             round_index=1,
         )
         payload = _live(steps)[0]
         assert payload.key == "status.retrieval.page"
-        assert payload.values == {"document": "Brandschutzkonzept.pdf", "page": "12"}
+        assert payload.values == {"document": "Brandschutzkonzept"}
+
+    def test_a_stored_corpus_file_is_named_by_the_title_its_search_returned(self, steps) -> None:
+        registry = SourceRegistry()
+        registry.add(
+            SourceEntry(
+                title="OIB-Richtlinie 2, Ausgabe Mai 2023",
+                citation_key="oib-rl-2-2023-text-80c174ce27a0.pdf, p.4",
+                source_type="knowledge_layer",
+                collection="base_corpus",
+                shelf="base",
+            )
+        )
+        token = set_session_registry(registry)
+        try:
+            retrieval_status.emit_retrieval(
+                [{"name": "read_file", "args": {"file_path": f"/law/{_STORED_OIB}", "pages": "2-3"}}],
+                round_index=1,
+            )
+        finally:
+            reset_session_registry(token)
+        payload = _live(steps)[0]
+        assert payload.key == "status.retrieval.page"
+        assert payload.values == {"document": "OIB-Richtlinie 2, Ausgabe Mai 2023"}
+
+    def test_a_stored_file_no_search_named_is_read_without_its_file_name(self, steps) -> None:
+        retrieval_status.emit_retrieval(
+            [{"name": "read_file", "args": {"file_path": f"/law/{_STORED_OIB}", "pages": "2-3"}}],
+            round_index=1,
+        )
+        payload = _live(steps)[0]
+        assert payload.key == "status.retrieval.read"
+        assert payload.values == {}
 
     def test_the_locator_is_a_retrieval_round_of_the_spine(self, steps) -> None:
         assert tool_calls.is_retrieval_round([{"name": "read_passage", "args": {"document": "x", "clause": "1"}}])
@@ -197,7 +235,7 @@ class TestRetrieval:
         assert payload.values == {"corpus": "knowledge"}
 
     def test_loading_a_skill_is_not_a_retrieval(self, steps) -> None:
-        read = {"name": "read_file", "args": {"file_path": "/skills/office/x/SKILL.md", "limit": 1000}}
+        read = {"name": "read_file", "args": {"file_path": "/skills/x/SKILL.md", "limit": 1000}}
         retrieval_status.emit_retrieval([read], round_index=0)
         retrieval_status.emit_retrieval([], round_index=1)
         retrieval_status.emit_retrieval(None, round_index=2)
@@ -520,7 +558,7 @@ class TestChannels:
         assert [payload.kind for payload in payloads] == ["status", "retrieval", "status", "status"]
         for payload in payloads:
             assert getattr(payload, "channel", "live") == turn_status.CHANNEL_LIVE
-            assert payload.key in status_keys.ALL_STATUS_KEYS
+            assert payload.key in status_keys.all_status_keys()
 
 
 _ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[._,][A-Za-z0-9]+)*$")
@@ -573,44 +611,40 @@ def _every_live_payload(steps) -> list:
         [{"name": "read_passage", "args": {"document": "Brandschutzkonzept.pdf", "page": 12}}],
         round_index=5,
     )
-    retrieval_status.emit_retrieval([{"name": "remember", "args": {"text": "x"}}], round_index=2)
+    retrieval_status.emit_retrieval(
+        [{"name": "read_passage", "args": {"document": "oib-rl-2-2023-text-80c174ce27a0.pdf", "page": 2}}],
+        round_index=6,
+    )
     retrieval_status.emit_retrieval([{"name": "emit_card", "args": {"kind": "x"}}], round_index=3)
-    retrieval_status.emit_retrieval([{"name": "ls", "args": {"path": "/drafts/"}}], round_index=4)
-    retrieval_status.emit_retrieval([{"name": "read_file", "args": {"file_path": "/drafts/a.md"}}], round_index=5)
-    retrieval_status.emit_retrieval([{"name": "write_file", "args": {"file_path": "/drafts/a.md"}}], round_index=6)
-    retrieval_status.emit_retrieval([{"name": "edit_file", "args": {"file_path": "/drafts/a.md"}}], round_index=7)
-    retrieval_status.emit_retrieval(
-        [{"name": "propose_file_change", "args": {"operation": "move", "document": "plan.pdf"}}],
-        round_index=8,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "file_draft", "args": {"path": "/drafts/a.md"}}],
-        round_index=9,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "file_draft", "args": {"path": "/drafts/a.md", "submit": True}}],
-        round_index=10,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "execute", "args": {"code": "export default () => 1"}}],
-        round_index=99,
-    )
-    retrieval_status.emit_retrieval(
-        [{"name": "create_task", "args": {"title": "Fluchtwege prüfen"}}],
-        round_index=11,
-    )
+    _every_declared_action(start=4)
     _every_file_run()
-    canvas = (("marks", {}), ("mark", {}), ("mark", {"open": True}), ("update", {}), ("delete", {}), ("reply", {}))
-    for index, (tool, args) in enumerate(canvas):
-        retrieval_status.emit_retrieval([{"name": f"canvas__{tool}", "args": args}], round_index=12 + index)
-    retrieval_status.emit_retrieval([{"name": "workspace__call", "args": {"name": "tasks-list"}}], round_index=18)
-    retrieval_status.emit_retrieval([{"name": "look", "args": {"page": 1}}], round_index=19)
+    retrieval_status.emit_retrieval([{"name": "canvas__mark", "args": {"open": True}}], round_index=12)
+    deep = {"brief": "OIB 2 in Wien", "plan": ["Wiener Abweichungen"]}
+    retrieval_status.emit_retrieval([{"name": "deep_research", "args": deep}], round_index=20)
+    offloaded = {"file_path": "/large_tool_results/call_1", "offset": 0}
+    retrieval_status.emit_retrieval([{"name": "read_file", "args": offloaded}], round_index=21)
+    earlier = {"file_path": "/conversation_history/thread.md", "offset": 0}
+    retrieval_status.emit_retrieval([{"name": "read_file", "args": earlier}], round_index=22)
     retrieval_status.emit_retrieval_requery(query_count=2)
     retrieval_status.emit_citation_check(source_count=3)
     retrieval_status.emit_answer_repair(quotes=1)
     retrieval_status.emit_escalation("Shallow agent emitted insufficiency marker")
     retrieval_status.emit_synthesis()
     return [*setup, *_live(steps)]
+
+
+def _every_declared_action(*, start: int) -> None:
+    from agent.common.tool_declaration import declared_tools
+
+    in_the_drafts = {"path": "/drafts/a.md", "file_path": "/drafts/a.md"}
+    calls = [
+        f"{declaration.name}__{member.name}" if member is not declaration else declaration.name
+        for declaration in declared_tools()
+        for member in (declaration.members or (declaration,))
+        if member.status is not None
+    ]
+    for index, name in enumerate(calls):
+        retrieval_status.emit_retrieval([{"name": name, "args": in_the_drafts}], round_index=start + index)
 
 
 def _every_file_run() -> None:
@@ -654,11 +688,11 @@ class TestNothingEmittedIsLanguageSpecific:
 
     def test_every_key_emitted_is_one_the_frontend_declares(self, steps) -> None:
         emitted = {payload.key for payload in _every_live_payload(steps)}
-        assert emitted <= set(status_keys.ALL_STATUS_KEYS)
-        assert set(status_keys.ALL_STATUS_KEYS) == emitted
+        assert emitted <= set(status_keys.all_status_keys())
+        assert set(status_keys.all_status_keys()) == emitted
 
     def test_the_two_registries_do_not_overlap(self) -> None:
-        assert not set(status_keys.ALL_STATUS_KEYS) & set(ALL_SKILL_KEYS)
+        assert not set(status_keys.all_status_keys()) & set(ALL_SKILL_KEYS)
 
 
 class TestTheRepairRecordCarriesItsCounts:
@@ -894,3 +928,24 @@ class TestToolBasename:
     )
     def test_it_returns_the_final_segment(self, qualified: str, base: str) -> None:
         assert tool_calls.tool_basename(qualified) == base
+
+
+_FILE_THE_PERSON_GETS = "file"
+
+_FILE_NAME_RE = re.compile(r"\.(?:pdf|docx?|xlsx?|md|ifc|dwg)\b|(?:^|[-_])[0-9a-f]{10,}|-text-[0-9a-f]", re.IGNORECASE)
+
+
+class TestAStepNamesWhatThePersonKnows:
+    def test_no_value_a_step_shows_looks_like_a_stored_file(self, steps) -> None:
+        for payload in _every_live_payload(steps):
+            for name, value in payload.values.items():
+                if name == _FILE_THE_PERSON_GETS:
+                    continue
+                assert not _FILE_NAME_RE.search(value), f"{name}={value!r} in {payload.key}"
+
+    def test_a_clipped_value_ends_on_a_whole_word(self) -> None:
+        asked = "Welche Bestimmungen der Arbeitsstättenverordnung gelten"
+        assert turn_status.clip(asked, 32) == "Welche Bestimmungen der…"
+        assert turn_status.clip("OIB-Richtlinie 2 Brandschutz Ausgabe Mai 2023", 32) == "OIB-Richtlinie 2 Brandschutz…"
+        assert turn_status.clip("Fluchtweglänge GK4", 32) == "Fluchtweglänge GK4"
+        assert turn_status.clip("Donaudampfschifffahrtsgesellschaftskapitän", 16) == "Donaudampfschif…"

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
+vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), folderIsInBin: vi.fn(async () => false) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/authz/folder-access', () => ({ isFolderVisibleTo: vi.fn(), requireFolderWrite: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
@@ -12,7 +12,7 @@ import { isFolderVisibleTo, requireFolderWrite } from '@/lib/authz/folder-access
 import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { getAccessibleDocument } from './access'
-import { findDocumentInOrg } from './repository'
+import { findDocumentInOrg, folderIsInBin } from './repository'
 
 const session = { organizationId: 'org-1', userId: 'u-1' } as AuthorizedSession
 
@@ -80,5 +80,13 @@ describe('getAccessibleDocument and a personal shelf (ADR-0193)', () => {
 
     await expect(getAccessibleDocument(session, 'd')).rejects.toBeInstanceOf(NotFoundError)
     await expect(getAccessibleDocument(admin, 'd')).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  it('finds no document of the caller’s own that lies in the bin of Meine Ablage', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...own, folderId: 'holder' })
+    vi.mocked(folderIsInBin).mockResolvedValueOnce(true)
+
+    await expect(getAccessibleDocument(session, 'd')).rejects.toBeInstanceOf(NotFoundError)
+    expect(folderIsInBin).toHaveBeenCalledWith(session.organizationId, 'holder')
   })
 })

@@ -28,23 +28,17 @@ def test_no_prompt_calls_a_file_a_plan(relative: str) -> None:
     assert hits == [], "Never call a file a plan (CONTEXT.md, „Fassung“):\n" + "\n".join(hits)
 
 
-@pytest.mark.parametrize("name", ["orchestrator.j2", "planner.j2", "researcher.j2", "writer.j2"])
-def test_every_deep_research_prompt_introduces_the_agent_by_the_product_name(name: str) -> None:
-    first_line = (ROOT / "packages/agent/src/agent/agents/deep_researcher/prompts" / name).read_text(encoding="utf-8")
-    assert "{{ product_name }}" in first_line.splitlines()[0]
-
-
 def test_the_agent_role_is_the_office_colleague_who_works_in_the_workspace_before_it_knows_the_law() -> None:
-    static = (ROOT / "packages/agent/src/agent/core/prompts/chat_static.md").read_text(encoding="utf-8")
+    static = (ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md").read_text(encoding="utf-8")
     role = static.split("<role>", 1)[1].split("</role>", 1)[0]
     assert "colleague in this planning office" in role
-    assert role.index("workspace") < role.index("building law")
+    assert role.index("workspace") < role.index("Building law")
     assert "proposing" in role
 
 
 def test_the_scan_sees_the_prompts() -> None:
-    assert "packages/agent/src/agent/core/prompts/chat_static.md" in PROMPTS
-    assert len(PROMPTS) >= 8
+    assert "packages/agent/src/agent/core/prompts/chat_static_deep.md" in PROMPTS
+    assert "packages/agent/src/agent/agents/intake/prompts/system.j2" in PROMPTS
 
 
 FILE_AS_PLAN_EN = re.compile(

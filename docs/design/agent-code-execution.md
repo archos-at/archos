@@ -26,14 +26,14 @@ Start here; each row names the code and the page that owns its detail.
 
 | Part | Code | Written down in |
 |---|---|---|
-| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
+| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`, `declarations.py`, `turn_scope.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
 | Runner: workerd and `CodemodeBackend`, slots, limits, libraries | `apps/code-runner` | [its README](../../apps/code-runner/README.md), [the runner](#the-runner) below |
 | Browser: Chromium for Puppeteer in a run | `apps/browser-renderer`, `apps/code-runner/src/browser/` | [its README](../../apps/browser-renderer/README.md), [the browser](#the-browser) below |
 | Working directory: `/drafts/` to the model, `/workspace/` in a run | `packages/agent/src/agent/tools/documents/draft_store.py` | [Storage](#storage) below |
 | Filing by the agent: `file_draft`, the output check, the AI marking | `apps/workspace/bff/documents/agent-file.ts`, `agent-file-check.ts`, `agent-file-marking.ts` | [Filing](#filing) below |
 | The file in the chat: card, preview, download, the person's filing with folder and name, links in the answer | `apps/workspace/ui/features/cards/components/FileDraftCard.tsx`, `apps/workspace/app/api/conversations/[id]/draft/`, `apps/workspace/bff/conversations/draft-filing.ts`, `apps/workspace/ui/features/documents/save-to-project.ts`, `apps/workspace/ui/features/chat/lib/draft-links.ts` | [agent-made-files-ux.md](agent-made-files-ux.md) |
 | The Herleitung: one row per file, in the office's words | `progress.py`, `apps/workspace/ui/features/chat/lib/file-work.ts`, `apps/workspace/ui/features/chat/components/reasoning/FileWorkList.tsx` | [In der Herleitung](agent-made-files-ux.md#in-der-herleitung) |
-| How to write a file: the builtin skill collection `office`, offered, never required | `packages/agent/src/agent/skills/builtin/office/` | [The office skills](#the-office-skills) below |
+| How to write a file: the office platform skills, offered, never required | `platform_skills` rows with their files, seeded by `apps/workspace/migrations/0278_seed_platform_skills.sql` | [The office skills](#the-office-skills) below |
 | Deployment: Deployments, NetworkPolicies, KEDA, the stack switches | `deploy/pulumi/src/app/code-runner.ts`, `deploy/pulumi/src/app/browser-renderer.ts`, CI's images `code-runner` and `browser-renderer` | [code-runner-runbook.md](../deployment/code-runner-runbook.md): turning it on, checks, known failures |
 | Observability: the `execute.run` step and four scores per run | `packages/agent/src/agent/tools/execute/trace.py` | [langfuse.md](../observability/langfuse.md) |
 | Tests | `task runner:test`, `task browser:test`, `task runner:e2e` (CI's `packages` and `runner-e2e` jobs) | [the runner's README](../../apps/code-runner/README.md#running-and-testing), [ci.md](../contributing/ci.md#the-jobs) |
@@ -55,6 +55,14 @@ Start here; each row names the code and the page that owns its detail.
    goes in beside them, read-only, as JSON ([Tool results as data](#tool-results-as-data)).
    A document past the tenth is named as not loaded; a document over 32 MiB, or one the remaining
    budget cannot take, is refused by name and size before anything runs.
+   Each platform skill the turn read any file of, or pinned, goes in whole, read-only, at
+   `/workspace/skills/<name>/<path>` (ADR-0206), fetched
+   from `GET /api/internal/skills/files` through the `skillfiles:{id}:{revision}` cache. An office,
+   person or project skill never goes in. A folder the 50 MB budget cannot take, or whose files
+   could not be fetched, is named on a `skill not in the run:` line and the run goes ahead. A run
+   imports a skill's script by absolute path, `import x from "/workspace/skills/<name>/scripts/x.js"`,
+   and `readFile`s any other file; the sandbox imports only `.js` modules, never `.mjs`. A working
+   file under `/drafts/skills/` is not sent, so no draft can stand in for a skill's file.
 4. The runner gives the run a free slot, a fresh Durable Object and a fresh isolate, runs the module
    with a 60 s limit (180 s maximum), and returns the module's value, stdout, stderr and only the files
    it created or changed under `/workspace/`.
@@ -63,10 +71,12 @@ Start here; each row names the code and the page that owns its detail.
    A file written under the file name of a document the run read records it, with the hash of the
    bytes it read (`derived_from`), so the card can offer it as that document's next Fassung. When the
    conversation was erased while the run ran, nothing is kept.
-6. The tool keeps those files in the working directory, except files under `/workspace/in/` and any
+6. The tool keeps those files in the working directory, except files under `/workspace/in/` or
+   `/workspace/skills/` and any
    that would take the conversation's files past 25 MB, and answers with the status, value, output and
    the files kept. An input the script changed, or a file it wrote under `/workspace/in/`, is dropped,
-   and the report says so on a `not kept:` line. The agent may fix and run again, at most three times
+   and the report says so on a `not kept:` line. Whatever the run wrote, changed or deleted under
+   `/workspace/skills/` is dropped too, never a draft and never removed, with one `not kept:` line. The agent may fix and run again, at most three times
    per file.
 
 **What a document read leaves behind.** A named document is located through
@@ -86,10 +96,11 @@ was run", and the agent may try once more.
 
 ## Tool results as data
 
-A tool whose answer is rows worth computing on keeps that answer whole and names it on the last line of
-its text: `Data for execute: r3 (312 rooms, 41.2 KB). execute(data=["r3"]) reads every row of it
-exactly, as JSON at /workspace/in/ifc_query-r3.json`. The model passes `data: ["r3"]`, and the run
-reads `/workspace/in/ifc_query-r3.json` with `readFile`. The figures go from the tool to the script
+A tool whose answer is rows worth computing on keeps that answer whole in the conversation's scratch and
+names it on the last line of its text: `Full result (312 rooms, 41.2 KB) at
+/large_tool_results/ifc_query-schedule-1a2b3c4d.json: read_file reads it, and execute(data=[...])
+reads every row of it exactly` (`keep_tool_data` in `tool_data.py`). The model passes that path in
+`data`, and the run reads the file under `/workspace/in/` with `readFile`; `read_file` reads it too. The figures go from the tool to the script
 without passing through the model, so a long list costs no tokens and cannot be mistyped, and the
 text result can stay clipped (30 rooms per storey) while the file holds every row.
 
@@ -102,34 +113,96 @@ text result can stay clipped (30 rooms per storey) while the file holds every ro
 A table in a document has no tool of its own: the document goes in through `documents` and the run
 reads it (`unpdf`, `exceljs`, `papaparse`).
 
-The file is `{reference, tool, operation, about, model, provenance, rows, result}`: `provenance` says
+The file is `{path, tool, operation, about, model, provenance, rows, result}`: `provenance` says
 in a sentence what the values are (declared by the model's property sets, measured with a tolerance,
 or as the workspace answered), so a script, and the file it writes, can state it. A measurement in
 it is still not a source: it travels to the answer through `measurement_sources.py` as before.
 
 **Kept for the conversation, not the turn.** Earlier turns' tool messages are in the next turn's
-history, so the model can see `r3` there when the person says „mach daraus das Raumbuch“. A
-`ContextVar` per turn would answer that with "unknown"; so a result is a row of the draft store's
-LangGraph store under `("conversation", <id>, "tool-data")` (`tools/execute/tool_data.py`), beside
-the working directory but not in it: it is not a file the person sees, files or downloads, and it
-does not count against the 25 MB. References count up per conversation (`r1`, `r2`, …) under a
-per-conversation lock, and only the latest 20 are kept; the agent host's drafts route deletes them
-with the conversation. Erasure first writes an `erased` marker into the namespace and keeps it; a
-tool still running then keeps nothing, because a write checks the marker before and after and removes
-what it wrote when the conversation was erased meanwhile, whichever process it runs in. Deep research binds no `execute`, so a tool there keeps nothing and names
-nothing (`current_step_scope() != "chat"`).
+history, so the model can see the path there when the person says „mach daraus das Raumbuch“. A
+result is a file in the conversation's scratch, `/large_tool_results/` (`tools/documents/scratch.py`),
+a row of the draft store's LangGraph store under `("conversation", <id>, "scratch", …)`: beside the
+working directory but not in it, not a file the person sees, files or downloads, and not counted
+against the 25 MB. The agent host's drafts route deletes the scratch with the conversation. Erasure
+first writes an `erased` marker and keeps it; a tool still running then keeps nothing, because a
+write checks the marker before and after and removes what it wrote when the conversation was erased
+meanwhile, whichever process it runs in. A tool outside the chat step keeps nothing and names nothing
+(`current_step_scope() != "chat"`).
 
 **Limits, said out loud.** A result over 8 MB is not kept, and the tool's text says so and asks
 for a narrower query. A run takes at most 10 results; more is refused before anything runs. The
-results count against the run's 50 MB of inputs. An unknown or dropped reference is refused with the
-references the conversation holds and what to do: run the tool again and pass the reference it
-names. The script's report has a `data read:` line; the Herleitung names each input in words under
-„Grundlage:“ (the step's `documents`, with no document id), never the reference or the JSON.
+results count against the run's 50 MB of inputs. A path that names no kept result is refused with
+what to do: pass the path exactly as the tool result printed it (`NO_SCRATCH_RESULT` in `run.py`).
+The script's report has a `data read:` line; the Herleitung names each input in words under
+„Grundlage:“ (the step's `documents`, with no document id), never the path or the JSON.
 
 **Files, not `input`.** The runner's contract has an `input` the default export receives. Files were
 chosen instead: a run already reads its inputs from `/workspace/in/`, the read-only check and the
 report's paths cover them unchanged, and a script reads several results by name rather than by
 position in one argument.
+
+## Tools called from a run
+
+A script can call every other chat tool itself (`import tools from "agent-tools"`), as Cloudflare's
+Code Mode does: the model writes one program, every call in it goes back to the agent over RPC, and
+only the program's return value, its logs and the run's report come back to the model. Nine law
+look-ups are one model round, not nine. What a run may not call is a property of the tool, not a
+config list: `execute` itself (a run holds the conversation's run lock), `ask_user` and the client
+tools (`show_in_viewer`), and `workspace__report_missing` (`NOT_SCRIPT_CALLABLE` in
+`tools/execute/code_tools.py`). The deep graph hands execute the tools it binds at boot
+(`turn_scope.bind_to_code` in `core/deep/build.py`), and a run is held to the turn's scope
+(`in_turn_scope`), so a project without a model offers no IFC tool to a script either.
+
+**The typed API.** The execute description declares the callable tools in TypeScript, generated from
+each tool's argument schema (`tools/execute/declarations.py`): `law_lookup(args: { question: string;
+jurisdiction?: string; … }): Promise<Result>`. The tools stay directly callable, so their descriptions
+are already in the model's tool list; the declarations carry only the argument types, and an enum of
+more than six values reads as its base type. Measured on the production tool set (27 callable tools):
+the declarations cost about 1,420 tokens and the whole execute description about 1,930, once, in the
+cached prefix. The description also says when to write a program (more than two calls, dependent or
+independent: several look-ups, states or editions compared, fan-out) and when one direct call is enough.
+
+**Sources from a run.** A passage a script's call returns is registered exactly as after a direct
+call. `ToolGuardMiddleware.awrap_tool_call` sets the turn's refusal for nested calls (a switched-off
+source or an out-of-scope tool is refused inside a program as outside it), and
+`GroundingMiddleware.awrap_tool_call` sets the grounder (`common/nested_calls.py`): each nested
+result goes through `admit_tool_results`, its passages into the `SourceRegistry` and the turn capture,
+its trace lanes are stripped, and the script receives that text, so a licensed passage reaches the
+script only as its `⟦licensed:…⟧` reference (ADR-0164). The nested results are held for the turn and
+spliced after the execute result in `with_full_results`, so settle's lookup checks, the writer's
+numbering and the answer check see them as direct calls. The report lists the keys the run
+registered (`sources this run registered: N`, 0 included once a call ran) for the model to cite, and each failed call (`calls
+that failed`), which the script saw as a thrown error. A run that ends in `error` or `timeout` raises its report as `ReportedFailure` (`run.execute_or_raise`):
+`ToolErrorMiddleware` hands the model the report unchanged with `status="error"`, the span is an error in
+Langfuse, and its calls' passages still count. A run calls only the declared tools, never the file
+tools (`read_file`, `ls`, `grep`, `glob`), and its description says so. The execute result itself stays never evidence:
+the program's own values are its work (`test_chat_tools_are_classified.py`).
+
+A run that may call tools gets the longest time, 180 s, because a cold IFC model can take two
+minutes to load before its first answer.
+
+The agent drives the connection: `execute` opens a WebSocket to the runner and answers each tool
+call inside the turn's own task, so the call has the turn's envelope, cards, trace and answer id,
+and a write becomes a proposal like any other. The runner gets no secret and no egress
+([runner README](../../apps/code-runner/README.md#a-run-that-calls-tools)). A call returns
+`{ text, data }`: the tool's text, and the result `execute(data=[...])` would read when the tool keeps
+one (`tools/execute/code_tools.py` reads it from the path the text names). A kept result is a scratch
+file, not one of a bounded set of references, so a run of many calls pushes nothing out. A reply over the runner's
+16 MiB answer cap drops `data` and keeps the text (`_tool_result` in `runner_client.py`). At most 50 calls per run. The report's `tools called:` line
+counts them, and the `execute.run` step carries `tool_calls`, `tools_called`, `tool_failures`,
+`tool_proposals`, and `sources_registered` with the first 50 `sources`. Each nested call is its own
+child span under the execute span, with its arguments and result.
+
+**Writes from a run.** A write from a script is a proposal, as a direct one is (`policy.ts`), so a
+run can confirm a finding per measured element or move documents by a rule, and the person accepts
+the result once. Identical calls fold into one open proposal (migration `0178`), so a rerun proposes
+nothing twice. A write's effect is not visible inside the run ("Nothing was changed"): a step that
+needs it is a direct call in the next turn. The agent, not the script, lists every proposal the run
+made in the report (`proposed by this run …`, one line each), so a script that loops wrongly cannot
+under-report what the person is asked to accept.
+Proposals of one answer stand under one heading with „Alle übernehmen“: one request,
+`POST /api/proposals/apply-many`, in which the server applies each one that can be applied as it stands
+and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-many.ts`).
 
 ## The runner
 
@@ -221,7 +294,7 @@ most 25 MB (Markdown drafts keep their own 256 KB cap, which a run's small text 
 
 **A run's file is kept unchecked.** The output check (`agent-file-check.ts`) runs at filing only, so
 the working directory may hold an HTML page, an SVG with a script, or an Office file with a macro. The
-file card reaches those bytes through two routes, and neither serves them as active content:
+file card reaches those bytes through three routes. Two never serve them as active content; the third, `/draft/view`, serves an HTML draft only to an iframe, under a sandbox and a closed network ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)):
 `/draft/download` answers an attachment with the type from the extension (HTML and XML as
 `text/plain`, anything unknown as `application/octet-stream`), `nosniff` and
 `default-src 'none'; …; sandbox` (`bff/conversations/draft-file.ts`); `/draft/rendition` answers only
@@ -279,17 +352,20 @@ marking ([Filing, in the chat](agent-made-files-ux.md#what-this-change-ships)).
 
 ## The office skills
 
-The builtin collection `office` holds `execute` (the entry point: the run contract, libraries,
-the office's number and date formats, exact calculation, reading the file back, filing) and
-`office-word`, `office-excel`, `office-powerpoint`, `office-pdf` (typeset PDFs with diagrams, Typst),
-`office-pdf-charts` and `office-html-pdf` (HTML and CSS to PDF, Mermaid, screenshots, through the
-browser), one per file type with its
-pitfalls and worked examples, and `office-design`, the house style: the rules that make a file look
-like a good office made it, and the `house-style` module every example builds on. The office's own
-template or what the person asked for wins over it; nothing forces it. They are offered to the chat agent by default. Each `js` fence is also a
-file under the skill's `examples/` (`test_office_skills.py` holds the two equal), and
-`apps/code-runner/test/skill-examples.test.mjs` runs every example in the isolate. Anthropic's
-Apache-2.0 document skills were source material, rewritten for this runtime (`NOTICE`).
+The office skills are `always` platform skills, folders in the database (ADR-0206), seeded by
+`apps/workspace/migrations/0278_seed_platform_skills.sql` and edited in Platform → Skills:
+`execute` (the entry point: the run contract, libraries, the office's number and date formats,
+exact calculation, reading the file back, filing) and `office-word`, `office-excel`,
+`office-powerpoint`, `office-pdf` (typeset PDFs, forms, charts and diagrams, and HTML to PDF and
+screenshots through the browser; it replaced `office-pdf-charts` and `office-html-pdf`), one per
+file type with its pitfalls and runnable `scripts/*.js`, and `office-design`, the house style: the
+rules that make a file look like a good office made it, and the `house-style` module every script
+builds on. The office's own template or what the person asked for wins over it; nothing forces
+it. A run imports a skill's script from `/workspace/skills/<name>/scripts/`.
+`apps/code-runner/test/skill-scripts.test.mjs` runs every script of every skill folder under
+`SKILLS_DIR` in the isolate; a library change runs it against the skills exported from dev
+([the runner's rule](../../apps/code-runner/AGENTS.md)). Anthropic's Apache-2.0 document skills
+were source material, rewritten for this runtime (each skill's `NOTICE`).
 
 Deep research does not bind this `execute`; Deep Agents' own shell `execute` is hidden there while no
 sandbox is configured, which production never does.
@@ -324,7 +400,7 @@ an `execute.run` step and four scores ([langfuse.md](../observability/langfuse.m
 | Tool results reach a run as data: `ifc_query`, `ifc_measure` and the project-profile reads keep their structured answer per conversation (latest 20, 8 MB each) and `execute(data=[…])` puts it read-only at `/workspace/in/<tool>-<ref>.json` ([Tool results as data](#tool-results-as-data)) | Taken 2026-11-18 |
 | Renaming `/drafts/` to `/workspace/` | Open |
 | Background runs (Hatchet fan-out, a KEDA trigger on its backlog) | Open, not built |
-| Showing an HTML output beside the chat (MCP Apps, ADR-0142), sandboxed on its own origin | Open |
+| Showing an HTML output in the chat | Taken 2026-12-02 as a sandboxed frame on the app's host ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)). Open: a separate sandbox origin, and serving it to an outside host (MCP Apps, ADR-0142) |
 | A browser for runs: self-hosted `chrome-headless-shell` on the Puppeteer team's image, one process per run, its own Deployment, reached through `@cloudflare/puppeteer` and a host-module binding. Not Cloudflare's hosted Browser Rendering (documents would leave the cluster), not Gotenberg, not browserless (SSPL) | Taken 2026-11-18 |
 | The container is the browser's sandbox: Chromium runs `--no-sandbox` under `RuntimeDefault` seccomp, because dev's nodes forbid unprivileged user namespaces and `grid`'s Pod Security `baseline` refuses `Unconfined` ([Threat model](#threat-model)) | Taken 2026-11-18; revisit when the provider lets us place node AppArmor and seccomp profiles, or offers gVisor |
 

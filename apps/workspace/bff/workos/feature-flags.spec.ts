@@ -17,11 +17,9 @@ vi.mock('./client', () => ({
 }))
 
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { LEGACY_FLAG_KEYS } from '@/lib/authz/legacy-feature-flags'
 import {
   _clearFeatureFlagCache,
   enabledPostAnswerStages,
-  isDeepResearchEnabledForOrg,
   isMemoryReflectionEnabled,
   isOrgFeatureEnabled,
   isTaskAutomationEnabledForOrg,
@@ -73,7 +71,7 @@ describe('isOrgFeatureEnabled', () => {
 
   it('is false when there is no org, whatever kind the flag is', async () => {
     await expect(isOrgFeatureEnabled(MEMORY_REFLECTION, null)).resolves.toBe(false)
-    await expect(isOrgFeatureEnabled(FEATURE_FLAGS.deepResearch, undefined)).resolves.toBe(false)
+    await expect(isOrgFeatureEnabled(FEATURE_FLAGS.skills, undefined)).resolves.toBe(false)
     expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
   })
 
@@ -101,13 +99,13 @@ describe('isOrgFeatureEnabled', () => {
     FEATURE_FLAGS.agentActs,
     FEATURE_FLAGS.agentNotices,
     FEATURE_FLAGS.agentAsk,
-  ])('%s is on for its new key, and for the key it had before the rename', async (flag) => {
+  ])('%s is on for its registry key and off when WorkOS serves only another slug', async (flag) => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: flag }]))
     await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(true)
 
     await _clearFeatureFlagCache('org-1')
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: String(LEGACY_FLAG_KEYS[flag]) }]))
-    await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(true)
+    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'agent-ask' }]))
+    await expect(isOrgFeatureEnabled(flag, 'org-1')).resolves.toBe(false)
   })
 })
 
@@ -123,35 +121,22 @@ describe('a deployment that authenticates nobody (REQUIRE_AUTH not true)', () =>
     expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
   })
 
-  it('withholds every entitlement — deep research and tasks included', async () => {
-    await expect(isDeepResearchEnabledForOrg(undefined)).resolves.toBe(false)
+  it('withholds every entitlement — tasks included', async () => {
     await expect(isTaskAutomationEnabledForOrg('org-1')).resolves.toBe(false)
     await expect(isOrgFeatureEnabled(FEATURE_FLAGS.skills, 'org-1')).resolves.toBe(false)
     expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
   })
 
-  it('ignores a WorkOS key that happens to be configured', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: FEATURE_FLAGS.deepResearch }]))
-    await expect(isDeepResearchEnabledForOrg('org-1')).resolves.toBe(false)
-    expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
-  })
 })
 
 describe('the capabilities the agent reads per turn', () => {
-  it('deep research is OFF for a caller with no organization — it used to fail open', async () => {
-    await expect(isDeepResearchEnabledForOrg(undefined)).resolves.toBe(false)
-    await expect(isDeepResearchEnabledForOrg(null)).resolves.toBe(false)
-    expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
-  })
-
   it('tasks are OFF for a caller with no organization, the same way', async () => {
     await expect(isTaskAutomationEnabledForOrg(undefined)).resolves.toBe(false)
   })
 
-  it('both follow the organization’s flag', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: FEATURE_FLAGS.deepResearch }]))
-    await expect(isDeepResearchEnabledForOrg('org-1')).resolves.toBe(true)
-    await expect(isTaskAutomationEnabledForOrg('org-1')).resolves.toBe(false)
+  it('tasks follow the organization’s flag', async () => {
+    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: FEATURE_FLAGS.taskAutomation }]))
+    await expect(isTaskAutomationEnabledForOrg('org-1')).resolves.toBe(true)
   })
 })
 

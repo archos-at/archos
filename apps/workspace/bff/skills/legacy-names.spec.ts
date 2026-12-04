@@ -15,30 +15,37 @@ import {
   skillNameFamily,
   writtenMetadataKey,
 } from './legacy-names'
-import { PLATFORM_SKILLS } from './platform-skills'
 
-describe('builtin skill names written before the English names', () => {
-  it('maps every old name to a builtin skill that ships and never to itself', () => {
-    const shipped = new Set(PLATFORM_SKILLS.map((skill) => skill.name))
+describe('retired platform skill names', () => {
+  it('sends both retired PDF skills to office-pdf, which replaced them (ADR-0206)', () => {
+    expect(LEGACY_SKILL_NAMES).toEqual({ 'office-pdf-charts': 'office-pdf', 'office-html-pdf': 'office-pdf' })
     for (const [legacy, current] of Object.entries(LEGACY_SKILL_NAMES)) {
-      expect(shipped.has(current), current).toBe(true)
-      expect(shipped.has(legacy), `${legacy} must not ship beside its replacement`).toBe(false)
       expect(canonicalSkillName(legacy)).toBe(current)
+      expect(legacy).not.toBe(current)
     }
-    expect(canonicalSkillName('hygiene')).toBe('hygiene')
+    expect(canonicalSkillName('excalidraw-sketch')).toBe('excalidraw-sketch')
     expect(canonicalSkillName('an-org-skill')).toBe('an-org-skill')
   })
 
+  it('names no skill the seed dropped as a current name', () => {
+    for (const dropped of ['requirement-check', 'submission-check', 'existing-building', 'inspection-report-writer']) {
+      expect(Object.values(LEGACY_SKILL_NAMES)).not.toContain(dropped)
+    }
+    for (const alias of ['fire-safety', 'brandschutz', 'einreichcheck', 'bestand', 'pruefbericht-writer']) {
+      expect(canonicalSkillName(alias), alias).toBe(alias)
+    }
+  })
+
   it('lists the old names of a skill for the slash menu', () => {
-    expect(legacyNamesOf('submission-check')).toEqual(['einreichcheck'])
-    expect(legacyNamesOf('hygiene')).toEqual([])
+    expect(legacyNamesOf('office-pdf')).toEqual(['office-pdf-charts', 'office-html-pdf'])
+    expect(legacyNamesOf('excalidraw-sketch')).toEqual([])
   })
 
   it('names one skill by its current name and every old one, from either spelling', () => {
     const [legacy, current] = Object.entries(LEGACY_PLATFORM_SKILL_NAMES)[0]!
     expect(skillNameFamily(current)).toEqual([current, legacy])
     expect(skillNameFamily(legacy)).toEqual([current, legacy])
-    expect(skillNameFamily('hygiene')).toEqual(['hygiene'])
+    expect(skillNameFamily('excalidraw-sketch')).toEqual(['excalidraw-sketch'])
   })
 
   it('is the table the Python agent resolves with', () => {
@@ -67,7 +74,7 @@ describe('house skills stored under their old names', () => {
     ]
     expect(findSkillNamed(both, current)?.id).toBe('new')
     expect(findSkillNamed(both, legacy)?.id).toBe('old')
-    expect(findSkillNamed([{ name: legacy, id: 'old' }], 'hygiene')).toBeUndefined()
+    expect(findSkillNamed([{ name: legacy, id: 'old' }], 'excalidraw-sketch')).toBeUndefined()
   })
 })
 

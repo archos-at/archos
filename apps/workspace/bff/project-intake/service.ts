@@ -1,5 +1,6 @@
 import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
 import 'server-only'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { projectLawFor } from '@/lib/base-knowledge/context/project-law'
 import { lawWithheldAt } from './classification'
 import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
@@ -384,7 +385,23 @@ export async function completeIntake(session: AuthorizedSession, projectId: stri
   }
   const completed = await completeProjectIntake(session.organizationId, projectId, session.userId, new Date())
   await onIntakeCompleted({ organizationId: session.organizationId, intakeId: row.id })
-  return viewOf(session, completed ?? (await requireIntake(session.organizationId, projectId)))
+  const view = await viewOf(session, completed ?? (await requireIntake(session.organizationId, projectId)))
+  if (completed) {
+    captureServer({
+      event: 'project_setup_completed',
+      distinctId: session.userId,
+      organizationId: session.organizationId,
+      properties: {
+        mode: view.mode,
+        documents_read: view.counts.documentsRead,
+        suggested: view.counts.suggested,
+        contradictions: view.counts.contradictions,
+        decisive_open: view.counts.decisiveOpen,
+        open_questions: view.openQuestions.length,
+      },
+    })
+  }
+  return view
 }
 
 async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {

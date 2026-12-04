@@ -12,6 +12,7 @@ from agent.tools.drawings import measure_register
 from agent.tools.drawings import sheet_source
 from agent.tools.drawings import tape
 from agent.tools.drawings.tape import TapeRequest
+from agent.tools.look.resolve import Resolved
 
 COLLECTION = "project_p1"
 FILE = "floor.pdf"
@@ -53,12 +54,12 @@ def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     sheet_source.clear_cache()
 
 
-def _request(operation: str, points: list[Any]) -> TapeRequest:
-    return TapeRequest(file_name=FILE, collection=COLLECTION, page=1, operation=operation, points=points)
+def _request(operation: str, points: list[Any], what: str | None = None) -> TapeRequest:
+    return TapeRequest(file_name=FILE, collection=COLLECTION, page=1, operation=operation, points=points, what=what)
 
 
 async def _loaded() -> sheet_source.LoadedSheet:
-    loaded = await sheet_source.load_resolved_sheet(tape.Resolved(FILE, COLLECTION), 1)
+    loaded = await sheet_source.load_resolved_sheet(Resolved(FILE, COLLECTION), 1)
     assert not isinstance(loaded, str), loaded
     return loaded
 
@@ -151,6 +152,8 @@ async def test_a_refusal_carries_a_code_the_interface_words_and_the_text_a_model
         ("two_regions", False, "two_regions"),
         ("too_flat", False, "too_flat"),
         ("too_dense", False, "too_dense"),
+        ("no_room", False, "no_room"),
+        ("no_symbol", False, "no_symbol"),
         ("other", False, "other"),
     ],
 )
@@ -213,3 +216,85 @@ async def test_a_file_that_cannot_be_read_is_a_refusal_with_its_sentence(looked_
 def test_points_are_bounded_pairs(points) -> None:
     with pytest.raises(ValueError):
         _request("path", points)
+
+
+async def test_a_drawing_the_bff_names_by_id_is_read_by_that_id(looked_up) -> None:
+    document_id = "bbbbbbbb-0000-4000-8000-00000000000b"
+    request = TapeRequest(
+        file_name=FILE, collection=COLLECTION, document_id=document_id, page=1, operation="distance", points=CORNERS[:2]
+    )
+
+    with turn_file_kinds.stating(frozenset({"pdf"})):
+        await tape.run_tape(request)
+
+    assert looked_up[0]["query"]["documentId"] == document_id
+
+
+async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_polygon_takes(looked_up) -> None:
+    loaded = await _loaded()
+    request = _request("room", [FLOOR.share(2.0, 1.0)])
+
+    data = tape.measured(loaded, request)["measurement"]
+    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+
+    assert answered and f"area: {data['value']:.3f} m²" in text
+    assert data["value"] == pytest.approx(12.0, abs=1e-3) and data["unit"] == "m2"
+    assert len(data["points"]) == 4 and data["room"] == ["Wohnen"]
+    assert data["printedCheck"] == {"text": "12,00 m2", "agrees": True}
+    assert measure_register.shape_of(measured).quantity == "area"
+
+
+async def test_a_count_takes_two_corners_and_answers_the_example_apart_from_the_others(looked_up) -> None:
+    loaded = await _loaded()
+
+    found = tape.measured(loaded, _request("count", [FLOOR.share(7.4, 1.9), FLOOR.share(5.9, 0.7)]))["count"]
+
+    assert found["total"] == 0 and found["boxes"] == [] and found["withExample"] == 1 and len(found["example"]) == 4
+
+
+@pytest.mark.parametrize(("operation", "points"), [("room", 2), ("count", 4)])
+async def test_a_room_takes_one_point_and_a_count_at_most_three(looked_up, operation, points) -> None:
+    loaded = await _loaded()
+
+    assert "noNumber" in tape.measured(loaded, _request(operation, CORNERS[:1] * points))
+
+
+async def test_a_count_from_one_point_counts_the_symbol_pointed_at_on_the_whole_page(looked_up) -> None:
+    loaded = await _loaded()
+
+    found = tape.measured(loaded, _request("count", CORNERS[:1]))["count"]
+
+    assert found["within"] == [0.0, 0.0, 1.0, 1.0] and len(found["example"]) == 4
+    assert found["unsure"] == [] and found["read"] is False and found["lookedFor"] is None
+
+
+async def test_a_count_in_words_without_the_model_says_it_could_not_look_and_never_shows_zero(looked_up) -> None:
+    loaded = await _loaded()
+
+    answer = tape.measured(loaded, _request("count", [], what="doors"))
+
+    assert "count" not in answer
+    assert "could not be looked at just now" in answer["noNumber"]["reason"]
+    assert "not a count of zero" in answer["noNumber"]["reason"]
+
+
+async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_states_it(looked_up) -> None:
+    loaded = await _loaded()
+    request = _request("rooms_detected", [])
+
+    data = tape.measured(loaded, request)["rooms"]
+    text, answered, measured = measure_register.answer(loaded, tape.arguments_of(request))
+
+    assert answered and measured is None
+    assert len(data["rooms"]) == 4 and f"rooms_detected: {len(data['rooms'])} room(s) on page 1" in text
+    living = next(room for room in data["rooms"] if room["stamp"] == ["Wohnen"])
+    assert living["printedArea"] == "12,00 m2" and living["measurement"]["printedCheck"]["agrees"] is True
+    assert f"{living['measurement']['value']:.3f} m²" in text
+    assert all(len(room["points"]) >= 4 and len(room["labelAt"]) == 2 for room in data["rooms"])
+    assert data["scales"][0]["ratio"] == pytest.approx(100, rel=1e-3) and data["capped"] is False
+
+
+def test_only_rooms_detected_goes_without_points() -> None:
+    assert _request("rooms_detected", []).points == []
+    with pytest.raises(ValueError):
+        _request("snap", [])

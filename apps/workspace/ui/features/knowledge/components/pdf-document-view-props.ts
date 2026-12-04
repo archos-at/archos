@@ -17,7 +17,9 @@ export interface PdfDocumentViewProps {
   bleed?: boolean
   pageOverlay?: (page: number) => ReactNode
   toolbarLead?: ReactNode
-  focus?: { page: number; y: number; key: string | number; instant?: boolean } | null
+  toolbarLeadFirst?: boolean
+  stageHead?: ReactNode
+  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number } | null
   onViewport?: (viewport: { page: number; y: number }) => void
   className?: string
 }

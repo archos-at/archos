@@ -102,6 +102,28 @@ describe('ProjectIntakeWizard — FB-13 conflict check', () => {
   })
   afterEach(() => localStorage.clear())
 
+  it('a fast second press on Weiter never saves past the review step it just revealed', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const stub = stubFetch()
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({ answers: REQUIRED_ANSWERS, currentStep: REVIEW_STEP - 1 })
+    )
+    renderWizard(false)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    const save = await screen.findByRole('button', { name: /save/i })
+    fireEvent.click(save)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(putProfileCalls(stub)).toHaveLength(0)
+
+    now.mockReturnValue(1_600)
+    fireEvent.click(save)
+    await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    now.mockRestore()
+  })
+
   it('flag OFF: Save persists immediately with no consistency check', async () => {
     const user = userEvent.setup()
     const stub = stubFetch()

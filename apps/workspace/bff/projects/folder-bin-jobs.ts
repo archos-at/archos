@@ -10,7 +10,7 @@ import { redispatchPublishedVersion } from '@/lib/documents/lifecycle'
 import { markDocumentIngestFailed } from '@/lib/documents/repository'
 import { dispatchDocument } from '@/lib/documents/document-dispatch'
 import { INGEST_DISPATCH_FAILED_MESSAGE } from '@/lib/documents/ingest-dispatch'
-import { shelfProjectId, type SharedShelf } from '@/lib/documents/shelf'
+import { shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import {
   recordJobFailure,
   type JobAttempt,
@@ -21,6 +21,7 @@ import {
 } from '@/lib/jobs-queue/types'
 import { inPool } from '@/lib/utils/in-pool'
 import { binPolicyOf, shelfOfBinPayload } from './bin-shelf'
+import { asBinRequester } from './bin-requester'
 import { BACKEND_CONCURRENCY, purgeChunksOf, returnFromBin } from './folder-bin'
 import {
   findBinEntryById,
@@ -39,7 +40,7 @@ export const PURGE_SLICE_DOCUMENTS = 50
 
 async function reingestRestored(
   organizationId: string,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   target: string,
   doc: Document
 ): Promise<'queued' | 'failed'> {
@@ -72,12 +73,20 @@ async function reingestRestored(
   }
 }
 
-export async function runRestoreFolderSlice(
+export function runRestoreFolderSlice(
   session: AuthorizedSession,
   payload: RestoreFolderBinPayload
 ): Promise<JobSliceResult<RestoreFolderBinPayload>> {
-  const { organizationId } = session
   const shelf = shelfOfBinPayload(payload)
+  return asBinRequester(session, shelf, () => restoreFolderSlice(session, shelf, payload))
+}
+
+async function restoreFolderSlice(
+  session: AuthorizedSession,
+  shelf: DocumentShelf,
+  payload: RestoreFolderBinPayload
+): Promise<JobSliceResult<RestoreFolderBinPayload>> {
+  const { organizationId } = session
   const policy = binPolicyOf(shelf)
   if (!(await policy.requesterMayRestore(session))) {
     console.warn(`[folder-bin] restore of ${payload.folderId}: the requester no longer has access; stopping`)

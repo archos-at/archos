@@ -14,14 +14,14 @@ mail, confirmed by their domain, is filed directly), and its text becomes an
 A file goes to one of two places, and the place decides who can use it:
 
 - **The project's Ablage** — the project's file storage. Files here are shared with everyone who has access to the project and searched by every chat in it (`proj_{projectId}` collection). The Ablage's header is one row under its title: the search, **„Auswählen“**, the bin (the Papierkorb opens as a window over the page), **„Hochladen“** and **⋯**, and under it the places „Dateien“, „E-Mail-Eingang“ and „Offene Punkte“. The head stays put when you switch places: the title is „Ablage“ on each of them, the place you are in is the underlined word, and a place's own tools take the same row (on the E-Mail-Eingang „Adresse kopieren“ and „Mehr zur Adresse“, on Offene Punkte „Protokoll exportieren“), so only the content under the places changes. Every place starts that row with its search, in the same place and as wide: „In der Projektablage suchen …“ on Dateien, „Im E-Mail-Eingang suchen …“ and „In den offenen Punkten suchen …“ on the other two; each searches what its own place lists, and Escape clears it. Upload with **„Hochladen“** (its menu offers **„Dateien auswählen“** and **„Ordner hochladen“**, and in a project, under „E-Mails“, **„Per E-Mail senden …“** and **„Outlook-Archiv importieren …“**), or by dropping files anywhere on the file area (the foot of the upload menu says so, with the formats and the size limit); on a phone „Hochladen“ floats over the foot of the list. The Bürobibliothek has the same controls for the whole office (see [The Bürobibliothek](#the-bürobibliothek-adr-0024)).
-- **Meine Ablage** — your own files (`personal_{org}__{user}` collection). Only you see them: not your colleagues, not an administrator. Open it from the rail's **„Persönlich“** side, with the same head and controls as a project's Ablage (folders, upload, preview, search, delete): over the title **„Meine Ablage“** stands „Persönlich · Nur Sie“, and when you open a folder the head stays where it is and the way to the folder is the line under it, ← one level up at its start. Your own connected agent can work in it with your rights; a project chat never draws on it. Deleting a file here deletes it at once: Meine Ablage has no Papierkorb (ADR-0193), and the dialog says so („Meine Ablage hat keinen Papierkorb …“, **„Endgültig löschen“**) before you confirm.
+- **Meine Ablage** — your own files (`personal_{org}__{user}` collection). Only you see them: not your colleagues, not an administrator. Open it from the rail's **„Persönlich“** side, with the same head and controls as a project's Ablage (folders, upload, preview, search, delete): over the title **„Meine Ablage“** stands „Persönlich · Nur Sie“, and when you open a folder the head stays where it is and the way to the folder is the line under it, ← one level up at its start. Your own connected agent can work in it with your rights; a project chat never draws on it. Deleting a file or a folder here moves it to Meine Ablage's own **Papierkorb**, as in a project: the toast says until when it can be restored and offers **„Rückgängig“**, and the bin glyph in the head opens the bin, which only you see. For 14 days you can restore what you deleted, to the folder it came from (or the top of Meine Ablage when that folder is gone), or delete it for good at once; a legal hold stops the final deletion.
 - **A chat** — drop files anywhere over the conversation („Dateien zum Hochladen ablegen“), paste them, or pick them with the paperclip. They stay in that conversation (`s_{conversationId}` collection), and the line under their chips says so: „Hier hochgeladene Dateien gelangen in die private Sitzung, sofern nicht entfernt.“ The chips, **Dateien verwalten** and the touch menu are described in [the chat guide](chat.md#the-composer).
 
 In a project chat that already has a file attached, **Dateien verwalten** also offers **„Hochladen nach“** with **„Projektwissen“** and **„Private Sitzung“**. It starts on „Projektwissen“, so a file added there with **„+ Datei hinzufügen“** goes into the project's Ablage, not into the chat; pick „Private Sitzung“ to keep it in the conversation. A project file listed there is deleted in the Ablage („Projektdateien löschen Sie in den Projektdateien.“), not in the dialog.
 
 Every way of uploading takes several files at once.
 
-In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen.
+In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen. Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
 
 ### Folders
 
@@ -38,7 +38,7 @@ Each of these is a write in the folder. In a folder whose access list gives you 
 
 Renaming or moving a folder rewrites the stored path of everything beneath it in the same transaction, so a deeply nested document is never left pointing at a path that no longer exists.
 
-**Moving a document between folders** is in the document's own `⋯` menu, under `Move to folder`. Until now a file was filed once, at upload, and stayed there: a document dropped in the wrong folder — or uploaded before the folder existed — could not be re-filed at all. Each destination is listed by its full path (`Brandschutz / Fluchtwege`), because two branches of a tree can both hold a *Fluchtwege*; the folder the document is in now carries a check and cannot be picked; and **All Files** is a real destination, so a document can be taken back out of every folder. The move also re-files the document on the assistant's side, so what ARCHOS says about where a document lives follows it immediately (see ADR-0049).
+**Moving a document between folders** is in the document's own `⋯` menu, under `Move to folder`. Until now a file was filed once, at upload, and stayed there: a document dropped in the wrong folder — or uploaded before the folder existed — could not be re-filed at all. Each destination is listed by its full path (`Brandschutz / Fluchtwege`), because two branches of a tree can both hold a *Fluchtwege*; the folder the document is in now carries a check and cannot be picked; and **All Files** is a real destination, so a document can be taken back out of every folder. A folder holds each name once (see [Names are unique within a folder](#names-are-unique-within-a-folder)), so a move into a folder that already holds the document's name asks first. The move also re-files the document on the assistant's side, so what ARCHOS says about where a document lives follows it immediately (see ADR-0049).
 
 **The assistant knows your folders.** When you file a document, the folder travels
 with it into the knowledge base, so the agent can answer "welche Unterlagen habe
@@ -90,6 +90,23 @@ project's intake answers say it should have, and that no file is linked to yet.
 Being read is not the same as being known to be a particular document. A file
 you uploaded but have not yet linked to its role still appears here, because
 ARCHOS cannot tell that it is the Energieausweis until you link it.
+
+Also at the top level, the sheet index („Planliste“) lists the drawing sheets of the project's
+PDFs, one line per sheet, however the files are named: „EP-03 · Grundriss EG ·
+Index C · 1:100“, then the file and its page. ARCHOS looks at every page of an
+uploaded PDF once to tell what it shows (Grundriss, Schnitt, Ansicht, Lageplan,
+Detail) and where its Plankopf is, and reads the Plannummer, Index and Maßstab
+from the text printed in that Plankopf. What is not printed there stays empty
+(„Ohne Plannummer“); ARCHOS never fills it in. When another file prints the
+same Plannummer with a later Index, the line says so („Index D liegt in …
+vor“), and that file is offered as the newer Fassung („Ist das eine neuere
+Fassung von …?“, below), even when the two file names have nothing in common.
+When ARCHOS read no Plannummer at all, it compares the new plan with the
+project's existing plans by eye and offers the one that shows the same drawing
+(„Die beiden Blätter zeigen dieselbe Zeichnung“); you confirm or refuse it as
+any other suggestion. A scanned plan without a text layer has no Plannummer in
+the Planliste. You can ask
+ARCHOS for the Planliste in the chat too („Welche Grundrisse liegen vor?“).
 
 In the list view, folder rows carry the same state in short form: „2
 fehlgeschlagen“, „3 werden gelesen“, or „Alles gelesen“ when everything ARCHOS is
@@ -227,7 +244,10 @@ without a drag.
 Every move says where it went, with **Rückgängig** to put it back. When a move
 cannot happen, ARCHOS says why: a folder you may only read (it turns red while
 you hold something over it), a folder of the same name already there, or a
-folder someone has just deleted.
+folder someone has just deleted. When the folder already holds a document of
+that name, ARCHOS asks what happens: „Ersetzen“ makes the moved file the next
+Fassung of the document already there, „Beide behalten“ moves it in under the
+next free name, „Überspringen“ leaves it where it is.
 
 Dragging a file inside ARCHOS never starts an upload: a drag carrying files from
 your desktop and a drag carrying a document already here are different things to
@@ -242,6 +262,35 @@ A folder you may only read takes nothing: a file in it cannot be dragged out,
 and the overlay says „Nur lesen“ in red instead of offering a drop that the
 server would refuse. A second drop while an upload is still running waits its
 turn, and ARCHOS says that it will follow, rather than dropping it.
+
+## Names are unique within a folder
+
+A folder holds each name once, the way the Finder and Explorer do: `Plan.pdf`
+and `plan.pdf` are the same name, and so are the two ways a Mac and Windows
+write `ä`. The same name in another folder is another document, with its own
+Fassungen, tags, answers and citations: `Bestand/Grundriss EG.pdf` and
+`Entwurf/Grundriss EG.pdf` are two documents, and ARCHOS keeps them apart.
+The top level of the Ablage counts as a folder of its own.
+
+When a file comes into a folder that already holds its name, by an upload or a
+move, ARCHOS asks, per file:
+
+- **„Ersetzen“**: the file becomes the next Fassung of the document already
+  there. The earlier Fassung stays readable, and the document keeps its name,
+  citations and assignments.
+- **„Beide behalten“**: the file comes in beside it under the next free name,
+  `Plan 2.pdf` (or `Plan 3.pdf` when `Plan 2.pdf` is taken).
+- **„Überspringen“**: nothing is uploaded or moved.
+
+For several files at once, **„Für alle anwenden“** takes one choice for all of
+them. The list shows every file with its whole path, wraps long names instead
+of cutting them, and **„Kopieren“** copies all the paths, one per line. A file
+restored from the Papierkorb into a folder that now holds its name comes back
+beside it under the next free name. Renaming a document to a name its folder
+already holds is refused in the rename field: „In diesem Ordner heißt schon ein
+Dokument „…“. Wählen Sie einen anderen Namen.“ ARCHOS meets the same rule: when
+it proposes a move or a rename onto a name the folder holds, it asks you rather
+than replacing anything.
 
 ## Sorting the root folder into folders
 
@@ -280,6 +329,16 @@ file and is never rewritten. The point of it is that you can go back and work on
 the ORIGINAL on the office server, instead of downloading a copy that diverges
 from the moment you save it.
 
+**Every file of the tree arrives.** A name that repeats in different folders of
+the upload is a document in each of them, so a project folder from the office
+server with hundreds of repeated names (`Bestand/…` and `Entwurf/…`) arrives
+whole. A file whose name its target folder already holds is asked about in one
+block, „3 Namen sind in ihren Ordnern schon vergeben“, with „Ersetzen“
+preselected and „Beide behalten“ and „Überspringen“ beside it; two files of the
+upload whose names meet in one folder (`Plan.pdf` and `plan.pdf`) come in under
+the next free name unless you skip one. A file identical to the document
+already there is skipped as unchanged.
+
 Very large drops are bounded (files, depth, and a time limit). When a bound is
 reached you are told the upload is incomplete rather than left with a silently
 partial one — a bulk upload that quietly took the first half is worse than one
@@ -301,11 +360,12 @@ stays readable; ARCHOS answers from the new one, notes what changed, and the
 document's preview shows the history. An unticked file still uploads, as a
 document of its own, and a link can be undone later („Verknüpfung lösen“).
 
-- **One block for every new Fassung.** A file of the same name and a file that
-  continues a document under another name are both a new Fassung, so the dialog
-  asks them in one block, „39 neue Fassungen“, each group saying why ARCHOS
-  thinks so: „Gleicher Name“ (one box for all of them; unticked, they are not
-  uploaded) and „Namensreihe“ (index or date in the name).
+- **One block for every new Fassung under another name.** A file that
+  continues a document under another name is asked in one block, „39 neue
+  Fassungen“, saying why ARCHOS thinks so: „Namensreihe“ (index or date in the
+  name). A file of the same name in the same folder is not in this block: it is
+  in the block of names the folder already holds, with „Ersetzen“ preselected
+  (see [Names are unique within a folder](#names-are-unique-within-a-folder)).
 - **One decision for a whole export.** An ArchiCAD publisher export of forty
   files is one list under one box that stays in sight while you scroll, with a
   count: „Alle 34 als neue Fassung“, „33 von 34 als neue Fassung“. The rows are
@@ -373,8 +433,10 @@ File names in ZIPs made by very old Windows versions, which did not mark their
 names as UTF-8, can show garbled umlauts; renaming the folder in ARCHOS fixes it.
 
 **Re-uploading a file that is already there makes it the next Fassung.** Dropping a corrected
-document under the same name into the same project, the Bürobibliothek, or the same chat
-points the existing document at the new bytes and re-indexes it: the document
+document under the same name into the folder that holds it, in a project, the Bürobibliothek or
+Meine Ablage, and choosing „Ersetzen“ (preselected when a folder upload asks), or into the same
+chat, where a name is replaced without asking (a chat has no folders), points the existing
+document at the new bytes and re-indexes it: the document
 keeps its identity, so citations, chat subjects and folder placement all
 survive, and the organization is charged for one copy rather than two. The
 previous Fassung's thumbnail and parsed model are discarded with it, so nothing
@@ -385,13 +447,10 @@ as failed and search keeps finding the previous Fassung until a working file
 replaces it, while the download already returns the new file. The preview says
 so under the failure reason, for a document with more than one Fassung. A file
 that fails partway through indexing leaves none of its passages behind, and two
-people re-uploading one name at once end with the Fassung indexed last. The database
-enforces one live document per name and collection, so two uploads racing each
-other cannot recreate the duplicate either. This is the behaviour the
-ingestion pipeline already had — it replaces a document's passages by filename —
-and the file list now agrees with it. Before, a re-upload left the first entry
-listed and downloadable but findable by nothing, because its passages had been
-replaced by the second one's.
+people re-uploading one name into one folder at once end with the Fassung indexed
+last. The database enforces one live document per name and folder, so two uploads
+racing each other cannot create the duplicate either. The same name in another
+folder is another document, and uploading it there changes nothing here.
 
 The browser-side duplicate warning above is a convenience and is per-browser: it
 is remembered locally, so it does not appear in a different browser or a private
@@ -562,8 +621,9 @@ release is yours to decide.
 Open it and there is **one list, newest first, numbered „Fassung 3“, „Fassung
 2“, „Fassung 1“**. It merges two kinds of history:
 
-- **Uploads under the same name.** Uploading a corrected file under the name
-  that already exists makes it the next Fassung; the earlier one stays readable.
+- **Uploads under the same name.** Uploading a corrected file into the folder
+  that holds its name, with „Ersetzen“, makes it the next Fassung; the earlier
+  one stays readable.
   Only Fassungen that were published can be opened as files; a draft opens as
   text.
 - **Older documents under other names.** Offices name every state with its index
@@ -581,6 +641,20 @@ vergleichen** (what changed line by line), **Vergleichen** (beside the current
 Fassung: side by side, overlaid or swiped) and **Verknüpfung lösen** (for people
 who may edit the folder; only for the document this one replaces directly).
 
+**Vergleichen** opens both Fassungen at once, in the view that shows the drawing
+largest for its format: a landscape plan on a wide screen opens **Überlagert**,
+a portrait sheet **Nebeneinander**, and on a phone the two sheets stand one
+above the other. Once you choose a view yourself, the comparison opens in it
+from then on. The list beside them can be folded away with the button at its
+top or the key **L**; the numbered markers stay on the plan, a slim strip with
+the count opens the list again, and the comparison remembers whether you
+folded it. The list starts with the changes that matter, numbered as on
+the sheet; title-block changes and the like sit under „Vermutlich keine
+Planänderung“. Open marks of the older Fassung follow the changes. When ARCHOS
+shows a comparison in the chat, the card names the plan and the page, lists the
+changes that matter first and counts the minor ones in one line; a click on the
+card opens the same comparison at that page.
+
 Above the timeline, **ARCHOS's suggestion.** When ARCHOS thinks a document is a
 newer Fassung of another, it asks „Ist das eine neuere Fassung von …?“ and says
 why: the drawing number and index in the title block (Plankopf), the index and
@@ -589,7 +663,7 @@ differ. „Ja, neuere Fassung“ links them, „Nein“ is remembered. Anyone wh
 edit the folder can answer.
 
 People assigned to the older document, and whoever uploaded it, get a note in the
-inbox when a newer Fassung is linked or uploaded under the same name, if they
+inbox when a newer Fassung is linked or uploaded over it, if they
 may open the newer one (see „The inbox“ in the chat guide).
 
 ### ARCHOS notices a new Fassung
@@ -812,7 +886,11 @@ rows. What is specific to the office:
   it can be restored to where it was, and read again, then it is deleted for good.
   Every member sees the bin; restoring and „Endgültig löschen“ need
   `org:office_shelf:manage`. A folder or document under a legal hold cannot be
-  deleted. Normen & Richtlinien keep their own way out: deleting a topic moves its
+  deleted. In every Papierkorb (a project's, the Bürobibliothek's and Meine
+  Ablage's) you can tick several entries and **„Wiederherstellen“** them together,
+  and whoever may delete for good there finds **„Papierkorb leeren“**, which first
+  asks how many entries go for good; both run on the server and report in one toast,
+  naming what stays (a legal hold, a missing right, a folder name already taken). Normen & Richtlinien keep their own way out: deleting a topic moves its
   norms up a level as before, and a norm is removed with its own „Entfernen“ there,
   not through the bin (a deleted norm's project reference reads „entfernt“ while it
   lies in the bin).

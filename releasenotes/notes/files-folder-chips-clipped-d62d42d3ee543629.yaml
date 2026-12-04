@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-08-20
 fixes:
   - >
     The folder chips above the file list in Dateien are readable again. In

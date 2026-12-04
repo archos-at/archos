@@ -1,5 +1,6 @@
 ---
 # area: projects
+# date: 2026-11-14
 operators:
   - >
     A refused delivery to a project address now says at which step it failed and why, in PostHog and in

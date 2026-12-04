@@ -1,6 +1,6 @@
 import { BACK_PARAM } from '@/features/documents/lib/open-review'
 import { capturePosthog, type PostHogEvent } from '@/lib/analytics/posthog'
-import type { DocumentFilters, SearchBody, SearchHit, SearchKind, SearchResponse, SearchScopeQuery, SuggestDimension } from '@/lib/search/search-wire'
+import type { DocumentFilters, DocumentHit, SearchBody, SearchHit, SearchKind, SearchResponse, SearchScopeQuery, SuggestDimension } from '@/lib/search/search-wire'
 import type { SearchSurface } from './search-surface'
 
 export type SearchTelemetrySurface = 'palette' | 'page' | 'shelf' | 'composer'
@@ -74,6 +74,8 @@ export function searchIssuedProperties(surface: SearchTelemetrySurface, issued: 
   const text = issued.body.text?.trim() ?? ''
   const sections = Object.values(issued.response.sections)
   const total = sections.reduce((sum, section) => sum + (section?.total ?? 0), 0)
+  const documents = issued.response.sections.document?.hits ?? []
+  const matched = (reason: DocumentHit['matchedOn'][number]): number => documents.filter((hit) => hit.matchedOn.includes(reason)).length
   return {
     surface,
     session_source: 'ui',
@@ -89,6 +91,12 @@ export function searchIssuedProperties(surface: SearchTelemetrySurface, issued: 
     zero_results: total === 0,
     content_partial: issued.response.contentPartial,
     building: issued.response.building.length,
+    syntax: [...new Set((issued.response.understood?.parts ?? []).map((part) => part.kind))].sort().join(','),
+    similar_count: issued.response.sections.document?.similar ?? 0,
+    page_matched_name: matched('name'),
+    page_matched_reading: matched('reading'),
+    page_matched_content: matched('content'),
+    page_similar_only: documents.filter((hit) => hit.matchedOn.length === 1 && hit.matchedOn[0] === 'meaning').length,
     duration_ms: Math.round(issued.durationMs),
     sql_ms: issued.serverTiming.sqlMs === null ? null : Math.round(issued.serverTiming.sqlMs),
     content_ms: issued.serverTiming.contentMs === null ? null : Math.round(issued.serverTiming.contentMs),

@@ -462,8 +462,11 @@ class TestBrowseThroughWorkspaceSearch:
         return {"kind": "document", "id": filename, "filename": filename, "shelf": shelf, "passage": passage}
 
     @staticmethod
-    def _answer(hits, total=None):
-        return {"sections": {"document": {"hits": hits, "total": len(hits) if total is None else total}}}
+    def _answer(hits, total=None, similar=None):
+        section = {"hits": hits, "total": len(hits) if total is None else total}
+        if similar is not None:
+            section["similar"] = similar
+        return {"sections": {"document": section}}
 
     def _make_env(self, monkeypatch, answers):
         import agent.cards.surface_documents as surface_module
@@ -536,6 +539,19 @@ class TestBrowseThroughWorkspaceSearch:
         assert card["documents"][0]["snippet"] == "Grundriss Erdgeschoss"
         assert card["search"] == {"text": "Grundriss", "scope": "office"}
         assert "finds 8 document(s)" in output
+
+    async def test_the_count_leaves_out_the_hits_only_near_in_meaning_and_names_them_apart(self, monkeypatch):
+        self._make_env(
+            monkeypatch,
+            lambda scope: self._answer([self._hit("Brandschutzkonzept.pdf", "office_shelf")], total=12, similar=9),
+        )
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            output = await info.single_fn(
+                info.input_schema(query="Brandschutzkonzept", mode="many", shelf="office_shelf")
+            )
+
+        assert "finds 3 document(s) for 'Brandschutzkonzept', and 9 more only near in meaning" in output
 
     async def test_a_browse_of_one_shelf_links_that_shelf(self, monkeypatch):
         calls, _retriever, registry = self._make_env(

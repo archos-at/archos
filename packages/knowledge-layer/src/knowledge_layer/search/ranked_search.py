@@ -15,6 +15,7 @@ from .chunk_noise import noise_notice
 from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
+from .focus import turn_focus
 
 logger = logging.getLogger(__name__)
 
@@ -164,7 +165,8 @@ class RankedSearch:
             ),
             return_exceptions=True,
         )
-        *results, hyde_text = gathered
+        *per_collection, hyde_text = gathered
+        results = _channels(per_collection)
         if isinstance(hyde_text, Exception) or not hyde_text:
             return results, []
         try:
@@ -173,14 +175,12 @@ class RankedSearch:
                 return_exceptions=True,
             )
             logger.info("HyDE channel widened the pool with a %d-char draft for %r", len(hyde_text), self.query[:60])
-            return results, hyde_results
+            return results, _channels(hyde_results)
         except Exception:  # noqa: BLE001 - the first ranking is always a valid answer
             logger.warning("HyDE fan-out failed; keeping the first pool", exc_info=True)
             return results, []
 
     async def _retrieve_collection(self, entry, search_query: str | None = None):
-        from knowledge_layer.vector_store import without_files as qdrant_without_files
-
         coll = entry.collection
         retriever = self.engine.retriever
         coll_filters = (
@@ -197,37 +197,34 @@ class RankedSearch:
         )
         if self.hidden_revisions.get(coll) and getattr(result, "chunks", None):
             result = result.model_copy(
-                update={"chunks": qdrant_without_files(result.chunks, self.hidden_revisions[coll])}
+                update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
             )
         _tag_with_collection(result, entry)
-        if coll != self.base_collection:
-            result = await self._with_named_file(entry, result)
-        return result
+        named = await self._named_file(entry) if coll != self.base_collection else None
+        return [result] if named is None else [result, named]
 
-    async def _with_named_file(self, entry, result):
-        try:
-            from agent.common.focus_file import get_focused_file_name
+    def _named_selector(self) -> dict | None:
+        if self.args.file_name:
+            return {"file_name": {"$eq": self.args.file_name}}
+        focus = turn_focus()
+        return focus.selector() if focus else None
 
-            focused = self.args.file_name or get_focused_file_name()
-        except Exception:
-            focused = self.args.file_name
-        if not focused:
-            return result
+    async def _named_file(self, entry):
+        selector = self._named_selector()
+        if not selector:
+            return None
         try:
             named = await self.engine.retriever.retrieve(
                 query=self.query,
                 collection_name=entry.collection,
                 top_k=self.candidate_k,
-                filters={"file_name": {"$eq": focused}},
+                filters=selector,
             )
-            _tag_with_collection(named, entry)
-            if getattr(named, "success", False) and named.chunks:
-                result = result.model_copy(
-                    update={"chunks": list(named.chunks) + list(getattr(result, "chunks", []) or [])}
-                )
         except Exception:
             logger.debug("Named-file retrieve skipped for %s", entry.collection, exc_info=True)
-        return result
+            return None
+        _tag_with_collection(named, entry)
+        return named
 
     def _fused(self, channels: list):
         merged = fusion.merge_results(
@@ -318,13 +315,15 @@ class RankedSearch:
             from agent.common.retrieval_status import emit_retrieval_requery
 
             emit_retrieval_requery(query_count=len(verdict.queries))
-            extra = await asyncio.gather(
-                *(
-                    self._retrieve_collection(entry, alternative)
-                    for alternative in verdict.queries
-                    for entry in self.targets
-                ),
-                return_exceptions=True,
+            extra = _channels(
+                await asyncio.gather(
+                    *(
+                        self._retrieve_collection(entry, alternative)
+                        for alternative in verdict.queries
+                        for entry in self.targets
+                    ),
+                    return_exceptions=True,
+                )
             )
             widened = self._fused([*results, *extra])
             widened, widened_noise = fusion.pool_without_noise(widened, enabled=self.engine.drop_noise)
@@ -345,13 +344,14 @@ class RankedSearch:
     def _answer_budget(self, merged, pool) -> tuple[Any, str]:
         pre_cap_count = len(merged.chunks)
         groups_trailer = ""
+        ordered = fusion.open_file_first(merged.chunks, self.max_per_document, reserve=pool)
         if self.args.grouping:
-            every_group = group_by_document(merged.chunks, pool)
+            every_group = group_by_document(ordered, pool)
             groups = every_group[: self.top_k]
             capped = [group.best for group in groups]
             groups_trailer = render_document_groups(groups, sum(group.passages for group in every_group))
         else:
-            capped = fusion.apply_diversity_cap(merged.chunks, self.top_k, self.max_per_document)
+            capped = fusion.apply_diversity_cap(ordered, self.top_k, self.max_per_document)
         self.dropped_by_cap = max(0, pre_cap_count - len(capped))
         return merged.model_copy(update={"chunks": capped}), groups_trailer
 
@@ -438,6 +438,10 @@ class RankedSearch:
         logger.info(f"Knowledge search returned {len(merged.chunks)} chunks")
         logger.debug(f"Formatted result for LLM:\n{formatted[:500]}...")
         return formatted
+
+
+def _channels(gathered) -> list:
+    return [channel for item in gathered for channel in (item if isinstance(item, list) else [item])]
 
 
 def _cross_lingual_query(query: str) -> str:

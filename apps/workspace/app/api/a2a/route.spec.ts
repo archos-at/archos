@@ -347,8 +347,8 @@ describe('A2A 0.3, for clients that send no version', () => {
 })
 
 describe('transport', () => {
-  it('answers GET with 405: the card is at /.well-known/agent-card.json', async () => {
-    const response = await GET()
+  it('answers GET with 405: the card is at /.well-known/agent-card.json', () => {
+    const response = GET()
     expect(response.status).toBe(405)
     expect(response.headers.get('allow')).toBe('POST')
   })

@@ -3,13 +3,20 @@ import {
   type StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
+import { workParts } from './work-sentence'
 
-export const liveLine = (
-  steps: readonly Pick<StoredThinkingStep, 'turnEvent'>[],
-  t: StepEventTranslator
-): string | null => {
+type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope'>
+
+const actionLine = (step: LiveStep, t: StepEventTranslator): string | null => {
+  if (step.kind !== 'action' || !step.action || step.scope === 'deep') return null
+  const parts = workParts(t, step.action)
+  const line = [parts.verb, parts.object].filter(Boolean).join(' ')
+  return line ? `${line} …` : null
+}
+
+export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator): string | null => {
   for (let i = steps.length - 1; i >= 0; i -= 1) {
-    const text = stepEventLiveText(steps[i], t)
+    const text = actionLine(steps[i], t) ?? stepEventLiveText(steps[i], t)
     if (text) return text
   }
   return null

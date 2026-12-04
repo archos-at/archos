@@ -195,7 +195,7 @@ What changed with it:
   takes either.
 * Bad, because a Bun worker's memory grows with every file it runs and nothing
   replaces it past a limit: the whole suite in one run lost workers on 15 GB.
-  The suite runs as eight timed shards, locally too.
+  The suite runs as four timed shards, locally too.
 * Bad, because the runner is a canary until the next release.
 * Neutral, because `apps/cms` and `deploy/pulumi` keep vitest for now; their
   suites are small and node-only.

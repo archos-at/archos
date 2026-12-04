@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-09-22
 fixes:
   - >
     The few fixed messages Piloti sends without research, such as a

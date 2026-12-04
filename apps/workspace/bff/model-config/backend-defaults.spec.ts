@@ -60,19 +60,19 @@ describe('getGroupDefaultSources — the inherited-default merge', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ llms }) }))
 
   it('takes the platform default where one is pinned, the workflow model otherwise, and says which', async () => {
-    backendReports({ clarifier_llm: 'yaml/clarifier', research_llm: 'yaml/research' })
-    getPlatformModelDefaults.mockResolvedValue({ shallow_research: 'platform/research' })
+    backendReports({ vlm: 'yaml/vision', research_llm: 'yaml/research' })
+    getPlatformModelDefaults.mockResolvedValue({ agent: 'platform/research' })
     const sources = await getGroupDefaultSources()
-    expect(sources.clarifier).toEqual({ model: 'yaml/clarifier', source: 'workflow' })
-    expect(sources.shallow_research).toEqual({ model: 'platform/research', source: 'platform' })
-    expect(sources.memory_reflection).toEqual({ model: null, source: null })
-    expect((await getGroupDefaults()).shallow_research).toBe('platform/research')
+    expect(sources.vision).toEqual({ model: 'yaml/vision', source: 'workflow' })
+    expect(sources.agent).toEqual({ model: 'platform/research', source: 'platform' })
+    expect(sources.small).toEqual({ model: null, source: null })
+    expect((await getGroupDefaults()).agent).toBe('platform/research')
   })
 
   it('falls back to the workflow layer when the platform table cannot be read', async () => {
     backendReports({ research_llm: 'yaml/research' })
     getPlatformModelDefaults.mockRejectedValue(new Error('db down'))
-    expect((await getGroupDefaultSources()).shallow_research).toEqual({ model: 'yaml/research', source: 'workflow' })
+    expect((await getGroupDefaultSources()).agent).toEqual({ model: 'yaml/research', source: 'workflow' })
   })
 
   it('splits a multi-LLM group default into its ids', () => {

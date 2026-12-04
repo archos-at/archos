@@ -9,10 +9,15 @@ vi.mock('@/lib/jobs-queue/repository', () => ({ insertJobIfAbsent: vi.fn() }))
 import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { revisionNoticeId } from './notice'
+import { revisionNoticeId } from './settings'
 import { insertRevisionNotice, planRevisionNotice } from './queue'
 
-const request = { organizationId: 'org-1', actorUserId: 'editor', newerId: 'doc-b', olderId: 'doc-a' }
+const request = {
+  organizationId: 'org-1',
+  actorUserId: 'editor',
+  newerId: 'doc-b',
+  olderId: 'doc-a',
+}
 const NOW = new Date('2026-10-21T10:00:00Z')
 
 beforeEach(() => {
@@ -34,7 +39,12 @@ describe('planRevisionNotice', () => {
       priority: BFF_JOB_PRIORITY.bulk,
       jobId: noticeId,
       notBefore: new Date('2026-10-21T10:02:00Z'),
-      payload: { noticeId, newerId: 'doc-b', olderId: 'doc-a', actor: { userId: 'editor', email: null } },
+      payload: {
+        noticeId,
+        newerId: 'doc-b',
+        olderId: 'doc-a',
+        actor: { userId: 'editor', email: null },
+      },
     })
   })
 
@@ -64,7 +74,7 @@ describe('planRevisionNotice', () => {
 })
 
 describe('insertRevisionNotice', () => {
-  it('stores the row in the caller\'s transaction', async () => {
+  it("stores the row in the caller's transaction", async () => {
     const tx = {} as never
     const job = (await planRevisionNotice(request, NOW))!
 

@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-17
 features:
   - >
     Dateien now says which documents still have open Anmerkungen, and how many

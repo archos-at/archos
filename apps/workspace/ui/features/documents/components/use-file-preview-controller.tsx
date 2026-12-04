@@ -1,4 +1,4 @@
-import { INLINE_PREVIEW_CONTENT_TYPES, isRenditionSource } from '@/lib/documents/preview-types'
+import { INLINE_PREVIEW_CONTENT_TYPES, isHtmlViewSource, isRenditionSource } from '@/lib/documents/preview-types'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { isTextPageType } from './file-text-page'
@@ -21,7 +21,7 @@ import { useSeenOnce } from '@/hooks/use-seen-once'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY } from '@/hooks/use-is-mobile'
 
-import { useDocumentActions, useMoveInSheet } from './document-actions'
+import { useDocumentActions } from './document-actions'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from './document-status'
 
 import { useFileFacts } from '../hooks/use-file-facts'
@@ -31,6 +31,7 @@ import { showsRevisionsSection } from '@/lib/documents/revision-timeline'
 
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { useDocumentReview } from '../hooks/use-document-review'
+import type { TapeMode } from '../hooks/use-sheet-tape'
 import { usePreviewLoader } from '../hooks/use-preview-loader'
 import { useReviewLink } from '../hooks/use-review-link'
 import { useVisualDetails } from '../hooks/use-visual-details'
@@ -49,7 +50,9 @@ import { usePeekState } from './file-preview-peek-state'
 import { useMailThreadRail } from './mail-thread/use-mail-thread-rail'
 import { useMailThreadHeaderFacts } from './mail-thread/mail-thread-file'
 import { type ReaderAnnotate } from './file-preview-reader'
+import { DrawingTools, drawingToolsOffered } from './drawing-tools'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 
 import type { FilePreviewPaneProps } from './file-preview-pane-props'
 export type { FilePreviewPaneProps } from './file-preview-pane-props'
@@ -111,7 +114,6 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     presentation === 'expanded' ||
     ((storeMode === 'peek' || storeMode === 'expanded') && storeFileId === file.id)
   const peeking = presentation === 'peek'
-  const moveInSheet = useMoveInSheet()
   const onPhone = useMediaQuery(PHONE_QUERY)
   const sideways = useMediaQuery(PHONE_ON_ITS_SIDE_QUERY)
   const reader = onPhone && !peeking
@@ -131,6 +133,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   const isOfficeRendition = isRenditionSource(file)
   const canPreview = PREVIEW_TYPES.includes(file.contentType ?? '') || isOfficeRendition
   const isTextual = isTextPageType(file.contentType)
+  const isHtmlView = !isOfficeRendition && isHtmlViewSource(file)
 
   const {
     previewUrl,
@@ -138,6 +141,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     renditionType,
     isLoading,
     previewFailed,
+    previewFailures,
     previewGone,
     previewText,
     setPreviewUrl,
@@ -153,6 +157,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   } = usePreviewLoader({ file, canPreview, isTextual, isOfficeRendition })
 
   const isImage = !isOfficeRendition && (file.contentType ?? '').startsWith('image/')
+  const isPhoto = isImage && isSitePhoto(file)
   const shownType = isOfficeRendition ? renditionType : file.contentType
   const canExpandPreview = shownType === 'application/pdf' || isImage
   const isFailed = file.status === 'failed'
@@ -297,6 +302,16 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
         <TooltipContent side="top">{t('annotations.annotateHint')}</TooltipContent>
       </Tooltip>
     ) : undefined
+  const { setMode: setTapeMode } = review.tape
+  const openDrawingTool = useCallback(
+    (mode: TapeMode) => {
+      if (mode === 'count') return openReview(undefined, 'count')
+      setTapeMode(mode)
+      openReview(undefined, 'measure')
+    },
+    [setTapeMode, openReview]
+  )
+  const drawingTools = reviewEnabled && drawingToolsOffered(review) ? <DrawingTools onOpen={openDrawingTool} /> : undefined
   const readerAnnotate: ReaderAnnotate | null =
     reviewEnabled && review.load === 'ready' && (review.canAnnotate || marked)
       ? {
@@ -378,6 +393,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     detailsLoading,
     detailsOpen,
     discussHint,
+    drawingTools,
     file,
     fileFacts: threadFacts ?? fileFacts,
     findSimilar,
@@ -394,10 +410,12 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     isFailed,
     isHeld,
     isImage,
+    isPhoto,
     isLargePreviewOpen,
     isLoading,
     isModel,
     isOfficeRendition,
+    isHtmlView,
     isTextual,
     kind,
     lifecyclePermissions,
@@ -407,7 +425,6 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     loadPreview,
     locale,
     marksForYou,
-    moveInSheet,
     onAssigneesChanged,
     onClose,
     onDeleted,
@@ -432,6 +449,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     presenceSentence,
     presentation,
     previewFailed,
+    previewFailures,
     previewGone,
     previewImageUrl,
     previewRequest,

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MAX_DOCUMENT_NAME_LENGTH } from './display-name'
+import { nameConflictResolutionSchema } from './name-conflict'
 import { documentSummaryFilterSchema } from './list-query'
 import { shelfSelectorFields } from './shelf-scope'
 import { MAX_TAGS, MAX_TOPICS, MAX_TOPIC_LENGTH } from './tag-vocabulary'
@@ -10,6 +11,7 @@ export const renameDocumentSchema = z.object({
 
 export const moveDocumentSchema = z.object({
   folderId: z.guid().nullable(),
+  onConflict: nameConflictResolutionSchema.optional(),
 })
 
 export const updateTagsSchema = z.object({
@@ -38,6 +40,10 @@ export const documentDownloadQuerySchema = z.object({
       'pdf: the PDF the product renders from an office document or a DXF drawing (a DXF at a standard scale), ' +
         'instead of the original file. A stored PDF is itself. 415 for any other file.'
     ),
+  redirect: z
+    .literal('1')
+    .optional()
+    .describe('1: answer with a redirect to the presigned URL instead of JSON, for a file dragged out of the browser.'),
 })
 
 export const documentSummaryQuerySchema = documentSummaryFilterSchema.extend(shelfSelectorFields)

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import logging
+from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from urllib.parse import parse_qs
@@ -14,6 +17,7 @@ from agent.citations.citation_keys import parse_citation_ref
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
 from agent.common.grounding_block import SourceRegion
+from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +50,49 @@ def _merge_passage(existing: SourceEntry, entry: SourceEntry) -> None:
     _merge_regions(existing, entry.regions)
     if entry.read and entry.read not in (existing.read or ""):
         existing.read = f"{existing.read}\n{entry.read}" if existing.read else entry.read
+    existing.document_id = existing.document_id or entry.document_id
+    existing.folder_path = existing.folder_path or entry.folder_path
+
+
+NameIdentity = tuple[str | None, str, int | None]
+
+PASSAGE_ID_PREFIX = "S"
+
+
+@dataclass(frozen=True)
+class Passage:
+    id: str
+    entry: SourceEntry
+    held: SourceEntry
+
+
+def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
+    if entry.source_type == TOOL_RESULT_SOURCE_TYPE:
+        return None
+    text = entry.chunk_text or entry.read or ""
+    digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+    if entry.citation_key:
+        document = entry.document_id or (entry.collection or "").strip().lower()
+        return ("key", document, entry.citation_key.strip().lower(), _folder_key(entry), entry.clause, digest)
+    if entry.url:
+        return ("url", normalize_url(entry.url), digest)
+    return None
+
+
+def _folder_key(entry: SourceEntry) -> str:
+    return (entry.folder_path or "").strip("/").casefold()
+
+
+def _snapshot(entry: SourceEntry) -> SourceEntry:
+    return dataclasses.replace(entry, regions=list(entry.regions))
+
+
+def bare_file_name(entry: SourceEntry) -> str:
+    filename, _page = parse_citation_key(entry.citation_key or "")
+    folder = (entry.folder_path or "").strip("/")
+    if folder and filename.casefold().startswith(f"{folder.casefold()}/"):
+        return filename[len(folder) + 1 :]
+    return filename
 
 
 class SourceRegistry:
@@ -53,8 +100,12 @@ class SourceRegistry:
         self._urls: dict[str, SourceEntry] = {}
         self._parsed_urls: dict[str, ParsedURL] = {}
         self._citation_keys: list[SourceEntry] = []
-        self._citation_key_files: set[tuple[str | None, str, int | None]] = set()
+        self._by_name: dict[NameIdentity, list[SourceEntry]] = {}
+        self._by_document: dict[tuple[str, int | None], SourceEntry] = {}
         self._all: list[SourceEntry] = []
+        self._passages: dict[str, Passage] = {}
+        self._passage_keys: dict[tuple[str | None, ...], str] = {}
+        self._last_passage = 0
         self.licensed_text: dict[str, str] = {}
 
     def keep_licensed_text(self, key: str, body: str) -> None:
@@ -66,13 +117,37 @@ class SourceRegistry:
         return self
 
     @staticmethod
-    def _identity(entry: SourceEntry) -> tuple[str | None, str, int | None]:
-        filename, page = parse_citation_key(entry.citation_key or "")
+    def _identity(entry: SourceEntry) -> NameIdentity:
+        _filename, page = parse_citation_key(entry.citation_key or "")
         collection = (entry.collection or "").strip().lower() or None
-        return (collection, filename.lower(), page)
+        return (collection, bare_file_name(entry).lower(), page)
 
-    def add(self, entry: SourceEntry) -> None:
+    def _held(self, entry: SourceEntry) -> SourceEntry | None:
+        identity = self._identity(entry)
+        named = self._by_name.get(identity, [])
+        folder = _folder_key(entry)
+        if entry.document_id:
+            held = self._by_document.get((entry.document_id, identity[2]))
+            unclaimed = (
+                existing
+                for existing in named
+                if not existing.document_id and (not folder or _folder_key(existing) in ("", folder))
+            )
+            return held or next(unclaimed, None)
+        return next((existing for existing in named if _folder_key(existing) == folder), named[0] if named else None)
+
+    def _index(self, entry: SourceEntry) -> None:
+        identity = self._identity(entry)
+        named = self._by_name.setdefault(identity, [])
+        if not any(existing is entry for existing in named):
+            named.append(entry)
+        if entry.document_id:
+            self._by_document.setdefault((entry.document_id, identity[2]), entry)
+
+    def add(self, entry: SourceEntry) -> SourceEntry | None:
         added = False
+        held_by_url: SourceEntry | None = None
+        held_by_key: SourceEntry | None = None
         if entry.retrieved_at is None and (entry.url or entry.public_url):
             entry.retrieved_at = datetime.now(UTC).date().isoformat()
         if entry.url:
@@ -91,20 +166,69 @@ class SourceRegistry:
                 added = True
             if raw != normalized:
                 self._urls[raw] = self._urls[normalized]
+            held_by_url = self._urls[normalized]
         if entry.citation_key:
-            dedup_key = self._identity(entry)
-            if dedup_key not in self._citation_key_files:
-                self._citation_key_files.add(dedup_key)
+            held = self._held(entry)
+            if held is None:
                 self._citation_keys.append(entry)
-                if not added:
-                    added = True
+                self._index(entry)
+                added = True
+                held_by_key = entry
             else:
-                for existing in self._citation_keys:
-                    if self._identity(existing) == dedup_key:
-                        _merge_passage(existing, entry)
-                        break
+                _merge_passage(held, entry)
+                self._index(held)
+                held_by_key = held
         if added:
             self._all.append(entry)
+        return held_by_key or held_by_url
+
+    def add_passage(self, entry: SourceEntry) -> str | None:
+        key = _passage_key(entry)
+        held = self.add(entry)
+        if key is None or held is None:
+            return None
+        known = self._passage_keys.get(key)
+        if known is not None:
+            return known
+        passage_id = f"{PASSAGE_ID_PREFIX}{self._last_passage + 1}"
+        self._keep_passage(Passage(passage_id, _snapshot(entry), held), key)
+        return passage_id
+
+    def restore_passage(self, passage_id: str, entry: SourceEntry) -> None:
+        key = _passage_key(entry)
+        if key is None or passage_id in self._passages:
+            return
+        held = self._held(entry) if entry.citation_key else None
+        if held is None and entry.url:
+            held = self.entry_for_url(entry.url)
+        if held is None:
+            held = self.add(_snapshot(entry))
+        if held is not None:
+            self._keep_passage(Passage(passage_id, entry, held), key)
+
+    def _keep_passage(self, passage: Passage, key: tuple[str | None, ...]) -> None:
+        number = passage.id.removeprefix(PASSAGE_ID_PREFIX)
+        self._last_passage = max(self._last_passage, int(number) if number.isdigit() else 0)
+        self._passages[passage.id] = passage
+        self._passage_keys.setdefault(key, passage.id)
+
+    def passage(self, passage_id: str) -> Passage | None:
+        return self._passages.get(passage_id.strip().upper())
+
+    def passages(self) -> list[Passage]:
+        return list(self._passages.values())
+
+    def passage_ids_for(self, entry: SourceEntry) -> list[str]:
+        return [passage.id for passage in self._passages.values() if passage.held is entry]
+
+    def entry_for_citation(self, citation: dict) -> SourceEntry | None:
+        if citation.get("passage") and (passage := self.passage(citation["passage"])) is not None:
+            return passage.entry
+        if citation.get("citation_key"):
+            return self.entry_for_citation_key(citation["citation_key"])
+        if citation.get("url"):
+            return self.entry_for_url(citation["url"])
+        return None
 
     def has_url(self, url: str) -> bool:
         return normalize_url(url) in self._urls
@@ -184,14 +308,28 @@ class SourceRegistry:
             matches = [entry for entry_name, entry in named if entry_name == name.lower()]
             if matches:
                 break
+        if not matches:
+            matches = self._entries_named(target_file)
         if target_shelf:
             scoped = [entry for entry in matches if entry_shelf(entry) == target_shelf]
             if scoped:
                 return scoped, target_page
         return matches, target_page
 
+    def _entries_named(self, target_file: str) -> list[SourceEntry]:
+        folder, _slash, leaf = target_file.strip().rpartition("/")
+        wanted_folder, wanted = folder.strip("/").casefold(), leaf.casefold()
+        return [
+            entry
+            for entry in self._citation_keys
+            if bare_file_name(entry).casefold() == wanted and (not folder or _folder_key(entry) == wanted_folder)
+        ]
+
+    def entries_named(self, file_name: str) -> list[SourceEntry]:
+        return self._entries_named(file_name)
+
     def has_citation_key(self, key: str) -> bool:
-        return bool(self._entries_for_key(key)[0])
+        return self.entry_for_citation_key(key) is not None
 
     def entry_for_url(self, url: str) -> SourceEntry | None:
         entry = self._urls.get(url)
@@ -201,11 +339,10 @@ class SourceRegistry:
 
     def entry_for_citation_key(self, key: str) -> SourceEntry | None:
         matches, target_page = self._entries_for_key(key)
-        if target_page is not None:
-            for entry in matches:
-                if parse_citation_key(entry.citation_key)[1] == target_page:
-                    return entry
-        return matches[0] if matches else None
+        on_page = [entry for entry in matches if parse_citation_key(entry.citation_key)[1] == target_page]
+        candidates = on_page if target_page is not None and on_page else matches
+        documents = {entry.document_id for entry in candidates if entry.document_id}
+        return candidates[0] if candidates and len(documents) <= 1 else None
 
     def all_sources(self) -> list[SourceEntry]:
         return list(self._all)
@@ -214,5 +351,9 @@ class SourceRegistry:
         self._urls.clear()
         self._parsed_urls.clear()
         self._citation_keys.clear()
-        self._citation_key_files.clear()
+        self._by_name.clear()
+        self._by_document.clear()
         self._all.clear()
+        self._passages.clear()
+        self._passage_keys.clear()
+        self._last_passage = 0

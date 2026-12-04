@@ -24,6 +24,7 @@ _CELL_SPLIT = re.compile(r"(?<!\\)\|")
 _SEPARATOR_ROW = re.compile(r"^\|(?:\s*:?-{3,}:?\s*\|)+$")
 _SPACE = re.compile(r"\s+")
 _NUMBER = re.compile(r"^([+-]?\d+(?:[.,]\d+)*)\s*(.*)$")
+_ROW_NUMBER_HEADER = "row"
 _ROW_RANGE = re.compile(r"^(?:(?P<sheet>.*):\s*)?Zeilen?\s+\d+(?:-\d+)?$")
 _LEADING_ZERO = re.compile(r"^[+-]?0\d")
 _DOT_GROUPS = re.compile(r"^[+-]?\d{1,3}(?:\.\d{3})+$")
@@ -172,7 +173,7 @@ def parse_tables(chunks: Sequence[TableChunk]) -> list[_Table]:
         lines = [line.strip() for line in chunk.text.splitlines() if line.lstrip().startswith("|")]
         if len(lines) < 2 or not _SEPARATOR_ROW.match(lines[1].replace(" ", "")):
             continue
-        rows = [_cells(line) for line in lines]
+        rows = _without_row_numbers([_cells(line) for line in lines])
         width = max(len(row) for row in rows)
         header = _column_names(rows[0], width)
         scope = _scope(chunk)
@@ -183,6 +184,12 @@ def parse_tables(chunks: Sequence[TableChunk]) -> list[_Table]:
             table.pages.append(chunk.page.strip())
         table.rows.extend(_filled_rows(rows[2:], width, _place(chunk)))
     return [table for table in tables.values() if table.rows]
+
+
+def _without_row_numbers(rows: list[list[str]]) -> list[list[str]]:
+    numbered = bool(rows[0]) and _fold(rows[0][0]) == _ROW_NUMBER_HEADER
+    numbered = numbered and all(row[0].isdigit() for row in rows[2:] if row)
+    return [row[1:] for row in rows] if numbered else rows
 
 
 def _filled_rows(rows: list[list[str]], width: int, place: str) -> list[_Row]:

@@ -31,6 +31,21 @@ function parseFiles(files) {
   });
 }
 
+const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/;
+
+function parseTools(tools) {
+  if (tools === undefined) return [];
+  if (!Array.isArray(tools)) throw new BadRequest("tools must be an array of tool names.");
+  if (tools.length > LIMITS.maxToolNames) throw new BadRequest(`tools names ${tools.length} tools; the limit is ${LIMITS.maxToolNames}.`);
+  const names = new Set();
+  for (const [index, name] of tools.entries()) {
+    if (typeof name !== "string" || !TOOL_NAME.test(name)) throw new BadRequest(`tools[${index}] must be a tool name: ${JSON.stringify(name)}.`);
+    if (names.has(name)) throw new BadRequest(`tools[${index}] ${name} appears twice.`);
+    names.add(name);
+  }
+  return [...names];
+}
+
 function parseTimeout(timeoutMs) {
   if (timeoutMs === undefined) return LIMITS.defaultTimeoutMs;
   if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
@@ -51,5 +66,5 @@ export function parseRunRequest(body) {
   const inputBytes = encoder.encode(JSON.stringify(input) ?? "null").byteLength;
   const total = files.reduce((sum, file) => sum + file.bytes.byteLength, sourceBytes + inputBytes);
   if (total > LIMITS.maxInputBytes) throw new BadRequest(`The request carries ${total} bytes; the limit is ${LIMITS.maxInputBytes}.`);
-  return { source, language, input, files, timeoutMs: parseTimeout(body.timeoutMs) };
+  return { source, language, input, files, timeoutMs: parseTimeout(body.timeoutMs), tools: parseTools(body.tools) };
 }

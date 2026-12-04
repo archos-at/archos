@@ -6,21 +6,31 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('@/lib/limits', () => ({ consumeLimit: vi.fn() }))
 vi.mock('@/lib/jobs-queue/repository', () => ({ insertJobIfAbsent: vi.fn() }))
-vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, fn: () => unknown) => fn() }))
+vi.mock('@/lib/db/tenant-context', () => ({
+  withTenant: (_scope: unknown, fn: () => unknown) => fn(),
+}))
 vi.mock('@/lib/documents/revision-announcement-repository', () => ({
   claimRevisionAnnouncement: vi.fn(),
   releaseRevisionAnnouncement: vi.fn(),
 }))
 
-import { claimRevisionAnnouncement, releaseRevisionAnnouncement } from '@/lib/documents/revision-announcement-repository'
+import {
+  claimRevisionAnnouncement,
+  releaseRevisionAnnouncement,
+} from '@/lib/documents/revision-announcement-repository'
 import { consumeLimit } from '@/lib/limits'
 import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { documentCheckId } from './check'
+import { documentCheckId } from './settings'
 import { queueDocumentCheck } from './queue'
 
-const request = { organizationId: 'org-1', actorUserId: 'uploader', documentId: 'doc-1', versionId: 'v1' }
+const request = {
+  organizationId: 'org-1',
+  actorUserId: 'uploader',
+  documentId: 'doc-1',
+  versionId: 'v1',
+}
 const NOW = new Date('2026-10-22T10:00:00Z')
 
 beforeEach(() => {
@@ -94,12 +104,12 @@ describe('queueDocumentCheck', () => {
     expect(releaseRevisionAnnouncement).toHaveBeenCalledTimes(2)
   })
 
-  it('spends one of the organization\'s daily checks, 25 by default', async () => {
+  it("spends one of the organization's daily checks, 25 by default", async () => {
     await queueDocumentCheck(request, NOW)
 
     expect(consumeLimit).toHaveBeenCalledWith(
       { name: 'document-check-daily', limit: 25, windowMs: 86_400_000 },
-      'org-1',
+      'org-1'
     )
   })
 

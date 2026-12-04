@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from agent.common.wire_v2 import InteractionOption
+from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import OptionAnswer
 from agent.common.wire_v2 import TextAnswer

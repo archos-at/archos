@@ -101,7 +101,7 @@ export const ORG_PERMISSION_SPECS: readonly PermissionSpec[] = [
     slug: 'org:skills:manage',
     name: 'Manage organization skills',
     description:
-      'Author, edit, clone and delete skills in the organization toolbox (Agent Skills). Reads stay open to every member.',
+      'Author, edit and delete the office’s skills, and switch platform skills on or off (ADR-0203). Every member reads them; personal skills need none.',
     tier: 'org',
   },
   {
@@ -231,9 +231,9 @@ export const PROJECT_PERMISSION_SPECS: readonly PermissionSpec[] = [
   },
   {
     slug: 'project:skills:manage',
-    name: 'Manage project skill schedules',
+    name: 'Manage project skills and schedules',
     description:
-      'Create, edit, delete and run skill schedules in a project (Agent Skills Phase A). Reads stay open to every project viewer.',
+      'Write, edit and delete the project’s own skills, and create, edit, delete and run its schedules (ADR-0203). Reads stay open to every project viewer.',
     tier: 'project',
   },
 ]

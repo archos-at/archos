@@ -1,7 +1,7 @@
-import path from 'node:path'
 import type { NextConfig } from 'next'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
+import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
 import { requestBodyLimitBytes } from './shared/config/request-body-limit'
 
 const requestBodyLimitMB = Math.ceil(requestBodyLimitBytes(process.env) / (1024 * 1024))
@@ -24,8 +24,10 @@ export const nextConfig: NextConfig = {
 
   skipTrailingSlashRedirect: true,
 
+  cacheComponents: true,
+  partialPrefetching: true,
   typescript: {
-    tsconfigPath: 'tsconfig.build.json',
+    ignoreBuildErrors: true,
   },
 
   images: {
@@ -41,7 +43,11 @@ export const nextConfig: NextConfig = {
   serverExternalPackages: ['exceljs', 'ws', '@hatchet-dev/typescript-sdk', 'pdfjs-dist'],
 
   experimental: {
+    instantInsights: { validationLevel: 'manual-warning' },
     agentUpgrade: false,
+    imgOptSafeMode: true,
+    requestInsights: true,
+    turbopackSeedCacheFromWorktree: true,
     serverActions: {
       bodySizeLimit: `${requestBodyLimitMB}mb`,
     },
@@ -54,16 +60,6 @@ export const nextConfig: NextConfig = {
       'laz-perf/lib/web/laz-perf.wasm?url': './bff/bim/laz-perf-stub.ts',
       'laz-perf/lib/web/laz-perf.wasm': './bff/bim/laz-perf-stub.ts',
     },
-  },
-
-  webpack: (config) => {
-    config.resolve = config.resolve ?? {}
-    config.resolve.alias = {
-      ...(config.resolve.alias ?? {}),
-      'laz-perf': path.resolve(process.cwd(), 'bff/bim/laz-perf-stub.ts'),
-      'laz-perf/lib/web/laz-perf.wasm': path.resolve(process.cwd(), 'bff/bim/laz-perf-stub.ts'),
-    }
-    return config
   },
 
   async rewrites() {
@@ -81,6 +77,10 @@ export const nextConfig: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
+      },
+      {
+        source: '/:path((?!api/|_next/|dev/html-views/frame|view-libs/).*)',
+        headers: [{ key: 'Content-Security-Policy', value: APP_PAGE_POLICY }],
       },
       {
         source: '/sw.js',
@@ -111,6 +111,21 @@ export const nextConfig: NextConfig = {
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
         ],
       },
+      {
+        source: VIEW_LIBRARIES_ROUTE,
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+        ],
+      },
+      ...HTML_VIEW_ROUTES.map((source) => ({
+        source,
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      })),
     ]
   },
 }

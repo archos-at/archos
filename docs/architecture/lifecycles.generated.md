@@ -186,10 +186,12 @@ stateDiagram-v2
   [*] --> proposed
   [*] --> open
   proposed --> open: accept
-  proposed --> dismissed: dismiss
+  proposed --> dismissed: dismiss, setAside
   open --> resolved: resolve
+  open --> dismissed: setAside
   resolved --> open: reopen
   dismissed --> open: reopen
+  dismissed --> proposed: undoSetAside
 ```
 
 Born as `proposed`, `open`. Final: none.
@@ -198,9 +200,38 @@ Born as `proposed`, `open`. Final: none.
 |---|---|---|
 | `proposed` | `accept` | `open` |
 | `proposed` | `dismiss` | `dismissed` |
+| `proposed` | `setAside` | `dismissed` |
 | `open` | `resolve` | `resolved` |
+| `open` | `setAside` | `dismissed` |
 | `resolved` | `reopen` | `open` |
 | `dismissed` | `reopen` | `open` |
+| `dismissed` | `undoSetAside` | `proposed` |
+
+## plan-check
+
+A plan check: planned until a person starts it, running while the agent works it, then done or cancelled, keeping what it found.
+
+Stored in `plan_checks.status`. Declared in [`bff/plan-checks/wire.ts`](../../apps/workspace/bff/plan-checks/wire.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> planned
+  planned --> running: start
+  planned --> cancelled: cancel
+  running --> done: finish
+  running --> cancelled: cancel
+  done --> [*]
+  cancelled --> [*]
+```
+
+Born as `planned`. Final: `done`, `cancelled`.
+
+| From | Move | To |
+|---|---|---|
+| `planned` | `start` | `running` |
+| `planned` | `cancel` | `cancelled` |
+| `running` | `finish` | `done` |
+| `running` | `cancel` | `cancelled` |
 
 ## agent-wake
 
@@ -351,6 +382,119 @@ Born as `judging`. Final: `undone`, `cancelled`.
 | `undoing` | `withdraw` | `applied` |
 | `undoing` | `fail` | `failed` |
 | `failed` | `undo` | `undoing` |
+
+## document-bin-run
+
+A delete of several selected files and folders at once, to the bin or for good on Meine Ablage, and the undo that restores the binned ones.
+
+Stored in `document_bin_runs.status`. Declared in [`bff/projects/document-bin-runs/types.ts`](../../apps/workspace/bff/projects/document-bin-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> binning
+  binning --> binned: finish
+  binning --> failed: fail
+  binned --> restoring: restore
+  restoring --> restored: finish
+  restoring --> failed: fail
+  failed --> restoring: restore
+  restored --> [*]
+```
+
+Born as `binning`. Final: `restored`.
+
+| From | Move | To |
+|---|---|---|
+| `binning` | `finish` | `binned` |
+| `binning` | `fail` | `failed` |
+| `binned` | `restore` | `restoring` |
+| `restoring` | `finish` | `restored` |
+| `restoring` | `fail` | `failed` |
+| `failed` | `restore` | `restoring` |
+
+## document-move-run
+
+A move of several selected files and folders at once, the answers to its name conflicts, and the undo that moves them back.
+
+Stored in `document_move_runs.status`. Declared in [`bff/projects/document-move-runs/types.ts`](../../apps/workspace/bff/projects/document-move-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> moving
+  moving --> moved: finish
+  moving --> failed: fail
+  moved --> moving: resolve
+  moved --> returning: return
+  returning --> returned: finish
+  returning --> failed: fail
+  failed --> returning: return
+  returned --> [*]
+```
+
+Born as `moving`. Final: `returned`.
+
+| From | Move | To |
+|---|---|---|
+| `moving` | `finish` | `moved` |
+| `moving` | `fail` | `failed` |
+| `moved` | `resolve` | `moving` |
+| `moved` | `return` | `returning` |
+| `returning` | `finish` | `returned` |
+| `returning` | `fail` | `failed` |
+| `failed` | `return` | `returning` |
+
+## document-copy-run
+
+A copy of one or several files into a folder of the same shelf, the answers to its name conflicts, and the undo that deletes the copies.
+
+Stored in `document_copy_runs.status`. Declared in [`bff/projects/document-copy-runs/types.ts`](../../apps/workspace/bff/projects/document-copy-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> copying
+  copying --> copied: finish
+  copying --> failed: fail
+  copied --> copying: resolve
+  copied --> removing: remove
+  removing --> removed: finish
+  removing --> failed: fail
+  failed --> removing: remove
+  removed --> [*]
+```
+
+Born as `copying`. Final: `removed`.
+
+| From | Move | To |
+|---|---|---|
+| `copying` | `finish` | `copied` |
+| `copying` | `fail` | `failed` |
+| `copied` | `resolve` | `copying` |
+| `copied` | `remove` | `removing` |
+| `removing` | `finish` | `removed` |
+| `removing` | `fail` | `failed` |
+| `failed` | `remove` | `removing` |
+
+## bin-entry-run
+
+A restore of several entries of one Papierkorb, or emptying it, worked entry by entry on the server.
+
+Stored in `bin_entry_runs.status`. Declared in [`bff/projects/bin-entry-runs/types.ts`](../../apps/workspace/bff/projects/bin-entry-runs/types.ts).
+
+```mermaid
+stateDiagram-v2
+  [*] --> running
+  running --> done: finish
+  running --> failed: fail
+  done --> [*]
+  failed --> [*]
+```
+
+Born as `running`. Final: `done`, `failed`.
+
+| From | Move | To |
+|---|---|---|
+| `running` | `finish` | `done` |
+| `running` | `fail` | `failed` |
 
 ## mail-import
 

@@ -3,6 +3,7 @@ import { UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { replacingDocumentOf } from './carry'
+import { placeOnReplacement } from './carry-place'
 import { isMeasureShape } from './measure-shapes'
 import {
   AlreadyCarriedError,
@@ -67,11 +68,13 @@ async function carryAcross(
   const assignee =
     existing.assigneeUserId && (await isAssignable(session, target, existing.assigneeUserId)) ? existing.assigneeUserId : null
   const mentions = await keepMentions(session, target, existing.body, existing.mentions, { piloti: false })
+  const place = await placeOnReplacement(session, doc, target, existing)
   const row = await carryAnnotationToDocument({
     organizationId: session.organizationId,
     source: existing,
     target: { documentId: target.id, versionId: target.publishedVersionId ?? null },
     values: { mentions, assigneeUserId: assignee },
+    place,
     closedBy: session.userId,
   }).catch((error: unknown) => {
     if (error instanceof AlreadyCarriedError) throw conflict()

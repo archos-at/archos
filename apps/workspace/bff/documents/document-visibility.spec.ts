@@ -22,9 +22,9 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "The settle push: the in-flight rows of jobs the worker says ended, held by definition, each reconciled in its own organization. Nothing to a person; the route answers a count.",
   'lib/documents/repository/quarantine-and-retry.ts#listFailedDocumentPageInOrg':
     'Sweep: the failed-ingestion rescan re-dispatches each id through `reingestDocument`. Ids only, to a job.',
-  'lib/platform/vector-reconcile.ts#liveFilenamesByCollection':
-    'Sweep: which filenames still have a row, so chunks of deleted documents are purged. A held row is not deleted.',
-  'lib/platform/vector-reconcile.ts#liveFilenamesIn':
+  'lib/platform/vector-reconcile.ts#liveDocumentsByCollection':
+    'Sweep: which document ids and filenames still have a row, so chunks of deleted documents are purged. A held row is not deleted.',
+  'lib/platform/vector-reconcile.ts#liveDocumentsIn':
     "The same sweep's second look at one collection right before its delete, so a document filed since the snapshot keeps its chunks. A held row is not deleted either.",
   'lib/session-documents/repository.ts#listSessionDocumentsForCleanup':
     "Discarding a chat erases every attachment's objects, held ones first among them.",
@@ -32,7 +32,9 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/search/facets-repository.ts#listShelfDocumentsForProjection':
     "Sweep: the search projection's backstop walks a shelf's ids to rewrite their derived rows (ADR-0136). Ids to a job; every search joins the rows under the reader's predicate.",
   'lib/search/facets-repository.ts#listCollectionDocumentsForProjection':
-    "The search projection: the ids of the documents a settled Fassung replaces, by file name, so their derived rows say so (ADR-0136). Ids to the projector; every search joins the rows under the reader's predicate.",
+    "The search projection: the ids of the documents a settled Fassung replaces, by id or file name, so their derived rows say so (ADR-0136). Ids to the projector; every search joins the rows under the reader's predicate.",
+  'lib/search/document-repository.ts#nameSharedInCollection':
+    "Whether another uploaded document in the collection carries a search hit's file name, so a passage the index stored without a document id is handed to neither: an existence check over every row, held ones included, that returns nothing.",
   'lib/search/facets-repository.ts#shelfSourceFingerprints':
     "Staleness probe: a count and newest change per shelf, compared with the projection's last sync. Numbers to a job, nothing to a person.",
 
@@ -84,6 +86,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
+    'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
     'A correlated count beside the thread document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/review-read-repository.ts#findCandidateDocuments|documentVersions':
@@ -136,6 +140,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':
     'The Fassung number it was set on, of that same document.',
+  'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
+    "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
   'lib/annotations/repository.ts#insertDocumentAnnotations|documentAnnotations':
     "The next number and the count, under the insert's lock, for a document the service read for writing.",
   'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':
@@ -188,6 +194,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:reloaded'],
     why: "The measuring tool's read of a page's active calibrations: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
   },
+  'lib/drawing-symbol-sorting/page-read.ts#symbolSortingOfPage': {
+    makes: ['internal:reloaded'],
+    why: "The counting tool's read of a page's stored symbol sorting: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
+  },
   'lib/bim/query.ts#runBimQuery': {
     makes: ['internal:reloaded'],
     why: 'Models (and a comparison base) whose caller resolved them through a reader a moment ago.',
@@ -210,11 +220,11 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   },
   'lib/documents/repository/lookup-by-ref.ts#findLiveDocumentByFilename': {
     makes: ['internal:identity'],
-    why: 'The name probe of an upload; a held row of another person answers as taken (`assertMayReplaceHeld`).',
+    why: 'The name probe of an upload, a move and a rename into one folder; a held row of another person answers as taken (`assertMayReplaceHeld`).',
   },
-  'lib/documents/repository/lookup-by-ref.ts#findProjectCollectionsHoldingFilename': {
+  'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],
-    why: 'Which collections already hold a filename: identity, over every row.',
+    why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
   },
   'lib/documents/repository/storage.ts#findStorageKeyByIdAndCollection': {
     makes: ['internal:ingest'],
@@ -228,9 +238,17 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: 'The pipeline asks whether the file it just indexed still exists (service token, no person).',
   },
+  'lib/documents/repository/storage.ts#listDocumentIdsInCollection': {
+    makes: ['internal:identity'],
+    why: 'The backend maps the names its index and metadata stored to document ids, over every row that can own chunks, held ones included (service token, no person). Ids, names and folders into a re-key, nothing to a person.',
+  },
   'lib/permits/repository.ts#findPermitDocument': {
     makes: ['internal:ingest'],
     why: "The permit writer resolves the document the ingest just read (service token, no person); the search serves its record only through SCREENED_ONLY.",
+  },
+  'lib/sheets/repository.ts#findMappableDocument': {
+    makes: ['internal:ingest'],
+    why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
   },
   'lib/documents/ingest-dispatch.ts#dispatchIngest': { makes: ['internal:ingest'], why: "The dispatch reads the row it sends: whose spend, which rules." },
   'lib/documents/document-dispatch.ts#dispatchDocument': { makes: ['internal:ingest'], why: 'The one funnel every ingest passes reads its row.' },
@@ -247,10 +265,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/agent-document.ts#recordGeneratedDraft': {
     makes: ['internal:just-written'],
     why: "Reads back the agent's own document or file it just filed, to record its draft version.",
-  },
-  'lib/documents/research-report.ts#openReviewRound': {
-    makes: ['internal:just-written'],
-    why: "Reads back the agent's report it just filed, to open its review.",
   },
   'lib/tasks/service.ts#fileResultFor': {
     makes: ['internal:just-written'],
@@ -316,6 +330,10 @@ const GUARDED_TABLES: Record<string, string> = {
   pilotiChanges: 'agent_changes',
   // The scale a person set for a region of a page of one version (migration 0236): a document fact.
   drawingCalibrations: 'drawing_calibrations',
+  // The agent's sorting of a page's symbols into the kinds it names, per version (migration 0296): document facts.
+  drawingSymbolKinds: 'drawing_symbol_kinds',
+  drawingSymbolGroups: 'drawing_symbol_groups',
+  drawingSymbolGroupKinds: 'drawing_symbol_group_kinds',
 }
 
 function documentRelations(): Set<string> {

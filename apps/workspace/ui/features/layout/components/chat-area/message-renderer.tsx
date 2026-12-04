@@ -3,11 +3,12 @@ import { FileText } from 'lucide-react'
 import { AgentPrompt, AgentResponse, ErrorBanner, UserMessage } from '@/features/chat'
 import type { ChatMessage } from '@/features/chat/types'
 import type { UserMessageAuthor } from '@/features/chat/components/UserMessage'
-import type { Finding, Findings } from '@/lib/conversations/message-findings'
+import type { Findings } from '@/lib/conversations/message-findings'
 import { RunBlockMessage } from '@/features/runs/components/RunBlockMessage'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { researchCopy } from '@/i18n/namespaces/research'
+import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 
 interface MessageRendererProps {
@@ -22,8 +23,6 @@ interface MessageRendererProps {
   currentUserId?: string | null
   promptAddresseeName?: string | null
   previousFindings?: Findings
-  onCommissionFinding?: (finding: Finding) => Promise<boolean>
-  onContinueRun?: (message: ChatMessage) => Promise<void>
 }
 
 const MessageRendererComponent: FC<MessageRendererProps> = ({
@@ -38,18 +37,17 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   currentUserId,
   promptAddresseeName,
   previousFindings,
-  onCommissionFinding,
-  onContinueRun,
 }) => {
   const tFileStatus = useTranslations(researchCopy)
   const tCommon = useTranslations(commonCopy)
+  const tPlanChecks = useTranslations(planChecksCopy)
   const messageType = message.messageType || (message.role === 'user' ? 'user' : 'assistant')
 
   switch (messageType) {
     case 'user':
       return (
         <UserMessage
-          content={message.content}
+          content={message.planCheckRun ? tPlanChecks('run.message', { title: message.planCheckRun.title }) : message.content}
           timestamp={message.timestamp}
           author={author}
           grouped={grouped}
@@ -87,12 +85,12 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             answerMeta={message.answerMeta}
             findings={message.findings}
             previousFindings={previousFindings}
-            onCommissionFinding={onCommissionFinding}
             answerConfidence={message.answerConfidence}
             answerConfidenceCappedReason={message.answerConfidenceCappedReason}
             answerConfidenceReason={message.answerConfidenceReason}
             confidenceCheck={message.confidenceCheck}
             answerConfidenceVersion={message.answerConfidenceVersion}
+            confidencePending={message.confidencePending}
             lookupFoundNothing={message.lookupFoundNothing}
             citationsRemoved={message.citationsRemoved}
             readSources={message.readSources}
@@ -122,7 +120,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             projectId={projectId}
             conversationId={conversationId}
             answer={answer}
-            onContinue={onContinueRun ? () => onContinueRun(message) : null}
           />
         )
       }
@@ -190,8 +187,6 @@ const areMessageRendererPropsEqual = (
   prev.conversationId === next.conversationId &&
   prev.projectId === next.projectId &&
   prev.previousFindings === next.previousFindings &&
-  prev.onCommissionFinding === next.onCommissionFinding &&
-  prev.onContinueRun === next.onContinueRun &&
   prev.showReasoning === next.showReasoning &&
   prev.grouped === next.grouped &&
   prev.currentUserId === next.currentUserId &&

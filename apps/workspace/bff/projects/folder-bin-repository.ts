@@ -8,23 +8,28 @@ import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { statusesAccepting } from '@/lib/documents/reading-lifecycle'
-import { binShelfOf, shelfDocumentsOf, shelfFoldersOf, shelfProjectId, type SharedShelf } from '@/lib/documents/shelf'
+import { binShelfOf, shelfDocumentsOf, shelfFoldersOf, shelfOwnerUserId, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 
 export * from './folder-bin-queue'
 
-const BIN_SCOPES = ['project', 'office_shelf'] as const
+const BIN_SCOPES = ['project', 'office_shelf', 'personal'] as const
 
-function shelfFolderSql(shelf: SharedShelf, organizationId: string, alias: 'f' | 's'): SQL {
+function shelfFolderSql(shelf: DocumentShelf, organizationId: string, alias: 'f' | 's'): SQL {
   const column = (name: string) => sql.raw(`${alias}.${name}`)
-  return shelf.kind === 'project'
-    ? sql`${column('organization_id')} = ${organizationId} AND ${column('project_id')} = ${shelf.projectId}::uuid`
-    : sql`${column('organization_id')} = ${organizationId} AND ${column('scope')} = 'office_shelf'`
+  switch (shelf.kind) {
+    case 'project':
+      return sql`${column('organization_id')} = ${organizationId} AND ${column('project_id')} = ${shelf.projectId}::uuid`
+    case 'office_shelf':
+      return sql`${column('organization_id')} = ${organizationId} AND ${column('scope')} = 'office_shelf'`
+    case 'personal':
+      return sql`${column('organization_id')} = ${organizationId} AND ${column('scope')} = 'personal' AND ${column('owner_user_id')} = ${shelf.userId}`
+  }
 }
 
 export async function listDocumentIdsInFolders(
   tx: DbExecutor,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   organizationId: string,
   folderIds: readonly string[]
 ): Promise<string[]> {
@@ -36,18 +41,18 @@ export async function listDocumentIdsInFolders(
   return rows.map((row) => row.id)
 }
 
-export async function takeBinLock(tx: DbExecutor, shelf: SharedShelf, organizationId: string): Promise<void> {
+export async function takeBinLock(tx: DbExecutor, shelf: DocumentShelf, organizationId: string): Promise<void> {
   await tx.execute(
-    sql`SELECT pg_advisory_xact_lock(shelf_bin_lock_key(${shelf.kind}, ${organizationId}, ${shelfProjectId(shelf)}::uuid))`
+    sql`SELECT pg_advisory_xact_lock(shelf_bin_lock_key(${shelf.kind}, ${organizationId}, ${shelfProjectId(shelf)}::uuid, ${shelfOwnerUserId(shelf)}::text))`
   )
 }
 
 type StoredBinFolderRow = Pick<
   typeof projectFolders.$inferSelect,
-  'id' | 'organizationId' | 'scope' | 'projectId' | 'parentId' | 'name' | 'path' | 'accessMode' | 'deletedAt' | 'deletedBy' | 'binRootId' | 'purgedAt'
+  'id' | 'organizationId' | 'scope' | 'projectId' | 'ownerUserId' | 'parentId' | 'name' | 'path' | 'accessMode' | 'deletedAt' | 'deletedBy' | 'binRootId' | 'purgedAt'
 >
 
-export type BinFolderRow = StoredBinFolderRow & { shelf: SharedShelf }
+export type BinFolderRow = StoredBinFolderRow & { shelf: DocumentShelf }
 
 function asBinFolder(row: StoredBinFolderRow | undefined): BinFolderRow | null {
   const shelf = row ? binShelfOf(row) : null
@@ -59,6 +64,7 @@ const binFolderColumns = {
   organizationId: projectFolders.organizationId,
   scope: projectFolders.scope,
   projectId: projectFolders.projectId,
+  ownerUserId: projectFolders.ownerUserId,
   parentId: projectFolders.parentId,
   name: projectFolders.name,
   path: projectFolders.path,
@@ -71,7 +77,7 @@ const binFolderColumns = {
 
 export async function findFolderInOrg(
   executor: DbExecutor,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   organizationId: string,
   folderId: string
 ): Promise<BinFolderRow | null> {
@@ -114,7 +120,7 @@ export async function listEntryFolderIds(executor: DbExecutor, root: BinFolderRo
 
 export async function listLivingSubtree(
   executor: DbExecutor,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   organizationId: string,
   rootId: string
 ): Promise<string[]> {
@@ -135,7 +141,7 @@ export async function listLivingSubtree(
 
 export async function markFoldersBinned(
   tx: DbExecutor,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   organizationId: string,
   binned: { folderIds: readonly string[]; rootId: string; deletedBy: string; at: Date }
 ): Promise<void> {
@@ -154,7 +160,7 @@ export async function markFoldersBinned(
 
 export async function unbinFolders(
   tx: DbExecutor,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   organizationId: string,
   rootId: string,
   at: Date
@@ -169,7 +175,7 @@ export async function unbinFolders(
 
 export async function markDocumentsRestoring(
   tx: DbExecutor,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   organizationId: string,
   restoring: { folderIds: readonly string[]; jobId: string; at: Date }
 ): Promise<number> {
@@ -196,7 +202,7 @@ export async function markDocumentsRestoring(
 
 export async function listRestoringDocumentPage(
   organizationId: string,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   jobId: string,
   afterId: string | null,
   limit: number
@@ -255,7 +261,7 @@ const DOCUMENT_PAGE = 500
 
 export async function listDocumentsInFolders(
   organizationId: string,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   folderIds: readonly string[]
 ): Promise<Document[]> {
   const found: Document[] = []
@@ -270,7 +276,7 @@ export async function listDocumentsInFolders(
 
 export async function listDocumentPageInFolders(
   organizationId: string,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   folderIds: readonly string[],
   afterId: string | null,
   limit: number
@@ -332,7 +338,7 @@ export interface BinEntryPage {
 
 export async function listBinEntries(
   organizationId: string,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   reader: DocumentReader,
   page: { limit: number; cursor?: BinEntryCursor }
 ): Promise<BinEntryPage> {
@@ -396,7 +402,7 @@ export async function listBinEntries(
 
 export async function findLivingFolder(
   tx: DbExecutor,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   organizationId: string,
   folderId: string
 ): Promise<BinFolderRow | null> {
@@ -406,4 +412,34 @@ export async function findLivingFolder(
     .where(and(eq(projectFolders.id, folderId), shelfFoldersOf(shelf, organizationId), isNull(projectFolders.deletedAt)))
     .limit(1)
   return asBinFolder(row)
+}
+
+export interface BinEntryRoot {
+  folderId: string
+  status: string
+  documentId: string | null
+}
+
+export async function listBinEntryRoots(organizationId: string, shelf: DocumentShelf, limit: number): Promise<BinEntryRoot[]> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().execute(sql`
+      SELECT f.id AS folder_id, q.status, q.payload->>'documentId' AS document_id
+      FROM project_folders f
+      JOIN deletion_queue q
+        ON q.entity_type = 'folder' AND q.entity_id = f.id::text
+       AND q.organization_id = ${organizationId}
+       AND q.status IN ${sql.raw(LIVE_STATUS_LIST)}
+      WHERE ${shelfFolderSql(shelf, organizationId, 'f')}
+        AND f.bin_root_id = f.id
+        AND f.deleted_at IS NOT NULL
+        AND f.purged_at IS NULL
+      ORDER BY f.deleted_at DESC, f.id DESC
+      LIMIT ${limit}
+    `)
+  )
+  return executeRows<Record<string, unknown>>(rows).map((row) => ({
+    folderId: String(row.folder_id),
+    status: String(row.status),
+    documentId: row.document_id === null || row.document_id === undefined ? null : String(row.document_id),
+  }))
 }

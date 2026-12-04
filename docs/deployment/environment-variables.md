@@ -87,7 +87,6 @@ Variables set in `docker-compose.yaml` under `environment:` take precedence over
 | `DB_POOL_MAX` | No | `10` | `10` | Max PostgreSQL connections the BFF connection pool holds open. Bounds resource use so connection acquisition fails fast under load instead of piling requests up behind a saturated/unreachable database. Invalid/non-positive values fall back to `10`. |
 | `NAT_JOB_STORE_DB_URL` | No (SQLite fallback) | `postgresql+asyncpg://agent:aiq_dev@postgres:5432/jobs` | `sqlite+aiosqlite:///./jobs.db` | Agent-runtime job store URL. PostgreSQL for Docker, SQLite for local dev. |
 | `CHECKPOINT_DB` | No (SQLite fallback) | `postgresql://agent:aiq_dev@postgres:5432/checkpoints` | `./checkpoints.db` | LangGraph conversation checkpoint database, and the LangGraph store behind the chat working directory (the per-conversation drafts `write_file`/`edit_file` produce). PostgreSQL for Docker, SQLite for local dev — a non-Postgres value keeps the checkpointer on SQLite and puts the working directory in memory, so drafts do not survive a restart of the agent process. |
-| `DEEP_CHECKPOINT_DB` | No | unset (durability OFF — strictly opt-in) | unset | Optional durable LangGraph checkpointing for **async deep-research jobs** (backlog T3-8, 2026-07-16) — separate from `CHECKPOINT_DB` above, which only covers the sync chat graph. Sets `deep_research_agent.checkpoint_db`; a worker crash no longer loses execution state (`thread_id = job_id`, `durability="async"`), but resume is manual-resubmit-based, not automatic. Unset/empty = durability off. MUST point at a writable volume path or Postgres DSN — a default-on relative path crashed container startup on read-only workdirs (post-#72 hotfix); an unopenable value now fails open with a warning instead of failing startup. |
 | `SUMMARY_DB` | No (SQLite fallback) | `postgresql+psycopg://agent:aiq_dev@postgres:5432/jobs` | `sqlite+aiosqlite:///./summaries.db` | Document summaries database. Pointed at `jobs` in Docker to share the database. |
 
 ---
@@ -271,7 +270,12 @@ Read by `scripts/local-stack/local-stack.sh` and the files beside it, never by t
 | `LOCAL_STACK_UI_DIR` | No | `apps/workspace` | The UI directory `next dev` and the migrations run in. Next allows one `next dev` per directory, so a second stack runs from a copy (`local-stack.sh copy-ui <dir>`) |
 | `LOCAL_STACK_BACKEND_CONFIG` | No | `configs/config_oib_openrouter.yml` | The backend's config file |
 | `LOCAL_STACK_FLAGS` | No | _(none)_ | Comma-separated feature flags the local office has on top of every `rollout` flag and `runtime-model-config` |
+| `LOCAL_STACK_UI_MODE` | No | `dev` | `dev` runs `next dev` behind the gateway; `production` builds the UI at `up` and the gateway serves the build. `explore` needs `production`, and `workos-redirect.cjs` loads under `NODE_ENV=production` only with it |
 | `LOCAL_STACK_WORKOS_ORIGIN` | Set by the stack | — | The test double's URL, read by `workos-redirect.cjs` in the UI's processes |
+| `LOCAL_STACK_COOKIE`, `LOCAL_STACK_EXPLORE_DIR` | Set by the stack | — | The session and the trace directory `explore.sh` runs Bombadil with |
+| `EXPLORE_MINUTES`, `EXPLORE_USER` | No | `5`, `anna` | How long `task local:explore` runs, and as whom |
+| `BOMBADIL_BIN` | No | `~/.cache/bombadil/<version>/bombadil`, downloaded and checked against its pinned sha256 | The Bombadil binary `explore.sh` runs |
+| `CHROME` | No | Playwright's Chromium under `/opt/pw-browsers` or `~/.cache/ms-playwright`, else what Bombadil finds | The browser Bombadil drives |
 | `LOCAL_STACK_UI_ORIGIN`, `LOCAL_STACK_COOKIE_ANNA`, `LOCAL_STACK_COOKIE_BERT` | Set by the stack | — | What `smoke-memory.cjs` opens and as whom |
 | `PLAYWRIGHT_MODULE` | No | `playwright`, then `/opt/node-tools/node_modules/playwright`, then the UI's `playwright-core` | The Playwright package `smoke-memory.cjs` loads |
 | `PGBIN` | No | the newest `/usr/lib/postgresql/*/bin` | PostgreSQL server binaries, as for `scripts/rls-test-db.sh` |
@@ -449,6 +453,7 @@ An outside agent asks the agent through `POST /api/agent-asks` (the MCP operatio
 |----------|----------|---------|-------------|
 | `DECISIONS_ENABLED` | No | `true` | Whether the decision model (TypeSafe Jev via OpenRouter's alpha Decisions endpoint) is consulted at all: the turn-start decision, the retrieval judge's yes/no, the `jev` reranker. `false` runs every turn exactly as before the decisions existed. Every use is fail-open; this is the one switch that turns them all off. |
 | `DECISIONS_MODEL` | No | `typesafe/jev-1.13` | The decision model id on the Decisions endpoint. |
+| `DECISIONS_IMAGE_MODEL` | No | `liquid/d1.3-ultra` | The decision model id for a decision whose state shows images (the revision compare's triage, the sheet reading, the count, the photo check); sent with TypeSafe's experimental image header, which other vendors ignore. |
 | `DECISIONS_URL` | No | derived | The Decisions endpoint (`<openrouter origin>/api/alpha/decisions`). Only for a mock or a proxy. |
 | `DECISIONS_API_KEY` | No | — | A dedicated key for the endpoint; falls back to `OPENROUTER_API_KEY` through the shared credential resolver, BYOK first. A BYOK org whose key points anywhere but `openrouter.ai` skips every decision. A ZDR-only org is decided for: every call is pinned to zero-data-retention endpoints (ADR-0074). |
 
@@ -489,8 +494,6 @@ The submit path persists a deep-research job (`job_info`, `job_access`, the even
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `MODAL_TOKEN_ID` | No | — | Modal sandbox token ID for skills execution. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |
-| `MODAL_TOKEN_SECRET` | No | — | Modal sandbox token secret for skills execution. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |
 | `LANGCHAIN_API_KEY` | No | — | LangSmith tracing API key. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |
 | `LANGCHAIN_PROJECT` | No | — | LangSmith project name, read by LangChain itself when LangSmith tracing is on; nothing in this repo sets it. |
 | `LANGCHAIN_TRACING_V2` | No | — | Set to `true` to enable LangSmith tracing. Latent in the data-flow register: a deployment with `REQUIRE_AUTH=true` refuses to start while it is set (`docs/compliance/data-flow-register.md`). |
@@ -554,7 +557,7 @@ store stays on the bundled file until `LANGFUSE_PROMPTS_ENABLED` is set.
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `LANGFUSE_PROMPTS_ENABLED` | No | unset (off) | When truthy (`1`/`true`/`yes`/`on`), the agent serves the platform prompt from Langfuse instead of the bundled file. Off by default: it decides whether a remote store may be the authority for the text the fleet reasons with, which is a product decision rather than a performance knob. With it off, no client is built and no request is made. Before turning it on for an environment, publish the committed prompt to the label it serves (`task prompts:push -- --label <label> --apply`), and again with every deploy that changes `chat_static.md`: the fleet renders what the label holds, not what the image carries. Backend (aiq-agent) and agent-worker services. |
+| `LANGFUSE_PROMPTS_ENABLED` | No | unset (off) | When truthy (`1`/`true`/`yes`/`on`), the agent serves the platform prompt from Langfuse instead of the bundled file. Off by default: it decides whether a remote store may be the authority for the text the fleet reasons with, which is a product decision rather than a performance knob. With it off, no client is built and no request is made. Before turning it on for an environment, publish the committed prompt to the label it serves (`task prompts:push -- --label <label> --apply`), and again with every deploy that changes `chat_static_deep.md`: the fleet renders what the label holds, not what the image carries. Backend (aiq-agent) and agent-worker services. |
 | `LANGFUSE_PUBLIC_KEY` | No | unset | Langfuse project public key. Half of the capability: without both keys the store logs once and serves the bundled prompt. Also read by `task prompts:pull` and `task prompts:push`, and by the frontend (BFF) for answer-feedback scores, see below. |
 | `LANGFUSE_SECRET_KEY` | No | unset | Langfuse project secret key. See above. |
 | `LANGFUSE_HOST` | No | `https://cloud.langfuse.com` (agent); none (frontend) | Base URL of the Langfuse API. Self-hosted deployments set this to their own Langfuse web tier; the Python SDK's default is Langfuse Cloud, which is not where a self-hosted stack's prompts are. The frontend has NO default: without it, answer-feedback scoring is off, so keys alone can never send votes to Langfuse Cloud. |

@@ -110,6 +110,10 @@ def _unquote(literal: str) -> str:
     return value
 
 
+def _seeds_a_folder(sql: str) -> bool:
+    return 'INSERT INTO "platform_skill_files"' in sql
+
+
 def seeded_skills() -> list[tuple[str, dict[str, str]]]:
     seeds: list[tuple[str, dict[str, str]]] = []
     for path in sorted(DRIZZLE_DIR.glob("*.sql")):
@@ -117,7 +121,7 @@ def seeded_skills() -> list[tuple[str, dict[str, str]]]:
             continue
         sql = strip_line_comments(path.read_text(encoding="utf-8"))
         match = _INSERT_RE.search(sql)
-        if match is None:
+        if match is None or _seeds_a_folder(sql):
             continue
         columns = [name.strip().strip('"') for name in match.group("columns").split(",")]
         assert tuple(columns) == SEED_COLUMNS, f"{path.name} inserts unexpected columns: {columns}"
@@ -136,7 +140,7 @@ def retired_names() -> frozenset[str]:
         if path.name.endswith(".down.sql"):
             continue
         sql = strip_line_comments(path.read_text(encoding="utf-8"))
-        if _INSERT_RE.search(sql):
+        if _INSERT_RE.search(sql) and not _seeds_a_folder(sql):
             match = _INSERT_RE.search(sql)
             values = _split_values(sql, match.end())
             columns = [name.strip().strip('"') for name in match.group("columns").split(",")]

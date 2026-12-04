@@ -9,6 +9,7 @@ import {
   updateFolderSchema,
 } from '@/lib/documents/folder-wire'
 import { documentFindingsQuerySchema } from '@/lib/documents/findings-wire'
+import { sheetListQuerySchema } from '@/lib/sheets/sheet-wire'
 import { documentListQuerySchema } from '@/lib/documents/list-query'
 import { applyRootSortRequestSchema } from '@/lib/filing/root-sort-wire'
 import {
@@ -256,6 +257,20 @@ export const foldersOperations = [
     params: projectParams,
     query: documentFindingsQuerySchema,
     load: () => import('@/app/api/projects/[id]/document-findings/route'),
+  },
+  {
+    name: 'project-sheet-list',
+    domain: 'documents',
+    summary: "List a project's sheet index",
+    description:
+      'One row per page of the project PDFs: kind and view (decided); drawingNumber, revisionIndex, scale and ' +
+      'storey (a code: ground, upper_2) read from the title block, else null; sources per value; laterIndex ' +
+      'when a document prints the number at a higher index. Page with nextCursor; open rows with document-get.',
+    method: 'GET',
+    path: '/api/projects/[id]/sheets',
+    params: projectParams,
+    query: sheetListQuerySchema,
+    load: () => import('@/app/api/projects/[id]/sheets/route'),
   },
   {
     name: 'document-role-declare',

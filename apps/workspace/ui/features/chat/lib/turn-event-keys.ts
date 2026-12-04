@@ -1,8 +1,11 @@
 import { modernizeTurnEventKey } from '@/lib/conversations/legacy-turn-event'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { TOOL_STATUS_KEYS } from '@/shared/agent-tools.generated'
+import { nameForPerson } from './document-names'
 import { fileFormatNoun } from './file-format'
 
 export const TURN_EVENT_KEYS: Record<string, string> = {
+  ...Object.fromEntries(TOOL_STATUS_KEYS.map((key) => [key, 'thinking.turnStatus.'])),
   'status.documents.officeShelf': 'thinking.turnStatus.',
   'status.documents.project': 'thinking.turnStatus.',
   'status.documents.session': 'thinking.turnStatus.',
@@ -12,31 +15,19 @@ export const TURN_EVENT_KEYS: Record<string, string> = {
   'status.retrieval.plain': 'thinking.turnStatus.',
   'status.retrieval.clause': 'thinking.turnStatus.',
   'status.retrieval.page': 'thinking.turnStatus.',
+  'status.retrieval.read': 'thinking.turnStatus.',
   'status.retrieval.requery': 'thinking.turnStatus.',
-  'status.action.remember': 'thinking.turnStatus.',
   'status.action.card': 'thinking.turnStatus.',
-  'status.action.draftList': 'thinking.turnStatus.',
-  'status.action.draftRead': 'thinking.turnStatus.',
-  'status.action.draftWrite': 'thinking.turnStatus.',
-  'status.action.draftEdit': 'thinking.turnStatus.',
-  'status.action.fileProposal': 'thinking.turnStatus.',
-  'status.action.draftFiled': 'thinking.turnStatus.',
-  'status.action.codeRun': 'thinking.turnStatus.',
   'status.action.fileMake': 'thinking.turnStatus.',
   'status.action.filesMake': 'thinking.turnStatus.',
   'status.action.fileEdit': 'thinking.turnStatus.',
   'status.action.fileCheck': 'thinking.turnStatus.',
   'status.action.fileRetry': 'thinking.turnStatus.',
   'status.action.calculation': 'thinking.turnStatus.',
-  'status.action.taskCreated': 'thinking.turnStatus.',
-  'status.action.annotationsRead': 'thinking.turnStatus.',
-  'status.action.annotationsPropose': 'thinking.turnStatus.',
   'status.action.annotationsSet': 'thinking.turnStatus.',
-  'status.action.annotationsUpdate': 'thinking.turnStatus.',
-  'status.action.annotationsDelete': 'thinking.turnStatus.',
-  'status.action.annotationsReply': 'thinking.turnStatus.',
-  'status.action.look': 'thinking.turnStatus.',
-  'status.action.workspaceCall': 'thinking.turnStatus.',
+  'status.action.deepResearch': 'thinking.turnStatus.',
+  'status.action.resultsRead': 'thinking.turnStatus.',
+  'status.action.historyRead': 'thinking.turnStatus.',
   'status.synthesis': 'thinking.turnStatus.',
   'status.citations': 'thinking.turnStatus.',
   'status.repair': 'thinking.turnStatus.',
@@ -52,6 +43,10 @@ export const FOLD_EVENT_KEYS: Record<string, string> = {
 const FORMAT_KEYS = new Set(['status.action.fileMake', 'status.action.fileRetry'])
 
 const CORPUS_KEYS = new Set(['status.retrieval.withQuery', 'status.retrieval.plain'])
+
+const DOCUMENT_KEYS = new Set(['status.retrieval.page', 'status.retrieval.clause'])
+
+const UNNAMED_READ_KEY = 'status.retrieval.read'
 
 const CORPUS_IDS = new Set(['knowledge', 'ris', 'web', 'documents', 'ifc', 'otherProjects'])
 
@@ -75,11 +70,13 @@ export const renderTurnEventKey = (
   values: Record<string, string> | undefined,
   t: StepEventTranslator
 ): string | null => {
-  const key = modernizeTurnEventKey(storedKey)
+  const modern = modernizeTurnEventKey(storedKey)
+  const document = DOCUMENT_KEYS.has(modern) ? nameForPerson(values?.document) : undefined
+  const key = document === null ? UNNAMED_READ_KEY : modern
   const prefix = TURN_EVENT_KEYS[key] ?? FOLD_EVENT_KEYS[key]
   if (prefix === undefined) return null
 
-  const vars: Record<string, string> = { ...(values ?? {}) }
+  const vars: Record<string, string> = { ...(values ?? {}), ...(document ? { document } : {}) }
   if (CORPUS_KEYS.has(key)) {
     const phrase = corpusPhrase(vars.corpus ?? '', t)
     if (!phrase) return null

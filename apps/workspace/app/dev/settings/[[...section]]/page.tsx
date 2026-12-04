@@ -5,7 +5,15 @@ import { use } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 import { ProjectSectionFrame, ProjectSectionTabs } from '@/components/shell/project-section-frame'
 import { SectionNav } from '@/components/shell/section-nav'
-import { Brain, FileStack, Gauge, GitCompareArrows, LayoutDashboard, Users } from 'lucide-react'
+import {
+  Brain,
+  FileStack,
+  Gauge,
+  GitCompareArrows,
+  LayoutDashboard,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 import { DocumentsSettings } from '@/features/projects/components/settings/documents-settings'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
 import { InboundMailAddressTile } from '@/features/inbound-mail/components/inbound-mail-address'
@@ -204,6 +212,7 @@ const ICONS = {
   overview: LayoutDashboard,
   members: Users,
   memory: Brain,
+  skills: Sparkles,
   usage: Gauge,
   documents: FileStack,
   references: GitCompareArrows,
@@ -213,6 +222,7 @@ const LABELS: Record<ProjectSettingsSectionKey, string> = {
   overview: 'Overview',
   members: 'Members',
   memory: 'Memory',
+  skills: 'Skills',
   usage: 'Usage & budget',
   documents: 'Documents & index',
   references: 'Similar projects',

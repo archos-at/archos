@@ -20,8 +20,8 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { emptySkillSnapshot } from '@/lib/jobs/types'
 import { internalRead } from '@/lib/documents/document-reader'
+import { emptySkillSnapshot } from '@/lib/jobs/types'
 
 vi.mock('@/lib/jobs-queue/handlers', async () => ({ JOB_HANDLERS: (await import('@/test-utils/scripted-job-handlers')).SCRIPTED_HANDLERS }))
 
@@ -39,8 +39,8 @@ describe.skipIf(!url)('background-work sweeps against live Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let context: typeof import('@/lib/db/tenant-context')
   let documents: typeof import('./repository')
-  let tasks: typeof import('@/lib/tasks/repository')
   let queue: typeof import('@/lib/jobs-queue/repository')
+  let tasks: typeof import('@/lib/tasks/repository')
 
   const docs: Record<string, string> = {}
   const nameOf = (id: string) => Object.entries(docs).find(([, value]) => value === id)?.[0]
@@ -93,8 +93,8 @@ describe.skipIf(!url)('background-work sweeps against live Postgres', () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     context = await import('@/lib/db/tenant-context')
     documents = await import('./repository')
-    tasks = await import('@/lib/tasks/repository')
     queue = await import('@/lib/jobs-queue/repository')
+    tasks = await import('@/lib/tasks/repository')
     db = (await import('@/lib/db')).getDb()
 
     await context.withPlatformAccess('test seed: organizations', async () => {
@@ -318,120 +318,23 @@ describe.skipIf(!url)('background-work sweeps against live Postgres', () => {
     })
   })
 
-  it('lists the report filings still queued after the window, oldest first, and no others', async () => {
-    const seedRun = async (name: string, filingStatus: 'queued' | 'filed' | null, finishedMinutesAgo: number) => {
-      await context.withTenant({ organizationId: ORG }, async () => {
-        const run = await tasks.insertRun({
-          organizationId: ORG,
-          projectId: PROJECT,
-          kind: 'deep-research',
-          title: name,
-          plan: { prompt: name, skill: emptySkillSnapshot(), dataSources: null, goal: name, subject: null },
-          requesterUserId: USER,
-          trigger: 'delegated',
-          status: 'succeeded',
-          skillSnapshot: emptySkillSnapshot(),
-          backendJobId: `job_${name}_${STAMP}`,
-          finishedAt: minutesAgo(finishedMinutesAgo),
-        })
-        await tasks.updateRun(run.id, ORG, { filingStatus })
-      })
-    }
-    await seedRun('queued-old', 'queued', 120)
-    await seedRun('queued-recent', 'queued', 2)
-    await seedRun('already-filed', 'filed', 120)
-    await seedRun('never-filed', null, 120)
-
-    const stale = await context.withPlatformAccess('test: the sweep’s read', () =>
-      tasks.listRunsWithStaleQueuedFiling(minutesAgo(15), 100),
-    )
-    const mine = stale.filter((run) => run.organizationId === ORG)
-
-    expect(mine.map((run) => run.title)).toEqual(['queued-old'])
-    expect(mine[0]).toMatchObject({ filingStatus: 'queued', organizationId: ORG })
-  })
-
-  it('leaves out a filing whose job is alive, so a backlog of live ones cannot starve a dead one', async () => {
-    const seed = async (name: string, finishedMinutesAgo: number) => {
-      const backendJobId = `job_${name}_${STAMP}`
-      await context.withTenant({ organizationId: ORG }, async () => {
-        const run = await tasks.insertRun({
-          organizationId: ORG,
-          projectId: PROJECT,
-          kind: 'deep-research',
-          title: name,
-          plan: { prompt: name, skill: emptySkillSnapshot(), dataSources: null, goal: name, subject: null },
-          requesterUserId: USER,
-          trigger: 'delegated',
-          status: 'succeeded',
-          skillSnapshot: emptySkillSnapshot(),
-          backendJobId,
-          finishedAt: minutesAgo(finishedMinutesAgo),
-        })
-        await tasks.updateRun(run.id, ORG, { filingStatus: 'queued' })
-      })
-      return backendJobId
-    }
-    const job = (runId: string, status: 'queued' | 'claimed' | 'dead') =>
-      context.withTenant({ organizationId: ORG }, () =>
-        queue.insertJob({ kind: 'file_research_report', organizationId: ORG, priority: 0, payload: { runId } }),
-      ).then((jobId) =>
-        context.withPlatformAccess('test seed: put the filing job in its state', () =>
-          db.execute(sql`
-            UPDATE bff_job_queue
-            SET status = ${status}, dead_at = ${status === 'dead' ? sql`now()` : null},
-                claimed_by = ${status === 'claimed' ? 'w-0' : null}, heartbeat_at = ${status === 'claimed' ? sql`now()` : null}
-            WHERE job_id = ${jobId}::uuid
-          `),
-        ),
-      )
-    await job(await seed('alive-queued', 300), 'queued')
-    await job(await seed('alive-claimed', 290), 'claimed')
-    await job(await seed('dead-job', 120), 'dead')
-    await seed('no-job', 100)
-
-    const stale = await context.withPlatformAccess('test: the sweep’s read', () =>
-      tasks.listRunsWithStaleQueuedFiling(minutesAgo(15), 100),
-    )
-    const titles = stale.filter((run) => run.organizationId === ORG).map((run) => run.title)
-
-    expect(titles).toContain('dead-job')
-    expect(titles).toContain('no-job')
-    expect(titles).not.toContain('alive-queued')
-    expect(titles).not.toContain('alive-claimed')
-  })
-
-  it('settles a filing only while it is still queued', async () => {
-    const run = await context.withTenant({ organizationId: ORG }, async () => {
-      const row = await tasks.insertRun({
+  it('refuses a filing status the vocabulary does not have', async () => {
+    const run = await context.withTenant({ organizationId: ORG }, () =>
+      tasks.insertRun({
         organizationId: ORG,
         projectId: PROJECT,
         kind: 'deep-research',
-        title: 'settle-me',
+        title: 'a past report',
         plan: { prompt: 'x', skill: emptySkillSnapshot(), dataSources: null, goal: 'x', subject: null },
         requesterUserId: USER,
         trigger: 'delegated',
         status: 'succeeded',
         skillSnapshot: emptySkillSnapshot(),
-        backendJobId: `job_settle_${STAMP}`,
-      })
-      await tasks.updateRun(row.id, ORG, { filingStatus: 'queued' })
-      return row
-    })
-    const verdict = (filingStatus: 'filed' | 'failed') => ({ filingStatus, filingDetail: null, filedDocumentId: null })
-
-    const first = await context.withTenant({ organizationId: ORG }, () => tasks.settleQueuedFiling(run.id, ORG, verdict('filed')))
-    const second = await context.withTenant({ organizationId: ORG }, () => tasks.settleQueuedFiling(run.id, ORG, verdict('failed')))
-    const read = await context.withTenant({ organizationId: ORG }, () => tasks.findRunById(run.id))
-
-    expect(first?.filingStatus).toBe('filed')
-    expect(second).toBeNull()
-    expect(read?.filingStatus).toBe('filed') // the later opinion did not overwrite the first
-  })
-
-  it('refuses a filing status the vocabulary does not have', async () => {
+        backendJobId: `job_filing_check_${STAMP}`,
+      }),
+    )
     const bad = context.withPlatformAccess('test: a status the CHECK refuses', () =>
-      db.execute(sql`UPDATE task_runs SET filing_status = 'someday' WHERE organization_id = ${ORG}`),
+      db.execute(sql`UPDATE task_runs SET filing_status = 'someday' WHERE id = ${run.id}`),
     )
 
     await expect(bad).rejects.toThrow()

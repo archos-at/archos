@@ -1,5 +1,6 @@
 ---
 # area: projects
+# date: 2026-10-22
 fixes:
   - >
     When another AI assistant passes Piloti a setting an action does not have,

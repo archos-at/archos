@@ -83,6 +83,7 @@ export function AddresseeIndicator({
         <button
           type="button"
           data-testid="composer-mention-offer"
+          data-attr="mention-someone-open"
           title={t('mentions.addressee.mentionSomeone')}
           onClick={onMentionSomeone}
           className={cn(

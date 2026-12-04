@@ -57,6 +57,7 @@ export interface StoredAction {
   query?: string
   mode?: ActionMode
   target?: string
+  title?: string
   documentId?: string
   pages?: string
   shelf?: string
@@ -140,6 +141,7 @@ export interface MessageProvenance {
   quoteStamps?: QuoteStamp[]
   confidenceCheck?: ConfidenceCheck
   answerConfidenceVersion?: 1 | 2
+  confidencePending?: true
   lookupFoundNothing?: true
 }
 
@@ -310,6 +312,8 @@ function sanitizeAction(input: unknown): StoredAction | null {
   if (mode) action.mode = mode
   const target = cap(input.target, MAX_ACTION_TARGET_CHARS)
   if (target) action.target = target
+  const title = cap(input.title, MAX_ACTION_TARGET_CHARS)
+  if (title) action.title = title
   const documentId = cap(input.documentId, 128)
   if (documentId) action.documentId = documentId
   const pages = cap(input.pages, MAX_ACTION_PAGES_CHARS)
@@ -530,6 +534,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
   if (input.answerConfidenceVersion === 1 || input.answerConfidenceVersion === 2) {
     out.answerConfidenceVersion = input.answerConfidenceVersion
   }
+  if (input.confidencePending === true) out.confidencePending = true
   if (input.lookupFoundNothing === true) out.lookupFoundNothing = true
 
   return Object.keys(out).length > 0 ? out : null

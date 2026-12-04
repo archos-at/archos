@@ -14,7 +14,6 @@ export const ALWAYS_ON_SOURCE_IDS: readonly string[] = [KNOWLEDGE_SOURCE_ID, RIS
 
 export const AGENT_FOR_OUTPUT: Record<JobOutput, KnownSkillAgent> = {
   chat: 'researcher',
-  'deep-research': 'deep_researcher',
 }
 
 export function withAlwaysOnSources(dataSources: string[] | null): string[] | null {

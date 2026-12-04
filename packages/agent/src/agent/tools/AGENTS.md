@@ -10,10 +10,10 @@ Tools that act on the user's workspace: drafts, files, the canvas, the MCP door,
 - The `workspace__*` tools read the envelope inside each call and keep no connection; keep the runtime's `mcp_client` out (`test_workspace_client.py`).
 - A tool that reads another project admits only what the BFF recorded (`note_cross_project_hand_out`).
 - A canvas write everyone sees calls `policy.shared_write_refusal()` first (`test_targets_and_policy.py`).
-- A new working-directory verb gets an action key in `common/status_keys.py` and its mapping in `common/tool_calls.py`.
+- A tool declares its status key, step kind, evidence and writes on its `ToolDeclaration` beside its code; the registries read nothing else ([how to add a tool](../../../../../docs/architecture/agent-tool-surface.md#how-to-add-a-tool), ADR-0205).
 - In drafts, NFC-normalise model text against stored text (`draft_store.normalize_draft_text`), and re-stamp any key of yours in `DraftBackend._record`.
 - Every BIM number keeps its provenance (`declared`, `computed` with tolerance, `inferred`); `decidable: false` is an answer, never an error.
-- A changed BIM operation or enum value updates the `ifc-spatial-reasoning` skill (`test_ifc_spatial_skill.py`); a reworded description regenerates `backend-tools.schema.json` (`test_backend_tools_schema.py`, `english-only.spec.ts`).
+- A changed BIM operation or enum value updates the `ifc-spatial-reasoning` platform skill, and a changed `drawing_measure` operation, `canvas` member or plan-check, annotation, sheet or site-photo operation the `plan-checks` one (migration 0291, last 0293), in Platform → Skills in the same release; they live in the database and no test reads them (ADR-0206). A reworded description regenerates `backend-tools.schema.json` (`test_backend_tools_schema.py`, `english-only.spec.ts`).
 - A tool's usage rule goes in its description, not the prompt (ADR-0060).
 
 Before you change a file verb, the envelope path, proposals, the MCP client, cross-project reads or `bim/`, read [`workspace-tools.md`](../../../../../docs/architecture/workspace-tools.md).

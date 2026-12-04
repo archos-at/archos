@@ -4,6 +4,7 @@ import type { FC } from 'react'
 import { PagePlaceButton } from '@/features/knowledge/page-clip'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { placeDocumentLabel } from '../../lib/document-names'
 import type { LookStepGroup, LookStepPlace } from '../../lib/look-steps'
 import { regionWords } from '../../lib/work-sentence'
 
@@ -32,7 +33,7 @@ export const LookStrip: FC<{ group: LookStepGroup; eager?: boolean; className?: 
           key={look.id}
           place={look.place}
           color={color}
-          label={t('cards.look.open', { document: group.document.name, page: look.place.page })}
+          label={t('cards.look.open', { document: placeDocumentLabel(group.document), page: look.place.page })}
           thumbnailWidth={STRIP_WIDTH}
           thumbnailMaxHeight={STRIP_MAX_HEIGHT}
           eager={eager}

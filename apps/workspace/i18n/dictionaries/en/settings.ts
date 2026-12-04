@@ -18,6 +18,7 @@ export const settings = {
       overview: 'Overview',
       members: 'Members',
       memory: 'Project memory',
+      skills: 'Skills',
       usage: 'Usage & budget',
       documents: 'Documents & index',
       references: 'Similar projects',

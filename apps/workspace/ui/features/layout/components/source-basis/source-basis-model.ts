@@ -94,6 +94,7 @@ export const buildSourceBasis = ({
 }
 
 export type BasisSummaryKind =
+  | 'pending'
   | 'preset'
   | 'all'
   | 'internalOnly'
@@ -106,6 +107,8 @@ export interface BasisSummary {
   overflow: number
   consultedCount: number
 }
+
+export const PENDING_SUMMARY: BasisSummary = { kind: 'pending', strata: [], overflow: 0, consultedCount: 0 }
 
 export const MAX_TRIGGER_STRATA = 2
 

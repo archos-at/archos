@@ -8,12 +8,27 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { replacingDocumentOf } from './carry'
-import { findDocumentAnnotation, type AnnotationRecord, type CarryLink } from './repository'
+import {
+  findDocumentAnnotation,
+  listFindingSiblings,
+  type AnnotationRecord,
+  type CarryLink,
+  type FindingSibling,
+} from './repository'
 import { latestWakesFor, agentWorkOf } from './agent-work'
 import { wakeOfReply, wakeSpansFor, type WakeSpan } from './wake-attribution'
-import { isOpenItem, type AnnotationReplyView, type AnnotationView, type CarryLinkView, type CarryTargetView } from './types'
+import {
+  isOpenItem,
+  type AnnotationReplyView,
+  type AnnotationView,
+  type CarryLinkView,
+  type CarryTargetView,
+  type FindingLinkView,
+} from './types'
 import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access'
 import { isMeasureShape } from './measure-shapes'
+import { sitePhotosOfMarks } from './site-photo-evidence'
+import type { MarkSitePhotoView } from './site-photo-verdicts'
 
 type Names = ReadonlyMap<string, { name: string }>
 
@@ -51,7 +66,7 @@ export function toView(
   names: Names,
   wakes: readonly WakeSpan[] = [],
   work: ReadonlyMap<string, AgentWakeRow> = new Map(),
-  linked: LinkedDocuments = new Map(),
+  linked: LinkedDocuments = NO_LINKS,
   carryWay: CarryWay | null = null
 ): AnnotationView {
   const wake = work.get(record.id)
@@ -73,6 +88,11 @@ export function toView(
     body: record.body,
     mentions: record.mentions,
     basis: record.basis,
+    finding: record.finding ?? null,
+    findingGroupId: record.findingGroupId ?? null,
+    subject: record.findingSubject ?? null,
+    setAside: record.setAsideReason ? { reason: record.setAsideReason, note: record.setAsideNote ?? null } : null,
+    alsoIn: alsoInOf(record, linked),
     authorKind: record.authorKind,
     status: record.status,
     assigneeUserId: record.assigneeUserId,
@@ -103,15 +123,34 @@ export function toView(
   }
 }
 
-type LinkedDocuments = ReadonlyMap<string, string>
+interface LinkedDocuments {
+  names: ReadonlyMap<string, string>
+  siblings: ReadonlyMap<string, readonly FindingSibling[]>
+}
+
+const NO_LINKS: LinkedDocuments = { names: new Map(), siblings: new Map() }
 
 const linkView = (link: CarryLink | null | undefined, linked: LinkedDocuments): CarryLinkView | null => {
-  const documentName = link ? linked.get(link.documentId) : undefined
+  const documentName = link ? linked.names.get(link.documentId) : undefined
   return link && documentName !== undefined ? { ...link, documentName } : null
 }
 
+function alsoInOf(record: AnnotationRecord, linked: LinkedDocuments): FindingLinkView[] {
+  if (!record.findingGroupId) return []
+  return (linked.siblings.get(record.findingGroupId) ?? []).flatMap((sibling) => {
+    const documentName = linked.names.get(sibling.documentId)
+    if (sibling.annotationId === record.id || documentName === undefined) return []
+    const { annotationId, documentId, number, page } = sibling
+    return [{ annotationId, documentId, number, page, documentName }]
+  })
+}
+
 export async function linkedDocuments(session: AuthorizedSession, records: readonly AnnotationRecord[]): Promise<LinkedDocuments> {
-  const ids = new Set<string>()
+  const groups = [...new Set(records.flatMap((record) => (record.findingGroupId ? [record.findingGroupId] : [])))]
+  const found = groups.length > 0 ? await listFindingSiblings(session.organizationId, groups) : []
+  const siblings = new Map<string, FindingSibling[]>()
+  for (const sibling of found) siblings.set(sibling.findingGroupId, [...(siblings.get(sibling.findingGroupId) ?? []), sibling])
+  const ids = new Set<string>(found.map((sibling) => sibling.documentId))
   for (const record of records) {
     if (record.carriedFrom) ids.add(record.carriedFrom.documentId)
     if (record.carriedTo) ids.add(record.carriedTo.documentId)
@@ -122,7 +161,7 @@ export async function linkedDocuments(session: AuthorizedSession, records: reado
       return doc ? ([id, documentDisplayName(doc)] as const) : null
     })
   )
-  return new Map(names.filter((entry): entry is readonly [string, string] => entry !== null))
+  return { names: new Map(names.filter((entry): entry is readonly [string, string] => entry !== null)), siblings }
 }
 
 interface CarryWay {
@@ -155,14 +194,15 @@ function carryTargetOf(record: AnnotationRecord, doc: Document, way: CarryWay | 
 export async function viewOf(session: AuthorizedSession, doc: Document, annotationId: string): Promise<AnnotationView> {
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!record) throw new NotFoundError()
-  const [names, wakes, work, linked, carryWay] = await Promise.all([
+  const [names, wakes, work, linked, carryWay, photos] = await Promise.all([
     directoryNames(session.organizationId),
     wakeSpansFor(session.organizationId, doc.id, [record]),
     latestWakesFor(session.organizationId, doc.id, record.id),
     linkedDocuments(session, [record]),
     carryWayOf(session, doc, [record]),
+    sitePhotosOf(session, doc, [record]),
   ])
-  return toView(record, doc, session, true, names, wakes, work, linked, carryWay)
+  return withSitePhotos(toView(record, doc, session, true, names, wakes, work, linked, carryWay), photos)
 }
 
 export async function documentAnnotationViews(
@@ -171,14 +211,38 @@ export async function documentAnnotationViews(
   records: readonly AnnotationRecord[],
   { writable, names }: { writable: boolean; names?: Names }
 ): Promise<AnnotationView[]> {
-  const [directory, wakes, work, linked, carryWay] = await Promise.all([
+  const [directory, wakes, work, linked, carryWay, photos] = await Promise.all([
     names ?? directoryNames(session.organizationId),
     wakeSpansFor(session.organizationId, doc.id, records),
     latestWakesFor(session.organizationId, doc.id),
     linkedDocuments(session, records),
     writable ? carryWayOf(session, doc, records) : null,
+    sitePhotosOf(session, doc, records),
   ])
-  return records.map((record) => toView(record, doc, session, writable, directory, wakes, work, linked, carryWay))
+  return records.map((record) =>
+    withSitePhotos(toView(record, doc, session, writable, directory, wakes, work, linked, carryWay), photos)
+  )
+}
+
+type SitePhotos = ReadonlyMap<string, MarkSitePhotoView[]>
+
+const sitePhotosOf = (session: AuthorizedSession, doc: Document, records: readonly AnnotationRecord[]): Promise<SitePhotos> =>
+  sitePhotosOfMarks(
+    session,
+    doc,
+    records.map((record) => record.id)
+  ).catch((error: unknown) => {
+    console.warn('[annotations] site photos of marks could not be read:', error)
+    return new Map()
+  })
+
+const withSitePhotos = (view: AnnotationView, photos: SitePhotos): AnnotationView => {
+  const shown = photos.get(view.id)
+  return shown ? { ...view, sitePhotos: shown } : view
+}
+
+export async function withItsSitePhotos(session: AuthorizedSession, doc: Document, view: AnnotationView): Promise<AnnotationView> {
+  return withSitePhotos(view, await sitePhotosOfMarks(session, doc, [view.id]).catch(() => new Map()))
 }
 
 export const annotationDirectory = (organizationId: string): Promise<Names> => directoryNames(organizationId)

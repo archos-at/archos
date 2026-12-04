@@ -78,8 +78,8 @@ def resolve_group_llm(base: Any, agent_group: AgentGroup, *, label: str) -> Any:
         return None
 
 
-def _resolve_llm(spec: StageSpec, llms: Mapping[AgentGroup, Any] | None) -> Any:
-    llm = resolve_group_llm((llms or {}).get(spec.agent_group), spec.agent_group, label=f"Stage {spec.id}")
+def _resolve_llm(spec: StageSpec, llms: Mapping[str, Any] | None) -> Any:
+    llm = resolve_group_llm((llms or {}).get(spec.id), spec.agent_group, label=f"Stage {spec.id}")
     if llm is None:
         return None
     if spec.max_output_tokens is not None:
@@ -91,7 +91,7 @@ def _resolve_llm(spec: StageSpec, llms: Mapping[AgentGroup, Any] | None) -> Any:
 
 
 def _pre_run_outcome(spec: StageSpec, facts: TurnFacts) -> StageOutcome | None:
-    if not facts.stage_enabled(spec.id):
+    if spec.flag_slug is not None and not facts.stage_enabled(spec.id):
         return StageOutcome(stage_id=spec.id, status="disabled", reason="flag_off")
     decision = spec.gate(facts)
     if not decision.run:
@@ -102,7 +102,7 @@ def _pre_run_outcome(spec: StageSpec, facts: TurnFacts) -> StageOutcome | None:
 def schedule_post_answer_stages(
     facts: TurnFacts,
     *,
-    llms: Mapping[AgentGroup, Any] | None = None,
+    llms: Mapping[str, Any] | None = None,
 ) -> list[asyncio.Task]:
     try:
         loop = asyncio.get_running_loop()
@@ -126,11 +126,11 @@ def _schedule_one(
     loop: asyncio.AbstractEventLoop,
     spec: StageSpec,
     facts: TurnFacts,
-    llms: Mapping[AgentGroup, Any] | None,
+    llms: Mapping[str, Any] | None,
 ) -> asyncio.Task | None:
     outcome = _pre_run_outcome(spec, facts)
     llm: Any = None
-    if outcome is None:
+    if outcome is None and spec.agent_group is not None:
         llm = _resolve_llm(spec, llms)
         if llm is None:
             outcome = StageOutcome(stage_id=spec.id, status="disabled", reason="no_llm")

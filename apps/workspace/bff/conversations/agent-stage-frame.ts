@@ -4,11 +4,12 @@ import type { Message } from '@/lib/db/schema/messages'
 import { sanitizeStages, type MessageStages } from './message-stages'
 import { findConversationInOrg, findMessageInConversation, mergeMessageMetadata } from './repository'
 
-export const AGENT_DURABLE_STAGES = ['memory_reflection'] as const
+export const AGENT_DURABLE_STAGES = ['memory_reflection', 'confidence'] as const
 export type AgentDurableStage = (typeof AGENT_DURABLE_STAGES)[number]
 
 const STAGE_KEYS: Record<AgentDurableStage, keyof MessageStages> = {
   memory_reflection: 'memoryReflection',
+  confidence: 'confidence',
 }
 
 export const internalStageFrameSchema = z

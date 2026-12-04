@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-28
 fixes:
   - >
     Documents from a large upload (more than 200 files at once) no longer stay

@@ -52,10 +52,10 @@ research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)
 | `ifc_query` | Reads the extracted IFC index | 2,300 | `packages/agent/src/agent/tools/bim/register.py` |
 | `dxf_measure` | Measures a DXF as a site: parcels, boundaries, setbacks, what remains buildable (ADR-0153) | 1,160 (o200k, 2026-11-04) | `packages/agent/src/agent/tools/drawings/register.py` |
 | `knowledge_search` | On the agent's chat (ADR-0133 slice 6): ranked search only, with `path=` for scope and the result budget in its description; `folder`, `shelf`, `file_name` stay accepted, hidden, for one release, and a `match=` call is rejected naming the `grep` call that replaces it (`common/retired_calls.py`); only where `filesystem` is configured. For deep research, intake and the door, the full contract: ranked search; `match="exact"` is Ctrl+F across the files, `match="regex"` is grep (Python syntax, case-insensitive, needs a literal word or `folder`/`file_name`/`doc_class`, refused when it backtracks), `context=0..3` adds lines around each hit, and a scan that hits its 500-passage limit says its counts are lower bounds with a per-file upper bound from one Qdrant facet; `stemmed=true` (exact only) adds the inflected forms through a German-stemmed full-text index on a second text field (`text_stem`), the literal matches kept. `group_by="document"` (ranked only) returns one entry per document keyed by `grid_document_id`: its best passage, and a trailer table of passages in the ranked pool and pages, grouped client-side because a fused query cannot be grouped by Qdrant. For an organization with the `folder-cards` flag, one dense query over the folder card points (`kind=folder`) prints up to three `Folder:` lines after the passages, never a citation | 650 on the agent's chat (o200k, 2026-10-27); 1,450 with the literal modes | `packages/knowledge-layer/src/knowledge_layer/register.py`, the agent's contract `packages/knowledge-layer/src/knowledge_layer/chat_binding.py` |
-| `drawing_measure` | Reads and measures a page of a PDF drawing from the file itself: printed figures and room stamps as text, each region's scale with its state, and a clearance, distance, path or area the engine computes between linework it tied the caller's points to. A number carries its interval, provenance and scale; an uncalibrated region gives none (ADR-0190). Bound only where the organization holds `drawing-measure` and the project holds a PDF | 1,357 (o200k, 2026-11-11) | `packages/agent/src/agent/tools/drawings/measure_register.py` (the sheet and its cache `sheet_source.py`, the engine `packages/agent/src/agent/drawings/sheet_*.py`) |
+| `drawing_measure` | Reads and measures a page of a PDF drawing from the file itself: printed figures and room stamps as text, each region's scale with its state, a clearance, distance, path or area the engine computes between linework it tied the caller's points to, the room around one point (its walls, door openings closed, with the room stamp inside), every room of the page in one pass (`rooms_detected`: outlines, areas, stamps, the total, and each room's name from the sheet's legend as the decision model reads the whole page, ADR-0064 use 14; a room whose walls do not close is listed without an area), and a count of one kind of symbol in an area, pointed at or named in words, with the sure and the unsure places apart and never refused. A number carries its interval, provenance and scale; an uncalibrated region gives none (ADR-0190). Bound only where the organization holds `drawing-measure` and the project holds a PDF | 1,623 with its schema as sent (o200k, 2026-12-03) | `packages/agent/src/agent/tools/drawings/measure_register.py` (the sheet and its cache `sheet_source.py`, the engine `packages/agent/src/agent/drawings/sheet_*.py`) |
 | `law_lookup` | A law at its official source, by citation or question; the source, its grammar and its words are the source record's (`lookup` block, ADR-0174). A turn stored before 2026-11-11 names it `ris_lookup_tool` | 760 | `packages/agent/src/agent/knowledge/law_lookup/tool.py` |
-| `read_passage` | Opens one Punkt, page, page range (`pages="4-6"`, ≤30 pages, ~6k tokens, `cursor` to continue) or outline. Deep research, intake and the door; the agent's chat reads with `read_file`; a `read_passage` call there is answered by the tool node with the tools it has | 730 | `packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py` |
-| `list_files` | Browse: folder, name, Dokumentart, date, paged, uncapped; opens with the selection's document types (`Dokumentart (assigned by Piloti): …`); output labels are English, domain words (Dokumentart, Fassung, Plankopf) and file names stay. `view="tree"` (`depth` 1-4) returns a tier-0 card per folder instead (direct and subtree counts, Dokumentart mix, pages, dates, current Fassung per series), bounded at 30 cards, and rows show page counts when stored and closes by saying unreadable files are not listed (they are in `documents_unreadable:`). `revisions_of=<file name>` returns one document's chain of Fassungen instead, and with `compare_to=` what changed between two of them. On the agent's chat the tree view is left out (`ls(depth=…)` draws the tree); the date filter, paging and Fassungen stay | 770 | `packages/knowledge-layer/src/knowledge_layer/browse/tool.py` |
+| `read_passage` | Opens one Punkt, page, page range (`pages="4-6"`, ≤30 pages, ~6k tokens, `cursor` to continue) or outline of one document, named by its name, its folder path as a hit's `Citation:` prints it (`Bestand/Plan.pdf`) or its `Document-ID`; a name two documents share is refused with both in that form, never read as one (ADR-0200); a `Document-ID` no readable document has is answered as that, never as a missing name. Deep research, intake and the door; the agent's chat reads with `read_file`; a `read_passage` call there is answered by the tool node with the tools it has | 730 | `packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py` |
+| `list_files` | Browse: folder, name, Dokumentart, date, paged, uncapped; opens with the selection's document types (`Dokumentart (assigned by Piloti): …`); output labels are English, domain words (Dokumentart, Fassung, Plankopf) and file names stay. `view="tree"` (`depth` 1-4) returns a tier-0 card per folder instead (direct and subtree counts, Dokumentart mix, pages, dates, current Fassung per series), bounded at 30 cards, and rows show page counts when stored and closes by saying unreadable files are not listed (they are in `documents_unreadable:`). `revisions_of=<file name>` returns one document's chain of Fassungen instead, and with `compare_to=` what changed between two of them; where two files share a name, the folder path, the `Document-ID` (each row of a shared name prints it) or `folder=` picks one, and an ambiguous name is refused with each in a form that reaches it. On the agent's chat the tree view is left out (`ls(depth=…)` draws the tree); the date filter, paging and Fassungen stay | 770 | `packages/knowledge-layer/src/knowledge_layer/browse/tool.py` |
 | `surface_documents` | Shows a file or a 1–3 thumbnail choice | 510 | `packages/agent/src/agent/cards/surface_documents.py` |
 | `ask_user` | Blocking multiple-choice question | 490 | `packages/agent/src/agent/core/ask_user.py` |
 | `remember` | Project memory capture | 420 | `packages/agent/src/agent/memory/register.py` |
@@ -67,6 +67,9 @@ research call's input ([turns audit](../audit/turns-per-answer-audit-2026-09.md)
 | `ls`, `read_file`, `glob`, `grep` | The filesystem verbs over one namespace (ADR-0133, [`agent-filesystem.md`](agent-filesystem.md)): the office's documents under `/project/`, `/office/`, `/chat/`, `/law/oib/` (read-only, `read_file` and `grep(output_mode="content")` return grounding blocks, one per page, citing `file, p.N`), the drafts under `/drafts/` (stock DeepAgents) and the turn's skills under `/skills/` (ADR-0135, `read_file` only, read-only). `grep` is literal by default, `mode="regex"` opts in, and an incomplete search is never a no. Bound on every turn with `filesystem: knowledge_search`, in place of `read_passage` and the literal `knowledge_search` (slice 6). Each description is a contract and the schema fields are bare, apart from `conclusion` on `grep` and `read_file`. Without an estate backend the drafts' four verbs and the skills' `read_file` are bound as before | 229 / 390 / 187 / 586 (o200k, description and schema, 2026-10-27; 348 / 648 / 370 / 823 as OpenAI tool JSON / 4 before slice 6) | `packages/agent/src/agent/tools/documents/filesystem.py`, `packages/knowledge-layer/src/knowledge_layer/estate*.py` |
 | `write_file`, `edit_file` | Draft working directory (DeepAgents stock), `/drafts/` only, write-once | 160 / 176 (o200k, 2026-10-27) | `packages/agent/src/agent/tools/documents/tools.py` |
 | `file_draft` | Files a draft; `submit=True` sends it for review | 190 | `packages/agent/src/agent/tools/documents/register.py` |
+| `present_draft` | Shows one working-directory file to the person as its `document_draft` card; nothing written is shown before. Callable from an `execute` run, held until the run's files are kept | not measured | `packages/agent/src/agent/tools/documents/register.py` |
+| `show_view` | Writes a self-contained HTML page to `/drafts/<slug>.html` and presents it as a live view in the answer, in a sandboxed frame with no network; its result hands over the view's `[[card:N]]` marker; refuses viewport-height units and literal colours, naming the theme variable to use | 260 (o200k, 2026-12-02) | `packages/agent/src/agent/tools/documents/views.py` |
+| `view_guide` | Returns the design guide for views (`documents/view_guide.md`): when a view earns its place, placement, theme variables, kit classes, libraries, paired examples; `form` keeps one form's library notes | 164 (o200k, 2026-12-02) | `packages/agent/src/agent/tools/documents/views.py` |
 | web search, advanced web search | Tavily | ~400 together | `packages/tavily-web-search/src/tavily_web_search/register.py` |
 
 The `ifc_*` pair is 8.65k of the 17.3k (the turns audit measured ~8.2k).
@@ -88,6 +91,34 @@ research connectors ([search/fetch][oai-mcp]), Glean ([Read
 Document][glean-read]) and Claude Code ([tools reference][cc-tools]) all
 converge on. Writes are proposals a person accepts, as the MCP filesystem
 server's `dryRun` is ([servers][mcp-fs]).
+
+### How to add a tool
+
+What the registries know about a tool is declared once, beside its code
+([ADR-0205](../adr/0205-a-tool-declares-what-the-registries-know-about-it-beside-its-code.md)):
+
+1. Write the tool and its `FunctionBaseConfig` in its module, and above the config call
+   `declare(ToolDeclaration(...))` (`packages/agent/src/agent/common/tool_declaration.py`): its name
+   and NAT type, whether the chat binds it, its evidence (`Source`, `NotASource` with the reason,
+   `ThroughMounts`), the status it is phrased with (a `corpus` or a `status.action.*` key), its UI
+   step kind, whether it writes project state, what turn context it needs, whether a script may call
+   it, and how it keeps a restricted folder unread (`restricted`, with the test that proves it). A
+   missing field fails when the module is imported.
+2. Give it its function entry in `configs/config_oib_openrouter.yml`: `<name>: {_type: <name>}`.
+   Nothing else in the config: the chat binds every chat declaration, a script inside `execute` may
+   call every bound tool its declaration does not refuse, and a source tool joins its data source
+   from its declaration.
+3. Write its status line and step name in `apps/workspace/i18n/dictionaries/{de,en}/chat.ts`
+   (`thinking.turnStatus.status.action.<key>`, `thinking.stepName.<step>`).
+4. Run `task generate`: it rewrites the declaration index, the UI's `agent-tools.generated.ts`
+   and the model-facing text fixture.
+5. A chat tool costs every turn its description and schema. Run
+   `pytest packages/agent/tests/core/test_static_prefix_size.py -s` (it prints each tool's cost and its description's) and raise `TOOLS_CEILING` there by
+   the tool's measured cost in the same change, with the description under 900 tokens; a total that
+   rises for any other reason is trimmed, not allowed.
+
+A tool in a new module also needs that module's `nat.plugins` entry point in its package's
+`pyproject.toml`; NAT finds plugins only there.
 
 ## 3. Decisions and why
 
@@ -206,8 +237,8 @@ LLM events for 30 days, so there is no per-tool usage or error rate.
 | # | Item | Why | Files | Effort | Measure |
 |---|---|---|---|---|---|
 | 1 | Project-file eval fixture with `expect.tools` (`must`, `must_not`, `max_research_calls`) | 2 of 29 loop-eval rows are own-file, both skipped; `Run.tool_calls` is already recorded | `tests/fixtures/derivation/loop_eval_questions.yaml`, `scripts/turn_census/suite.py`, `evals/oib-retrieval` | S–M | ~20 `pf-*` rows: pass rate, research calls, `status:repeat`/`width`/`budget` = 0 |
-| 2 | Bind `ifc_*` only when the project has a readable model | −8.2k tokens and a distractor; outside that scope both return "no model" | `packages/agent/src/agent/core/turn_tools.py` (`tools_in_scope`), BFF project context | S–M | Input tokens per call by scope; model questions in the answer suite; a model uploaded mid-conversation binds next turn |
-| 3 | Prefetch the IFC `briefing` in round 0 | `modell` prefetches nothing while the tool says "CALL 'briefing' FIRST"; a taught sequence is an incomplete contract ([ADR-0060](../adr/0060-three-instruction-layers-and-tools-that-answer.md)); OpenAI: combine sequential calls | `packages/agent/src/agent/core/decisions.py`, `packages/agent/src/agent/tools/bim/measure_register.py` | S–M | Rounds on model questions |
+| 2 | Bind `ifc_*` only when the project has a readable model | −8.2k tokens and a distractor; outside that scope both return "no model" | `packages/agent/src/agent/common/tool_scope.py` (`scope_refusals`), BFF project context | S–M | Input tokens per call by scope; model questions in the answer suite; a model uploaded mid-conversation binds next turn |
+| 3 | Prefetch the IFC `briefing` in round 0 | `modell` prefetches nothing while the tool says "CALL 'briefing' FIRST"; a taught sequence is an incomplete contract ([ADR-0060](../adr/0060-three-instruction-layers-and-tools-that-answer.md)); OpenAI: combine sequential calls | the turn decision (retired with ADR-0201), `packages/agent/src/agent/tools/bim/measure_register.py` | S–M | Rounds on model questions |
 | 4 | Read page ranges (built: `pages`, `cursor`), and whole documents under ~15–25k tokens | A printed page ≠ stored page cost two extra rounds; Claude Code `Read(pages)`; long context beats RAG when affordable ([Li et al.][li-2024], [contextual retrieval][a-cr]) | `packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py`, a per-page store at ingest, decided in [ADR-0134](../adr/0134-extracted-page-text-is-stored-per-version.md) and read through `read_file` ([`agent-filesystem.md`](agent-filesystem.md)) | M | Rounds and truncation on outline and page rows |
 | 5 | Truncation notes that name the next call | Grounding hits end in a bare `[truncated]` (`packages/agent/src/agent/common/grounding_block.py`), BIM lists say "N weitere" (`packages/agent/src/agent/tools/bim/rendering.py`); `list_files` already names `offset=` | those two, `packages/ris-adapter/src/ris_adapter/lookup/grammar.py` | S | Re-fetches of the same document per turn |
 | 6 | Count argument rejections per tool, then `Literal` enums for fixed-value parameters | `is_argument_rejection` only sets a log level (`packages/agent/src/agent/common/callbacks.py`); the runtime drops `Args:`; OpenAI: enums | `packages/agent/src/agent/common/callbacks.py`, tool input models | S, then M | `status:tool_rejected:<tool>`; schema work above ~2 % |
@@ -305,7 +336,7 @@ documents with the tool the agent searches with.
 | `document-look` | `look` | `projectId` |
 | `ifc-measure` | `ifc_measure` | `projectId` |
 | `dxf-measure` | `dxf_measure` | `projectId` |
-| `drawing-measure` (not offered to outside agents while it is behind the `drawing-measure` entitlement) | `drawing_measure` | `projectId` |
+| `drawing-measure` (offered where the organization holds the `drawing-measure` entitlement) | `drawing_measure` | `projectId` |
 | `law-lookup` | `law_lookup` | nothing |
 
 - **One description.** The MCP description and input schema are the ones in this
@@ -354,7 +385,7 @@ been uploaded and read).
 - **`documents_missing:` names unassigned roles, not absent files.** It is
   recommended document roles minus bound ones, and a document read under
   another name and never assigned is in it. `<project_record>` in
-  `chat_static.md` now tells the agent to look (`list_files`,
+  `chat_static_deep.md` now tells the agent to look (`list_files`,
   `knowledge_search`) before calling a document missing, and that absence
   from every list is never proof a file does not exist. The folder brief in
   Dateien shows people the same list.

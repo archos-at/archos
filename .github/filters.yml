@@ -92,12 +92,17 @@ backend:
   - 'apps/workspace/bff/documents/retry-policy.ts'
   - 'apps/workspace/bff/documents/semantic-search.ts'
   - 'apps/workspace/bff/documents/tag-vocabulary.ts'
+  - 'apps/workspace/bff/html-views/bootstrap.ts'
+  - 'apps/workspace/bff/html-views/kit.ts'
+  - 'apps/workspace/bff/html-views/theme.ts'
+  - 'apps/workspace/bff/html-views/view-libraries.json'
   - 'apps/workspace/bff/inbound-mail/inbound-mail-vocabulary.ts'
   - 'apps/workspace/bff/jobs-queue/attempts.ts'
   - 'apps/workspace/bff/jobs-queue/task.ts'
   - 'apps/workspace/bff/jobs/types.ts'
   - 'apps/workspace/bff/mail-thread/render-copy.ts'
   - 'apps/workspace/bff/model-config/agent-groups.ts'
+  - 'apps/workspace/bff/navigation/app-routes.ts'
   - 'apps/workspace/bff/platform/vector-reconcile.ts'
   - 'apps/workspace/bff/project-profile/legacy-names.json'
   - 'apps/workspace/bff/projects/project-status.ts'
@@ -117,6 +122,7 @@ backend:
   - 'apps/workspace/scripts/legacy-env-names.cjs'
   - 'apps/workspace/shared/brand/identity.json'
   - 'apps/workspace/shared/cards/generated.ts'
+  - 'apps/workspace/shared/components/MarkdownRenderer/status-marks.ts'
   - 'apps/workspace/tests/fixtures/backend-tools.schema.json'
   - 'apps/workspace/tests/fixtures/base-knowledge.schema.json'
   - 'apps/workspace/tests/fixtures/conversation-decision.schema.json'
@@ -139,7 +145,6 @@ backend:
   - 'apps/workspace/tests/fixtures/surface-parity.json'
   - 'apps/workspace/tests/fixtures/turn-outcome.schema.json'
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
-  - 'apps/workspace/tests/fixtures/workspace/rendered.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_requests.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_responses.json'
   - 'apps/workspace/tests/test-utils/generated-file.ts'
@@ -226,6 +231,7 @@ workspace:
   - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
+  - '.github/actions/setup-workspace/**'
   # `scripts/rls-test-db.sh` IS the tenant-isolation gate. Without
   # this line a change to it leaves `workspace` false, the gate job
   # is skipped, and `ci-ok` counts skipped as passed — so a broken
@@ -376,7 +382,6 @@ runner_e2e:
   - 'apps/code-runner/**'
   - 'packages/agent/src/agent/tools/execute/**'
   - 'packages/agent/src/agent/tools/documents/**'
-  - 'packages/agent/src/agent/skills/builtin/office/**'
   - 'packages/agent/src/agent/common/bff_http.py'
   - 'packages/agent/src/agent/project_context.py'
   - 'packages/agent/tests/tools/execute/**'
@@ -416,47 +421,3 @@ sast:
   - 'deploy/**'
   - 'scripts/**'
   - '.github/**'
-# The `Hatchet engine tests` job: the suites that run the Hatchet layer on a
-# real hatchet-lite (ci/hatchet_engine.sh). Every one of them skips without an
-# engine, so this tier is the only place they run. The code each proves, the
-# SDK pins, and the harness: the scripted workers and handlers, and the RLS
-# script that builds the BFF suite's database.
-hatchet:
-  # The Node version every job of this tier runs on (setup-node reads it).
-  - '.node-version'
-  # The ingest workflow, and the client both Python workflows build on.
-  - 'packages/agent/src/agent/common/orchestrator_client.py'
-  - 'packages/agent/src/agent/knowledge/ingest_*.py'
-  - 'packages/agent/tests/knowledge/test_ingest_workflow_engine.py'
-  - 'packages/agent/tests/testing/agent_testing/orchestrator_engine_worker.py'
-  # The folder card builder's tasks, which the standard ingest worker serves.
-  - 'packages/agent/src/agent/knowledge/folder_cards/**'
-  - 'packages/agent/tests/knowledge/folder_cards/test_folder_card_workflow_engine.py'
-  - 'packages/agent/tests/testing/agent_testing/folder_cards_engine_worker.py'
-  # The research run: submit, the worker, cancel, and the job store it shares.
-  - 'apps/agent-host/src/agent_host/jobs/**'
-  - 'apps/agent-host/src/agent_host/routes/job_kill.py'
-  - 'apps/agent-host/tests/test_research_workflow_engine.py'
-  - 'apps/agent-host/tests/orchestrator_engine_worker.py'
-  - 'apps/agent-host/tests/conftest.py'
-  # The BFF's background jobs and the scheduler that fires them.
-  - 'apps/workspace/bff/jobs-queue/**'
-  - 'apps/workspace/bff/scheduling/**'
-  - 'apps/workspace/tests/test-utils/scripted-job-handlers.ts'
-  - 'apps/workspace/migrations/**'
-  - 'scripts/rls-test-db.sh'
-  # The SDK versions: hatchet-sdk (packages/agent) and @hatchet-dev/typescript-sdk.
-  - 'packages/agent/pyproject.toml'
-  - 'uv.lock'
-  - 'apps/workspace/package.json'
-  - 'apps/workspace/bun.lock'
-  # The engine and how the job runs.
-  - 'ci/hatchet_engine.sh'
-  - 'deploy/pulumi/src/config/background-work.ts'
-  - 'Taskfile.yml'
-  - 'taskfiles/workspace.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
-  - '.github/actions/setup-python-env/**'
-  - '.github/actions/setup-bun/**'
-  - '.github/actions/setup-task/**'

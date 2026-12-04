@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-29
 fixes:
   - >
     Answer details now show what the whole answer cost, where they used to show

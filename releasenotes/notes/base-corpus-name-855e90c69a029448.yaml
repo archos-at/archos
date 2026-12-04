@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-25
 operators:
   - >
     The base corpus is now stored as base_corpus instead of oib_knowledge. The

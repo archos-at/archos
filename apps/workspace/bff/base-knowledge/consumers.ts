@@ -25,7 +25,7 @@ const CROSS_OWNER = { file: STORE_SPEC, name: 'refuses a copy on another officeâ
 const RESIDUE = { file: STORE_SPEC, name: 'leaves nothing behind once the document is deleted' }
 const UNLISTED = { file: STORE_SPEC, name: 'takes an entry off the norms and back with its heads, values and checks, and lets a new proposal replace it' }
 const PROPOSAL = { file: SERVICE_SPEC, name: 'takes what the caller read over what the reading guessed, and says whose values they are' }
-const NAMED = { file: TURN_SPEC, name: 'names the standard, its edition, its file and its last check' }
+const NAMED = { file: TURN_SPEC, name: 'names the standard, its edition and its file, and no check date that would change the turn context' }
 const DIRECTIVE = { file: TURN_SPEC, name: 'applies an MA 37 directive in Vienna, not in Graz, and says when the authority is unknown' }
 
 
@@ -66,6 +66,10 @@ const GOLDEN_TENANT = { file: GOLDEN_SPEC, name: 'shows a tenant no case, no run
 const GOLDEN_SCORED = {
   file: 'apps/workspace/bff/base-knowledge/golden/score.spec.ts',
   name: 'passes an answer that states the value, names the edition and cites the clause',
+}
+const GOLDEN_TURNS = {
+  file: 'apps/workspace/bff/base-knowledge/golden/score.spec.ts',
+  name: 'scores each turn against its own expectations and the caseâ€™s must-nots',
 }
 const PLATFORM_STORE = 'apps/workspace/bff/base-knowledge/platform/store.ts'
 const PLATFORM_RELEASE = 'apps/workspace/bff/base-knowledge/platform/release.ts'
@@ -348,6 +352,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_golden_case_revisions.context', consumer: GOLDEN_TURN, test: GOLDEN_RUN },
   { element: 'knowledge_golden_case_revisions.expected', consumer: GOLDEN_SCORE, test: GOLDEN_SCORED },
   { element: 'knowledge_golden_case_revisions.must_not', consumer: GOLDEN_SCORE, test: GOLDEN_SCORED },
+  { element: 'knowledge_golden_case_revisions.follow_ups', consumer: GOLDEN_SCORE, test: GOLDEN_TURNS },
   { element: 'knowledge_golden_case_revisions.tags', consumer: GOLDEN_REPOSITORY, test: GOLDEN_RUN },
   { element: 'knowledge_source_credentials.id', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_credentials.record_id', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },

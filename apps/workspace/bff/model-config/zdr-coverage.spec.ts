@@ -46,18 +46,17 @@ const NONE: GroupDefaultSource = { model: null, source: null }
 describe('resolveEffectiveGroupModels', () => {
   it('layers the org override over the inherited default (platform, else workflow), per group', () => {
     const models = resolveEffectiveGroupModels(
-      { deep_research: 'org/own' },
+      { agent: 'org/own' },
       inherited(NONE, {
-        deep_research: { model: 'platform/pinned', source: 'platform' },
-        clarifier: { model: 'platform/pinned', source: 'platform' },
-        follow_ups: { model: 'yaml/a, yaml/b', source: 'workflow' },
+        agent: { model: 'platform/pinned', source: 'platform' },
+        vision: { model: 'platform/pinned', source: 'platform' },
+        small: { model: 'yaml/a, yaml/b', source: 'workflow' },
       })
     )
     const byGroup = Object.fromEntries(models.map((m) => [m.group, m]))
-    expect(byGroup.deep_research).toEqual({ group: 'deep_research', modelIds: ['org/own'], source: 'org' })
-    expect(byGroup.clarifier).toEqual({ group: 'clarifier', modelIds: ['platform/pinned'], source: 'platform' })
-    expect(byGroup.follow_ups).toEqual({ group: 'follow_ups', modelIds: ['yaml/a', 'yaml/b'], source: 'workflow' })
-    expect(byGroup.memory_reflection).toEqual({ group: 'memory_reflection', modelIds: [], source: null })
+    expect(byGroup.agent).toEqual({ group: 'agent', modelIds: ['org/own'], source: 'org' })
+    expect(byGroup.vision).toEqual({ group: 'vision', modelIds: ['platform/pinned'], source: 'platform' })
+    expect(byGroup.small).toEqual({ group: 'small', modelIds: ['yaml/a', 'yaml/b'], source: 'workflow' })
   })
 
   it('ignores an org override for a group that no longer exists', () => {
@@ -70,22 +69,22 @@ describe('findZdrBlockedGroups', () => {
   it('reports inherited defaults too, with where they come from and why', () => {
     const blocked = findZdrBlockedGroups(
       [
-        { group: 'deep_research', modelIds: ['platform/no-zdr'], source: 'platform' },
-        { group: 'clarifier', modelIds: ['org/tools-off'], source: 'org' },
-        { group: 'shallow_research', modelIds: ['org/fine'], source: 'org' },
-        { group: 'memory_reflection', modelIds: [], source: null },
+        { group: 'agent', modelIds: ['platform/no-zdr'], source: 'platform' },
+        { group: 'agent', modelIds: ['org/tools-off'], source: 'org' },
+        { group: 'agent', modelIds: ['org/fine'], source: 'org' },
+        { group: 'small', modelIds: [], source: null },
       ],
       zdr({ modelId: 'org/fine' }, { modelId: 'org/tools-off', supportedParameters: ['max_tokens'] })
     )
     expect(blocked).toEqual([
-      { group: 'deep_research', modelId: 'platform/no-zdr', source: 'platform', reason: 'not_zdr' },
-      { group: 'clarifier', modelId: 'org/tools-off', source: 'org', reason: 'zdr_endpoint_lacks_capability' },
+      { group: 'agent', modelId: 'platform/no-zdr', source: 'platform', reason: 'not_zdr' },
+      { group: 'agent', modelId: 'org/tools-off', source: 'org', reason: 'zdr_endpoint_lacks_capability' },
     ])
   })
 
   it('does not credit a :free variant with its base model’s ZDR endpoint', () => {
     const blocked = findZdrBlockedGroups(
-      [{ group: 'deep_research', modelIds: ['vendor/model:free'], source: 'org' }],
+      [{ group: 'agent', modelIds: ['vendor/model:free'], source: 'org' }],
       zdr({ modelId: 'vendor/model' })
     )
     expect(blocked.map((b) => b.reason)).toEqual(['not_zdr'])
@@ -99,7 +98,7 @@ describe('getZdrCoverage', () => {
     getGroupDefaultSources.mockResolvedValue(
       inherited(
         { model: 'openai/gpt-6-luna', source: 'workflow' },
-        { deep_research: { model: 'platform/no-zdr', source: 'platform' } }
+        { agent: { model: 'platform/no-zdr', source: 'platform' } }
       )
     )
     fetchZdrEndpoints.mockResolvedValue(zdr({ modelId: 'openai/gpt-6-luna' }))
@@ -109,13 +108,13 @@ describe('getZdrCoverage', () => {
     const coverage = await getZdrCoverage('org_1')
     expect(coverage.status).toBe('checked')
     expect(coverage.blockedGroups).toEqual([
-      { group: 'deep_research', modelId: 'platform/no-zdr', source: 'platform', reason: 'not_zdr' },
+      { group: 'agent', modelId: 'platform/no-zdr', source: 'platform', reason: 'not_zdr' },
     ])
     expect(coverage.unresolvedGroups).toEqual([])
   })
 
   it('an org override on a ZDR model clears the group', async () => {
-    getActiveModelOverrides.mockResolvedValue({ deep_research: 'openai/gpt-6-luna' })
+    getActiveModelOverrides.mockResolvedValue({ agent: 'openai/gpt-6-luna' })
     expect((await getZdrCoverage('org_1')).blockedGroups).toEqual([])
   })
 
@@ -127,9 +126,9 @@ describe('getZdrCoverage', () => {
 
   it('names groups whose model could not be resolved', async () => {
     getGroupDefaultSources.mockResolvedValue(
-      inherited(NONE, { deep_research: { model: 'openai/gpt-6-luna', source: 'platform' } })
+      inherited(NONE, { agent: { model: 'openai/gpt-6-luna', source: 'platform' } })
     )
     const coverage = await getZdrCoverage('org_1')
-    expect(coverage.unresolvedGroups).toEqual(AGENT_GROUP_IDS.filter((id) => id !== 'deep_research'))
+    expect(coverage.unresolvedGroups).toEqual(AGENT_GROUP_IDS.filter((id) => id !== 'agent'))
   })
 })

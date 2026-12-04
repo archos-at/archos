@@ -9,7 +9,7 @@ before you describe the product anywhere.
 ## Setup
 
 ```bash
-task setup && .venv/bin/pre-commit install  # first; task setup again after a pull that moves a lockfile
+task setup && .venv/bin/prek install --force  # first; task setup again after a pull that moves a lockfile
 task verify                                  # the merge gate; task verify:fast before a push
 task generate                                # after changing what a committed file is generated from
 ```
@@ -81,4 +81,4 @@ and their checks fail loudly. Only review catches these:
   ([which run](docs/contributing/testing-and-verification.md#which-run-gates-a-change)).
 - A model call, check or agent step is observable in Langfuse; the tests see
   only part of it ([`langfuse.md`](docs/observability/langfuse.md)).
-- A change to behaviour a doc describes updates the doc in the same commit.
+- A change to behaviour a doc describes updates the doc in the same commit. Nothing is for the agent alone ([`headless-first.md`](docs/contributing/headless-first.md#nothing-for-the-agent-alone)).

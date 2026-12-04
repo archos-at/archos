@@ -14,13 +14,17 @@
  * - a run asks each case once, and the conversation it asked in carries the
  *   case's site and facts in place of a project; no other conversation, and no
  *   other organization's turn, does;
- * - an answer is scored against its case, with its seconds and its cost from
+ * - an answer is scored against its case, with its seconds, its rounds and input tokens, and its cost from
  *   the usage ledger, and a case that could not be answered is settled without
  *   a verdict;
  * - a change request's cases run only from preview, a country the platform
  *   organization is not entitled to does not run, and only the person who
  *   started a run steps it;
- * - no tenant reads a case, a run or a verdict.
+ * - no tenant reads a case, a run or a verdict;
+ * - a case with follow-ups is asked turn by turn in one conversation, each
+ *   turn only once the one before it settled, and its result keeps every turn;
+ *   a turn that cannot be answered settles the case there, keeping the turns
+ *   before it; a project case names a project the run's organization holds.
  *
  * The answer path itself (`askAgent`, the headless turn) stands in here: its
  * own specs hold it, and a turn needs a model.
@@ -35,7 +39,7 @@ import { approvedRequest, publishedRequest } from '../platform/testing/lifecycle
 
 const fixed = vi.hoisted(() => ({ platformOrg: `org_platform_golden_${Date.now().toString(36)}` }))
 const askSwitch = vi.hoisted(() => ({ on: true }))
-const asks = vi.hoisted(() => ({ byId: new Map<string, Record<string, unknown>>(), refuse: null as string | null }))
+const asks = vi.hoisted(() => ({ byId: new Map<string, Record<string, unknown>>(), inputs: new Map<string, Record<string, unknown>>(), refuse: null as string | null }))
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()), isAgentAskEnabled: () => askSwitch.on }))
@@ -54,9 +58,14 @@ vi.mock('../platform/indexing', () => ({ enqueueIndexRuns: async () => ({ enqueu
 vi.mock('@/lib/conversations/repository', () => ({ findMessageInConversation: async () => ({ metadata: { trace_id: '0af7651916cd43dd8448eb211c80319c' } }) }))
 vi.mock('@/lib/langfuse/golden-run-score', () => ({ goldenDatasetRunName: () => null, recordGoldenScores: async () => undefined }))
 vi.mock('@/lib/agent-asks/service', () => ({
-  askAgent: async (session: { organizationId: string }, input: { question: string }, options: { beforeTurn?: (ask: { id: string; conversationId: string }) => Promise<void> }) => {
+  askAgent: async (
+    session: { organizationId: string },
+    input: { question: string; conversationId?: string; projectId?: string },
+    options: { beforeTurn?: (ask: { id: string; conversationId: string }) => Promise<void> },
+  ) => {
     const id = randomUUID()
-    const conversationId = `s_${id.replace(/-/g, '_')}`
+    const conversationId = input.conversationId ?? `s_${id.replace(/-/g, '_')}`
+    asks.inputs.set(id, input)
     const view = { id, conversationId, projectId: null, state: 'submitted', question: input.question, reason: null, answer: null, documents: [], createdAt: '2026-11-11T10:00:00.000Z', updatedAt: '2026-11-11T10:00:00.000Z', endedAt: null, pollAfterSeconds: 10 }
     if (asks.refuse) return { ...view, state: 'rejected', reason: asks.refuse }
     await options.beforeTurn?.({ id, conversationId })
@@ -173,6 +182,13 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
       db.execute(sql`INSERT INTO llm_usage_events (organization_id, conversation_id, cost_usd) VALUES
         (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, 0.031), (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, 0.011)`),
     )
+    const stairMessage = (asks.byId.get(stair.askId!) as unknown as AskView).answer!.messageId
+    await context.withTenant({ organizationId: fixed.platformOrg }, () =>
+      db.execute(sql`INSERT INTO llm_usage_events (organization_id, conversation_id, message_id, agent_group, prompt_tokens) VALUES
+        (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, ${stairMessage}, NULL, 1200),
+        (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, ${stairMessage}, NULL, 800),
+        (${fixed.platformOrg}, ${conversationOf(stair.askId!)}, ${stairMessage}, 'rerank', 50)`),
+    )
 
     const done = await run.advanceGoldenRun(operator, started.runId, 0)
     expect(done.summary).toMatchObject({ cases: 2, settled: 2, passed: 1, failed: 1, unanswered: 0 })
@@ -184,6 +200,9 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     expect(settled(STAIR).result?.scores).toMatchObject({ 'golden-case-passed': true, 'golden-expected-values': 1, 'claim-citation-resolves': true, 'golden-seconds': 36.3, 'golden-cost-usd': 0.042 })
     expect(settled(CLASS).passed).toBe(false)
     expect(settled(CLASS).result?.costUsd).toBeNull()
+    expect(settled(STAIR).result).toMatchObject({ rounds: 2, inputTokens: 2050, secondsToFirstWord: null })
+    expect(settled(STAIR).result?.unmeasured).toEqual({ secondsToFirstWord: expect.stringContaining('first streamed text') })
+    expect(settled(CLASS).result).toMatchObject({ rounds: null, inputTokens: null })
     expect(settled(CLASS).result?.checks.filter((check) => !check.passed).map((check) => `${check.kind}:${check.id}`)).toEqual(['citation:Fire Code', 'must_not:confident-with-gap'])
 
     expect((await run.getGoldenRun(viewer, started.runId)).summary.passed).toBe(1)
@@ -246,5 +265,73 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     }
     const heads = sql`SELECT count(*) AS n FROM knowledge_revisions WHERE record_id IN (SELECT id FROM knowledge_records WHERE type = 'golden_case')`
     expect(await context.withPlatformAccess('golden spec', () => count(heads))).toBeGreaterThan(0)
+  })
+
+  const TALK = `talk-${RUN}`
+  const conversationOf = (askId: string) => String((asks.byId.get(askId) as { conversationId: string }).conversationId)
+  const spend = (conversationId: string, costUsd: number) =>
+    context.withTenant({ organizationId: fixed.platformOrg }, () =>
+      db.execute(sql`INSERT INTO llm_usage_events (organization_id, conversation_id, cost_usd) VALUES (${fixed.platformOrg}, ${conversationId}, ${costUsd})`),
+    )
+  const medium = { level: 'medium' as const, reason: 'The clause was read.' }
+
+  it('asks a conversation turn by turn in one conversation, each turn only once the one before it settled', async () => {
+    const followUps = [{ question: 'And on the top storey?', expected: { values: [{ label: 'top storey', anyOf: ['30 m'], grounding: 'conversation' }] } }]
+    await publishedRequest({ title: `A golden conversation ${RUN}`, countryId: COUNTRY, records: [goldenCase(TALK, 'How long may the escape route be?', { followUps })] }, actors)
+    const started = await run.startGoldenRun(operator, { countryId: COUNTRY, caseKeys: [TALK] })
+    const first = started.cases[0]!
+    expect(first).toMatchObject({ state: 'asked', turnCount: 2, turns: [] })
+    const conversation = conversationOf(first.askId!)
+    expect(asks.inputs.get(first.askId!)).toEqual({ question: 'How long may the escape route be?', waitSeconds: 0 })
+
+    expect((await run.advanceGoldenRun(operator, started.runId, 0)).cases[0]).toMatchObject({ askId: first.askId, turns: [] })
+
+    answer(first.askId!, 'At most 40 m (Fire Code, clause 5.1).', medium)
+    await spend(conversation, 0.03)
+    const second = (await run.advanceGoldenRun(operator, started.runId, 0)).cases[0]!
+    expect(second).toMatchObject({ state: 'asked', passed: null })
+    expect(second.askId).not.toBe(first.askId)
+    expect(second.turns.map((turn) => [turn.turn, turn.askId, turn.passed, turn.costUsd])).toEqual([[1, first.askId, true, 0.03]])
+    expect(asks.inputs.get(second.askId!)).toEqual({ question: 'And on the top storey?', waitSeconds: 0, conversationId: conversation })
+    expect(await turn.goldenTurnFor(fixed.platformOrg, conversation)).not.toBeNull()
+
+    answer(second.askId!, 'There it is 30 m (Fire Code, clause 5.1).', medium)
+    await spend(conversation, 0.02)
+    const done = await run.advanceGoldenRun(operator, started.runId, 0)
+    expect(done.finishedAt).not.toBeNull()
+    expect(done.summary).toMatchObject({ cases: 1, settled: 1, passed: 1 })
+    const settled = done.cases[0]!
+    expect(settled.result?.turns?.map((turn) => [turn.turn, turn.askId, turn.costUsd, turn.seconds, turn.traceId])).toEqual([
+      [1, first.askId, 0.03, 36.3, '0af7651916cd43dd8448eb211c80319c'],
+      [2, second.askId, 0.02, 36.3, '0af7651916cd43dd8448eb211c80319c'],
+    ])
+    expect(settled.result).toMatchObject({ costUsd: 0.05, seconds: 72.6, unverified: false })
+    expect(settled.result?.scores).toMatchObject({ 'golden-case-passed': true, 'golden-seconds': 72.6, 'golden-cost-usd': 0.05 })
+    expect(settled.turns).toHaveLength(2)
+    expect((await run.advanceGoldenRun(operator, started.runId, 0)).cases[0]?.turns).toHaveLength(2)
+  })
+
+  it('settles a conversation unanswered at the turn the answer path refused, keeping the turns before it', async () => {
+    const started = await run.startGoldenRun(operator, { countryId: COUNTRY, caseKeys: [TALK] })
+    answer(started.cases[0]!.askId!, 'At most 40 m (Fire Code, clause 5.1).', medium)
+    asks.refuse = 'The organization LLM budget is exhausted.'
+    try {
+      const refused = await run.advanceGoldenRun(operator, started.runId, 0)
+      expect(refused.cases[0]).toMatchObject({ state: 'settled', passed: null, result: null, failure: 'turn 2 of 2: rejected: The organization LLM budget is exhausted.' })
+      expect(refused.cases[0]?.turns.map((turn) => turn.turn)).toEqual([1])
+      expect(refused.summary).toMatchObject({ unanswered: 1, passed: 0, failed: 0 })
+    } finally {
+      asks.refuse = null
+    }
+  })
+
+  it('settles a project case unanswered while the organization holds no project of its name, before asking', async () => {
+    const ELSEWHERE = `elsewhere-${RUN}`
+    await publishedRequest(
+      { title: `A project golden case ${RUN}`, countryId: COUNTRY, records: [goldenCase(ELSEWHERE, 'How many doors has the model?', { context: { projectName: `No such project ${RUN}` } })] },
+      actors,
+    )
+    const started = await run.startGoldenRun(operator, { countryId: COUNTRY, caseKeys: [ELSEWHERE] })
+    expect(started.cases[0]).toMatchObject({ state: 'settled', askId: null, failure: `not asked: no project named "No such project ${RUN}" in the organization the run asks in; create it there with the files the case names` })
   })
 })

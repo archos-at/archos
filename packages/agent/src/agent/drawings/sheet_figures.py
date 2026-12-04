@@ -42,6 +42,10 @@ def body_of(figure: Figure) -> str:
     return figure.text.translate(_RAISED_DIGITS) if figure.raised else figure.text
 
 
+def is_decimal(figure: Figure) -> bool:
+    return bool(_DECIMAL.match(body_of(figure).strip()))
+
+
 def is_numeric(figure: Figure) -> bool:
     body = body_of(figure).strip()
     return bool(_DECIMAL.match(body) or _WHOLE.match(body))
@@ -62,6 +66,10 @@ def scale_ratio(figure: Figure) -> int | None:
 
 def is_area(figure: Figure) -> bool:
     return bool(_AREA.search(figure.text))
+
+
+def only_an_area(figure: Figure) -> bool:
+    return is_area(figure) and not any(char.isalpha() for char in _AREA.sub("", figure.text))
 
 
 def classify(figure: Figure, stamp: bool = False) -> Kind:
@@ -129,7 +137,7 @@ def _stacked(above: Figure, below: Figure) -> bool:
     return 0 < gap <= _STAMP_LEADING * max(above.height, below.height) and overlap > 0
 
 
-def _blocks(figures: Sequence[Figure]) -> list[list[int]]:
+def text_blocks(figures: Sequence[Figure]) -> list[list[int]]:
     order = sorted(range(len(figures)), key=lambda index: (figures[index].centre[1], figures[index].centre[0]))
     blocks: list[list[int]] = []
     open_blocks: list[list[int]] = []
@@ -147,4 +155,4 @@ def _blocks(figures: Sequence[Figure]) -> list[list[int]]:
 
 
 def room_stamps(figures: Sequence[Figure]) -> list[list[int]]:
-    return [block for block in _blocks(figures) if any(is_area(figures[index]) for index in block)]
+    return [block for block in text_blocks(figures) if any(is_area(figures[index]) for index in block)]

@@ -226,12 +226,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               ? previousRunFindings(controller.messages ?? [], message.id)
                               : undefined
                           }
-                          onCommissionFinding={
-                            controller.commissionRun ? controller.commissionFromFinding : undefined
-                          }
-                          onContinueRun={
-                            controller.commissionRun ? controller.continueRun : undefined
-                          }
                           onErrorDismiss={controller.dismissErrorCard}
                           onErrorRetry={controller.handleErrorRetry}
                           showReasoning={controller.showReasoningSkills}

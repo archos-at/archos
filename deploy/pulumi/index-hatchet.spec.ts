@@ -297,8 +297,8 @@ describe("the worker token", () => {
       [DEPLOYMENT, "agent-worker"],
       [DEPLOYMENT, "bff-jobs"],
       [DEPLOYMENT, "frontend"],
-      [DEPLOYMENT, "aiq-api"],
-      [STATEFULSET, "aiq-agent"],
+      [DEPLOYMENT, "api"],
+      [STATEFULSET, "chat"],
     ];
     for (const [type, name] of tiers) {
       const byName = Object.fromEntries(env(type, name).map((e) => [e.name, e]));
@@ -352,7 +352,7 @@ describe("the background-work network policies", () => {
       expect(callers).toEqual([...HATCHET_CALLERS]);
       for (const f of spec.ingress[0].from) expect(f.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]).toBe(APP_NAMESPACE);
     }
-    expect(HATCHET_CALLERS).toEqual(expect.arrayContaining(["ingest-worker", "agent-worker", "bff-jobs", "frontend", "aiq-api", "aiq-agent"]));
+    expect(HATCHET_CALLERS).toEqual(expect.arrayContaining(["ingest-worker", "agent-worker", "bff-jobs", "frontend", "api", "chat"]));
   });
 
   it("admit to the API every app workload that is told to call it", () => {

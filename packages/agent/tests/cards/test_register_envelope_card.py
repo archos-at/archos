@@ -14,16 +14,15 @@ from jsonschema import FormatChecker
 
 import agent.project_context as pc
 from agent.cards.catalog import render_card_details
-from agent.cards.envelope import REFUSED_CONFINED
-from agent.cards.envelope import register_envelope_card
-from agent.cards.envelope import validate_model_card
+from agent.cards.model_cards import REFUSED_CONFINED
+from agent.cards.model_cards import register_answer_card
+from agent.cards.model_cards import validate_model_card
 from agent.cards.models import answer_card_adapter
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
-from agent.common.answer_envelope import AnswerMeta
-from agent.core.envelope_cards import _register_envelope_cards
+from agent.core.envelope_cards import register_answer_cards
 from agent.knowledge import scoping
 from agent.turn.response import answer_message_id
 
@@ -108,7 +107,8 @@ def transport(monkeypatch):
 
 async def _finish(*cards: dict[str, Any]) -> str:
     prose = "\n\n".join(f"[[card:{n}]]" for n in range(1, len(cards) + 1))
-    return await _register_envelope_cards(AnswerMeta(cards=[dict(card) for card in cards]), prose, [], None)
+    placed, _ = await register_answer_cards([dict(card) for card in cards], prose, [], None)
+    return placed
 
 
 def _contract_errors(body: dict[str, Any]) -> list[str]:
@@ -173,9 +173,9 @@ class TestAnOpenTurn:
         fake = transport(_created(FIRST), _created(FIRST))
         validated, _ = validate_model_card(dict(PATCH))
         assert validated is not None
-        await register_envelope_card(registry, validated)
+        await register_answer_card(registry, validated)
         registry.clear()
-        await register_envelope_card(registry, validated)
+        await register_answer_card(registry, validated)
 
         first, second = fake.bodies()
         assert (first["answerMessageId"], first["originCardIndex"]) == (

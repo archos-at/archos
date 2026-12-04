@@ -228,3 +228,64 @@ describe('the memory frame written by the browser and by the agent tier converge
     expect(mergeMessageMetadata).not.toHaveBeenCalled()
   })
 })
+
+describe('the answer check the agent grades after the answer lands on the message', () => {
+  const MESSAGE_ID = '9c2a4c5e-7a1f-4a25-b0a2-2f3f7d0d5b21'
+  let row: { id: string; role: string; metadata: Record<string, unknown> }
+
+  beforeEach(() => {
+    row = {
+      id: MESSAGE_ID,
+      role: 'assistant',
+      metadata: {
+        provenance: { confidencePending: true },
+        stages: { followUps: { items: [{ question: 'Und?' }] } },
+      },
+    }
+    vi.mocked(findMessageInConversation).mockImplementation(async () => row as never)
+    vi.mocked(mergeMessageMetadata).mockImplementation(
+      async (_conversation, _message, patch, deepMergeKeys) => {
+        const entries = typeof patch === 'function' ? patch(row.metadata) : patch
+        if (entries)
+          row = { ...row, metadata: mergeMetadataEntries(row.metadata, entries, deepMergeKeys) }
+        return row as never
+      }
+    )
+  })
+
+  const graded = (payload: Record<string, unknown>) =>
+    recordAgentStageFrame('org_1', CONVERSATION_ID, MESSAGE_ID, { stage: 'confidence', payload })
+
+  it('stores the level, its cap and the check beside the other stages, and leaves the provenance alone', async () => {
+    await graded({
+      answer_confidence: 'medium',
+      answer_confidence_capped_reason: 'open_point',
+      answer_confidence_version: 2,
+      confidence_check: { status: 'judged', level: 'high', findings: [], sources_checked: 2 },
+    })
+
+    const stages = row.metadata.stages as Record<string, unknown>
+    expect(stages.confidence).toEqual({
+      answerConfidence: 'medium',
+      answerConfidenceCappedReason: 'open_point',
+      answerConfidenceVersion: 2,
+      confidenceCheck: { status: 'judged', level: 'high', findings: [], sourcesChecked: 2 },
+    })
+    expect(stages.followUps).toEqual({ items: [{ question: 'Und?' }] })
+    expect(row.metadata.provenance).toEqual({ confidencePending: true })
+  })
+
+  it('stores an unavailable check with no level, even when the payload names one', async () => {
+    await graded({ answer_confidence: 'high', confidence_check: { status: 'unavailable' } })
+
+    expect((row.metadata.stages as Record<string, unknown>).confidence).toEqual({
+      confidenceCheck: { status: 'unavailable', findings: [] },
+    })
+  })
+
+  it('stores nothing without a check', async () => {
+    await expect(graded({ answer_confidence: 'high' })).rejects.toThrow(
+      'Nothing in the stage payload can be stored'
+    )
+  })
+})

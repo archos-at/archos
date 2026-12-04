@@ -22,6 +22,9 @@ import { postHogConfigFromEnv, type PostHogConfig, type PostHogIdentity } from '
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { configuredPublicSiteOrigin } from '@/lib/public-site'
 
+// The session and the locale cookie are read before <html>, so no route has a static shell yet.
+export const instant = false
+
 const bodySans = localFont({
   src: '../shared/brand/fonts/GeneralSans-Variable.woff2',
   weight: '200 700',

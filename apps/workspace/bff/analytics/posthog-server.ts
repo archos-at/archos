@@ -60,6 +60,14 @@ export type ServerEvent =
   | 'mail_thread_original_downloaded'
   | 'norm_recognized_at_upload'
   | 'office_norm_cited'
+  | 'document_downloaded'
+  | 'model_check_run'
+  | 'model_check_exported'
+  | 'project_status_changed'
+  | 'project_setup_completed'
+  | 'personal_memory_changed'
+  | 'dictation_used'
+  | 'document_release_changed'
 
 let client: PostHog | null = null
 let resolved = false

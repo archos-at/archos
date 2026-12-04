@@ -1,12 +1,15 @@
 'use client'
 
 import { type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react'
-import { ExternalLink, Link2, MessagesSquare, X } from 'lucide-react'
+import { ExternalLink, Link2, MessagesSquare, ScanSearch, Share2, TableProperties, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
+import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import { hasLiveMarks, openMarksLabel, openMarksShortLabel } from '../../open-marks-chip'
 import type { useReviewList } from '../review-list'
@@ -25,8 +28,11 @@ export function ReviewHeader({
   copyText,
   list,
   exportMenu,
+  planCheckAction = null,
   walkProposals,
   agentOffered,
+  onRoomSchedule,
+  sheet = false,
 }: {
   review: ReviewState
   documentName: string
@@ -39,10 +45,15 @@ export function ReviewHeader({
   copyText: (text: string) => void
   list: ReturnType<typeof useReviewList>
   exportMenu: ReactNode
+  planCheckAction?: ReactNode
   walkProposals: () => void
   agentOffered: boolean
+  onRoomSchedule?: () => void
+  sheet?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const schedule = useTranslations(roomScheduleCopy)
+  const sheetCopy = useTranslations(sheetReviewCopy)
   const { locale } = useLocale()
   const { room } = review
   const { beside: listBeside } = list
@@ -94,7 +105,30 @@ export function ReviewHeader({
           </span>
         )}
         <Presence review={review} following={following} onFollow={setFollowing} />
-        {popoutHref && (
+        {popoutHref && sheet && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 pointer-coarse:h-11" data-testid="review-share" aria-label={sheetCopy('share.label')}>
+                <Share2 className="size-3.5" aria-hidden />
+                <span className="max-md:hidden">{sheetCopy('share.label')}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuItem data-testid="review-copy-link" onSelect={() => copyText(new URL(popoutHref, window.location.href).toString())} className="items-start gap-2.5 py-2">
+                <Link2 className="text-muted-foreground mt-0.5 size-4" aria-hidden />
+                <span className="flex flex-col">
+                  <span className="text-name">{sheetCopy('share.copyLink')}</span>
+                  <span className="text-meta text-muted-foreground">{sheetCopy('share.copyLinkHint')}</span>
+                </span>
+              </DropdownMenuItem>
+              <DropdownMenuItem data-testid="review-popout" onSelect={popout} className="gap-2.5 py-2">
+                <ExternalLink className="text-muted-foreground size-4" aria-hidden />
+                <span className="text-name">{sheetCopy('share.window')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {popoutHref && !sheet && (
           <span className="flex items-center max-sm:hidden">
             <Button
               type="button"
@@ -122,6 +156,39 @@ export function ReviewHeader({
             </Button>
           </span>
         )}
+        {review.rooms.available && !sheet && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 pointer-coarse:h-11"
+            aria-label={t('review.measure.rooms.detect')}
+            title={t('review.measure.rooms.detectHelp')}
+            data-testid="review-detect-rooms"
+            onClick={() => {
+              review.setTool('measure')
+              review.rooms.request()
+            }}
+          >
+            <ScanSearch className="size-3.5" aria-hidden />
+            <span className="max-md:hidden">{t('review.measure.rooms.detect')}</span>
+          </Button>
+        )}
+        {onRoomSchedule && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 pointer-coarse:h-11"
+            aria-label={schedule('action')}
+            title={schedule('action')}
+            data-testid="review-room-schedule"
+            onClick={onRoomSchedule}
+          >
+            <TableProperties className="size-3.5" aria-hidden />
+            <span className="max-md:hidden">{schedule('actionShort')}</span>
+          </Button>
+        )}
         <Button
           type="button"
           variant="secondary"
@@ -139,8 +206,9 @@ export function ReviewHeader({
           {/* The open marks, as „offen“ counts them everywhere: the agent's proposals are not the office's yet. */}
           <span className="font-mono tabular-nums">{review.counts.open}</span>
         </Button>
+        {planCheckAction}
         {listBeside && exportMenu}
-        {agentOffered && <AgentReview review={review} onWalk={walkProposals} />}
+        {agentOffered && <AgentReview review={review} onWalk={walkProposals} primary={sheet} />}
       </div>
     </header>
   )

@@ -24,4 +24,5 @@ export interface ComposerPrefill {
   text: string
   mentions?: DraftMention[]
   subject?: ComposerSubject
+  replace?: boolean
 }

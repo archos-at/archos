@@ -49,10 +49,11 @@ describe('the bin', () => {
     }
   })
 
-  it('names the shelf a binnable folder belongs to, and none for a person’s own shelf', () => {
-    expect(binShelfOf({ scope: 'project', projectId: 'proj-1' })).toEqual(projectShelf('proj-1'))
-    expect(binShelfOf({ scope: 'office_shelf', projectId: null })).toEqual(OFFICE_SHELF)
-    expect(binShelfOf({ scope: 'personal', projectId: null })).toBeNull()
+  it('names the shelf a binnable folder belongs to, a person’s own shelf by its owner', () => {
+    expect(binShelfOf({ scope: 'project', projectId: 'proj-1', ownerUserId: null })).toEqual(projectShelf('proj-1'))
+    expect(binShelfOf({ scope: 'office_shelf', projectId: null, ownerUserId: null })).toEqual(OFFICE_SHELF)
+    expect(binShelfOf({ scope: 'personal', projectId: null, ownerUserId: 'user-1' })).toEqual(personalShelf('user-1'))
+    expect(binShelfOf({ scope: 'personal', projectId: null, ownerUserId: null })).toBeNull()
   })
 })
 

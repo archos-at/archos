@@ -29,6 +29,34 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'POST /api/feedback/images': {
+    category: 'other',
+    reason: 'the image bytes the feedback editor uploads on paste or drop into the office bucket; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',
+  },
+  'GET /api/feedback/team-images/[mediaId]': {
+    category: 'other',
+    reason: 'the bytes of an image the team put in a PostHog reply, for an <img> in the thread; feedback-thread-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/feedback/images/[mediaId]': {
+    category: 'other',
+    reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
+  },
+  'POST /api/documents/zip': {
+    category: 'other',
+    reason: '„Als ZIP herunterladen“ packs files a person hands on into one archive for their browser to save; an agent reads each file through document-download and needs no archive',
+  },
+  'GET /api/documents/zip/[jobId]': {
+    category: 'other',
+    reason: 'the state and link of a ZIP the person asked for in the browser; an agent reads each file through document-download and needs no archive',
+  },
+  'GET /api/documents/copy-targets': {
+    category: 'other',
+    reason: 'the shelves the „Kopieren nach …“ picker offers a person; an agent names the shelf in document-copy-run-start’s `target`, finds projects through project-list, and the run checks the write itself',
+  },
+  'POST /api/proposals/apply-many': {
+    category: 'other',
+    reason: '„Alle übernehmen“ on one answer’s cards: it walks the proposals the person picked through applyProposal and adds no capability; an agent applies each with proposal-apply, which the person decides',
+  },
   'GET /api/personal-shelf/folders': {
     category: 'other',
     reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
@@ -48,6 +76,18 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'POST /api/personal-shelf/folders/ensure': {
     category: 'other',
     reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
+  },
+  'GET /api/personal-shelf/bin': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+  },
+  'POST /api/personal-shelf/bin/[folderId]/restore': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+  },
+  'DELETE /api/personal-shelf/bin/[folderId]': {
+    category: 'other',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
   },
   'GET /api/ris/document': {
     category: 'external-service',
@@ -97,9 +137,21 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'cuts an answer to the text the Stop button had on screen; only the browser knows what it showed',
   },
+  'GET /api/documents/[id]/view': {
+    category: 'ui-state',
+    reason: 'an uploaded HTML document rendered as a page, served only into the viewer’s sandboxed frame; an agent reads its bytes through document-file-get or hands on document-download',
+  },
+  'GET /api/conversations/[id]/draft/view': {
+    category: 'ui-state',
+    reason: 'an HTML draft rendered as a live page, served only into the chat’s sandboxed frame; an agent reads the draft through conversation-draft-get',
+  },
   'GET /api/documents/[id]/snap-targets': {
     category: 'ui-state',
     reason: 'the linework a browser snaps a pointer to while placing a measurement; an agent measures through document-measure',
+  },
+  'POST /api/documents/by-id': {
+    category: 'ui-state',
+    reason: 'the citation peek resolves the document ids the sources on screen carry into listing rows in one batch; an agent reads a document by its id through document-get',
   },
   'POST /api/notifications/push/devices': {
     category: 'ui-state',

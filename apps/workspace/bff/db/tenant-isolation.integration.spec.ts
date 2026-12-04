@@ -119,6 +119,7 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
       'platform_lessons',
       'platform_lesson_reports',
       'platform_lesson_events',
+      'platform_skill_audit',
     ])
 
     const broken: Array<{ table: string; error: string }> = []

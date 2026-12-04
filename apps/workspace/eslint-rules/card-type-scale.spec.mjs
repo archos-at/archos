@@ -5,9 +5,8 @@
  * flag `text-muted-foreground` and the next author disables the rule.
  */
 
-import { RuleTester } from './rule-tester.mjs'
+import { RuleTester, describe, it } from './rule-tester.mjs'
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
 import rule from './card-type-scale.mjs'
 
 const ruleTester = new RuleTester({

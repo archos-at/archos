@@ -215,77 +215,56 @@ run_step() {
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
 release_databases
-# Site resolution: alone and first. It asserts that no territory record holds a
-# Gemeinde yet (no_territory), and the platform suite in the batch below releases
-# that territory; in one batch whichever ran first decided the outcome (seen
-# 2026-11-10 once the batch's timing moved).
-echo "==> running the site-resolution suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step site-resolution bun_test --parallel
-echo "==> running the isolation, tenant keys, BIM query, memory consolidation, personal memory, profile-binding, legal-hold, chat-erasure, restricted-use, cross-project use, similar passages, project intake, run-reconciler, usage-ledger, answer-feedback, restricted memory, download-log, Papierkorb, closed-project, Steckbrief, Ausmisten, upload batches, quarantine decisions, the agent's proposed operations and solo reads, restricted-feedback, revision-subject, the hold on a document, permit-record, push subscription, inbox paging, Anmerkungen, Offene Punkte, folder cards and search providers, workspace search, inbound mail and mail thread suites as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step batch bun_test --parallel
 
-# Editions in time: alone, after the platform suite, since both release
-# Austria's territory and a release over one moved since a request was opened
-# is a 409 by design. In one batch the two raced, and whichever opened its
-# request first lost (seen 2026-11-10 once a file joined the batch).
-echo "==> running the editions-in-time suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step editions-in-time bun_test --parallel
+# Every group below that shares state with another (a territory it releases, the
+# job queue it sweeps) gets its own copy of the migrated database, taken before
+# any suite writes, and all groups run at once. Serial, they took 94 s of CI's
+# 2026-12-03 run: the batch 46 s, the six solo suites 17 s, the job-queue files
+# one at a time 24 s.
+#  - site-resolution asserts no territory holds a Gemeinde yet; the platform suite
+#    in the batch releases one (seen racing 2026-11-10).
+#  - editions-in-time, the onboarding door (ADR-0170), the synthetic country and the
+#    PDF source (ADR-0174) each release a territory, and a release over one moved
+#    since a request was opened is a 409 by design.
+#  - release transfer and carry use their own databases (release_databases), in turn.
+#  - the job-queue, scheduler, country-pack, visibility and Papierkorb suites take and
+#    sweep whole tables, so within a shard they still run one file at a time; each of
+#    the QUEUE_SHARDS shards has its own copy. `orchestrator.integration.spec.ts`
+#    skips without a Hatchet engine.
+QUEUE_SHARDS="${RLS_QUEUE_SHARDS:-4}"
+SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source"
+app_url() { echo "postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/$1"; }
+clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_app OWNER $OWNER;"; }
+for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done
+for shard in $(seq 1 "$QUEUE_SHARDS"); do clone_db "grid_queue_$shard"; done
 
-# The onboarding door (ADR-0170): a scripted client takes AT-9 through the
-# platform door to a stable release. Alone and after the platform suite, since
-# both release Austria's territories and a release over one moved since a
-# request was opened is a 409 by design.
-echo "==> running the onboarding door suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step onboarding-door bun_test --parallel
+solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" bun_test --parallel; }
+releases() { export $RELEASE_URLS; run_step release-transfer bun_test --parallel && run_step carry bun_test --parallel; }
+queue_shard() {
+  TEST_DATABASE_URL="$(app_url "grid_queue_$1")" TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_queue_$1" \
+    run_step one-at-a-time bun_test --isolate --shard="$1/$QUEUE_SHARDS"
+}
+batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch bun_test --parallel; }
 
-# The onboarding tooling (ADR-0174): a scripted client onboards the synthetic
-# country XA (a source record, its testing hosts, an advice policy, counsel's
-# approval) and the source monitor opens a change request when the source changes.
-echo "==> running the synthetic country suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step synthetic-country bun_test --parallel
-
-# A source whose documents are PDFs (ADR-0174 amendment): a pdf_document source
-# record, a real public PDF captured through it, and a quote from its page 2
-# that passes KC-6. Its own synthetic country (XP), so it shares no territory.
-echo "==> running the PDF source suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step pdf-source bun_test --parallel
-
-# A country's release, exported from one deployment's database and imported as a
-# draft into another's (rollover-to-prod, step 2). Its own two databases.
-echo "==> running the release transfer suite as app_rw"
-(export $RELEASE_URLS; run_step release-transfer bun_test --parallel)
-
-# Reviewed releases carried to a deployment by the promotion (ADR-0181): its own database.
-echo "==> running the knowledge carry suite as app_rw"
-(export $RELEASE_URLS; run_step carry bun_test --parallel)
-
-# The tenant suites above may leave queued jobs behind: Ausmisten bins a
-# subfolder, and a Papierkorb delete queues its purge takeover and a refused
-# one its restore. The job-queue suites claim from the whole table and expect
-# only their own seeds, so they start from an empty one.
-$PSQL -d grid_app -v ON_ERROR_STOP=1 -q -c "DELETE FROM bff_job_queue" >/dev/null
-
-# The job-queue suites take and sweep ONE table, whichever lane a job is in, so
-# run in parallel they take each other's seeded jobs. One file at a time. The
-# scheduler's due-scan is the same shape over task_definitions, every tenant's.
-# `orchestrator.integration.spec.ts` also needs an engine (HATCHET_CLIENT_TOKEN and
-# HATCHET_CLIENT_HOST_PORT, CI's hatchet-lite); without one it skips.
-# The country-pack suite publishes Austria's real territory ids, which the
-# platform suite above publishes too: alone, so neither publish meets the other's.
-# The visibility suite reads the owner's URL to check the office predicate with
-# the row policy bypassed (`store/visibility.ts`).
-# The Papierkorb suites sweep the same deletion queue (`claimable()` in each), so
-# they run one at a time too.
-echo "==> running the job-queue and scheduling suites one file at a time as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_app" \
-  run_step one-at-a-time bun_test --isolate
+STEP_LOGS="$WORKDIR/steps"
+mkdir -p "$STEP_LOGS"
+groups=()
+start_group() { ("${@:2}") >"$STEP_LOGS/$1.log" 2>&1 & groups+=("$!:$1"); }
+start_group batch batch
+for step in $SOLO_STEPS; do start_group "$step" solo "$step"; done
+start_group releases releases
+for shard in $(seq 1 "$QUEUE_SHARDS"); do start_group "queue-$shard" queue_shard "$shard"; done
+echo "==> running ${#groups[@]} groups of suites at once as app_rw, each in its own database"
+failed=()
+for group in "${groups[@]}"; do
+  if ! wait "${group%%:*}"; then failed+=("${group#*:}"); fi
+  echo "==> ${group#*:}"
+  cat "$STEP_LOGS/${group#*:}.log"
+done
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "error: these groups failed: ${failed[*]}" >&2
+  exit 1
+fi
 
 # A function, a table and a view created by a superuser (a restore, a hand-run
 # script) are what made `ALTER FUNCTION … RENAME` in migration 0190 fail on
@@ -4886,3 +4865,243 @@ apply_in pc_0269 0269_personal_chat_owner_only.sql   # up twice: idempotent
 check_in pc_0269 "$PC0269_POLICIES" "answer_contexts=true,conversations=true,messages=true,upload_batches=true" "0269 applies again after its down, twice"
 check_in pc_0269 "$PC0269_GUARDS" "false:false:1" "0269 applied twice keeps one grant guard and the append-only marks"
 echo "==> 0269 personal chat policies and their down migration verified"
+
+# Migration 0271: a document's name is unique within its folder (the root counts as one),
+# compared trimmed, NFC-normalized and case-insensitively; identity is documents.id.
+echo "==> verifying the 0271 per-folder name index, its guard and its down migration on nf_0271"
+migrate_before nf_0271 0271_documents_unique_name_per_folder
+P271="aaaaaaaa-0000-4000-8000-000000000271"
+FA271="f1f1f1f1-0000-4000-8000-000000000271"
+FB271="f2f2f2f2-0000-4000-8000-000000000271"
+DOC271="INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id, authored_by, authored_by_producer, authored_by_ref, authored_by_ref_kind) VALUES"
+UP271="$(<migrations/0271_documents_unique_name_per_folder.sql)"
+DOWN271="$(<migrations/0271_documents_unique_name_per_folder.down.sql)"
+OID271="SELECT 'uniq_documents_live_name_per_collection'::regclass::oid"
+sql_in nf_0271 <<SQL
+INSERT INTO projects (id, organization_id, name, created_by, collection_name) VALUES ('$P271', 'org_0271', 'Ordner 0271', 'user_1', 'proj_0271');
+INSERT INTO project_folders (id, organization_id, project_id, name, path) VALUES
+  ('$FA271', 'org_0271', '$P271', 'Pläne', 'Pläne'),
+  ('$FB271', 'org_0271', '$P271', 'Archiv', 'Archiv');
+$DOC271 ('org_0271', 'user_1', 'Plan.pdf', 'k/0271/1', 'proj_0271', 'completed', 'project', '$P271', '$FA271', 'user', NULL, NULL, NULL),
+        ('org_0271', 'user_1', 'plan.pdf', 'k/0271/2', 'proj_0271', 'completed', 'project', '$P271', '$FA271', 'user', NULL, NULL, NULL),
+        ('org_0271', 'user_1', 'Bericht.pdf', 'k/0271/3', 'proj_0271', 'completed', 'project', '$P271', NULL, 'user', NULL, NULL, NULL);
+SQL
+refused_in nf_0271 "$UP271" "Cannot apply migration 0271" "0271: a folder holding Plan.pdf and plan.pdf stops the migration"
+refused_in nf_0271 "$UP271" "names 'Plan.pdf', 'plan.pdf' (2 documents)" "0271: the refusal names the folder's colliding documents"
+check_in nf_0271 "SELECT count(*) FROM pg_indexes WHERE indexname = 'uniq_documents_live_name_per_collection' AND indexdef ILIKE '%normalize(%'" "0" "0271: a refused migration leaves 0246's index"
+check_in nf_0271 "SELECT count(*) FROM documents WHERE project_id = '$P271'" "3" "0271: the guard deduplicates nothing"
+sql_in nf_0271 <<<"DELETE FROM documents WHERE filename = 'plan.pdf' AND project_id = '$P271';"
+apply_in nf_0271 0271_documents_unique_name_per_folder.sql
+BEFORE271="$($PGBIN/psql -h "$WORKDIR" -p "$PORT" -U "$OWNER" -d nf_0271 -tAc "$OID271")"
+apply_in nf_0271 0271_documents_unique_name_per_folder.sql   # up twice: idempotent
+check_in nf_0271 "$OID271" "$BEFORE271" "0271 applied twice leaves the index it built"
+check_in nf_0271 "SELECT count(*) FROM pg_indexes WHERE indexname = 'uniq_documents_live_name_per_collection' AND indexdef LIKE '%COALESCE(folder_id%' AND indexdef LIKE '%lower(NORMALIZE(btrim(filename), NFC))%' AND indexdef LIKE '%authored_by_producer%'" "1" "0271: the index keys on the folder and the name's match key, over 0246's rows"
+check_in nf_0271 "SELECT (obj_description('uniq_documents_live_name_per_collection'::regclass, 'pg_class') LIKE '%identity is documents.id%unique within its folder%')::text" "true" "0271: the index says a document is its id and its name is unique per folder"
+sql_in nf_0271 <<<"$DOC271 ('org_0271', 'user_1', 'Plan.pdf', 'k/0271/4', 'proj_0271', 'completed', 'project', '$P271', '$FB271', 'user', NULL, NULL, NULL);"
+check_in nf_0271 "SELECT count(*) FROM documents WHERE filename = 'Plan.pdf' AND project_id = '$P271'" "2" "0271: one name in two folders of one collection is two documents"
+refused_in nf_0271 "$DOC271 ('org_0271', 'user_1', 'plan.pdf', 'k/0271/5', 'proj_0271', 'completed', 'project', '$P271', '$FA271', 'user', NULL, NULL, NULL)" "uniq_documents_live_name_per_collection" "0271: plan.pdf beside Plan.pdf in one folder"
+refused_in nf_0271 "$DOC271 ('org_0271', 'user_1', ' bericht.PDF ', 'k/0271/6', 'proj_0271', 'completed', 'project', '$P271', NULL, 'user', NULL, NULL, NULL)" "uniq_documents_live_name_per_collection" "0271: a case and whitespace variant at the root (no folder)"
+sql_in nf_0271 <<<"$DOC271 ('org_0271', 'user_1', 'Übersicht.pdf', 'k/0271/7', 'proj_0271', 'completed', 'project', '$P271', NULL, 'user', NULL, NULL, NULL);"
+refused_in nf_0271 "$DOC271 ('org_0271', 'user_1', U&'U\\0308bersicht.pdf', 'k/0271/8', 'proj_0271', 'completed', 'project', '$P271', NULL, 'user', NULL, NULL, NULL)" "uniq_documents_live_name_per_collection" "0271: the decomposed spelling of a name at the root"
+refused_in nf_0271 "$DOC271 ('org_0271', 'user_1', 'PLAN.pdf', 'k/0271/9', 'proj_0271', 'completed', 'project', '$P271', '$FB271', 'agent', 'agent_file', 'conv_0271', 'answer_artifact')" "uniq_documents_live_name_per_collection" "0271: an indexed agent file beside a person's document of that name"
+sql_in nf_0271 <<<"$DOC271 ('org_0271', 'user_1', 'plan.pdf', 'k/0271/10', 'proj_0271', 'completed', 'project', '$P271', '$FA271', 'agent', 'deep_research', 'run_0271', 'agent_run');"
+check_in nf_0271 "SELECT count(*) FROM documents WHERE lower(filename) = 'plan.pdf' AND folder_id = '$FA271'" "2" "0271: a producer that is never indexed stays outside the rule, as before"
+
+refused_in nf_0271 "$DOWN271" "Cannot reverse migration 0271" "0271 down: Plan.pdf in two folders stops the rollback"
+check_in nf_0271 "SELECT count(*) FROM pg_indexes WHERE indexname = 'uniq_documents_live_name_per_collection' AND indexdef ILIKE '%normalize(%'" "1" "0271 down: a refused rollback leaves 0271's index"
+sql_in nf_0271 <<<"DELETE FROM documents WHERE filename = 'Plan.pdf' AND folder_id = '$FB271';"
+apply_in nf_0271 0271_documents_unique_name_per_folder.down.sql
+apply_in nf_0271 0271_documents_unique_name_per_folder.down.sql   # down twice: idempotent
+check_in nf_0271 "SELECT count(*) FROM pg_indexes WHERE indexname = 'uniq_documents_live_name_per_collection' AND indexdef LIKE '%(organization_id, collection_name, filename)%' AND indexdef LIKE '%authored_by_producer%'" "1" "0271 down: 0246's index is back"
+refused_in nf_0271 "$DOC271 ('org_0271', 'user_1', 'Plan.pdf', 'k/0271/11', 'proj_0271', 'completed', 'project', '$P271', '$FB271', 'user', NULL, NULL, NULL)" "uniq_documents_live_name_per_collection" "0271 down: one name in two folders is refused again"
+apply_in nf_0271 0271_documents_unique_name_per_folder.sql
+check_in nf_0271 "SELECT count(*) FROM pg_indexes WHERE indexname = 'uniq_documents_live_name_per_collection' AND indexdef ILIKE '%normalize(%'" "1" "0271 applies again after its down"
+echo "==> 0271 per-folder name index, its guard and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0272: a golden case can be a conversation (ADR-0165 amendment).
+# A case and a run's case that existed read as one question with no settled
+# turn; follow-ups are a list of at most eleven, a run's turns a list of at
+# most twelve. The down drops both columns while no case holds follow-ups,
+# and refuses while one does: it would turn a conversation into its first
+# question under the same record.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0272 golden follow-ups and turns and its down migration on gf_0272"
+migrate_before gf_0272 0272_golden_case_follow_ups
+CR272="c0000000-0000-4000-8000-000000000272"
+RV272="e0000000-0000-4000-8000-000000000272"
+RV272B="e1000000-0000-4000-8000-000000000272"
+RUN272="a0000000-0000-4000-8000-000000000272"
+GOLDEN272="INSERT INTO knowledge_golden_case_revisions (revision_id, record_id, organization_id, question, language, context, expected, must_not, tags)"
+sql_in gf_0272 <<SQL
+INSERT INTO knowledge_change_requests (id, title, country_id, created_by) VALUES ('$CR272', 'XA', 'XA', 'user_author');
+INSERT INTO knowledge_records (id, organization_id, type, country_id, created_by) VALUES ('golden_case:xa-0272', NULL, 'golden_case', 'XA', 'user_author'), ('golden_case:xa-0272-talk', NULL, 'golden_case', 'XA', 'user_author');
+INSERT INTO knowledge_revisions (revision_id, record_id, record_type, organization_id, created_by, change_request_id) VALUES
+  ('$RV272', 'golden_case:xa-0272', 'golden_case', NULL, 'user_author', '$CR272'),
+  ('$RV272B', 'golden_case:xa-0272-talk', 'golden_case', NULL, 'user_author', '$CR272');
+$GOLDEN272 VALUES ('$RV272', 'golden_case:xa-0272', NULL, 'How long may the escape route be?', 'en', '{}', '{"values": []}', '[]', '{fixture}');
+INSERT INTO knowledge_golden_runs (id, country_id, asked_in, started_by) VALUES ('$RUN272', 'XA', 'org_platform', 'user_author');
+INSERT INTO knowledge_golden_run_cases (run_id, record_id, revision_id, position) VALUES ('$RUN272', 'golden_case:xa-0272', '$RV272', 0);
+SQL
+apply_in gf_0272 0272_golden_case_follow_ups.sql
+apply_in gf_0272 0272_golden_case_follow_ups.sql   # up twice: idempotent
+check_in gf_0272 "SELECT follow_ups::text FROM knowledge_golden_case_revisions WHERE revision_id = '$RV272'" "[]" "0272: a case that existed is one question"
+check_in gf_0272 "SELECT turns::text FROM knowledge_golden_run_cases WHERE run_id = '$RUN272'" "[]" "0272: a run's case that existed has no settled turn"
+refused_in gf_0272 "UPDATE knowledge_golden_run_cases SET turns = '{}' WHERE run_id = '$RUN272'" "knowledge_golden_run_cases_turns_array" "0272: turns that are no list"
+refused_in gf_0272 "UPDATE knowledge_golden_run_cases SET turns = (SELECT jsonb_agg(n) FROM generate_series(1, 13) n) WHERE run_id = '$RUN272'" "knowledge_golden_run_cases_turns_array" "0272: thirteen turns"
+refused_in gf_0272 "INSERT INTO knowledge_golden_case_revisions (revision_id, record_id, organization_id, question, language, context, expected, must_not, tags, follow_ups) VALUES ('$RV272B', 'golden_case:xa-0272-talk', NULL, 'How long?', 'en', '{}', '{}', '[]', '{}', '{}')" "knowledge_golden_case_revisions_follow_ups_array" "0272: follow-ups that are no list"
+apply_in gf_0272 0272_golden_case_follow_ups.down.sql
+check_in gf_0272 "SELECT count(*) FROM information_schema.columns WHERE column_name IN ('follow_ups', 'turns') AND table_name LIKE 'knowledge_golden_%'" "0" "0272 down drops both columns while no case holds follow-ups"
+apply_in gf_0272 0272_golden_case_follow_ups.sql
+sql_in gf_0272 <<<"INSERT INTO knowledge_golden_case_revisions (revision_id, record_id, organization_id, question, language, context, expected, must_not, tags, follow_ups) VALUES ('$RV272B', 'golden_case:xa-0272-talk', NULL, 'How long?', 'en', '{}', '{\"values\": []}', '[]', '{fixture}', '[{\"question\": \"And at the top?\"}]')"
+DOWN272="$(<migrations/0272_golden_case_follow_ups.down.sql)"
+refused_in gf_0272 "$DOWN272" "golden cases with follow-ups exist" "0272 down: a case with follow-ups stops the rollback"
+check_in gf_0272 "SELECT count(*) FROM information_schema.columns WHERE column_name IN ('follow_ups', 'turns') AND table_name LIKE 'knowledge_golden_%'" "2" "0272 down: a refused rollback leaves both columns"
+echo "==> 0272 golden follow-ups and turns and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0274: a skill is held by a person, the office or a project
+# (ADR-0203). A row that existed is the office's; a personal row is read by its
+# owner only; a project row names a project of its own organization; the down
+# refuses while a personal or project skill exists.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0274 skill scopes and their down migration on sk_0274"
+migrate_before sk_0274 0274_skill_scopes
+P274="aaaaaaaa-0000-4000-8000-000000000274"
+SKILL274="INSERT INTO skills (organization_id, name, description, body, created_by, scope, project_id, owner_user_id) VALUES"
+sql_in sk_0274 <<SQL
+INSERT INTO projects (id, organization_id, name, created_by, collection_name) VALUES ('$P274', 'org_0274', 'Skills 0274', 'user_a', 'proj_0274');
+INSERT INTO skills (organization_id, name, description, body, created_by) VALUES ('org_0274', 'site-visit', 'd', 'b', 'user_a');
+SQL
+apply_in sk_0274 0274_skill_scopes.sql
+apply_in sk_0274 0274_skill_scopes.sql   # up twice: idempotent
+check_in sk_0274 "SELECT scope FROM skills WHERE name = 'site-visit'" "organization" "0274: a skill that existed is the office's"
+sql_in sk_0274 <<SQL
+$SKILL274 ('org_0274', 'site-visit', 'd', 'b', 'user_a', 'user', NULL, 'user_a'),
+          ('org_0274', 'site-visit', 'd', 'b', 'user_a', 'project', '$P274', NULL);
+SQL
+refused_in sk_0274 "$SKILL274 ('org_0274', 'loose', 'd', 'b', 'user_a', 'user', NULL, NULL)" "skills_scope_holder" "0274: a personal skill without its owner"
+refused_in sk_0274 "$SKILL274 ('org_0274', 'site-visit', 'd', 'b', 'user_a', 'organization', NULL, NULL)" "idx_skills_org_name" "0274: a second office skill of one name"
+refused_in sk_0274 "$SKILL274 ('org_other', 'stray', 'd', 'b', 'user_a', 'project', '$P274', NULL)" "skills_project_fk" "0274: a project skill naming another organization's project"
+SEEN274() {
+  PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d sk_0274 -qtA -v ON_ERROR_STOP=1 \
+    -c "BEGIN" -c "SELECT set_config('app.organization_id', 'org_0274', true), set_config('app.user_id', '$1', true)" \
+    -c "SELECT string_agg(scope, ',' ORDER BY scope) FROM skills" -c "COMMIT" | sed -n '2p'
+}
+for pair in "user_a:organization,project,user" "user_b:organization,project"; do
+  GOT274="$(SEEN274 "${pair%%:*}")"
+  if [ "$GOT274" != "${pair#*:}" ]; then
+    echo "MIGRATION ASSERTION FAILED on sk_0274: ${pair%%:*} reads skills '$GOT274', expected '${pair#*:}'" >&2
+    exit 1
+  fi
+done
+DOWN274="$(<migrations/0274_skill_scopes.down.sql)"
+refused_in sk_0274 "$DOWN274" "personal or project skills exist" "0274 down: a personal or project skill stops the rollback"
+sql_in sk_0274 <<<"DELETE FROM skills WHERE scope <> 'organization';"
+apply_in sk_0274 0274_skill_scopes.down.sql
+check_in sk_0274 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'skills' AND column_name IN ('scope', 'project_id', 'owner_user_id')" "0" "0274 down drops the holder columns while every skill is the office's"
+apply_in sk_0274 0274_skill_scopes.sql
+check_in sk_0274 "SELECT count(*) FROM skills WHERE scope = 'organization'" "1" "0274 applies again after its down"
+echo "==> 0274 skill scopes and their down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0277: every platform skill is a folder (ADR-0206). An existing row
+# gets the SKILL.md its columns spell and the revision folder.spec.ts computes
+# for that file; `always` is admitted; the down maps it back to `offer`.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0277 skill folders and their down migration on sf_0277"
+migrate_before sf_0277 0277_skill_folders
+sql_in sf_0277 <<'SQL'
+INSERT INTO platform_skills (name, description, body, metadata, created_by)
+VALUES ('site-report', E'Line "one"\nline two', 'Body', '{"agents": "researcher"}', 'owner');
+SQL
+apply_in sf_0277 0277_skill_folders.sql
+apply_in sf_0277 0277_skill_folders.sql   # up twice: idempotent
+check_in sf_0277 "SELECT convert_from(content, 'UTF8') FROM platform_skill_files WHERE path = 'SKILL.md'" \
+  "$(printf -- '---\nname: "site-report"\ndescription: "Line \\"one\\"\\nline two"\nmetadata: {"agents": "researcher"}\n---\n\nBody')" \
+  "0277: a row's SKILL.md is built from its columns"
+check_in sf_0277 "SELECT revision FROM platform_skills WHERE name = 'site-report'" \
+  "c762819d510134db9bf52b0a35df8cdcae15390288b2ee333a5e92943386902b" "0277: the revision is sha256 over the sorted path:sha256 lines"
+sql_in sf_0277 <<<"UPDATE platform_skills SET delivery = 'always' WHERE name = 'site-report';"
+refused_in sf_0277 "UPDATE platform_skills SET delivery = 'standard'" "platform_skills_delivery_check" "0277: delivery admits offer and always only"
+check_in sf_0277 "SELECT count(*) FROM pg_policies WHERE tablename IN ('platform_skill_files', 'platform_skill_audit')" "2" "0277: both new tables are platform tables"
+check_in sf_0277 "SELECT has_table_privilege(rls_role('rw'), 'platform_skill_audit', 'SELECT')" "f" "0277: a tenant connection cannot read the skill audit, which names staff"
+apply_in sf_0277 0277_skill_folders.down.sql
+check_in sf_0277 "SELECT delivery FROM platform_skills WHERE name = 'site-report'" "offer" "0277 down maps always back to offer"
+check_in sf_0277 "SELECT count(*) FROM information_schema.tables WHERE table_name IN ('platform_skill_files', 'platform_skill_audit')" "0" "0277 down drops the new tables"
+apply_in sf_0277 0277_skill_folders.sql
+check_in sf_0277 "SELECT count(*) FROM platform_skill_files" "1" "0277 applies again after its down"
+echo "==> 0277 skill folders and their down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0278: the platform skills are seeded as published `always` folders
+# (ADR-0206); a decision about a dropped builtin goes, and a task definition
+# that attached one runs as its prompt or gets office-pdf.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0278 platform skill seed and its down migration on sf_0278"
+migrate_before sf_0278 0278_seed_platform_skills
+sql_in sf_0278 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000278', 'org_0278', 'Skills 0278', 'user_1', 'proj_0278');
+INSERT INTO curated_skill_activations (organization_id, skill_name, enabled, updated_by) VALUES
+  ('org_0278', 'office-pdf-charts', true, 'user_1'),
+  ('org_0278', 'fire-safety', true, 'user_1'),
+  ('org_0278', 'requirement-check', false, 'user_1'),
+  ('org_0278', 'house-offer', true, 'user_1');
+INSERT INTO task_definitions (organization_id, project_id, kind, title, plan, requester_user_id, trigger) VALUES
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'charts', '{"prompt":"x","skill":{"name":"office-html-pdf","body":"old","origin":"platform"},"dataSources":null}', 'user_1', 'manual'),
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'check', '{"prompt":"x","skill":{"name":"requirement-check","body":"old","origin":"platform"},"dataSources":null}', 'user_1', 'manual'),
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'own', '{"prompt":"x","skill":{"name":"requirement-check","body":"ours","origin":"org"},"dataSources":null}', 'user_1', 'manual'),
+  ('org_0278', 'aaaaaaaa-0000-4000-8000-000000000278', 'agent', 'plain', '{"prompt":"x","skill":{},"dataSources":null}', 'user_1', 'manual');
+SQL
+apply_in sf_0278 0278_seed_platform_skills.sql
+apply_in sf_0278 0278_seed_platform_skills.sql   # up twice: idempotent
+check_in sf_0278 "SELECT string_agg(name, ',' ORDER BY name) FROM platform_skills WHERE published AND delivery = 'always' AND created_by = 'migration'" \
+  "excalidraw-sketch,execute,ifc-spatial-reasoning,office-design,office-excel,office-pdf,office-powerpoint,office-word" "0278 seeds the eight skills published and always"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_files" "45" "0278 seeds every file of every folder, once"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_files WHERE sha256 <> encode(sha256(content), 'hex') OR size <> octet_length(content)" "0" "0278: each file's sha256 and size describe its content"
+check_in sf_0278 "SELECT count(*) FROM platform_skills JOIN (SELECT skill_id, encode(sha256(convert_to(string_agg(path || ':' || sha256, E'\n' ORDER BY convert_to(path, 'UTF8')), 'UTF8')), 'hex') AS revision FROM platform_skill_files GROUP BY skill_id) AS folder ON folder.skill_id = platform_skills.id AND folder.revision = platform_skills.revision" \
+  "8" "0278: each revision is sha256 over the sorted path:sha256 lines of its files"
+check_in sf_0278 "SELECT revision FROM platform_skills WHERE name = 'execute'" "d7a3e48db8c10aee3867afb645dbe00633f7b6f977b8370d7c0b297a354ad996" "0278: execute carries the revision folder.ts computed"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_audit WHERE actor = 'migration' AND action = 'import'" "8" "0278 audits each seed once, however often it runs"
+check_in sf_0278 "SELECT string_agg(skill_name, ',') FROM curated_skill_activations" "house-offer" "0278 drops the decisions about dropped builtins and their old names"
+check_in sf_0278 "SELECT string_agg(title || ':' || coalesce(plan #>> '{skill,name}', '-') || ':' || coalesce(plan #>> '{skill,origin}', '-'), ',' ORDER BY title) FROM task_definitions" \
+  "charts:office-pdf:platform,check:-:-,own:requirement-check:org,plain:-:-" "0278 maps the PDF skills to office-pdf, detaches the other dropped builtins and keeps an office's own skill"
+check_in sf_0278 "SELECT (SELECT plan #>> '{skill,body}' FROM task_definitions WHERE title = 'charts') = (SELECT body FROM platform_skills WHERE name = 'office-pdf')" "t" "0278: the mapped definition carries office-pdf's body"
+sql_in sf_0278 <<<"UPDATE platform_skills SET revision = 'stale' WHERE name = 'execute';"
+refused_in sf_0278 "$(sed -n '/^DO \$\$$/,$p' migrations/0278_seed_platform_skills.sql)" "not seeded as published always folders with their revision: execute" "0278 raises when a seeded skill is not as expected"
+apply_in sf_0278 0278_seed_platform_skills.down.sql
+check_in sf_0278 "SELECT count(*) FROM platform_skills" "0" "0278 down removes the seeded skills"
+check_in sf_0278 "SELECT count(*) FROM platform_skill_files" "0" "0278 down removes their files"
+apply_in sf_0278 0278_seed_platform_skills.sql
+check_in sf_0278 "SELECT count(*) FROM platform_skills" "8" "0278 applies again after its down"
+echo "==> 0278 platform skill seed and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0286: an annotation can be a finding. Its state is a known one, on a
+# point or a region, an area not read is a region, every finding has a group and
+# only a finding a group; the down keeps the marks as annotations.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0286 finding columns, their CHECKs and their down migration on fa_0286"
+migrate_until fa_0286 0286_annotation_findings
+sql_in fa_0286 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000286', 'org_0286', 'Findings 0286', 'user_1', 'proj_0286');
+INSERT INTO documents (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+VALUES ('d1d1d1d1-0000-4000-8000-000000000286', 'org_0286', 'user_1', 'grundriss.pdf', 'k/0286/a', 'proj_0286', 'completed', 'project', 'aaaaaaaa-0000-4000-8000-000000000286');
+INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, basis, author_kind, status, created_by, finding, finding_group_id)
+VALUES ('org_0286', 'd1d1d1d1-0000-4000-8000-000000000286', 1, 1, 'point', 0.5, 0.5, 'defect', 'Balcony narrower', 'measured 1.18 m; required 1.20 m', 'piloti', 'proposed', 'user_1', 'deviation', '7d1b2c3e-0000-4000-8000-000000000286');
+SQL
+F286="INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, w, h, kind, body, author_kind, status, created_by, finding, finding_group_id) VALUES ('org_0286', 'd1d1d1d1-0000-4000-8000-000000000286', 2, 1"
+refused_in fa_0286 "$F286, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', 'wrong', '7d1b2c3e-0000-4000-8000-000000000286')" "document_annotations_finding_known" "an unknown finding was accepted"
+refused_in fa_0286 "$F286, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', 'not_read', '7d1b2c3e-0000-4000-8000-000000000286')" "document_annotations_not_read_is_an_area" "an area not read was accepted on a point"
+refused_in fa_0286 "$F286, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', 'met', NULL)" "document_annotations_finding_grouped" "a finding without a group was accepted"
+refused_in fa_0286 "$F286, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, '7d1b2c3e-0000-4000-8000-000000000286')" "document_annotations_finding_grouped" "a group on an ordinary annotation was accepted"
+sql_in fa_0286 <<<"$F286, 'region', 0.1, 0.1, 0.2, 0.2, 'hint', 'Unreadable', 'person', 'open', 'user_1', 'not_read', '7d1b2c3e-0000-4000-8000-000000000286')"
+apply_in fa_0286 0286_annotation_findings.down.sql
+check_in fa_0286 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'document_annotations' AND column_name IN ('finding', 'finding_group_id')" "0" "0286 down drops the two columns"
+check_in fa_0286 "SELECT string_agg(number || ':' || coalesce(basis, '-'), ',' ORDER BY number) FROM document_annotations" "1:measured 1.18 m; required 1.20 m,2:-" "0286 down keeps every finding as an annotation with its evidence"
+apply_in fa_0286 0286_annotation_findings.sql
+apply_in fa_0286 0286_annotation_findings.sql   # up twice: idempotent
+check_in fa_0286 "SELECT count(*) FROM document_annotations WHERE finding IS NULL" "2" "0286 applies again after its down, on annotations with no state"
+echo "==> 0286 finding columns, their CHECKs and their down migration verified"

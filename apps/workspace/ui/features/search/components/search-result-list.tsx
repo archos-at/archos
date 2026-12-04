@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { createContext, useContext } from 'react'
+import { Fragment, createContext, useContext } from 'react'
 import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning } from 'lucide-react'
 
 import { LoadMore } from '@/components/ui/load-more'
@@ -115,9 +115,15 @@ function KindSection({
   optionId?: (hit: SearchHit) => string
 }): JSX.Element {
   const t = useTranslations(searchCopy)
-  const total = section.totalIsLowerBound ? t('totalAtLeast', { count: section.total }) : String(section.total)
-  const row = (hit: SearchHit): JSX.Element => (
-    <HitRow key={hit.id} hit={hit} text={text} active={activeKey === `${hit.kind}:${hit.id}`} id={optionId?.(hit)} />
+  const similar = section.similar ?? 0
+  const all = section.totalIsLowerBound ? t('totalAtLeast', { count: section.total }) : String(section.total)
+  const total = similar > 0 && similar < section.total ? t('similar.count', { exact: section.total - similar, similar }) : all
+  const firstSimilar = similar > 0 ? section.hits.findIndex(isSimilarOnly) : -1
+  const row = (hit: SearchHit, index: number): JSX.Element => (
+    <Fragment key={hit.id}>
+      {index === firstSimilar && index > 0 ? <SimilarDivider heading={t('similar.heading')} hint={t('similar.hint')} /> : null}
+      <HitRow hit={hit} text={text} active={activeKey === `${hit.kind}:${hit.id}`} id={optionId?.(hit)} />
+    </Fragment>
   )
   return (
     <ResultSection
@@ -140,6 +146,19 @@ function KindSection({
     >
       {section.hits.map(row)}
     </ResultSection>
+  )
+}
+
+export function isSimilarOnly(hit: SearchHit): boolean {
+  return hit.kind === 'document' && hit.matchedOn.length === 1 && hit.matchedOn[0] === 'meaning'
+}
+
+function SimilarDivider({ heading, hint }: { heading: string; hint: string }): JSX.Element {
+  return (
+    <div role="separator" aria-label={heading} className="flex flex-col gap-0.5 px-2 pt-4 pb-1.5" data-testid="search-similar-divider">
+      <span className="text-xs font-medium text-muted-foreground">{heading}</span>
+      <span className="text-xs text-muted-foreground/80">{hint}</span>
+    </div>
   )
 }
 

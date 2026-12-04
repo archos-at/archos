@@ -12,10 +12,8 @@ import { OFFICE_SERVER_NAME } from './server-name'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
-
-/** Backend operations whose exposure entry keeps them from an outside agent. */
-const DARK = new Set(['drawing-measure'])
 import { APP_TOOLS } from './catalog/app-views'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const principal: AgentPrincipal = {
   actor: 'external_agent',
@@ -33,6 +31,8 @@ const principal: AgentPrincipal = {
     featureFlags: null,
   },
 }
+
+const everyFlag: AgentPrincipal = { ...principal, session: { ...principal.session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
 
 beforeAll(() => {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
@@ -54,8 +54,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-async function listTools(mode: 'search' | 'tools'): Promise<ListedTool[]> {
-  const handler = createMcpHandler(() => buildMcpServer(principal, mode), { responseMode: 'json' })
+async function listTools(mode: 'search' | 'tools', who: AgentPrincipal = principal): Promise<ListedTool[]> {
+  const handler = createMcpHandler(() => buildMcpServer(who, mode), { responseMode: 'json' })
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',
@@ -85,18 +85,22 @@ describe('tools mode over the real catalog', () => {
 
 describe('backend read tools in tools mode', () => {
   it('are listed as reads, open-world only for the law lookup', async () => {
-    const tools = await listTools('tools')
-    for (const op of BACKEND_OPERATIONS.filter((candidate) => !DARK.has(candidate.name))) {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    const tools = await listTools('tools', everyFlag)
+    for (const op of BACKEND_OPERATIONS) {
       const tool = tools.find((candidate) => candidate.name === op.name)
       expect(tool?.annotations).toEqual({ readOnlyHint: true, openWorldHint: op.name === 'law-lookup' })
     }
   })
 
-  it('does not list a tool that is dark behind an entitlement to an outside agent', async () => {
-    // `drawing-measure` (ADR-0190): a backend operation carries no flag, so its exposure keeps it from the door.
+  it('lists a tool behind an entitlement only to an organization that holds it', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    const gated = BACKEND_OPERATIONS.filter((op) => op.feature).map((op) => op.name)
+    expect(gated).toContain('drawing-measure')
     const names = (await listTools('tools')).map((tool) => tool.name)
-    for (const name of DARK) expect(names).not.toContain(name)
-    expect(BACKEND_OPERATIONS.map((op) => op.name)).toEqual(expect.arrayContaining([...DARK]))
+    for (const name of gated) expect(names).not.toContain(name)
+    const held = (await listTools('tools', everyFlag)).map((tool) => tool.name)
+    for (const name of gated) expect(held).toContain(name)
   })
 
   it('never reuse a catalog name', () => {
@@ -207,7 +211,8 @@ describe('what tools mode costs a client', () => {
   const MAX_OPERATION_CHARS = 10_000
 
   it(`stays under ${MAX_AVERAGE_CHARS} characters a tool on average, and ${MAX_OPERATION_CHARS} for any catalog operation`, async () => {
-    const tools = await listTools('tools')
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    const tools = await listTools('tools', everyFlag)
     const sizes = tools.map((tool) => [tool.name, JSON.stringify(tool).length] as const)
     const total = sizes.reduce((sum, [, size]) => sum + size, 0)
     expect(total / tools.length).toBeLessThan(MAX_AVERAGE_CHARS)

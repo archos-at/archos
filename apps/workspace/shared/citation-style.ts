@@ -52,6 +52,7 @@ export interface CitedSource {
   host?: string
   locus?: string
   page?: number
+  pages?: readonly number[]
 }
 
 const cslDate = (year: number, month?: number): CslDate => ({ 'date-parts': [month ? [year, month] : [year]] })
@@ -106,7 +107,7 @@ export function toCslItem(source: CitedSource, now: Date, style: CitationStyle):
   const named = recordedName(source)
   const title = named ?? source.title.trim()
   const { edition, issued } = parseEdition(`${title} ${source.fileName ?? ''}`, style)
-  const page = source.page != null ? String(source.page) : undefined
+  const page = source.pages && source.pages.length > 1 ? source.pages.join(', ') : source.page != null ? String(source.page) : undefined
   const section = source.locus?.trim() || undefined
   const located = { ...(issued && { issued }), ...(section && { section }), ...(page && { page }) }
   const online = url ? { URL: url, accessed: cslDate(now.getFullYear(), now.getMonth() + 1) } : {}
