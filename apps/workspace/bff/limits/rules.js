@@ -475,7 +475,46 @@ const MAIL_ORIGINAL_DOWNLOAD_LIMIT = {
   burst: { limit: 10, windowMs: 60 * 1000 },
 }
 
+/**
+ * A guest's link (ADR-0211). The entry has no session, so it is charged twice,
+ * like the PostHog poke: per client address, which stops one guesser within
+ * seconds (a person opens their link a few times a day), and once for the
+ * whole deployment, which bounds what a spread-out guesser costs. A token is
+ * 48 random bytes, so these budgets guard the database, not the secret.
+ * @type {LimitRule}
+ */
+const GUEST_LINK_CLIENT_LIMIT = {
+  name: 'guest-link-client',
+  limit: 20,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const GUEST_LINK_LIMIT = {
+  name: 'guest-link',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/**
+ * Every request a guest makes through their session, reads included: a guest
+ * is outside the office, and a review page loads the sheet, its items and the
+ * round once, then a request per click.
+ * @type {LimitRule}
+ */
+const GUEST_REQUEST_LIMIT = {
+  name: 'guest-request',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 10 * 1000 },
+}
+
 module.exports = {
+  GUEST_LINK_CLIENT_LIMIT,
+  GUEST_LINK_LIMIT,
+  GUEST_REQUEST_LIMIT,
   MAIL_ORIGINAL_DOWNLOAD_LIMIT,
   INBOUND_MAIL_ADDRESS_LIMIT,
   INBOUND_MAIL_ORGANIZATION_LIMIT,

@@ -40,6 +40,9 @@ describe('AuthKit v4 proxy', () => {
             '/api/webhooks/posthog-support',
             '/.well-known/(.*)',
             '/api/documents/(.*)/image',
+            '/g',
+            '/g/(.*)',
+            '/api/guest/(.*)',
           ],
         }),
       })

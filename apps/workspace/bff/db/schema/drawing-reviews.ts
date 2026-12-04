@@ -153,6 +153,7 @@ export const reviewGuests = pgTable(
       sql`${table.company} IS NULL OR char_length(btrim(${table.company})) BETWEEN 1 AND 120`
     ),
     organizationIdx: index('idx_review_guests_organization').on(table.organizationId),
+    tenantKey: unique('review_guests_tenant_key').on(table.id, table.organizationId),
     emailUniq: uniqueIndex('uniq_review_guests_email').on(table.organizationId, sql`lower(${table.email})`).where(sql`${table.email} IS NOT NULL`),
   })
 )
