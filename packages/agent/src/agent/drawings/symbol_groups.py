@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -12,6 +13,7 @@ from agent.drawings.sheet_types import Sheet
 PAGE_PX = 6000
 PATCH_PX = 24
 BLUR_PX = 1.0
+MARGIN_PX = 1
 SAME_SIZE = 0.1
 SAME_LOOK = 0.4
 DRAWN_LIKE = 0.38
@@ -43,7 +45,9 @@ def _patch(ink: np.ndarray, factor: float, box: Box) -> np.ndarray:
     from PIL import Image
     from PIL import ImageFilter
 
-    x0, y0, x1, y1 = (round(value * factor) for value in box)
+    # a pixel of margin: a curve runs along the edge of its own box, and rounding must not clip it on some copies
+    x0, y0 = (math.floor(value * factor) - MARGIN_PX for value in box[:2])
+    x1, y1 = (math.ceil(value * factor) + MARGIN_PX for value in box[2:])
     cut = ink[max(0, y0) : y1 + 1, max(0, x0) : x1 + 1]
     side = max(cut.shape) or 1
     square = np.zeros((side, side), dtype=np.uint8)
