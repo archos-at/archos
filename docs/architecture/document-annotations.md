@@ -1538,6 +1538,57 @@ browser's `report_exported` with `kind: 'annotations'` and the format, the
 trigger of the CSAT survey the answer and room-schedule exports fire. Nothing
 calls a model, so nothing is traced to Langfuse.
 
+## The review meeting and its minutes (ADR-0212)
+
+The Protokoll above is a file of the marks. The review meeting is the round of
+ADR-0210 settled in a room, and its minutes are a record of what it decided.
+Everything lives in `apps/workspace/bff/review-meetings/` (migration 0300).
+
+**Starting.** "Start meeting" in the panel's foot asks for the sheet set and who
+is here (`GET …/review/meeting/proposal`: every sheet of the project with an
+open round, and everyone in those rounds), then `POST …/review/meeting` with
+`documentIds` and `present`. The starter is always present. A second meeting on
+a sheet already walked by a running one is a 409; one left running for a day
+counts as ended.
+
+**Office only while outsiders are present.** `isOfficeOnly` (`walk.ts`) is an
+item shared with no guest and neither raised nor held by one. While anyone
+external is marked present (`hidesOfficeOnly`), `useReviewMeeting().shows`
+leaves those items out of the sheet, the list and every count, and the server
+refuses to record one. The bar counts them instead: `walkOf` gives the position
+in the whole set ("2 of 7 in the set"), how many office-only items it passed
+over ("2 skipped so far") and how many this sheet holds ("8 on this sheet"), and
+the next sheet's first item. Who is present changes from the header
+(`PATCH …/review/meeting` with `present`); `end: true` ends it.
+
+**Recording.** `POST …/review/meeting/records` keeps the decision, who acts and
+the due day of one item in the running meeting (one row per item and meeting,
+the later replacing the earlier). Who acts and the due day go onto the item
+through `updateAnnotation`, so the holder, the new assignee's inbox and the room
+follow as for any assignment; recording a suggestion accepts it, and `close`
+resolves the item ("Close, no change") or dismisses a suggestion. The row then
+reads "Decided 4 Dec · Anna Berger fixes" until the item moves on
+(`recordedLine`).
+
+**Minutes.** `GET …/review/minutes` drafts them as they would read now:
+`minutesOf` lists every live item of the round with its decision (the words
+recorded, closed, discussed, raised in the meeting, or not discussed), who acts,
+the due day and the status; the revision's changes (one asked for answers its
+item, one nobody asked for says who noted it); the readings; the distribution
+and the responses of the round. `POST …/review/minutes` saves the office copy
+as a snapshot with the chosen contents and distribution (`send` records who
+sent it when). `GET …/review/minutes/[minutesId]?copy=office|external` reads
+saved minutes as one copy, `…/bcf` as BCF 2.1. The external copy is always
+derived by `composeMinutes(…, 'external')`: no office-only item, change or
+reading, and a line saying how many it left out.
+
+**The page.** `/app/minutes/[documentId]` (`?minutes=` for saved ones,
+`?view=print` for both copies side by side) renders the paper
+(`features/documents/components/review/meeting/minutes-paper.tsx`) black on
+white whatever the theme, pins by number on the sheet's thumbnail, a dashed
+ring for an agent's suggestion; the header and the side panel are hidden in
+print and each copy prints on its own A4 page.
+
 ## Offene Punkte: a project's open marks
 
 A Jour fixe is held per project, not per document. The Prüfansicht answers

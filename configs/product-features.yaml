@@ -176,6 +176,11 @@ features:
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
     clicks: [inline-annotate, review-dock-select, review-dock-comment, review-dock-ask, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes]
+  - id: docs.review_meetings
+    capability: Documents and the Ablage
+    label: Review meetings and minutes
+    visits: ['/app/minutes/[documentId]']
+    clicks: [meeting-step-previous, meeting-step-next, meeting-next-sheet, meeting-create-minutes, meeting-people-open, meeting-person-present, meeting-end, meeting-record-assignee, meeting-record-assignee-pick, meeting-record-due, meeting-record-close, meeting-record-submit, start-meeting-sheet, start-meeting-present, start-meeting-cancel, start-meeting-submit, minutes-back, minutes-bcf-download, minutes-print, minutes-print-view, minutes-copy-office, minutes-copy-external, minutes-contents-toggle, minutes-output-pick, minutes-distribution-person, minutes-send, minutes-save]
   - id: docs.plan_checks
     capability: Documents and the Ablage
     label: Plan checks
