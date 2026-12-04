@@ -11,6 +11,7 @@ import {
   startReview,
   visitReview,
 } from '@/lib/drawing-reviews/client'
+import type { BulkGroup } from '@/lib/drawing-reviews/changes-wire'
 import type { ReviewResponseRequest, ReviewView, StartReviewRequest, UpdateReviewRequest } from '@/lib/drawing-reviews/wire'
 import type { useDocumentRoom } from './use-document-room'
 
@@ -94,8 +95,8 @@ export function useReviewRound({
     [documentId, peerId, afterItems]
   )
   const note = useCallback(
-    async (annotationIds: readonly string[], bulk = false) => {
-      const result = await noteChanges(documentId, { annotationIds: [...annotationIds], bulk }, { peerId })
+    async (annotationIds: readonly string[], bulk = false, group?: BulkGroup) => {
+      const result = await noteChanges(documentId, { annotationIds: [...annotationIds], bulk, ...(group ? { group } : {}) }, { peerId })
       if (result.noted.length > 0) await afterItems().catch(() => {})
       return result
     },

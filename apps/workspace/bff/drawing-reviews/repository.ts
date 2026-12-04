@@ -11,6 +11,7 @@ import {
   type DrawingReviewPersonRow,
   type DrawingReviewRow,
 } from '@/lib/db/schema/drawing-reviews'
+import { annotationBulkNotes, type AnnotationBulkNoteRow, type BulkGroup } from '@/lib/db/schema/revision-comparisons'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { ReviewResponse, ReviewRole } from './wire'
 
@@ -242,29 +243,66 @@ export async function readPreviousVisit(organizationId: string, documentId: stri
   return row?.previousAt ?? null
 }
 
-export async function insertNotes(organizationId: string, documentId: string, personId: string, annotationIds: readonly string[], at: Date): Promise<string[]> {
-  if (annotationIds.length === 0) return []
+export interface BulkNoteValues {
+  groupedBy: BulkGroup
+  label: string | null
+  skipped: number
+}
+
+/** Notes changes for one person. Many at once, by area or by kind, are kept as one bulk record (ADR-0211). */
+export async function insertNotes(
+  organizationId: string,
+  documentId: string,
+  personId: string,
+  annotationIds: readonly string[],
+  at: Date,
+  bulk: BulkNoteValues | null = null
+): Promise<{ noted: string[]; bulkNote: AnnotationBulkNoteRow | null }> {
+  if (annotationIds.length === 0) return { noted: [], bulkNote: null }
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
       const changes = await tx
         .select({ id: documentAnnotations.id })
         .from(documentAnnotations)
+        .leftJoin(
+          annotationNotes,
+          and(eq(annotationNotes.annotationId, documentAnnotations.id), eq(annotationNotes.personId, personId))
+        )
         .where(
           and(
             eq(documentAnnotations.organizationId, organizationId),
             eq(documentAnnotations.documentId, documentId),
             eq(documentAnnotations.kind, 'change'),
-            inArray(documentAnnotations.id, [...annotationIds])
+            inArray(documentAnnotations.id, [...annotationIds]),
+            isNull(annotationNotes.annotationId)
           )
         )
-      if (changes.length === 0) return []
+      if (changes.length === 0) return { noted: [], bulkNote: null }
+      const [bulkNote] =
+        bulk && changes.length > 1
+          ? await tx
+              .insert(annotationBulkNotes)
+              .values({ organizationId, documentId, personId, groupedBy: bulk.groupedBy, label: bulk.label, noted: changes.length, skipped: bulk.skipped, notedAt: at })
+              .returning()
+          : [null]
       const rows = await tx
         .insert(annotationNotes)
-        .values(changes.map(({ id }) => ({ annotationId: id, organizationId, personId, notedAt: at })))
+        .values(changes.map(({ id }) => ({ annotationId: id, organizationId, personId, notedAt: at, bulkNoteId: bulkNote?.id ?? null })))
         .onConflictDoNothing()
         .returning({ annotationId: annotationNotes.annotationId })
-      return rows.map((row) => row.annotationId)
+      return { noted: rows.map((row) => row.annotationId), bulkNote: bulkNote ?? null }
     })
+  )
+}
+
+export async function listBulkNotes(organizationId: string, documentId: string): Promise<AnnotationBulkNoteRow[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select()
+      .from(annotationBulkNotes)
+      .where(and(eq(annotationBulkNotes.organizationId, organizationId), eq(annotationBulkNotes.documentId, documentId)))
+      .orderBy(desc(annotationBulkNotes.notedAt))
+      .limit(100)
   )
 }
 

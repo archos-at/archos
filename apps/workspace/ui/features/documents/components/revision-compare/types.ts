@@ -1,6 +1,7 @@
 export interface CompareFile {
   id: string
   filename: string
+  versionId?: string | null
 }
 
 export type { CompareAlignment, CompareRegion } from '@/lib/documents/revision-compare-types'

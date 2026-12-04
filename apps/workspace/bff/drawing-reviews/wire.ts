@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { bulkGroupSchema, bulkNoteViewSchema } from './changes-wire'
 
 /** What a person does in a review round: checks the sheet, draws it, owes a response to the revision, or only follows. */
 export const REVIEW_ROLES = ['reviews', 'drafts', 'responds', 'follows'] as const
@@ -83,11 +84,17 @@ export const noteChangesRequestSchema = z
   .object({
     annotationIds: z.array(z.guid()).min(1).max(500),
     bulk: z.boolean().default(false),
+    /** Noting a whole area or kind at once is kept as one record: "noted 10 in Unit 4 · 13 Jan" (ADR-0211). */
+    group: bulkGroupSchema.optional(),
   })
   .strict()
 export type NoteChangesRequest = z.input<typeof noteChangesRequestSchema>
 
-export const noteChangesResponseSchema = z.object({ noted: z.array(z.string()), needsALook: z.array(z.string()) })
+export const noteChangesResponseSchema = z.object({
+  noted: z.array(z.string()),
+  needsALook: z.array(z.string()),
+  bulkNote: bulkNoteViewSchema.nullable().default(null),
+})
 export type NoteChangesResponse = z.infer<typeof noteChangesResponseSchema>
 
 export const isGuestId = (personId: string): boolean => personId.startsWith('guest_')

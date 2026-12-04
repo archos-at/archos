@@ -20,6 +20,10 @@ vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), findRevisionCounter
 vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn(), refreshCollectionFiles: vi.fn() }))
 vi.mock('./version-repository', () => ({ findPublishedVersion: vi.fn(), findPreviousVersion: vi.fn() }))
 vi.mock('@/lib/revision-notice/queue', () => ({ planRevisionNotice: vi.fn(), insertRevisionNotice: vi.fn() }))
+vi.mock('@/lib/drawing-reviews/changes-queue', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/drawing-reviews/changes-queue')>()),
+  insertRevisionChanges: vi.fn(),
+}))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, fn: () => unknown) => fn() }))
 const committedClaims: string[] = []
 vi.mock('@/lib/db', () => ({
@@ -51,6 +55,7 @@ import { emitInboxItems } from '@/lib/inbox/service'
 import { queueDocumentCheck } from '@/lib/document-check/queue'
 import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { insertRevisionNotice, planRevisionNotice, type RevisionNoticeJob } from '@/lib/revision-notice/queue'
+import { insertRevisionChanges } from '@/lib/drawing-reviews/changes-queue'
 import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
 import { findBatchSettleEffects } from '@/lib/upload-batches/repository'
 import { SCREENED_ONLY } from './document-reader'
@@ -167,6 +172,8 @@ beforeEach(() => {
   vi.mocked(planRevisionNotice).mockResolvedValue(NOTICE_JOB)
   vi.mocked(insertRevisionNotice).mockReset()
   vi.mocked(insertRevisionNotice).mockResolvedValue(true)
+  vi.mocked(insertRevisionChanges).mockReset()
+  vi.mocked(insertRevisionChanges).mockResolvedValue(true)
   vi.mocked(releaseRevisionAnnouncement).mockReset()
   vi.mocked(releaseRevisionAnnouncement).mockResolvedValue(undefined)
   vi.mocked(findBatchSettleEffects).mockReset()
@@ -293,6 +300,17 @@ describe('notifyNewRevision — a confirmed link', () => {
     await notifyNewRevision(link)
 
     expect(emitted()[0].payload).toMatchObject({ related: 'EG Index C' })
+  })
+
+  it('queues the comparison of the replacing document with the one it replaces (ADR-0211)', async () => {
+    assignedTo('anna')
+
+    await notifyNewRevision(link)
+
+    expect(insertRevisionChanges).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: expect.objectContaining({ documentId: 'doc-b', olderDocumentId: 'doc-a' }) }),
+      expect.anything()
+    )
   })
 
   it('asks both documents through the screened-only reader, so a held one is never read', async () => {
@@ -541,6 +559,18 @@ describe('notifyNewRevision — a same-name version', () => {
       payload: { subject: 'Grundriss_A' },
     })
     expect(items[0].payload).not.toHaveProperty('related')
+  })
+
+  it('queues the comparison of the new version with the one before it, with the claim (ADR-0211)', async () => {
+    await notifyNewRevision(sameName)
+
+    expect(insertRevisionChanges).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'revision_changes',
+        payload: expect.objectContaining({ documentId: 'doc-a', versionId: 'v2', olderDocumentId: 'doc-a' }),
+      }),
+      expect.anything()
+    )
   })
 
   it('makes a second version a second row', async () => {
