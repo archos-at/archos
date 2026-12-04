@@ -704,6 +704,41 @@ that says so has **Öffnen**. Filing it again on the same day makes a new Fassun
 of that Protokoll rather than a second file. A Protokoll too long for a PDF is
 filed as Word.
 
+### Revisions in the drawing view
+
+The header of a drawing names the revision you are looking at: **Revision 4 ▾**.
+It opens **Revisions**, newest first. Each row says when that revision was issued
+(the date its title block prints, else the day it was uploaded) and the code its
+title block carries, who uploaded it, its review („review until 22 Dec“, „review
+closed 20 Nov“ or „no review“) and what it brought: the note it was uploaded
+with, the changes found in it and the corrections marked done while it was
+current („8 changes · 4 corrections done“); the oldest says „First issue“. A
+check marks the revision on screen. Pointing at an older row offers **Show
+changes since Revision N**; **Upload new revision** at the bottom picks a file
+that lands as the next revision of this drawing, whatever its name.
+
+**An older revision opens read-only.** A bar at the top says so („You are
+viewing Revision 2, issued 6 Nov. Current is Revision 4.“) with **Go to
+Revision 4**. Annotate is off („Annotate only on the current revision“);
+measuring still works. The list shows the review of that time and nothing to act
+on: the items raised on that revision, and those still open from before, as
+they stood once the next revision had dealt with them. A closed one shows a
+check and says in which revision it closed („No. 1 · closed in Revision 3“).
+Under them, everyone who was in that review and what each answered.
+
+**An older file waits for a yes.** When the file you upload as the next revision
+prints an older title block than the current one, a lower code or, with the
+same code, an earlier date, nothing is stored yet: „This file’s title block reads
+B, issued 6 Nov: older than Revision 3 (C, 27 Nov).“ **Upload anyway** stores
+it, **Cancel** keeps the drawing as it is. When either title block cannot be
+read, there is no warning.
+
+**The receipt.** Right after the upload the top of the drawing says „Revision 4
+uploaded · 15 Dec. Review runs until 22 Dec.“, or without an open review only
+„Revision 4 uploaded · 15 Dec.“ The same file again says so and stores nothing.
+
+How it works underneath: [Revisions in the drawing review](../architecture/revisions.md#revisions-in-the-drawing-review).
+
 ### The approval process
 
 For a file you uploaded there is none: your upload is published the moment it

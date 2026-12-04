@@ -49,6 +49,8 @@ export function version(overrides: Partial<DocumentVersion> = {}): DocumentVersi
     reviewedBy: null,
     reviewedAt: null,
     changeNote: null,
+    titleBlockCode: null,
+    titleBlockIssuedOn: null,
     approvedBy: null,
     approvedAt: null,
     publishedBy: null,

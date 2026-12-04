@@ -285,6 +285,7 @@ Consequences, where a reader looks for them.
 | [0213](0213-a-photo-on-an-annotation-belongs-to-its-message.md) | A photo on an annotation or a reply belongs to its message, and is seen by whoever sees the annotation | Accepted |
 | [0214](0214-a-guest-comes-into-one-sheets-review-by-a-link-whose-token-is-stored-only-as-a-hash.md) | A guest comes into one sheet's review by a link whose token is stored only as a hash | Accepted |
 | [0215](0215-a-revisions-unasked-differences-are-items.md) | A new revision's unasked differences are numbered items, found by geometry and kept per page | Accepted |
+| [0216](0216-a-revision-keeps-its-title-block-and-an-older-upload-waits-for-a-yes.md) | A revision keeps its title block, and an older upload waits for a yes | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

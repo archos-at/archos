@@ -94,6 +94,10 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'A correlated count beside the document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/receive-repository.ts#findScreenedRevisionCandidates|documentVersions':
     'The newest version time orders the documents the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A timestamp, no fact.',
+  'lib/documents/sheet-revisions-repository.ts#listIssuedRevisions|documentVersions':
+    "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
+  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
+    "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':

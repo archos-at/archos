@@ -2117,6 +2117,13 @@
       "breakpoints": true
     },
     {
+      "idx": 302,
+      "version": "7",
+      "when": 1795606100000,
+      "tag": "0302_revision_title_blocks",
+      "breakpoints": true
+    },
+    {
       "idx": 303,
       "version": "7",
       "when": 1795606200000,
