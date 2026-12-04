@@ -3,6 +3,8 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../../hooks/use-document-review'
+import { GuestInvitePanel } from '@/features/guest-review/components/guest-invite'
+import { useGuestAccess } from '@/features/guest-review/components/guest-access'
 import { StartReviewDialog } from '../start-review-dialog'
 import { ReviewKey, useReviewKey } from './review-key'
 
@@ -21,6 +23,7 @@ export function useRoundControls({
   const [starting, setStarting] = useState(false)
   const key = useReviewKey(active && review.round.loaded, review.round.review?.id ?? null)
   const self = review.room.self
+  const guest = useGuestAccess()
   return {
     toggleKey: key.toggle,
     withKey: (lead) => (
@@ -29,8 +32,8 @@ export function useRoundControls({
         <ReviewKey annotations={annotations} round={review.round.review} me={review.me} open={key.open} onOpenChange={key.setOpen} />
       </>
     ),
-    onInvite: review.canInvite && review.round.loaded ? () => setStarting(true) : undefined,
-    dialog: (
+    onInvite: !guest && review.canInvite && review.round.loaded ? () => setStarting(true) : undefined,
+    dialog: guest ? null : (
       <StartReviewDialog
         open={starting}
         onOpenChange={setStarting}
@@ -38,6 +41,7 @@ export function useRoundControls({
         subtitle={subtitle}
         round={review.round}
         me={self ? { userId: self.userId, name: self.name } : review.me ? { userId: review.me, name: review.me } : null}
+        invite={(add) => <GuestInvitePanel documentId={review.documentId} onInvited={add} />}
       />
     ),
   }

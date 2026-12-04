@@ -2126,6 +2126,36 @@
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
   },
+  "review-guest-invite": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
+  },
+  "review-guest-link-list": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "review-guest-link-revoke": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
+  },
   "site-photo-check": {
    "kind": "catalog",
    "domain": "review",

@@ -1806,8 +1806,47 @@ Projekt“) and opens the filed document in Dateien (`documentFilesHref`). Offer
 where the document is a project's (not the Bürobibliothek), the reader may manage
 it, and the project is not closed (`protocolFiling`, `file-preview-pane.tsx`).
 
+## Guests by link (ADR-0214)
+
+Someone outside the office (a structural engineer, an MEP planner, the client)
+comes into one sheet's review by a link, with no account. They see what is
+shared with them, what they raised and what waits on them. Of any other item
+they see only the change it carries, if any. Nothing office-only leaves the
+server. Why it is built this way:
+[ADR-0214](../adr/0214-a-guest-comes-into-one-sheets-review-by-a-link-whose-token-is-stored-only-as-a-hash.md).
+
+The office side, for whoever may write the document:
+
+| Method | Route | What it does |
+|---|---|---|
+| `GET` | `/api/documents/[id]/review/guests` | The sheet's links, newest first, with `state` (`active`, `expired`, `revoked`), end and last visit; paged by `limit` and `cursor`. Never a token |
+| `POST` | `/api/documents/[id]/review/guests` | Makes a link for a guest (found again by `email`) and adds them to the open round. The answer's `url` is the whole link, this once |
+| `DELETE` | `/api/documents/[id]/review/guests/[linkId]` | Withdraws a link; an open session ends with its next request |
+
+The guest side. The door is `GET /g/<token>` (rewritten to
+`/api/guest/enter/<token>`). It sets the `review_guest` cookie, scoped to
+`/api/guest`, and redirects to `/g`. Every other route is a `guestApiRoute`:
+
+| Method | Route | What it does |
+|---|---|---|
+| `GET` | `/api/guest/session` | Who the guest is, the one sheet, whether the round is open |
+| `GET` | `/api/guest/review` | The round as the guest sees it |
+| `POST` | `/api/guest/review/visit`, `/api/guest/review/response` | Records a visit; gives the guest's response to the revision |
+| `GET` | `/api/guest/review/file` | The sheet's PDF |
+| `GET`, `POST` | `/api/guest/review/items` | What the guest may see; raises a correction, question or note to the office |
+| `GET`, `PATCH` | `/api/guest/review/items/[annotationId]` | One item; marks done, takes back, sends back or confirms |
+| `POST` | `/api/guest/review/items/[annotationId]/replies` | A reply on an item the guest sees in full |
+| `POST` | `/api/guest/review/items/note` | Notes changes |
+
+The page is `app/g/page.tsx`. It renders the office's review through
+`ui/features/guest-review/`, with a fetch router that sends the document's
+review calls to the guest API and answers every other `/api` call with a 404 in
+the browser.
+
 ## Known debts
 
+- A guest's actions (a reply, a done, a new item) reach the office live on the room and in the review, but raise no notification yet.
+- A guest's "done" is sent to the raiser at once. Only the office has the separate send step.
 - „Fassungen vergleichen“ compares two documents (`revision-compare-service.ts`); two versions under the same name have no visual comparison yet, so a mark of an earlier Fassung of the same document is carried with only its ghost pin to show where it stood.
 - A mark carried on to a replacing document starts a new thread there; the old one is read on the replaced document, by the link in the card. The two are not one timeline.
 

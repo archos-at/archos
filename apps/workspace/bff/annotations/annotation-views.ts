@@ -107,7 +107,7 @@ function toReplyView(
 export function toView(
   record: AnnotationRecord,
   doc: Document,
-  session: AuthorizedSession,
+  viewer: Pick<AuthorizedSession, 'userId'>,
   writable: boolean,
   names: Names,
   wakes: readonly WakeSpan[] = [],
@@ -117,7 +117,7 @@ export function toView(
 ): AnnotationView {
   const wake = work.get(record.id)
   const photos = messagePhotos(record.photos, null)
-  const own = writable && mayDeleteMark(record, session.userId)
+  const own = writable && mayDeleteMark(record, viewer.userId)
   const deleteRefused = own ? deleteRefusalOf(record) : null
   return {
     id: record.id,

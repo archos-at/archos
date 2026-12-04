@@ -206,6 +206,8 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'DELETE /api/organization/roles/[slug]': 'access',
   'POST /api/projects/[id]/members': 'access',
   'DELETE /api/projects/[id]/members/[assignmentId]': 'access',
+  'POST /api/documents/[id]/review/guests': 'access',
+  'DELETE /api/documents/[id]/review/guests/[linkId]': 'access',
   'GET /api/organization/llm-credentials': 'secret',
   'POST /api/organization/llm-credentials': 'secret',
   'DELETE /api/organization/llm-credentials/[id]': 'secret',
@@ -275,7 +277,7 @@ interface Handler {
   readonly wrapper: string | undefined
 }
 
-const NOT_PERSON_FACING_WRAPPERS: readonly string[] = ['internalApiRoute', 'publicApiRoute']
+const NOT_PERSON_FACING_WRAPPERS: readonly string[] = ['internalApiRoute', 'publicApiRoute', 'guestApiRoute']
 
 const isMethod = (name: string): boolean => METHODS.some((method) => method === name)
 

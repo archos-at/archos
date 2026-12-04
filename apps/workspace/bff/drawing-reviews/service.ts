@@ -46,6 +46,7 @@ import {
   type StartReviewRequest,
   type UpdateReviewRequest,
 } from './wire'
+import { holderOf } from './holder'
 
 export { isGuestId }
 
@@ -251,19 +252,7 @@ export async function noteChanges(
   return { noted, needsALook: needsALook.map((record) => record.id) }
 }
 
-export function holderOf(record: {
-  status: string
-  kind: string
-  assigneeUserId: string | null
-  sentAt: Date | null
-  createdBy: string
-  acceptedBy: string | null
-  authorKind: string
-}): string | null {
-  if (record.status !== 'open' || record.kind === 'change') return null
-  if (record.sentAt) return record.authorKind === 'person' ? record.createdBy : record.acceptedBy
-  return record.assigneeUserId
-}
+export { holderOf }
 
 export async function remindHolder(session: AuthorizedSession, documentId: string, annotationId: string): Promise<{ reminded: string }> {
   const doc = await requireWritableDocument(session, documentId)
