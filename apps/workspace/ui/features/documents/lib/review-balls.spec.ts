@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { ballCount, ballGroups, ballOf, focusDots, roleOf, restingFocus, waitsOn } from './review-balls'
+import { ballCount, ballGroups, ballOf, focusDots, nextStepOf, roleOf, restingFocus, waitsOn } from './review-balls'
 
 const mark = (number: number, overrides: Partial<AnnotationView> = {}): AnnotationView =>
   ({
@@ -138,5 +138,27 @@ describe('focusDots', () => {
     expect(focusDots('you')).toBe(false)
     expect(focusDots('unassigned')).toBe(false)
     expect(focusDots(null)).toBe(false)
+  })
+})
+
+describe('nextStepOf', () => {
+  const ANNA = { me: 'u_anna', canDecide: true }
+  const editable = { canEdit: true }
+
+  it('asks the drafter to mark her fix done, who raised it to confirm once sent, and whoever finished it to send it', () => {
+    const forAnna = mark(1, { ...editable, assigneeUserId: 'u_anna' })
+    expect(nextStepOf(forAnna, ANNA)).toBe('done')
+    const done = { ...forAnna, doneAt: '2026-12-14T16:00:00Z', doneBy: 'u_anna' }
+    expect(nextStepOf(done, ANNA)).toBe('send')
+    expect(nextStepOf({ ...done, sentAt: '2026-12-15T09:00:00Z' }, ME)).toBe('confirm')
+    expect(nextStepOf({ ...done, sentAt: '2026-12-15T09:00:00Z' }, ANNA)).toBeNull()
+  })
+
+  it('decides a proposal, notes a change, and resolves what the reader raised herself', () => {
+    expect(nextStepOf(mark(2, { ...editable, status: 'proposed', authorKind: 'agent' }), ME)).toBe('accept')
+    expect(nextStepOf(mark(3, { ...editable, kind: 'change', authorKind: 'agent', notedBy: [] }), ME)).toBe('note')
+    expect(nextStepOf(mark(4, { ...editable, assigneeUserId: 'u_anna' }), ME)).toBe('resolve')
+    expect(nextStepOf(mark(5, { status: 'resolved', canEdit: true }), ME)).toBeNull()
+    expect(nextStepOf(mark(6, { canEdit: false, assigneeUserId: 'u_jakob' }), ME)).toBeNull()
   })
 })

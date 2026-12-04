@@ -1,6 +1,7 @@
 'use client'
 
 import { memo, type JSX } from 'react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { identityInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { useTranslations } from '@/i18n'
@@ -10,6 +11,8 @@ import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { foundByAgent, waitsOn } from '../../../lib/review-balls'
 import { cn } from '@/lib/utils'
 import type { RoomPeerState } from '../../../hooks/use-document-room'
+import { titleOf } from '../../../lib/item-title'
+import { pinStacks } from '../../../lib/pin-stacks'
 import { at, box } from '../../../lib/review-overlay-geometry'
 import { pinLabel } from '../../../lib/review-pin-label'
 import { useAgentByline } from '../agent-attribution'
@@ -32,10 +35,12 @@ export const PageMarks = memo(function PageMarks({
   selections,
   readerId = null,
   canDecide = false,
+  size = null,
   onPin,
   onHover,
 }: {
   marks: readonly AnnotationView[]
+  size?: { width: number; height: number } | null
   ghost?: boolean
   /** The items of the group the list has open, while that group is someone else's; every other pin is a dot. */
   inFocus?: ReadonlySet<string> | null
@@ -52,8 +57,13 @@ export const PageMarks = memo(function PageMarks({
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const byline = useAgentByline()
+  const apart = new Set([selectedId, hoveredId].filter((id): id is string => id !== null))
+  const { stacks, stacked } = ghost || !size ? { stacks: [], stacked: new Set<string>() } : pinStacks(marks, size, apart)
   return (
     <>
+      {stacks.map((stack) => (
+        <PinStack key={stack[0].id} marks={stack} unread={unread} reader={{ me: readerId, canDecide }} onPin={onPin} />
+      ))}
       {marks.map((annotation) => {
         const active = annotation.id === selectedId || annotation.id === hoveredId
         const ink = markInk(annotation)
@@ -109,9 +119,11 @@ export const PageMarks = memo(function PageMarks({
                 <FindingGlyph finding={finding} className="size-2.5" />
               </span>
             )}
+            {!stacked.has(annotation.id) && (
             <span
               className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT)}
               style={at(annotation.x, annotation.y)}
+              data-annotation-id={annotation.id}
             >
               <CommentPin
                 data-testid={ghost ? 'review-ghost-pin' : 'review-pin'}
@@ -144,12 +156,73 @@ export const PageMarks = memo(function PageMarks({
               />
               {annotation.id === hoveredId && annotation.id !== selectedId && !ghost && !agentLine && <PinTip annotation={annotation} me={readerId} />}
             </span>
+            )}
           </div>
         )
       })}
     </>
   )
 })
+
+function PinStack({
+  marks,
+  unread,
+  reader,
+  onPin,
+}: {
+  marks: readonly AnnotationView[]
+  unread: ReadonlySet<string>
+  reader: { me: string | null; canDecide: boolean }
+  onPin: (annotationId: string, byKeyboard: boolean) => void
+}): JSX.Element {
+  const t = useTranslations(filesCopy)
+  const inks = new Set(marks.map(markInk))
+  const [lead] = marks
+  return (
+    <Popover>
+      <span className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT)} style={at(lead.x, lead.y)}>
+        <PopoverTrigger asChild>
+          <CommentPin
+            data-testid="review-pin-stack"
+            data-attr="review-pin-stack"
+            className="touch-target"
+            stack={marks.length}
+            color={inks.size === 1 ? markInk(lead) : 'var(--paper-ink)'}
+            forYou={marks.some((annotation) => waitsOn(annotation, reader))}
+            unread={marks.some((annotation) => unread.has(annotation.id))}
+            aria-label={t('review.stack', { count: marks.length, numbers: marks.map((annotation) => annotation.number).join(', ') })}
+          />
+        </PopoverTrigger>
+      </span>
+      <PopoverContent align="start" className="w-64 p-1">
+        <ul>
+          {marks.map((annotation) => (
+            <li key={annotation.id}>
+              <button
+                type="button"
+                className="hover:bg-hover flex min-h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-sm pointer-coarse:min-h-11"
+                onClick={() => onPin(annotation.id, false)}
+                data-attr="review-pin-stack-item"
+                data-testid="review-pin-stack-item"
+              >
+                <CommentPin
+                  as="span"
+                  number={annotation.number}
+                  color={markInk(annotation)}
+                  proposed={annotation.status === 'proposed'}
+                  found={foundByAgent(annotation)}
+                  done={!isLive(annotation)}
+                  forYou={waitsOn(annotation, reader)}
+                />
+                <span className="min-w-0 flex-1 truncate">{titleOf(annotation)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 /** Hovering a pin: who raised it, then who holds it. */
 function PinTip({ annotation, me }: { annotation: AnnotationView; me: string | null }): JSX.Element | null {

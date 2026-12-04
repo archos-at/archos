@@ -10,11 +10,12 @@ import { PdfDocumentView } from '@/features/knowledge/components/pdf-document-vi
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isMeasureShape } from '@/lib/annotations/measure-shapes'
-import { isGhostMark, isOpenItem, type AnnotationView } from '@/lib/annotations/types'
+import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { sameValue } from '@/lib/utils/same-value'
-import { DECISION_UNDO_MS, type DocumentReview as ReviewState, type ReviewTool } from '../../hooks/use-document-review'
+import type { DocumentReview as ReviewState, ReviewTool } from '../../hooks/use-document-review'
 import { useRoomSelector, type RoomPeerState } from '../../hooks/use-document-room'
+import { askRegionOf } from '../../hooks/use-canvas-ask'
 import { CursorChat } from './cursor-chat'
 import { keepTrigger, restoreFocus } from './focus-return'
 import { AgentAnswerCard } from './agent-answer-card'
@@ -28,9 +29,9 @@ import { useCheckFixed } from './check-fixed'
 import { PlanCheckAction } from './plan-check-action'
 import type { PlanCheckFile } from '@/features/plan-checks'
 import { ReviewToaster, reviewToast } from './review-toaster'
-import { clearReviewParams, setReviewParams } from '../../lib/open-review'
+import { clearReviewParams, setReviewParams, type ReviewSpot } from '../../lib/open-review'
 import { ReviewStageContext, STAGE_FOOT, STAGE_HEAD, type StageBounds } from './review-stage'
-import { DraftCard, ThreadCard, type CardPlacement } from './thread-card'
+import { DraftCard, ThreadCard, toggleDelegation, type CardPlacement } from './thread-card'
 import { rememberToolsIntro, toolsIntroSeen } from '../../lib/review-tools-intro'
 import { toolOffered } from '../../lib/offered-tools'
 import { walkPosition } from '../../lib/proposal-walk'
@@ -41,6 +42,8 @@ import { ReviewCardSheet } from './document-review/review-card-sheet'
 import { ReviewListSheet } from './document-review/review-list-sheet'
 import { Elsewhere } from './document-review/elsewhere'
 import { ReviewTools } from './document-review/review-tools'
+import { useItemActions } from './document-review/item-actions'
+import type { SheetMenuHost } from './review-page-layer/sheet-menu'
 import { useRoundControls } from './document-review/round-controls'
 import { MeasureStack } from './measure/measure-stack'
 import { ScaleControl } from './measure/scale-control'
@@ -88,7 +91,7 @@ export function DocumentReviewMode({
   documentName: string
   revisionLabel?: string | null
   canPickAssignee: boolean
-  focusRequest?: { annotationId: string; key: number } | null
+  focusRequest?: { annotationId: string; key: number } | { spot: ReviewSpot; key: number } | null
   popoutHref?: string | null
   initialTool?: ReviewTool | 'count'
   onPage?: (page: number) => void
@@ -259,6 +262,10 @@ export function DocumentReviewMode({
   const handled = useRef<number | null>(null)
   useEffect(() => {
     if (!open || !focusRequest || handled.current === focusRequest.key) return
+    if ('spot' in focusRequest) {
+      handled.current = focusRequest.key
+      return setFocus({ page: focusRequest.spot.page, x: focusRequest.spot.x, y: focusRequest.spot.y, key: `spot:${focusRequest.key}` })
+    }
     const target = annotations.find((annotation) => annotation.id === focusRequest.annotationId)
     if (!target) return
     handled.current = focusRequest.key
@@ -348,20 +355,7 @@ export function DocumentReviewMode({
     else close()
   }
 
-  const decideByKey = (current: AnnotationView, status: 'open' | 'resolved' | 'dismissed') => {
-    const held = review.decide(current, status, () => toast.error(t('review.actionFailed'), reviewToast()))
-    if (!held) return
-    const said = status === 'open' ? 'accepted' : status
-    toast(
-      t(`review.decided.${said}`, { number: current.number }),
-      reviewToast({
-        id: `review-decided-${current.id}`,
-        duration: DECISION_UNDO_MS,
-        action: { label: t('review.undo'), onClick: () => review.undoDecision(current.id) },
-      }),
-    )
-  }
-
+  const items = useItemActions(review)
   const round = useRoundControls({ review, annotations, active: open && !touch, subtitle: [documentName, revisionLabel].filter(Boolean).join(' · ') })
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
@@ -375,7 +369,7 @@ export function DocumentReviewMode({
     else if ((key === 'c' || key === 'r') && review.canAnnotate) {
       setTool(key === 'c' ? 'point' : 'region')
       startAim()
-    } else if (key === 'p' && agent.available) {
+    } else if ((key === 'p' || key === 'a') && agent.available) {
       setTool('ask')
       startAim()
     } else if (key === 'j' && walk) {
@@ -387,15 +381,9 @@ export function DocumentReviewMode({
         focusNextCard()
         bring(next)
       }
-    } else if (key === 'e' && selectedId) {
+    } else if ((key === 'e' || key === 'backspace' || key === 'delete') && selectedId) {
       const current = annotations.find((annotation) => annotation.id === selectedId)
-      if (!current?.canEdit) return
-      if (current.status === 'proposed') decideByKey(current, 'open')
-      else if (isOpenItem(current)) decideByKey(current, 'resolved')
-    } else if ((key === 'backspace' || key === 'delete') && selectedId) {
-      const current = annotations.find((annotation) => annotation.id === selectedId)
-      if (!current?.canEdit || current.status !== 'proposed') return
-      decideByKey(current, 'dismissed')
+      if (!current || !(key === 'e' ? items.takeStep(current) : items.remove(current))) return
     } else return
     event.preventDefault()
   }
@@ -424,14 +412,24 @@ export function DocumentReviewMode({
     [t]
   )
   const copyLink = useCallback(
-    (annotation: AnnotationView) => {
+    (target: AnnotationView | ReviewSpot) => {
       const url = new URL(popoutHref ?? window.location.href, window.location.href)
       clearReviewParams(url.searchParams)
-      setReviewParams(url.searchParams, { documentId: annotation.documentId, annotationId: annotation.id }, { withDocument: true })
+      const link = 'id' in target ? { documentId: target.documentId, annotationId: target.id } : { documentId: review.documentId, spot: target }
+      setReviewParams(url.searchParams, link, { withDocument: true })
       copyText(url.toString())
     },
-    [copyText, popoutHref]
+    [copyText, popoutHref, review.documentId]
   )
+  const menuHost: SheetMenuHost = {
+    items,
+    copyLink,
+    spotAt: sheet.spotAt,
+    agent: {
+      ask: agent.available ? (place) => agent.compose(askRegionOf(place)) : null,
+      delegate: review.agentWakes ? (annotation) => toggleDelegation(review, annotation) : null,
+    },
+  }
   const popout = useCallback(() => {
     if (popoutHref) window.open(popoutHref, '_blank', 'popup,width=1440,height=900')
   }, [popoutHref])
@@ -512,6 +510,7 @@ export function DocumentReviewMode({
           onInvite={round.onInvite}
         />
         {round.dialog}
+        {items.dialog}
         {sheet.drawing && <SheetReadLine reading={sheet.reading} />}
 
         <ReviewStageContext.Provider value={stage}>
@@ -604,6 +603,7 @@ export function DocumentReviewMode({
                     blocked={calibration.setting}
                     focused
                     onPinByKeyboard={focusNextCard}
+                    menu={menuHost}
                     aim={aim && aim.page === page ? aim : null}
                     renderAsk={
                       docked ? undefined : (ask, { placement }) => <AgentAnswerCard key={ask.id} review={review} ask={ask} placement={placement} />

@@ -39,6 +39,9 @@ import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
 import { markInk } from './review-page-layer'
 
 export { DraftCard } from './thread-card/draft-card'
+
+export const toggleDelegation = (review: DocumentReview, annotation: AnnotationView) =>
+  review.update(annotation.id, { delegateToPiloti: !annotation.delegatedBy })
 export { KIND_ICONS } from './thread-card/kind-picker'
 export { ReviewCard, type CardPlacement } from './thread-card/review-card'
 
@@ -171,15 +174,14 @@ export function ThreadCard({
           },
         ]
       : []),
-    ...(review.pilotiWakes && resolvable
+    ...(review.agentWakes && resolvable
       ? [
           {
             type: 'item' as const,
             id: 'delegate',
             label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToPiloti'),
             icon: annotation.delegatedBy ? Undo2 : Sparkles,
-            onSelect: () =>
-              void act(() => review.update(annotation.id, { delegateToPiloti: !annotation.delegatedBy })),
+            onSelect: () => void act(() => toggleDelegation(review, annotation)),
           },
         ]
       : []),

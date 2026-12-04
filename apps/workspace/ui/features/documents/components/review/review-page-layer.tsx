@@ -29,6 +29,7 @@ import { PageCompany } from './review-page-layer/page-company'
 import { isKeptMeasure, MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { PageMarks } from './review-page-layer/page-marks'
+import { SheetMenu, useMenuSpot, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { focusDots } from '../../lib/review-balls'
 
 const LABEL_CLEARANCE_PX = 48
@@ -170,9 +171,12 @@ export function ReviewPageLayer({
   renderAsk,
   blocked = false,
   dimmed = false,
+  menu = null,
 }: {
   page: number
   review: DocumentReview
+  /** The right-click menus on the paper and on a pin (v13). */
+  menu?: SheetMenuHost | null
   blocked?: boolean
   dimmed?: boolean
   focused: boolean
@@ -200,6 +204,7 @@ export function ReviewPageLayer({
     sameItems
   )
   const selections = usePeerSelections(room, selfUserId)
+  const menuSpot = useMenuSpot(layerRef, page, review, menu !== null && focused && !blocked && !dimmed)
 
   useEffect(() => {
     const node = layerRef.current
@@ -405,10 +410,22 @@ export function ReviewPageLayer({
         selections={selections}
         readerId={selfUserId}
         canDecide={review.canAnnotate}
+        size={size}
         onPin={onPin}
         onHover={hover}
       />
 
+      {menu && menuSpot.spot && (
+        <SheetMenu
+          spot={menuSpot.spot}
+          review={review}
+          host={menu}
+          size={size}
+          onClose={() => menuSpot.setSpot(null)}
+          onOpen={(annotationId) => onPin(annotationId, false)}
+          onMeasureFrom={menuSpot.measureFrom}
+        />
+      )}
       {drag && (
         <span
           aria-hidden

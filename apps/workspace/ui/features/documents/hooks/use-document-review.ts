@@ -499,7 +499,7 @@ export function useDocumentReview(
       listed,
       counts,
       canAnnotate,
-      pilotiWakes,
+      agentWakes: pilotiWakes,
       tape,
       rooms,
       tool,

@@ -1970,7 +1970,7 @@ export const files: typeof en.files = {
     },
     how: {
       title: 'So funktioniert ein Planlauf',
-      lead: 'Ein Planlauf holt alle, die an diesem Plan arbeiten, auf den Plan selbst.',
+      lead: 'Ein Planlauf holt alle, die an diesem Blatt arbeiten, auf das Blatt selbst.',
       balls: {
         title: 'Eine Liste, nach wem der Ball liegt',
         body: 'Jeder Punkt wartet auf eine Person. Die Liste zeigt zuerst, was bei Ihnen liegt, dann jede Person der Reihe nach. Eine Stellungnahme, die jemand zu einer Fassung schuldet, zählt auch zu ihr.',
@@ -1989,7 +1989,7 @@ export const files: typeof en.files = {
       },
       guests: {
         title: 'Personen außerhalb des Büros',
-        body: 'Sie kommen über einen Link nur zu diesem Plan und sehen, was mit ihnen geteilt ist. Was nur fürs Büro ist, bleibt im Büro, auch im Jour fixe und im Protokoll.',
+        body: 'Sie kommen über einen Link nur zu diesem Blatt und sehen, was mit ihnen geteilt ist. Was nur fürs Büro ist, bleibt im Büro, auch im Jour fixe und im Protokoll.',
       },
     },
     balls: {
@@ -2044,6 +2044,7 @@ export const files: typeof en.files = {
       body: 'Worum es geht · @ für Personen',
       add: 'Anmerkung hinzufügen',
     },
+    stack: 'Hier {count} Anmerkungen: {numbers}',
     pinTip: {
       raisedBy: 'Eingebracht von {name}',
       with: 'bei {name}',
@@ -2067,6 +2068,26 @@ export const files: typeof en.files = {
       noted: 'Zur Kenntnis genommen',
       annotate: 'Anmerken',
     },
+    menu: {
+      annotateHere: 'Hier anmerken',
+      measureFrom: 'Von hier messen',
+      askHere: '{productName} hier fragen',
+      addToMeasurements: 'Zu den Messungen',
+      countAlike: 'Alle gleichen zählen',
+      copySpot: 'Link zu dieser Stelle kopieren',
+      open: 'Öffnen',
+      nextStep: 'Nächster Schritt: {step}',
+      step: { note: 'Zur Kenntnis genommen', accept: 'Übernehmen', confirm: 'Bestätigen', send: 'Senden', done: 'Eingearbeitet', resolve: 'Erledigen' },
+      assignee: 'Zuständig',
+      nobody: 'Niemand',
+      due: 'Frist',
+      today: 'Heute',
+      tomorrow: 'Morgen',
+      nextWeek: 'In einer Woche',
+      noDue: 'Keine Frist',
+      visibleTo: 'Sichtbar für',
+      delegate: 'An {productName} delegieren',
+    },
     start: {
       title: 'Planlauf starten',
       editTitle: 'Planlauf',
@@ -2074,7 +2095,7 @@ export const files: typeof en.files = {
       invite: 'Einladen',
       search: 'Name oder E-Mail-Adresse',
       you: 'Sie',
-      viaLink: 'per Link · nur dieser Plan',
+      viaLink: 'per Link · nur dieses Blatt',
       roleOf: 'Was {name} macht',
       remove: '{name} entfernen',
       due: 'Frist',

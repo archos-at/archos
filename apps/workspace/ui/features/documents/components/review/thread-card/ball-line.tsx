@@ -41,7 +41,7 @@ export function ballOfCard(
           ? (annotation.doneByName ?? '')
           : ''
   const to = holder ? { userId: holder, name: nameOf(holder) } : null
-  if (annotation.sentAt) return { from: { userId: annotation.doneBy, name: annotation.doneByName ?? '' }, to, ask: 'confirm' }
+  if (annotation.sentAt) return { from: { userId: annotation.doneBy ?? null, name: annotation.doneByName ?? '' }, to, ask: 'confirm' }
   if (annotation.doneAt) return { from, to, ask: 'send' }
   return { from, to, ask: annotation.kind === 'question' ? 'answer' : 'fix' }
 }

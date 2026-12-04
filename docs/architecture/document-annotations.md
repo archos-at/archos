@@ -343,12 +343,24 @@ Keys:
 
 | Key | Does |
 |---|---|
-| V / C / R / P | select, point, box, ask the agent about a box; C, R and P from the keyboard bring the crosshair (below) |
+| V / C / R / P (or A) | select, point, box, ask the agent about a box; C, R and P from the keyboard bring the crosshair (below); A is P outside measuring, where A measures a room |
 | J / K | step through the marks the list shows that the sheet draws, proposals first: this Fassung's and the ghosts of an earlier one (below), not a closed mark of an earlier Fassung |
-| E | take a proposal over, or resolve an open mark; a toast says so with „Rückgängig“ (below) |
-| ⌫ / Entf | dismiss a proposal, with the same toast |
+| E | the item's next step (`nextStepOf`, `lib/review-balls.ts`): take a proposal over, note a change, mark your fix done, send what you finished to who raised it, confirm what came back to you, else resolve; a decision waits with „Rückgängig“ (below) |
+| ⌫ / Entf | dismiss a proposal, with the same toast; any other item you may delete asks first |
 | / | cursor chat |
 | Esc | backs out one layer at a time (the dialog's own Escape: an open menu or sheet takes its own first) |
+
+**A right-click is the menu of what is under it** (`review-page-layer/sheet-menu.tsx`, v13).
+On the paper: annotate here (C), measure from here (M), ask the agent here (A),
+then what the sheet has read at that spot: the room with its area and „Add to
+measurements“ once its rooms are found, „Count all alike“ on a symbol (the
+same count a click starts, `spotAt` in `use-sheet-screen.tsx`), and „Copy link
+to this spot“: `?review=1&spot=<page>:<x>:<y>` opens the review scrolled
+there. On a pin: open (↵), the next step with E's name, assignee, due date,
+who outside the office sees it, delegate to the agent, delete (Del). Pins that
+would cover each other on screen (closer than `STACK_PX`) stand as one „3×“
+that lists them (`lib/pin-stacks.ts`); zooming in parts them, and the open pin
+never stacks. A pin's number of three digits widens it.
 
 **A key's decision waits a moment.** One key is easy to hit by mistake, so E
 and ⌫ do not write at once: the card and the list show the move, the toast

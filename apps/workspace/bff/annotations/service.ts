@@ -40,6 +40,7 @@ import {
   type AnnotationView,
   type CreateAnnotationRequest,
   type InternalAnnotation,
+  type PersonKind,
   type UpdateAnnotationRequest,
   type WakeOutcome,
 } from './types'
@@ -438,7 +439,7 @@ export interface AskedChange {
   status?: 'open' | 'resolved' | 'dismissed'
   assignee?: string | null
   dueOn?: string | null
-  kind?: AnnotationView['kind']
+  kind?: PersonKind
   body?: string
   expectedStatus?: AnnotationStatus
 }

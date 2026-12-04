@@ -195,7 +195,7 @@ function reviewOf(annotations: AnnotationView[]): DocumentReview {
     counts: { open: annotations.length, proposed: 0, closed: 0, forYou: 0 },
     load: 'ready',
     documentId: 'doc_1',
-    pilotiWakes: false,
+    agentWakes: false,
     piloti: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['piloti'],
     select: () => {},
     revision: null,

@@ -44,6 +44,7 @@ import { RoomCard, type PointedRoom } from './sheet-cards'
 import { SheetDock, type SheetDockTool } from './sheet-dock'
 import { SheetHint, useSheetHint } from './sheet-hint'
 import { SheetPointer, type SheetPointerView } from './sheet-pointer'
+import type { SpotFacts } from '../review-page-layer/sheet-menu'
 
 const SNAP_RADIUS_PX = 12
 
@@ -103,6 +104,7 @@ export interface SheetScreen {
   dock: (touch: boolean) => JSX.Element
   hint: (touch: boolean) => ReactNode
   pageLayer: (page: number) => JSX.Element | null
+  spotAt: (page: number, at: PagePoint, size: PageSize) => SpotFacts
   card: ReactNode
   pointedPage: number | null
   counting: boolean
@@ -324,6 +326,19 @@ export function useSheetScreen({
       toast.error(t('room.keepFailed'), reviewToast())
     } finally {
       setKeeping(false)
+    }
+  }
+
+  const spotAt = (at: number, raw: PagePoint, size: PageSize): SpotFacts => {
+    if (!drawing) return { room: null, countAlike: null }
+    const index = rooms.page === at ? roomAt(rooms.found, raw) : null
+    const room = index === null ? null : roomOf(index)
+    const here = tape.targetsOf(at)
+    const symbol = here ? symbolAt(here.segments, raw, size) : null
+    const keep = index !== null && room && rooms.canKeep && !keptRooms.has(`${at}:${index}`) ? () => void keepRoom(index, room.name) : null
+    return {
+      room: room ? { title: room.measurement ? `${room.name} · ${formatRounded(room.measurement, locale)}` : room.name, keep } : null,
+      countAlike: symbol ? () => onClick(at, raw, size) : null,
     }
   }
 
@@ -577,6 +592,7 @@ export function useSheetScreen({
     dock,
     hint,
     pageLayer,
+    spotAt,
     card: countCard ? (
       <div
         className={cn(

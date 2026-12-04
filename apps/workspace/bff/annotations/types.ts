@@ -14,7 +14,7 @@ import {
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
 import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
-import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS } from './item-facts'
+import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS, type AnnotationKind } from './item-facts'
 
 export * from './item-facts'
 
@@ -583,7 +583,7 @@ const internalMarkFieldsSchema = z.object({
   assigneeUserId: z.string().nullable().optional(),
   assigneeName: z.string().nullable().optional(),
   dueOn: z.string().nullable().optional(),
-  kind: z.enum(PERSON_KINDS).optional(),
+  kind: z.enum(ANNOTATION_KINDS).optional(),
   body: z.string().optional(),
 })
 export type InternalMarkFields = z.infer<typeof internalMarkFieldsSchema>

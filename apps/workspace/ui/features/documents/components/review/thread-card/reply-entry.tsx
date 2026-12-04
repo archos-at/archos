@@ -73,7 +73,7 @@ export function ReplyEntry({
           <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(false)}>
             {t('review.editCancel')}
           </Button>
-          {(review.piloti.available || review.pilotiWakes) && (
+          {(review.piloti.available || review.agentWakes) && (
             <p className="text-muted-foreground text-[11px] leading-4">{t('review.replyEditNoWake')}</p>
           )}
         </div>

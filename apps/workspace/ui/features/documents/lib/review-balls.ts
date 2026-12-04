@@ -71,6 +71,20 @@ export const waitsOn = (annotation: Held, reader: BallReader): boolean => {
   return key === 'you' || key === 'note'
 }
 
+export type NextStep = 'note' | 'accept' | 'confirm' | 'send' | 'done' | 'resolve'
+
+export function nextStepOf(annotation: AnnotationView, reader: BallReader): NextStep | null {
+  if (isMeasurement(annotation)) return null
+  if (isChange(annotation)) return hasNoted(annotation, reader.me) ? null : 'note'
+  if (annotation.status === 'proposed') return reader.canDecide && annotation.canEdit ? 'accept' : null
+  if (annotation.status !== 'open') return null
+  const raiser = raiserOf(annotation)
+  if (annotation.sentAt) return raiser === reader.me ? 'confirm' : null
+  if (annotation.doneAt && annotation.doneBy === reader.me && raiser !== null && raiser !== reader.me) return 'send'
+  if (!annotation.doneAt && holderOf(annotation) === reader.me && raiser !== reader.me && annotation.kind !== 'question') return 'done'
+  return annotation.canEdit ? 'resolve' : null
+}
+
 export const foundByAgent = (annotation: Pick<AnnotationView, 'authorKind'> & { acceptedBy?: string | null }): boolean =>
   isAgentKind(annotation.authorKind) && !annotation.acceptedBy
 

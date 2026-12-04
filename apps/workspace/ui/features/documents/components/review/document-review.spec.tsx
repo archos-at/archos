@@ -317,6 +317,77 @@ describe('deciding by a key', () => {
   })
 })
 
+describe('the right-click menus (v13)', () => {
+  const sheetOf = async () => {
+    const sheet = (await screen.findByTestId('review-layer-1')).parentElement!.parentElement!
+    vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    return sheet
+  }
+
+  it('on the paper: annotates at the spot, and copies a link that opens the review there', async () => {
+    serve([view({ id: 'ann_1' })])
+    const writeText = vi.fn((_text: string) => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<Host popoutHref="/app/projects/p1/files?doc=doc_1&review=1" />)
+    await screen.findByTestId('review-row')
+    const sheet = await sheetOf()
+
+    fireEvent.contextMenu(sheet, { clientX: 200, clientY: 300 })
+    const menu = await screen.findByTestId('review-sheet-menu')
+    expect(within(menu).getByRole('menuitem', { name: /Annotate here/ })).toHaveTextContent('C')
+    await act(async () => {
+      await userEvent.click(within(menu).getByRole('menuitem', { name: /Copy link to this spot/ }))
+    })
+    const url = new URL(writeText.mock.calls[0][0])
+    expect(url.searchParams.get('spot')).toBe('1:0.2500:0.5000')
+
+    fireEvent.contextMenu(sheet, { clientX: 200, clientY: 300 })
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Annotate here/ }))
+    expect(await screen.findByTestId('review-draft')).toBeInTheDocument()
+  })
+
+  it('on a pin: opens the item, and names the step E takes', async () => {
+    serve([view({ id: 'ann_1', number: 3, assigneeUserId: 'user_anna', assigneeName: 'Anna Berger' })])
+    render(<Host />)
+    const pin = await screen.findByTestId('review-pin')
+    await sheetOf()
+
+    fireEvent.contextMenu(pin, { clientX: 200, clientY: 300 })
+    const menu = await screen.findByTestId('review-sheet-menu')
+    expect(within(menu).getByRole('menuitem', { name: /Next step: Resolve/ })).toHaveTextContent('E')
+    expect(within(menu).getByRole('menuitem', { name: /Delete/ })).toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: /Open/ }))
+    expect(await screen.findByTestId('review-thread')).toBeInTheDocument()
+  })
+})
+
+describe('pins that would cover each other', () => {
+  it('stack into one „2×“ that lists them, and opens the one picked', async () => {
+    const restore = installLayoutObservers({ frameWidth: 400, frameHeight: 300 })
+    try {
+      serve([
+        view({ id: 'ann_1', number: 23, body: 'Door swing' }),
+        view({ id: 'ann_2', number: 24, x: 0.26, body: 'Sill height' }),
+      ])
+      render(<Host />)
+      const stack = await screen.findByTestId('review-pin-stack')
+      expect(stack).toHaveTextContent('2×')
+      expect(stack).toHaveAccessibleName('2 annotations here: 23, 24')
+      expect(screen.queryByTestId('review-pin')).toBeNull()
+
+      await userEvent.click(stack)
+      const [, second] = await screen.findAllByTestId('review-pin-stack-item')
+      expect(second).toHaveTextContent('Sill height')
+      await userEvent.click(second)
+      expect(await screen.findByTestId('review-thread')).toHaveTextContent('Sill height')
+    } finally {
+      restore()
+    }
+  })
+})
+
 describe('the review on a page of its own', () => {
   it('opens in a window of its own, and copies its link', async () => {
     serve([])

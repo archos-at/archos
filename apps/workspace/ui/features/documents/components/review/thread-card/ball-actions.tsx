@@ -9,7 +9,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { hasNoted, holderOf, isChange, raisedBy, raiserOf } from '../../../lib/review-balls'
+import { hasNoted, holderOf, isChange, raisedBy, raiserOf, type NextStep } from '../../../lib/review-balls'
 
 export function BallActions({
   review,
@@ -112,6 +112,14 @@ export function BallActions({
       {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
     </div>
   )
+}
+
+/** The steps that are not a decision: noting a change, marking it done, sending it back to who raised it. */
+export async function runStep(review: DocumentReview, annotation: AnnotationView, step: Extract<NextStep, 'note' | 'send' | 'done'>): Promise<void> {
+  const raiser = raiserOf(annotation)
+  if (step === 'note') await review.round.note([annotation.id])
+  else if (step === 'done') await review.update(annotation.id, { done: { how: 'changed' } })
+  else if (raiser) await review.round.send(raiser)
 }
 
 function agentLookedAfterDone(annotation: AnnotationView): boolean {
