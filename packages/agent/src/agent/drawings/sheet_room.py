@@ -14,6 +14,7 @@ from shapely.geometry import Polygon
 from agent.drawings import sheet_probe
 from agent.drawings.sheet_answers import VERDICT_FLOOR_M
 from agent.drawings.sheet_answers import Answer
+from agent.drawings.sheet_answers import Judgement
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
 from agent.drawings.sheet_answers import PrintedOnSpan
@@ -21,6 +22,9 @@ from agent.drawings.sheet_answers import decide
 from agent.drawings.sheet_answers import provenance_of
 from agent.drawings.sheet_figures import room_stamps
 from agent.drawings.sheet_gaps import openings
+from agent.drawings.sheet_lines import barriers
+from agent.drawings.sheet_lines import drawn_weight
+from agent.drawings.sheet_lines import weight_of
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_measure import off_page
 from agent.drawings.sheet_measure import one_scale
@@ -29,6 +33,9 @@ from agent.drawings.sheet_scale import scale_at
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
+from agent.drawings.wall_types import MAX_OPENING
+from agent.drawings.walled_room import WalledRoom
+from agent.drawings.walled_room import walled_room
 
 MAX_OPENING_M = 1.2
 MAX_ROOM_SHARE_OF_PAGE = 0.2
@@ -37,11 +44,8 @@ MAX_ROOM_POINTS = 60
 WINDOW_HALF_M = (10.0, 25.0, 60.0)
 MAX_WEIGHTS_TRIED = 4
 MAX_SEGMENTS_IN_WINDOW = 40_000
-FAINT_STROKE = 0.8
-FAINT_FILL = 0.95
 _REACH_PT = 0.5
 _SIMPLIFY_PT = (0.05, 0.25, 0.5, 1.0, 2.0, 4.0)
-_FILLED = math.inf
 _AREA = re.compile(r"(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE)
 
 NO_ROOM_REMEDY = (
@@ -50,41 +54,12 @@ NO_ROOM_REMEDY = (
 )
 
 
-def drawn_weight(weight: float) -> float:
-    return weight if weight != _FILLED else 0.0
-
-
 @dataclass(frozen=True)
 class Outline:
     polygon: Polygon
     weight_pt: float
     islands: int
-
-
-def weight_of(sheet: Sheet, index: int) -> float:
-    return _FILLED if sheet.segments.flags[index] & 2 else round(float(sheet.segments.widths[index]), 2)
-
-
-def _lightness(colour: int) -> float:
-    red, green, blue = (colour >> 16) & 255, (colour >> 8) & 255, colour & 255
-    return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
-
-
-def faint(sheet: Sheet, index: int) -> bool:
-    table = sheet.segments
-    limit = FAINT_FILL if table.flags[index] & 2 else FAINT_STROKE
-    return _lightness(table.colours[index]) >= limit
-
-
-def barriers(sheet: Sheet, near: Sequence[int]) -> list[int]:
-    table = sheet.segments
-    return [
-        index
-        for index in near
-        if not table.flags[index] & 1
-        and not faint(sheet, index)
-        and math.dist(*_ends(sheet, index)) > sheet_probe.MERGE_PT
-    ]
+    walls: WalledRoom | None = None  # when read from the walls: its area is the cells', not the polygon's
 
 
 def _ends(sheet: Sheet, index: int) -> tuple[Point, Point]:
@@ -151,6 +126,16 @@ def outline_at(sheet: Sheet, point: Point, metres_per_point: float) -> Outline |
         if found != _REACHES_OUT:
             return None if found is None else Outline(*found)
     return None
+
+
+def walled_outline(sheet: Sheet, point: Point, metres_per_point: float) -> Outline | None:
+    found = walled_room(sheet, point, metres_per_point)
+    if found is None:
+        return None
+    area_m2 = found.area_pt2 * metres_per_point**2
+    if area_m2 < MIN_ROOM_M2 or found.polygon.area > MAX_ROOM_SHARE_OF_PAGE * sheet.width_pt * sheet.height_pt:
+        return None
+    return Outline(found.polygon, 0.0, found.islands, walls=found)
 
 
 def outline_points(polygon: Polygon) -> tuple[list[Point], float]:
@@ -229,7 +214,7 @@ def room(sheet: Sheet, share: Sequence[float], request: Request) -> Answer:
     scale = scale_at(sheet, point, request.calibrations)
     if scale.metres_per_point is None:
         return unscaled(sheet, [point], scale, request, span=False)
-    outline = outline_at(sheet, point, scale.metres_per_point)
+    outline = walled_outline(sheet, point, scale.metres_per_point) or outline_at(sheet, point, scale.metres_per_point)
     if outline is None:
         return _no_room(request)
     points, simplified = outline_points(outline.polygon)
@@ -252,7 +237,7 @@ def measured_outline(
         return unscaled(sheet, points, scale, request, span=False)
     metres = scale.metres_per_point
     drawn = Polygon(points)
-    value = drawn.area * metres * metres
+    value = (drawn.area if outline.walls is None else outline.walls.area_pt2) * metres * metres
     perimeter = drawn.length * metres
     edge = (max(outline.weight_pt, sheet_probe.MERGE_PT) + min(simplified, 4.0)) * metres
     tolerance = min(max(2 * scale.relative_error * value, perimeter * edge), value)
@@ -269,6 +254,7 @@ def measured_outline(
         notes=(*_outline_notes(outline), *notes),
         perimeter=perimeter,
         room=stamp.lines if stamp is not None else (),
+        judgements=_judgements(outline.walls, metres),
     )
     floor = VERDICT_FLOOR_M * perimeter
     outcome = decide(
@@ -278,6 +264,12 @@ def measured_outline(
 
 
 def _outline_notes(outline: Outline) -> list[str]:
+    if outline.walls is not None:
+        return [
+            "The room's outline on the faces of its walls, each wall read as two parallel lines: a door or window up "
+            f"to {MAX_OPENING:g} m wide is closed along the wall's line. No rule for what counts as floor area is "
+            "applied."
+        ]
     notes = [
         "The room's outline as drawn, on the faces of its walls: an opening up to "
         f"{MAX_OPENING_M:g} m wide is closed along the wall's line. No rule for what counts as floor area is applied."
@@ -285,3 +277,18 @@ def _outline_notes(outline: Outline) -> list[str]:
     if outline.islands:
         notes.append(f"{outline.islands} closed outline(s) inside (columns, shafts or furniture) are counted in.")
     return notes
+
+
+def _judgements(walls: WalledRoom | None, metres: float) -> tuple[Judgement, ...]:
+    """The calls the reading made that the drawing does not settle, each with the area had it gone the other way."""
+    if walls is None:
+        return ()
+    area = walls.area_pt2 * metres * metres
+    out = []
+    if walls.annexes:
+        out.append(Judgement("annexes", walls.annexes, walls.main_pt2 * metres * metres))
+    if walls.islands:
+        out.append(Judgement("piers", walls.islands, area + walls.piers_pt2 * metres * metres))
+    if walls.wide_m:
+        out.append(Judgement("wide_openings", len(walls.wide_m), None, walls.wide_m[0]))
+    return tuple(out)

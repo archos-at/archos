@@ -9,6 +9,7 @@ from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry import Polygon
 
 from agent.drawings import room_reading
+from agent.drawings import sheet_lines
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
 from agent.drawings.room_hatch import hatched
@@ -222,7 +223,7 @@ def _several(face: Face) -> tuple[str, ...]:
 
 def _found(sheet: Sheet, face: Face, request: Request) -> FoundRoom:
     simple = sheet_room.outline_points(face.filled)
-    outline = Outline(face.filled, sheet_room.drawn_weight(face.weight), len(face.polygon.interiors))
+    outline = Outline(face.filled, sheet_lines.drawn_weight(face.weight), len(face.polygon.interiors))
     stamp = face.stamps[0] if face.stamps else None
     answer = sheet_room.measured_outline(sheet, outline, simple, request, stamp, _several(face))
     return FoundRoom(
@@ -251,7 +252,7 @@ def detect_rooms(sheet: Sheet, request: Request) -> RoomsFound | NoNumber:
         return NoNumber(
             "the page is a scan: it has no linework to find rooms in", "read it with look", request.page, cause="scan"
         )
-    barriers = sheet_room.barriers(sheet, range(len(sheet.segments)))
+    barriers = sheet_lines.barriers(sheet, range(len(sheet.segments)))
     if len(barriers) > MAX_SEGMENTS_ON_PAGE:
         return NoNumber(
             f"the page holds {len(barriers)} lines, more than {MAX_SEGMENTS_ON_PAGE} are searched for rooms",
