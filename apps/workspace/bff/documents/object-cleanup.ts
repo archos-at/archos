@@ -12,6 +12,7 @@ import { deleteBimDerivedObjects } from '@/lib/bim/service'
 import type { Document } from '@/lib/db/schema/documents'
 import { UpstreamError } from '@/lib/api/errors'
 import { listDocumentVersionObjects } from './version-repository'
+import { annotationPhotoPrefix } from '@/lib/annotation-photos/wire'
 
 export interface ExternalCleanupResult {
   ok: boolean
@@ -122,6 +123,16 @@ export async function deleteDocumentObjects(doc: StoredObjectRef): Promise<Exter
   return deleteDerivedObjects(doc)
 }
 
+async function deleteAnnotationPhotoObjects(
+  doc: Pick<Document, 'id' | 'storageKey' | 'storageBucket'>,
+  organizationId: string
+): Promise<ExternalCleanupResult> {
+  const resolved = resolveBucket(doc)
+  if ('failure' in resolved) return resolved.failure
+  const prefix = annotationPhotoPrefix(organizationId, doc.id)
+  return attemptObjectDelete(`annotation photos under ${prefix}`, () => deleteObjectsUnderPrefix(resolved.bucket, prefix))
+}
+
 export async function eraseDocumentObjectsOrKeepRow(
   doc: Pick<Document, 'id' | 'storageKey' | 'storageBucket'>,
   organizationId: string
@@ -133,7 +144,8 @@ export async function eraseDocumentObjectsOrKeepRow(
     if (!erased.ok) versionsLeft += 1
   }
   const objects = await deleteDocumentObjects(doc)
-  if (objects.ok) return { versionsLeft }
-  console.error('[documents] delete aborted, row retained for retry:', doc.id, objects.reason)
+  const erased = objects.ok ? await deleteAnnotationPhotoObjects(doc, organizationId) : objects
+  if (erased.ok) return { versionsLeft }
+  console.error('[documents] delete aborted, row retained for retry:', doc.id, erased.reason)
   throw new UpstreamError('Deleting the document failed; nothing was removed. Please try again.')
 }

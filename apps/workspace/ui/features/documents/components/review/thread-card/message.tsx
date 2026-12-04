@@ -23,6 +23,7 @@ export function Message({
   woken,
   editedAt,
   actions,
+  attachments,
 }: {
   authorKind: 'person' | AgentKind
   name: string | null
@@ -35,6 +36,8 @@ export function Message({
   woken?: { trigger: AgentWakeTrigger; number: number } | null
   editedAt?: string | null
   actions?: React.ReactNode
+  /** What came with the message, under its text: its photos. */
+  attachments?: React.ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -85,6 +88,7 @@ export function Message({
         <p className="text-foreground mt-0.5 text-[13px] leading-5 break-words whitespace-pre-wrap">
           <MarkBody text={body} mentions={mentions} viewerId={viewerId} />
         </p>
+        {attachments}
       </div>
     </div>
   )

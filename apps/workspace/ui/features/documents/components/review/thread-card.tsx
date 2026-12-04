@@ -16,6 +16,7 @@ import { wakeTurnId } from '@/lib/annotations/wake-ids'
 import { cn } from '@/lib/utils'
 import { isAgentKind } from '@/lib/agent-kind'
 import { askRegionOf } from '../../hooks/use-canvas-ask'
+import { useAnnotationPhotos } from '../../hooks/use-annotation-photos'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { useFollowEnd } from '../../hooks/use-follow-end'
 import { useSelfAssignee } from '../../hooks/use-self-assignee'
@@ -31,6 +32,7 @@ import { RevisionLines } from './thread-card/revision-lines'
 import { SitePhotoLines } from './thread-card/site-photo-lines'
 import { FindingGlyph } from './finding-look'
 import { ReviewCard, type CardPlacement } from './thread-card/review-card'
+import { MessagePhotos } from './photos/message-photos'
 import { BallActions } from './thread-card/ball-actions'
 import { BallLine } from './thread-card/ball-line'
 import { VisibilityChip } from './thread-card/visibility-chip'
@@ -68,6 +70,7 @@ export function ThreadCard({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [editing, setEditing] = useState(false)
   const self = useSelfAssignee(review)
+  const replyPhotos = useAnnotationPhotos(review.documentId)
   const headerId = useId()
   const measured = isMeasurement(annotation)
   const KindIcon = measured ? Ruler : KIND_ICONS[annotation.kind]
@@ -89,11 +92,12 @@ export function ThreadCard({
     `${annotation.replies.length}:${annotation.pilotiWork?.state ?? ''}:${threadAsk?.id ?? ''}:${threadAsk?.status ?? ''}`
   )
 
-  const sendReply = async (body: string, { piloti: mentioned, mentions }: ComposerSend) => {
+  const sendReply = async (body: string, { piloti: mentioned, mentions, photoIds }: ComposerSend) => {
     thread.follow()
     const { annotation: after, wake, replyId } = await review.reply(annotation.id, body, {
       addressesPiloti: mentioned,
       mentions,
+      photoIds,
     })
     const kept = after.replies.find((reply) => reply.id === replyId)?.mentions
     if (wake !== 'off' || !piloti.available) return kept
@@ -383,6 +387,7 @@ export function ThreadCard({
             mentions={annotation.mentions}
             viewerId={review.me}
             proposal={proposed}
+            attachments={<MessagePhotos documentId={review.documentId} photos={annotation.photos} testId="thread-photos" />}
           />
         )}
         {annotation.finding && (
@@ -458,6 +463,7 @@ export function ThreadCard({
             submitLabel={t('review.send')}
             mentionAgent={piloti.available}
             documentId={review.documentId}
+            photos={replyPhotos}
             pickerSide="above"
             onSubmit={sendReply}
             onEscape={() => {

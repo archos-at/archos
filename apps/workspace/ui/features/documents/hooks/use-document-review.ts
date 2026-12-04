@@ -172,6 +172,9 @@ export function useDocumentReview(
         assigneeUserId?: string | null
         dueOn?: string | null
         finding?: FindingState | null
+        title?: string | null
+        sharedWith?: string[]
+        photoIds?: string[]
       },
       place: ReviewDraft | null = draft
     ) => {
@@ -314,7 +317,7 @@ export function useDocumentReview(
     async (
       annotationId: string,
       body: string,
-      options: { addressesPiloti?: boolean; mentions?: MarkMention[] } = {}
+      options: { addressesPiloti?: boolean; mentions?: MarkMention[]; photoIds?: string[] } = {}
     ) => {
       const result = await guard(() =>
         replyToAnnotation(
@@ -324,6 +327,7 @@ export function useDocumentReview(
             body,
             ...(options.addressesPiloti ? { addressesPiloti: true } : {}),
             ...(options.mentions && options.mentions.length > 0 ? { mentions: options.mentions } : {}),
+            ...(options.photoIds?.length ? { photoIds: options.photoIds } : {}),
           },
           write
         )

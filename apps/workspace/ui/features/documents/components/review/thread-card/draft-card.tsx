@@ -11,11 +11,13 @@ import { isAgentMentionId } from '@/lib/mentions/types'
 import type { FileAssignee } from '../../../file-types'
 import { askRegionOf } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
+import { useAnnotationPhotos } from '../../../hooks/use-annotation-photos'
 import { useSelfAssignee } from '../../../hooks/use-self-assignee'
 import { Composer, type ComposerHandle } from '../composer'
 import { MeasureDraftBody } from '../measure/measure-reading'
 import { BallLineView } from './ball-line'
 import { KindMenu } from './kind-picker'
+import { PhotoButton } from '../photos/photo-button'
 import { VisibilityPicker } from './visibility-chip'
 import { ResponsibilityRow } from './responsibility-row'
 import { ReviewCard, type CardPlacement } from './review-card'
@@ -71,6 +73,7 @@ function PinDraftCard({
   const [sharedWith, setSharedWith] = useState<string[]>([])
   const [written, setWritten] = useState(false)
   const composer = useRef<ComposerHandle | null>(null)
+  const photos = useAnnotationPhotos(review.documentId)
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const self = useSelfAssignee(review)
   const { piloti } = review
@@ -123,7 +126,8 @@ function PinDraftCard({
             onEscape={() => review.setDraft(null)}
             onAskAgent={askAgent}
             documentId={review.documentId}
-            onSubmit={async (body, { mentions }) => {
+            photos={photos}
+            onSubmit={async (body, { mentions, photoIds }) => {
               const created = await review.create({
                 kind,
                 ...(title.trim() ? { title: title.trim() } : {}),
@@ -132,6 +136,7 @@ function PinDraftCard({
                 assigneeUserId: assignee?.userId ?? null,
                 dueOn,
                 ...(sharedWith.length > 0 ? { sharedWith } : {}),
+                ...(photoIds ? { photoIds } : {}),
               })
               return created?.mentions
             }}
@@ -155,6 +160,7 @@ function PinDraftCard({
             onDueOn={setDueOn}
           />
           <VisibilityPicker people={review.round.review?.people ?? []} sharedWith={sharedWith} editable onChange={setSharedWith} />
+          <PhotoButton photos={photos} testId="review-draft-photo" />
           <Button
             type="button"
             size="sm"

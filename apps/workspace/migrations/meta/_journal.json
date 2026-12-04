@@ -2101,6 +2101,13 @@
       "when": 1795605900000,
       "tag": "0300_review_meetings",
       "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1795606200000,
+      "tag": "0303_annotation_photos",
+      "breakpoints": true
     }
   ]
 }

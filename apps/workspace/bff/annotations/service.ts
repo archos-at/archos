@@ -2,6 +2,8 @@ import 'server-only'
 import { bestEffortInBackground } from '@/lib/best-effort'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DbTransaction } from '@/lib/db/executor'
+import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import {
@@ -81,6 +83,7 @@ import { carryToCurrent } from './annotation-carry'
 import { postReply } from './annotation-replies'
 import { holdBackSetAside, setAsideEarlier } from './set-aside'
 import { requireShareable } from '@/lib/drawing-reviews/service'
+import { attachOwnDraftPhotos, discardPhotoObjects, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
@@ -115,17 +118,30 @@ export async function createAnnotation(
   if (held.notRaised.length > 0) throw setAsideEarlier(held.notRaised)
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
   if (parsed.sharedWith?.length) await requireShareable(session, doc, parsed.sharedWith)
+  const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, parsed.photoIds)
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { piloti: false })
   const reading = await keptReadingFor(session, doc, parsed)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
-  const [row] = await insertDocumentAnnotations({
+  const values = {
     organizationId: session.organizationId,
     documentId: doc.id,
     versionId: doc.publishedVersionId ?? null,
-    authorKind: 'person',
+    authorKind: 'person' as const,
     createdBy: session.userId,
     marks: [toMark({ ...parsed, mentions, reading })],
-  }).catch(limitReached)
+  }
+  const withPhotos = async (tx: DbTransaction, [created]: DocumentAnnotationRow[]) =>
+    attachOwnDraftPhotos(tx, {
+      organizationId: session.organizationId,
+      documentId: doc.id,
+      addedBy: session.userId,
+      photoIds,
+      annotationId: created.id,
+      replyId: null,
+    })
+  const [row] = await (photoIds.length > 0 ? insertDocumentAnnotations(values, withPhotos) : insertDocumentAnnotations(values)).catch(
+    limitReached
+  )
   announce(session, doc.id, [row.id], 'created', { ...actor, kind: 'person' })
   markEvent(session, 'annotation_created', doc.id, { author_kind: 'person', kind: row.kind, status: row.status })
   if (row.assigneeUserId) traceAssigned(session, doc, row, null, PERSON)
@@ -420,6 +436,7 @@ export async function deleteAnnotation(
   bestEffortInBackground('clear the deleted mark’s rows', () =>
     onMarkDeleted({ organizationId: session.organizationId, annotationId })
   )
+  if (existing.photos?.length) bestEffortInBackground('discard the deleted mark’s photos', () => discardPhotoObjects(existing.photos ?? []))
   return null
 }
 

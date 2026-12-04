@@ -342,6 +342,17 @@ const FEEDBACK_REPLY_LIMIT = { name: 'feedback-reply', limit: 60, windowMs: 60 *
 const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 * 60 * 1000 }
 
 /**
+ * A photo a member adds to an annotation or a reply, uploaded into the
+ * document's bucket before the message is sent.
+ *
+ * A draft holds at most twelve unsent photos per document, so this bounds how
+ * often one member can fill and empty that; a site walk of a few dozen photos
+ * an hour stays well inside it.
+ * @type {LimitRule}
+ */
+const ANNOTATION_PHOTO_LIMIT = { name: 'annotation-photo', limit: 120, windowMs: 60 * 60 * 1000 }
+
+/**
  * Reading a feedback image back through the BFF.
  *
  * Every read fetches the bytes from object storage, or from PostHog for an
@@ -487,6 +498,7 @@ module.exports = {
   FEEDBACK_REPLY_LIMIT,
   FEEDBACK_IMAGE_LIMIT,
   FEEDBACK_IMAGE_READ_LIMIT,
+  ANNOTATION_PHOTO_LIMIT,
   POSTHOG_SUPPORT_POKE_LIMIT,
   POSTHOG_SUPPORT_POKE_TICKET_LIMIT,
   BIM_QUERY_LIMIT,

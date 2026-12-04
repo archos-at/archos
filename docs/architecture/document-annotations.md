@@ -163,6 +163,8 @@ Routes:
 | `/[annotationId]` | GET (one mark as the caller sees it: what a room hint names), PATCH, DELETE |
 | `/[annotationId]/replies` | POST |
 | `/[annotationId]/replies/[replyId]` | PATCH (its author rewords it: `{body, mentions?}`, answers `{annotation}`), DELETE (its author takes it back, 204) |
+| `/photos` | POST: a photo for the message the caller is writing, multipart `file` and optional `thumbnail`, answers `{photo}` (below, „A photo on an annotation or a reply“) |
+| `/photos/[photoId]` | GET (`?size=thumbnail` for the small copy), DELETE (one's own photo) |
 | `/api/documents/[id]/thread` | POST: the caller's own thread about the document (below) |
 | `/api/projects/[id]/annotations` | GET: a project's Offene Punkte, the live marks of all its documents (below, „Offene Punkte“) |
 | `/api/projects/[id]/annotations/export` | GET: their Protokoll |
@@ -172,6 +174,10 @@ A mark's create (POST), a PATCH that carries a `body`, and a reply take
 `[{targetId, display}]` (a user id, or `agent:piloti`). A PATCH sends them only
 with a `body` (400 otherwise). Every view carries the `mentions` the server
 kept, on the mark and on each reply. See „Mentioning a colleague“ below.
+
+A mark's create and a reply also take `photoIds`: photos the writer uploaded
+to `/photos` and has not sent yet. Every view carries `photos`, on the mark and
+on each reply, each `{id, addedBy, addedAt}`, and only when it has any.
 
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
@@ -603,6 +609,56 @@ still holds Carl's. A thread row that counted only the deleted reply goes
 inert: its news is gone. A later reply or move writing over a row names its
 own reply, or none, so that row is not touched. A `piloti.asks_you` the reply
 settled stays settled.
+
+### A photo on an annotation or a reply
+
+Whoever writes on a drawing, or answers there, can add photos to the message
+(ADR-0213): the site as it is, a sketch, a screenshot. A photo is the
+message's own attachment, never a project document, and is seen by exactly who
+sees the annotation: the office, and the guests in its `shared_with`.
+
+**How a photo joins a message.** The composer uploads each photo as it is
+picked, pasted or dropped (`POST …/annotations/photos`), which stores it as a
+draft of its adder on the document (`annotation_photos`, `annotation_id`
+null). The annotation's create or the reply then names it in `photoIds`, and
+`attachOwnDraftPhotos` (`apps/workspace/bff/annotation-photos/attach.ts`) sets
+`annotation_id`, and `reply_id` for a reply, in the transaction that writes the
+message: an id that is not the writer's own unsent photo on this document
+refuses the message (422 `not-your-draft`) instead of dropping the photo. A
+message takes at most 6 photos; a person holds at most 12 unsent ones per
+document, and an unsent one older than a day is removed when they add the next.
+
+**Who reads it.** `readableAnnotationPhoto`
+(`apps/workspace/bff/annotation-photos/service.ts`) is the one read check, for
+the office and for a guest: a sent photo goes to every office reader of the
+document (after `getAccessibleDocument` read) and to a guest of the round when
+its annotation is shared with them or with `'*'`; an unsent one only to its
+adder. Anyone else gets 404. The bytes answer with `nosniff`, a sandboxing CSP
+and `Cache-Control: private`.
+
+**What is admitted.** JPEG, PNG and WebP by their sniffed bytes, up to 10 MB,
+and a small copy up to 256 KB (`intake.ts`). The browser turns a HEIC photo
+into a JPEG and makes a photo over the limit smaller where it can
+(`ui/features/documents/lib/annotation-photo.ts`); the server refuses HEIC by
+name (`details.reason` `heic`), so the message says what to do. A member's
+upload is admitted like any upload (ADR-0086). A guest's bytes come from
+outside the office: they are scanned by ClamAV first and refused unless clean
+(422 `malware`, 503 `unscanned`, ADR-0157), and the table's last CHECK holds
+every guest row to `scan = 'clean'`.
+
+**Where the bytes go.** The document's bucket, under
+`org/<org>/annotation-photos/<document>/`. Removing one's own photo, deleting
+the annotation or the reply, and erasing the document discard them
+(`deleteAnnotationPhotoObjects` in `apps/workspace/bff/documents/object-cleanup.ts`
+for the last).
+
+**The UI.** `ui/features/documents/components/review/photos/`: `PhotoButton`
+(the image button in a composer's toolbar), `DraftPhotos` (the unsent photos
+under the field, each with its ×, and why one was refused), `usePhotoDrop`
+(paste and drop onto the composer), `MessagePhotos` (a sent message's photos as
+168 × 78 crops) and `PhotoViewer` (one large, ← → step, Esc closes). The hook
+`useAnnotationPhotos` holds a composer's photos and deletes the unsent ones
+when the composer goes. `Composer` takes it as `photos` and sends `photoIds`.
 
 ### A mark goes on with a new Fassung
 

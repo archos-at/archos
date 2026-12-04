@@ -16,8 +16,11 @@ import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
 import { personInksSchema } from '@/lib/person-inks/wire'
 import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS, type AnnotationKind } from './item-facts'
+import { annotationPhotoViewSchema, photoIdsSchema } from '@/lib/annotation-photos/wire'
+import { AGENT_WAKE_TRIGGERS, WAKE_OUTCOMES } from './wake-states'
 
 export * from './item-facts'
+export * from './wake-states'
 
 export const ANNOTATION_SHAPES = [...PIN_SHAPES, ...MEASURE_SHAPES] as const
 export type AnnotationShape = (typeof ANNOTATION_SHAPES)[number]
@@ -27,23 +30,6 @@ export type AnnotationAuthor = (typeof ANNOTATION_AUTHORS)[number]
 
 export const ANNOTATION_STATUSES = ['proposed', 'open', 'resolved', 'dismissed'] as const
 export type AnnotationStatus = (typeof ANNOTATION_STATUSES)[number]
-
-export const AGENT_WAKE_TRIGGERS = ['thread_mention', 'thread_reply', 'assigned'] as const
-export type AgentWakeTrigger = (typeof AGENT_WAKE_TRIGGERS)[number]
-
-export const AGENT_WAKE_STATUSES = [
-  'queued',
-  'started',
-  'answered',
-  'stopped',
-  'suppressed',
-  'refused',
-  'failed',
-] as const
-export type AgentWakeStatus = (typeof AGENT_WAKE_STATUSES)[number]
-
-export const WAKE_OUTCOMES = ['none', 'off', 'queued', 'suppressed'] as const
-export type WakeOutcome = (typeof WAKE_OUTCOMES)[number]
 
 export const MAX_ANNOTATION_BODY = 2000
 export const MAX_ANNOTATION_BASIS = 300
@@ -125,7 +111,7 @@ export const content = {
 }
 
 export const createAnnotationRequestSchema = z
-  .object({ ...placeFields, ...content, ...findingFields, mentions: markMentionsSchema.optional() })
+  .object({ ...placeFields, ...content, ...findingFields, mentions: markMentionsSchema.optional(), photoIds: photoIdsSchema.optional() })
   .strict()
   .superRefine(checkPlace)
   .superRefine(checkFinding)
@@ -168,6 +154,7 @@ export const createReplyRequestSchema = z
     body: text(MAX_ANNOTATION_BODY),
     addressesPiloti: z.boolean().optional(),
     mentions: markMentionsSchema.optional(),
+    photoIds: photoIdsSchema.optional(),
   })
   .strict()
 export type CreateReplyRequest = z.input<typeof createReplyRequestSchema>
@@ -192,6 +179,7 @@ export const annotationReplyViewSchema = z.object({
   wokenBy: z.enum(AGENT_WAKE_TRIGGERS).nullable().optional(),
   mentions: z.array(markMentionSchema).optional(),
   editedAt: z.string().nullable().optional(),
+  photos: z.array(annotationPhotoViewSchema).optional(),
 })
 export type AnnotationReplyView = z.infer<typeof annotationReplyViewSchema>
 
@@ -272,6 +260,7 @@ export const annotationViewSchema = z.object({
   carriedTo: carryLinkViewSchema.nullable().optional(),
   carryTarget: carryTargetViewSchema.nullable().optional(),
   sitePhotos: z.array(markSitePhotoViewSchema).optional(),
+  photos: z.array(annotationPhotoViewSchema).optional(),
   canEdit: z.boolean(),
   canDelete: z.boolean(),
   deleteRefused: annotationDeleteRefusalSchema.nullable().optional(),
