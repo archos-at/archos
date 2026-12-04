@@ -219,7 +219,7 @@ describe('the Protokoll', () => {
 
   it('writes one entry per mark: number, page, kind, status, the text, Zuständige, Termin and the thread', () => {
     const md = markdownOf()
-    expect(md).toContain('### Nr. 4 · Seite 2 · Mangel · offen')
+    expect(md).toContain('### Nr. 4 · Seite 2 · Korrektur · offen')
     expect(md).toContain('Lichte Breite der Fluchttür fehlt.')
     expect(md).toContain('**Zuständig:** Bernd Huber')
     expect(md).toContain('**Termin:** 20.10.2026')
@@ -355,7 +355,7 @@ describe('exportAnnotationProtocol', () => {
     const file = await exportAnnotationProtocol(SESSION, 'doc_1', { ...OPTIONS, format: 'docx' })
     expect(file.mediaType).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
     const xml = readZipEntries(file.bytes).get('word/document.xml') ?? ''
-    expect(xml).toContain('Nr. 4 · Seite 2 · Mangel · offen')
+    expect(xml).toContain('Nr. 4 · Seite 2 · Korrektur · offen')
     expect(xml).toContain(`${PRODUCT_NAME} · für Anna Berger`)
   })
 
@@ -364,7 +364,7 @@ describe('exportAnnotationProtocol', () => {
     expect(file.mediaType).toBe('application/pdf')
     const pdf = await readPdf(file.bytes)
     expect(pdf.text).toContain('Anmerkungen – Grundriss EG')
-    expect(pdf.text).toContain('Nr. 4 · Seite 2 · Mangel · offen')
+    expect(pdf.text).toContain('Nr. 4 · Seite 2 · Korrektur · offen')
     expect(pdf.text).toContain('Fassung 3 von 5')
   })
 

@@ -112,7 +112,7 @@ describe('the project Protokoll', () => {
     expect(protocol.facts).toContainEqual({ label: 'Dokumente', value: '2' })
 
     const text = blocksToMarkdown(protocol.body)
-    expect(text.indexOf('## Grundriss EG.pdf')).toBeLessThan(text.indexOf('Nr. 2 · Seite 1 · Mangel · offen'))
+    expect(text.indexOf('## Grundriss EG.pdf')).toBeLessThan(text.indexOf('Nr. 2 · Seite 1 · Korrektur · offen'))
     expect(text.indexOf('Nr. 2 ·')).toBeLessThan(text.indexOf('Nr. 4 ·'))
     expect(text.indexOf('Nr. 4 ·')).toBeLessThan(text.indexOf(`### Vorschläge von ${PRODUCT_NAME}, nicht geprüft`))
     expect(text.indexOf(`### Vorschläge von ${PRODUCT_NAME}`)).toBeLessThan(text.indexOf('## Schnitt A-A.pdf'))
