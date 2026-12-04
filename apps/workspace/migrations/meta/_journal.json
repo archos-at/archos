@@ -2087,6 +2087,13 @@
       "when": 1795605600000,
       "tag": "0297_drawing_review_rounds",
       "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1795606200000,
+      "tag": "0303_annotation_photos",
+      "breakpoints": true
     }
   ]
 }

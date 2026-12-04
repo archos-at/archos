@@ -30,6 +30,8 @@ import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access
 import { isMeasureShape } from './measure-shapes'
 import { sitePhotosOfMarks } from './site-photo-evidence'
 import type { MarkSitePhotoView } from './site-photo-verdicts'
+import { messagePhotos } from '@/lib/annotation-photos/attach'
+import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
 
 type Names = ReadonlyMap<string, { name: string }>
 
@@ -53,8 +55,10 @@ const nameOf = (names: Names, userId: string | null) => (userId ? (names.get(use
 function toReplyView(
   reply: DocumentAnnotationReplyRow,
   names: Names,
-  wakes: readonly WakeSpan[]
+  wakes: readonly WakeSpan[],
+  photoRows: readonly AnnotationPhotoRow[] | undefined
 ): AnnotationReplyView {
+  const photos = messagePhotos(photoRows, reply.id)
   return {
     id: reply.id,
     annotationId: reply.annotationId,
@@ -67,6 +71,7 @@ function toReplyView(
     wokenBy: wakeOfReply(reply, wakes),
     mentions: reply.mentions,
     editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,
+    ...(photos.length > 0 ? { photos } : {}),
   }
 }
 
@@ -82,6 +87,7 @@ export function toView(
   carryWay: CarryWay | null = null
 ): AnnotationView {
   const wake = work.get(record.id)
+  const photos = messagePhotos(record.photos, null)
   const own = writable && mayDeleteMark(record, session.userId)
   const deleteRefused = own ? deleteRefusalOf(record) : null
   return {
@@ -134,7 +140,8 @@ export function toView(
     delegatedBy: record.delegatedBy,
     delegatedByName: nameOf(names, record.delegatedBy),
     delegatedAt: record.delegatedAt ? record.delegatedAt.toISOString() : null,
-    replies: record.replies.map((reply) => toReplyView(reply, names, wakes)),
+    replies: record.replies.map((reply) => toReplyView(reply, names, wakes, record.photos)),
+    ...(photos.length > 0 ? { photos } : {}),
     pilotiWork: wake ? agentWorkOf(wake, nameOf(names, wake.actorUserId)) : null,
     carriedFrom: linkView(record.carriedFrom, linked),
     carriedTo: linkView(record.carriedTo, linked),

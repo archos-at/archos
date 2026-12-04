@@ -15,6 +15,7 @@ import { checkFinding, FINDING_STATES, findingFields } from './finding'
 import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
 import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS } from './item-facts'
+import { annotationPhotoViewSchema, photoIdsSchema } from '@/lib/annotation-photos/wire'
 
 export * from './item-facts'
 
@@ -124,7 +125,7 @@ export const content = {
 }
 
 export const createAnnotationRequestSchema = z
-  .object({ ...placeFields, ...content, ...findingFields, mentions: markMentionsSchema.optional() })
+  .object({ ...placeFields, ...content, ...findingFields, mentions: markMentionsSchema.optional(), photoIds: photoIdsSchema.optional() })
   .strict()
   .superRefine(checkPlace)
   .superRefine(checkFinding)
@@ -167,6 +168,7 @@ export const createReplyRequestSchema = z
     body: text(MAX_ANNOTATION_BODY),
     addressesPiloti: z.boolean().optional(),
     mentions: markMentionsSchema.optional(),
+    photoIds: photoIdsSchema.optional(),
   })
   .strict()
 export type CreateReplyRequest = z.input<typeof createReplyRequestSchema>
@@ -191,6 +193,7 @@ export const annotationReplyViewSchema = z.object({
   wokenBy: z.enum(AGENT_WAKE_TRIGGERS).nullable().optional(),
   mentions: z.array(markMentionSchema).optional(),
   editedAt: z.string().nullable().optional(),
+  photos: z.array(annotationPhotoViewSchema).optional(),
 })
 export type AnnotationReplyView = z.infer<typeof annotationReplyViewSchema>
 
@@ -271,6 +274,7 @@ export const annotationViewSchema = z.object({
   carriedTo: carryLinkViewSchema.nullable().optional(),
   carryTarget: carryTargetViewSchema.nullable().optional(),
   sitePhotos: z.array(markSitePhotoViewSchema).optional(),
+  photos: z.array(annotationPhotoViewSchema).optional(),
   canEdit: z.boolean(),
   canDelete: z.boolean(),
   deleteRefused: annotationDeleteRefusalSchema.nullable().optional(),
