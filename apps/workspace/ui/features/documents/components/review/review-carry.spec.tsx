@@ -178,6 +178,7 @@ describe('a mark goes on with the current Fassung', () => {
     const group = await screen.findByTestId('review-carried-group')
     const readsBefore = { ...counts.reads }
 
+    await userEvent.click(within(group).getByTestId('review-carried-toggle'))
     await userEvent.click(within(group).getByTestId('review-carry-all-from'))
 
     await waitFor(() => expect(screen.queryByTestId('review-carried-group')).toBeNull())
@@ -226,8 +227,9 @@ describe('a mark goes on with the current Fassung', () => {
     expect(group).toHaveAccessibleName('From revision “Grundriss Index B.pdf”')
     expect(group).toHaveTextContent('2 open annotations from “Grundriss Index B.pdf”')
     expect(within(group).queryByTestId('review-carried-row')).toBeNull()
-    expect(within(group).getByTestId('review-carry-all-from')).toHaveTextContent('Carry over')
+    expect(within(group).queryByTestId('review-carry-all-from')).toBeNull()
     await userEvent.click(within(group).getByTestId('review-carried-toggle'))
+    expect(within(group).getByTestId('review-carry-all-from')).toHaveTextContent('Carry over')
     const rows = within(group).getAllByTestId('review-carried-row')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('Brüstung unter 1,00 m')

@@ -1,4 +1,5 @@
 import { isAgentKind } from '@/lib/agent-kind'
+import { sitePhotoProposalOf } from '@/lib/annotations/site-photo-verdicts'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { isGuestId, type ReviewPersonView, type ReviewRole } from '@/lib/drawing-reviews/wire'
 
@@ -39,7 +40,9 @@ export interface BallReview {
 }
 
 type Held = Pick<AnnotationView, 'status' | 'shape' | 'assigneeUserId'> &
-  Partial<Pick<AnnotationView, 'kind' | 'authorKind' | 'createdBy' | 'sentAt' | 'acceptedBy' | 'notedBy'>>
+  Partial<Pick<AnnotationView, 'kind' | 'authorKind' | 'createdBy' | 'sentAt' | 'acceptedBy' | 'notedBy' | 'sitePhotos'>>
+
+export const looksFixedOnPhoto = (annotation: Held) => sitePhotoProposalOf({ status: annotation.status, canEdit: true, sitePhotos: annotation.sitePhotos })
 
 export const raiserOf = (annotation: { authorKind?: AnnotationView['authorKind']; createdBy?: string; acceptedBy?: string | null }): string | null =>
   annotation.authorKind && isAgentKind(annotation.authorKind) ? (annotation.acceptedBy ?? null) : (annotation.createdBy ?? null)
@@ -52,6 +55,7 @@ export const hasNoted = (annotation: Partial<Pick<AnnotationView, 'notedBy'>>, p
 export function holderOf(annotation: Held): string | null {
   if (annotation.status !== 'open' || isChange(annotation)) return null
   if (annotation.sentAt) return raiserOf(annotation)
+  if (looksFixedOnPhoto(annotation)) return raiserOf(annotation) ?? annotation.assigneeUserId
   return annotation.assigneeUserId
 }
 

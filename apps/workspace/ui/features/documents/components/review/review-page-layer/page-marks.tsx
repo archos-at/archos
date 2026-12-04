@@ -80,7 +80,7 @@ export const PageMarks = memo(function PageMarks({
         const tint = active ? `color-mix(in oklch, ${ink} 9%, transparent)` : 'transparent'
         return (
           <div key={annotation.id} className={cn('contents', active && '[&>*]:z-20')}>
-            {!ghost && <ChangeBeforeOutline annotation={annotation} ink={ink} faded={outside || (selectedId !== null && !active)} />}
+            {!ghost && active && <ChangeBeforeOutline annotation={annotation} ink={ink} />}
             {annotation.shape === 'region' && annotation.w && annotation.h && (
               <span
                 data-testid="review-region"

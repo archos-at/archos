@@ -553,12 +553,12 @@ verdict. The check itself never resolves. A check whose decision did not run
 answers `failed` or `partly`, never "the photo shows none", and keeps the
 earlier links.
 
-**Needs you.** Where a mark's newest photo shows it fixed, the mark is open and
-the reader may change it, the review's list opens with one row for it under
-"Needs you" (`review/site-photo-proposals.tsx`, the rule in
-`sitePhotoProposalOf`): the photo's thumbnail, the mark's text, "Looks fixed on
-the site photo of <date>" (the date the photo was taken, else its upload), and
-two presses. "Close it" resolves the mark and leaves a reply naming the photo
+**Back to who raised it.** Where a mark's newest photo shows it fixed and the
+mark is open, the ball goes back to who raised it (`looksFixedOnPhoto` in
+`lib/review-balls.ts`, the rule in `sitePhotoProposalOf`): its row sits in their
+"Waiting on you" and reads "Looks fixed on the site photo of <date> · confirm"
+(the date the photo was taken, else its upload), and the card names the photo
+with two presses (`thread-card/site-photo-lines.tsx`). "Close it" resolves the mark and leaves a reply naming the photo
 and its date; "Not yet" stores who said it and when on that mark and photo
 (`dismissed_at`, `dismissed_by`, migration 0295), and a recheck keeps it, so the
 same photo never asks again while a newer one may. "Still there" and "Unclear"
@@ -914,7 +914,7 @@ same moment and makes every item read-only (`asTheyStood` in
 changes against the one before, so the pins, the list and the cards follow an
 older revision without asking (`useRevisionView`, `useRevisionChanges`, for a
 drawing the office reads; a guest has neither). On an older revision nothing
-takes a new item: Annotate stays in the dock, greyed, saying why, while
+takes a new item: Annotate stays in the pill, greyed, saying why, while
 measuring and asking the agent stay on. `revisions-in-review.tsx` mounts the
 menu, the changes chip, the "Revision 3 | Revision 4" segment and B held (the
 revision before, by the comparison's `olderVersionId`, in place), the bar back

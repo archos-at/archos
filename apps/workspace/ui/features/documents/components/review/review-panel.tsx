@@ -30,7 +30,6 @@ import { keptMeasurements, MeasurementsGroup } from './measurements-group'
 import { measurementTotals } from './measurement-total'
 import { FindingFilterBar, NoSuchFindings } from './finding-filter-bar'
 import { CarriedFrom, EarlierBar, type CheckFixed } from './review-carry-groups'
-import { SitePhotoProposals } from './site-photo-proposals'
 
 export type OpenMark = (annotation: AnnotationView, byKeyboard?: boolean) => void
 
@@ -242,11 +241,7 @@ export function ReviewPanel({
           </div>
         ) : (
           <>
-            <SitePhotoProposals review={review} onOpen={onOpen} />
-            {review.carried.map((group) => (
-              <CarriedFrom key={group.from.id} review={review} agent={review.piloti} group={group} onCheckFixed={onCheckFixed} />
-            ))}
-            <EarlierBar review={review} agent={review.piloti} onCheckFixed={onCheckFixed} />
+            {!review.tape.available && <EarlierBar review={review} agent={review.piloti} onCheckFixed={onCheckFixed} />}
             {empty && (review.findingFilter === 'all' ? <EmptyList review={review} /> : <NoSuchFindings />)}
             {empty && review.findingFilter === 'all' && review.round.loaded && !review.round.review && review.canAnnotate && (
               <p className="text-muted-foreground px-2 pt-4 text-center text-xs" data-testid="review-none-start">
@@ -289,6 +284,9 @@ export function ReviewPanel({
                 onOpen={onOpen}
               />
             )}
+            {review.carried.map((group) => (
+              <CarriedFrom key={group.from.id} review={review} agent={review.piloti} group={group} onCheckFixed={onCheckFixed} />
+            ))}
             {balls.also.length > 0 && <AlsoInReview people={balls.also} />}
             {measurements.length > 0 && (
               <MeasurementsGroup count={measurements.length} totals={measurementTotals(measurements)}>

@@ -23,6 +23,7 @@ import { ReviewPanel, type OpenMark } from './review-panel'
 import { useReviewList } from './review-list'
 import { ReviewAnnouncer } from './review-announcer'
 import { exportMenuFor } from './review-export-menu'
+import { SheetMoreMenu } from './document-review/sheet-more-menu'
 import type { ProtocolFilingTarget } from '../../lib/protocol-filing'
 import { useCheckFixed } from './check-fixed'
 import { PlanCheckAction } from './plan-check-action'
@@ -36,6 +37,7 @@ import { toolOffered } from '../../lib/offered-tools'
 import { walkPosition } from '../../lib/proposal-walk'
 import { pageOf } from '../../lib/review-peers'
 import { typing } from '../../lib/typing-target'
+import { documentReviewOf } from '../../lib/document-review-ask'
 import { ReviewHeader } from './document-review/review-header'
 import { ReviewCardSheet } from './document-review/review-card-sheet'
 import { ReviewListSheet } from './document-review/review-list-sheet'
@@ -60,7 +62,6 @@ import { SchedulePicker } from './room-schedule/schedule-picker'
 import { StampHighlight } from './room-schedule/stamp-highlight'
 import { roomCentreY } from '../../lib/detected-rooms'
 import { DetectedRoomsPanel } from './measure/detected-rooms-panel'
-import { SheetReadLine } from './sheet/sheet-read-line'
 import { useSheetScreen } from './sheet/use-sheet-screen'
 
 export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
@@ -103,7 +104,7 @@ export function DocumentReviewMode({
   projectId?: string | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const calibration = useReviewCalibration(review)
+  const calibration = useReviewCalibration(review, { eager: review.tape.available })
   const { refresh } = review.tape
   useEffect(() => {
     refresh()
@@ -261,7 +262,7 @@ export function DocumentReviewMode({
     [bring, focusNextCard]
   )
   const meeting = useMeetingInReview(review, { projectId, open: openFromList })
-  const revisions = useRevisionsInReview(review, { drawing: sheet.drawing, open: openFromList, minutesOf: meeting.minutesOf })
+  const revisions = useRevisionsInReview(review, { drawing: sheet.drawing, name: documentName, open: openFromList, minutesOf: meeting.minutesOf })
 
   const handled = useRef<number | null>(null)
   useEffect(() => {
@@ -456,8 +457,8 @@ export function DocumentReviewMode({
   const toolsPalette = (variant: 'icons' | 'intro' | 'touch') => (
     <ReviewTools
       review={review}
-      chatOpen={chat !== null}
-      onChat={() => openChat(false)}
+      chatOpen={sheet.drawing ? review.tool === 'ask' : chat !== null}
+      onChat={sheet.drawing ? () => review.setTool(review.tool === 'ask' ? 'select' : 'ask') : () => openChat(false)}
       variant={variant}
       onFold={foldIntro}
       onAim={startAim}
@@ -488,9 +489,21 @@ export function DocumentReviewMode({
           list={list}
           exportMenu={exportMenu}
           sheet={sheet.drawing}
+          sheetMore={
+            <SheetMoreMenu
+              review={review}
+              agent={agent}
+              sheet={sheet}
+              agentOffered={agent.available && review.canAnnotate}
+              exportMenu={exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null, { inMenu: true })}
+              popoutHref={popoutHref}
+              popout={popout}
+              copyText={copyText}
+            />
+          }
           planCheckAction={planCheck && !sheet.drawing ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
           walkProposals={walkProposals}
-          agentOffered={agent.available && review.canAnnotate}
+          agentOffered={agent.available && review.canAnnotate && (!sheet.drawing || documentReviewOf(agent.asks) !== null)}
           onRoomSchedule={projectId && !sheet.drawing ? roomCheck.open : undefined}
           onInvite={revisions.current ? round.onInvite : undefined}
           meeting={meeting.header}
@@ -500,7 +513,6 @@ export function DocumentReviewMode({
         {round.dialog}
         {meeting.dialog}
         {items.dialog}
-        {sheet.drawing && <SheetReadLine reading={sheet.reading} />}
 
         <ReviewStageContext.Provider value={stage}>
           <div className="relative flex min-h-0 flex-1">
@@ -547,7 +559,6 @@ export function DocumentReviewMode({
                 )}
               </div>
               <Elsewhere review={review} page={viewPage ?? 1} edge="below" canvas={canvasRef} onJump={jumpTo} />
-              {revisions.corner && <div className="absolute top-3 left-3 z-30">{revisions.corner}</div>}
               {earlier && !openAsk && !draft && !docked && (
                 <div className="absolute top-4 left-1/2 z-40 -translate-x-1/2" data-testid="review-earlier-thread">
                   {threadCard('detached')}
@@ -572,18 +583,23 @@ export function DocumentReviewMode({
               )}
               {touch && (
                 <FloatingToolbar className="pointer-events-auto absolute bottom-[4.75rem] left-1/2 z-30 -translate-x-1/2">
-                  {meeting.bar ?? (sheet.drawing ? sheet.dock(true) : toolsPalette('touch'))}
+                  {meeting.bar ?? toolsPalette('touch')}
                 </FloatingToolbar>
               )}
               <PdfDocumentView
                 src={revisions.src}
+                stageCorner={revisions.corner}
                 title={documentName}
                 focus={focus}
                 onViewport={onViewport}
-                toolbarLead={touch ? undefined : (meeting.bar ?? round.withKey(sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons')))}
+                toolbarLead={touch ? undefined : (meeting.bar ?? (sheet.drawing ? toolsPalette('icons') : round.withKey(toolsPalette(intro ? 'intro' : 'icons'))))}
                 toolbarLeadFirst={sheet.drawing}
+                controls={sheet.drawing ? 'compact' : 'full'}
+                toolbarZoomLead={sheet.drawing && !touch ? <ScaleControl chip calibration={calibration} page={viewPage ?? 1} estimatedRatio={pageWideRatio(review.tape.scaleOf(viewPage ?? 1))} /> : undefined}
+                toolbarTrail={sheet.drawing && !touch && !meeting.bar ? round.keyButton : undefined}
                 pageOverlay={(page) => (
                   <>
+                  {revisions.underlay(page)}
                   <CalibrationPageLayer page={page} calibration={calibration} />
                   {sheet.pageLayer(page)}
                   <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
@@ -609,7 +625,6 @@ export function DocumentReviewMode({
                 )}
                 className="size-full"
               />
-              {sheet.hint(touch)}
               {sheet.card}
               <ReviewToaster foot={foot} />
             </div>

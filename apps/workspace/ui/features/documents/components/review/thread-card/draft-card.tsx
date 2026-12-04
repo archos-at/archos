@@ -146,7 +146,7 @@ function PinDraftCard({
             }}
           />
         </div>
-        {me && <BallLineView from={{ userId: me, name: '' }} to={to} ask={kind === 'question' ? 'answer' : 'fix'} me={me} />}
+        {me && <BallLineView from={{ userId: me, name: '' }} to={to} ask={kind === 'question' ? 'answer' : 'fix'} me={{ userId: me, name: review.room.self?.name ?? '' }} />}
         <div className="-ml-1.5 mt-2.5 flex flex-wrap items-center gap-x-0.5 gap-y-1">
           <KindMenu value={kind} onChange={setKind} />
           <ResponsibilityRow

@@ -6,12 +6,15 @@ import { AGENT_PROPOSALS, ANNOTATION_FIXTURES, INDEX_B_ANNOTATION_FIXTURES, SITE
 import { SITE_PHOTO_SVG } from '../file-preview/photo-fixtures'
 import { ANNA, CARRY_HERE, FILE, INDEX_B, JAKOB, LENA, ME, NAMES, agentPeer, agentReply, base, reply, region } from './fixtures'
 import { buildSheet, protocolPdf } from './pdf-fixtures'
+import { CHANGE_ITEMS, revisionRoute } from './revision-fixtures'
 import { broadcast } from './room-broadcast'
 import { BOX_ANSWER, CORRIDOR_ANSWER, FIXED_VERDICTS, OIB_RL_4, REVIEW_ANSWER, threadAnswer } from './scripted-replies'
 import type { ScriptedTurn } from './scripted-turns'
 import { emit, finish, play, streamAnswer, synthesis } from './scripted-turns'
 
-let annotations: AnnotationView[] = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('blank') ? [] : ANNOTATION_FIXTURES
+const REVISIONS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('revisions')
+let annotations: AnnotationView[] =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('blank') ? [] : REVISIONS ? [...ANNOTATION_FIXTURES, ...CHANGE_ITEMS] : ANNOTATION_FIXTURES
 let nextNumber = 7
 let unreadMarks = ['ann-1']
 let indexB: AnnotationView[] = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('blank') ? [] : INDEX_B_ANNOTATION_FIXTURES
@@ -275,6 +278,8 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
   const method = (init?.method ?? 'GET').toUpperCase()
   const body = () => JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
   if (url.endsWith('/api/realtime/send')) return new Response(null, { status: 204 })
+  const revised = REVISIONS ? revisionRoute(url, method) : null
+  if (revised) return revised
   if (url.includes('/api/inbox/unread-anchors')) return json({ anchorIds: unreadMarks })
   if (method === 'POST' && url.endsWith('/api/inbox/read')) {
     const anchor = body().anchorId
@@ -473,7 +478,7 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
       annotations = [...annotations, created]
       return json({ annotation: created }, 201)
     }
-    return json({ annotations, canAnnotate: true, pilotiWakes: WAKES })
+    return json({ annotations, canAnnotate: true, pilotiWakes: WAKES, ...(REVISIONS ? { canMeasure: true } : {}) })
   }
   if (method === 'POST' && url.endsWith(`/api/documents/${FILE.id}/thread`)) {
     return json({ conversationId: 's_dev_document_thread' })

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX, type ReactNode } from 'react'
-import { ChevronDown, Clock, GitCompare, History, Sparkles, UserRound } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, GitCompare, History, Sparkles, UserRound } from 'lucide-react'
 import NextLink from 'next/link'
 import { Button } from '@/components/ui/button'
 import { CommentPin } from '@/components/ui/comment-pin'
@@ -12,7 +12,6 @@ import { isAgentKind } from '@/lib/agent-kind'
 import type { AnnotationView, CarryTargetView } from '@/lib/annotations/types'
 import type { RevisionRef } from '@/lib/documents/revision-links'
 import { formatDayRange } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import type { CanvasAskState } from '../../hooks/use-canvas-ask'
 import type { CarriedGroup, DocumentReview } from '../../hooks/use-document-review'
 import { compareFromReviewHref } from '../../lib/revision-links'
@@ -156,8 +155,8 @@ export function CarriedFrom({
         }
   const compare = typeof window === 'undefined' ? null : compareFromReviewHref(window.location, review.documentId, group.from.id)
   return (
-    <section data-testid="review-carried-group" aria-label={t('review.carriedGroup', { name: group.from.filename })} className="mx-0.5 mb-2 rounded-surface border">
-      <div className="px-1.5 py-1">
+    <section data-testid="review-carried-group" aria-label={t('review.carriedGroup', { name: group.from.filename })} className="pt-3 pb-1">
+      <div>
         <CarryLine
           title={
             <button
@@ -166,18 +165,19 @@ export function CarriedFrom({
               data-testid="review-carried-toggle"
               data-attr="review-carried-toggle"
               onClick={() => setUnfolded((open) => !open)}
-              className="text-foreground hover:bg-hover flex min-h-6 min-w-0 items-center gap-2 rounded-control px-1 text-left text-xs font-medium pointer-coarse:min-h-11"
+              className="text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium outline-none focus-visible:underline pointer-coarse:min-h-11"
             >
-              <History className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0">{t('review.carriedLine', { count: group.annotations.length, name: group.from.filename })}</span>
-              <ChevronDown className={cn('text-muted-foreground size-3.5 shrink-0 transition-transform', unfolded && 'rotate-180')} aria-hidden />
+              <span className="min-w-0 flex-1">{t('review.carriedLine', { count: group.annotations.length, name: group.from.filename })}</span>
+              {unfolded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden />}
             </button>
           }
           actions={
-            <>
-              {carryable.length > 0 && <CarryAllButton busy={busy} testId="review-carry-all-from" onCarry={() => void carry(carryable)} />}
-              {onCheckFixed && carryable.length > 0 && <CheckFixedButton review={review} agent={agent} marks={carryable} from={group.from} onCheckFixed={onCheckFixed} />}
-            </>
+            unfolded && (
+              <>
+                {carryable.length > 0 && <CarryAllButton busy={busy} testId="review-carry-all-from" onCarry={() => void carry(carryable)} />}
+                {onCheckFixed && carryable.length > 0 && <CheckFixedButton review={review} agent={agent} marks={carryable} from={group.from} onCheckFixed={onCheckFixed} />}
+              </>
+            )
           }
         />
       </div>

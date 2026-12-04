@@ -19,19 +19,21 @@ export function useRoundControls({
   annotations: readonly AnnotationView[]
   active: boolean
   subtitle: string
-}): { toggleKey: () => void; withKey: (lead: JSX.Element) => JSX.Element; onInvite: (() => void) | undefined; dialog: ReactNode } {
+}): { toggleKey: () => void; withKey: (lead: JSX.Element) => JSX.Element; keyButton: JSX.Element; onInvite: (() => void) | undefined; dialog: ReactNode } {
   const [starting, setStarting] = useState(false)
   const key = useReviewKey(active && review.round.loaded, review.round.review?.id ?? null)
   const self = review.room.self
   const guest = useGuestAccess()
+  const keyButton = <ReviewKey annotations={annotations} round={review.round.review} me={review.me} open={key.open} onOpenChange={key.setOpen} />
   return {
     toggleKey: key.toggle,
     withKey: (lead) => (
       <>
         {lead}
-        <ReviewKey annotations={annotations} round={review.round.review} me={review.me} open={key.open} onOpenChange={key.setOpen} />
+        {keyButton}
       </>
     ),
+    keyButton,
     onInvite: !guest && review.canInvite && review.round.loaded ? () => setStarting(true) : undefined,
     dialog: guest ? null : (
       <StartReviewDialog

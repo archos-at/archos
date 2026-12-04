@@ -305,9 +305,6 @@ page stays white in dark mode, and the theme's ink there is paper-white.
 (`tape.available`), `useSheetScreen` (`review/sheet/use-sheet-screen.tsx`) takes
 over the select tool, and nothing has to be chosen first:
 
-- a strip under the header says what was read: rooms, the symbols counted, the
-  scale; on a scan, that measuring is approximate and which areas come from the
-  numbers printed on the sheet (`sheet-read-line.tsx`, `lib/sheet-reading.ts`);
 - a click in a room opens its card: name (the engine's `name` from a legend, else
   the stamp), area, perimeter, „Auf dem Blatt behalten“ (`document-rooms-keep`)
   and „Zu diesem Raum fragen“ (an ask on the room's box); a printed area only is
@@ -318,7 +315,7 @@ over the select tool, and nothing has to be chosen first:
   ones dashed in the warning colour with „Mitzählen“ / „Nicht das“. Under the
   number „Auf diesem Blatt“ lists what the page names, each kind with its places
   on the whole page (the count's `kinds`), the one counted pressed; a press
-  counts that kind with `what`. „Etwas anderes zählen“ (or Zählen in the dock)
+  counts that kind with `what`. „Etwas anderes zählen“ (or Zählen in the header's ⋯)
   reads the page once in the background, a `count` with no points and no `what`,
   while the person may already type; the hook keeps the kinds per document,
   version and page (`kindsOf`, `readKinds` in `use-sheet-tape.ts`), and every
@@ -329,17 +326,19 @@ over the select tool, and nothing has to be chosen first:
 - a drag measures a distance; a drag on from its end makes a line with bends, one
   that ends on the start an area (`traceDrag`), measured by the engine as the
   draft card shows it;
-- the dock at the foot (`sheet-dock.tsx`) holds Auswählen, Kommentieren,
-  Vergleichen (an older Fassung, another drawing through the plan check, a room
-  list), Ebenen (Räume: their labels on the sheet and the room list with total
-  and export in the right column) and Fragen; the header holds Teilen, the
-  export and „{productName} prüfen lassen“. Differences of a room-list compare are
-  numbered alike in the list and on the sheet (`differenceNumbers`). On a
-  phone-wide stage the dock keeps the tools and the page turning, and the zoom
-  steps and search drop out (`toolbarLeadFirst`; pinch zooms);
-- until the person's first room card, count or measurement, one quiet line above
-  the dock says what a click, or a tap and a hold, does (`sheet-hint.tsx`). It is
-  remembered in the browser (`review.sheetHintSeen`) and never comes back.
+- the chrome is the mockup's (v1) and nothing more. The header reads ✕, the
+  title, the revision menu, the changes chip, then Invite (behind its flag), the
+  panel toggle and ⋯ (`document-review/sheet-more-menu.tsx`): „{productName}
+  prüfen lassen“ until it was asked, Zählen, Räume (their labels on the sheet),
+  Vergleichen mit (an older Fassung in the sliding compare, another drawing
+  through the plan check, a room list), the export and the link. The pill at the
+  foot reads Annotate · Measure | Ask {productName} | the pages | the scale ·
+  the zoom | the key (`controls="compact"` on the viewer: no thumbnail rail, no
+  search, no rotate; `ScaleControl chip` in the warning colour while the scale
+  is only estimated). Differences of a room-list compare are numbered alike in
+  the list and on the sheet (`differenceNumbers`). On a phone-wide stage the
+  tools get a row of their own and the zoom steps drop out (pinch zooms). No
+  strip, hint or dock says what a click does: the sheet answers the click.
 
 Every one of these is an operation the agent runs too; the screen adds none of
 its own. `/dev/sheet-review` shows it on the annotations sheet with doors, a

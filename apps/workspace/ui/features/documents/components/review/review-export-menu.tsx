@@ -14,6 +14,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useTranslations } from '@/i18n'
@@ -47,11 +50,13 @@ const keepOpen = (event: Event) => event.preventDefault()
 export function exportMenuFor(
   annotations: readonly AnnotationView[],
   documentId: string,
-  filing: { target: ProtocolFilingTarget; documentName: string } | null
+  filing: { target: ProtocolFilingTarget; documentName: string } | null,
+  { inMenu = false }: { inMenu?: boolean } = {}
 ): JSX.Element | null {
   if (annotations.length === 0) return null
   return (
     <ReviewExportMenu
+      inMenu={inMenu}
       documentId={documentId}
       hasRevisions={annotations.some((annotation) => !annotation.onCurrentRevision)}
       hasProposals={annotations.some((annotation) => isAgentKind(annotation.authorKind) && !annotation.acceptedBy)}
@@ -65,11 +70,14 @@ export function ReviewExportMenu({
   hasRevisions,
   hasProposals,
   filing = null,
+  inMenu = false,
 }: {
   documentId: string
   hasRevisions: boolean
   hasProposals: boolean
   filing?: { target: ProtocolFilingTarget; documentName: string } | null
+  /** Inside another menu (the ⋯ of a drawing): a submenu instead of its own button. */
+  inMenu?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [scope, setScope] = useState<AnnotationExportScope>('open')
@@ -130,15 +138,8 @@ export function ReviewExportMenu({
     }
   }
 
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="secondary" size="sm" className="h-8 gap-1.5" disabled={busy} data-testid="review-export">
-          <FileDown className="size-3.5" aria-hidden />
-          {t('review.export.button')}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60" data-testid="review-export-menu">
+  const items = (
+    <>
         <DropdownMenuLabel>{t('review.export.scopeLabel')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={scope} onValueChange={(value) => setScope(value as AnnotationExportScope)}>
           {ANNOTATION_EXPORT_SCOPES.map((option) => (
@@ -201,6 +202,31 @@ export function ReviewExportMenu({
             </DropdownMenuItem>
           </>
         )}
+    </>
+  )
+  if (inMenu) {
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger disabled={busy} data-testid="review-export" data-attr="review-export">
+          <FileDown aria-hidden />
+          {t('review.export.button')}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="w-60" data-testid="review-export-menu">
+          {items}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    )
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="secondary" size="sm" className="h-8 gap-1.5" disabled={busy} data-testid="review-export">
+          <FileDown className="size-3.5" aria-hidden />
+          {t('review.export.button')}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60" data-testid="review-export-menu">
+        {items}
       </DropdownMenuContent>
     </DropdownMenu>
   )

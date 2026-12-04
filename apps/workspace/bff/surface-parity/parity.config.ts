@@ -156,7 +156,7 @@ export const SURFACE_CAPABILITIES = {
   sitePhotoCheck: {
     summary: 'Say which open marks a site photo shows and whether each looks fixed, then close one or say not yet',
     operations: ['site-photo-check', 'site-photo-check-get', 'site-photo-proposal-decide'],
-    canvas: { component: 'features/documents/components/review/site-photo-proposals.tsx' },
+    canvas: { component: 'features/documents/components/review/thread-card/site-photo-lines.tsx' },
     chat: { step: 'action' },
   },
   planCheck: {

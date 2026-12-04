@@ -94,6 +94,13 @@ describe('the fix goes back to who raised it (ADR-0210)', () => {
     const taken = mark(3, { authorKind: 'agent', createdBy: 'agent', acceptedBy: 'u_jakob', assigneeUserId: 'u_anna', ...done, sentAt: '2026-12-10T11:00:00Z' })
     expect(ballOf(taken, ME)).toBe('person:u_jakob')
   })
+
+  it('goes back to who raised it once a site photo shows it fixed, and stays with the drafter after "Not yet"', () => {
+    const photo = { documentId: 'photo_1', name: 'Site.jpg', verdict: 'fixed', checkedAt: '2026-12-10T10:00:00Z', takenAt: '2026-12-10T09:00:00Z', dismissed: false } as const
+    expect(ballOf(mark(4, { assigneeUserId: 'u_anna', sitePhotos: [photo] }), ME)).toBe('you')
+    expect(ballOf(mark(5, { assigneeUserId: 'u_anna', sitePhotos: [{ ...photo, dismissed: true }] }), ME)).toBe('person:u_anna')
+    expect(ballOf(mark(6, { assigneeUserId: 'u_anna', sitePhotos: [{ ...photo, verdict: 'still' }] }), ME)).toBe('person:u_anna')
+  })
 })
 
 describe('changes and responses', () => {

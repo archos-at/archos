@@ -1,9 +1,17 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { carriedOf, lensOf } from '../revision-changes/in-panel'
 import { useRevisionsInReview } from './revisions-in-review'
+
+const opened = vi.hoisted(() => ({ files: [] as unknown[] }))
+vi.mock('../../revision-compare/lib/page-source', () => ({
+  openPageSource: async (file: unknown) => {
+    opened.files.push(file)
+    return { pageCount: 1, pageSize: async () => ({ width: 800, height: 600 }), render: () => ({ promise: Promise.resolve(), cancel: () => {} }), destroy: () => {} }
+  },
+}))
 
 const revision = (number: number, versionId: string, current: boolean) => ({
   versionId,
@@ -59,7 +67,7 @@ function reviewOf({ current = true, state = 'aligned' as 'aligned' | 'failed', v
 }
 
 const host = (review: DocumentReview, drawing = true) =>
-  renderHook(() => useRevisionsInReview(review, { drawing, open: vi.fn(), minutesOf: () => null }))
+  renderHook(() => useRevisionsInReview(review, { drawing, name: 'Level 2.pdf', open: vi.fn(), minutesOf: () => null }))
 
 describe('the revisions on a drawing (v7, v11, v14, v15)', () => {
   it('shows the current file with the revisions menu, the changes chip and the segment', () => {
@@ -71,16 +79,19 @@ describe('the revisions on a drawing (v7, v11, v14, v15)', () => {
     expect(result.current.panel).toBeNull()
   })
 
-  it('shows the revision before in place while B is held, and the new one again when let go', () => {
+  it('lays the revision before over the sheet while B is held, without reloading the sheet, and lifts it when let go', async () => {
     const { result } = host(reviewOf())
+    await waitFor(() => expect(opened.files).toContainEqual({ id: 'doc_0', versionId: 'v3', filename: 'Level 2.pdf' }))
+    expect(result.current.underlay(1)).toBeNull()
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }))
     })
-    expect(result.current.src).toBe('/api/documents/doc_0/file?versionId=v3')
+    await waitFor(() => expect(result.current.underlay(1)).not.toBeNull())
+    expect(result.current.src).toBe('/api/documents/doc_1/file')
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keyup', { key: 'b' }))
     })
-    expect(result.current.src).toBe('/api/documents/doc_1/file')
+    expect(result.current.underlay(1)).toBeNull()
   })
 
   it('opens an older revision read-only, with its own panel and neither the chip nor the segment', () => {

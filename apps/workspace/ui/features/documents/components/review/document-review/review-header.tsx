@@ -1,16 +1,14 @@
 'use client'
 
 import { type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react'
-import { ExternalLink, Link2, MoreHorizontal, PanelRight, ScanSearch, Share2, TableProperties, UserPlus, X } from 'lucide-react'
+import { ExternalLink, Link2, MoreHorizontal, PanelRight, ScanSearch, TableProperties, UserPlus, X } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { roomScheduleCopy } from '@/i18n/namespaces/room-schedule'
-import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import type { DocumentReview as ReviewState } from '../../../hooks/use-document-review'
 import { hasLiveMarks, openMarksLabel, openMarksShortLabel } from '../../open-marks-chip'
 import type { useReviewList } from '../review-list'
@@ -39,6 +37,7 @@ export function ReviewHeader({
   changesControl = null,
   meeting = null,
   sheet = false,
+  sheetMore = null,
 }: {
   review: ReviewState
   documentName: string
@@ -63,10 +62,10 @@ export function ReviewHeader({
   changesControl?: ReactNode
   meeting?: { status: ReactNode; people: ReactNode } | null
   sheet?: boolean
+  sheetMore?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const schedule = useTranslations(roomScheduleCopy)
-  const sheetCopy = useTranslations(sheetReviewCopy)
   const { locale } = useLocale()
   const { room } = review
   const { beside: listBeside } = list
@@ -155,32 +154,9 @@ export function ReviewHeader({
             {t('review.offline')}
           </span>
         )}
-        {meeting ? meeting.people : <Presence review={review} following={following} onFollow={setFollowing} />}
-        {popoutHref && sheet && (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 pointer-coarse:h-11" data-testid="review-share" aria-label={sheetCopy('share.label')}>
-                <Share2 className="size-3.5" aria-hidden />
-                <span className="max-md:hidden">{sheetCopy('share.label')}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem data-testid="review-copy-link" onSelect={() => copyText(new URL(popoutHref, window.location.href).toString())} className="items-start gap-2.5 py-2">
-                <Link2 className="text-muted-foreground mt-0.5 size-4" aria-hidden />
-                <span className="flex flex-col">
-                  <span className="text-name">{sheetCopy('share.copyLink')}</span>
-                  <span className="text-meta text-muted-foreground">{sheetCopy('share.copyLinkHint')}</span>
-                </span>
-              </DropdownMenuItem>
-              <DropdownMenuItem data-testid="review-popout" onSelect={popout} className="gap-2.5 py-2">
-                <ExternalLink className="text-muted-foreground size-4" aria-hidden />
-                <span className="text-name">{sheetCopy('share.window')}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        {meeting ? meeting.people : !sheet && <Presence review={review} following={following} onFollow={setFollowing} />}
         {planCheckAction}
-        {listBeside && exportMenu}
+        {listBeside && !sheet && exportMenu}
         {agentOffered && <AgentReview review={review} onWalk={walkProposals} primary={sheet} />}
         {onInvite && !meeting && (
           <Button
@@ -211,7 +187,8 @@ export function ReviewHeader({
         >
           <PanelRight className="size-4.5" aria-hidden />
         </Button>
-        {more.length > 0 && (
+        {sheet && sheetMore}
+        {!sheet && more.length > 0 && (
           <ActionMenu
             mode="dropdown"
             entries={more}

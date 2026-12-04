@@ -46,20 +46,21 @@ export function ballOfCard(
   return { from, to, ask: annotation.kind === 'question' ? 'answer' : 'fix' }
 }
 
-export function BallLine({ annotation, me }: { annotation: AnnotationView; me: string | null }): JSX.Element | null {
-  const ball = ballOfCard(annotation, me)
+export function BallLine({ annotation, me }: { annotation: AnnotationView; me: Side }): JSX.Element | null {
+  const ball = ballOfCard(annotation, me.userId)
   return ball ? <BallLineView {...ball} me={me} /> : null
 }
 
-export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | null; ask: BallAsk; me: string | null }): JSX.Element {
+export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | null; ask: BallAsk; me: Side }): JSX.Element {
   const t = useTranslations(filesCopy)
   const side = (person: Side) => {
-    const mine = person.userId !== null && person.userId === me
+    const mine = person.userId !== null && person.userId === me.userId
     const name = mine ? t('review.ball.you') : person.name || t('review.someone')
+    const face = (mine ? me.name : person.name) || name
     return (
       <span className="inline-flex min-w-0 items-center gap-1.5">
         {person.userId && !isAgentKind(person.userId) ? (
-          <PersonAvatar person={{ userId: person.userId, name: person.name || name }} size="xs" />
+          <PersonAvatar person={{ userId: person.userId, name: face }} size="xs" />
         ) : (
           <span className="bg-desk text-foreground flex size-4.5 items-center justify-center rounded-full text-[9px] font-medium" aria-hidden>
             A

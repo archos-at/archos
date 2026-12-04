@@ -337,7 +337,7 @@
    ],
    "canvas": {
     "kind": "rendering",
-    "component": "features/documents/components/review/site-photo-proposals.tsx",
+    "component": "features/documents/components/review/thread-card/site-photo-lines.tsx",
     "card": null,
     "step": null
    },

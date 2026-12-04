@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { documentVersionFileUrl } from '@/lib/documents/urls'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { useHoldToPeek } from '../../../hooks/use-hold-to-peek'
 import { useRevisionUpload } from '../../../hooks/use-revision-upload'
@@ -10,7 +9,9 @@ import { OlderRevisionPanel } from '../../revisions/older-revision-panel'
 import { OlderTitleBlockWarning } from '../../revisions/older-title-block-warning'
 import { RevisionUploadedToast } from '../../revisions/revision-uploaded-toast'
 import { RevisionsMenu } from '../../revisions/revisions-menu'
+import type { CompareAlignment } from '../../revision-compare/types'
 import { RevisionChangesChip } from '../revision-changes/changes-chip'
+import { OlderPage, useOlderSheet } from '../revision-changes/older-page'
 import { PinsNotPlaced } from '../revision-changes/pins-not-placed'
 import { RevisionSegment, type ShownRevision } from '../revision-changes/revision-segment'
 import type { OpenMark } from '../review-panel'
@@ -19,6 +20,7 @@ export interface RevisionsInReview {
   menu: ReactNode
   changes: ReactNode
   src: string
+  underlay: (page: number) => ReactNode
   corner: ReactNode
   top: ReactNode
   panel: ReactNode
@@ -29,7 +31,7 @@ type Minutes = { day: string; open: () => void } | null
 
 export function useRevisionsInReview(
   review: DocumentReview,
-  { drawing, open, minutesOf }: { drawing: boolean; open: OpenMark; minutesOf: (reviewId: string) => Minutes }
+  { drawing, name, open, minutesOf }: { drawing: boolean; name: string; open: OpenMark; minutesOf: (reviewId: string) => Minutes }
 ): RevisionsInReview {
   const { revisions, revisionChanges, documentId } = review
   const [picked, setPicked] = useState<{ documentId: string; shown: ShownRevision } | null>(null)
@@ -40,6 +42,8 @@ export function useRevisionsInReview(
   const comparing = drawing && revisions.isCurrent && revisionChanges.state === 'aligned' && aligned !== null && numbers !== null
   const peeking = useHoldToPeek(comparing)
   const shown: ShownRevision = peeking ? 'older' : picked?.documentId === documentId ? picked.shown : 'newer'
+  const older = useOlderSheet(comparing && aligned?.olderVersionId ? { id: aligned.olderDocumentId, versionId: aligned.olderVersionId, filename: name } : null)
+  const alignedOn = (page: number) => revisionChanges.changes?.comparisons.find((row) => row.page === page && row.state === 'aligned')?.matrix ?? null
   const selected = review.annotations.find((annotation) => annotation.id === review.selectedId)
   const upload = useRevisionUpload({
     documentId,
@@ -73,7 +77,11 @@ export function useRevisionsInReview(
         </>
       ) : null,
     changes: drawing && revisions.isCurrent ? <RevisionChangesChip revisionChanges={revisionChanges} annotations={review.annotations} personId={review.me} /> : null,
-    src: comparing && shown === 'older' && aligned?.olderVersionId ? documentVersionFileUrl(aligned.olderDocumentId, aligned.olderVersionId) : revisions.fileUrl,
+    src: revisions.fileUrl,
+    underlay: (page) =>
+      comparing && shown === 'older' && older && numbers ? (
+        <OlderPage source={older} page={page} number={numbers.older} matrix={alignedOn(page) as CompareAlignment | null} />
+      ) : null,
     corner:
       comparing && numbers ? (
         <RevisionSegment

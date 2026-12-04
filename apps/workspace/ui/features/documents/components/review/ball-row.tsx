@@ -7,12 +7,12 @@ import { CommentPin } from '@/components/ui/comment-pin'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
-import { formatShortDay, localCalendarDay } from '@/lib/format'
+import { formatCalendarDate, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
 import type { MeetingRecordView } from '@/lib/review-meetings/wire'
 import { cn } from '@/lib/utils'
 import { formatRounded } from '../../lib/tape-format'
-import { foundByAgent, hasNoted, isChange, raisedBy, raiserOf, waitsOn } from '../../lib/review-balls'
+import { foundByAgent, hasNoted, isChange, looksFixedOnPhoto, raisedBy, raiserOf, waitsOn } from '../../lib/review-balls'
 import { titleOf } from '../../lib/item-title'
 import { MarkBody } from './mark-body'
 import { useAgentByline } from './agent-attribution'
@@ -70,7 +70,7 @@ export function BallRowContent({
       />
       <span className="min-w-0 flex-1">
         <span className={cn('block truncate text-[13px] leading-5 font-medium', live ? 'text-foreground' : 'text-muted-foreground')} data-testid="review-row-title">
-          <MarkBody text={title} mentions={annotation.mentions} viewerId={viewerId} />
+          <MarkBody text={title} mentions={annotation.mentions} viewerId={viewerId} oneLine />
         </span>
         <span className="flex h-4 items-center gap-2">
           <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs leading-4" data-testid="review-row-meta">
@@ -129,6 +129,8 @@ function RowMeta({
   }
   if (isChange(annotation)) return <ChangeMeta annotation={annotation} viewerId={viewerId} />
   if (carried) return <CarriedMetaLine meta={carried} />
+  const photo = looksFixedOnPhoto(annotation)
+  if (photo) return `${t('sitePhoto.proposal.looksFixed', { date: formatCalendarDate(photo.takenAt, locale) })} · ${t('review.ball.ask.confirm')}`
   if (annotation.doneAt) {
     const raiser = raisedBy(annotation)
     const doer = annotation.doneByName ?? t('review.someone')

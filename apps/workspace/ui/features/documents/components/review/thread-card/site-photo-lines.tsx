@@ -6,21 +6,23 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { sitePhotoProposalOf } from '@/lib/annotations/site-photo-verdicts'
+import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import type { AnnotationView } from '@/lib/annotations/types'
 
 export function SitePhotoLines({
   annotation,
   busy,
-  onResolve,
+  onDecide,
 }: {
   annotation: AnnotationView
   busy: boolean
-  onResolve: () => void
+  /** The newest photo looks fixed: "Close it" resolves the item, "Not yet" keeps it open and quiets the photo (v1). */
+  onDecide: (decision: SitePhotoDecision, photoId: string) => void
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const photos = annotation.sitePhotos ?? []
   if (photos.length === 0) return null
-  const proposesResolve = sitePhotoProposalOf(annotation) !== null
+  const proposal = sitePhotoProposalOf(annotation)
   return (
     <div className="text-muted-foreground ml-8.5 flex flex-col gap-1.5 text-[11px]" data-testid="thread-site-photos">
       {photos.map((photo) => (
@@ -32,19 +34,33 @@ export function SitePhotoLines({
           </span>
         </p>
       ))}
-      {proposesResolve && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="h-7 self-start text-xs"
-          disabled={busy}
-          onClick={onResolve}
-          data-testid="thread-site-photo-resolve"
-          data-attr="thread-site-photo-resolve"
-        >
-          {t('sitePhoto.resolve')}
-        </Button>
+      {proposal && (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-7 text-xs"
+            disabled={busy}
+            onClick={() => onDecide('close', proposal.documentId)}
+            data-testid="thread-site-photo-resolve"
+            data-attr="thread-site-photo-resolve"
+          >
+            {t('sitePhoto.proposal.close')}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            disabled={busy}
+            onClick={() => onDecide('not_yet', proposal.documentId)}
+            data-testid="thread-site-photo-not-yet"
+            data-attr="thread-site-photo-not-yet"
+          >
+            {t('sitePhoto.proposal.notYet')}
+          </Button>
+        </span>
       )}
     </div>
   )

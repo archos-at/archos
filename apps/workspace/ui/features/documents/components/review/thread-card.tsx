@@ -341,7 +341,7 @@ export function ThreadCard({
               {annotation.title.trim()}
             </h2>
           )}
-          <BallLine annotation={annotation} me={review.me} />
+          <BallLine annotation={annotation} me={{ userId: review.me, name: review.room.self?.name ?? '' }} />
         </div>
       )}
 
@@ -417,7 +417,7 @@ export function ThreadCard({
             <span className="font-mono whitespace-pre-line">{annotation.basis}</span>
           </p>
         )}
-        <SitePhotoLines annotation={annotation} busy={busy} onResolve={() => void move('resolved')} />
+        <SitePhotoLines annotation={annotation} busy={busy} onDecide={(decision, photoId) => void act(() => review.decideSitePhoto(annotation.id, photoId, decision))} />
         {annotation.replies.map((reply) => (
           <ReplyEntry key={reply.id} review={review} annotation={annotation} reply={reply} />
         ))}

@@ -53,7 +53,7 @@ const withEntry = (
 
 export function useReviewCalibration(
   host: CalibrationHost,
-  options: { client?: CalibrationClient } = {}
+  options: { client?: CalibrationClient; eager?: boolean } = {}
 ) {
   const { documentId, tool, me, annotations } = host
   const client = options.client ?? calibrationClient
@@ -74,8 +74,8 @@ export function useReviewCalibration(
   const [said, setSaid] = useState('')
 
   useEffect(() => {
-    if (measuring && host.load === 'ready') setWanted(documentId)
-  }, [measuring, host.load, documentId])
+    if ((measuring || options.eager) && host.load === 'ready') setWanted(documentId)
+  }, [measuring, options.eager, host.load, documentId])
 
   const reads = useRef({ documentId, ticket: 0 })
   reads.current.documentId = documentId
@@ -139,16 +139,16 @@ export function useReviewCalibration(
     [pageSizes]
   )
   const labelFor = useCallback(
-    (page: number) => {
+    (page: number, form: 'button' | 'chip' = 'button') => {
       const entries = onPage(page)
       const ratios = entries.map(ratioOf)
       const [first, second] = ratios
-      if (entries.length === 0) return t('review.measure.scale.button.none')
+      if (entries.length === 0) return t(`review.measure.scale.${form}.none`)
       if (entries.length === 1 && first)
-        return t('review.measure.scale.button.one', { ratio: first })
+        return t(`review.measure.scale.${form}.one`, { ratio: first })
       if (entries.length === 2 && first && second)
-        return t('review.measure.scale.button.two', { ratio: first, other: second })
-      return t('review.measure.scale.button.count', { count: entries.length })
+        return t(`review.measure.scale.${form}.two`, { ratio: first, other: second })
+      return t(`review.measure.scale.${form}.count`, { count: entries.length })
     },
     [onPage, ratioOf, t]
   )

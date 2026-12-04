@@ -203,6 +203,7 @@ function reviewOf(annotations: AnnotationView[]): DocumentReview {
     select: () => {},
     revision: null,
     carried: [],
+    tape: { available: false } as unknown as DocumentReview['tape'],
   }
   return review as DocumentReview
 }
