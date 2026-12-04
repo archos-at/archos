@@ -14,6 +14,7 @@ import {
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
 import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
+import { personInksSchema } from '@/lib/person-inks/wire'
 import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS, type AnnotationKind } from './item-facts'
 
 export * from './item-facts'
@@ -274,6 +275,7 @@ export const annotationViewSchema = z.object({
   canEdit: z.boolean(),
   canDelete: z.boolean(),
   deleteRefused: annotationDeleteRefusalSchema.nullable().optional(),
+  inks: personInksSchema.optional(),
 })
 export type AnnotationView = z.infer<typeof annotationViewSchema>
 

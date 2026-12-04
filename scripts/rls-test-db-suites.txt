@@ -52,6 +52,7 @@ batch              bff/drawing-calibrations/repository.integration.spec.ts
 batch              bff/drawing-symbol-sorting/repository.integration.spec.ts
 batch              bff/sheets/repository.integration.spec.ts
 batch              bff/annotations/repository.integration.spec.ts
+batch              bff/person-inks/repository.integration.spec.ts
 batch              bff/annotations/project-repository.integration.spec.ts
 batch              bff/annotations/site-photo-repository.integration.spec.ts
 batch              bff/annotations/set-aside-repository.integration.spec.ts

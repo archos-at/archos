@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { personInkSchema } from '@/lib/person-inks/wire'
 
 /** What a person does in a review round: checks the sheet, draws it, owes a response to the revision, or only follows. */
 export const REVIEW_ROLES = ['reviews', 'drafts', 'responds', 'follows'] as const
@@ -54,6 +55,7 @@ export const reviewPersonViewSchema = z.object({
   response: z.enum(REVIEW_RESPONSES).nullable(),
   responseNote: z.string().nullable(),
   respondedAt: z.string().nullable(),
+  ink: personInkSchema.nullable().optional(),
 })
 export type ReviewPersonView = z.infer<typeof reviewPersonViewSchema>
 

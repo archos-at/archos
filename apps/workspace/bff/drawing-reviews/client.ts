@@ -1,4 +1,5 @@
 import { json, request, type AnnotationFetch, type WriteOptions } from '@/lib/annotations/client'
+import { rememberInks } from '@/lib/person-inks/known'
 import { z } from 'zod'
 import {
   documentReviewResponseSchema,
@@ -16,10 +17,18 @@ import {
 const defaultFetch: AnnotationFetch = (path, init) => fetch(path, init)
 const reviewPath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}/review`
 const annotationsPath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}/annotations`
-const oneReview = (value: unknown) => z.object({ review: reviewViewSchema }).parse(value).review
+const inked = <T extends ReviewView | null>(review: T): T => {
+  rememberInks(review?.people.map((person) => [person.personId, person.ink] as const))
+  return review
+}
+const oneReview = (value: unknown) => inked(z.object({ review: reviewViewSchema }).parse(value).review)
 
 export const readReview = (documentId: string, run: AnnotationFetch = defaultFetch): Promise<DocumentReviewResponse> =>
-  request(run, reviewPath(documentId), { method: 'GET' }, (value) => documentReviewResponseSchema.parse(value))
+  request(run, reviewPath(documentId), { method: 'GET' }, (value) => {
+    const parsed = documentReviewResponseSchema.parse(value)
+    inked(parsed.review)
+    return parsed
+  })
 
 export const startReview = (documentId: string, input: StartReviewRequest, { peerId, run = defaultFetch }: WriteOptions = {}): Promise<ReviewView> =>
   request(run, reviewPath(documentId), json('POST', input, peerId), oneReview)

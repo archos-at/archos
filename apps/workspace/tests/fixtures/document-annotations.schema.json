@@ -861,7 +861,8 @@
                 "enum": [
                   "hint",
                   "question",
-                  "defect"
+                  "defect",
+                  "change"
                 ]
               },
               "status": {
@@ -1170,7 +1171,8 @@
                 "enum": [
                   "hint",
                   "question",
-                  "defect"
+                  "defect",
+                  "change"
                 ]
               },
               "body": {
@@ -1447,7 +1449,8 @@
                 "enum": [
                   "hint",
                   "question",
-                  "defect"
+                  "defect",
+                  "change"
                 ]
               },
               "body": {
@@ -1623,7 +1626,8 @@
               "enum": [
                 "hint",
                 "question",
-                "defect"
+                "defect",
+                "change"
               ]
             },
             "body": {
@@ -1666,7 +1670,8 @@
               "enum": [
                 "hint",
                 "question",
-                "defect"
+                "defect",
+                "change"
               ]
             },
             "body": {

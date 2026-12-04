@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { AGENT_KINDS } from '@/lib/agent-kind'
+import { personInkSchema } from '@/lib/person-inks/wire'
 
 export const MAX_CHANNELS_PER_CONNECTION = 8
 
@@ -20,6 +21,7 @@ export const realtimePeerSchema = z.object({
   name: z.string(),
   kind: z.enum(['person', ...AGENT_KINDS] as const),
   forName: z.string().min(1).max(120).optional(),
+  ink: personInkSchema.optional(),
 })
 export type RealtimePeer = z.infer<typeof realtimePeerSchema>
 
