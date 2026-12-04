@@ -280,6 +280,7 @@ Consequences, where a reader looks for them.
 | [0208](0208-the-model-cites-a-passage-by-the-id-its-tool-result-printed.md) | The model cites a passage by the id its tool result printed | Accepted |
 | [0209](0209-tsrs-type-checks-the-javascript-projects.md) | tsrs type checks the JavaScript projects, and oxlint's type-aware rules run on it | Accepted |
 | [0210](0210-a-drawing-review-is-a-round-with-people-and-every-item-waits-on-one-of-them.md) | A drawing review is a round with people, and every item on the sheet waits on one of them | Accepted |
+| [0211](0211-a-review-meeting-walks-a-sheet-set-and-its-minutes-are-a-snapshot.md) | A review meeting walks a sheet set, hides what is office only while outsiders are in the room, and its minutes are a snapshot | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

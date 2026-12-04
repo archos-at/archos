@@ -5,6 +5,7 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/chat',
   '/app/inbox',
   '/app/memory',
+  '/app/minutes/[documentId]',
   '/app/onboarding/organization',
   '/app/organization',
   '/app/organization/access',
