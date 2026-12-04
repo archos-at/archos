@@ -31,6 +31,15 @@ export const sheetReview = {
     keepFailed: 'The room could not be kept. Try again.',
     ask: 'Ask about this room',
     close: 'Close',
+    judgements: {
+      title: 'Assumed',
+      annexes: '{count, plural, one {Includes # small room off it} other {Includes # small rooms off it}}',
+      annexesOtherwise: '{area} without {count, plural, one {it} other {them}}',
+      piers: '{count, plural, one {Leaves out # pier} other {Leaves out # piers}}',
+      piersOtherwise: '{area} with {count, plural, one {it} other {them}}',
+      wide_openings: '{count, plural, one {Ends at an opening of {width}} other {Ends at # openings up to {width}}}',
+      wide_openingsOtherwise: '{area} if it goes on through',
+    },
   },
   count: {
     start: 'Count',

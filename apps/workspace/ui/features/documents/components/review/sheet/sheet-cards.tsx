@@ -10,6 +10,7 @@ import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { cn } from '@/lib/utils'
 import { formatRounded } from '../../../lib/tape-format'
+import { RoomJudgements } from '../measure/room-judgements'
 
 export function SheetCardFrame({
   title,
@@ -122,6 +123,7 @@ export function RoomCard({
         {printedOnly && <Stat value={room.printedArea ?? ''} label={t('room.asPrinted')} />}
         {!area && !printedOnly && <p className="text-meta text-muted-foreground col-span-2">{t(room.open ? 'room.openWalls' : 'room.noArea')}</p>}
       </div>
+      {room.measurement && <RoomJudgements reading={room.measurement} className="mt-3 border-t pt-3" />}
       <div className="mt-4 flex flex-wrap gap-2">
         {onKeep && (
           <Button type="button" variant="secondary" size="sm" disabled={kept || keeping} onClick={onKeep} data-testid="sheet-room-keep" data-attr="review-room-keep" className="gap-1.5">

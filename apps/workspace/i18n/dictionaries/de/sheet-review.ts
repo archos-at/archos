@@ -33,6 +33,15 @@ export const sheetReview: typeof en = {
     keepFailed: 'Der Raum konnte nicht behalten werden. Bitte noch einmal.',
     ask: 'Zu diesem Raum fragen',
     close: 'Schließen',
+    judgements: {
+      title: 'Angenommen',
+      annexes: '{count, plural, one {Mit # kleinem Nebenraum} other {Mit # kleinen Nebenräumen}}',
+      annexesOtherwise: '{area} ohne {count, plural, one {ihn} other {sie}}',
+      piers: '{count, plural, one {Ohne # Pfeiler} other {Ohne # Pfeiler}}',
+      piersOtherwise: '{area} mit {count, plural, one {ihm} other {ihnen}}',
+      wide_openings: '{count, plural, one {Endet an einer Öffnung von {width}} other {Endet an # Öffnungen bis {width}}}',
+      wide_openingsOtherwise: '{area}, wenn er dort weitergeht',
+    },
   },
   count: {
     start: 'Zählen',

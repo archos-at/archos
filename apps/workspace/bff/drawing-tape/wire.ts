@@ -57,6 +57,8 @@ export const measureRequestSchema = z
   })
 export type MeasureRequest = z.input<typeof measureRequestSchema>
 
+export const JUDGEMENT_KINDS = ['annexes', 'piers', 'wide_openings'] as const
+
 const place = z.tuple([z.number(), z.number()])
 
 export const tapeMeasurementSchema = z.object({
@@ -75,6 +77,22 @@ export const tapeMeasurementSchema = z.object({
   reasons: z.array(z.string()),
   points: z.array(place),
   room: z.array(z.string().max(200)).max(12).optional(),
+  judgements: z
+    .array(
+      z.object({
+        kind: z.enum(JUDGEMENT_KINDS),
+        count: z.number().int(),
+        otherwise: z.number().nullable(),
+        widestM: z.number().nullable(),
+      }),
+    )
+    .max(JUDGEMENT_KINDS.length)
+    .optional()
+    .describe(
+      'Calls the reading made that the drawing does not settle, each a guess to show as one: `annexes` (small ' +
+        'rooms opening only into this one, counted in), `piers` (left out), `wide_openings` (doorless openings ' +
+        'wider than a door read as the room’s edge). `otherwise` is the area had the call gone the other way.',
+    ),
 })
 export type TapeMeasurement = z.infer<typeof tapeMeasurementSchema>
 

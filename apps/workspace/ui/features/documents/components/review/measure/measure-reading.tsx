@@ -9,9 +9,10 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { formatProvisional, formatRounded, formatScaleRatio, formatTolerance } from '../../../lib/tape-format'
+import { RoomJudgements } from './room-judgements'
 
 export type ShownReading = Pick<TapeMeasurement, 'value' | 'unit' | 'low' | 'high' | 'provenance'> &
-  Partial<Pick<TapeMeasurement, 'scaleRatio' | 'printed' | 'printedCheck' | 'perimeter' | 'room'>>
+  Partial<Pick<TapeMeasurement, 'scaleRatio' | 'printed' | 'printedCheck' | 'perimeter' | 'room' | 'judgements'>>
 
 export function useReadingValue(): (
   reading: Pick<ShownReading, 'value' | 'unit' | 'low' | 'high'>
@@ -101,6 +102,7 @@ export function MeasureReadingLines({
           })}
         </p>
       )}
+      <RoomJudgements reading={reading} className="pt-1.5" />
     </div>
   )
 }

@@ -308,7 +308,12 @@ over the select tool, and nothing has to be chosen first:
 - a click in a room opens its card: name (the engine's `name` from a legend, else
   the stamp), area, perimeter, „Auf dem Blatt behalten“ (`document-rooms-keep`)
   and „Zu diesem Raum fragen“ (an ask on the room's box); a printed area only is
-  shown as printed, and a room whose walls do not close says so;
+  shown as printed, and a room whose walls do not close says so. Where the
+  reading had to assume something the drawing does not settle (a cabin
+  counted in, a pier left out, a wide opening read as the room's edge, the
+  measurement's `judgements`), the card and the Room measurement both list it
+  under "Assumed", each with the area had it gone the other way
+  (`measure/room-judgements.tsx`);
 - a click on a symbol (three short strokes close together in the snap targets,
   `symbolAt`) counts it with `document-measure` `count`, two corners round it:
   the card says „Tür · 6 auf diesem Blatt“, every place is marked, the `unsure`

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
+import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { ShownHit } from '../../../lib/sheet-pointing'
 import { CountCard, type CountCardProps, type CountKinds } from './count-card'
 import { RoomCard } from './sheet-cards'
@@ -289,5 +290,42 @@ describe('the room card', () => {
   it('says why a room whose walls do not close has no area', () => {
     render(<RoomCard room={{ ...room, printedArea: null, open: true }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
     expect(screen.getByText('No area: its walls do not close on the sheet')).toBeInTheDocument()
+  })
+
+  it('names each call the drawing does not settle as one, with the area had it gone the other way', () => {
+    const measurement: TapeMeasurement = {
+      quantity: 'area',
+      value: 23.6,
+      unit: 'm2',
+      low: 23.55,
+      high: 23.65,
+      provenance: 'vector_verified',
+      scaleState: 'verified',
+      scaleRatio: 100,
+      printed: null,
+      perimeter: 20.1,
+      verdict: null,
+      reasons: [],
+      points: [],
+      judgements: [
+        { kind: 'annexes', count: 1, otherwise: 21.4, widestM: null },
+        { kind: 'piers', count: 2, otherwise: 24.1, widestM: null },
+        { kind: 'wide_openings', count: 1, otherwise: null, widestM: 1.45 },
+      ],
+    }
+    render(<RoomCard room={{ ...room, measurement, scan: false }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
+
+    expect(screen.getByTestId('sheet-room-judgements')).toHaveTextContent('Assumed')
+    expect(screen.getAllByTestId('sheet-room-judgement').map((line) => line.textContent)).toEqual([
+      'Includes 1 small room off it · 21.40 m² without it',
+      'Leaves out 2 piers · 24.10 m² with them',
+      'Ends at an opening of 1.45 m',
+    ])
+  })
+
+  it('says nothing more when the reading had nothing to assume', () => {
+    const measurement = { quantity: 'area', value: 12, unit: 'm2', low: 11.95, high: 12.05, provenance: 'vector_verified', scaleState: 'verified', scaleRatio: 100, printed: null, verdict: null, reasons: [], points: [] } as TapeMeasurement
+    render(<RoomCard room={{ ...room, measurement }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('sheet-room-judgements')).not.toBeInTheDocument()
   })
 })
