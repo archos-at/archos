@@ -3,14 +3,16 @@
 import type { JSX } from 'react'
 import * as React from 'react'
 
+import { rememberInks } from '@/lib/person-inks/known'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './avatar'
-import { avatarColorStyle, avatarHue, personInitials } from './avatar-identity'
+import { avatarColorStyle, personInitials } from './avatar-identity'
 
 export interface AvatarStackPerson {
   userId: string
   name: string
   profilePictureUrl?: string | null
+  ink?: number | null
 }
 
 export const AVATAR_STACK_SIZES = {
@@ -33,12 +35,10 @@ export interface PersonAvatarProps {
 }
 
 export function PersonAvatar({ person, size = 'md', tone = 'identity', className }: PersonAvatarProps): JSX.Element {
+  const { userId, ink } = person
+  React.useInsertionEffect(() => rememberInks([[userId, ink]]), [userId, ink])
   return (
-    <Avatar
-      className={cn(AVATAR_STACK_SIZES[size], className)}
-      data-testid="person-avatar"
-      data-avatar-hue={avatarHue(person.userId)}
-    >
+    <Avatar className={cn(AVATAR_STACK_SIZES[size], className)} data-testid="person-avatar">
       {person.profilePictureUrl && <AvatarImage src={person.profilePictureUrl} alt="" />}
       <AvatarFallback
         className={cn('font-medium', tone === 'neutral' && 'bg-desk text-foreground')}

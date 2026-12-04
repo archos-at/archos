@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, type JSX } from 'react'
-import { identityInk } from '@/components/ui/avatar-identity'
+import { paperInk } from '@/components/ui/avatar-identity'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import { usePeersOnPage, type DocumentRoom, type RoomPeerState } from '../../../hooks/use-document-room'
@@ -67,8 +67,8 @@ export const PageCompany = memo(function PageCompany({
             className="absolute rounded-[2px] border-[1.5px] border-dashed"
             style={{
               ...box(state.draft.x, state.draft.y, state.draft.w, state.draft.h),
-              borderColor: identityInk(state.peer.userId),
-              backgroundColor: `color-mix(in oklch, ${identityInk(state.peer.userId)} 6%, transparent)`,
+              borderColor: paperInk(state.peer.userId),
+              backgroundColor: `color-mix(in oklch, ${paperInk(state.peer.userId)} 6%, transparent)`,
             }}
           >
             {focused && (
@@ -76,10 +76,10 @@ export const PageCompany = memo(function PageCompany({
                 data-testid="review-peer-draft-tag"
                 data-place={draftTagPlace(state.draft, firstName(state.peer.name), size)}
                 className={cn(
-                  'absolute px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-background shadow-sm',
+                  'absolute px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-white shadow-sm',
                   DRAFT_TAG_CLASSES[draftTagPlace(state.draft, firstName(state.peer.name), size)]
                 )}
-                style={{ backgroundColor: identityInk(state.peer.userId) }}
+                style={{ backgroundColor: paperInk(state.peer.userId) }}
               >
                 {firstName(state.peer.name)}
               </span>

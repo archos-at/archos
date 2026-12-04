@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, type JSX } from 'react'
-import { identityInk } from '@/components/ui/avatar-identity'
+import { paperInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -17,8 +17,8 @@ import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
 import { ballOfCard } from '../thread-card/ball-line'
 
 export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
-  if (!isAgentKind(annotation.authorKind)) return identityInk(annotation.createdBy)
-  return annotation.acceptedBy ? identityInk(annotation.acceptedBy) : 'var(--paper-ink)'
+  if (!isAgentKind(annotation.authorKind)) return paperInk(annotation.createdBy)
+  return annotation.acceptedBy ? paperInk(annotation.acceptedBy) : 'var(--paper-ink)'
 }
 
 export const PageMarks = memo(function PageMarks({

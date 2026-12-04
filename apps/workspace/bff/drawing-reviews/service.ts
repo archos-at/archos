@@ -14,6 +14,7 @@ import { announce } from '@/lib/annotations/annotation-events'
 import { onMarkNudged, onMarksSentDone } from '@/lib/annotations/attention'
 import { findDocumentAnnotation, listDocumentAnnotations } from '@/lib/annotations/repository'
 import { CHANGE_GUARDS, SHARED_WITH_ALL } from '@/lib/annotations/types'
+import { assignInks } from '@/lib/person-inks/repository'
 import {
   findReview,
   insertNotes,
@@ -46,7 +47,7 @@ import {
 
 export { isGuestId }
 
-export function reviewView(record: ReviewRecord): ReviewView {
+export function reviewView(record: ReviewRecord, inks: ReadonlyMap<string, number> = new Map()): ReviewView {
   return {
     id: record.id,
     documentId: record.documentId,
@@ -65,8 +66,20 @@ export function reviewView(record: ReviewRecord): ReviewView {
       response: person.response,
       responseNote: person.responseNote,
       respondedAt: person.respondedAt ? person.respondedAt.toISOString() : null,
+      ink: inks.get(person.personId) ?? null,
     })),
   }
+}
+
+async function inkedReviewView(organizationId: string, record: ReviewRecord): Promise<ReviewView> {
+  const inks = await assignInks(
+    organizationId,
+    record.people.map((person) => person.personId)
+  ).catch((error: unknown) => {
+    console.warn('[drawing-reviews] the inks of a review’s people could not be read:', error)
+    return new Map<string, number>()
+  })
+  return reviewView(record, inks)
 }
 
 export async function openReviewOf(organizationId: string, documentId: string): Promise<ReviewRecord | null> {
@@ -119,7 +132,10 @@ export async function readDocumentReview(session: AuthorizedSession, documentId:
     findReview(session.organizationId, doc.id),
     readPreviousVisit(session.organizationId, doc.id, session.userId),
   ])
-  return { review: review ? reviewView(review) : null, previousVisitAt: previous ? previous.toISOString() : null }
+  return {
+    review: review ? await inkedReviewView(session.organizationId, review) : null,
+    previousVisitAt: previous ? previous.toISOString() : null,
+  }
 }
 
 export async function startReview(session: AuthorizedSession, documentId: string, input: StartReviewRequest): Promise<{ review: ReviewView }> {
@@ -137,7 +153,7 @@ export async function startReview(session: AuthorizedSession, documentId: string
   })
   if (!id) throw new ConflictError('This sheet already has an open review.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: reviewView((await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
 }
 
 export async function changeReview(session: AuthorizedSession, documentId: string, input: UpdateReviewRequest): Promise<{ review: ReviewView }> {
@@ -157,7 +173,7 @@ export async function changeReview(session: AuthorizedSession, documentId: strin
   })
   if (!done) throw new ConflictError('The review was closed in the meantime.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: reviewView((await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
 }
 
 export async function respondToReview(
@@ -180,7 +196,7 @@ export async function respondToReview(
   })
   if (!ok) throw new ForbiddenError('Only who owes a response to this revision gives one.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: reviewView((await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
 }
 
 export async function visitReview(session: AuthorizedSession, documentId: string, personId: string = session.userId): Promise<{ previousVisitAt: string | null }> {

@@ -7,6 +7,8 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { assignInks } from '@/lib/person-inks/repository'
+import type { PersonInks } from '@/lib/person-inks/wire'
 import { replacingDocumentOf } from './carry'
 import { findReview } from '@/lib/drawing-reviews/repository'
 import {
@@ -31,7 +33,7 @@ import { isMeasureShape } from './measure-shapes'
 import { sitePhotosOfMarks } from './site-photo-evidence'
 import type { MarkSitePhotoView } from './site-photo-verdicts'
 
-type Names = ReadonlyMap<string, { name: string }>
+type Names = ReadonlyMap<string, { name: string; ink?: number | null }>
 
 export async function directoryNames(organizationId: string): Promise<Names> {
   return loadOrganizationDirectory(organizationId).catch(() => new Map())
@@ -45,10 +47,37 @@ async function namesFor(organizationId: string, documentId: string, directory?: 
   ])
   const guests = (review?.people ?? []).filter((person) => person.external)
   if (guests.length === 0) return known
-  return new Map([...known, ...guests.map((person) => [person.personId, { name: person.name }] as const)])
+  const inks = await assignInks(
+    organizationId,
+    guests.map((person) => person.personId)
+  ).catch(() => new Map<string, number>())
+  return new Map([
+    ...known,
+    ...guests.map((person) => [person.personId, { name: person.name, ink: inks.get(person.personId) ?? null }] as const),
+  ])
 }
 
 const nameOf = (names: Names, userId: string | null) => (userId ? (names.get(userId)?.name ?? null) : null)
+
+function inksOf(names: Names, record: AnnotationRecord, wake: AgentWakeRow | undefined): PersonInks {
+  const named = [
+    record.createdBy,
+    record.assigneeUserId,
+    record.acceptedBy,
+    record.closedBy,
+    record.delegatedBy,
+    record.doneBy,
+    wake?.actorUserId,
+    ...(record.notes ?? []).map((note) => note.personId),
+    ...record.replies.map((reply) => reply.createdBy),
+  ]
+  const inks: PersonInks = {}
+  for (const personId of named) {
+    const ink = personId ? names.get(personId)?.ink : null
+    if (personId && ink !== null && ink !== undefined) inks[personId] = ink
+  }
+  return inks
+}
 
 function toReplyView(
   reply: DocumentAnnotationReplyRow,
@@ -142,6 +171,7 @@ export function toView(
     canEdit: writable,
     canDelete: own && deleteRefused === null,
     deleteRefused,
+    inks: inksOf(names, record, wake),
   }
 }
 

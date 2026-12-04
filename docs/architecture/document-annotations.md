@@ -806,8 +806,11 @@ marks are a memoised layer of their own. A pointer moving redraws its pointer.
 The agent's highlights are kept once per room (`createHighlightTracker`), not per
 page drawn.
 
-Everything a colleague's colour carries white words on (`identityInk`) is dark
-enough for 4.5:1 on every hue of the ring, and the words on it are solid white.
+A colleague's colour is their stored ink (ADR-0211). Everything drawn on the
+page takes its paper ink (`paperInk`, white in both themes, as the page is): a
+pin, a pointer and its tag, a selection, a box being drawn. Each of the eight is
+dark enough for 4.5:1 under solid white words. The faces, the followed ring and
+the chips at the edge of the view take `identityInk`, which dark mode lifts.
 
 The transport is the shared realtime channel layer; see ADR 0110 for why it is
 our own thin layer over Dragonfly rather than a library.

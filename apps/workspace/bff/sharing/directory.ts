@@ -1,5 +1,6 @@
 import 'server-only'
 import { getCached } from '@/lib/cache'
+import { assignInks } from '@/lib/person-inks/repository'
 import { getWorkOS } from '@/lib/workos/client'
 
 export interface DirectoryPerson {
@@ -7,6 +8,7 @@ export interface DirectoryPerson {
   email: string | null
   name: string
   profilePictureUrl: string | null
+  ink?: number | null
 }
 
 const DIRECTORY_TTL_MS = 5 * 60 * 1000
@@ -31,6 +33,22 @@ export async function loadOrganizationDirectory(
   }
 }
 
+async function inksInJoiningOrder(
+  organizationId: string,
+  users: readonly { id: string; createdAt?: string }[],
+): Promise<Map<string, number>> {
+  const joined = [...users].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.id.localeCompare(b.id))
+  try {
+    return await assignInks(
+      organizationId,
+      joined.map((user) => user.id),
+    )
+  } catch (error) {
+    console.warn(`[directory] could not give the people of organization ${organizationId} their inks:`, error)
+    return new Map()
+  }
+}
+
 export async function loadOrganizationDirectoryStrict(
   organizationId: string,
 ): Promise<Map<string, DirectoryPerson>> {
@@ -39,11 +57,13 @@ export async function loadOrganizationDirectoryStrict(
     const users = await workos.userManagement
       .listUsers({ organizationId })
       .then((page) => page.autoPagination())
+    const inks = await inksInJoiningOrder(organizationId, users)
     return users.map((user) => ({
       userId: user.id,
       email: user.email ?? null,
       name: displayName(user),
       profilePictureUrl: user.profilePictureUrl ?? null,
+      ink: inks.get(user.id) ?? null,
     })) satisfies DirectoryPerson[]
   })
   return new Map(people.map((person) => [person.userId, person]))
