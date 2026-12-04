@@ -24,14 +24,14 @@ export function MeetingBar({
     <div
       role="toolbar"
       aria-label={t('bar.label')}
-      className="bg-card flex max-w-full items-center gap-1 overflow-x-auto rounded-full border px-1.5 py-1 shadow-md"
+      className="flex max-w-full items-center gap-1 overflow-x-auto"
       data-testid="meeting-bar"
     >
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="size-8 rounded-full pointer-coarse:size-11"
+        className="size-8 rounded-control pointer-coarse:size-11"
         disabled={!walk.previous}
         onClick={() => walk.previous && onStep(walk.previous)}
         aria-label={t('bar.previous')}
@@ -47,7 +47,7 @@ export function MeetingBar({
         type="button"
         variant="ghost"
         size="icon"
-        className="size-8 rounded-full pointer-coarse:size-11"
+        className="size-8 rounded-control pointer-coarse:size-11"
         disabled={!walk.next}
         onClick={() => walk.next && onStep(walk.next)}
         aria-label={t('bar.next')}
@@ -76,7 +76,7 @@ export function MeetingBar({
           <Button
             type="button"
             variant="ghost"
-            className="text-muted-foreground h-8 shrink-0 rounded-full px-2 text-sm font-normal pointer-coarse:h-11"
+            className="text-muted-foreground h-8 shrink-0 rounded-control px-2 text-sm font-normal pointer-coarse:h-11"
             onClick={() => onStep({ documentId: next.documentId, annotationId: next.annotationId })}
             data-attr="meeting-next-sheet"
             data-testid="meeting-next-sheet"
@@ -91,7 +91,7 @@ export function MeetingBar({
           <Button
             type="button"
             variant="ghost"
-            className="h-8 shrink-0 rounded-full px-3 text-sm pointer-coarse:h-11"
+            className="h-8 shrink-0 rounded-control px-3 text-sm pointer-coarse:h-11"
             onClick={onCreateMinutes}
             data-attr="meeting-create-minutes"
           >

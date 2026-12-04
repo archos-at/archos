@@ -43,6 +43,7 @@ import { ReviewListSheet } from './document-review/review-list-sheet'
 import { Elsewhere } from './document-review/elsewhere'
 import { ReviewTools } from './document-review/review-tools'
 import { useItemActions } from './document-review/item-actions'
+import { useMeetingInReview } from './document-review/meeting-in-review'
 import type { SheetMenuHost } from './review-page-layer/sheet-menu'
 import { useRoundControls } from './document-review/round-controls'
 import { MeasureStack } from './measure/measure-stack'
@@ -258,6 +259,7 @@ export function DocumentReviewMode({
     },
     [bring, focusNextCard]
   )
+  const meeting = useMeetingInReview(review, { projectId, open: openFromList })
 
   const handled = useRef<number | null>(null)
   useEffect(() => {
@@ -372,6 +374,8 @@ export function DocumentReviewMode({
     } else if ((key === 'p' || key === 'a') && agent.available) {
       setTool('ask')
       startAim()
+    } else if ((key === 'j' || key === 'k') && meeting.walking) {
+      meeting.stepByKey(key)
     } else if (key === 'j' && walk) {
       focusNextCard()
       walkProposals()
@@ -457,6 +461,7 @@ export function DocumentReviewMode({
         canPickAssignee={canPickAssignee}
         onCopyLink={copyLink}
         walk={walk && walking === selected.id ? { ...walk, onNext: walkProposals } : null}
+        meetingBlock={meeting.cardBlock(selected)}
       />
     )
   }
@@ -508,8 +513,10 @@ export function DocumentReviewMode({
           agentOffered={agent.available && review.canAnnotate}
           onRoomSchedule={projectId && !sheet.drawing ? roomCheck.open : undefined}
           onInvite={round.onInvite}
+          meeting={meeting.header}
         />
         {round.dialog}
+        {meeting.dialog}
         {items.dialog}
         {sheet.drawing && <SheetReadLine reading={sheet.reading} />}
 
@@ -581,7 +588,7 @@ export function DocumentReviewMode({
               )}
               {touch && (
                 <FloatingToolbar className="pointer-events-auto absolute bottom-[4.75rem] left-1/2 z-30 -translate-x-1/2">
-                  {sheet.drawing ? sheet.dock(true) : toolsPalette('touch')}
+                  {meeting.bar ?? (sheet.drawing ? sheet.dock(true) : toolsPalette('touch'))}
                 </FloatingToolbar>
               )}
               <PdfDocumentView
@@ -589,7 +596,7 @@ export function DocumentReviewMode({
                 title={documentName}
                 focus={focus}
                 onViewport={onViewport}
-                toolbarLead={touch ? undefined : round.withKey(sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons'))}
+                toolbarLead={touch ? undefined : (meeting.bar ?? round.withKey(sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons')))}
                 toolbarLeadFirst={sheet.drawing}
                 pageOverlay={(page) => (
                   <>
@@ -627,7 +634,7 @@ export function DocumentReviewMode({
               <DetectedRoomsPanel column rooms={review.rooms} onClose={() => sheet.setRoomsLayer(false)} onShow={(page, shown) => setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })} />
             )}
             <div hidden={!list.columnOpen || panelShown(roomCheck) || sheet.roomsLayer} className="flex shrink-0" data-testid="review-list-column">
-              <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} />
+              <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} meeting={meeting.panel} />
             </div>
           </div>
         </ReviewStageContext.Provider>

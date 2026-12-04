@@ -2,6 +2,8 @@ import 'server-only'
 import { inArray, and, eq } from 'drizzle-orm'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
+import { FEATURE_FLAGS, isReviewInvitesEnabled } from '@/lib/authz/feature-flags'
 import { getDb } from '@/lib/db'
 import { reviewGuests } from '@/lib/db/schema/drawing-reviews'
 import type { Document } from '@/lib/db/schema/documents'
@@ -138,8 +140,13 @@ export async function readDocumentReview(session: AuthorizedSession, documentId:
   }
 }
 
+function requireInvites(session: AuthorizedSession): void {
+  if (!isReviewInvitesEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.reviewInvites)
+}
+
 export async function startReview(session: AuthorizedSession, documentId: string, input: StartReviewRequest): Promise<{ review: ReviewView }> {
   const parsed = startReviewRequestSchema.parse(input)
+  requireInvites(session)
   const doc = await requireWritableDocument(session, documentId)
   const people = await resolvePeople(session, doc, parsed.people)
   const id = await insertReview({
@@ -158,6 +165,7 @@ export async function startReview(session: AuthorizedSession, documentId: string
 
 export async function changeReview(session: AuthorizedSession, documentId: string, input: UpdateReviewRequest): Promise<{ review: ReviewView }> {
   const parsed = updateReviewRequestSchema.parse(input)
+  if (parsed.people) requireInvites(session)
   const doc = await requireWritableDocument(session, documentId)
   const review = await openReviewOf(session.organizationId, doc.id)
   if (!review) throw new NotFoundError()

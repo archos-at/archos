@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 
 const DOC = { id: 'doc-a102', organizationId: 'org-1', projectId: 'project-1', displayName: 'A-102', filename: 'a-102.pdf' }
 const ITEM_ID = '11111111-1111-4111-8111-111111111111'
@@ -42,6 +43,11 @@ vi.mock('@/lib/sharing/directory', () => ({
   loadOrganizationDirectory: vi.fn(async () => new Map([['user_anna', { userId: 'user_anna', name: 'Anna Berger' }]])),
 }))
 vi.mock('./bcf', () => ({ minutesBcf: vi.fn() }))
+const flags = vi.hoisted(() => ({ meetings: true }))
+vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
+  isReviewMeetingsEnabled: () => flags.meetings,
+}))
 
 import { recordItem } from './service'
 
@@ -159,6 +165,16 @@ describe('recordItem', () => {
     annotations.findDocumentAnnotation.mockResolvedValueOnce(item({ sharedWith: [] }))
     await recordItem(session, DOC.id, { annotationId: ITEM_ID, decision: 'Office matter.' })
     expect(meetings.upsertRecord).toHaveBeenCalled()
+  })
+
+  it('is refused while the review-meetings flag is off for the office', async () => {
+    flags.meetings = false
+    try {
+      await expect(recordItem(session, DOC.id, { annotationId: ITEM_ID, decision: 'x' })).rejects.toBeInstanceOf(FeatureDisabledError)
+      expect(meetings.upsertRecord).not.toHaveBeenCalled()
+    } finally {
+      flags.meetings = true
+    }
   })
 
   it('needs a running meeting', async () => {

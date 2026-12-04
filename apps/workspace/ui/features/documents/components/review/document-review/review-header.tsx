@@ -36,6 +36,7 @@ export function ReviewHeader({
   onInvite,
   revisionMenu = null,
   changesControl = null,
+  meeting = null,
   sheet = false,
 }: {
   review: ReviewState
@@ -59,6 +60,7 @@ export function ReviewHeader({
   revisionMenu?: ReactNode
   /** "8 changes since Revision 3 · 7 to note": the lens on what the revision touched. */
   changesControl?: ReactNode
+  meeting?: { status: ReactNode; people: ReactNode } | null
   sheet?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -126,6 +128,7 @@ export function ReviewHeader({
         </DialogTitle>
         {revisionMenu ?? (revisionLabel && <span className="text-foreground shrink-0 text-base">{revisionLabel}</span>)}
         {changesControl}
+        {meeting?.status}
         <DialogDescription className="sr-only">
           {[
             revisionLabel,
@@ -151,7 +154,7 @@ export function ReviewHeader({
             {t('review.offline')}
           </span>
         )}
-        <Presence review={review} following={following} onFollow={setFollowing} />
+        {meeting ? meeting.people : <Presence review={review} following={following} onFollow={setFollowing} />}
         {popoutHref && sheet && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -178,7 +181,7 @@ export function ReviewHeader({
         {planCheckAction}
         {listBeside && exportMenu}
         {agentOffered && <AgentReview review={review} onWalk={walkProposals} primary={sheet} />}
-        {onInvite && (
+        {onInvite && !meeting && (
           <Button
             type="button"
             variant="secondary"

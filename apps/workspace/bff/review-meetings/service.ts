@@ -1,6 +1,8 @@
 import 'server-only'
 import { ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
+import { FEATURE_FLAGS, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import type { Document } from '@/lib/db/schema/documents'
 import type { ReviewMeetingRecordRow, ReviewMinutesRow } from '@/lib/db/schema/review-meetings'
 import { getAccessibleDocument } from '@/lib/documents/access'
@@ -151,7 +153,12 @@ const minutesSummary = (row: Pick<ReviewMinutesRow, 'id' | 'reviewId' | 'meeting
   sentDay: row.sentAt ? officeDay(row.sentAt) : null,
 })
 
+function requireMeetings(session: AuthorizedSession): void {
+  if (!isReviewMeetingsEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.reviewMeetings)
+}
+
 export async function readDocumentMeeting(session: AuthorizedSession, documentId: string): Promise<DocumentMeetingResponse> {
+  requireMeetings(session)
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const [running, records, minutes, nameOf] = await Promise.all([
     findRunningMeeting(session.organizationId, doc.id),
@@ -207,6 +214,7 @@ async function invitedPeople(session: AuthorizedSession, documentIds: readonly s
 }
 
 export async function readMeetingProposal(session: AuthorizedSession, documentId: string): Promise<{ proposal: MeetingProposal }> {
+  requireMeetings(session)
   const doc = await requireWritableDocument(session, documentId)
   const sheets = await defaultSet(session, doc)
   const people = await invitedPeople(
@@ -217,6 +225,7 @@ export async function readMeetingProposal(session: AuthorizedSession, documentId
 }
 
 export async function startMeeting(session: AuthorizedSession, documentId: string, input: StartMeetingRequest): Promise<{ meeting: MeetingView }> {
+  requireMeetings(session)
   const parsed = startMeetingRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   const sheets = await chosenSet(session, doc, parsed.documentIds)
@@ -250,6 +259,7 @@ async function runningOn(session: AuthorizedSession, doc: Document): Promise<Mee
 }
 
 export async function changeMeeting(session: AuthorizedSession, documentId: string, input: ChangeMeetingRequest): Promise<{ meeting: MeetingView }> {
+  requireMeetings(session)
   const parsed = changeMeetingRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   const running = await runningOn(session, doc)
@@ -269,6 +279,7 @@ export async function changeMeeting(session: AuthorizedSession, documentId: stri
 }
 
 export async function recordItem(session: AuthorizedSession, documentId: string, input: RecordItemRequest): Promise<{ record: MeetingRecordView }> {
+  requireMeetings(session)
   const parsed = recordItemRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   const running = await runningOn(session, doc)
@@ -365,6 +376,7 @@ async function draftOf(session: AuthorizedSession, doc: Document, contents: Minu
 }
 
 export async function readMinutesDraft(session: AuthorizedSession, documentId: string, copy: MinutesCopy): Promise<MinutesDraftResponse> {
+  requireMeetings(session)
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const { content, candidates } = await draftOf(session, doc, ALL_CONTENTS)
   const distribution = candidates.filter((person) => person.ticked).map(({ ticked: _, ...person }) => person)
@@ -373,6 +385,7 @@ export async function readMinutesDraft(session: AuthorizedSession, documentId: s
 }
 
 export async function saveMinutes(session: AuthorizedSession, documentId: string, input: SaveMinutesRequest): Promise<MinutesRead> {
+  requireMeetings(session)
   const parsed = saveMinutesRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   const draft = await draftOf(session, doc, parsed.contents)
@@ -399,6 +412,7 @@ export async function saveMinutes(session: AuthorizedSession, documentId: string
 }
 
 export async function readMinutes(session: AuthorizedSession, documentId: string, minutesId: string, copy: MinutesCopy): Promise<MinutesRead> {
+  requireMeetings(session)
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const row = await findMinutes(session.organizationId, doc.id, minutesId)
   if (!row) throw new NotFoundError()

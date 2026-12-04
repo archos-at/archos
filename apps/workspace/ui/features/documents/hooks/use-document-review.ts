@@ -45,6 +45,7 @@ import { useDocumentRoom, type RoomTransport } from './use-document-room'
 import { useAnnotationList } from './use-annotation-list'
 import { useCarriedAnnotations } from './use-carried-annotations'
 import { useUnreadReviewMarks } from './use-unread-review-marks'
+import { useReviewMeeting } from './use-review-meeting'
 import { useReviewRound } from './use-review-round'
 
 export type { BallKey, CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool }
@@ -92,9 +93,10 @@ export function useDocumentReview(
   const [notice, setNotice] = useState<'conflict' | null>(null)
   const { carried, fetchCarried, retryCarried } = useCarriedAnnotations({ enabled, documentId, revision, canvas })
 
-  const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, setAttempt, reads, replace, drop, fetchList } =
+  const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
+  const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
 
   const guard = useCallback(
     async <T,>(act: () => Promise<T>): Promise<T> => {
@@ -281,7 +283,7 @@ export function useDocumentReview(
     [documentId, guard, replace, write, holdOn, undoDecision]
   )
 
-  const annotations = useMemo(
+  const everyAnnotation = useMemo(
     () =>
       held.size === 0
         ? stored
@@ -291,6 +293,11 @@ export function useDocumentReview(
           }),
     [stored, held]
   )
+  const annotations = useMemo(
+    () => (meeting.hiding ? everyAnnotation.filter(meeting.shows) : everyAnnotation),
+    [everyAnnotation, meeting.hiding, meeting.shows]
+  )
+  const meetingWalk = useMemo(() => meeting.walk(everyAnnotation, selectedId), [meeting, everyAnnotation, selectedId])
 
   const focusNow = useRef<() => ReturnType<typeof reviewFocusOf>>(() => null)
   focusNow.current = () =>
@@ -499,6 +506,8 @@ export function useDocumentReview(
       listed,
       counts,
       canAnnotate,
+      canInvite,
+      canMeet,
       agentWakes: pilotiWakes,
       tape,
       rooms,
@@ -512,6 +521,8 @@ export function useDocumentReview(
       hover: setHoveredId,
       balls,
       round,
+      meeting,
+      meetingWalk,
       focus,
       setFocus,
       findingFilter,
@@ -549,6 +560,8 @@ export function useDocumentReview(
       listed,
       counts,
       canAnnotate,
+      canInvite,
+      canMeet,
       pilotiWakes,
       tape,
       rooms,
@@ -561,6 +574,8 @@ export function useDocumentReview(
       hoveredId,
       balls,
       round,
+      meeting,
+      meetingWalk,
       focus,
       setFocus,
       findingFilter,

@@ -6,8 +6,10 @@ import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
 import { formatShortDay, localCalendarDay } from '@/lib/format'
 import { isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
+import type { MeetingRecordView } from '@/lib/review-meetings/wire'
 import { cn } from '@/lib/utils'
 import { formatRounded } from '../../lib/tape-format'
 import { foundByAgent, hasNoted, isChange, raisedBy, raiserOf, waitsOn } from '../../lib/review-balls'
@@ -33,11 +35,13 @@ export function BallRowContent({
   canDecide,
   unread = false,
   action = null,
+  decided = null,
 }: {
   annotation: AnnotationView
   viewerId: string | null
   canDecide: boolean
   unread?: boolean
+  decided?: MeetingRecordView | null
   /** A hover action, on the meta line's right: it never shortens the title. */
   action?: ReactNode
 }): JSX.Element {
@@ -66,7 +70,7 @@ export function BallRowContent({
         </span>
         <span className="flex h-4 items-center gap-2">
           <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs leading-4" data-testid="review-row-meta">
-            <RowMeta annotation={annotation} viewerId={viewerId} />
+            <RowMeta annotation={annotation} viewerId={viewerId} decided={decided} />
           </span>
           {action}
         </span>
@@ -75,8 +79,17 @@ export function BallRowContent({
   )
 }
 
-function RowMeta({ annotation, viewerId }: { annotation: AnnotationView; viewerId: string | null }): ReactNode {
+function RowMeta({
+  annotation,
+  viewerId,
+  decided,
+}: {
+  annotation: AnnotationView
+  viewerId: string | null
+  decided: MeetingRecordView | null
+}): ReactNode {
   const t = useTranslations(filesCopy)
+  const tm = useTranslations(reviewMeetingsCopy)
   const { locale } = useLocale()
   const byline = useAgentByline()
   const today = localCalendarDay()
@@ -130,6 +143,11 @@ function RowMeta({ annotation, viewerId }: { annotation: AnnotationView; viewerI
     return annotation.basis
       ? firstLine(annotation.basis)
       : t('review.row.kindFrom', { kind: t('review.row.suggestion'), name: byline(annotation.createdByName) })
+  }
+  if (decided) {
+    const when = day(decided.day)
+    if (decided.assigneeId === viewerId) return tm('row.decidedYou', { day: when })
+    return decided.assigneeName ? tm('row.decided', { day: when, name: decided.assigneeName }) : tm('row.decidedNobody', { day: when })
   }
   if (isOverdue(annotation, today) && annotation.dueOn) {
     return (

@@ -73,6 +73,8 @@ access to the sheet (`requireWritableDocument`); reading the meeting and the
 minutes needs read access. Guests have no session on this base; the external
 copy is what their delivery will serve.
 
+The meeting and its minutes sits behind the entitlement flag `review-meetings`, off until an operator targets an office (the owner's decision, 2026-12-04).
+
 ### Confirmation
 
 * `bff/review-meetings/walk.spec.ts`: the story's set reads "2 of 7 in the set ·

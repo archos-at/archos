@@ -87,6 +87,8 @@ or nothing to change, send to the raiser, confirm or send back, note.
 **Since your last visit.** `review_visits` keeps a person's last visit and the
 one before; the panel counts what came after the one before.
 
+Starting or widening a round sits behind the entitlement flag `review-invites`, off until an operator targets an office (the owner's decision, 2026-12-04).
+
 ### Confirmation
 
 * `apps/workspace/ui/features/documents/lib/review-balls.spec.ts`: the holder of

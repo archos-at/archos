@@ -29,7 +29,7 @@ export function useRoundControls({
         <ReviewKey annotations={annotations} round={review.round.review} me={review.me} open={key.open} onOpenChange={key.setOpen} />
       </>
     ),
-    onInvite: review.canAnnotate && review.round.loaded ? () => setStarting(true) : undefined,
+    onInvite: review.canInvite && review.round.loaded ? () => setStarting(true) : undefined,
     dialog: (
       <StartReviewDialog
         open={starting}

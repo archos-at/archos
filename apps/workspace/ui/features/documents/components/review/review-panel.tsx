@@ -8,8 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
 import { formatShortDay, localCalendarDay } from '@/lib/format'
 import { isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
+import { closedSince } from '@/lib/review-meetings/minutes'
+import type { MeetingRecordView } from '@/lib/review-meetings/wire'
 import { cn } from '@/lib/utils'
 import type { BallKey, DocumentReview } from '../../hooks/use-document-review'
 import { ballCount, hasNoted, roleOf, type BallGroup, type BallPerson } from '../../lib/review-balls'
@@ -38,6 +41,7 @@ const Row = memo(function Row({
   onHover,
   onOpen,
   onRemind,
+  decided = null,
 }: {
   annotation: AnnotationView
   viewerId: string | null
@@ -48,6 +52,7 @@ const Row = memo(function Row({
   onOpen: OpenMark
   /** Someone else holds it: the reader may nudge them (the hover action, or E). */
   onRemind?: (annotation: AnnotationView) => Promise<unknown>
+  decided?: MeetingRecordView | null
 }): JSX.Element {
   const [hovered, setHovered] = useState(false)
   return (
@@ -67,7 +72,7 @@ const Row = memo(function Row({
         }}
         className={ballRowClassName(selected)}
       >
-        <BallRowContent annotation={annotation} viewerId={viewerId} canDecide={canDecide} unread={unread} />
+        <BallRowContent annotation={annotation} viewerId={viewerId} canDecide={canDecide} unread={unread} decided={decided} />
       </button>
       {onRemind && <RemindAction annotation={annotation} armed={hovered || selected} onRemind={onRemind} />}
     </li>
@@ -164,6 +169,7 @@ function Pages({
                   onHover={review.hover}
                   onOpen={onOpen}
                   onRemind={onRemind}
+                  decided={review.meeting.lineOf(annotation)}
                 />
               ))}
           </ul>
@@ -409,7 +415,12 @@ function BallSection({
   const guarded = note ? group.marks.filter((annotation) => annotation.change?.guard && !hasNoted(annotation, review.me)) : []
   const listed = note ? group.marks.filter((annotation) => !guarded.includes(annotation)) : group.marks
   const shown = all ? listed : listed.slice(0, SHOWN)
-  const title = groupTitle(t, group)
+  const tm = useTranslations(reviewMeetingsCopy)
+  const { locale } = useLocale()
+  const minutes = group.key === 'closed' ? review.meeting.lastMinutes : null
+  const title = minutes
+    ? tm('closedSince', { day: formatShortDay(minutes.day, locale), count: closedSince(group.marks, minutes.day).length })
+    : groupTitle(t, group)
   const remindable = group.key.startsWith('person:') && review.canAnnotate
   const onRemind = remindable ? (annotation: AnnotationView) => review.round.remind(annotation.id) : undefined
   const meta = open ? null : <FoldedMeta group={group} review={review} />

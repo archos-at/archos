@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type JSX } from 'react'
+import { useId, useState, type JSX, type ReactNode } from 'react'
 import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Sparkles, Trash2, Undo2, X } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
@@ -52,6 +52,7 @@ export function ThreadCard({
   canPickAssignee,
   onCopyLink,
   walk,
+  meetingBlock = null,
 }: {
   review: DocumentReview
   annotation: AnnotationView
@@ -59,6 +60,7 @@ export function ThreadCard({
   canPickAssignee: boolean
   onCopyLink?: (annotation: AnnotationView) => void
   walk?: { index: number; total: number; onNext: () => void } | null
+  meetingBlock?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [busy, setBusy] = useState(false)
@@ -465,6 +467,7 @@ export function ThreadCard({
         )}
         {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
       </div>
+      {meetingBlock && <div className="border-t px-3 pb-3">{meetingBlock}</div>}
       <BallActions review={review} annotation={annotation} />
 
       <ConfirmDialog

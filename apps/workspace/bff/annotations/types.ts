@@ -284,6 +284,8 @@ export const annotationListResponseSchema = z.object({
   canAnnotate: z.boolean(),
   canMeasure: z.boolean().optional(),
   pilotiWakes: z.boolean().default(false),
+  canInvite: z.boolean().optional(),
+  canMeet: z.boolean().optional(),
 })
 export type AnnotationListResponse = z.infer<typeof annotationListResponseSchema>
 

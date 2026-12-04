@@ -1544,6 +1544,13 @@ The Protokoll above is a file of the marks. The review meeting is the round of
 ADR-0210 settled in a room, and its minutes are a record of what it decided.
 Everything lives in `apps/workspace/bff/review-meetings/` (migration 0300).
 
+**Switched off.** The meeting and its minutes sit behind the entitlement flag
+`review-meetings`, and inviting people into a round behind `review-invites`
+([workos-provisioning.md](../deployment/workos-provisioning.md#6-feature-flags-native-workos-product)).
+Both are off until an operator targets an office: the review list answers
+`canMeet` and `canInvite`, the panel and header offer neither without them, and
+the routes refuse with 403.
+
 **Starting.** "Start meeting" in the panel's foot asks for the sheet set and who
 is here (`GET …/review/meeting/proposal`: every sheet of the project with an
 open round, and everyone in those rounds), then `POST …/review/meeting` with

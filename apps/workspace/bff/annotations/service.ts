@@ -16,7 +16,7 @@ import {
 import { findingChanges, toMark } from './mark-values'
 import { keptReadingFor } from '@/lib/drawing-tape/kept-reading'
 import { isTapeDocument } from '@/lib/drawing-tape/wire'
-import { isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
+import { isDrawingMeasureEnabled, isReviewInvitesEnabled, isReviewMeetingsEnabled } from '@/lib/authz/feature-flags'
 import { onMarkDeleted } from './attention'
 import { keepMentions, newlyMentioned, noLongerMentioned } from './mentions'
 import { ANNOTATION_LIFECYCLE, dismissesByUpdate } from './lifecycles'
@@ -93,7 +93,14 @@ export async function listAnnotations(session: AuthorizedSession, documentId: st
   ])
   const annotations = (await documentAnnotationViews(session, doc, records, { writable, names })).sort(compareAnnotations)
   const canMeasure = isDrawingMeasureEnabled(session) && isTapeDocument(doc)
-  return { annotations, canAnnotate: writable, canMeasure, pilotiWakes: wakesEnabled(session) }
+  return {
+    annotations,
+    canAnnotate: writable,
+    canMeasure,
+    pilotiWakes: wakesEnabled(session),
+    canInvite: writable && isReviewInvitesEnabled(session),
+    canMeet: writable && isReviewMeetingsEnabled(session),
+  }
 }
 
 export async function createAnnotation(
