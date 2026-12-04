@@ -16,14 +16,14 @@ export type SideState =
   | { status: 'failed' }
 
 export function usePageSource(file: CompareFile, loadSource: SourceLoader, attempt = 0): SideState {
-  const { id, filename } = file
+  const { id, filename, versionId } = file
   const [state, setState] = useState<SideState>({ status: 'loading' })
 
   useEffect(() => {
     let cancelled = false
     let opened: PageSource | null = null
     setState({ status: 'loading' })
-    loadSource({ id, filename })
+    loadSource({ id, filename, versionId })
       .then((source) => {
         if (cancelled) {
           source.destroy()
@@ -40,7 +40,7 @@ export function usePageSource(file: CompareFile, loadSource: SourceLoader, attem
       cancelled = true
       opened?.destroy()
     }
-  }, [id, filename, loadSource, attempt])
+  }, [id, filename, versionId, loadSource, attempt])
 
   return state
 }

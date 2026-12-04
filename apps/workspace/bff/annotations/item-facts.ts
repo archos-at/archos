@@ -11,12 +11,19 @@ export type DoneHow = (typeof DONE_HOWS)[number]
 export const CHANGE_GUARDS = ['level', 'dimension', 'fire_rating'] as const
 export type ChangeGuard = (typeof CHANGE_GUARDS)[number]
 
+export const CHANGE_KINDS = ['value', 'moved', 'drawing'] as const
+export type ChangeItemKind = (typeof CHANGE_KINDS)[number]
+
+const shareSchema = z.number().min(0).max(1)
+
 export const changeFactsSchema = z.object({
   revision: z.number().int().min(1).nullable(),
   guard: z.enum(CHANGE_GUARDS).nullable(),
+  kind: z.enum(CHANGE_KINDS).nullable().optional(),
   area: z.string().trim().min(1).max(60).nullable(),
   before: z.string().trim().min(1).max(120).nullable(),
   after: z.string().trim().min(1).max(120).nullable(),
+  beforeBox: z.object({ x: shareSchema, y: shareSchema, w: shareSchema, h: shareSchema }).nullable().optional(),
 })
 export type ChangeFacts = z.infer<typeof changeFactsSchema>
 

@@ -100,6 +100,8 @@ export const annotationNotes = pgTable(
     organizationId: text('organization_id').notNull(),
     personId: text('person_id').notNull(),
     notedAt: timestamp('noted_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set when the note was one of many noted at once (migration 0301). */
+    bulkNoteId: uuid('bulk_note_id'),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.annotationId, table.personId] }),

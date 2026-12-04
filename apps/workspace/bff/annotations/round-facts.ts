@@ -1,7 +1,7 @@
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import type { AnnotationView } from './types'
 
-type RoundFactsRow = Pick<DocumentAnnotationRow, 'title' | 'sharedWith' | 'doneBy' | 'doneAt' | 'doneHow' | 'doneIn' | 'sentAt' | 'change'>
+type RoundFactsRow = Pick<DocumentAnnotationRow, 'title' | 'sharedWith' | 'doneBy' | 'doneAt' | 'doneHow' | 'doneIn' | 'sentAt' | 'change' | 'foundIn' | 'foundAt'>
 type RoundFactsView = Pick<
   AnnotationView,
   'title' | 'sharedWith' | 'doneBy' | 'doneByName' | 'doneAt' | 'doneHow' | 'doneIn' | 'sentAt' | 'change' | 'notedBy'
@@ -17,6 +17,8 @@ export const noRoundFacts = (): RoundFactsRow => ({
   doneIn: null,
   sentAt: null,
   change: null,
+  foundIn: null,
+  foundAt: null,
 })
 
 export const noRoundFactsView = (): RoundFactsView => ({

@@ -13,6 +13,13 @@ import {
   type StartReviewRequest,
   type UpdateReviewRequest,
 } from './wire'
+import {
+  alignByPointsResponseSchema,
+  revisionChangesResponseSchema,
+  type AlignByPointsRequest,
+  type AlignByPointsResponse,
+  type RevisionChangesResponse,
+} from './changes-wire'
 
 const defaultFetch: AnnotationFetch = (path, init) => fetch(path, init)
 const reviewPath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}/review`
@@ -52,3 +59,9 @@ export const remindHolder = (documentId: string, annotationId: string, { peerId,
   request(run, `${annotationsPath(documentId)}/${encodeURIComponent(annotationId)}/remind`, json('POST', {}, peerId), (value) =>
     z.object({ reminded: z.string() }).parse(value)
   )
+
+export const readRevisionChanges = (documentId: string, run: AnnotationFetch = defaultFetch): Promise<RevisionChangesResponse> =>
+  request(run, `${reviewPath(documentId)}/changes`, { method: 'GET' }, (value) => revisionChangesResponseSchema.parse(value))
+
+export const alignByPoints = (documentId: string, input: AlignByPointsRequest, { peerId, run = defaultFetch }: WriteOptions = {}): Promise<AlignByPointsResponse> =>
+  request(run, `${reviewPath(documentId)}/changes/align`, json('POST', input, peerId), (value) => alignByPointsResponseSchema.parse(value))

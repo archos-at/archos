@@ -288,6 +288,8 @@ export interface NewAnnotationValues {
   title?: string | null
   sharedWith?: string[]
   change?: ChangeFacts | null
+  foundIn?: string | null
+  foundAt?: number | null
 }
 
 export interface NewAnnotationsInput {

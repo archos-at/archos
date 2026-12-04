@@ -6,6 +6,7 @@ import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { FEATURE_FLAGS, isReviewInvitesEnabled } from '@/lib/authz/feature-flags'
 import { getDb } from '@/lib/db'
 import { reviewGuests } from '@/lib/db/schema/drawing-reviews'
+import type { AnnotationBulkNoteRow } from '@/lib/db/schema/revision-comparisons'
 import type { Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { getAccessibleDocument } from '@/lib/documents/access'
@@ -47,6 +48,7 @@ import {
   type UpdateReviewRequest,
 } from './wire'
 import { holderOf } from './holder'
+import type { BulkNoteView } from './changes-wire'
 
 export { isGuestId }
 
@@ -247,9 +249,24 @@ export async function noteChanges(
   )
   const needsALook = parsed.bulk ? records.filter((record) => record.change?.guard && GUARDED.has(record.change.guard)) : []
   const noting = records.filter((record) => !needsALook.includes(record)).map((record) => record.id)
-  const noted = await insertNotes(session.organizationId, doc.id, personId, noting, new Date())
+  const bulk = parsed.bulk
+    ? { groupedBy: parsed.group?.by ?? ('all' as const), label: parsed.group?.label ?? null, skipped: needsALook.length }
+    : null
+  const { noted, bulkNote } = await insertNotes(session.organizationId, doc.id, personId, noting, new Date(), bulk)
   if (noted.length > 0) announce(session, doc.id, noted, 'updated', { kind: 'person' })
-  return { noted, needsALook: needsALook.map((record) => record.id) }
+  return { noted, needsALook: needsALook.map((record) => record.id), bulkNote: bulkNote ? bulkNoteView(bulkNote) : null }
+}
+
+export function bulkNoteView(row: AnnotationBulkNoteRow): BulkNoteView {
+  return {
+    id: row.id,
+    personId: row.personId,
+    groupedBy: row.groupedBy,
+    label: row.label,
+    noted: row.noted,
+    skipped: row.skipped,
+    notedAt: row.notedAt.toISOString(),
+  }
 }
 
 export { holderOf }

@@ -1636,6 +1636,52 @@ recipients still hold, so a re-read can announce a Fassung once more.
 
 ---
 
+## revision_comparisons, annotation_bulk_notes (migration 0301, ADR-0215)
+
+A new revision's unasked differences become review items of kind `change`
+([`revisions.md`](../architecture/revisions.md#a-new-revisions-unasked-changes-are-items)).
+
+**`revision_comparisons`**: one row per page of a newer revision laid on the one
+it replaces, unique over (`document_id`, `version_id`, `older_document_id`,
+`older_version_id`, `page`), the versions compared with `COALESCE` so a null
+counts as one value. The `revision_changes` job writes it under an advisory lock
+on the pair and page; a retry or a second announcement finds the row and goes on from it.
+Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | `uuid` | PK | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `document_id`, `version_id` | `uuid` | FK `documents` (with the org) and `document_versions`, ON DELETE CASCADE | The newer revision |
+| `older_document_id`, `older_version_id` | `uuid` | same | The one it replaces: the version before on a same-name version, another document on a confirmed link |
+| `revision_number` | `integer` | | The newer revision's number on its sheet |
+| `page` | `integer` | NOT NULL, ≥ 1 | |
+| `state` | `text` | `pending`, `aligned`, `failed` | Only an aligned page writes items |
+| `reasons` | `jsonb` | array | Why a page failed: `[{ reason, side, count }]` |
+| `aligned_by` | `text` | `texts`, `same_page`, `points`; set when aligned | |
+| `points`, `points_by` | `jsonb`, `text` | both or neither | Two grid points a person picked on each revision, and who; set only while the page is failed |
+| `matrix`, `anchors`, `grid`, `max_deviation_mm`, `detects_from_mm`, `scale`, `title_block_excluded`, `not_compared` | | | How the pages were laid on each other and how well |
+| `differences`, `left_out` | `integer` | ≥ 0 | Differences found, and those counted but not listed |
+| `answers` | `jsonb` | array | What the revision did at each open mark of the revision before: `[{ annotationId, state, placed }]` |
+| `compared_at`, `created_at`, `updated_at` | `timestamptz` | | |
+
+**`document_annotations.found_in`, `found_at`**: the comparison a change item
+came from (FK, ON DELETE SET NULL) and its index in that page's list. Unique
+together where `found_in` is set, so a difference is written once whatever
+reruns; `found_at` only on `kind = 'change'`.
+
+**`annotation_bulk_notes`**: "noted 10 in Unit 4 · 13 Jan", one row for a
+person noting many changes at once. `grouped_by` is `all`, `area` or `kind`, with
+a `label` (1 to 60 characters) exactly when not `all`; `noted` ≥ 1 and `skipped`
+(the guarded changes left for a look). FK `documents` with the org, ON DELETE
+CASCADE; behind `secure_table`. **`annotation_notes.bulk_note_id`** points each
+note at its bulk note (ON DELETE SET NULL).
+
+The down drops both tables and the three columns; the change items stay,
+without their trace to a comparison.
+
+---
+
 ## project_memory.restricted_folder_ids (migration 0113, ADR-0087, ADR-0088)
 
 The table itself is described in

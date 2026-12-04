@@ -93,6 +93,9 @@ export const documentAnnotations = pgTable(
     doneIn: text('done_in'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     change: jsonb('change').$type<ChangeFacts>(),
+    /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0215). */
+    foundIn: uuid('found_in'),
+    foundAt: integer('found_at'),
   },
   (table) => ({
     documentFk: foreignKey({

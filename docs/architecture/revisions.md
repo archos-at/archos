@@ -728,6 +728,53 @@ wording of a turn the workspace wrote (`SENDER_WRITTEN_TRIGGERS` in
 `common/question_language.py`): before, the English instruction made the turn
 English and the marks followed whatever the sheet printed.
 
+## A new revision's unasked changes are items
+
+Every new revision of a PDF drawing is laid on the one it replaces, and each
+difference nobody asked for becomes a numbered review item, `kind = 'change'`
+([ADR-0215](../adr/0215-a-revisions-unasked-differences-are-items.md)). It needs
+no switch and no model: the comparison is geometry only, from the two files.
+
+1. **Queued.** `notifyNewRevision` queues a `revision_changes` job in the same
+   transaction that claims the announcement, for a same-name version and for a
+   confirmed link alike (`planRevisionChanges` in
+   `apps/workspace/bff/drawing-reviews/changes-queue.ts`). The job id is uuid5
+   of the pair, so a second announcement or a retry queues nothing new.
+2. **As the person who made it.** The job runs as the announcement's actor
+   (`resolvePinnedRequesterSession`), reads both documents through
+   `SCREENED_ONLY` and stops while either revision's bytes are held. A
+   same-name version is compared with the version before it; a confirmed link
+   with the older document's published version.
+3. **Laid on each other.** `POST /v1/revision-items` (`agent.knowledge.revision_items`)
+   aligns each page by the texts both print once, else by the page itself,
+   else by two grid points a person picked. Per page it answers `aligned`, with
+   how (`aligned_by`, the grid labels, the largest deviation in mm on paper, the
+   shift it detects from), the differences found and the open marks of the
+   older revision answered (`changed_here`, `no_change_here`, `drawn_elsewhere`,
+   `not_found`); or `failed`, with its reasons (`scanned`, `axes_unread`,
+   `page_size`, `few_shared`, `too_different`, `points_apart`, …). At most 12
+   pages and 60 changes per page are listed; the rest are counted (`left_out`).
+4. **Kept.** One `revision_comparisons` row per page of the pair holds that
+   answer. Only an aligned page writes items: each difference is one item,
+   shared with every guest of the round, numbered after the highest number the
+   sheet's earlier documents gave (`sheetNumberFloor`), and written once
+   (`found_in`, `found_at`), whatever reruns.
+5. **A failed page.** The panel says why and that nothing is listed or pinned.
+   Where two points can help (`axes_unread`, `page_size`, `few_shared`,
+   `points_apart`), a person with write access picks the same two grid points on
+   each revision (`POST /api/documents/{id}/review/changes/align`); the page
+   goes back to `pending` and the job runs again with them.
+
+The panel reads it through `GET /api/documents/{id}/review/changes`
+(`readRevisionChanges`): the current version's comparisons, the answers on the
+aligned pages, the revision's number and uploader, and the bulk notes. The
+header counts the unasked changes and the asked items the revision touched
+(`changesHeader` in `ui/features/documents/lib/revision-changes.ts`); the lens
+narrows the list to those and counts the rest under "Also waiting on you", so
+nothing open drops out of a count. Noting by area or by kind skips the guarded
+changes (a level, a dimension, a fire rating) and records one bulk note
+(`annotation_bulk_notes`).
+
 ## Privacy
 
 | Rule | Where it holds |
@@ -848,7 +895,14 @@ sequenceDiagram
   comparison only (the TODO in `components/document-revisions.tsx`). Linked
   documents under different names compare visually.
 - **Compare is page for page.** Page `n` of the older Fassung meets page `n` of
-  the newer one. A sheet added in the middle shifts every pair after it.
+  the newer one. A sheet added in the middle shifts every pair after it. The
+  change items share this.
+- **Only a moved piece has a dashed line of the revision before.** A change in
+  place has no other place to draw: its card leaves the dashed line out, and the
+  older revision is seen by holding B. A moved piece keeps where it stood
+  (`change.beforeBox`, drawn by `ChangeBeforeOutline`).
+- **The number floor covers the change items only.** A mark a person sets on a
+  replacing file still counts from that file's own highest number.
 - **Geometry is exact for what the file holds, not for what it shows.** A wall
   plotted as a filled polygon is read by its edges; AutoCAD SHX text is linework,
   so its change reads as „Linien geändert“, not as old and new text; a raster
