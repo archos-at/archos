@@ -830,6 +830,51 @@ sequenceDiagram
     KL-->>AG: chain, newest first, with change lines
 ```
 
+## Revisions in the drawing review
+
+The drawing view counts revisions as the versions of ONE document
+(`document_versions`, `published` and `superseded`), numbered by
+`version_number`, the number a review round names (`drawing_reviews.version_id`,
+ADR-0210). A Fassung link across file names (above) is not a revision here.
+
+**The list** (`GET /api/documents/{id}/revisions`, `listSheetRevisions` in
+`bff/documents/sheet-revisions.ts`) reads the versions, the sheet's items and
+its rounds after `getAccessibleDocument` read the sheet. Per revision:
+
+- **Title block.** `document_versions.title_block_code` and
+  `title_block_issued_on` (migration 0302). The knowledge layer reads only the
+  current bytes, so the reading is kept on the version the first time the list or
+  an upload check sees it while its `content_hash` still matches
+  (`currentTitleBlock` in `revision-title-block.ts`); a revision replaced before
+  anyone looked has none and the row says „uploaded“ instead of „issued“.
+- **Review.** The round whose revision number is this one, else a round started
+  while this revision was current.
+- **What it brought** (`broughtBy` in `sheet-revision-facts.ts`): items of kind
+  `change` raised on it, and items marked done while it was current.
+
+**One revision** (`GET /api/documents/{id}/revisions/{versionId}`,
+`readSheetRevision`) answers its review read-only and its items: those raised on
+it (by `version_id`, else by when they were raised) and those earlier revisions
+still had open when it came. Each is `open` or `closed` as of `asOf`: when the
+revision after it was replaced in turn, so what the next revision did about an
+item counts („closed in Revision 3“ on Revision 2); for the current revision and
+the one before it, now. The client cuts replies, notes and done marks at the
+same moment and makes every item read-only (`asTheyStood` in
+`ui/features/documents/lib/sheet-revisions.ts`); the file comes from
+`/api/documents/{id}/file?versionId=`.
+
+**The older-file check.** An upload that replaces a document (`destinationFor`
+answers `replace` in `shelf-upload.ts`) and asked to be warned
+(`olderRevision: warn`, the default of `POST /api/documents/{id}/revisions`,
+opt-in on `POST /api/documents/upload`) reads the file's text layer on the page
+and in the box where the page map found the sheet's title block
+(`readUploadedTitleBlock`, pdf.js, at most 2.5 s) and compares it with the
+current revision's (`isOlderTitleBlock`): a lower code of the same kind is
+older, a higher one never; equal or incomparable codes fall to the issue dates.
+Older is a `409` with `details.reason = older_title_block` and both readings;
+the person answers with `olderRevision: accept`. No reading on either side, no
+warning.
+
 ## Known gaps
 
 - **An earlier upload superseded before migration 0131 may stay closed to
@@ -862,6 +907,11 @@ sequenceDiagram
   changed dimension, and the UI says so. Only what a title block prints (number,
   Index, scale) comes from the sheets themselves. The visual marks are the check on the
   page itself.
+- **A revision's title block is kept only once someone looks.** Nothing stamps
+  it when ingestion finishes, so a revision replaced before the list or an
+  upload check read it carries no code or date.
+- **The older-file check covers the same document only.** An upload that
+  continues another document through `revisionOf` is not compared.
 - **One title block per document.** The first page that names the document or its
   state is stored. A set of sheets under one file name has one number and one
   Index.

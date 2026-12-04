@@ -26,6 +26,7 @@ import { resolveRevisionOf, type RevisionOfIgnoredReason } from './revision-uplo
 import { documentNameKey } from './name-match'
 import { NameConflictError, nameConflictWith } from './name-conflict'
 import type { NameConflictResolution } from './name-conflict-wire'
+import type { OlderRevisionChoice } from './sheet-revisions-wire'
 import { refuseUnseenHolder } from './name-holder'
 import { normalizeOriginPath, sanitizeOriginPath } from './origin-path'
 import { resolveShelfFolderPath } from './folder-path'
@@ -61,6 +62,8 @@ export interface ShelfUploadInput {
   mailOrigin?: MailOriginIngestFacts
   originConversationId?: string | null
   onConflict: UploadConflictPolicy
+  /** `warn` refuses a file that becomes the next revision while its title block reads older than the current one. */
+  olderRevision?: OlderRevisionChoice
 }
 
 export type UploadConflictPolicy = NameConflictResolution | 'refuse'
@@ -163,6 +166,7 @@ interface PlaceUploadInput {
   revisionOfId: string | null
   revisionOfIgnored: RevisionOfIgnoredReason | null
   onConflict: UploadConflictPolicy
+  olderRevision: OlderRevisionChoice
   screeningOverridden: NameGateResult['overridden']
 }
 
@@ -178,6 +182,17 @@ function namePlace(collectionName: string, folderId: string | null): DocumentNam
 
 function sameBytesReadable(holder: LiveDocumentNameHolder, contentHash: string): boolean {
   return holder.contentHash === contentHash && documentReadFamily(holder.status) === 'readable'
+}
+
+async function refuseOlderRevision(session: AuthorizedSession, documentId: string, file: File): Promise<void> {
+  const [{ getAccessibleDocument }, { olderTitleBlockOf }, { OlderTitleBlockError }] = await Promise.all([
+    import('./access'),
+    import('./revision-title-block'),
+    import('./older-revision'),
+  ])
+  const current = await getAccessibleDocument(session, documentId, 'read').catch(() => null)
+  const older = current ? await olderTitleBlockOf(session, current, file) : null
+  if (older) throw new OlderTitleBlockError(older)
 }
 
 async function destinationFor(session: AuthorizedSession, input: PlaceUploadInput): Promise<Destination> {
@@ -209,6 +224,7 @@ function placeUpload(session: AuthorizedSession, input: PlaceUploadInput): Promi
   return retryRacedUpload(async (): Promise<Placed> => {
     const destination = await destinationFor(session, input)
     if (destination.kind !== 'new' && destination.kind !== 'replace') return destination
+    if (destination.kind === 'replace' && input.olderRevision === 'warn') await refuseOlderRevision(session, destination.holder.id, file)
     const superseded = destination.kind === 'replace'
     const documentId = superseded ? destination.holder.id : crypto.randomUUID()
     const filename = superseded ? destination.holder.filename : destination.filename
@@ -322,6 +338,7 @@ async function prepareUpload(
     revisionOfId: revision.revisionOf ? (input.revisionOf ?? null) : null,
     revisionOfIgnored: revision.ignored,
     onConflict: input.onConflict,
+    olderRevision: input.olderRevision ?? 'accept',
     screeningOverridden: nameGate.overridden,
   }
 }

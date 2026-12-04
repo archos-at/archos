@@ -3,6 +3,7 @@ import { DOCUMENT_UPLOAD_LIMIT } from '@/lib/limits'
 import { BadRequestError } from '@/lib/api/errors'
 import { readRevisionOf } from '@/lib/documents/revision-upload'
 import { readNameConflictResolution } from '@/lib/documents/name-conflict'
+import { readOlderRevisionChoice } from '@/lib/documents/older-revision'
 import type { UploadConflictPolicy } from '@/lib/documents/shelf-upload'
 import { uploadDocument } from '@/lib/documents/document-dispatch'
 import { SHELF_SCOPES, shelfOf } from '@/lib/documents/shelf-scope'
@@ -39,6 +40,7 @@ export const POST = apiRoute(
       revisionOf: readRevisionOf(formData.get('revisionOf') ?? formData.get('fassungOf')),
       originConversationId: text(formData.get('originConversationId')) ?? null,
       onConflict,
+      olderRevision: readOlderRevisionChoice(formData.get('olderRevision')),
     }
     const { originConversationId } = input
     if (originConversationId) {
