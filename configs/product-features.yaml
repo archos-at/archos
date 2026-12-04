@@ -175,7 +175,7 @@ features:
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [canvas__mark, canvas__marks]
-    clicks: [inline-annotate, review-dock-select, review-dock-comment, review-dock-ask, review-card-close, review-with-agent]
+    clicks: [inline-annotate, review-dock-select, review-dock-comment, review-dock-ask, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes]
   - id: docs.plan_checks
     capability: Documents and the Ablage
     label: Plan checks

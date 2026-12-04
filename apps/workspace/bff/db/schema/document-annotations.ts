@@ -29,6 +29,9 @@ import {
   type AnnotationStatus,
   type MarkMention,
   type AgentWakeStatus,
+  type ChangeFacts,
+  type DoneHow,
+  DONE_HOWS,
   type AgentWakeTrigger,
 } from '@/lib/annotations/types'
 import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
@@ -82,6 +85,14 @@ export const documentAnnotations = pgTable(
     delegatedBy: text('delegated_by'),
     delegatedAt: timestamp('delegated_at', { withTimezone: true }),
     carriedFromId: uuid('carried_from_id'),
+    title: text('title'),
+    sharedWith: text('shared_with').array().notNull().default(sql`'{}'::text[]`),
+    doneBy: text('done_by'),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    doneHow: text('done_how').$type<DoneHow>(),
+    doneIn: text('done_in'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    change: jsonb('change').$type<ChangeFacts>(),
   },
   (table) => ({
     documentFk: foreignKey({
@@ -143,8 +154,29 @@ export const documentAnnotations = pgTable(
     ),
     agentNeedsAPerson: check(
       'document_annotations_agent_needs_a_person',
-      sql`${table.authorKind} = 'person' OR ${table.status} IN ('proposed', 'dismissed') OR ${table.acceptedBy} IS NOT NULL`
+      sql`${table.authorKind} = 'person' OR ${table.status} IN ('proposed', 'dismissed') OR ${table.acceptedBy} IS NOT NULL OR ${table.kind} = 'change'`
     ),
+    changeIsFound: check(
+      'document_annotations_change_is_found',
+      sql`(${table.kind} = 'change') = (${table.change} IS NOT NULL) AND (${table.kind} <> 'change' OR ${table.authorKind} <> 'person')`
+    ),
+    titleLength: check(
+      'document_annotations_title_length',
+      sql`${table.title} IS NULL OR char_length(btrim(${table.title})) BETWEEN 1 AND 120`
+    ),
+    sharedWithBounded: check('document_annotations_shared_with_bounded', sql`cardinality(${table.sharedWith}) <= 50`),
+    doneComplete: check('document_annotations_done_complete', sql`(${table.doneBy} IS NULL) = (${table.doneAt} IS NULL)`),
+    doneHowKnown: check(
+      'document_annotations_done_how_known',
+      sql`${table.doneHow} IS NULL OR (${table.doneAt} IS NOT NULL AND ${table.doneHow} IN (${list(DONE_HOWS)}))`
+    ),
+    doneWhileOpen: check('document_annotations_done_while_open', sql`${table.doneAt} IS NULL OR ${table.status} IN ('open', 'resolved')`),
+    doneInBounded: check(
+      'document_annotations_done_in_bounded',
+      sql`${table.doneIn} IS NULL OR (${table.doneAt} IS NOT NULL AND char_length(btrim(${table.doneIn})) BETWEEN 1 AND 120)`
+    ),
+    sentAfterDone: check('document_annotations_sent_after_done', sql`${table.sentAt} IS NULL OR ${table.doneAt} IS NOT NULL`),
+    changeShape: check('document_annotations_change_shape', sql`${table.change} IS NULL OR jsonb_typeof(${table.change}) = 'object'`),
     closingComplete: check(
       'document_annotations_closing_complete',
       sql`(${table.status} IN ('resolved', 'dismissed')) = (${table.closedBy} IS NOT NULL) AND (${table.closedBy} IS NULL) = (${table.closedAt} IS NULL)`

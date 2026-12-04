@@ -8,6 +8,7 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { replacingDocumentOf } from './carry'
+import { findReview } from '@/lib/drawing-reviews/repository'
 import {
   findDocumentAnnotation,
   listFindingSiblings,
@@ -34,6 +35,17 @@ type Names = ReadonlyMap<string, { name: string }>
 
 export async function directoryNames(organizationId: string): Promise<Names> {
   return loadOrganizationDirectory(organizationId).catch(() => new Map())
+}
+
+/** The directory knows the office; a review's guests are named by the review. */
+async function namesFor(organizationId: string, documentId: string, directory?: Names): Promise<Names> {
+  const [known, review] = await Promise.all([
+    directory ?? directoryNames(organizationId),
+    findReview(organizationId, documentId).catch(() => null),
+  ])
+  const guests = (review?.people ?? []).filter((person) => person.external)
+  if (guests.length === 0) return known
+  return new Map([...known, ...guests.map((person) => [person.personId, { name: person.name }] as const)])
 }
 
 const nameOf = (names: Names, userId: string | null) => (userId ? (names.get(userId)?.name ?? null) : null)
@@ -85,9 +97,19 @@ export function toView(
     points: record.points ?? null,
     reading: record.reading ?? null,
     kind: record.kind,
+    title: record.title ?? null,
     body: record.body,
     mentions: record.mentions,
     basis: record.basis,
+    sharedWith: record.sharedWith ?? [],
+    doneBy: record.doneBy ?? null,
+    doneByName: nameOf(names, record.doneBy ?? null),
+    doneAt: record.doneAt ? record.doneAt.toISOString() : null,
+    doneHow: record.doneHow ?? null,
+    doneIn: record.doneIn ?? null,
+    sentAt: record.sentAt ? record.sentAt.toISOString() : null,
+    change: record.change ?? null,
+    notedBy: (record.notes ?? []).map((note) => ({ personId: note.personId, name: nameOf(names, note.personId), notedAt: note.notedAt.toISOString() })),
     finding: record.finding ?? null,
     findingGroupId: record.findingGroupId ?? null,
     subject: record.findingSubject ?? null,
@@ -195,7 +217,7 @@ export async function viewOf(session: AuthorizedSession, doc: Document, annotati
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!record) throw new NotFoundError()
   const [names, wakes, work, linked, carryWay, photos] = await Promise.all([
-    directoryNames(session.organizationId),
+    namesFor(session.organizationId, doc.id),
     wakeSpansFor(session.organizationId, doc.id, [record]),
     latestWakesFor(session.organizationId, doc.id, record.id),
     linkedDocuments(session, [record]),
@@ -212,7 +234,7 @@ export async function documentAnnotationViews(
   { writable, names }: { writable: boolean; names?: Names }
 ): Promise<AnnotationView[]> {
   const [directory, wakes, work, linked, carryWay, photos] = await Promise.all([
-    names ?? directoryNames(session.organizationId),
+    namesFor(session.organizationId, doc.id, names),
     wakeSpansFor(session.organizationId, doc.id, records),
     latestWakesFor(session.organizationId, doc.id),
     linkedDocuments(session, records),

@@ -17,6 +17,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useTranslations } from '@/i18n'
+import { isAgentKind } from '@/lib/agent-kind'
+import type { AnnotationView } from '@/lib/annotations/types'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { downloadFetched } from '@/lib/browser-download'
@@ -40,6 +42,23 @@ import {
 import { reviewToast } from './review-toaster'
 
 const keepOpen = (event: Event) => event.preventDefault()
+
+/** The export menu for these marks; nothing when there is nothing to export. */
+export function exportMenuFor(
+  annotations: readonly AnnotationView[],
+  documentId: string,
+  filing: { target: ProtocolFilingTarget; documentName: string } | null
+): JSX.Element | null {
+  if (annotations.length === 0) return null
+  return (
+    <ReviewExportMenu
+      documentId={documentId}
+      hasRevisions={annotations.some((annotation) => !annotation.onCurrentRevision)}
+      hasProposals={annotations.some((annotation) => isAgentKind(annotation.authorKind) && !annotation.acceptedBy)}
+      filing={filing}
+    />
+  )
+}
 
 export function ReviewExportMenu({
   documentId,

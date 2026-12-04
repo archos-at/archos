@@ -169,9 +169,9 @@ describe('the tools', () => {
     const tools = await screen.findByTestId('review-tools')
     expect(within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('review-tools')).toBe(tools)
     await waitFor(() => expect(tools).toHaveAttribute('data-variant', 'intro'))
-    expect(within(tools).getByText('Comment')).toBeInTheDocument()
-    expect(within(tools).getByText('Area')).toBeInTheDocument()
-    expect(within(tools).getByText('R')).toBeInTheDocument()
+    expect(within(tools).getByText('Annotate')).toBeInTheDocument()
+    expect(within(tools).getByText(`Ask ${PRODUCT_NAME}`)).toBeInTheDocument()
+    expect(within(tools).getByText('C')).toBeInTheDocument()
 
     await userEvent.click(within(tools).getByTestId('review-tools-fold'))
     expect(screen.getByTestId('review-tools')).toHaveAttribute('data-variant', 'icons')
@@ -185,23 +185,22 @@ describe('the tools', () => {
   it('arms the tool the review was opened with, and says what it does next', async () => {
     serve([])
     render(<Host initialTool="point" />)
-    await waitFor(() => expect(screen.getByTestId('review-tool-point')).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(screen.getByTestId('review-tool-annotate')).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByTestId('review-tool-hint')).toHaveTextContent('Click the place · Esc cancels')
   })
 
-  it.each(['region', 'point'] as const)('puts the %s tool down when it is picked again: the palette is back on „Auswählen“', async (tool) => {
+  it('puts Annotate down when it is picked again: the palette is back on selecting', async () => {
     serve([])
     render(<Host />)
     await screen.findByTestId('review-empty')
-    const button = screen.getByTestId(`review-tool-${tool}`)
+    const button = screen.getByTestId('review-tool-annotate')
 
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('review-tool-select')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('review-tool-hint')).toHaveTextContent('Drag a frame around the detail · Esc cancels')
 
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('review-tool-select')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByTestId('review-tool-hint')).toBeNull()
   })
 
@@ -212,7 +211,7 @@ describe('the tools', () => {
     const bubble = screen.getByTestId('cursor-chat')
     expect(bubble.className).not.toContain('rounded-tl-sm')
     const glyph = (testId: string) => screen.getByTestId(testId).querySelector('svg')?.getAttribute('class')
-    expect(glyph('review-tool-chat')).not.toEqual(glyph('review-tool-point'))
+    expect(glyph('review-tool-chat')).not.toEqual(glyph('review-tool-annotate'))
   })
 })
 
@@ -326,11 +325,13 @@ describe('the review on a page of its own', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     render(<Host popoutHref="/projects/p1/files?doc=doc_1&review=1" />)
 
+    await userEvent.click(await screen.findByTestId('review-more'))
     await userEvent.click(await screen.findByTestId('review-popout'))
     expect(opened).toHaveBeenCalledWith('/projects/p1/files?doc=doc_1&review=1', '_blank', 'popup,width=1440,height=900')
 
+    await userEvent.click(screen.getByTestId('review-more'))
     await act(async () => {
-      await userEvent.click(screen.getByTestId('review-copy-link'))
+      await userEvent.click(await screen.findByTestId('review-copy-link'))
     })
     expect(writeText).toHaveBeenCalledWith(new URL('/projects/p1/files?doc=doc_1&review=1', window.location.href).toString())
   })
@@ -363,10 +364,10 @@ describe('Escape', () => {
 
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByTestId('review-draft')).toBeNull())
-    expect(screen.getByTestId('review-tool-point')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('review-tool-annotate')).toHaveAttribute('aria-pressed', 'true')
 
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByTestId('review-tool-point')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('review-tool-annotate')).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(screen.getByTestId('review-row'))
     expect(await screen.findByTestId('review-thread')).toBeInTheDocument()
@@ -475,11 +476,12 @@ describe("the keyboard's crosshair", () => {
     expect(aim).toHaveTextContent('Page 1, 53 % from the left, 55 % from the top')
     await userEvent.keyboard('{Enter}')
 
-    const body = await screen.findByTestId('review-draft-body')
-    await waitFor(() => expect(body).toHaveFocus())
+    const title = await screen.findByTestId('review-draft-title')
+    await waitFor(() => expect(title).toHaveFocus())
     expect(screen.queryByRole('radio')).toBeNull()
-    expect(screen.getByTestId('thread-kind-hint')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('thread-kind-defect')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('review-draft-kind')).toHaveTextContent('Correction')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByTestId('review-draft-body')).toHaveFocus())
     await userEvent.keyboard('Kote fehlt{Enter}')
     await waitFor(() => expect(created).toHaveLength(1))
     expect(created[0]).toMatchObject({ page: 1, shape: 'point', x: 0.53, y: 0.55 })
@@ -520,7 +522,7 @@ describe("the keyboard's crosshair", () => {
     serve([])
     render(<Host />)
     await screen.findByTestId('review-empty')
-    await userEvent.click(screen.getByTestId('review-tool-point'))
+    await userEvent.click(screen.getByTestId('review-tool-annotate'))
     expect(screen.queryByTestId('review-aim')).toBeNull()
   })
 })
@@ -529,7 +531,7 @@ describe('the focus', () => {
   it('goes into a card a key opened, and back to what had it when the card closes', async () => {
     serve([view({ id: 'ann_1' })])
     render(<Host />)
-    const trigger = await screen.findByTestId('review-filter-mine')
+    const trigger = await screen.findByTestId('review-group-toggle')
     trigger.focus()
 
     await userEvent.keyboard('j')
@@ -564,14 +566,14 @@ describe('the focus', () => {
     await screen.findByTestId('review-row')
 
     await userEvent.keyboard('j')
-    const card = await screen.findByRole('dialog', { name: /Defect\s*#1/ })
+    const card = await screen.findByRole('dialog', { name: /Correction\s*#1/ })
     await waitFor(() => expect(card).toHaveFocus())
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard(' ')
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
     expect(patched).toEqual([])
-    expect(screen.getByTestId('thread-resolve')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /Correction\s*#1/ })).toBeInTheDocument()
   })
 
   it('answers a key that lands on the card already open at once, and leaves nothing for a later click to take', async () => {
@@ -615,26 +617,24 @@ describe('pins and cards to a screen reader', () => {
     expect(proposal).not.toHaveAttribute('aria-pressed')
 
     await userEvent.click(pins[0] as HTMLElement)
-    expect(await screen.findByRole('dialog', { name: /Defect\s*#1/ })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: /Correction\s*#1/ })).toBeInTheDocument()
     expect(pins[0]).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('the list filter and the kinds are buttons that say which is on, not tabs or radios without arrow keys', async () => {
-    serve([view({ id: 'ann_1' })])
+  it('opens one group of the list at a time with a disclosure button, never tabs, its count in the text face (ticket #38)', async () => {
+    serve([view({ id: 'ann_1' }), view({ id: 'ann_2', number: 2, status: 'resolved' })])
     render(<Host />)
     await screen.findByTestId('review-row')
     expect(screen.queryByRole('tab')).toBeNull()
-    expect(screen.getByTestId('review-filter-open')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('review-filter-closed')).toHaveAttribute('aria-pressed', 'false')
-  })
+    const [open, closed] = screen.getAllByTestId('review-group-toggle')
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    expect(closed).toHaveAttribute('aria-expanded', 'false')
+    expect(closed).toHaveTextContent(/^Closed · 1$/)
+    expect(closed.querySelector('.font-mono')).toBeNull()
 
-  it('shows a filter its count only above zero, never a 0 in the slashed mono face (ticket #38)', async () => {
-    serve([view({ id: 'ann_1' })])
-    render(<Host />)
-    await screen.findByTestId('review-row')
-    expect(screen.getByTestId('review-filter-open')).toHaveTextContent(/^Open1$/)
-    expect(screen.getByTestId('review-filter-closed')).toHaveTextContent(/^Done$/)
-    expect(screen.getByTestId('review-filter-open').querySelector('.font-mono')).toBeNull()
+    await userEvent.click(closed)
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    expect(closed).toHaveAttribute('aria-expanded', 'true')
   })
 })
 
@@ -642,14 +642,14 @@ describe('the tools spelled out, on a narrow stage', () => {
   it('fold to their glyphs under ~1000px of stage, the names kept for a screen reader', async () => {
     serve([])
     render(<Host />)
-    const point = await screen.findByTestId('review-tool-point')
+    const point = await screen.findByTestId('review-tool-annotate')
     expect(screen.getByTestId('review-tools')).toHaveAttribute('data-variant', 'intro')
-    expect(point).toHaveAccessibleName('Comment')
+    expect(point).toHaveAccessibleName('Annotate')
     expect(point.className).toMatch(/@max-5xl:w-7/)
     const label = within(point).getByText((_, node) => node?.tagName === 'SPAN' && node.className.includes('@max-5xl:sr-only'))
     expect(label).toBeInTheDocument()
     await userEvent.hover(point)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Comment\s*C/)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Annotate\s*C/)
   })
 })
 
@@ -700,7 +700,7 @@ describe('the list beside the sheet', () => {
 
     serve([view({ id: 'a1' })])
     act(() => reread.current?.())
-    await waitFor(() => expect(toggle()).toHaveTextContent(/^1$/))
+    await waitFor(() => expect(toggle()).toHaveAccessibleName(/^Annotations: 1 open annotation/))
     expect(column()).not.toBeVisible()
   })
 })
@@ -728,7 +728,6 @@ describe('the list on a phone', () => {
     render(<Host />)
     await screen.findAllByTestId('review-row')
     const button = screen.getByTestId('review-list-open')
-    expect(button).toHaveTextContent(/^2$/)
     expect(button).toHaveAccessibleName(`Annotations: 2 open annotations and 1 proposal from ${PRODUCT_NAME}`)
   })
 

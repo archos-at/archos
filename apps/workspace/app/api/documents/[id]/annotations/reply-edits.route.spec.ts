@@ -86,6 +86,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { POST as reply } from './[annotationId]/replies/route'
 import { DELETE as remove, PATCH as patch } from './[annotationId]/replies/[replyId]/route'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -149,6 +150,7 @@ const replyRow = (patch: Partial<DocumentAnnotationReplyRow> = {}): DocumentAnno
 })
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',

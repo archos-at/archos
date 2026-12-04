@@ -22,7 +22,7 @@ import {
   ReviewPageLayer,
   selectionTagged,
 } from './review-page-layer'
-import { tabCounts } from './review-panel'
+import { ballGroups } from '../../lib/review-balls'
 import { fixedStore } from '@/features/realtime/use-channel'
 
 const ANNA: RoomPeer = { peerId: 'tab-anna', userId: 'user_anna', name: 'Anna Berger', kind: 'person' }
@@ -76,7 +76,7 @@ function reviewWith(peers: RoomPeerState[], annotations: AnnotationView[] = []):
     draft: null,
     selectedId: null,
     hoveredId: null,
-    filter: 'open',
+    focus: null,
     room: room as DocumentReview['room'],
     piloti: agent as DocumentReview['piloti'],
     select: () => {},
@@ -244,14 +244,21 @@ describe('the list counts', () => {
     { status: 'open', shape: 'polygon', assigneeUserId: null, createdBy: 'user_me' },
   ] as const
 
-  it('counts what „For you" leaves, so a tab never promises more than the list shows', () => {
-    expect(tabCounts(marks, { on: false, me: 'user_me' })).toEqual({ open: 2, proposed: 2, closed: 2 })
-    expect(tabCounts(marks, { on: true, me: 'user_me' })).toEqual({ open: 1, proposed: 0, closed: 1 })
+  const reader = { me: 'user_me', canDecide: true }
+  const grouped = (list: readonly (typeof marks)[number][]) => ballGroups(list as unknown as AnnotationView[], reader)
+
+  it('counts under each group what the list shows there, so a title never promises more than its rows', () => {
+    const { groups, closed } = grouped(marks)
+    expect(groups.map((group) => [group.key, group.marks.length])).toEqual([
+      ['you', 3],
+      ['unassigned', 1],
+    ])
+    expect(closed?.marks).toHaveLength(2)
   })
 
-  it('leaves a kept measurement out of every count: it is a fact on the sheet, not a to-do', () => {
+  it('leaves a kept measurement out of every group: it is a fact on the sheet, not a to-do', () => {
     const measured = marks.filter((mark) => mark.shape === 'line' || mark.shape === 'polygon')
-    expect(tabCounts(measured, { on: false, me: 'user_me' })).toEqual({ open: 0, proposed: 0, closed: 0 })
+    expect(grouped(measured)).toMatchObject({ groups: [], closed: null })
   })
 })
 

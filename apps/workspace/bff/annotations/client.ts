@@ -45,7 +45,7 @@ export class AnnotationRequestError extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   run: AnnotationFetch,
   path: string,
   init: RequestInit,
@@ -71,7 +71,7 @@ export interface WriteOptions {
   run?: AnnotationFetch
 }
 
-const json = (method: string, payload: unknown, peerId?: string | null): RequestInit => ({
+export const json = (method: string, payload: unknown, peerId?: string | null): RequestInit => ({
   method,
   headers: { 'content-type': 'application/json', ...(peerId ? { [ROOM_PEER_HEADER]: peerId } : {}) },
   body: JSON.stringify(payload),

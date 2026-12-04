@@ -79,6 +79,7 @@ import { delegationOfMark, delegationOf, takeBackAudit, auditHeldWake } from './
 import { carryToCurrent } from './annotation-carry'
 import { postReply } from './annotation-replies'
 import { holdBackSetAside, setAsideEarlier } from './set-aside'
+import { requireShareable } from '@/lib/drawing-reviews/service'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
@@ -105,6 +106,7 @@ export async function createAnnotation(
   const held = await holdBackSetAside(session, doc, [parsed])
   if (held.notRaised.length > 0) throw setAsideEarlier(held.notRaised)
   if (parsed.assigneeUserId) await requireAssignable(session, doc, parsed.assigneeUserId)
+  if (parsed.sharedWith?.length) await requireShareable(session, doc, parsed.sharedWith)
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { piloti: false })
   const reading = await keptReadingFor(session, doc, parsed)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
@@ -232,9 +234,11 @@ export function transition(
   if (!ANNOTATION_LIFECYCLE.canTransition(from, to) || (to === 'dismissed' && !dismissesByUpdate(from))) {
     throw new ConflictError(`An Anmerkung cannot go from ${from} to ${to}.`)
   }
-  if (to !== 'open') return { status: to, ...closed }
+  const undone = { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null }
+  if (to === 'resolved') return { status: to, ...closed }
+  if (to === 'dismissed') return { status: to, ...closed, ...undone }
   const accepts = from === 'proposed' || (from === 'dismissed' && isAgentKind(record.authorKind))
-  return { status: 'open', ...reopened, ...(accepts ? acceptance : {}) }
+  return { status: 'open', ...reopened, ...undone, ...(accepts ? acceptance : {}) }
 }
 
 export async function updateAnnotation(
@@ -267,8 +271,19 @@ export async function updateAnnotation(
     : []
 
   const now = new Date()
+  if (parsed.done !== undefined && (existing.kind === 'change' || existing.status !== 'open')) {
+    throw new ConflictError('Only open work is marked done.')
+  }
+  if (parsed.sharedWith !== undefined) await requireShareable(session, doc, parsed.sharedWith)
   const changes: AnnotationChanges = {
     ...(parsed.kind !== undefined && { kind: parsed.kind }),
+    ...(parsed.title !== undefined && { title: parsed.title }),
+    ...(parsed.sharedWith !== undefined && { sharedWith: [...new Set(parsed.sharedWith)] }),
+    ...(parsed.done !== undefined && {
+      done: parsed.done
+        ? { doneBy: session.userId, doneAt: now, doneHow: parsed.done.how, doneIn: parsed.done.in ?? null, sentAt: null }
+        : { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null },
+    }),
     ...(parsed.body !== undefined && { body: parsed.body }),
     ...(mentions !== undefined && { mentions }),
     ...(parsed.basis !== undefined && { basis: parsed.basis }),

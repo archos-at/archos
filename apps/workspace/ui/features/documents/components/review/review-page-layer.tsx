@@ -29,6 +29,7 @@ import { PageCompany } from './review-page-layer/page-company'
 import { isKeptMeasure, MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { PageMarks } from './review-page-layer/page-marks'
+import { focusDots } from '../../lib/review-balls'
 
 const LABEL_CLEARANCE_PX = 48
 
@@ -190,7 +191,7 @@ export function ReviewPageLayer({
     start: null,
     cancelled: false,
   })
-  const { annotations, tool, draft, selectedId, hoveredId, room, filter, findingFilter, piloti: agent, select, setDraft, hover, unread } = review
+  const { annotations, tool, draft, selectedId, hoveredId, room, focus, listed, findingFilter, piloti: agent, select, setDraft, hover, unread } = review
   const { sendCursor, sendDraft } = room
   const selfUserId = room.self?.userId ?? null
   const highlights = useStoreSelector(
@@ -237,16 +238,20 @@ export function ReviewPageLayer({
           annotation.page === page &&
           annotation.onCurrentRevision &&
           (annotation.id === selectedId ||
-            ((isLive(annotation) || (focused && filter === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
+            ((isLive(annotation) || (focused && focus === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
       ),
-    [annotations, page, focused, filter, selectedId, findingFilter]
+    [annotations, page, focused, focus, selectedId, findingFilter]
   )
   const ghosts = useMemo(
     () =>
-      focused && filter === 'open'
+      focused && focus !== 'closed'
         ? annotations.filter((annotation) => annotation.page === page && isGhostMark(annotation, review.documentId))
         : [],
-    [annotations, page, focused, filter, review.documentId]
+    [annotations, page, focused, focus, review.documentId]
+  )
+  const inFocus = useMemo(
+    () => (focused && focusDots(focus) ? new Set(listed.map((annotation) => annotation.id)) : null),
+    [focused, focus, listed]
   )
   const agentThinking = agent.asks.some((ask) => ask.status === 'thinking')
   const onPin = useCallback(
@@ -381,6 +386,7 @@ export function ReviewPageLayer({
       <PageMarks
         marks={ghosts}
         ghost
+        inFocus={inFocus}
         unread={unread}
         focused={focused}
         selectedId={selectedId}
@@ -391,11 +397,14 @@ export function ReviewPageLayer({
       />
       <PageMarks
         marks={pins}
+        inFocus={inFocus}
         unread={unread}
         focused={focused}
         selectedId={selectedId}
         hoveredId={hoveredId}
         selections={selections}
+        readerId={selfUserId}
+        canDecide={review.canAnnotate}
         onPin={onPin}
         onHover={hover}
       />

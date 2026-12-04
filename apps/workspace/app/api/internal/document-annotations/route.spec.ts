@@ -97,6 +97,7 @@ import type { AgentChangeRow } from '@/lib/db/schema/piloti-changes'
 import { isAgentKind } from '@/lib/agent-kind'
 import { findingLinkGroupId } from '@/lib/annotations/mark-values'
 import { POST } from './route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 const SECRET = 'test-internal-token-annotations'
 const DOC_ID = '11111111-1111-4111-8111-111111111111'
@@ -438,6 +439,7 @@ const NOTE = 'Erledigt: Die lichte Breite ist im Schnitt B-B mit 1,25 m kotiert.
 let marks: Map<string, AnnotationRecord>
 
 const record = (patch: Partial<AnnotationRecord> = {}): AnnotationRecord => ({
+  ...noRoundFacts(),
   id: MARK_ID,
   organizationId: 'org_1',
   documentId: DOC_ID,

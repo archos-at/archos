@@ -14,6 +14,7 @@ import { useAgentByline } from './agent-attribution'
 import { markInk, pinLabel } from './review-page-layer'
 import { isAgentKind } from '@/lib/agent-kind'
 import { FindingGlyph } from './finding-look'
+import { foundByAgent, waitsOn } from '../../lib/review-balls'
 
 export const markRowClassName = (selected = false): string =>
   cn(
@@ -34,6 +35,7 @@ export function MarkRowContent({
   unread = false,
   marker = 'author',
   columns = false,
+  canDecide = false,
 }: {
   annotation: AnnotationView
   viewerId: string | null
@@ -41,6 +43,8 @@ export function MarkRowContent({
   unread?: boolean
   marker?: 'author' | 'verdict'
   columns?: boolean
+  /** May decide the agent's proposals, whose pins then fill as waiting on the reader. */
+  canDecide?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -108,6 +112,8 @@ export function MarkRowContent({
           color={marker === 'author' ? markInk(annotation) : needsReader ? VERDICT_RING.needsYou : VERDICT_RING.ink}
           className={cn(marker === 'verdict' && 'bg-sheet text-foreground shadow-none', marker === 'verdict' && !needsReader && 'border-[1.5px]')}
           proposed={annotation.status === 'proposed'}
+          found={foundByAgent(annotation)}
+          forYou={marker === 'author' && waitsOn(annotation, { me: viewerId, canDecide })}
           done={!isLive(annotation)}
           unread={unread}
         />

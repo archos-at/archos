@@ -2,6 +2,7 @@ import type {
   AnnotationAuthor,
   AnnotationKind,
   AnnotationStatus,
+  PersonKind,
   UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
 import type { CardDecision } from '../card-decision'
@@ -157,7 +158,7 @@ export function activityCounts(items: readonly CanvasActivityItem[]): {
   }
 }
 
-const isKind = (value: string | null | undefined): value is AnnotationKind =>
+const isKind = (value: string | null | undefined): value is PersonKind =>
   value === 'hint' || value === 'question' || value === 'defect'
 
 const isReversible = (value: string | null | undefined): value is 'open' | 'resolved' =>

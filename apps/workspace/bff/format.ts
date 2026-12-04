@@ -183,6 +183,18 @@ export const formatCalendarDay = (day: string, locale?: string): string => {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
 }
 
+/** A day as a list line says it: "9 Dec" or "09.12.", with the year only when it is not this one. */
+export const formatShortDay = (day: string, locale?: string, today: string = localCalendarDay()): string => {
+  const date = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) return day
+  const german = (locale ?? '').toLowerCase().startsWith('de')
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
+  if (german) {
+    return new Intl.DateTimeFormat('de-AT', { day: '2-digit', month: '2-digit', year, timeZone: 'UTC' }).format(date)
+  }
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(date)
+}
+
 export const formatAbsoluteTime = (isoDate: string, locale?: string, timeZone?: string): string => {
   const date = new Date(isoDate)
   if (Number.isNaN(date.getTime())) return isoDate

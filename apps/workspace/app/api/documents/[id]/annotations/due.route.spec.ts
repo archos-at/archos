@@ -61,6 +61,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 import { POST as create } from './route'
 import { PATCH as patch } from './[annotationId]/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -93,6 +94,7 @@ const DOC = {
 } as Partial<Document> as Document
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',

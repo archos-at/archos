@@ -3,7 +3,6 @@ import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import type { RevisionRef } from '@/lib/documents/revision-links'
 
 export type ReviewTool = 'select' | 'point' | 'region' | 'ask' | 'measure'
-export type ReviewFilter = 'open' | 'closed'
 
 export interface ReviewRevision {
   replacedBy: RevisionRef | null

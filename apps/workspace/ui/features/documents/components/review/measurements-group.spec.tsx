@@ -38,12 +38,11 @@ describe('a kept measurement is a fact on the sheet, not an open item', () => {
     render(<Harness transport={scriptedRoom().transport} />)
 
     const group = await screen.findByTestId('review-measurements')
-    expect(screen.getByTestId('review-filter-open')).toHaveTextContent(/1$/)
+    expect(screen.getByRole('button', { name: 'Not assigned · 1' })).toBeInTheDocument()
     expect(screen.getAllByTestId('review-row')).toHaveLength(3)
     const rows = within(group).getAllByTestId('review-row')
     expect(rows).toHaveLength(2)
-    expect(within(rows[1]).getByTestId('mark-row-kind')).toHaveTextContent('Measurement')
-    expect(within(rows[1]).getByTestId('review-row-meta')).toHaveTextContent('Page 2')
+    expect(within(rows[1]).getByTestId('review-row-meta')).toHaveTextContent(/^Measurement · .* · Page 2$/)
   })
 
   it('offers neither Zuständige nor Frist nor Erledigt on its thread, and keeps reply and delete', async () => {

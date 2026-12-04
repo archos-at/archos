@@ -14,6 +14,7 @@ export interface AvatarStackPerson {
 }
 
 export const AVATAR_STACK_SIZES = {
+  xs: 'size-4.5 text-[8px]',
   sm: 'size-7 text-[10px]',
   md: 'size-8 text-xs',
 } as const

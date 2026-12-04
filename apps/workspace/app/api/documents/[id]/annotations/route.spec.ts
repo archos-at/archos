@@ -73,6 +73,7 @@ import { expectRegistered } from '@/test-utils/audit'
 import { GET as list, POST as create } from './route'
 import { DELETE as remove, GET as readOne, PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -125,6 +126,7 @@ const DOC = {
 } as Partial<Document> as Document
 
 const RECORD: AnnotationRecord = {
+  ...noRoundFacts(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -166,6 +168,7 @@ const RECORD: AnnotationRecord = {
 }
 
 const PROPOSAL: AnnotationRecord = {
+  ...noRoundFacts(),
   ...RECORD,
   id: 'ann_p',
   authorKind: 'piloti',

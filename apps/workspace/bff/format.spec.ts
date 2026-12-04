@@ -13,6 +13,7 @@ import {
   formatDurationShort,
   formatEur,
   formatMetres,
+  formatShortDay,
   formatTokens,
   formatTransferRate,
   formatUsd,
@@ -214,5 +215,14 @@ describe('formatByteProgress', () => {
     expect(formatByteProgress(3_000_000, 6_000_000, 'de')).toEqual({ done: '3,0', total: '6,0 MB' })
     expect(formatByteProgress(450_000, 6_000_000, 'en')).toEqual({ done: '0.5', total: '6.0 MB' })
     expect(formatByteProgress(120_000, 361_000, 'de')).toEqual({ done: '120', total: '361 kB' })
+  })
+})
+
+describe('formatShortDay', () => {
+  test('says a day of this year as a list line does, the year only for another one', () => {
+    expect(formatShortDay('2026-12-09', 'en', '2026-12-04')).toBe('9 Dec')
+    expect(formatShortDay('2026-12-09', 'de', '2026-12-04')).toBe('09.12.')
+    expect(formatShortDay('2025-12-09', 'en', '2026-12-04')).toBe('9 Dec 2025')
+    expect(formatShortDay('2025-12-09', 'de', '2026-12-04')).toBe('09.12.2025')
   })
 })

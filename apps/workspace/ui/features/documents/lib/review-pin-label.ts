@@ -12,7 +12,7 @@ export function pinLabel(
   },
   agentLine: string | undefined,
   openBy: readonly RoomPeerState[] | undefined,
-  { ghost = false, unread = false }: { ghost?: boolean; unread?: boolean } = {}
+  { ghost = false, unread = false, forYou = false }: { ghost?: boolean; unread?: boolean; forYou?: boolean } = {}
 ): string {
   const state =
     annotation.status === 'proposed'
@@ -37,6 +37,7 @@ export function pinLabel(
     annotation.finding ? t(`review.finding.states.${annotation.finding}`) : null,
     earlier,
     state,
+    forYou ? t('review.pinState.forYou') : null,
     unread ? t('review.pinState.unread') : null,
     agentLine,
     openBy && openBy.length > 0

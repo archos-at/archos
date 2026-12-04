@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject } from 'react'
 import { ArrowUp, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -30,6 +30,11 @@ import { useMentionablePeople } from '../../hooks/use-mentionable-people'
 export interface ComposerSend {
   piloti: boolean
   mentions: MarkMention[]
+}
+
+/** What a form around a bare composer drives: its own button sends what is written. */
+export interface ComposerHandle {
+  submit: () => Promise<void>
 }
 
 function withoutMention(text: string, mentions: readonly DraftMention[], isTarget: (targetId: string) => boolean): string {
@@ -62,6 +67,9 @@ export function Composer({
   initialMentions,
   describeFailure,
   testId,
+  bare = false,
+  handleRef,
+  onDraftChange,
 }: {
   placeholder: string
   submitLabel: string
@@ -77,6 +85,10 @@ export function Composer({
   initialMentions?: readonly MarkMention[]
   describeFailure?: (error: unknown) => string | null
   testId: string
+  /** Without its bubble and its send button: a form around it has the button, through `handleRef`. */
+  bare?: boolean
+  handleRef?: MutableRefObject<ComposerHandle | null>
+  onDraftChange?: (draft: { body: string; mentions: readonly DraftMention[] }) => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const tCollab = useTranslations(collaborationCopy)
@@ -221,6 +233,12 @@ export function Composer({
     }
   }
 
+  if (handleRef) handleRef.current = { submit }
+
+  useEffect(() => {
+    onDraftChange?.({ body, mentions: standing })
+  }, [body, standing, onDraftChange])
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return
     if (pickerOpen) {
@@ -289,7 +307,7 @@ export function Composer({
 
   return (
     <div className="relative">
-      <div className="bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out">
+      <div className={cn(!bare && 'bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out')}>
         <div className="flex items-end gap-1.5">
           <textarea
             ref={ref}
@@ -310,23 +328,28 @@ export function Composer({
             onBlur={() => setQuery(null)}
             onKeyDown={onKeyDown}
             enterKeyHint="send"
-            className="placeholder:text-muted-foreground min-h-6 flex-1 resize-none border-0 bg-transparent py-0.5 text-[13px] leading-5 shadow-none outline-none! ring-0 focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5 pointer-coarse:text-base"
+            className={cn(
+              'placeholder:text-muted-foreground min-h-6 flex-1 resize-none border-0 bg-transparent py-0.5 shadow-none outline-none! ring-0 focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5 pointer-coarse:text-base',
+              bare ? 'px-0 text-[15px] leading-6' : 'text-[13px] leading-5'
+            )}
           />
-          {agentButton}
-          <Button
-            type="button"
-            size="icon"
-            className="size-6 shrink-0 rounded-full pointer-coarse:size-11 [&_svg]:size-3.5 pointer-coarse:[&_svg]:size-4"
-            disabled={!body.trim() || busy}
-            aria-label={submitLabel}
-            title={`${submitLabel} (Enter)`}
-            data-testid={`${testId}-send`}
-            onPointerDown={(event) => event.preventDefault()}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void submit()}
-          >
-            <ArrowUp aria-hidden />
-          </Button>
+          {!bare && agentButton}
+          {!bare && (
+            <Button
+              type="button"
+              size="icon"
+              className="size-6 shrink-0 rounded-full pointer-coarse:size-11 [&_svg]:size-3.5 pointer-coarse:[&_svg]:size-4"
+              disabled={!body.trim() || busy}
+              aria-label={submitLabel}
+              title={`${submitLabel} (Enter)`}
+              data-testid={`${testId}-send`}
+              onPointerDown={(event) => event.preventDefault()}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => void submit()}
+            >
+              <ArrowUp aria-hidden />
+            </Button>
+          )}
         </div>
       </div>
       {pickerOpen && (

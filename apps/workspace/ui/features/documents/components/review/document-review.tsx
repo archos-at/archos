@@ -13,7 +13,6 @@ import { isMeasureShape } from '@/lib/annotations/measure-shapes'
 import { isGhostMark, isOpenItem, type AnnotationView } from '@/lib/annotations/types'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { sameValue } from '@/lib/utils/same-value'
-import { isAgentKind } from '@/lib/agent-kind'
 import { DECISION_UNDO_MS, type DocumentReview as ReviewState, type ReviewTool } from '../../hooks/use-document-review'
 import { useRoomSelector, type RoomPeerState } from '../../hooks/use-document-room'
 import { CursorChat } from './cursor-chat'
@@ -23,7 +22,7 @@ import { ReviewPageLayer } from './review-page-layer'
 import { ReviewPanel, type OpenMark } from './review-panel'
 import { useReviewList } from './review-list'
 import { ReviewAnnouncer } from './review-announcer'
-import { ReviewExportMenu } from './review-export-menu'
+import { exportMenuFor } from './review-export-menu'
 import type { ProtocolFilingTarget } from '../../lib/protocol-filing'
 import { useCheckFixed } from './check-fixed'
 import { PlanCheckAction } from './plan-check-action'
@@ -42,6 +41,7 @@ import { ReviewCardSheet } from './document-review/review-card-sheet'
 import { ReviewListSheet } from './document-review/review-list-sheet'
 import { Elsewhere } from './document-review/elsewhere'
 import { ReviewTools } from './document-review/review-tools'
+import { useRoundControls } from './document-review/round-controls'
 import { MeasureStack } from './measure/measure-stack'
 import { ScaleControl } from './measure/scale-control'
 import { CalibrationPageLayer } from './calibration-page-layer'
@@ -362,12 +362,14 @@ export function DocumentReviewMode({
     )
   }
 
+  const round = useRoundControls({ review, annotations, active: open && !touch, subtitle: [documentName, revisionLabel].filter(Boolean).join(' · ') })
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
     if (listOpen || dockOpen) return
     if (event.key === 'Escape' || typing(event.target)) return
     const key = event.key.toLowerCase()
     if (measureKey(key, review)) event.preventDefault()
+    else if (event.key === '?') round.toggleKey()
     else if (key === '/') openChat(true)
     else if (key === 'v') setTool('select')
     else if ((key === 'c' || key === 'r') && review.canAnnotate) {
@@ -478,14 +480,7 @@ export function DocumentReviewMode({
       onAim={startAim}
     />
   )
-  const exportMenu = annotations.length > 0 && (
-    <ReviewExportMenu
-      documentId={review.documentId}
-      hasRevisions={annotations.some((annotation) => !annotation.onCurrentRevision)}
-      hasProposals={annotations.some((annotation) => isAgentKind(annotation.authorKind) && !annotation.acceptedBy)}
-      filing={protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null}
-    />
-  )
+  const exportMenu = exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null)
   const checkFixed = useCheckFixed(review, { documentName, revisionLabel: revisionLabel ?? null })
 
   return (
@@ -514,7 +509,9 @@ export function DocumentReviewMode({
           walkProposals={walkProposals}
           agentOffered={agent.available && review.canAnnotate}
           onRoomSchedule={projectId && !sheet.drawing ? roomCheck.open : undefined}
+          onInvite={round.onInvite}
         />
+        {round.dialog}
         {sheet.drawing && <SheetReadLine reading={sheet.reading} />}
 
         <ReviewStageContext.Provider value={stage}>
@@ -593,7 +590,7 @@ export function DocumentReviewMode({
                 title={documentName}
                 focus={focus}
                 onViewport={onViewport}
-                toolbarLead={touch ? undefined : sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons')}
+                toolbarLead={touch ? undefined : round.withKey(sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons'))}
                 toolbarLeadFirst={sheet.drawing}
                 pageOverlay={(page) => (
                   <>

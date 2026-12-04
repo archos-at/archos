@@ -117,7 +117,8 @@ export const search = {
     kinds: {
       hint: 'Note',
       question: 'Question',
-      defect: 'Defect',
+      defect: 'Correction',
+      change: 'Change',
     },
     statuses: {
       proposed: 'Proposed',

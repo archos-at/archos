@@ -429,6 +429,7 @@
   --color-field-border: var(--field-border);
   --color-paper-ink: var(--paper-ink);
   --color-paper-ink-foreground: var(--paper-ink-foreground);
+  --color-paper-pressed: var(--paper-pressed);
 
   /* sidebar primitive — aliases onto the existing paper/ink tokens, not a second palette */
   /* The rail is the desk (Paper on a desk): what the pointer is over, or what stands open, is one step down the
@@ -547,6 +548,7 @@
 :root {
   --paper-ink: oklch(0.244 0.006 271.2); /* #1f2023, the light theme's ink */
   --paper-ink-foreground: oklch(1 0 0); /* words on a paper-ink tag */
+  --paper-pressed: #dcdad7; /* the light theme's pressed grey: an agent's pin that waits on you */
 }
 
 /* =============================================================================

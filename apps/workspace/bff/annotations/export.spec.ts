@@ -43,6 +43,7 @@ import {
 import { listAnnotations } from './service'
 import type { AnnotationReplyView, AnnotationView } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { noRoundFactsView } from '@/lib/annotations/round-facts'
 
 const SESSION = {
   userId: 'user_anna',
@@ -66,6 +67,7 @@ const reply = (overrides: Partial<AnnotationReplyView> = {}): AnnotationReplyVie
 })
 
 const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView => ({
+  ...noRoundFactsView(),
   id: `a${overrides.number ?? 1}`,
   documentId: 'doc_1',
   number: 1,

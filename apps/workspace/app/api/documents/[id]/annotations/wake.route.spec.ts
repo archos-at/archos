@@ -113,6 +113,7 @@ import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { GET as list } from './route'
 import { DELETE as remove, PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -145,6 +146,7 @@ const REPLY_ID = '33333333-3333-4333-8333-333333333333'
 const DOC = { id: DOC_ID, organizationId: 'org_1', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
   id: MARK_ID,
   organizationId: 'org_1',
   documentId: DOC_ID,

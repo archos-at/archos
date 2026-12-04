@@ -3,6 +3,7 @@ import type { RoomPeer } from '@/lib/annotations/room-types'
 import type { AnnotationReplyView } from '@/lib/annotations/types'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND } from '@/lib/agent-kind'
+import { noRoundFactsView } from '@/lib/annotations/round-facts'
 
 export const SHEET_WIDTH = 842
 export const SHEET_HEIGHT = 595
@@ -53,6 +54,7 @@ export const region = (x0: number, y0: number, x1: number, y1: number) => {
 export const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 
 export const base = {
+  ...noRoundFactsView(),
   documentId: FILE.id,
   page: 1,
   w: null,

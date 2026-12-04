@@ -14,9 +14,9 @@ import {
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
 import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
+import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS } from './item-facts'
 
-export const ANNOTATION_KINDS = ['hint', 'question', 'defect'] as const
-export type AnnotationKind = (typeof ANNOTATION_KINDS)[number]
+export * from './item-facts'
 
 export const ANNOTATION_SHAPES = [...PIN_SHAPES, ...MEASURE_SHAPES] as const
 export type AnnotationShape = (typeof ANNOTATION_SHAPES)[number]
@@ -109,8 +109,14 @@ export type MarkMention = z.infer<typeof markMentionSchema>
 
 export const markMentionsSchema = z.array(markMentionSchema).max(MAX_MENTIONS_PER_MESSAGE)
 
+export const MAX_ANNOTATION_TITLE = 120
+
+const sharedWithSchema = z.array(z.string().trim().min(1).max(128)).max(50)
+
 export const content = {
-  kind: z.enum(ANNOTATION_KINDS),
+  kind: z.enum(PERSON_KINDS),
+  title: text(MAX_ANNOTATION_TITLE).nullable().optional(),
+  sharedWith: sharedWithSchema.optional(),
   body: text(MAX_ANNOTATION_BODY),
   basis: text(MAX_ANNOTATION_BASIS).nullable().optional(),
   assigneeUserId: z.string().min(1).max(128).nullable().optional(),
@@ -127,9 +133,17 @@ export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSche
 export const updateAnnotationRequestSchema = z
   .object({
     kind: content.kind.optional(),
+    title: content.title,
+    sharedWith: content.sharedWith,
     body: content.body.optional(),
     mentions: markMentionsSchema.optional(),
     basis: content.basis,
+    /** The drafter marks a correction done, saying how; null takes it back, or sends it back to them. */
+    done: z
+      .object({ how: z.enum(DONE_HOWS).nullable(), in: z.string().trim().min(1).max(120).nullable().optional() })
+      .strict()
+      .nullable()
+      .optional(),
     status: z.enum(['open', 'resolved', 'dismissed']).optional(),
     assigneeUserId: content.assigneeUserId,
     dueOn: content.dueOn,
@@ -226,6 +240,7 @@ export const annotationViewSchema = z.object({
   body: z.string(),
   mentions: z.array(markMentionSchema).optional(),
   basis: z.string().nullable(),
+  ...itemFactsViewFields,
   finding: z.enum(FINDING_STATES).nullable().optional(),
   findingGroupId: z.string().nullable().optional(),
   subject: z.string().nullable().optional(),
@@ -568,7 +583,7 @@ const internalMarkFieldsSchema = z.object({
   assigneeUserId: z.string().nullable().optional(),
   assigneeName: z.string().nullable().optional(),
   dueOn: z.string().nullable().optional(),
-  kind: z.enum(ANNOTATION_KINDS).optional(),
+  kind: z.enum(PERSON_KINDS).optional(),
   body: z.string().optional(),
 })
 export type InternalMarkFields = z.infer<typeof internalMarkFieldsSchema>

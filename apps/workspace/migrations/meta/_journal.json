@@ -2080,6 +2080,13 @@
       "when": 1795605500000,
       "tag": "0296_drawing_symbol_sorting",
       "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1795605600000,
+      "tag": "0297_drawing_review_rounds",
+      "breakpoints": true
     }
   ]
 }
