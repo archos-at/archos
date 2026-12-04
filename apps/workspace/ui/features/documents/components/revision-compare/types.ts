@@ -2,7 +2,10 @@ export interface CompareFile {
   id: string
   filename: string
   versionId?: string | null
+  label?: string
 }
+
+export const shownName = (file: CompareFile): string => file.label ?? file.filename
 
 export type { CompareAlignment, CompareRegion } from '@/lib/documents/revision-compare-types'
 

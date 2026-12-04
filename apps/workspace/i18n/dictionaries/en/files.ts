@@ -2058,6 +2058,7 @@ export const files = {
       segment: 'Revision the sheet shows',
       revision: 'Revision {number}',
       holdToPeek: 'Hold to peek',
+      swipe: 'Swipe to compare',
       showing: 'Showing Revision {number}',
       differences: '{count, plural, one {# difference} other {# differences}} · line weights and colours not compared',
       differencesExplain: 'How the two revisions were compared',

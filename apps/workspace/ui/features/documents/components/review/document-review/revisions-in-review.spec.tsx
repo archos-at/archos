@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { render } from '@/test-utils'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { carriedOf, lensOf } from '../revision-changes/in-panel'
@@ -11,6 +13,11 @@ vi.mock('../../revision-compare/lib/page-source', () => ({
     opened.files.push(file)
     return { pageCount: 1, pageSize: async () => ({ width: 800, height: 600 }), render: () => ({ promise: Promise.resolve(), cancel: () => {} }), destroy: () => {} }
   },
+}))
+
+const compared = vi.hoisted(() => ({ calls: [] as unknown[][] }))
+vi.mock('../../revision-compare', () => ({
+  useRevisionCompare: () => ({ openRevisionCompare: (...args: unknown[]) => compared.calls.push(args), closeRevisionCompare: () => false, compareElement: null }),
 }))
 
 const revision = (number: number, versionId: string, current: boolean) => ({
@@ -66,8 +73,8 @@ function reviewOf({ current = true, state = 'aligned' as 'aligned' | 'failed', v
   } as unknown as DocumentReview
 }
 
-const host = (review: DocumentReview, drawing = true) =>
-  renderHook(() => useRevisionsInReview(review, { drawing, name: 'Level 2.pdf', open: vi.fn(), minutesOf: () => null }))
+const host = (review: DocumentReview, drawing = true, page = 1) =>
+  renderHook(() => useRevisionsInReview(review, { drawing, name: 'Level 2.pdf', page, open: vi.fn(), minutesOf: () => null }))
 
 describe('the revisions on a drawing (v7, v11, v14, v15)', () => {
   it('shows the current file with the revisions menu, the changes chip and the segment', () => {
@@ -92,6 +99,21 @@ describe('the revisions on a drawing (v7, v11, v14, v15)', () => {
       window.dispatchEvent(new KeyboardEvent('keyup', { key: 'b' }))
     })
     expect(result.current.underlay(1)).toBeNull()
+  })
+
+  it('opens the two under the slider from beside the segment, on the page in view', async () => {
+    const { result } = host(reviewOf(), true, 2)
+    const corner = render(<>{result.current.corner}</>)
+    await userEvent.click(corner.getByTestId('revision-swipe'))
+
+    expect(compared.calls).toEqual([
+      [
+        { id: 'doc_0', versionId: 'v3', filename: 'Level 2.pdf', label: 'Revision 3' },
+        { id: 'doc_1', filename: 'Level 2.pdf', label: 'Revision 4' },
+        [],
+        { page: 2, mode: 'swipe' },
+      ],
+    ])
   })
 
   it('opens an older revision read-only, with its own panel and neither the chip nor the segment', () => {

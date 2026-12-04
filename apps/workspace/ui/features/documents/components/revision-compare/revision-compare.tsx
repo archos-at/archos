@@ -60,7 +60,7 @@ import { factsWords, wordedRegions } from '@/lib/documents/revision-change-words
 import { useActiveRegion } from './use-active-region'
 import { usePageSize, usePageSource } from './use-page-sources'
 import { useStageGestures } from './use-stage-gestures'
-import type { CompareFile, CompareMode, CompareRegion, PageSize, SourceLoader } from './types'
+import { shownName, type CompareFile, type CompareMode, type CompareRegion, type PageSize, type SourceLoader } from './types'
 import type { RecheckedMark } from '@/lib/annotations/recheck-wire'
 
 export interface RevisionCompareProps {
@@ -407,7 +407,7 @@ export function RevisionCompare({
             {sheetName ? t('compare.titleNamed', { name: sheetName }) : t('compare.title')}
           </DialogTitle>
           <DialogDescription id={descriptionId} className="sr-only" data-testid="compare-names">
-            {t('compare.names', { older: older.filename, newer: newer.filename })}
+            {t('compare.names', { older: shownName(older), newer: shownName(newer) })}
           </DialogDescription>
           <p id={keysId} className="sr-only">
             {t('compare.keysHint')}
@@ -458,8 +458,8 @@ export function RevisionCompare({
                 <StageNotice
                   older={olderState.status}
                   newer={newerState.status}
-                  olderName={older.filename}
-                  newerName={newer.filename}
+                  olderName={shownName(older)}
+                  newerName={shownName(newer)}
                   onRetry={() =>
                     setAttempts((tries) => ({
                       older: tries.older + (olderState.status === 'failed' ? 1 : 0),
@@ -494,10 +494,10 @@ export function RevisionCompare({
                 {mode === 'overlay' && (
                   <>
                     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label={t('compare.legendLabel')} data-testid="compare-legend">
-                      <SwatchLabel ink={OLDER_INK} title={older.filename}>
+                      <SwatchLabel ink={OLDER_INK} title={shownName(older)}>
                         {t('compare.legendOlder')}
                       </SwatchLabel>
-                      <SwatchLabel ink={NEWER_INK} title={newer.filename}>
+                      <SwatchLabel ink={NEWER_INK} title={shownName(newer)}>
                         {t('compare.legendNewer')}
                       </SwatchLabel>
                       <SwatchLabel ink={UNCHANGED_INK}>{t('compare.legendUnchanged')}</SwatchLabel>

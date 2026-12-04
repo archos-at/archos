@@ -2078,6 +2078,7 @@ export const files: typeof en.files = {
       segment: 'Angezeigte Fassung',
       revision: 'Fassung {number}',
       holdToPeek: 'Halten zum Vergleichen',
+      swipe: 'Mit Wischen vergleichen',
       showing: 'Zeigt Fassung {number}',
       differences: '{count, plural, one {# Unterschied} other {# Unterschiede}} · Strichstärken und Farben nicht verglichen',
       differencesExplain: 'Wie die beiden Fassungen verglichen wurden',

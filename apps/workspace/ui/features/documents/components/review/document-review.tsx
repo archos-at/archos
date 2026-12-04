@@ -262,7 +262,7 @@ export function DocumentReviewMode({
     [bring, focusNextCard]
   )
   const meeting = useMeetingInReview(review, { projectId, open: openFromList })
-  const revisions = useRevisionsInReview(review, { drawing: sheet.drawing, name: documentName, open: openFromList, minutesOf: meeting.minutesOf })
+  const revisions = useRevisionsInReview(review, { drawing: sheet.drawing, name: documentName, page: viewPage ?? 1, open: openFromList, minutesOf: meeting.minutesOf })
 
   const handled = useRef<number | null>(null)
   useEffect(() => {

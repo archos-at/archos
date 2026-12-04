@@ -917,7 +917,9 @@ drawing the office reads; a guest has neither). On an older revision nothing
 takes a new item: Annotate stays in the pill, greyed, saying why, while
 measuring and asking the agent stay on. `revisions-in-review.tsx` mounts the
 menu, the changes chip, the "Revision 3 | Revision 4" segment and B held (the
-revision before, by the comparison's `olderVersionId`, in place), the bar back
+revision before, by the comparison's `olderVersionId`, in place), "Swipe to
+compare" beside the segment (the same two revisions in the compare's swipe
+mode, on the page in view, each side named by its revision), the bar back
 to the current revision, its read-only panel, and the upload's warning and
 receipt.
 

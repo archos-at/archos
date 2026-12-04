@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { useHoldToPeek } from '../../../hooks/use-hold-to-peek'
 import { useRevisionUpload } from '../../../hooks/use-revision-upload'
@@ -10,6 +12,7 @@ import { OlderTitleBlockWarning } from '../../revisions/older-title-block-warnin
 import { RevisionUploadedToast } from '../../revisions/revision-uploaded-toast'
 import { RevisionsMenu } from '../../revisions/revisions-menu'
 import type { CompareAlignment } from '../../revision-compare/types'
+import { useRevisionCompare } from '../../revision-compare'
 import { RevisionChangesChip } from '../revision-changes/changes-chip'
 import { OlderPage, useOlderSheet } from '../revision-changes/older-page'
 import { PinsNotPlaced } from '../revision-changes/pins-not-placed'
@@ -31,8 +34,9 @@ type Minutes = { day: string; open: () => void } | null
 
 export function useRevisionsInReview(
   review: DocumentReview,
-  { drawing, name, open, minutesOf }: { drawing: boolean; name: string; open: OpenMark; minutesOf: (reviewId: string) => Minutes }
+  { drawing, name, page, open, minutesOf }: { drawing: boolean; name: string; page: number; open: OpenMark; minutesOf: (reviewId: string) => Minutes }
 ): RevisionsInReview {
+  const t = useTranslations(filesCopy)
   const { revisions, revisionChanges, documentId } = review
   const [picked, setPicked] = useState<{ documentId: string; shown: ShownRevision } | null>(null)
   const facts = revisionChanges.changes?.revision ?? null
@@ -45,6 +49,17 @@ export function useRevisionsInReview(
   const older = useOlderSheet(comparing && aligned?.olderVersionId ? { id: aligned.olderDocumentId, versionId: aligned.olderVersionId, filename: name } : null)
   const alignedOn = (page: number) => revisionChanges.changes?.comparisons.find((row) => row.page === page && row.state === 'aligned')?.matrix ?? null
   const selected = review.annotations.find((annotation) => annotation.id === review.selectedId)
+  const { openRevisionCompare, compareElement } = useRevisionCompare()
+  const swipe =
+    aligned?.olderVersionId && numbers
+      ? () =>
+          openRevisionCompare(
+            { id: aligned.olderDocumentId, versionId: aligned.olderVersionId, filename: name, label: t('review.revisionChanges.revision', { number: numbers.older }) },
+            { id: documentId, filename: name, label: t('review.revisionChanges.revision', { number: numbers.newer }) },
+            [],
+            { page, mode: 'swipe' }
+          )
+      : undefined
   const upload = useRevisionUpload({
     documentId,
     reviewDueOn: review.round.review?.dueOn ?? null,
@@ -89,6 +104,7 @@ export function useRevisionsInReview(
           newer={numbers.newer}
           shown={shown}
           onShow={(next) => setPicked({ documentId, shown: next })}
+          onSwipe={swipe}
           hint={selected?.kind === 'change'}
         />
       ) : null,
@@ -99,6 +115,7 @@ export function useRevisionsInReview(
         )}
         {drawing && revisions.isCurrent && revisionChanges.state === 'failed' && <PinsNotPlaced number={facts?.number ?? null} />}
         {upload.note && <RevisionUploadedToast note={upload.note} />}
+        {compareElement}
         {upload.older && (
           <OlderTitleBlockWarning older={upload.older} busy={upload.busy} onUploadAnyway={() => void upload.uploadAnyway()} onCancel={upload.cancel} />
         )}
