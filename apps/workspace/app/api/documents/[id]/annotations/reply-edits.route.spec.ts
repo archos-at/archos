@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -136,6 +137,7 @@ const AGENT: MarkMention = { targetId: 'agent:piloti', display: PRODUCT_NAME }
 const POSTED = new Date('2026-10-01T09:00:00Z')
 
 const replyRow = (patch: Partial<DocumentAnnotationReplyRow> = {}): DocumentAnnotationReplyRow => ({
+  ...writtenHere(),
   id: 'rep_1',
   organizationId: 'org_1',
   annotationId: 'ann_1',
@@ -151,6 +153,7 @@ const replyRow = (patch: Partial<DocumentAnnotationReplyRow> = {}): DocumentAnno
 
 const MARK: AnnotationRecord = {
   ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',

@@ -21,6 +21,7 @@ import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
 import { annotationPhotoOperations } from './annotation-photos'
+import { modelMarkOperations } from './model-marks'
 import { reviewGuestOperations } from './review-guests'
 import { sheetRevisionOperations } from './sheet-revisions'
 import { drawingReviewOperations } from './drawing-reviews'
@@ -55,6 +56,7 @@ export type OperationName = (
   | typeof baseKnowledgeTimeOperations
   | typeof knowledgeContextOperations
   | typeof bimOperations
+  | typeof modelMarkOperations
   | typeof organizationOperations
   | typeof releaseNotesOperations
   | typeof platformOperations
@@ -88,6 +90,7 @@ const unordered: readonly AgentOperation[] = [
   ...baseKnowledgeTimeOperations,
   ...knowledgeContextOperations,
   ...bimOperations,
+  ...modelMarkOperations,
   ...organizationOperations,
   ...releaseNotesOperations,
   ...platformOperations,

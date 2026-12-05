@@ -70,8 +70,10 @@ export function useDocumentReview(
     viewerUserId,
     revision,
     inbox = inboxClient,
+    askOnCanvas = true,
   }: {
     enabled: boolean
+    askOnCanvas?: boolean
     transport?: RoomTransport
     inbox?: InboxClient
     piloti?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
@@ -80,7 +82,7 @@ export function useDocumentReview(
   }
 ) {
   const room = useDocumentRoom(documentId, { enabled, transport })
-  const canvas = useCanvasAsk({ ...agentOptions, documentId, enabled })
+  const canvas = useCanvasAsk({ ...agentOptions, documentId, enabled: enabled && askOnCanvas })
   const sessionUserId = useChatStore((state) => state.currentUserId)
   const me = room.self?.userId ?? viewerUserId ?? sessionUserId ?? null
   const [tool, setToolState] = useState<ReviewTool>('select')

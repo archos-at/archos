@@ -13,9 +13,9 @@ import { MarkBody } from '../mark-body'
 
 export function Message({
   authorKind,
-  name,
-  userId,
-  at,
+  name: ownName,
+  userId: ownUserId,
+  at: ownAt,
   body,
   mentions,
   viewerId,
@@ -24,6 +24,7 @@ export function Message({
   editedAt,
   actions,
   attachments,
+  imported,
 }: {
   authorKind: 'person' | AgentKind
   name: string | null
@@ -38,8 +39,15 @@ export function Message({
   actions?: React.ReactNode
   /** What came with the message, under its text: its photos. */
   attachments?: React.ReactNode
+  /** Brought in by a BCF file: shown under the file's author and date, never as the importer's own words. */
+  imported?: { author: string | null; date: string | null } | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const author = imported ? (imported.author ?? t('review.someone')) : null
+  const name = author ? t('review.importedAuthor', { name: author }) : ownName
+  const userId = author ? `bcf:${author}` : ownUserId
+  const at = imported?.date ?? ownAt
+  const avatarName = author ?? name
   const { locale } = useLocale()
   const byline = useAgentByline()
   const wokenTitle = woken
@@ -55,7 +63,7 @@ export function Message({
         <PersonAvatar
           size="sm"
           className="size-6 text-[10px]"
-          person={{ userId, name: name ?? t('review.someone'), profilePictureUrl: null }}
+          person={{ userId, name: avatarName ?? t('review.someone'), profilePictureUrl: null }}
         />
       )}
       <div className="min-w-0 flex-1">

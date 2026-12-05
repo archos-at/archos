@@ -51,8 +51,11 @@ export function MarkRowContent({
   const byline = useAgentByline()
   const overdue = isOverdue(annotation, localCalendarDay())
   const needsReader = isLive(annotation) && (overdue || isForReader(annotation, viewerId))
-  const author =
-    isAgentKind(annotation.authorKind) ? byline(annotation.createdByName) : (annotation.createdByName ?? t('review.someone'))
+  const author = annotation.imported
+    ? t('review.importedAuthor', { name: annotation.imported.author ?? t('review.someone') })
+    : isAgentKind(annotation.authorKind)
+      ? byline(annotation.createdByName)
+      : (annotation.createdByName ?? t('review.someone'))
   const who = annotation.assigneeName ? (
     <span className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap" data-testid="mark-row-assignee">
       <UserRound className="size-3 shrink-0" aria-hidden />

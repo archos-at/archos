@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -147,6 +148,7 @@ const DOC = { id: DOC_ID, organizationId: 'org_1', scope: 'project', projectId: 
 
 const MARK: AnnotationRecord = {
   ...noRoundFacts(),
+  ...onAPage(),
   id: MARK_ID,
   organizationId: 'org_1',
   documentId: DOC_ID,
@@ -208,6 +210,7 @@ beforeEach(() => {
   vi.mocked(settleWake).mockResolvedValue(true)
   vi.mocked(insertAnnotationReply).mockImplementation(async (input, afterInsert) => {
     const row: DocumentAnnotationReplyRow = {
+      ...writtenHere(),
       id: REPLY_ID,
       createdAt: new Date(),
       ...input,

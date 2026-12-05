@@ -7,8 +7,15 @@ import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 
 import { useModelViewport } from '../hooks/use-model-viewport'
+import type { ViewerBridge } from '../lib/viewpoint-bridge'
+import type { IfcViewerCanvasProps } from './ifc-viewer-canvas-contract'
 
-import { IfcViewerCanvasLazy, ModelViewportProgress, ViewerRetry, viewportNotice } from './ifc-model-viewer'
+import {
+  IfcViewerCanvasLazy,
+  ModelViewportProgress,
+  ViewerRetry,
+  viewportNotice,
+} from './ifc-model-viewer'
 
 import { ViewerNotice } from './viewer'
 
@@ -21,6 +28,8 @@ export function StageCanvas({
   model,
   source,
   viewport,
+  bridge,
+  canvasOverride = null,
 }: {
   isLoading: boolean
   error: string | null
@@ -30,6 +39,8 @@ export function StageCanvas({
   model: { status: string; errorMessage: string | null } | null
   source: { data: string | null; error: string | null; reload: () => void }
   viewport: ReturnType<typeof useModelViewport>
+  bridge?: ViewerBridge
+  canvasOverride?: Partial<IfcViewerCanvasProps> | null
 }): JSX.Element {
   const t = useTranslations(bimCopy)
 
@@ -89,7 +100,12 @@ export function StageCanvas({
   }
   return (
     <>
-      <IfcViewerCanvasLazy {...viewport.canvasProps} className="size-full" />
+      <IfcViewerCanvasLazy
+        {...viewport.canvasProps}
+        {...canvasOverride}
+        bridge={bridge}
+        className="size-full"
+      />
       <ModelViewportProgress
         phase={viewport.status.phase}
         percent={viewport.status.percent}

@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -127,6 +128,7 @@ const DOC = {
 
 const RECORD: AnnotationRecord = {
   ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -169,6 +171,7 @@ const RECORD: AnnotationRecord = {
 
 const PROPOSAL: AnnotationRecord = {
   ...noRoundFacts(),
+  ...onAPage(),
   ...RECORD,
   id: 'ann_p',
   authorKind: 'piloti',
@@ -193,6 +196,7 @@ beforeEach(() => {
   vi.mocked(deleteDocumentAnnotation).mockResolvedValue(true)
   vi.mocked(deleteAnnotationReply).mockResolvedValue(true)
   vi.mocked(insertAnnotationReply).mockResolvedValue({
+    ...writtenHere(),
     id: 'rep_1',
     organizationId: 'org_1',
     annotationId: 'ann_1',
@@ -506,6 +510,7 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
 
   describe('a mark something else stands on (the undo path’s rule, for every delete)', () => {
     const answer = (patch: Partial<AnnotationRecord['replies'][number]>): AnnotationRecord['replies'][number] => ({
+      ...writtenHere(),
       id: 'rep_1',
       organizationId: 'org_1',
       annotationId: 'ann_1',
@@ -596,6 +601,7 @@ describe('deleteReply (the service; undo is its caller)', () => {
     permissions: [],
   } as unknown as Parameters<typeof deleteReply>[0]
   const reply = (patch: Partial<AnnotationRecord['replies'][number]> = {}): AnnotationRecord['replies'][number] => ({
+    ...writtenHere(),
     id: 'rep_1',
     organizationId: 'org_1',
     annotationId: 'ann_1',
@@ -694,7 +700,7 @@ describe('what the marks tell PostHog (the one door every client passes)', () =>
         event: 'annotation_created',
         distinctId: 'user_1',
         organizationId: 'org_1',
-        properties: { document_id: 'doc_1', author_kind: 'person', kind: 'defect', status: 'open' },
+        properties: { document_id: 'doc_1', author_kind: 'person', kind: 'defect', status: 'open', anchor: 'page' },
       },
     ])
     expect(JSON.stringify(events())).not.toContain('Fluchtweg')

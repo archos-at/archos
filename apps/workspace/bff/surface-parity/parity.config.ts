@@ -122,6 +122,12 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: `${REVIEW}/review-panel.tsx` },
     chat: { exempt: 'A read whose result is the answer; the marks it quotes are cited as text' },
   },
+  marksOnModels: {
+    summary: 'Read the view a mark on a building model was set in, and its picture',
+    operations: ['annotation-viewpoint-get', 'annotation-viewpoint-snapshot-get'],
+    canvas: { component: 'features/bim/components/model-marks-panel.tsx' },
+    chat: { exempt: 'A view is shown by the model viewer; the agent reads a mark’s elements by GlobalId and answers in words' },
+  },
   exportMarks: {
     summary: 'Export a document’s or a project’s marks as a file',
     operations: ['document-annotations-export', 'project-annotations-export'],

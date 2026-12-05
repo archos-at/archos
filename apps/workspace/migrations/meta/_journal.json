@@ -2129,6 +2129,13 @@
       "when": 1795606200000,
       "tag": "0303_annotation_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1795606300000,
+      "tag": "0304_annotation_viewpoints",
+      "breakpoints": true
     }
   ]
 }

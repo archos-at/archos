@@ -30,6 +30,8 @@ export interface BimModelView {
   }>
   xray?: boolean
   camera?: BimViewerCameraState
+  /** An annotation on the model: the stage opens its thread and puts its view back. */
+  mark?: string
 }
 
 const STATUSES = new Set<BimHighlightStatus>(['pass', 'fail', 'warning', 'info'])
@@ -42,6 +44,7 @@ export function buildModelQuery(view: BimModelView): string {
   if (view.tab) params.set('tab', view.tab)
   if (view.storey) params.set('storey', view.storey)
   if (view.element) params.set('element', view.element)
+  if (view.mark) params.set('mark', view.mark)
   for (const group of view.highlights ?? []) {
     const ids = group.globalIds.slice(0, MAX_LINK_IDS)
     if (ids.length === 0) continue
@@ -84,6 +87,8 @@ export function parseModelView(search: string | URLSearchParams): BimModelView {
   if (storey) view.storey = storey
   const element = params.get('element')?.trim()
   if (element) view.element = element
+  const mark = params.get('mark')?.trim()
+  if (mark) view.mark = mark
   if (params.get('xray') === '1') view.xray = true
 
   const camera = parseCameraState(params)

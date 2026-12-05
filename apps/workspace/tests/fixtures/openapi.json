@@ -14026,6 +14026,366 @@
                       "format": "uuid"
                     },
                     "description": "Photos you uploaded with annotation-photo-upload on this document and have not sent yet; they go with this message."
+                  },
+                  "viewpoint": {
+                    "type": "object",
+                    "properties": {
+                      "camera": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "perspective"
+                              },
+                              "position": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "direction": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "up": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "aspectRatio": {
+                                "type": "number",
+                                "minimum": 0.1,
+                                "maximum": 10
+                              },
+                              "fieldOfView": {
+                                "type": "number",
+                                "minimum": 1,
+                                "maximum": 179
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "position",
+                              "direction",
+                              "up",
+                              "aspectRatio",
+                              "fieldOfView"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "orthographic"
+                              },
+                              "position": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "direction": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "up": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "aspectRatio": {
+                                "type": "number",
+                                "minimum": 0.1,
+                                "maximum": 10
+                              },
+                              "viewToWorldScale": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 10000000,
+                                "description": "Metres of the model the view spans vertically."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "position",
+                              "direction",
+                              "up",
+                              "aspectRatio",
+                              "viewToWorldScale"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ],
+                        "description": "IFC world coordinates: X east, Y north, Z up, metres.",
+                        "discriminator": {
+                          "propertyName": "type"
+                        }
+                      },
+                      "clippingPlanes": {
+                        "default": [],
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "location": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "direction": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Toward the hidden half, as BCF has it."
+                            }
+                          },
+                          "required": [
+                            "location",
+                            "direction"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "components": {
+                        "default": {
+                          "selection": [],
+                          "defaultVisibility": true,
+                          "exceptions": [],
+                          "coloring": []
+                        },
+                        "type": "object",
+                        "properties": {
+                          "selection": {
+                            "maxItems": 500,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9A-Za-z_$]{22}$"
+                            }
+                          },
+                          "defaultVisibility": {
+                            "type": "boolean",
+                            "description": "Whether elements not listed in exceptions are shown."
+                          },
+                          "exceptions": {
+                            "maxItems": 2000,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9A-Za-z_$]{22}$"
+                            }
+                          },
+                          "coloring": {
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "color": {
+                                  "type": "string",
+                                  "pattern": "^[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                                },
+                                "globalIds": {
+                                  "maxItems": 500,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "pattern": "^[0-9A-Za-z_$]{22}$"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "color",
+                                "globalIds"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "selection",
+                          "defaultVisibility",
+                          "exceptions",
+                          "coloring"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "pin": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "point": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "globalId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^[0-9A-Za-z_$]{22}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "point"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "camera"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
                   }
                 },
                 "required": [
@@ -31509,6 +31869,181 @@
         }
       }
     },
+    "/api/documents/{id}/annotations/{annotationId}/viewpoint": {
+      "get": {
+        "operationId": "annotation-viewpoint-get",
+        "summary": "Read the view a mark on a building model was set in",
+        "description": "Camera, section planes, selected and hidden elements (GlobalIds) and pin of a model mark, in IFC world metres, Z up.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            },
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+          },
+          {
+            "name": "annotationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+            },
+            "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "One view of the mark by its id; omitted: its newest.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "One view of the mark by its id; omitted: its newest."
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`1`: every view of the mark, newest first, instead of one.",
+              "const": "1"
+            },
+            "description": "`1`: every view of the mark, newest first, instead of one."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read the view a mark on a building model was set in",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/annotations/{annotationId}/viewpoint/snapshot": {
+      "get": {
+        "operationId": "annotation-viewpoint-snapshot-get",
+        "summary": "See the picture of a mark’s view on a building model",
+        "description": "The JPEG or PNG of the view; 404 when it has none.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            },
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+          },
+          {
+            "name": "annotationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+            },
+            "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The view whose picture to read; omitted: the newest view.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The view whose picture to read; omitted: the newest view."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "See the picture of a mark’s view on a building model",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/bim/checks": {
       "post": {
         "operationId": "bim-check-confirm",
@@ -32833,6 +33368,171 @@
         },
         "x-mcp-annotations": {
           "title": "File a drawn diagram into a project",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/annotations/bcf": {
+      "get": {
+        "operationId": "model-marks-bcf-export",
+        "summary": "Download the marks on a building model as BCF",
+        "description": "A .bcfzip for Revit, ArchiCAD or Solibri: a topic per mark, replies as comments, views with pictures. Proposed marks stay out.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            },
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "2.1",
+              "description": "2.1 is read by most tools.",
+              "type": "string",
+              "enum": [
+                "2.1",
+                "3.0"
+              ]
+            },
+            "description": "2.1 is read by most tools."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "description": "open: the open marks; all: resolved and dismissed too.",
+              "type": "string",
+              "enum": [
+                "open",
+                "all"
+              ]
+            },
+            "description": "open: the open marks; all: resolved and dismissed too."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Download the marks on a building model as BCF",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "post": {
+        "operationId": "model-marks-bcf-import",
+        "summary": "Bring the topics of a BCF file onto a building model",
+        "description": "BCF 2.0 to 3.0: each topic with a view becomes a mark, comments become replies. A topic already here gains only what it lacks; answers per topic what happened.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            },
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "A multipart form: the file in the `file` part, the route’s text fields as their own parts. Over MCP send body.files[0] = { name, mimeType, contentBase64 } and body.fields instead.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Bring the topics of a BCF file onto a building model",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
