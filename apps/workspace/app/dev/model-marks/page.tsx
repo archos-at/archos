@@ -41,7 +41,8 @@ const MODEL: BimModelHeaderView = {
 }
 
 const wallTagged = (tag: string): string => {
-  const found = new RegExp(`IFCWALL\\('([^']+)',[^\\n]*'${tag}'`).exec(SAMPLE_IFC)
+  const line = SAMPLE_IFC.split('\n').find((entry) => entry.includes('IFCWALL(') && entry.includes(`'${tag}'`))
+  const found = line ? /IFCWALL\('([^']+)'/.exec(line) : null
   if (!found) throw new Error(`the sample model has no wall ${tag}`)
   return found[1]
 }
