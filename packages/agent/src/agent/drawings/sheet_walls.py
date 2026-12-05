@@ -34,6 +34,7 @@ from agent.drawings.wall_types import EPS
 from agent.drawings.wall_types import MAX_OPENING
 from agent.drawings.wall_types import Linework
 from agent.drawings.wall_types import Wall
+from agent.drawings.wall_types import lines_of
 
 WHOLE_PAGE_SEGMENTS = 40_000
 WINDOW_HALF_M = 30.0
@@ -131,11 +132,8 @@ def _small_and_square(walls: list[Wall], members: list[int], metres: float) -> b
 
 
 def _pieces_of_one_line(walls: list[Wall], metres: float) -> list[tuple[int, int]]:
-    lines: dict[tuple[float, ...], list[int]] = {}
-    for k, wall in enumerate(walls):
-        if not wall.curved:
-            lines.setdefault(wall.axis, []).append(k)
-    return [pair for members in lines.values() for pair in _neighbours_within_an_opening(walls, members, metres)]
+    lines = [line for line in lines_of(walls) if not walls[line[0]].curved]
+    return [pair for members in lines for pair in _neighbours_within_an_opening(walls, members, metres)]
 
 
 def _neighbours_within_an_opening(walls: list[Wall], members: list[int], metres: float) -> list[tuple[int, int]]:

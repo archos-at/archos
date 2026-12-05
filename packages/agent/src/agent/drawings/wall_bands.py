@@ -153,19 +153,20 @@ def _band(
     wide = thickness > MAX_T and hatch_count(work, strip, own, float(faces.angles[i])) < max(3, 2 * length)
     if wide and length < 2 * thickness:
         return None  # wider than a wall, not drawn cut, and not long enough to be a wall drawn bare
-    turn = _sign_pointing_one_way(ui)
+    turn = _sign_pointing_one_way(ui, float(faces.angles[i]))
     centre = float(np.dot(faces.p0[i], ni * turn)) + turn * s_j / 2
     start = float(np.dot(faces.p0[i], ui))
     along = sorted((turn * (start + piece[0]), turn * (start + piece[1])))
-    axis = (float(round(faces.angles[i])), round(centre * metres, 2), round(thickness, 2))
+    axis = (round(float(faces.angles[i]), 2) % 180, round(centre * metres, 2), round(thickness, 2))
     wall = Wall(strip, thickness, length, axis, (along[0], along[1]), _pair(ui * turn), _pair(ni * turn))
     side_j = 1 if np.dot((faces.p0[i] + faces.p1[i]) / 2 - faces.p0[j], faces.normal(j)) > 0 else -1
     on_j = sorted((float(np.dot(c0 - faces.p0[j], faces.u[j])), float(np.dot(c1 - faces.p0[j], faces.u[j]))))
     return Band(wall, own, ((i, 1 if s_j > 0 else -1, piece), (j, side_j, (on_j[0], on_j[1]))), wide)
 
 
-def _sign_pointing_one_way(u: np.ndarray) -> float:
-    return -1.0 if u[0] < -1e-9 or (abs(u[0]) <= 1e-9 and u[1] < 0) else 1.0
+def _sign_pointing_one_way(u: np.ndarray, angle: float) -> float:
+    way = math.radians(round(angle) % 180)
+    return 1.0 if u[0] * math.cos(way) + u[1] * math.sin(way) >= 0 else -1.0
 
 
 def _pair(vector: np.ndarray) -> tuple[float, float]:

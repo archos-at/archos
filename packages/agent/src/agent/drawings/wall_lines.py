@@ -18,6 +18,7 @@ from agent.drawings.wall_types import MAX_OPENING
 from agent.drawings.wall_types import Wall
 from agent.drawings.wall_types import degrees_apart
 from agent.drawings.wall_types import footprint
+from agent.drawings.wall_types import on_one_line
 
 NEAR_M = 0.3
 SQUARE_DEGREES = 30.0
@@ -50,7 +51,7 @@ def wall_at(walls: Sequence[Wall], metres: float, point: Point) -> WallLine | No
 
 def _curved(walls: Sequence[Wall], best: Wall, metres: float) -> WallLine:
     _, cx, cy, radius = best.axis
-    mine = [wall for wall in walls if wall.axis == best.axis]
+    mine = [wall for wall in walls if on_one_line(wall, best)]
     lo, hi = best.along
     grown = True
     while grown:
@@ -76,7 +77,7 @@ def _grown_by_overlaps(lo: float, hi: float, mine: list[Wall]) -> tuple[float, f
 
 def _straight(walls: Sequence[Wall], solid: list[Wall], best: Wall, metres: float) -> WallLine:
     u, n = np.array(best.u), np.array(best.n)
-    mine = [wall for wall in walls if wall.axis == best.axis and float(np.dot(wall.u, best.u)) > SAME_DIRECTION]
+    mine = [wall for wall in walls if on_one_line(wall, best) and float(np.dot(wall.u, best.u)) > SAME_DIRECTION]
     others = [wall for wall in walls if wall not in mine]
     offset = float(np.array(best.strip.centroid.coords[0]) @ n)
     (lo, hi), gaps = _run(best, mine, others, offset, metres)

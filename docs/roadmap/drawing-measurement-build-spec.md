@@ -1128,7 +1128,11 @@ and falls back to the line-weight search only where no walls close around the cl
     both its faces run from one cut wall to the opposite one with one door gap at most
     (`wall_style.py`). Along a wall's line, an opening up to 3.5 m is closed; one with a
     leaf drawn open in it is a door, one with two or more lines along it a window
-    (`wall_openings.py`, `wall_doors.py`; roles in `wall_types.py`).
+    (`wall_openings.py`, `wall_doors.py`; roles in `wall_types.py`). Two pieces lie on
+    one line when they point the same way within 0.25° and their centre lines and
+    thicknesses differ by 1.5 cm at most (`lines_of`), so drawing noise and a thickness
+    such as 17.5 cm, which rounds either way, keep a doorway closed. Round a circle the
+    gap across 0° counts as well, so a round room with one door is closed too.
   * *Rooms* (`wall_rooms.py`). The rooms are the holes the walls leave, grown 8 cm to
     close door frames and parted where a passage is narrower than 30 cm. The clicked room
     takes in the small rooms without a label of their own (under 6 m² on a labelled

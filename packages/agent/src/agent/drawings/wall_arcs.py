@@ -15,6 +15,7 @@ from agent.drawings.wall_types import MIN_T
 from agent.drawings.wall_types import Linework
 from agent.drawings.wall_types import Role
 from agent.drawings.wall_types import Wall
+from agent.drawings.wall_types import lines_of
 from agent.drawings.wall_types import same_pen
 
 MAX_TURN_DEGREES = 25.0
@@ -66,26 +67,39 @@ def _between(first: Arc, second: Arc, metres: float) -> Wall | None:
 
 
 def arc_openings(walls: list[Wall], metres: float) -> list[Wall]:
-    groups: dict[tuple[float, ...], list[Wall]] = {}
-    for wall in walls:
-        if wall.curved and not wall.opening:
-            groups.setdefault(wall.axis, []).append(wall)
-    return [opening for axis, members in groups.items() for opening in _gaps_along_circle(axis, members, metres)]
+    arcs = [wall for wall in walls if wall.curved and not wall.opening]
+    return [opening for line in lines_of(arcs) for opening in _gaps_along_circle([arcs[k] for k in line], metres)]
 
 
-def _gaps_along_circle(axis: tuple[float, ...], members: list[Wall], metres: float) -> list[Wall]:
-    _, cx_m, cy_m, r_m = axis
-    members.sort(key=lambda wall: wall.along[0])
+def _gaps_along_circle(members: list[Wall], metres: float) -> list[Wall]:
+    _, cx_m, cy_m, r_m = members[0].axis
+    spans = sorted(((_in_one_turn(wall.along), wall) for wall in members), key=lambda span: span[0])
+    first_start = spans[0][0][0]
+    reach, reaching = -math.inf, spans[0][1]
+    gaps = []
+    for (start, end), wall in spans:
+        if reach > -math.inf:
+            gaps.append((reach, start, reaching))
+        if end > reach:
+            reach, reaching = end, wall
+    gaps.append((reach, first_start + 2 * math.pi, reaching))
     out = []
-    for a, b in zip(members, members[1:], strict=False):
-        gap = (b.along[0] - a.along[1]) * r_m
+    for lo, hi, a in gaps:
+        gap = (hi - lo) * r_m
         if not MIN_ARC_OPENING_M <= gap <= MAX_OPENING:
             continue
         half = a.thickness_m / metres / 2
         radii = (r_m / metres - half, r_m / metres + half)
-        strip = sector(cx_m / metres, cy_m / metres, radii, (a.along[1], b.along[0]))
-        out.append(Wall(strip, a.thickness_m, gap, a.axis, (a.along[1], b.along[0]), a.u, a.n, Role.OPENING))
+        in_a_frame = a.along[0] - _in_one_turn(a.along)[0]
+        span = (lo + in_a_frame, hi + in_a_frame)
+        strip = sector(cx_m / metres, cy_m / metres, radii, span)
+        out.append(Wall(strip, a.thickness_m, gap, a.axis, span, a.u, a.n, Role.OPENING))
     return out
+
+
+def _in_one_turn(along: tuple[float, float]) -> tuple[float, float]:
+    start = along[0] % (2 * math.pi)
+    return start, start + along[1] - along[0]
 
 
 def sector(cx: float, cy: float, radii: tuple[float, float], angles: tuple[float, float]) -> Polygon:

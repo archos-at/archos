@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import pytest
 from agent_testing import curved_plans
 from agent_testing import ground_truth
@@ -88,6 +90,48 @@ def test_a_room_with_curved_walls_is_measured_along_its_curves(make):
     for name, at, true in plan.probes:
         answer = sheet_room.room(sheet, plan.page.shown_share(*curved_plans.pt(*at)), request)
         assert _close(answer, true), f"{plan.name}, {name}: true {true:.2f}, {getattr(answer, 'value', answer)}"
+
+
+@pytest.mark.parametrize("upright", [False, True], ids=["across", "upright"])
+@pytest.mark.parametrize(
+    "tilts", [(0.002, 0.002), (0.002, -0.002), (-0.002, 0.002)], ids=["same way", "apart", "apart back"]
+)
+def test_a_doorway_closes_however_drawing_noise_tilts_the_two_pieces_of_a_wall_beside_it(upright, tilts):
+    def at(x: float, y: float) -> tuple[float, float]:
+        return _pt(y, x) if upright else _pt(x, y)
+
+    page = SheetPage()
+    page.style(width=0.5)
+    page.polyline([at(-0.3, -0.3), at(8.3, -0.3), at(8.3, 8.3), at(-0.3, 8.3)], close=True)
+    page.polyline([at(0, 0), at(8, 0), at(8, 8), at(0, 8)], close=True)
+    for y in (4.0, 4.175):
+        for (x0, x1), tilt in zip(((0, 3.55), (4.45, 8)), tilts, strict=True):
+            (ax, ay), (bx, by) = at(x0, y), at(x1, y)
+            page.line(ax, ay, bx + tilt * upright, by + tilt * (not upright))
+
+    answer = sheet_room.room(sheet_of(page), page.shown_share(*at(2, 2)), LAB)
+
+    assert _close(answer, 32.0), getattr(answer, "value", answer)
+
+
+@pytest.mark.parametrize("doors", [(90,), (45,), (90, 270), (0, 180), (30, 150)], ids=str)
+def test_a_round_room_is_closed_at_every_door_wherever_on_the_circle_it_is(doors):
+    inner, outer, door = 3.7, 4.0, 1.0
+    page = SheetPage()
+    page.style(width=0.5)
+    page.polyline([curved_plans.pt(x, y) for x, y in ((2.5, 2.5), (13.5, 2.5), (13.5, 13.5), (2.5, 13.5))], close=True)
+    page.polyline([curved_plans.pt(x, y) for x, y in ((2.2, 2.2), (13.8, 2.2), (13.8, 13.8), (2.2, 13.8))], close=True)
+    half = math.degrees(door / 2 / ((inner + outer) / 2))
+    for k, centre in enumerate(doors):
+        following = doors[(k + 1) % len(doors)] + (360 if k + 1 == len(doors) else 0)
+        for radius in (inner, outer):
+            curved_plans.arc(page, (8, 8), radius, (centre + half, following - half))
+
+    answer = sheet_room.room(
+        sheet_of(page), page.shown_share(*curved_plans.pt(8.5, 8.5)), Request(calibrations=(curved_plans.CALIBRATION,))
+    )
+
+    assert _close(answer, math.pi * inner**2), getattr(answer, "value", answer)
 
 
 def test_a_wc_cabin_whose_only_door_opens_into_the_room_is_part_of_it():

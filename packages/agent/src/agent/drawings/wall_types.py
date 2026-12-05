@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import bisect
 import math
 from collections.abc import Iterable
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import cached_property
@@ -21,6 +23,9 @@ EPS = 0.01
 MIN_OVERLAP = 0.1
 PEN_TOLERANCE = 0.2
 PEN_SLACK = 0.05
+LINE_DEGREES = 0.25
+LINE_M = 0.015
+CENTRE_STEP_M = 0.1
 
 
 class Role(StrEnum):
@@ -89,6 +94,48 @@ def unit(vector: np.ndarray) -> np.ndarray:
 def degrees_apart(first: float, second: float) -> float:
     apart = abs(first - second) % 180
     return min(apart, 180 - apart)
+
+
+def on_one_line(first: Wall, second: Wall) -> bool:
+    if first.curved or second.curved:
+        if not (first.curved and second.curved):
+            return False
+        (_, ax, ay, ar), (_, bx, by, br) = first.axis, second.axis
+        return max(abs(ax - bx), abs(ay - by)) <= CENTRE_STEP_M + LINE_M and abs(ar - br) <= LINE_M
+    (a_angle, a_centre, a_thick), (b_angle, b_centre, b_thick) = first.axis, second.axis
+    return (
+        degrees_apart(a_angle, b_angle) <= LINE_DEGREES
+        and first.u[0] * second.u[0] + first.u[1] * second.u[1] > 0
+        and abs(a_centre - b_centre) <= LINE_M
+        and abs(a_thick - b_thick) <= LINE_M
+    )
+
+
+def lines_of(walls: Sequence[Wall]) -> list[list[int]]:
+    parent = list(range(len(walls)))
+    for k, m in _pairs_on_one_line(walls):
+        parent[_root(parent, m)] = _root(parent, k)
+    groups: dict[int, list[int]] = {}
+    for k in range(len(walls)):
+        groups.setdefault(_root(parent, k), []).append(k)
+    return list(groups.values())
+
+
+def _root(parent: list[int], k: int) -> int:
+    while parent[k] != k:
+        parent[k] = parent[parent[k]]
+        k = parent[k]
+    return k
+
+
+def _pairs_on_one_line(walls: Sequence[Wall]) -> list[tuple[int, int]]:
+    ordered = sorted(range(len(walls)), key=lambda k: walls[k].axis[1])
+    keys = [walls[k].axis[1] for k in ordered]
+    pairs = []
+    for x, k in enumerate(ordered):
+        end = bisect.bisect_right(keys, keys[x] + CENTRE_STEP_M + LINE_M)
+        pairs.extend((k, m) for m in ordered[x + 1 : end] if on_one_line(walls[k], walls[m]))
+    return pairs
 
 
 @dataclass

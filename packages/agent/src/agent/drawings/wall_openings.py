@@ -18,6 +18,7 @@ from agent.drawings.wall_types import Role
 from agent.drawings.wall_types import Wall
 from agent.drawings.wall_types import degrees_apart
 from agent.drawings.wall_types import footprint
+from agent.drawings.wall_types import lines_of
 
 MIN_OPENING_M = 0.3
 CROSSING_DEGREES = 45.0
@@ -34,13 +35,10 @@ CAPS_SHARE = 0.5
 
 
 def openings(walls: list[Wall], metres: float, dashed: np.ndarray) -> list[Wall]:
-    groups: dict[tuple[float, ...], list[Wall]] = {}
-    for wall in walls:
-        if not wall.curved:
-            groups.setdefault(wall.axis, []).append(wall)
+    groups = [[walls[k] for k in line] for line in lines_of(walls) if not walls[line[0]].curved]
     tree = STRtree([wall.strip for wall in walls])
     out = []
-    for members in groups.values():
+    for members in groups:
         members.sort(key=lambda wall: wall.along[0])
         pairs = zip(members, members[1:], strict=False)
         found = [_opening_between(a, b, (walls, tree), dashed, metres) for a, b in pairs]
