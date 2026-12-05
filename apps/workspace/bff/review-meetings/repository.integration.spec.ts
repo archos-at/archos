@@ -141,6 +141,25 @@ describe.skipIf(!url)('review meetings and minutes, against Postgres', () => {
     expect((await repo.findMinutes(ORG, ids.doc, saved.id))?.content).toEqual({ copy: 'office', items: [] })
   })
 
+  it('offers the open rounds of the sheet’s own project for a meeting, not those of another', async () => {
+    const elsewhere = await as(ORG, () =>
+      db.execute(sql`INSERT INTO projects (organization_id, name, created_by, collection_name)
+                     VALUES (${ORG}, 'Elsewhere', ${MIRIAM}, ${`c_${randomUUID()}`}) RETURNING id`)
+    ).then(first)
+    const away = await as(ORG, () =>
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+                     VALUES (${ORG}, ${MIRIAM}, 'B-101.pdf', ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${elsewhere}::uuid) RETURNING id`)
+    ).then(first)
+    const rounds = await import('@/lib/drawing-reviews/repository')
+    for (const documentId of [ids.other, away]) {
+      await rounds.insertReview({ organizationId: ORG, documentId, versionId: null, dueOn: null, note: null, startedBy: MIRIAM, people: [] })
+    }
+
+    expect(await repo.openReviewSheets(ORG, ids.project)).toEqual([ids.other])
+    expect(await repo.openReviewSheets(ORG, elsewhere)).toEqual([away])
+    expect(await repo.openReviewSheets(OTHER_ORG, ids.project)).toEqual([])
+  })
+
   it('shows another organization nothing', async () => {
     expect(await repo.findMeeting(OTHER_ORG, meetingId)).toBeNull()
     expect(await repo.latestRecordsOf(OTHER_ORG, ids.doc)).toEqual([])

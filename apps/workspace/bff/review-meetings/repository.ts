@@ -2,6 +2,7 @@ import 'server-only'
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersions } from '@/lib/db/schema/document-versions'
+import { documents } from '@/lib/db/schema/documents'
 import { drawingReviewPeople, drawingReviews, type DrawingReviewPersonRow } from '@/lib/db/schema/drawing-reviews'
 import {
   reviewMeetingPeople,
@@ -14,6 +15,7 @@ import {
   type ReviewMinutesRow,
 } from '@/lib/db/schema/review-meetings'
 import { withTenant } from '@/lib/db/tenant-context'
+import { documentVisibleTo, SCREENED_ONLY } from '@/lib/documents/visibility'
 
 export interface MeetingRecord extends ReviewMeetingRow {
   people: ReviewMeetingPersonRow[]
@@ -242,12 +244,20 @@ export async function recordsOfMeeting(organizationId: string, meetingId: string
   )
 }
 
-export async function openReviewSheets(organizationId: string): Promise<string[]> {
+export async function openReviewSheets(organizationId: string, projectId: string): Promise<string[]> {
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .select({ documentId: drawingReviews.documentId })
       .from(drawingReviews)
-      .where(and(eq(drawingReviews.organizationId, organizationId), isNull(drawingReviews.closedAt)))
+      .innerJoin(documents, and(eq(documents.id, drawingReviews.documentId), eq(documents.organizationId, drawingReviews.organizationId)))
+      .where(
+        and(
+          eq(drawingReviews.organizationId, organizationId),
+          isNull(drawingReviews.closedAt),
+          eq(documents.projectId, projectId),
+          documentVisibleTo(SCREENED_ONLY)
+        )
+      )
       .orderBy(desc(drawingReviews.startedAt))
       .limit(200)
   )

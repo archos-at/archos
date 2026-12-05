@@ -176,7 +176,7 @@ export async function readDocumentMeeting(session: AuthorizedSession, documentId
 
 async function defaultSet(session: AuthorizedSession, doc: Document): Promise<Document[]> {
   if (!doc.projectId) return [doc]
-  const candidates = (await openReviewSheets(session.organizationId)).filter((id) => id !== doc.id).slice(0, MAX_MEETING_SHEETS - 1)
+  const candidates = (await openReviewSheets(session.organizationId, doc.projectId)).filter((id) => id !== doc.id).slice(0, MAX_MEETING_SHEETS - 1)
   const others = (await Promise.all(candidates.map((id) => readable(session, id)))).filter(
     (other): other is Document => other !== null && other.projectId === doc.projectId
   )
