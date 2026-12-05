@@ -281,7 +281,7 @@ export function ThreadCard({
           />
         )}
         {/* What the card is about, which names it as a dialog: the kind, the number, its state. */}
-        <span id={headerId} className="flex min-w-0 items-center gap-1.5">
+        <span id={headerId} className="flex min-w-0 shrink-0 items-center gap-1.5">
           <span className="text-muted-foreground truncate text-[13px]">
             {measured ? t('annotations.measurement') : isChange(annotation) ? <ChangeKindLine annotation={annotation} /> : t(`annotations.kinds.${annotation.kind}`)}
             <span className="sr-only">{` #${annotation.number}`}</span>
@@ -293,7 +293,7 @@ export function ThreadCard({
             </span>
           )}
           {!live && (
-            <span className="text-muted-foreground bg-muted ml-1 rounded-full px-1.5 text-[10px] font-medium">
+            <span className="text-muted-foreground bg-muted ml-1 shrink-0 rounded-full px-1.5 text-[10px] font-medium">
               {annotation.status === 'resolved' ? t('review.resolved') : t('review.dismissed')}
             </span>
           )}
@@ -464,6 +464,7 @@ export function ThreadCard({
             assigneeName={annotation.assigneeUserId ? (annotation.assigneeName ?? t('review.someone')) : null}
             dueOn={annotation.dueOn}
             editable={annotation.canEdit && live}
+            closed={!live}
             canPickAssignee={canPickAssignee}
             self={self}
             onAssignee={(person) => void act(() => review.update(annotation.id, { assigneeUserId: person?.userId ?? null }))}

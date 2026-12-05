@@ -17,6 +17,7 @@ export function ReviewListSheet({
   openFromList,
   walkProposals,
   checkFixed,
+  older,
 }: {
   review: ReviewState
   documentName: string
@@ -26,13 +27,13 @@ export function ReviewListSheet({
   openFromList: OpenMark
   walkProposals: () => void
   checkFixed: CheckFixed | undefined
+  older: ((presentation: 'sheet', onOpened: () => void) => ReactNode) | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   return (
     <Sheet open={listOpen} onOpenChange={setListOpen}>
       <SheetContent
         side="bottom"
-        closeLabel={t('review.close')}
         data-testid="review-list-sheet"
         className="flex h-[70dvh] flex-col gap-0 rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)] sm:mx-auto sm:max-w-xl"
       >
@@ -41,19 +42,21 @@ export function ReviewListSheet({
           <SheetDescription className="sr-only">{documentName}</SheetDescription>
           {exportMenu && <div className="ml-auto">{exportMenu}</div>}
         </SheetHeader>
-        <ReviewPanel
-          review={review}
-          presentation="sheet"
-          onOpen={(annotation, byKeyboard) => {
-            setListOpen(false)
-            openFromList(annotation, byKeyboard)
-          }}
-          onWalkProposals={() => {
-            setListOpen(false)
-            walkProposals()
-          }}
-          onCheckFixed={checkFixed}
-        />
+        {older?.('sheet', () => setListOpen(false)) ?? (
+          <ReviewPanel
+            review={review}
+            presentation="sheet"
+            onOpen={(annotation, byKeyboard) => {
+              setListOpen(false)
+              openFromList(annotation, byKeyboard)
+            }}
+            onWalkProposals={() => {
+              setListOpen(false)
+              walkProposals()
+            }}
+            onCheckFixed={checkFixed}
+          />
+        )}
       </SheetContent>
     </Sheet>
   )

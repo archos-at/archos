@@ -59,4 +59,12 @@ describe('a kept measurement is a fact on the sheet, not an open item', () => {
     await userEvent.click(within(card).getByRole('button', { name: /more/i }))
     expect(await screen.findByRole('menuitem', { name: /delete/i })).toBeInTheDocument()
   })
+
+  it('sums each kind apart and names it, so the total never counts a row it left out', async () => {
+    const area = view({ id: 'ann_a', number: 4, page: 1, shape: 'polygon', kind: 'hint', body: 'Zimmer 1', reading: { ...READING, unit: 'm2', value: 12, low: 11.9, high: 12.1 } })
+    serve([measurement('ann_m1', 2, 1), measurement('ann_m2', 3, 1), area])
+    render(<Harness transport={scriptedRoom().transport} />)
+
+    expect(await screen.findByTestId('measurements-total')).toHaveTextContent(/^Total of 2 lengths6\.00 m$/)
+  })
 })

@@ -30,7 +30,8 @@ import { isKeptMeasure, MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { PageMarks } from './review-page-layer/page-marks'
 import { SheetMenu, useMenuSpot, type SheetMenuHost } from './review-page-layer/sheet-menu'
-import { focusDots } from '../../lib/review-balls'
+import { focusDots, waitsOn } from '../../lib/review-balls'
+import { touchedIds } from '../../lib/revision-changes'
 
 const LABEL_CLEARANCE_PX = 48
 
@@ -236,6 +237,7 @@ export function ReviewPageLayer({
     }
   }, [page, sendCursor, tool])
 
+  const older = !review.revisions.isCurrent
   const marks = useMemo(
     () =>
       annotations.filter(
@@ -243,9 +245,9 @@ export function ReviewPageLayer({
           annotation.page === page &&
           annotation.onCurrentRevision &&
           (annotation.id === selectedId ||
-            ((isLive(annotation) || (focused && focus === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
+            ((older || isLive(annotation) || (focused && focus === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
       ),
-    [annotations, page, focused, focus, selectedId, findingFilter]
+    [annotations, page, older, focused, focus, selectedId, findingFilter]
   )
   const ghosts = useMemo(
     () =>
@@ -254,10 +256,16 @@ export function ReviewPageLayer({
         : [],
     [annotations, page, focused, focus, review.documentId]
   )
-  const inFocus = useMemo(
-    () => (focused && focusDots(focus) ? new Set(listed.map((annotation) => annotation.id)) : null),
-    [focused, focus, listed]
-  )
+  const { lensOn, changes } = review.revisionChanges
+  const inLens = useMemo(() => {
+    if (older || !lensOn || !changes) return null
+    const reader = { me: selfUserId, canDecide: review.canAnnotate }
+    return new Set([...touchedIds(annotations, changes), ...annotations.filter((annotation) => waitsOn(annotation, reader)).map((annotation) => annotation.id)])
+  }, [older, lensOn, changes, annotations, selfUserId, review.canAnnotate])
+  const inFocus = useMemo(() => {
+    if (!focused || older) return null
+    return focusDots(focus) ? new Set(listed.map((annotation) => annotation.id)) : inLens
+  }, [focused, older, focus, listed, inLens])
   const agentThinking = agent.asks.some((ask) => ask.status === 'thinking')
   const onPin = useCallback(
     (annotationId: string, byKeyboard: boolean) => {

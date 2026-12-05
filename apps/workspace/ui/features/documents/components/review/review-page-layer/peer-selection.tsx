@@ -49,7 +49,7 @@ export function PeerSelection({
       {tag && (
         <span
           className={cn(
-            'pointer-events-none absolute z-20 rounded-full px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-white shadow-sm',
+            'pointer-events-none absolute z-20 rounded-full px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-paper-ink-foreground shadow-sm',
             region
               ? above
                 ? '-translate-x-full -translate-y-[calc(100%+4px)]'

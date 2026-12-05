@@ -7,6 +7,7 @@ import { CommentPin } from '@/components/ui/comment-pin'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatShortDay, localCalendarDay } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { RevisionItem, SheetRevisionView } from '@/lib/documents/sheet-revisions-wire'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
@@ -23,6 +24,7 @@ export function OlderRevisionPanel({
   selectedId = null,
   onOpen,
   minutes = null,
+  presentation = 'rail',
 }: {
   view: SheetRevisionView
   /** The sheet's annotations as they stood (`asTheyStood`), in the order of `view.items`. */
@@ -30,6 +32,7 @@ export function OlderRevisionPanel({
   selectedId?: string | null
   onOpen: (annotation: AnnotationView) => void
   minutes?: { day: string; open: () => void } | null
+  presentation?: 'rail' | 'sheet'
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -41,7 +44,11 @@ export function OlderRevisionPanel({
   const closed = items.filter((annotation) => facts.get(annotation.id)?.state === 'closed')
   const number = view.revision.number
   return (
-    <aside data-testid="review-older-panel" aria-label={t('review.head.title', { number })} className="bg-background flex min-h-0 flex-1 flex-col">
+    <aside
+      data-testid="review-older-panel"
+      aria-label={t('review.head.title', { number })}
+      className={cn('bg-background flex flex-col', presentation === 'rail' ? 'h-full w-[22rem] shrink-0 border-l max-lg:hidden' : 'min-h-0 flex-1')}
+    >
       <div className="flex h-10 shrink-0 items-center justify-between gap-3 px-4 pt-3.5">
         <span className="text-muted-foreground truncate text-xs font-medium">
           {review ? t('review.head.title', { number }) : t('review.revisions.older.noReview', { number })}

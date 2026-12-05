@@ -63,7 +63,7 @@ export function VisibilityPicker({
       <span className="truncate">{text}</span>
     </span>
   )
-  if (!editable || guests.length === 0) return <span className="text-muted-foreground min-w-0 px-1.5">{chip}</span>
+  if (!editable || guests.length === 0) return <span className="text-muted-foreground flex min-w-0 px-1.5">{chip}</span>
   const toggle = (personId: string, on: boolean) => {
     const current = sharedWith.includes(SHARED_WITH_ALL) ? guests.map((guest) => guest.personId) : [...sharedWith]
     void onChange(on ? [...new Set([...current, personId])] : current.filter((id) => id !== personId))
@@ -71,7 +71,7 @@ export function VisibilityPicker({
   return (
     <Popover>
       <PopoverTrigger
-        className="text-muted-foreground hover:text-foreground hover:bg-hover min-w-0 rounded-sm px-1.5 py-1 pointer-coarse:min-h-11"
+        className="text-muted-foreground hover:text-foreground hover:bg-hover flex min-w-0 rounded-sm px-1.5 py-1 pointer-coarse:min-h-11"
         data-attr="thread-visibility-edit"
       >
         {chip}

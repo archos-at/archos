@@ -26,7 +26,7 @@ export interface RevisionsInReview {
   underlay: (page: number) => ReactNode
   corner: ReactNode
   top: ReactNode
-  panel: ReactNode
+  panel: ((presentation: 'rail' | 'sheet', onOpened?: () => void) => ReactNode) | null
   current: boolean
 }
 
@@ -122,14 +122,21 @@ export function useRevisionsInReview(
       </>
     ),
     panel:
-      !revisions.isCurrent && revisions.view ? (
-        <OlderRevisionPanel
-          view={revisions.view}
-          items={review.annotations}
-          selectedId={review.selectedId}
-          onOpen={open}
-          minutes={revisions.view.review ? minutesOf(revisions.view.review.id) : null}
-        />
-      ) : null,
+      !revisions.isCurrent && revisions.view
+        ? (presentation, onOpened) =>
+            revisions.view && (
+              <OlderRevisionPanel
+                presentation={presentation}
+                view={revisions.view}
+                items={review.annotations}
+                selectedId={review.selectedId}
+                onOpen={(annotation) => {
+                  onOpened?.()
+                  open(annotation)
+                }}
+                minutes={revisions.view.review ? minutesOf(revisions.view.review.id) : null}
+              />
+            )
+        : null,
   }
 }

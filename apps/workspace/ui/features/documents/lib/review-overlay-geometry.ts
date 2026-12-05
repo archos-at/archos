@@ -20,7 +20,7 @@ export function pointIn(element: HTMLElement, event: { clientX: number; clientY:
 
 export const tagFitsAbove = (y: number, height: number) => !(height > 0) || y * height >= 20
 
-export const CARD_WIDTH = 320
+export const CARD_WIDTH = 448
 export const CARD_SPAN = CARD_WIDTH + 16
 
 export type CardSide = 'right' | 'left' | 'below'

@@ -7,8 +7,11 @@ import { Kbd } from '@/components/ui/kbd'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { cn } from '@/lib/utils'
 
 export type ShownRevision = 'older' | 'newer'
+
+const CHIP = 'bg-background text-foreground rounded-control border px-2.5 py-1 text-xs font-medium'
 
 /** "Revision 3 | Revision 4" over the sheet (v11, v15): which revision it shows; B held shows the older in place, and Swipe opens the two under a slider. */
 export function RevisionSegment({
@@ -52,17 +55,21 @@ export function RevisionSegment({
           </Button>
         )}
       </div>
-      {shown === 'older' ? (
-        <span className="bg-foreground text-background rounded-control px-2 py-0.5 text-xs font-medium" data-testid="revision-showing" role="status">
-          {t('review.revisionChanges.showing', { number: older })}
+      {(shown === 'older' || hint) && (
+        <span className={cn('flex items-center gap-1.5', shown !== 'older' && 'pointer-coarse:hidden')}>
+          {shown === 'older' ? (
+            <span className={CHIP} data-testid="revision-showing" role="status">
+              {t('review.revisionChanges.showing', { number: older })}
+            </span>
+          ) : (
+            <span className={CHIP} data-testid="revision-peek-hint">
+              {t('review.revisionChanges.holdToPeek')}
+            </span>
+          )}
+          <Kbd className="bg-foreground text-background border-foreground h-6 pointer-coarse:hidden" aria-hidden>
+            B
+          </Kbd>
         </span>
-      ) : (
-        hint && (
-          <span className="bg-foreground text-background rounded-control inline-flex items-center gap-2 py-1 pr-1 pl-2.5 text-xs font-medium" data-testid="revision-peek-hint">
-            {t('review.revisionChanges.holdToPeek')}
-            <Kbd className="h-5">B</Kbd>
-          </span>
-        )
       )}
     </div>
   )

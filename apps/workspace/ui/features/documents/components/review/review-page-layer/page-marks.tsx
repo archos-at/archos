@@ -43,7 +43,7 @@ export const PageMarks = memo(function PageMarks({
   marks: readonly AnnotationView[]
   size?: { width: number; height: number } | null
   ghost?: boolean
-  /** The items of the group the list has open, while that group is someone else's; every other pin is a dot. */
+  /** What the list narrows to (someone else's group, or the changes lens); every other pin is a dot. */
   inFocus?: ReadonlySet<string> | null
   unread: ReadonlySet<string>
   focused: boolean

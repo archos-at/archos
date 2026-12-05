@@ -557,7 +557,9 @@ earlier links.
 mark is open, the ball goes back to who raised it (`looksFixedOnPhoto` in
 `lib/review-balls.ts`, the rule in `sitePhotoProposalOf`): its row sits in their
 "Waiting on you" and reads "Looks fixed on the site photo of <date> · confirm"
-(the date the photo was taken, else its upload), and the card names the photo
+(the date the photo was taken, else its upload), its ball line reads
+"{productName} → <who raised it> · confirm" (`ballOfCard` in `thread-card/ball-line.tsx`),
+and the card names the photo
 with two presses (`thread-card/site-photo-lines.tsx`). "Close it" resolves the mark and leaves a reply naming the photo
 and its date; "Not yet" stores who said it and when on that mark and photo
 (`dismissed_at`, `dismissed_by`, migration 0295), and a recheck keeps it, so the
@@ -771,7 +773,10 @@ aligned pages, the revision's number and uploader, and the bulk notes. The
 header counts the unasked changes and the asked items the revision touched
 (`changesHeader` in `ui/features/documents/lib/revision-changes.ts`); the lens
 narrows the list to those and counts the rest under "Also waiting on you", so
-nothing open drops out of a count. Noting by area or by kind skips the guarded
+nothing open drops out of a count. On the sheet the lens keeps those items and
+whatever waits on the reader as pins and turns every other pin into a dot
+(`inLens` in `review/review-page-layer.tsx`); opening a person's group narrows
+the sheet to that group instead. Noting by area or by kind skips the guarded
 changes (a level, a dimension, a fire rating) and records one bulk note
 (`annotation_bulk_notes`).
 
@@ -920,8 +925,11 @@ menu, the changes chip, the "Revision 3 | Revision 4" segment and B held (the
 revision before, by the comparison's `olderVersionId`, in place), "Swipe to
 compare" beside the segment (the same two revisions in the compare's swipe
 mode, on the page in view, each side named by its revision), the bar back
-to the current revision, its read-only panel, and the upload's warning and
-receipt.
+to the current revision, its read-only panel (the list's bottom sheet below
+desk width, `presentation="sheet"`), and the upload's warning and receipt. An
+older revision draws every pin it held, a closed one with its check. While the
+segment shows the older revision, "Showing Revision 3" stands under it beside
+the B key; a touch screen gets the words without the key, and no hold hint.
 
 **The older-file check.** An upload that replaces a document (`destinationFor`
 answers `replace` in `shelf-upload.ts`) and asked to be warned

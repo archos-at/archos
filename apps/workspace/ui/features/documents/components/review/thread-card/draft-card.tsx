@@ -114,7 +114,7 @@ function PinDraftCard({
           }}
           placeholder={t('review.composer.title')}
           aria-label={t('review.composer.title')}
-          className="placeholder:text-muted-foreground w-full border-0 bg-transparent p-0 text-base leading-6 font-semibold outline-none pointer-coarse:min-h-11"
+          className="placeholder:text-muted-foreground w-full border-0 bg-transparent p-0 text-base leading-6 font-semibold outline-none! pointer-coarse:min-h-11"
           data-testid="review-draft-title"
         />
         <div ref={bodyRef} className="mt-1">

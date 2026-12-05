@@ -115,25 +115,27 @@ function RemindAction({
     return () => window.removeEventListener('keydown', onKey)
   }, [armed])
   const holder = annotation.sentAt ? annotation.createdByName : annotation.assigneeName
-  if (state === 'sent' || state === 'failed') {
-    return (
-      <span role="status" className="text-muted-foreground bg-card pointer-events-none absolute right-3 bottom-2 rounded-sm px-1 text-xs" data-testid="review-row-reminded">
-        {state === 'sent' ? t('review.row.reminded', { name: holder ?? t('review.someone') }) : t('review.row.remindFailed')}
-      </span>
-    )
-  }
+  const status = (state === 'sent' || state === 'failed') && (
+    <p role="status" className={cn('-mt-1.5 pr-3 pb-2 pl-[50px] text-xs leading-4', state === 'failed' ? 'text-destructive' : 'text-muted-foreground')} data-testid="review-row-reminded">
+      {state === 'sent' ? t('review.row.reminded', { name: holder ?? t('review.someone') }) : t('review.row.remindFailed')}
+    </p>
+  )
+  if (state === 'sent') return <>{status}</>
   return (
-    <button
-      type="button"
-      data-attr="review-row-remind"
-      data-testid="review-row-remind"
-      onClick={() => remind.current()}
-      aria-keyshortcuts="E"
-      className="bg-card touch-target absolute right-3 bottom-2 inline-flex h-5 items-center gap-1 rounded-sm px-2 text-xs font-medium opacity-0 shadow-[0_0_0_1px_var(--border)] transition-opacity duration-quick ease-out group-hover/row:opacity-100 focus-visible:opacity-100"
-    >
-      {t('review.row.remind')}
-      <kbd className="text-muted-foreground font-sans">E</kbd>
-    </button>
+    <>
+      {status}
+      <button
+        type="button"
+        data-attr="review-row-remind"
+        data-testid="review-row-remind"
+        onClick={() => remind.current()}
+        aria-keyshortcuts="E"
+        className="bg-card touch-target absolute top-7 right-3 inline-flex h-5 items-center gap-1 rounded-sm px-2 text-xs font-medium opacity-0 shadow-[0_0_0_1px_var(--border)] transition-opacity duration-quick ease-out group-hover/row:opacity-100 focus-visible:opacity-100"
+      >
+        {t('review.row.remind')}
+        <kbd className="text-muted-foreground font-sans">E</kbd>
+      </button>
+    </>
   )
 }
 

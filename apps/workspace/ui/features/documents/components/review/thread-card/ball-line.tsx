@@ -8,7 +8,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { hasNoted, holderOf, isChange, raisedBy } from '../../../lib/review-balls'
+import { hasNoted, holderOf, isChange, looksFixedOnPhoto, raisedBy } from '../../../lib/review-balls'
 
 export type BallAsk = 'fix' | 'answer' | 'decide' | 'send' | 'confirm' | 'note'
 
@@ -42,6 +42,7 @@ export function ballOfCard(
           : ''
   const to = holder ? { userId: holder, name: nameOf(holder) } : null
   if (annotation.sentAt) return { from: { userId: annotation.doneBy ?? null, name: annotation.doneByName ?? '' }, to, ask: 'confirm' }
+  if (looksFixedOnPhoto(annotation)) return { from: agent, to, ask: 'confirm' }
   if (annotation.doneAt) return { from, to, ask: 'send' }
   return { from, to, ask: annotation.kind === 'question' ? 'answer' : 'fix' }
 }

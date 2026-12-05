@@ -76,7 +76,7 @@ export const PageCompany = memo(function PageCompany({
                 data-testid="review-peer-draft-tag"
                 data-place={draftTagPlace(state.draft, firstName(state.peer.name), size)}
                 className={cn(
-                  'absolute px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-white shadow-sm',
+                  'absolute px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-paper-ink-foreground shadow-sm',
                   DRAFT_TAG_CLASSES[draftTagPlace(state.draft, firstName(state.peer.name), size)]
                 )}
                 style={{ backgroundColor: paperInk(state.peer.userId) }}

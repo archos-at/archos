@@ -18,6 +18,7 @@ import {
   useRestedFor,
   peerSelections,
   agentResting,
+  CARD_WIDTH,
   placeCard,
   ReviewPageLayer,
   selectionTagged,
@@ -84,9 +85,20 @@ function reviewWith(peers: RoomPeerState[], annotations: AnnotationView[] = []):
     hover: () => {},
     unread: new Set(),
     tape: IDLE_TAPE,
+    revisions: { isCurrent: true } as unknown as DocumentReview['revisions'],
+    revisionChanges: { lensOn: false, changes: null } as unknown as DocumentReview['revisionChanges'],
   }
   return review as DocumentReview
 }
+
+const renderLayerWith = (review: DocumentReview) =>
+  render(
+    <div style={{ position: 'relative', width: 800, height: 600 }}>
+      <div>
+        <ReviewPageLayer page={1} review={review} focused />
+      </div>
+    </div>
+  )
 
 const renderLayer = (peers: RoomPeerState[], annotations: AnnotationView[] = [], focused = true) =>
   render(
@@ -193,9 +205,9 @@ describe('where a card goes', () => {
 
   it('goes under a mark that leaves no room on either side, its left edge kept on the page', () => {
     expect(placeCard({ x: 0.05, y: 0.3, w: 0.9, h: 0.1 }, page)).toEqual({ x: 0.05, y: 0.4, placement: 'below' })
-    const narrow = placeCard({ x: 0.6, y: 0.2, w: 0.1, h: 0.1 }, { width: 400, height: 600 })
+    const narrow = placeCard({ x: 0.6, y: 0.2, w: 0.1, h: 0.1 }, { width: 600, height: 600 })
     expect(narrow.placement).toBe('below')
-    expect(narrow.x * 400 + 320).toBeLessThanOrEqual(400)
+    expect(narrow.x * 600 + CARD_WIDTH).toBeLessThanOrEqual(600)
   })
 })
 
@@ -414,5 +426,56 @@ describe('a pin in the file preview', () => {
       </div>
     )
     expect(screen.getByTestId('review-pin')).not.toHaveAttribute('aria-expanded')
+  })
+})
+
+describe('the pins of an older revision', () => {
+  const older = (focus: DocumentReview['focus'], listed: AnnotationView[]) => ({
+    ...reviewWith([], [MARK, { ...MARK, id: 'ann_2', number: 2, status: 'resolved' } as AnnotationView]),
+    revisions: { isCurrent: false } as unknown as DocumentReview['revisions'],
+    focus,
+    listed,
+  })
+
+  it('draws every item as it stood, the closed ones with their check, and no group of the current list fades one', () => {
+    render(
+      <div style={{ position: 'relative', width: 800, height: 600 }}>
+        <div>
+          <ReviewPageLayer page={1} review={older('person:user_jakob', [])} focused />
+        </div>
+      </div>
+    )
+    const pins = screen.getAllByTestId('review-pin')
+    expect(pins.map((pin) => pin.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Annotation 1/), expect.stringMatching(/^Annotation 2/)])
+    for (const pin of pins) expect(pin).not.toHaveAttribute('data-outside')
+  })
+})
+
+describe('the changes lens on the sheet', () => {
+  const marks = [
+    { ...MARK, id: 'ann_touched', number: 1, x: 0.2 },
+    { ...MARK, id: 'ann_mine', number: 2, x: 0.5, assigneeUserId: 'user_me', createdBy: 'user_anna' },
+    { ...MARK, id: 'ann_other', number: 3, x: 0.8, assigneeUserId: 'user_jakob' },
+  ] as AnnotationView[]
+  const lens = (focus: DocumentReview['focus'], listed: AnnotationView[] = []) => ({
+    ...reviewWith([], marks),
+    canAnnotate: true,
+    focus,
+    listed,
+    revisionChanges: {
+      lensOn: true,
+      changes: { answers: [{ annotationId: 'ann_touched', state: 'changed_here', placed: null }], revision: { number: 4 } },
+    } as unknown as DocumentReview['revisionChanges'],
+  })
+  const outside = () => screen.getAllByTestId('review-pin').filter((pin) => pin.hasAttribute('data-outside')).map((pin) => pin.getAttribute('aria-label')?.split(':')[0])
+
+  it('keeps what the revision touched and what waits on you, and folds the rest to a dot', () => {
+    renderLayerWith(lens('you'))
+    expect(outside()).toEqual(['Annotation 3'])
+  })
+
+  it('gives way to a colleague’s group the list has open', () => {
+    renderLayerWith(lens('person:user_jakob', [marks[2] as AnnotationView]))
+    expect(outside()).toEqual(['Annotation 1', 'Annotation 2'])
   })
 })

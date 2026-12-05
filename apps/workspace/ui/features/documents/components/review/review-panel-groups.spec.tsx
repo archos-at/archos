@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/mocks/server'
 import { render, screen, within } from '@/test-utils'
 import { useChatStore } from '@/features/chat/store'
 import { Harness, scriptedRoom, serve, view } from './review.fixtures'
@@ -77,5 +79,31 @@ describe('the list, grouped by who has the ball', () => {
     const also = await screen.findByTestId('review-also')
     expect(also).toHaveTextContent(/^Also in this review · 2/)
     expect(within(also).getAllByTestId('person-avatar')).toHaveLength(2)
+  })
+})
+
+describe('reminding who holds an item', () => {
+  const openAnna = async () => {
+    serve([view({ id: 'mine', number: 1, assigneeUserId: 'user_me' }), view({ id: 'anna_1', number: 2, ...forAnna })])
+    render(<Harness transport={scriptedRoom().transport} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Waiting on Anna Berger · 1' }))
+  }
+
+  it('says under the row who was reminded, and keeps the row readable', async () => {
+    server.use(http.post('/api/documents/:id/annotations/:annotationId/remind', () => HttpResponse.json({ reminded: 'user_anna' })))
+    await openAnna()
+
+    await userEvent.click(screen.getByTestId('review-row-remind'))
+    expect(await screen.findByTestId('review-row-reminded')).toHaveTextContent('Reminded Anna Berger')
+    expect(screen.queryByTestId('review-row-remind')).toBeNull()
+  })
+
+  it('offers Remind again when the reminder failed', async () => {
+    server.use(http.post('/api/documents/:id/annotations/:annotationId/remind', () => HttpResponse.json({ error: 'down' }, { status: 503 })))
+    await openAnna()
+
+    await userEvent.click(screen.getByTestId('review-row-remind'))
+    expect(await screen.findByTestId('review-row-reminded')).toHaveTextContent('Could not remind. Try again.')
+    expect(screen.getByTestId('review-row-remind')).toBeInTheDocument()
   })
 })

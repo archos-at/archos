@@ -405,6 +405,21 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
     annotations = annotations.map((annotation) => (annotation.id === next.id ? next : annotation))
     return json({ annotation: next })
   }
+  const reminded = method === 'POST' ? new RegExp(`/api/documents/${FILE.id}/annotations/([^/?]+)/remind$`).exec(url) : null
+  if (reminded) {
+    const held = annotations.find((one) => one.id === reminded[1])
+    if (!held) return json({ error: 'not found' }, 404)
+    return json({ reminded: (held.sentAt ? held.createdBy : held.assigneeUserId) ?? held.createdBy })
+  }
+  if (method === 'POST' && url.endsWith(`/api/documents/${FILE.id}/annotations/note`)) {
+    const { annotationIds, bulk } = body() as { annotationIds: string[]; bulk: boolean }
+    const picked = annotations.filter((one) => annotationIds.includes(one.id))
+    const needsALook = bulk ? picked.filter((one) => one.change?.guard).map((one) => one.id) : []
+    const noted = picked.filter((one) => !needsALook.includes(one.id)).map((one) => one.id)
+    const note = { personId: ME.userId, name: ME.name, notedAt: new Date().toISOString() }
+    annotations = annotations.map((one) => (noted.includes(one.id) ? { ...one, notedBy: [...(one.notedBy ?? []), note] } : one))
+    return json({ noted, needsALook, bulkNote: null })
+  }
   const one = new RegExp(`/api/documents/${FILE.id}/annotations/([^/?]+)$`).exec(url)
   if (one) {
     const current = annotations.find((annotation) => annotation.id === one[1])

@@ -633,7 +633,7 @@ export function DocumentReviewMode({
               <DetectedRoomsPanel column rooms={review.rooms} onClose={() => sheet.setRoomsLayer(false)} onShow={(page, shown) => setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })} />
             )}
             <div hidden={!list.columnOpen || panelShown(roomCheck) || sheet.roomsLayer} className="flex shrink-0" data-testid="review-list-column">
-              {revisions.panel ?? <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} meeting={meeting.panel} />}
+              {revisions.panel?.('rail') ?? <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} meeting={meeting.panel} />}
             </div>
           </div>
         </ReviewStageContext.Provider>
@@ -657,6 +657,7 @@ export function DocumentReviewMode({
             openFromList={openFromList}
             walkProposals={walkProposals}
             checkFixed={checkFixed}
+            older={revisions.panel}
           />
         )}
         <ReviewAnnouncer review={review} />

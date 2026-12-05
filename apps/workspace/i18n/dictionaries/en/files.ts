@@ -2773,7 +2773,10 @@ export const files = {
     },
     measurementsGroup: 'Measurements',
     measurementsLegend: 'Dimensions on the sheet, not open items.',
-    measurementsTotal: 'Total of {count, plural, one {# measurement} other {# measurements}}',
+    measurementsTotal: {
+      m: 'Total of {count, plural, one {# length} other {# lengths}}',
+      m2: 'Total of {count, plural, one {# area} other {# areas}}',
+    },
     proposalsGroup: '{count, plural, one {# proposal from {productName}} other {# proposals from {productName}}}',
     walkProposals: 'Go through',
     walkPosition: '{index}/{total}',

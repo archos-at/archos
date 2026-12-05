@@ -11,7 +11,8 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import type { AnnotationView, CarryTargetView } from '@/lib/annotations/types'
 import type { RevisionRef } from '@/lib/documents/revision-links'
-import { formatDayRange } from '@/lib/format'
+import { formatShortDay } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { CanvasAskState } from '../../hooks/use-canvas-ask'
 import type { CarriedGroup, DocumentReview } from '../../hooks/use-document-review'
 import { compareFromReviewHref } from '../../lib/revision-links'
@@ -165,7 +166,10 @@ export function CarriedFrom({
               data-testid="review-carried-toggle"
               data-attr="review-carried-toggle"
               onClick={() => setUnfolded((open) => !open)}
-              className="text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium outline-none focus-visible:underline pointer-coarse:min-h-11"
+              className={cn(
+                'text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium outline-none focus-visible:underline pointer-coarse:min-h-11',
+                unfolded && 'basis-full'
+              )}
             >
               <span className="min-w-0 flex-1">{t('review.carriedLine', { count: group.annotations.length, name: group.from.filename })}</span>
               {unfolded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden />}
@@ -226,7 +230,7 @@ export function CarriedFrom({
                     {annotation.dueOn && (
                       <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
                         <Clock className="size-3" aria-hidden />
-                        {formatDayRange(annotation.dueOn, annotation.dueOn, locale)}
+                        {formatShortDay(annotation.dueOn, locale)}
                       </span>
                     )}
                   </span>

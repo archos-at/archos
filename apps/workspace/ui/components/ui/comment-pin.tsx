@@ -61,7 +61,6 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
         'relative inline-flex h-6 min-w-6 items-center justify-center rounded-full rounded-bl-none font-mono text-[11px] leading-none font-semibold tabular-nums',
         'border-2 transition-[scale,background-color,color] duration-snap ease-out motion-reduce:transition-none',
         (stack !== undefined || (number ?? 0) >= 100) && 'px-1',
-        stack !== undefined && 'tracking-tight',
         dashed && 'border-dashed',
         ghost && 'border-dotted bg-white/45 shadow-none',
         ghost && active && 'bg-white',

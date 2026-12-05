@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Download, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLocale, useTranslations } from '@/i18n'
@@ -14,6 +15,7 @@ import { formatShortDay } from '@/lib/format'
 import { minutesBcfHref, saveMinutes } from '@/lib/review-meetings/client'
 import { composeMinutes } from '@/lib/review-meetings/minutes'
 import type { MinutesContent, MinutesContents, MinutesCopy, MinutesDraftResponse, MinutesRead } from '@/lib/review-meetings/wire'
+import { cn } from '@/lib/utils'
 import { minutesPageHref } from '../../../lib/minutes-href'
 import { MinutesPaper } from './minutes-paper'
 
@@ -118,7 +120,7 @@ export function MinutesPage(props: MinutesPageProps): JSX.Element {
             {t('minutes.back')}
           </Link>
         )}
-        <h1 className="truncate text-lg font-semibold">{sheet}</h1>
+        <h1 className={cn('truncate', PAGE_TITLE_CLASS)}>{sheet}</h1>
         {revisionNumber !== null && <span className="shrink-0 text-sm">{t('minutes.revision', { number: revisionNumber })}</span>}
         <span className="text-muted-foreground truncate text-sm max-md:hidden" data-testid="minutes-status">
           {status}

@@ -55,9 +55,9 @@ export function NoteAll({
   const { locale } = useLocale()
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle')
-  if (changes.length === 0) return null
-  const guarded = guardedWords(t, changes)
   const notes = changes.filter((change) => !change.change?.guard).length
+  if (notes === 0) return null
+  const guarded = guardedWords(t, changes)
   const day = formatShortDay(localCalendarDay(), locale)
   const note = async () => {
     setState('sending')
@@ -79,8 +79,8 @@ export function NoteAll({
       variant="secondary"
       size="sm"
       className={cn('h-6 px-2 text-xs', compact && 'bg-desk shadow-none')}
-      disabled={state === 'sending' || notes === 0}
-      onClick={guarded === null ? note : undefined}
+      disabled={state === 'sending'}
+      onClick={guarded === null ? () => void note() : undefined}
       data-attr={group ? 'review-note-group' : 'review-note-all'}
       data-testid={group ? 'review-note-group' : 'review-note-all'}
     >
@@ -114,7 +114,7 @@ export function NoteAll({
             </p>
           )}
           <div className="mt-3 flex gap-2">
-            <Button type="button" size="sm" disabled={state === 'sending'} onClick={note} data-attr="review-note-all-confirm">
+            <Button type="button" size="sm" disabled={state === 'sending'} onClick={() => void note()} data-attr="review-note-all-confirm">
               {t('review.balls.noteSome', { count: notes })}
             </Button>
             <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(false)} data-attr="review-note-all-cancel">

@@ -54,7 +54,7 @@ export function PhotoStrip({
           {onRemove && (
             <button
               type="button"
-              className="bg-background/90 text-foreground hover:bg-background absolute top-1 right-1 flex size-5 items-center justify-center rounded-full shadow-xs pointer-coarse:size-11 pointer-coarse:-top-3 pointer-coarse:-right-3 pointer-coarse:bg-transparent pointer-coarse:shadow-none [&_svg]:size-3"
+              className="bg-background/90 text-foreground hover:bg-desk absolute top-1 right-1 flex size-5 items-center justify-center rounded-full shadow-xs pointer-coarse:size-11 pointer-coarse:-top-3 pointer-coarse:-right-3 pointer-coarse:bg-transparent pointer-coarse:shadow-none [&_svg]:size-3"
               aria-label={t('review.photos.remove')}
               title={t('review.photos.remove')}
               data-attr="review-photo-remove"

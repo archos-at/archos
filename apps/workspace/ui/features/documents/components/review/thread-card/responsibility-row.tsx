@@ -4,12 +4,12 @@ import { useRef, type JSX } from 'react'
 import { CalendarClock, UserRound } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatDayRange, localCalendarDay } from '@/lib/format'
+import { formatShortDay, localCalendarDay } from '@/lib/format'
 import { AssignPopover } from '../../assign-popover'
 import type { FileAssignee } from '../../../file-types'
 import { MetaChip } from './meta-chip'
 
-const day = (value: string, locale: string) => formatDayRange(value, value, locale)
+const day = (value: string, locale: string) => formatShortDay(value, locale)
 
 export function ResponsibilityRow({
   documentId,
@@ -21,6 +21,7 @@ export function ResponsibilityRow({
   self,
   onAssignee,
   onDueOn,
+  closed = false,
 }: {
   documentId: string
   assigneeUserId: string | null
@@ -31,11 +32,12 @@ export function ResponsibilityRow({
   self: FileAssignee | null
   onAssignee: (person: FileAssignee | null) => void
   onDueOn: (day: string | null) => void
+  closed?: boolean
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const dateRef = useRef<HTMLInputElement | null>(null)
-  const overdue = dueOn !== null && dueOn < localCalendarDay()
+  const overdue = !closed && dueOn !== null && dueOn < localCalendarDay()
   if (!editable && !assigneeName && !dueOn) return null
   return (
     <div className="flex flex-wrap items-center gap-1.5">

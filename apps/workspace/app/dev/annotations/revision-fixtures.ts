@@ -53,13 +53,15 @@ const REVISIONS: SheetRevisionsResponse = {
   nextCursor: null,
 }
 
+const olderRevision = (number: number): SheetRevision => REVISIONS.revisions.find((one) => one.number === number) ?? (REVISIONS.revisions[1] as SheetRevision)
+
 const olderView = (number: number): SheetRevisionView => ({
   documentId: FILE.id,
-  revision: REVISIONS.revisions.find((one) => one.number === number) ?? REVISIONS.revisions[1],
+  revision: olderRevision(number),
   currentNumber: 4,
   replacedAt: day(-2),
-  asOf: day(-16),
-  review: { ...(ROUND.review as NonNullable<DocumentReviewResponse['review']>), id: `round-${number}`, revisionNumber: number, closedAt: day(-20) },
+  asOf: olderRevision(number).uploadedAt,
+  review: { ...(ROUND.review as NonNullable<DocumentReviewResponse['review']>), id: `round-${number}`, revisionNumber: number, closedAt: olderRevision(number).review?.closedAt ?? null },
   items: [
     { annotationId: 'ann-1', number: 1, state: 'closed', closedHow: 'resolved', closedInRevision: 3 },
     { annotationId: 'ann-2', number: 2, state: 'open', closedHow: null, closedInRevision: null },

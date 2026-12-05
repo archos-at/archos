@@ -9,7 +9,7 @@ export function PinsNotPlaced({ number }: { number: number | null }): JSX.Elemen
   const t = useTranslations(filesCopy)
   if (!number) return null
   return (
-    <span className="bg-sheet text-muted-foreground border-border rounded-control border px-2.5 py-1 text-xs shadow-xs" role="status" data-testid="revision-pins-not-placed">
+    <span className="bg-sheet text-muted-foreground rounded-control px-2.5 py-1 text-xs shadow-xs" role="status" data-testid="revision-pins-not-placed">
       {t('review.revisionChanges.failed.pinsNotPlaced', { number })}
     </span>
   )

@@ -28,7 +28,7 @@ export function CarriedMetaLine({ meta, onPlaceAgain }: { meta: CarriedMeta; onP
             onPlaceAgain()
           }}
           data-attr="review-carried-place-again"
-          className="bg-desk text-foreground hover:bg-muted rounded-inline focus-visible:ring-ring/60 inline-flex h-4 shrink-0 items-center px-1.5 text-[11px] font-medium outline-none focus-visible:ring-2 pointer-coarse:h-11"
+          className="bg-desk text-foreground hover:bg-selected rounded-inline focus-visible:ring-ring/60 inline-flex h-4 shrink-0 items-center px-1.5 text-[11px] font-medium outline-none focus-visible:ring-2 pointer-coarse:h-11"
         >
           {t('review.revisionChanges.carried.placeAgain')}
         </button>

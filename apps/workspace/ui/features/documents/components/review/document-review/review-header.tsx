@@ -122,7 +122,7 @@ export function ReviewHeader({
           middle where even the row is short: the index at its end is what
           says which Fassung is under review. The line under it wraps there
           rather than lose the count. */}
-      <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:order-last max-sm:basis-full max-sm:pb-2">
+      <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:order-last max-sm:basis-full max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1 max-sm:pb-2">
         <DialogTitle className="text-foreground flex min-w-0 text-lg leading-7 font-semibold">
           <MiddleTruncate text={documentName} tail={12} />
         </DialogTitle>

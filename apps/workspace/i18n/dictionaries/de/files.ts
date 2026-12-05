@@ -2801,7 +2801,10 @@ export const files: typeof en.files = {
     },
     measurementsGroup: 'Messungen',
     measurementsLegend: 'Maße auf dem Blatt, keine offenen Punkte.',
-    measurementsTotal: 'Summe aus {count, plural, one {# Messung} other {# Messungen}}',
+    measurementsTotal: {
+      m: 'Summe aus {count, plural, one {# Länge} other {# Längen}}',
+      m2: 'Summe aus {count, plural, one {# Fläche} other {# Flächen}}',
+    },
     proposalsGroup: '{count, plural, one {# Vorschlag von {productName}} other {# Vorschläge von {productName}}}',
     walkProposals: 'Durchgehen',
     walkPosition: '{index}/{total}',

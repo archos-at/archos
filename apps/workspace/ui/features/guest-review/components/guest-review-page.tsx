@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { readGuestSession } from '@/lib/guest-review/client'
@@ -44,7 +45,7 @@ export function GuestReviewPage({ refused }: { refused: boolean }): JSX.Element 
         <p className="text-muted-foreground text-sm">{t('review.guest.opening')}</p>
       ) : (
         <div className="max-w-sm text-center" data-testid="guest-link-closed">
-          <h1 className="text-base font-semibold">{t('review.guest.closedTitle')}</h1>
+          <h1 className={PAGE_TITLE_CLASS}>{t('review.guest.closedTitle')}</h1>
           <p className="text-muted-foreground mt-2 text-sm">{t('review.guest.closedBody')}</p>
         </div>
       )}

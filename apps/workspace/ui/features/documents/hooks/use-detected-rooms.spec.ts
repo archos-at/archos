@@ -36,6 +36,20 @@ function setup(measure: RoomsMeasure, keepRooms: RoomsKeep = vi.fn(async () => K
 }
 
 describe('useDetectedRooms', () => {
+  it('lists the rooms only when asked, and hiding the list keeps the rooms the sheet reads', async () => {
+    const hook = setup(vi.fn(async () => ({ rooms: found(2) })))
+    act(() => hook.result.current.detect(1))
+    await waitFor(() => expect(hook.result.current.phase).toBe('found'))
+    expect(hook.result.current.listed).toBe(false)
+
+    act(() => hook.result.current.request())
+    expect(hook.result.current.listed).toBe(true)
+
+    act(() => hook.result.current.hide())
+    expect(hook.result.current.listed).toBe(false)
+    expect(hook.result.current.found?.rooms).toHaveLength(2)
+  })
+
   it('forgets the rooms of a document once another one is shown, and drops its detection still on its way', async () => {
     const late = deferred<MeasureResponse>()
     const measure = vi.fn<RoomsMeasure>(async () => ({ rooms: found(2) }))

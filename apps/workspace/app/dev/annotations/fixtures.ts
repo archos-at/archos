@@ -44,6 +44,7 @@ export const ANNA = { userId: 'u-2', name: 'Anna Berger' }
 export const JAKOB = { userId: 'u-3', name: 'Jakob Huber' }
 export const LENA = { userId: 'u-4', name: 'Lena Gruber' }
 export const NAMES: Record<string, string> = { 'u-1': ME.name, 'u-2': ANNA.name, 'u-3': JAKOB.name, 'u-4': LENA.name }
+export const INKS: Record<string, number> = { 'u-1': 0, 'u-2': 1, 'u-3': 2, 'u-4': 3 }
 
 export const pt = (x: number, y: number) => ({ x: +(x / SHEET_WIDTH).toFixed(4), y: +(1 - y / SHEET_HEIGHT).toFixed(4) })
 export const region = (x0: number, y0: number, x1: number, y1: number) => {

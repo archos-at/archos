@@ -74,12 +74,12 @@ export function RevisionChangesChip({
       data-testid="revision-changes-chip"
       data-state="aligned"
       className={cn(
-        'rounded-control focus-visible:ring-ring/60 inline-flex h-8 items-center gap-1.5 px-2.5 text-sm outline-none focus-visible:ring-2 pointer-coarse:h-11',
+        'rounded-control focus-visible:ring-ring/60 inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 px-2.5 text-sm whitespace-nowrap outline-none focus-visible:ring-2 pointer-coarse:h-11',
         lensOn ? 'bg-desk text-foreground' : 'text-muted-foreground hover:text-foreground'
       )}
     >
       <GitCompareArrows className="size-4 shrink-0" aria-hidden />
-      {words}
+      <span className="truncate">{words}</span>
     </button>
   )
 }

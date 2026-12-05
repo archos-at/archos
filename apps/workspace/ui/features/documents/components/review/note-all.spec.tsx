@@ -39,6 +39,13 @@ describe('noting an area at once (v21)', () => {
     expect(note).toHaveBeenCalledWith(['a', 'b'], true, undefined)
   })
 
+  it('offers nothing to do at once when every change left needs a look', () => {
+    const { review } = reviewWith()
+    render(<NoteAll review={review} changes={[change('a', 'Corridor', 'level')]} />)
+
+    expect(screen.queryByTestId('review-note-all')).toBeNull()
+  })
+
   it('offers by area or by kind once the changes to note are many', () => {
     const { review } = reviewWith()
     const onBy = vi.fn()

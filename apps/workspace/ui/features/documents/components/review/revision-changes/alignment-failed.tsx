@@ -37,7 +37,7 @@ export function AlignmentFailed({
   const reasons = failureReasons(changes.comparisons)
   const pointsHelp = reasons.some((reason) => POINTS_HELP.has(reason.reason))
   return (
-    <section className="bg-sheet border-border mx-3 flex flex-col gap-2 rounded-[10px] border p-3 shadow-xs" data-testid="revision-alignment-failed" aria-live="polite">
+    <section className="bg-sheet mx-3 flex flex-col gap-2 rounded-[10px] p-3 shadow-xs" data-testid="revision-alignment-failed" aria-live="polite">
       <h3 className="text-warning inline-flex items-center gap-1.5 text-sm font-medium">
         <TriangleAlert className="size-4 shrink-0" aria-hidden />
         {older ? t('review.revisionChanges.failedHeader', { older }) : t('review.revisionChanges.failedHeaderPlain')}
