@@ -52,6 +52,10 @@ export async function currentTitleBlock(
   return { row, reading: live.reading }
 }
 
+export async function keepCurrentTitleBlock(session: AuthorizedSession, doc: Document): Promise<void> {
+  await currentTitleBlock(session, doc, await listIssuedRevisions(session.organizationId, doc.id))
+}
+
 /** Whether an upload about to become the next revision of `doc` prints an older title block than the current one. */
 export async function olderTitleBlockOf(session: AuthorizedSession, doc: Document, file: Blob): Promise<OlderTitleBlock | null> {
   const rows = await listIssuedRevisions(session.organizationId, doc.id)

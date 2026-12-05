@@ -133,7 +133,7 @@ vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
 }))
 
-vi.mock('./revision-title-block', () => ({ olderTitleBlockOf: vi.fn().mockResolvedValue(null) }))
+vi.mock('./revision-title-block', () => ({ keepCurrentTitleBlock: vi.fn().mockResolvedValue(undefined), olderTitleBlockOf: vi.fn().mockResolvedValue(null) }))
 vi.mock('./access', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./access')>()
   return { ...actual, getAccessibleDocument: vi.fn(actual.getAccessibleDocument) }
@@ -205,7 +205,7 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, Upstream
 import { makeDocument, makeLiveDocumentMatch, makeProject } from '@/test-utils/db-fixtures'
 import { getAccessibleDocument } from './access'
 import { OlderTitleBlockError } from './older-revision'
-import { olderTitleBlockOf } from './revision-title-block'
+import { keepCurrentTitleBlock, olderTitleBlockOf } from './revision-title-block'
 import { mayReadDocument } from './document-reader'
 import { INGEST_ALREADY_DONE, INGEST_NOT_ELIGIBLE, INGEST_RUNNING } from './reingest-codes'
 import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'
@@ -2853,10 +2853,25 @@ describe('re-uploading a filename this collection already holds', () => {
       expect(admitReplacementOrDiscard).toHaveBeenCalledTimes(2)
     })
 
+    it('keeps the title block of the revision it replaces first, warned or not', async () => {
+      vi.mocked(getAccessibleDocument).mockResolvedValueOnce(makeDocument({ id: 'doc-existing' }))
+      await uploadDocument(session, makeInput({ name: 'plan.pdf' }), new Request('http://x'))
+      expect(vi.mocked(keepCurrentTitleBlock).mock.calls.at(-1)?.[1]).toMatchObject({ id: 'doc-existing' })
+      expect(vi.mocked(keepCurrentTitleBlock).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(admitReplacementOrDiscard).mock.invocationCallOrder[0])
+    })
+
+    it('replaces all the same when keeping the title block fails', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      vi.mocked(keepCurrentTitleBlock).mockRejectedValueOnce(new Error('the reader is down'))
+      await uploadDocument(session, makeInput({ name: 'plan.pdf' }), new Request('http://x'))
+      expect(admitReplacementOrDiscard).toHaveBeenCalledOnce()
+    })
+
     it('does not look at a new document', async () => {
       vi.mocked(findLiveDocumentByFilename).mockResolvedValue(null)
       await uploadDocument(session, { ...makeInput({ name: 'neu.pdf' }), olderRevision: 'warn' }, new Request('http://x'))
       expect(olderTitleBlockOf).not.toHaveBeenCalled()
+      expect(keepCurrentTitleBlock).not.toHaveBeenCalled()
       expect(admitOrDiscard).toHaveBeenCalled()
     })
   })

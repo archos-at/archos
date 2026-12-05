@@ -945,7 +945,9 @@ current revision's (`isOlderTitleBlock`): a lower code of the same kind is
 older, a higher one never; equal or incomparable codes fall to the issue dates.
 Older is a `409` with `details.reason = older_title_block` and both readings;
 the person answers with `olderRevision: accept`. No reading on either side, no
-warning.
+warning. Warned or not, a replacing upload first stamps the current revision's
+title block on its version (`keepCurrentTitleBlock`), so the revision list
+still shows its code and date once the new file is current.
 
 ## Known gaps
 
@@ -986,9 +988,10 @@ warning.
   changed dimension, and the UI says so. Only what a title block prints (number,
   Index, scale) comes from the sheets themselves. The visual marks are the check on the
   page itself.
-- **A revision's title block is kept only once someone looks.** Nothing stamps
-  it when ingestion finishes, so a revision replaced before the list or an
-  upload check read it carries no code or date.
+- **A revision's title block is kept only once it was read.** Nothing stamps
+  it when ingestion finishes; the list and every replacing upload do. A
+  revision replaced while its own reading was still running carries no code or
+  date.
 - **The older-file check covers the same document only.** An upload that
   continues another document through `revisionOf` is not compared.
 - **One title block per document.** The first page that names the document or its

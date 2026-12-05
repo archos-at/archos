@@ -184,14 +184,19 @@ function sameBytesReadable(holder: LiveDocumentNameHolder, contentHash: string):
   return holder.contentHash === contentHash && documentReadFamily(holder.status) === 'readable'
 }
 
-async function refuseOlderRevision(session: AuthorizedSession, documentId: string, file: File): Promise<void> {
-  const [{ getAccessibleDocument }, { olderTitleBlockOf }, { OlderTitleBlockError }] = await Promise.all([
+async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documentId: string, file: File, choice: OlderRevisionChoice): Promise<void> {
+  const [{ getAccessibleDocument }, { keepCurrentTitleBlock, olderTitleBlockOf }, { OlderTitleBlockError }] = await Promise.all([
     import('./access'),
     import('./revision-title-block'),
     import('./older-revision'),
   ])
   const current = await getAccessibleDocument(session, documentId, 'read').catch(() => null)
-  const older = current ? await olderTitleBlockOf(session, current, file) : null
+  if (!current) return
+  if (choice === 'accept') {
+    await keepCurrentTitleBlock(session, current).catch((error: unknown) => console.warn('[revisions] keeping the title block before the replace failed', error))
+    return
+  }
+  const older = await olderTitleBlockOf(session, current, file)
   if (older) throw new OlderTitleBlockError(older)
 }
 
@@ -224,7 +229,7 @@ function placeUpload(session: AuthorizedSession, input: PlaceUploadInput): Promi
   return retryRacedUpload(async (): Promise<Placed> => {
     const destination = await destinationFor(session, input)
     if (destination.kind !== 'new' && destination.kind !== 'replace') return destination
-    if (destination.kind === 'replace' && input.olderRevision === 'warn') await refuseOlderRevision(session, destination.holder.id, file)
+    if (destination.kind === 'replace') await keepTitleBlockBeforeReplacing(session, destination.holder.id, file, input.olderRevision)
     const superseded = destination.kind === 'replace'
     const documentId = superseded ? destination.holder.id : crypto.randomUUID()
     const filename = superseded ? destination.holder.filename : destination.filename
