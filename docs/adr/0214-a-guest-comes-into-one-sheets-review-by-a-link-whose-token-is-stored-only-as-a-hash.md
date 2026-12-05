@@ -125,7 +125,7 @@ guests have no separate send step.
 
 **The office side** (`bff/guest-review/office-service.ts`):
 
-* `GET` and `POST /api/documents/[id]/review/guests` list and make links;
+* `GET` and `POST /api/documents/[id]/review/guests` list and make links; making one needs the entitlement flag `review-invites`, as widening a round does (ADR-0210);
 * `DELETE /api/documents/[id]/review/guests/[linkId]` withdraws one.
 
 Each needs write access to the document. A personal file is not reviewed with

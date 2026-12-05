@@ -16,7 +16,8 @@
  *     not in the list, not by id, not to change and not to answer;
  *   - an item of another document is not there for them, even shared with every guest;
  *   - a write without the page's origin is refused;
- *   - a withdrawn link, or a guest taken out of the round, ends the session at once.
+ *   - a withdrawn link, or a guest taken out of the round, ends the session at once;
+ *   - with review-invites off no link is minted, and those already out can still be ended.
  */
 
 import { createHash } from 'node:crypto'
@@ -25,6 +26,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
 vi.mock('server-only', () => ({}))
+const invites = vi.hoisted(() => ({ on: true }))
+vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
+  isReviewInvitesEnabled: () => invites.on,
+}))
 vi.mock('@/lib/realtime/document-channel', () => ({ publishToDocumentRoom: vi.fn(async () => undefined) }))
 vi.mock('@/lib/annotations/annotation-events', () => ({ announce: vi.fn() }))
 vi.mock('@/lib/annotations/annotation-views', async (importOriginal) => ({
@@ -416,5 +422,21 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
     const { links } = await office.listGuestLinks(officeSession, ids.document)
     expect(links.map((link) => link.state).sort()).toEqual(['expired', 'revoked', 'revoked'])
     expect(JSON.stringify(links)).not.toContain(state.token)
+  })
+
+  it('mints no link while review-invites is off, and the links already out can still be listed and ended', async () => {
+    const made = await office.inviteGuest(officeSession, ids.document, { name: 'Eva Bauer', company: 'Bauer Bau', role: 'responds' }, APP)
+    invites.on = false
+    try {
+      await expect(office.inviteGuest(officeSession, ids.document, { name: 'Max Eder', role: 'responds' }, APP)).rejects.toMatchObject({
+        status: 403,
+        feature: 'review-invites',
+      })
+      const { links } = await office.listGuestLinks(officeSession, ids.document)
+      expect(links.find((link) => link.id === made.link.id)?.state).toBe('active')
+      await expect(office.revokeGuestLink(officeSession, ids.document, made.link.id)).resolves.toEqual({ revoked: made.link.id })
+    } finally {
+      invites.on = true
+    }
   })
 })

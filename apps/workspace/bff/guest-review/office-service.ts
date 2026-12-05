@@ -8,6 +8,8 @@ import { isUniqueViolation } from '@/lib/db/errors'
 import type { ReviewGuestRow } from '@/lib/db/schema/drawing-reviews'
 import { announce } from '@/lib/annotations/annotation-events'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
+import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
+import { FEATURE_FLAGS, isReviewInvitesEnabled } from '@/lib/authz/feature-flags'
 import { openReviewOf } from '@/lib/drawing-reviews/service'
 import { updateReview } from '@/lib/drawing-reviews/repository'
 import { linkUsable } from './access'
@@ -85,6 +87,7 @@ export async function inviteGuest(
   input: InviteGuestRequest,
   requestOrigin: string
 ): Promise<InviteGuestResponse> {
+  if (!isReviewInvitesEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.reviewInvites)
   const parsed = inviteGuestRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   if (doc.scope === 'personal') throw new UnprocessableError('A personal file is not reviewed with guests.')

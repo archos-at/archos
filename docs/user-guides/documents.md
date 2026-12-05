@@ -13,7 +13,7 @@ mail, confirmed by their domain, is filed directly), and its text becomes an
 
 A file goes to one of two places, and the place decides who can use it:
 
-- **The project's Ablage** — the project's file storage. Files here are shared with everyone who has access to the project and searched by every chat in it (`proj_{projectId}` collection). The Ablage's header is one row under its title: the search, **„Auswählen“**, the bin (the Papierkorb opens as a window over the page), **„Hochladen“** and **⋯**, and under it the places „Dateien“, „E-Mail-Eingang“ and „Offene Punkte“. The head stays put when you switch places: the title is „Ablage“ on each of them, the place you are in is the underlined word, and a place's own tools take the same row (on the E-Mail-Eingang „Adresse kopieren“ and „Mehr zur Adresse“, on Offene Punkte „Protokoll exportieren“), so only the content under the places changes. Every place starts that row with its search, in the same place and as wide: „In der Projektablage suchen …“ on Dateien, „Im E-Mail-Eingang suchen …“ and „In den offenen Punkten suchen …“ on the other two; each searches what its own place lists, and Escape clears it. Upload with **„Hochladen“** (its menu offers **„Dateien auswählen“** and **„Ordner hochladen“**, and in a project, under „E-Mails“, **„Per E-Mail senden …“** and **„Outlook-Archiv importieren …“**), or by dropping files anywhere on the file area (the foot of the upload menu says so, with the formats and the size limit); on a phone „Hochladen“ floats over the foot of the list. The Bürobibliothek has the same controls for the whole office (see [The Bürobibliothek](#the-bürobibliothek-adr-0024)).
+- **The project's Ablage** — the project's file storage. Files here are shared with everyone who has access to the project and searched by every chat in it (`proj_{projectId}` collection). The Ablage's header is one row under its title: the search, **„Auswählen“**, the bin (the Papierkorb opens as a window over the page), **„Hochladen“** and **⋯**, and under it the places „Dateien“, „E-Mail-Eingang“ and „Offene Punkte“. The head stays put when you switch places: the title is „Ablage“ on each of them, the place you are in is the underlined word, and a place's own tools take the same row (on the E-Mail-Eingang „Adresse kopieren“ and „Mehr zur Adresse“, on Offene Punkte „Offene Punkte exportieren“), so only the content under the places changes. Every place starts that row with its search, in the same place and as wide: „In der Projektablage suchen …“ on Dateien, „Im E-Mail-Eingang suchen …“ and „In den offenen Punkten suchen …“ on the other two; each searches what its own place lists, and Escape clears it. Upload with **„Hochladen“** (its menu offers **„Dateien auswählen“** and **„Ordner hochladen“**, and in a project, under „E-Mails“, **„Per E-Mail senden …“** and **„Outlook-Archiv importieren …“**), or by dropping files anywhere on the file area (the foot of the upload menu says so, with the formats and the size limit); on a phone „Hochladen“ floats over the foot of the list. The Bürobibliothek has the same controls for the whole office (see [The Bürobibliothek](#the-bürobibliothek-adr-0024)).
 - **Meine Ablage** — your own files (`personal_{org}__{user}` collection). Only you see them: not your colleagues, not an administrator. Open it from the rail's **„Persönlich“** side, with the same head and controls as a project's Ablage (folders, upload, preview, search, delete): over the title **„Meine Ablage“** stands „Persönlich · Nur Sie“, and when you open a folder the head stays where it is and the way to the folder is the line under it, ← one level up at its start. Your own connected agent can work in it with your rights; a project chat never draws on it. Deleting a file or a folder here moves it to Meine Ablage's own **Papierkorb**, as in a project: the toast says until when it can be restored and offers **„Rückgängig“**, and the bin glyph in the head opens the bin, which only you see. For 14 days you can restore what you deleted, to the folder it came from (or the top of Meine Ablage when that folder is gone), or delete it for good at once; a legal hold stops the final deletion.
 - **A chat** — drop files anywhere over the conversation („Dateien zum Hochladen ablegen“), paste them, or pick them with the paperclip. They stay in that conversation (`s_{conversationId}` collection), and the line under their chips says so: „Hier hochgeladene Dateien gelangen in die private Sitzung, sofern nicht entfernt.“ The chips, **Dateien verwalten** and the touch menu are described in [the chat guide](chat.md#the-composer).
 
@@ -168,9 +168,9 @@ so („Kein offener Punkt passt zu „statik““) with **Suche leeren**; Escap
 the field clears it too. The Protokoll follows the filters, not the search. On
 a phone there is no search on this page.
 
-**Protokoll exportieren** downloads what the list shows, with the filters you
+**Offene Punkte exportieren** downloads what the list shows, with the filters you
 set, as one PDF, Word or Markdown file: each document under its own heading,
-each mark written as the document's own Protokoll writes it. A Protokoll holds
+each mark written as the document's own export writes it. An export holds
 at most 1000 marks; past that, narrow it with a filter.
 
 **Im Projekt ablegen** in the same menu files that Protokoll in the project's
@@ -695,10 +695,10 @@ where ARCHOS's answer is shown too. ARCHOS checks only when you ask, never on it
 own when a new Fassung arrives. The question and ARCHOS's summary stay in your
 conversation about the document (**Gespräch** in the header).
 
-**Protokoll exportieren** in the header downloads the Anmerkungen as PDF, Word
+**Anmerkungen exportieren** in the ⋯ menu downloads the Anmerkungen as PDF, Word
 or Markdown. **Im Projekt ablegen** in the same menu, there when you may add
 files to the document's folder, files it as a document of the project instead, with the choices you made (open only, or resolved ones
-too), named „Protokoll – Grundriss EG – 2026-10-18.pdf“ and put in the folder of
+too), named „Anmerkungen – Grundriss EG – 2026-10-18.pdf“ and put in the folder of
 the document it is about, so it is as restricted as that document. The notice
 that says so has **Öffnen**. Filing it again on the same day makes a new Fassung
 of that Protokoll rather than a second file. A Protokoll too long for a PDF is

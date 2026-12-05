@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { guestLinkListQuerySchema, inviteGuestRequestSchema } from '@/lib/guest-review/wire'
 import type { AgentOperation } from '../operation'
 
@@ -35,6 +36,7 @@ export const reviewGuestOperations = [
     body: inviteGuestRequestSchema,
     idempotent: false,
     sensitivity: 'access',
+    feature: FEATURE_FLAGS.reviewInvites,
     load: () => import('@/app/api/documents/[id]/review/guests/route'),
   },
   {

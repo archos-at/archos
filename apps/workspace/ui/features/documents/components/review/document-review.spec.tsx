@@ -132,7 +132,7 @@ describe('filing the Protokoll', () => {
     served(true)
     const user = userEvent.setup()
     render(<Host protocolFiling={FILING} />)
-    await user.click(await screen.findByRole('button', { name: 'Export minutes' }))
+    await user.click(await screen.findByRole('button', { name: 'Export annotations' }))
 
     expect(await screen.findByRole('menuitem', { name: 'File in the project' })).toBeInTheDocument()
   })
@@ -141,7 +141,7 @@ describe('filing the Protokoll', () => {
     served(false)
     const user = userEvent.setup()
     render(<Host protocolFiling={FILING} />)
-    await user.click(await screen.findByRole('button', { name: 'Export minutes' }))
+    await user.click(await screen.findByRole('button', { name: 'Export annotations' }))
 
     expect(await screen.findByRole('menuitem', { name: 'PDF' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'File in the project' })).not.toBeInTheDocument()

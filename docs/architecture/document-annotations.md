@@ -381,7 +381,7 @@ the mark had (`expectedStatus`). The review's toasts are its own
 (`review-toaster.tsx`, `LayerToaster` in `components/ui/sonner.tsx`): mounted
 inside the review's dialog, centred at the foot of the canvas above the
 viewer's pill, where the cursor chat stops too. The app's toaster, top right
-and outside the modal dialog, covered „Protokoll exportieren“, „{productName} prüfen
+and outside the modal dialog, covered „Anmerkungen exportieren“, „{productName} prüfen
 lassen“ and the list's filter, and its „Rückgängig“ could not be clicked. A
 toast raised after the review closed goes to the app's. „Rückgängig“ lets go of it before anything
 was sent, so an undone slip leaves no inbox row, no audit event and no
@@ -1550,10 +1550,10 @@ an answer older than the record. Its actions:
    `apps/workspace/bff/annotations/mark-audit.ts`, one per mark, the live
    card's batch included, since it sends the same PATCH per mark).
 
-## The Protokoll: Anmerkungen as a file
+## The export: Anmerkungen as a file
 
 A review ends outside the app: as the Protokoll of a Jour fixe, or sent to the
-client or a consultant. „Protokoll exportieren" in the Prüfansicht's header
+client or a consultant. „Anmerkungen exportieren“ in the Prüfansicht's ⋯ menu
 (`features/documents/components/review/review-export-menu.tsx`) downloads one.
 
 `GET /api/documents/[id]/annotations/export?format=pdf|docx|md&scope=open|all&revision=current|all&includeProposals=1`
@@ -1613,7 +1613,7 @@ calls a model, so nothing is traced to Langfuse.
 
 ## The review meeting and its minutes (ADR-0212)
 
-The Protokoll above is a file of the marks. The review meeting is the round of
+The export above is a file of the marks. The review meeting is the round of
 ADR-0210 settled in a room, and its minutes are a record of what it decided.
 Everything lives in `apps/workspace/bff/review-meetings/` (migration 0300).
 
@@ -1622,7 +1622,8 @@ Everything lives in `apps/workspace/bff/review-meetings/` (migration 0300).
 ([workos-provisioning.md](../deployment/workos-provisioning.md#6-feature-flags-native-workos-product)).
 Both are off until an operator targets an office: the review list answers
 `canMeet` and `canInvite`, the panel and header offer neither without them, and
-the routes refuse with 403.
+the routes refuse with 403. A guest's link is minted only with `review-invites`;
+one already out can still be listed and withdrawn.
 
 **Starting.** "Start meeting" in the panel's foot asks for the sheet set and who
 is here (`GET …/review/meeting/proposal`: every sheet of the project with an
@@ -1738,7 +1739,7 @@ as many marks as are shown, up to a page's most. A failed read says so with
 „Erneut versuchen“. `/dev/open-points` previews it over fixtures.
 
 **The Protokoll** (`GET /api/projects/[id]/annotations/export`,
-`project-export.ts`). „Protokoll exportieren“ on the page asks only the
+`project-export.ts`). „Offene Punkte exportieren“ on the page asks only the
 format: what is in the file is what the filters show. The export reads the
 marks page by page through `listProjectAnnotations`, so exactly what the
 reader's list shows, sorts each document's into the office's marks and
@@ -1798,7 +1799,7 @@ keeps them out of the index. A Protokoll is the person's record of the office's
 marks; filed through the upload it is theirs, and it is read like any other
 file. The file goes into the folder of the document it is about: a Protokoll of
 a document in a restricted folder quotes what only that folder's readers may
-read. Its name is „Protokoll – <document's name without extension> – <the
+read. Its name is „Anmerkungen – <document's name without extension> – <the
 office's day, YYYY-MM-DD>“ (`protocolFilingStem`, Europe/Vienna); a PDF, or
 Word when the export refuses the PDF as too long. A second filing on the same
 day carries the same name into the same folder, and the upload door makes it the
