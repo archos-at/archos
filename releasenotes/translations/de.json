@@ -1572,6 +1572,10 @@
     "de": "Eine Anmerkung auf einer Zeichnung und jede Antwort in ihrem Thread können jetzt Fotos enthalten: Wählen Sie sie über den Bild-Button aus oder fügen Sie sie beim Schreiben ein bzw. ziehen Sie sie auf den Text, den Sie gerade verfassen. Im Thread werden sie klein angezeigt und lassen sich einzeln groß öffnen. Dieselben Personen, die die Anmerkung sehen, sehen auch ihre Fotos: Eine nur fürs Büro bestimmte Anmerkung bleibt im Büro, und Gäste sehen nur, was mit ihnen geteilt wird."
   },
   {
+    "en": "An annotation on a model goes on to the model's next Fassung with its view, keeping only the elements the new model still has.",
+    "de": "Eine Annotation zu einem Modell wird samt Ansicht in die nächste Fassung übernommen; dabei bleiben nur die Elemente erhalten, die im neuen Modell noch vorhanden sind."
+  },
+  {
     "en": "An answer being written no longer stalls while someone in the office loads the document list, deletes files or starts a research with a follow-up question.",
     "de": "Eine entstehende Antwort stockt nicht mehr, während im Büro jemand die Dokumentliste lädt, Dateien löscht oder eine Recherche mit Rückfrage beginnt."
   },
@@ -1826,6 +1830,10 @@
   {
     "en": "An uploaded folder is now matched against the project: Piloti recognises existing folders, even when spelled differently or coming from a Mac, creates only the missing ones and files every document where it stood in the folder tree.",
     "de": "Ein hochgeladener Ordner wird jetzt mit dem Projekt abgeglichen: Piloti erkennt vorhandene Ordner, auch anders geschrieben oder vom Mac, legt nur die fehlenden an und legt jede Datei dorthin, wo sie im Ordnerbaum stand."
+  },
+  {
+    "en": "Annotations on a model go out as a BCF file for Revit, ArchiCAD or Solibri and come back from one: a known topic gains only the comments it lacks and a later closing, a file never reopens an annotation, and new topics become annotations that show who wrote them in the other tool and when.",
+    "de": "Anmerkungen zu einem Modell werden als BCF-Datei für Revit, ArchiCAD oder Solibri exportiert und können von dort wieder importiert werden: Bei einem bekannten Thema werden nur fehlende Kommentare und ein späterer Abschluss ergänzt; eine Datei öffnet eine Anmerkung niemals erneut, und neue Themen werden zu Anmerkungen, die anzeigen, wer sie im anderen Tool verfasst hat und wann."
   },
   {
     "en": "Answer details now show what the whole answer cost, where they used to show about 0.1 credits for every answer. Your budget now counts the answer itself too, not only the suggestions that follow it.",
@@ -7106,6 +7114,10 @@
   {
     "en": "Writing in an annotation's thread or answering it from your inbox no longer zooms the page in on an iPhone or iPad. Sending, saving or cancelling puts the keyboard focus back on the button you started from.",
     "de": "Wenn Sie in einem Anmerkungs-Thread schreiben oder aus Ihrem Posteingang darauf antworten, wird die Seite auf iPhone oder iPad nicht mehr vergrößert. Nach dem Senden, Speichern oder Abbrechen springt der Tastaturfokus zurück zum Button, von dem Sie gestartet sind."
+  },
+  {
+    "en": "You can annotate a building model on the view you are looking at: the camera, the section and the selected elements stay with the annotation, which works like one on a drawing, with its inbox row, Frist and thread. \"Go to view\" brings that view back.",
+    "de": "Sie können ein Gebäudemodell in der aktuellen Ansicht annotieren: Kamera, Schnitt und ausgewählte Elemente bleiben mit der Annotation verknüpft. Diese funktioniert wie eine Annotation auf einer Zeichnung – mit Eintrag im Posteingang, Frist und Thread. „Zur Ansicht wechseln“ öffnet die Ansicht erneut."
   },
   {
     "en": "You can cancel a running task from its block. The research so far stays; only the report is not written.",
