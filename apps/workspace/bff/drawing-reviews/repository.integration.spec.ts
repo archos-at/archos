@@ -184,6 +184,21 @@ describe.skipIf(!url)('review rounds against live Postgres', () => {
     expect((await repo.insertNotes(ORG, ids.document, JAKOB, [first.id], at, bulk)).bulkNote).toBeNull()
   })
 
+  it('keeps one bulk record when the same changes are noted twice at once', async () => {
+    const facts = { revision: 2, guard: null, area: 'Unit 10', before: '2.00 m', after: '2.10 m' }
+    const made = await insertMarks(
+      [mark({ kind: 'change', assigneeUserId: null, change: facts }), mark({ kind: 'change', assigneeUserId: null, change: facts })],
+      MIRIAM,
+      AGENT_KIND
+    )
+    const asked = made.map((row) => row.id)
+    const bulk = { groupedBy: 'area' as const, label: 'Unit 10', skipped: 0 }
+    const at = new Date('2026-12-16T11:00:00Z')
+    const twice = await Promise.all([1, 2].map(() => repo.insertNotes(ORG, ids.document, ANNA, asked, at, bulk)))
+    expect(twice.filter((answer) => answer.bulkNote !== null)).toHaveLength(1)
+    expect(twice.flatMap((answer) => answer.noted).sort()).toEqual([...asked].sort())
+  })
+
   it('closes the round, after which it no longer changes', async () => {
     const review = await repo.findReview(ORG, ids.document)
     expect(await repo.updateReview({ organizationId: ORG, reviewId: review!.id, by: MIRIAM, close: { by: MIRIAM, at: new Date('2026-12-22T17:00:00Z') } })).toBe(true)

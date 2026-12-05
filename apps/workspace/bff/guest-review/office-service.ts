@@ -11,7 +11,8 @@ import { requireWritableDocument } from '@/lib/annotations/annotation-access'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { FEATURE_FLAGS, isReviewInvitesEnabled } from '@/lib/authz/feature-flags'
 import { openReviewOf } from '@/lib/drawing-reviews/service'
-import { updateReview } from '@/lib/drawing-reviews/repository'
+import { joinReview } from '@/lib/drawing-reviews/repository'
+import { PERSON_LABEL_MAX } from '@/lib/drawing-reviews/wire'
 import { linkUsable } from './access'
 import {
   findGuestByEmail,
@@ -33,6 +34,9 @@ import {
 } from './wire'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+const labelOf = (company: string | null): string | null =>
+  company && company.length > PERSON_LABEL_MAX ? `${company.slice(0, PERSON_LABEL_MAX - 1).trimEnd()}…` : company
 
 export function guestLinkView(link: GuestLinkRecord, now: Date): GuestLinkView {
   return {
@@ -104,21 +108,10 @@ export async function inviteGuest(
     createdAt: now,
     expiresAt: new Date(now.getTime() + parsed.expiresInDays * DAY_MS),
   })
-  const person = { personId: guest.id, name: guest.name, role: parsed.role, label: parsed.label ?? guest.company ?? null, external: true as const }
+  const person = { personId: guest.id, name: guest.name, role: parsed.role, label: parsed.label ?? labelOf(guest.company), external: true as const }
   const review = await openReviewOf(session.organizationId, doc.id)
-  const joins = review !== null && !review.people.some((member) => member.personId === guest.id)
-  if (review && joins) {
-    await updateReview({
-      organizationId: session.organizationId,
-      reviewId: review.id,
-      people: [
-        ...review.people.map(({ personId, name, role, label, external }) => ({ personId, name, role, label, external })),
-        person,
-      ],
-      by: session.userId,
-    })
-    announce(session, doc.id, [], 'updated', { kind: 'person' })
-  }
+  const joins = review !== null && (await joinReview({ organizationId: session.organizationId, reviewId: review.id, person, by: session.userId }))
+  if (joins) announce(session, doc.id, [], 'updated', { kind: 'person' })
   return {
     link: guestLinkView({ ...row, guest }, now),
     url: guestLinkUrl(minted.token, requestOrigin),

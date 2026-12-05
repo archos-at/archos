@@ -11,7 +11,8 @@ export const REVIEW_RESPONSES = ['no_comments', 'comments_proceed', 'comments_re
 export type ReviewResponse = (typeof REVIEW_RESPONSES)[number]
 
 const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-const label = z.string().trim().min(1).max(40)
+export const PERSON_LABEL_MAX = 40
+const label = z.string().trim().min(1).max(PERSON_LABEL_MAX)
 
 export const reviewPersonInputSchema = z
   .object({

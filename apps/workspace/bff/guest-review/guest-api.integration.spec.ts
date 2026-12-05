@@ -17,7 +17,8 @@
  *   - an item of another document is not there for them, even shared with every guest;
  *   - a write without the page's origin is refused;
  *   - a withdrawn link, or a guest taken out of the round, ends the session at once;
- *   - with review-invites off no link is minted, and those already out can still be ended.
+ *   - with review-invites off no link is minted, and those already out can still be ended;
+ *   - a sheet filed in a folder opens, the folder's bin ends the session, and a closed round takes no note.
  */
 
 import { createHash } from 'node:crypto'
@@ -294,6 +295,13 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
     expect(statuses[5]).toBe(429)
   })
 
+  it('holds a client that writes a new address before its own on every try', async () => {
+    const from = nextClient()
+    const statuses: number[] = []
+    for (let attempt = 0; attempt < 6; attempt += 1) statuses.push((await entry('x'.repeat(65), `198.51.100.${attempt}, ${from}`)).status)
+    expect(statuses[5]).toBe(429)
+  })
+
   it('lists what is shared with them and nothing of the office-only item', async () => {
     const response = await items.GET(asGuest('/api/guest/review/items'))
     expect(response.status).toBe(200)
@@ -424,6 +432,38 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
     expect(JSON.stringify(links)).not.toContain(state.token)
   })
 
+  it('labels a guest by a long company name cut to fit, and adds them without touching the rest of the round', async () => {
+    const before = await reviews.findReview(ORG, ids.document)
+    const company = 'Ingenieurgesellschaft für Haustechnik Schmidt GmbH'
+    const made = await office.inviteGuest(officeSession, ids.document, { name: 'Paul Schmidt', company, role: 'responds' }, APP)
+    expect(made.addedToRound).toBe(true)
+    expect(made.person.label).toBe('Ingenieurgesellschaft für Haustechnik S…')
+    const after = await reviews.findReview(ORG, ids.document)
+    expect(after?.people.map((person) => person.personId).sort()).toEqual(
+      [...(before?.people ?? []).map((person) => person.personId), made.person.personId].sort()
+    )
+  })
+
+  it('opens a sheet filed in a folder, and moving the folder to the bin ends the session', async () => {
+    const folder = first(
+      await inOrg(() =>
+        db.execute<{ id: string }>(sql`
+          insert into project_folders (organization_id, project_id, name, path)
+          values (${ORG}, ${ids.project}::uuid, 'Plans', ${`/plans-${STAMP}`}) returning id`)
+      )
+    )
+    await inOrg(() => db.execute(sql`update documents set folder_id = ${folder}::uuid where id = ${ids.document}::uuid`))
+    const made = await office.inviteGuest(officeSession, ids.document, { name: 'Rosa Weiss', company: 'Weiss Bau', role: 'responds' }, APP)
+    const opened = await entry(made.url.slice(`${APP}/g/`.length))
+    expect(opened.headers.get('location')).toBe('/g')
+    state.cookie = cookieOf(opened).split(';')[0] ?? ''
+    expect((await session.GET(asGuest('/api/guest/session'))).status).toBe(200)
+
+    await inOrg(() => db.execute(sql`update project_folders set deleted_at = now(), deleted_by = ${OFFICE} where id = ${folder}::uuid`))
+    expect((await session.GET(asGuest('/api/guest/session'))).status).toBe(401)
+    await inOrg(() => db.execute(sql`update project_folders set deleted_at = null, deleted_by = null where id = ${folder}::uuid`))
+  })
+
   it('mints no link while review-invites is off, and the links already out can still be listed and ended', async () => {
     const made = await office.inviteGuest(officeSession, ids.document, { name: 'Eva Bauer', company: 'Bauer Bau', role: 'responds' }, APP)
     invites.on = false
@@ -438,5 +478,16 @@ describe.skipIf(!url)('a guest by link against live Postgres', () => {
     } finally {
       invites.on = true
     }
+  })
+
+  it('notes nothing once the round is closed', async () => {
+    const review = await reviews.findReview(ORG, ids.document)
+    await reviews.updateReview({ organizationId: ORG, reviewId: review!.id, by: OFFICE, close: { by: OFFICE, at: new Date() } })
+    const note = await import('@/app/api/guest/review/items/note/route')
+    const response = await note.POST(
+      asGuest('/api/guest/review/items/note', { method: 'POST', body: JSON.stringify({ annotationIds: [ids.shared] }) }),
+      params({})
+    )
+    expect(response.status).toBe(409)
   })
 })

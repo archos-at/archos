@@ -185,6 +185,25 @@ export async function updateReview(input: {
   )
 }
 
+/** Adds one person to an open round and leaves everyone already in it as they are. */
+export async function joinReview(input: { organizationId: string; reviewId: string; person: ReviewPersonValues; by: string }): Promise<boolean> {
+  return withTenant({ organizationId: input.organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      const [open] = await tx
+        .select({ id: drawingReviews.id })
+        .from(drawingReviews)
+        .where(and(eq(drawingReviews.organizationId, input.organizationId), eq(drawingReviews.id, input.reviewId), isNull(drawingReviews.closedAt)))
+      if (!open) return false
+      const joined = await tx
+        .insert(drawingReviewPeople)
+        .values({ ...input.person, reviewId: open.id, organizationId: input.organizationId, addedBy: input.by })
+        .onConflictDoNothing({ target: [drawingReviewPeople.reviewId, drawingReviewPeople.personId] })
+        .returning({ personId: drawingReviewPeople.personId })
+      return joined.length > 0
+    })
+  )
+}
+
 export async function recordResponse(input: {
   organizationId: string
   reviewId: string
@@ -261,6 +280,7 @@ export async function insertNotes(
   if (annotationIds.length === 0) return { noted: [], bulkNote: null }
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`annotation_notes:${documentId}:${personId}`}, 0))`)
       const changes = await tx
         .select({ id: documentAnnotations.id })
         .from(documentAnnotations)

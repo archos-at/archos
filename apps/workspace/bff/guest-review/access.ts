@@ -4,6 +4,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import type { DrawingReviewPersonRow } from '@/lib/db/schema/drawing-reviews'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import { findDocumentInOrg, folderIsInBin } from '@/lib/documents/repository'
+import { withTenant } from '@/lib/db/tenant-context'
 import { annotatable } from '@/lib/annotations/annotation-access'
 import { findReview, type ReviewRecord } from '@/lib/drawing-reviews/repository'
 import { usableInternalSecret } from '@/lib/internal-auth'
@@ -41,7 +42,7 @@ async function contextOf(organizationId: string, link: GuestLinkRecord, now: Dat
   if (!linkUsable(link, now)) return null
   const document = await findDocumentInOrg(link.documentId, organizationId, SCREENED_ONLY)
   if (!document || !annotatable(document) || document.scope === 'personal') return null
-  if (await folderIsInBin(organizationId, document.folderId)) return null
+  if (await withTenant({ organizationId }, () => folderIsInBin(organizationId, document.folderId))) return null
   const review = await findReview(organizationId, document.id)
   const person = review?.people.find((row) => row.personId === link.guestId && row.external) ?? null
   if (!review || !person) return null

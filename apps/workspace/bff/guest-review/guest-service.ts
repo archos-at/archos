@@ -229,6 +229,7 @@ export async function replyAsGuest(guest: GuestContext, annotationId: string, in
 const GUARDED: ReadonlySet<string> = new Set(CHANGE_GUARDS)
 
 export async function noteAsGuest(guest: GuestContext, input: NoteChangesRequest): Promise<NoteChangesResponse> {
+  requireOpenRound(guest)
   const asked = new Set(input.annotationIds)
   const changes = (await listOf(guest)).filter(
     (record) => asked.has(record.id) && record.kind === 'change' && guestSight(record, guest.guestId) !== null

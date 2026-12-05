@@ -16,6 +16,8 @@ import { requireWritableDocument } from '@/lib/annotations/annotation-access'
 import { announce } from '@/lib/annotations/annotation-events'
 import { onMarkNudged, onMarksSentDone } from '@/lib/annotations/attention'
 import { findDocumentAnnotation, listDocumentAnnotations } from '@/lib/annotations/repository'
+import { sitePhotosOfMarks } from '@/lib/annotations/site-photo-evidence'
+import type { MarkSitePhotoView } from '@/lib/annotations/site-photo-verdicts'
 import { CHANGE_GUARDS, SHARED_WITH_ALL } from '@/lib/annotations/types'
 import { assignInks } from '@/lib/person-inks/repository'
 import {
@@ -275,7 +277,8 @@ export async function remindHolder(session: AuthorizedSession, documentId: strin
   const doc = await requireWritableDocument(session, documentId)
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!record) throw new NotFoundError()
-  const holder = holderOf(record)
+  const photos = await sitePhotosOfMarks(session, doc, [record.id]).catch(() => new Map<string, MarkSitePhotoView[]>())
+  const holder = holderOf({ ...record, sitePhotos: photos.get(record.id) })
   if (!holder || holder === session.userId) throw new ConflictError('Nobody else has this item to move.')
   await onMarkNudged({
     organizationId: session.organizationId,
