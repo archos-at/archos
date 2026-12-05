@@ -18,13 +18,18 @@ export interface RevisionChangesRequest {
 
 export type RevisionChangesJob = Parameters<typeof insertJobIfAbsent>[0]
 
-/** Once per pair of revisions; again only for points a person picked, once per pick. */
-export function revisionChangesJobId(payload: Omit<RevisionChangesPayload, 'actor'>, picked: PickedPoints | null = null): string {
-  const pair = `${payload.documentId}:${payload.versionId ?? ''}:${payload.olderDocumentId}:${payload.olderVersionId ?? ''}`
-  return uuidv5(`grid:revision-changes:${pair}${picked ? `:${JSON.stringify(picked)}` : ''}`, uuidv5.URL)
+export interface PickedPage {
+  page: number
+  points: PickedPoints
 }
 
-export function planRevisionChanges(request: RevisionChangesRequest, picked: PickedPoints | null = null): RevisionChangesJob | null {
+/** Once per pair of revisions; again only for points a person picked, once per pick. */
+export function revisionChangesJobId(payload: Omit<RevisionChangesPayload, 'actor' | 'pages'>, picked: PickedPage | null = null): string {
+  const pair = `${payload.documentId}:${payload.versionId ?? ''}:${payload.olderDocumentId}:${payload.olderVersionId ?? ''}`
+  return uuidv5(`grid:revision-changes:${pair}${picked ? `:${picked.page}:${JSON.stringify(picked.points)}` : ''}`, uuidv5.URL)
+}
+
+export function planRevisionChanges(request: RevisionChangesRequest, picked: PickedPage | null = null): RevisionChangesJob | null {
   if (!request.actorUserId) return null
   if (request.documentId === request.olderDocumentId && !request.versionId) return null
   const payload: RevisionChangesPayload = {
@@ -33,6 +38,7 @@ export function planRevisionChanges(request: RevisionChangesRequest, picked: Pic
     olderDocumentId: request.olderDocumentId,
     olderVersionId: request.olderVersionId ?? null,
     actor: { userId: request.actorUserId, email: request.actorEmail ?? null },
+    ...(picked ? { pages: [picked.page] } : {}),
   }
   return {
     kind: 'revision_changes',

@@ -5,7 +5,7 @@ vi.mock('@/lib/annotations/annotation-access', () => ({ requireWritableDocument:
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('./comparisons-repository', () => ({ listComparisons: vi.fn(), pickComparisonPoints: vi.fn() }))
+vi.mock('./comparisons-repository', () => ({ listComparisons: vi.fn(), pickComparisonPoints: vi.fn(), releasePickedPages: vi.fn() }))
 vi.mock('./repository', () => ({ listBulkNotes: vi.fn(async () => []) }))
 vi.mock('./service', () => ({ bulkNoteView: vi.fn() }))
 vi.mock('./changes-queue', async (importOriginal) => ({
@@ -20,7 +20,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
 import { queueRevisionChanges, revisionChangesJobId } from './changes-queue'
 import { alignByPoints, answersOf, currentComparisons } from './changes-service'
-import { listComparisons, pickComparisonPoints } from './comparisons-repository'
+import { listComparisons, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
 
 const SESSION = { userId: 'anna', organizationId: 'org-1', email: 'anna@office.test' } as AuthorizedSession
 
@@ -83,8 +83,29 @@ describe('alignByPoints', () => {
     })
     const job = vi.mocked(queueRevisionChanges).mock.calls[0][0]
     const pair = { documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3' }
-    expect(job.payload).toMatchObject(pair)
+    expect(job.payload).toEqual({ ...pair, actor: { userId: 'anna', email: 'anna@office.test' }, pages: [1] })
     expect(job.jobId).not.toBe(revisionChangesJobId(pair))
+    expect(releasePickedPages).not.toHaveBeenCalled()
+  })
+
+  it('hands the page back for points when the same points were tried on it already', async () => {
+    vi.mocked(listComparisons).mockResolvedValue([row({ id: 'cmp-1', state: 'failed' })])
+    vi.mocked(pickComparisonPoints).mockResolvedValue(row({ id: 'cmp-1', state: 'pending' }))
+    vi.mocked(queueRevisionChanges).mockResolvedValueOnce(false)
+
+    await expect(alignByPoints(SESSION, 'doc-a', points)).rejects.toBeInstanceOf(ConflictError)
+
+    const pair = { organizationId: 'org-1', documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3' }
+    expect(releasePickedPages).toHaveBeenCalledWith(pair, [1])
+  })
+
+  it('hands the page back for points when the run could not be queued', async () => {
+    vi.mocked(listComparisons).mockResolvedValue([row({ id: 'cmp-1', state: 'failed' })])
+    vi.mocked(pickComparisonPoints).mockResolvedValue(row({ id: 'cmp-1', state: 'pending' }))
+    vi.mocked(queueRevisionChanges).mockRejectedValueOnce(new Error('the queue is down'))
+
+    await expect(alignByPoints(SESSION, 'doc-a', points)).rejects.toThrow('the queue is down')
+    expect(releasePickedPages).toHaveBeenCalledOnce()
   })
 
   it('refuses a page that aligned: points never move a comparison that holds', async () => {

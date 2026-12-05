@@ -199,6 +199,41 @@ describe.skipIf(!url)('review rounds against live Postgres', () => {
     expect(twice.flatMap((answer) => answer.noted).sort()).toEqual([...asked].sort())
   })
 
+  it('hands a page whose picked points never ran back for points, and leaves every other page as it is', async () => {
+    const comparisons = await import('./comparisons-repository')
+    const pair = { organizationId: ORG, documentId: ids.document, versionId: null, olderDocumentId: ids.document, olderVersionId: null }
+    const failed: import('./comparisons-repository').ComparisonOutcome = {
+      state: 'failed',
+      reasons: [{ reason: 'few_shared', side: null, count: null }],
+      answers: [],
+      alignedBy: null,
+      matrix: null,
+      anchors: null,
+      grid: [],
+      maxDeviationMm: null,
+      detectsFromMm: null,
+      scale: null,
+      titleBlockExcluded: false,
+      notCompared: [],
+      differences: 0,
+      leftOut: 0,
+    }
+    const rows = await Promise.all([1, 2, 3].map((page) => comparisons.saveComparison(pair, page, 2, failed)))
+    const points = { older: [[0.1, 0.1], [0.9, 0.8]], newer: [[0.12, 0.1], [0.92, 0.8]] } as import('@/lib/db/schema/revision-comparisons').PickedPoints
+    for (const row of rows.slice(0, 2)) {
+      expect(await comparisons.pickComparisonPoints({ organizationId: ORG, comparisonId: row.id, points, pointsBy: ANNA })).toMatchObject({ state: 'pending' })
+    }
+
+    expect(await comparisons.releasePickedPages({ ...pair, organizationId: OTHER_ORG }, [1, 2])).toBe(0)
+    expect(await comparisons.releasePickedPages(pair, [2, 3])).toBe(1)
+    const pages = (await comparisons.listPairComparisons(pair)).map((row) => [row.page, row.state, row.points !== null])
+    expect(pages).toEqual([
+      [1, 'pending', true],
+      [2, 'failed', true],
+      [3, 'failed', false],
+    ])
+  })
+
   it('closes the round, after which it no longer changes', async () => {
     const review = await repo.findReview(ORG, ids.document)
     expect(await repo.updateReview({ organizationId: ORG, reviewId: review!.id, by: MIRIAM, close: { by: MIRIAM, at: new Date('2026-12-22T17:00:00Z') } })).toBe(true)

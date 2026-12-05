@@ -25,7 +25,14 @@ import { personLocale } from '@/lib/user-preferences/person-locale'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { changeItemOf } from './change-items'
-import { listPairComparisons, saveComparison, writtenFindings, type ComparisonOutcome, type ComparisonPair } from './comparisons-repository'
+import {
+  listPairComparisons,
+  releasePickedPages,
+  saveComparison,
+  writtenFindings,
+  type ComparisonOutcome,
+  type ComparisonPair,
+} from './comparisons-repository'
 import { askedMarkOf, revisionItemsOf, type BackendPage, type PickedPage } from './revision-items-backend'
 
 const PDF = 'application/pdf'
@@ -213,9 +220,11 @@ export async function compareRevisions(organizationId: string, payload: Revision
     picked: await pickedPages(pair),
   })
 
+  const only = payload.pages ? new Set(payload.pages) : null
+  const compared = only ? pages.filter((page) => only.has(page.page)) : pages
   const created: string[] = []
   let failed = 0
-  for (const page of pages) {
+  for (const page of compared) {
     const row = await saveComparison(pair, page.page, revisions.number, outcomeOf(page))
     if (row.state !== 'aligned') {
       failed += 1
@@ -229,7 +238,7 @@ export async function compareRevisions(organizationId: string, payload: Revision
     }
   }
   if (created.length > 0) announce(session, newer.id, created, 'created', AGENT)
-  return { status: 'compared', pages: pages.length, failed, written: created.length }
+  return { status: 'compared', pages: compared.length, failed, written: created.length }
 }
 
 export async function runRevisionChanges(organizationId: string, payload: RevisionChangesPayload, attempt: JobAttempt): Promise<void> {
@@ -239,4 +248,7 @@ export async function runRevisionChanges(organizationId: string, payload: Revisi
     if (!attempt.last) throw error
     console.error(`[revision-changes] gave up on ${payload.documentId} against ${payload.olderDocumentId}:`, error)
   }
+  if (!payload.pages) return
+  const { documentId, versionId, olderDocumentId, olderVersionId } = payload
+  await releasePickedPages({ organizationId, documentId, versionId, olderDocumentId, olderVersionId }, payload.pages)
 }

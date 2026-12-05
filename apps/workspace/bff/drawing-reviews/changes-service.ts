@@ -16,7 +16,7 @@ import {
   type RevisionChangesResponse,
   type RevisionFactsView,
 } from './changes-wire'
-import { listComparisons, pickComparisonPoints } from './comparisons-repository'
+import { listComparisons, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
 import { listBulkNotes } from './repository'
 import { bulkNoteView } from './service'
 
@@ -120,17 +120,20 @@ export async function alignByPoints(session: AuthorizedSession, documentId: stri
     pointsBy: session.userId,
   })
   if (!picked) throw new ConflictError('The comparison changed in the meantime.')
-  const job = planRevisionChanges(
-    {
-      organizationId: session.organizationId,
-      actorUserId: session.userId,
-      actorEmail: session.email ?? null,
-      documentId: doc.id,
-      versionId: picked.versionId,
-      olderDocumentId: picked.olderDocumentId,
-      olderVersionId: picked.olderVersionId,
-    },
-    points
-  )
-  return { queued: job ? await queueRevisionChanges(job) : false }
+  const pair = {
+    organizationId: session.organizationId,
+    documentId: doc.id,
+    versionId: picked.versionId,
+    olderDocumentId: picked.olderDocumentId,
+    olderVersionId: picked.olderVersionId,
+  }
+  const job = planRevisionChanges({ ...pair, actorUserId: session.userId, actorEmail: session.email ?? null }, { page: parsed.page, points })
+  let queued = false
+  try {
+    queued = job ? await queueRevisionChanges(job) : false
+  } finally {
+    if (!queued) await releasePickedPages(pair, [parsed.page])
+  }
+  if (!queued) throw new ConflictError('These points were tried on this page already. Pick others.')
+  return { queued }
 }

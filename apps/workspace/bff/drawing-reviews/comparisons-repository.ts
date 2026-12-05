@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { documentAnnotations } from '@/lib/db/schema/document-annotations'
@@ -111,6 +111,18 @@ export async function pickComparisonPoints(input: {
       .returning()
   )
   return row ?? null
+}
+
+export async function releasePickedPages(pair: ComparisonPair, pages: readonly number[], at = new Date()): Promise<number> {
+  if (pages.length === 0) return 0
+  const rows = await withTenant({ organizationId: pair.organizationId }, () =>
+    getDb()
+      .update(revisionComparisons)
+      .set({ state: 'failed', updatedAt: at })
+      .where(and(pairOnly(pair), inArray(revisionComparisons.page, [...pages]), eq(revisionComparisons.state, 'pending')))
+      .returning({ id: revisionComparisons.id })
+  )
+  return rows.length
 }
 
 export async function listPairComparisons(pair: ComparisonPair): Promise<RevisionComparisonRow[]> {

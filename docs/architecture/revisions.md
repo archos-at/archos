@@ -765,7 +765,11 @@ no switch and no model: the comparison is geometry only, from the two files.
    Where two points can help (`axes_unread`, `page_size`, `few_shared`,
    `points_apart`), a person with write access picks the same two grid points on
    each revision (`POST /api/documents/{id}/review/changes/align`); the page
-   goes back to `pending` and the job runs again with them.
+   goes back to `pending` and the job runs again with them, for that page alone
+   (`pages` in its payload), so a page that aligned before keeps its items as
+   they are. A page still `pending` once that run is over (skipped, failed on
+   its last try, never queued, or the same points tried before) is `failed`
+   again and waits for other points (`releasePickedPages`).
 
 The panel reads it through `GET /api/documents/{id}/review/changes`
 (`readRevisionChanges`): the current version's comparisons, the answers on the

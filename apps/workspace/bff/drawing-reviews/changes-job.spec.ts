@@ -21,7 +21,7 @@ vi.mock('@/lib/annotations/repository', () => ({
   listDocumentAnnotations: vi.fn(),
 }))
 vi.mock('@/lib/annotations/sheet-number-floor', () => ({ sheetNumberFloor: vi.fn() }))
-vi.mock('./comparisons-repository', () => ({ listPairComparisons: vi.fn(), saveComparison: vi.fn(), writtenFindings: vi.fn() }))
+vi.mock('./comparisons-repository', () => ({ listPairComparisons: vi.fn(), releasePickedPages: vi.fn(), saveComparison: vi.fn(), writtenFindings: vi.fn() }))
 vi.mock('./revision-items-backend', () => ({
   revisionItemsOf: vi.fn(),
   askedMarkOf: (mark: { id: string; page: number }) => ({ id: mark.id, page: mark.page, x: 0, y: 0, w: 0, h: 0, text: '' }),
@@ -38,8 +38,8 @@ import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { findDocumentVersion, findPreviousVersion, findPublishedVersion } from '@/lib/documents/version-repository'
-import { askedOf, compareRevisions } from './changes-job'
-import { listPairComparisons, saveComparison, writtenFindings } from './comparisons-repository'
+import { askedOf, compareRevisions, runRevisionChanges } from './changes-job'
+import { listPairComparisons, releasePickedPages, saveComparison, writtenFindings } from './comparisons-repository'
 import { revisionItemsOf, type BackendChange, type BackendPage } from './revision-items-backend'
 
 const SESSION = { userId: 'anna', organizationId: 'org-1', email: 'anna@office.test' } as AuthorizedSession
@@ -220,6 +220,51 @@ describe('a new version of the same file', () => {
       4,
       expect.objectContaining({ answers: [{ annotationId: 'ann-11', state: 'changed_here', placed: { page: 1, x: 0.1, y: 0.1, w: 0, h: 0 } }] }),
     ])
+  })
+})
+
+describe('a run for the points a person picked on one page', () => {
+  const pair = { documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3' }
+  const payload = { ...pair, actor: { userId: 'anna', email: null }, pages: [2] }
+
+  beforeEach(() => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(doc('doc-a'))
+    vi.mocked(findDocumentVersion).mockImplementation(async (id) => (id === 'v4' ? version('v4', 'doc-a', 4) : version('v3', 'doc-a', 3)))
+    vi.mocked(saveComparison).mockResolvedValue(savedRow('aligned'))
+  })
+
+  it('compares that page alone: a page that aligned before keeps its changes as they are', async () => {
+    vi.mocked(revisionItemsOf).mockResolvedValue([alignedPage([change()]), { ...alignedPage([change({ page: 2 })]), page: 2 }])
+
+    expect(await compareRevisions('org-1', payload)).toEqual({ status: 'compared', pages: 1, failed: 0, written: 1 })
+    expect(vi.mocked(saveComparison).mock.calls.map((call) => call[1])).toEqual([2])
+  })
+
+  it('hands the page back for points when the run is skipped', async () => {
+    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+
+    await runRevisionChanges('org-1', payload, { last: false })
+
+    expect(releasePickedPages).toHaveBeenCalledWith({ organizationId: 'org-1', ...pair }, [2])
+  })
+
+  it('keeps the page waiting while a failed run is tried again, and hands it back after the last try', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(revisionItemsOf).mockRejectedValue(new Error('the backend is down'))
+
+    await expect(runRevisionChanges('org-1', payload, { last: false })).rejects.toThrow('the backend is down')
+    expect(releasePickedPages).not.toHaveBeenCalled()
+
+    await runRevisionChanges('org-1', payload, { last: true })
+    expect(releasePickedPages).toHaveBeenCalledWith({ organizationId: 'org-1', ...pair }, [2])
+  })
+
+  it('hands back no page after a run nobody picked points for', async () => {
+    vi.mocked(revisionItemsOf).mockResolvedValue([alignedPage([])])
+
+    await runRevisionChanges('org-1', { ...pair, actor: { userId: 'anna', email: null } }, { last: true })
+
+    expect(releasePickedPages).not.toHaveBeenCalled()
   })
 })
 

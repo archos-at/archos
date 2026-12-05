@@ -273,6 +273,7 @@ export const revisionChangesPayloadSchema = z.object({
   olderDocumentId: z.guid(),
   olderVersionId: z.guid().nullable(),
   actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
+  pages: z.array(z.number().int().positive()).min(1).optional(),
 })
 export type RevisionChangesPayload = z.infer<typeof revisionChangesPayloadSchema>
 
