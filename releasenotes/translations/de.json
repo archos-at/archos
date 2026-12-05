@@ -192,6 +192,10 @@
     "de": "Eine Quellenangabe, die Piloti nicht verifizieren konnte, wird nun an ihrer Stelle als „Beleg nicht verifiziert“ markiert, statt unbemerkt zu verschwinden. Piloti fügt einer Antwort keine Quelle mehr hinzu, die in der Antwort nicht zitiert wurde."
   },
   {
+    "en": "A click into a room on a plan reads the room from its walls: a wide opening such as an open kitchen no longer runs into the next room, furniture and equipment drawn as heavily as the walls no longer cut it, and a WC or shower cabin that opens only into the room is counted in.",
+    "de": "Ein Klick in einen Raum im Plan ermittelt ihn anhand seiner Wände: Eine breite Öffnung, etwa zu einer offenen Küche, führt nicht mehr bis in den nächsten Raum; Möbel und Ausstattung, die genauso stark wie die Wände gezeichnet sind, grenzen ihn nicht mehr ab; und eine WC- oder Duschkabine, die sich nur zum Raum hin öffnet, wird mitgezählt."
+  },
+  {
     "en": "A connection that hangs while it is being set up is retried after a few seconds, and the chat says it is restoring the connection also when you return to a tab mid-answer.",
     "de": "Eine Verbindung, deren Aufbau hängen bleibt, wird nach einigen Sekunden erneut hergestellt. Der Chat meldet auch „Verbindung wird wiederhergestellt“, wenn Sie während einer Antwort zu einem Tab zurückkehren."
   },
@@ -1562,6 +1566,10 @@
   {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
+  },
+  {
+    "en": "An annotation on a drawing, and every answer in its thread, can now carry photos: pick them with the image button, or paste or drop them onto what you are writing, and the thread shows them small and opens each one large. Exactly who sees the annotation sees its photos, so an office-only one stays in the office and a guest sees only what is shared with them.",
+    "de": "Eine Anmerkung auf einer Zeichnung und jede Antwort in ihrem Thread können jetzt Fotos enthalten: Wählen Sie sie über den Bild-Button aus oder fügen Sie sie beim Schreiben ein bzw. ziehen Sie sie auf den Text, den Sie gerade verfassen. Im Thread werden sie klein angezeigt und lassen sich einzeln groß öffnen. Dieselben Personen, die die Anmerkung sehen, sehen auch ihre Fotos: Eine nur fürs Büro bestimmte Anmerkung bleibt im Büro, und Gäste sehen nur, was mit ihnen geteilt wird."
   },
   {
     "en": "An answer being written no longer stalls while someone in the office loads the document list, deletes files or starts a research with a follow-up question.",
@@ -4696,6 +4704,10 @@
     "de": "Räume, deren Fenster wie in einem Tragwerksplan als einfache Wandöffnungen dargestellt sind, werden jetzt ebenfalls mitgemessen statt ausgelassen."
   },
   {
+    "en": "Rooms with curved walls (a round room, a bay, an apse) are measured along their curves instead of across them.",
+    "de": "Räume mit gekrümmten Wänden (ein Rundraum, ein Erker, eine Apsis) werden entlang der Wandkurve statt quer dazu gemessen."
+  },
+  {
     "en": "Rows, buttons and menu entries now darken by the same single step when you point at them, everywhere in the app. The entry under the pointer no longer looks like the one that is open, and the three-dot button of a file shows when you point at it.",
     "de": "Zeilen, Schaltflächen und Menüeinträge werden jetzt überall in der App beim Darüberfahren um genau eine Stufe dunkler. Der Eintrag unter dem Mauszeiger sieht nicht mehr wie der geöffnete Eintrag aus, und die Drei-Punkte-Schaltfläche einer Datei wird beim Darüberfahren angezeigt."
   },
@@ -5482,6 +5494,10 @@
   {
     "en": "The end of an answer no longer shows a hard cut and stray marks just above the input box.",
     "de": "Das Ende einer Antwort zeigt keinen harten Abbruch und keine störenden Striche mehr direkt über dem Eingabefeld."
+  },
+  {
+    "en": "The export on a sheet is now called „Export annotations“ and the one on Open points „Export open points“, instead of „Export minutes“ for both, and a filed export is named „Annotations – <sheet> – <date>“.",
+    "de": "Der Export bei einem Blatt heißt jetzt „Anmerkungen exportieren“ und der unter „Offene Punkte“ „Offene Punkte exportieren“ statt bei beiden „Protokoll exportieren“; ein abgelegter Export heißt „Anmerkungen – <Blatt> – <Datum>“."
   },
   {
     "en": "The exported annotation minutes can be filed straight into the project, next to the document they are about, and filing them again the same day adds a new revision.",
@@ -6986,6 +7002,10 @@
   {
     "en": "Where nobody has reviewed a country's records yet, the chat says it reads that law from an uncurated official source, and it says when a newer edition is known.",
     "de": "Wenn die Unterlagen eines Landes noch niemand geprüft hat, weist der Chat darauf hin, dass er das betreffende Gesetz aus einer nicht kuratierten offiziellen Quelle bezieht, und nennt, falls bekannt, eine neuere Fassung."
+  },
+  {
+    "en": "Where the drawing does not settle a room's area, the answer says so as a judgement: a cabin counted in or a pier left out, each with the area had it gone the other way, and an open passage read as the room's edge.",
+    "de": "Wenn die Zeichnung die Fläche eines Raums nicht eindeutig festlegt, kennzeichnet die Antwort dies als Einschätzung: etwa ob eine Kabine mitgerechnet oder ein Pfeiler nicht berücksichtigt wird, jeweils mit der Fläche bei gegenteiliger Entscheidung, und ob ein offener Durchgang als Raumgrenze interpretiert wird."
   },
   {
     "en": "Where the law of a project's site cannot be named (the office is not entitled to its country, or it cannot be read), no building class is named either: not in the evaluation, the setup or the project profile.",
