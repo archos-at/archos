@@ -3,6 +3,7 @@ and what the revision did at each mark that asked. Geometry only: no model call,
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from collections.abc import Sequence
@@ -24,6 +25,8 @@ from agent.knowledge.revision_crops import Share
 from agent.knowledge.revision_crops import bounds
 from agent.knowledge.revision_crops import mapped
 
+logger = logging.getLogger(__name__)
+
 MAX_PAGES = 12
 MAX_AREA = 60
 AREA_REACH_SHARE = 0.25
@@ -42,6 +45,7 @@ Reason = Literal[
     "few_shared",
     "too_different",
     "points_apart",
+    "unreadable",
 ]
 Side = Literal["older", "newer"]
 Answer = Literal["changed_here", "no_change_here", "drawn_elsewhere", "not_found"]
@@ -262,9 +266,16 @@ def revision_items(
         last = min(revision_recheck.page_counts(older_pdf, newer_pdf))
     except Exception:  # noqa: BLE001 - a file pdfium cannot open is no drawing to compare
         return [failed(1, [failure("not_a_drawing")])]
-    pages = []
-    for page in range(1, min(last, MAX_PAGES) + 1):
+    return [_page(older_pdf, newer_pdf, page, marks, picked.get(page)) for page in range(1, min(last, MAX_PAGES) + 1)]
+
+
+def _page(
+    older_pdf: bytes, newer_pdf: bytes, page: int, marks: Sequence[revision_recheck.Mark], picked: Picked | None
+) -> dict[str, Any]:
+    try:
         older = revision_geometry.read_page(older_pdf, page)
         newer = revision_geometry.read_page(newer_pdf, page)
-        pages.append(page_items(older, newer, page, marks, picked.get(page)))
-    return pages
+        return page_items(older, newer, page, marks, picked)
+    except Exception:  # noqa: BLE001 - one page that cannot be read leaves the other pages compared
+        logger.warning("Page %d of a revision pair could not be compared", page, exc_info=True)
+        return failed(page, [failure("unreadable")])

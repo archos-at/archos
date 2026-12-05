@@ -188,6 +188,25 @@ class TestWhenTheRevisionsCannotBeLaidOnOneAnother:
 
         assert page["state"] == "failed" and page["reasons"][0]["reason"] == "not_a_drawing"
 
+    def test_a_page_that_cannot_be_read_is_said_as_such_and_the_others_are_still_compared(self, monkeypatch):
+        read_page = revision_items.revision_geometry.read_page
+
+        def page_two_breaks(data: bytes, page: int):
+            if page == 2:
+                raise ValueError("pdfium could not render the page")
+            return read_page(data, page)
+
+        monkeypatch.setattr(revision_items.revision_geometry, "read_page", page_two_breaks)
+        older = build_sheet_pdf([Plan().page(), Plan().page()])
+        newer = build_sheet_pdf([Plan(width_label="3,26").page(), Plan().page()])
+
+        first, second = revision_items.revision_items(older, newer, [])
+
+        assert first["state"] == "aligned" and len(first["changes"]) == 1
+        assert second["state"] == "failed" and second["reasons"] == [
+            {"reason": "unreadable", "side": None, "count": None}
+        ]
+
 
 class TestTheGuard:
     @pytest.mark.parametrize(

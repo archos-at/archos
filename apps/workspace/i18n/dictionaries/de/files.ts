@@ -2130,6 +2130,7 @@ export const files: typeof en.files = {
           few_shared: 'Zu wenige Beschriftungen stehen auf beiden Fassungen genau einmal, um sie übereinanderzulegen.',
           too_different: '{count} % des Blatts sind geändert: zu viel, um eine Änderung von einer neuen Zeichnung zu unterscheiden.',
           points_apart: 'Die beiden Punkte liegen zu nah beieinander. Bitte zwei weit auseinanderliegende Achsschnittpunkte wählen.',
+          unreadable: 'Diese Seite ließ sich in einer der beiden Fassungen nicht lesen.',
         },
         align: 'An zwei Achspunkten ausrichten',
         explain: 'In beiden Fassungen dieselben zwei Achsschnittpunkte wählen. Bis dahin wird keine Änderung aufgelistet und kein Pin gesetzt.',

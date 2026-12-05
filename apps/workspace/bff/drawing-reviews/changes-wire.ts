@@ -12,6 +12,7 @@ export const COMPARISON_REASONS = [
   'too_different',
   'points_apart',
   'older_missing',
+  'unreadable',
 ] as const
 export type ComparisonReasonCode = (typeof COMPARISON_REASONS)[number]
 

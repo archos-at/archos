@@ -2110,6 +2110,7 @@ export const files = {
           few_shared: 'Too few labels are printed once on both revisions to lay one on the other.',
           too_different: '{count} % of the sheet changed: too much to tell a change from a new drawing.',
           points_apart: 'The two points are too close together. Pick two grid intersections far apart.',
+          unreadable: 'This page could not be read on one of the two revisions.',
         },
         align: 'Align by two grid points',
         explain: 'Pick the same two grid intersections on both revisions. Until then no change is listed and no pin is placed.',
