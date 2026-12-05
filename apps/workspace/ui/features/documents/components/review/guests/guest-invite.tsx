@@ -8,8 +8,8 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatShortDay, localCalendarDay } from '@/lib/format'
 import { GUEST_ROLES, type GuestLinkView, type GuestRole, type InviteGuestResponse } from '@/lib/guest-review/wire'
-import type { RoundPerson } from '@/features/documents/components/review/start-review-dialog'
-import { useGuestLinks, type GuestLinks } from '../hooks/use-guest-links'
+import type { RoundPerson } from '../start-review-dialog'
+import { useGuestLinks, type GuestLinks } from '../../../hooks/use-guest-links'
 
 const dayOf = (iso: string) => localCalendarDay(new Date(iso))
 

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatShortDay } from '@/lib/format'
-import { REVIEW_RESPONSES, type ReviewResponse } from '@/lib/drawing-reviews/wire'
+import { REVIEW_RESPONSES, type ReviewResponse } from '@/lib/drawing-reviews/roles'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../hooks/use-document-review'
 

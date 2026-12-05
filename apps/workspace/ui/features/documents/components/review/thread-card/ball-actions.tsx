@@ -9,7 +9,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { isGuestId } from '@/lib/drawing-reviews/wire'
-import { FixedIn } from '@/features/guest-review/components/fixed-in'
+import { FixedIn } from '../guests/fixed-in'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { hasNoted, holderOf, isChange, raisedBy, raiserOf, type NextStep } from '../../../lib/review-balls'
 

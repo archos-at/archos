@@ -1,7 +1,8 @@
 import { isAgentKind } from '@/lib/agent-kind'
 import { sitePhotoProposalOf } from '@/lib/annotations/site-photo-verdicts'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
-import { isGuestId, type ReviewPersonView, type ReviewRole } from '@/lib/drawing-reviews/wire'
+import type { ReviewRole } from '@/lib/drawing-reviews/roles'
+import { isGuestId, type ReviewPersonView } from '@/lib/drawing-reviews/wire'
 
 export type BallKey = 'you' | 'note' | 'office' | 'unassigned' | 'closed' | `person:${string}`
 

@@ -3,8 +3,8 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { GuestInvitePanel } from '@/features/guest-review/components/guest-invite'
-import { useGuestAccess } from '@/features/guest-review/components/guest-access'
+import { GuestInvitePanel } from '../guests/guest-invite'
+import { useGuestAccess } from '../guests/guest-access'
 import { StartReviewDialog } from '../start-review-dialog'
 import { ReviewKey, useReviewKey } from './review-key'
 

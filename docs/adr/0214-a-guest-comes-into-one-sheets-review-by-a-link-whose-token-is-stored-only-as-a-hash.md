@@ -133,7 +133,7 @@ guests. Making a link adds the guest to the open round. The agent reaches these
 routes as `review-guest-link-list`, `review-guest-invite` and
 `review-guest-link-revoke`. The latter two carry `sensitivity: 'access'`.
 
-**The page** (`app/g/page.tsx`, `ui/features/guest-review/`). The guest page
+**The page** (`app/g/page.tsx`, `ui/features/documents/components/review/guests/`). The guest page
 renders the office's drawing review, with three differences:
 
 * While it is mounted, a fetch router maps the office paths of the one document
@@ -174,7 +174,7 @@ renders the office's drawing review, with three differences:
   * a changed signature, a withdrawn link and a guest out of the round each end
     the session.
 * `visibility.spec.ts`, `token.spec.ts`, `session-cookie.spec.ts` and
-  `ui/features/guest-review/lib/guest-routes.spec.ts` pin the rules above,
+  `ui/features/documents/lib/guest-review/guest-routes.spec.ts` pin the rules above,
   unit by unit.
 * `authz-coverage.spec.ts` requires `authz.enforcedBy` on every `guestApiRoute`.
   `tenant-slot-coverage.spec.ts` counts it as a slot factory. `rls-coverage.spec.ts`

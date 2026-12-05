@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { REVIEW_RESPONSES } from '@/lib/drawing-reviews/wire'
+import { REVIEW_RESPONSES } from '@/lib/drawing-reviews/roles'
 
 const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const personId = z.string().trim().min(1).max(128)

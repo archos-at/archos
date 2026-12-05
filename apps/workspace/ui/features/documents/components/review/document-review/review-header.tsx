@@ -14,7 +14,7 @@ import { hasLiveMarks, openMarksLabel, openMarksShortLabel } from '../../open-ma
 import type { useReviewList } from '../review-list'
 import { AgentReview } from './agent-review'
 import { Presence } from './presence'
-import { GuestAccessBadge } from '@/features/guest-review/components/guest-access'
+import { GuestAccessBadge } from '../guests/guest-access'
 
 export function ReviewHeader({
   review,

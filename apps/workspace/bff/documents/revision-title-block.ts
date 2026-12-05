@@ -6,7 +6,7 @@ import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { documentReadFamily } from './document-status'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { listIssuedRevisions, stampTitleBlock, type RevisionRow } from './sheet-revisions-repository'
-import { OLDER_TITLE_BLOCK_REASON, type OlderTitleBlock, type TitleBlockReading } from './sheet-revisions-wire'
+import type { OlderTitleBlock, TitleBlockReading } from './sheet-revisions-wire'
 import { readUploadedTitleBlock } from './title-block-pdf'
 import { hasReading, isOlderTitleBlock } from './title-block-reading'
 
@@ -64,5 +64,5 @@ export async function olderTitleBlockOf(session: AuthorizedSession, doc: Documen
   const where = await findTitleBlockPage(session.organizationId, doc.id, await shelfReaderFor(session, doc))
   const reading = await readUploadedTitleBlock(file, { page: where?.page ?? 1, box: where?.titleBlock ?? null })
   if (!hasReading(reading) || !isOlderTitleBlock(reading, current)) return null
-  return { reason: OLDER_TITLE_BLOCK_REASON, file: reading, current: { ...current, number: row?.versionNumber ?? null } }
+  return { reason: 'older_title_block', file: reading, current: { ...current, number: row?.versionNumber ?? null } }
 }

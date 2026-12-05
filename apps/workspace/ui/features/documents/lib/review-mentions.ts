@@ -1,5 +1,6 @@
 import type { DirectoryPerson, MentionCandidate } from '@/lib/mentions/types'
-import { isGuestId, type ReviewPersonView, type ReviewRole } from '@/lib/drawing-reviews/wire'
+import type { ReviewRole } from '@/lib/drawing-reviews/roles'
+import { isGuestId, type ReviewPersonView } from '@/lib/drawing-reviews/wire'
 
 export interface MentionWords {
   agentHere: string

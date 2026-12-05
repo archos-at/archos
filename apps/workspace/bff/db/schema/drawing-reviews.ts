@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { REVIEW_RESPONSES, REVIEW_ROLES, type ReviewResponse, type ReviewRole } from '@/lib/drawing-reviews/wire'
+import { REVIEW_RESPONSES, REVIEW_ROLES, type ReviewResponse, type ReviewRole } from '@/lib/drawing-reviews/roles'
 import { documentAnnotations } from './document-annotations'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'

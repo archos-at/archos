@@ -1,5 +1,5 @@
 import type { InboxClient } from '@/lib/inbox/client'
-import type { RoomTransport } from '@/features/documents/hooks/use-document-room'
+import type { RoomTransport } from '../../hooks/use-document-room'
 
 /** A guest is not in the office's live room: they see others' work when they come back, or the page refetches. */
 export const quietRoomTransport = (): RoomTransport => ({

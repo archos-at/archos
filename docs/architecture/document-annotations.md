@@ -1844,7 +1844,8 @@ The guest side. The door is `GET /g/<token>` (rewritten to
 | `POST` | `/api/guest/review/items/note` | Notes changes |
 
 The page is `app/g/page.tsx`. It renders the office's review through
-`ui/features/guest-review/`, with a fetch router that sends the document's
+`ui/features/documents/components/review/guests/`, with a fetch router
+(`ui/features/documents/lib/guest-review/guest-routes.ts`) that sends the document's
 review calls to the guest API and answers every other `/api` call with a 404 in
 the browser.
 

@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 import { type Metadata } from 'next'
-import { GuestReviewPage } from '@/features/guest-review/components/guest-review-page'
+import { GuestReviewPage } from '@/features/documents/components/review/guests/guest-review-page'
 
 export const metadata: Metadata = { title: 'Review', referrer: 'no-referrer' }
 

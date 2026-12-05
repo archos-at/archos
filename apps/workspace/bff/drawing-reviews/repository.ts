@@ -13,7 +13,7 @@ import {
 } from '@/lib/db/schema/drawing-reviews'
 import { annotationBulkNotes, type AnnotationBulkNoteRow, type BulkGroup } from '@/lib/db/schema/revision-comparisons'
 import { withTenant } from '@/lib/db/tenant-context'
-import type { ReviewResponse, ReviewRole } from './wire'
+import type { ReviewResponse, ReviewRole } from './roles'
 
 export interface ReviewRecord extends DrawingReviewRow {
   revisionNumber: number | null
