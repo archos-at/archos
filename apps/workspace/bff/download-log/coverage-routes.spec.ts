@@ -46,6 +46,13 @@ const ROUTES: Record<string, RouteDisposition> = {
     exempt:
       'renders saved review minutes as a BCF archive: one markup.bcf per item, holding its title, kind, status, assignee, due date and decision as XML; no snapshot and none of the document’s bytes.',
   },
+  'documents/[id]/annotations/[annotationId]/viewpoint/snapshot/route.ts': {
+    exempt: 'the snapshot of a view someone set on a model, see OBJECT_READERS.snapshotBytes; none of the model file’s bytes.',
+  },
+  'documents/[id]/annotations/bcf/route.ts': {
+    exempt:
+      'renders a model’s annotations as a BCF archive: topics, comments, viewpoints by IFC GlobalId and their snapshots; none of the model file’s bytes, and the audit event document.annotations.bcf_exported records it.',
+  },
   'guest/review/file/route.ts': {
     exempt:
       'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPdfOf; the download log names members only, so it is not recorded there.',

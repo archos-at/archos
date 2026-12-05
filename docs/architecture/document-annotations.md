@@ -1849,11 +1849,136 @@ The page is `app/g/page.tsx`. It renders the office's review through
 review calls to the guest API and answers every other `/api` call with a 404 in
 the browser.
 
+## Marks on a building model, and BCF
+
+The plan and its decisions: [`roadmap/bcf.md`](../roadmap/bcf.md). A mark on a
+building model is the same Anmerkung as one on a drawing, with the same number,
+kind, status, Zuständige, Frist, thread, inbox row and Protokoll. Only its place
+differs.
+
+**The anchor** (migration 0304). `document_annotations.anchor` is `page` or
+`view`. A `view` mark is a point on page 1 (CHECK
+`document_annotations_view_is_a_pin`), and page 1 is the picture of its view, so
+every list, count and export that reads marks by page and box reads a model
+mark without a branch. Its place is a row in `annotation_viewpoints`, shaped as
+a BCF viewpoint and never changed once written. The row holds:
+
+- a perspective or orthographic camera;
+- up to 6 clipping planes;
+- up to 500 selected GlobalIds;
+- default visibility with up to 2000 exceptions;
+- up to 16 colourings;
+- a pin;
+- a JPEG or PNG snapshot of at most 1500 px and 1.5 MB.
+
+All of it is in IFC world coordinates: metres, Z up. It is never stored in the
+viewer's shifted render frame, because a camera stored there lands kilometres
+away in another tool. The wire is `bff/annotations/viewpoint-wire.ts`, which
+the CHECKs mirror. A mark can gain views (`origin` `captured`, `imported` or
+`carried`) and never loses one. The newest is the one shown, and the list
+carries only its summary (`viewpoint`: selection count, a section or not, a
+picture or not).
+
+**Setting one.** `POST …/annotations` with `viewpoint` makes a view mark. The
+document must be a building model (422 `not-a-model`), and the mark must be a
+point on page 1 that is not a finding (`checkViewpointAnchor`). The viewpoint
+is inserted in the mark's own transaction. The picture follows with
+`PUT …/annotations/{annotationId}/viewpoint/snapshot`. Only whoever set the
+view or the mark may add it, and only once: a second is 409. The server checks
+the file type, the dimensions and the size itself (`admitSnapshot`). Reading a
+view: `GET …/viewpoint` (`?id=`, `?all=1`) and `GET …/viewpoint/snapshot`; a
+picture asked for by `?id=` is cached as immutable, the newest one is not. The
+bytes live under `org/<org>/annotation-viewpoints/<document>/`, one object per
+attempt, and are discarded with the mark and swept when the document is erased
+(`object-cleanup.ts`).
+
+**Carrying one.** A view mark carried to a new Fassung, in place or to a
+replacing document, gets a new view (`origin` `carried`, `carried_from_id`)
+written in the carry's own transaction: the same camera and planes, and only
+the GlobalIds the new model still has (`viewpoint-carry.ts`). The earlier
+picture is copied until someone sets a new one. A model still being read
+refuses the carry (422 `model-not-ready`). A mark carried to a replacing
+document keeps its BCF topic (`source_topic_guid`, else the earlier mark's id),
+so a file that comes back finds it there, unless that document already holds
+the topic.
+
+**BCF out.** `GET /api/documents/[id]/annotations/bcf?version=2.1|3.0&scope=open|all`
+(`bcf-export.ts`, the codec in `bff/bcf/`) writes one topic per view mark. A
+proposed mark stays out. What each mark field becomes:
+
+- The topic `Guid` is the mark's id, or the Guid it came in with.
+- Each reply becomes a comment under its own id, or under the Guid it came in
+  with, and keeps its imported author and date.
+- Every view goes out oldest first, each with its picture.
+- People are written as their email.
+- The kind and the status are written in our words. 3.0's `extensions.xml`
+  declares them.
+- `Header/File` names the model's IfcProject.
+
+Every file of a full export is validated against the buildingSMART XSDs with
+libxml2's schema check, built to WebAssembly (`xmllint-wasm`, in
+`bff/bcf/write.spec.ts`), so it runs the same everywhere and needs nothing
+installed. 2.1 allows a field of view only
+from 45 to 60 degrees, so a wider camera goes out clamped to fit, and 2.1 has
+no aspect ratio, so a reader takes 16:9. The download is audited as
+`document.annotations.bcf_exported`.
+
+**BCF in.** `POST` on the same route takes a `.bcfzip` or `.bcf` of 2.0, 2.1 or
+3.0, up to 64 MiB (`bcf-import.ts`). The archive is hostile input. The reader
+walks the central directory before it inflates anything, bounds the members,
+their sizes and their paths, and parses the XML without a DTD. Each import is a
+`bcf_imports` row, which an imported mark or reply names. A topic is matched by
+its Guid against a mark's id or `source_topic_guid` (unique per document), and
+then one of four things happens:
+
+- A topic already here gains the comments it lacks, matched by comment Guid
+  (`source_comment_guid`, unique per mark), and the views it lacks. It takes
+  the file's resolved or dismissed only when the file changed the topic after
+  our last change (its `ModifiedDate` or its newest comment, whichever is
+  later). A view the file adds becomes the mark's current one. A file never
+  reopens a mark: the other tool most likely never saw it closed, and whoever
+  wants it open reopens it here. Otherwise, and when the status change fails,
+  the import keeps ours and says so (`statusKept`). This is the round trip:
+  importing our own export changes nothing, and importing it after a
+  colleague's comment and a closed status adds exactly those.
+- A new topic with a view becomes a mark. GlobalIds the model lacks are taken
+  out of the view and counted (`missing`). A foreign word is mapped to the
+  nearest of ours, and the file's own word is reported (`type`, `status`).
+  The mark keeps the topic's `CreationAuthor` and `CreationDate`
+  (`source_author`, `source_date`) and every word it could not take as the
+  file had it (`source_words`: type, status, an assignee not in the office, an
+  unreadable due date). Its opening message shows them as „Name (BCF)“ with a
+  line „In the BCF file: …“; an export writes them back as the topic's author
+  and date, and a carry takes them along.
+- A topic without a view is skipped as `no_view`.
+- A Guid twice in the file is skipped as `duplicate_in_file`.
+
+A file brings at most 500 topics (422 `too-many-topics`) and, per topic, its
+newest 10 views, each Guid once (`viewsCut`). The last view in the file is the
+newest, as the export writes them, and nothing is dated after the import. A picture in the file passes `admitSnapshot` like a
+captured one, or is left out (`snapshot`).
+
+`AssignedTo` becomes the Zuständige only for a member who may write the
+document. Every imported reply is the importer's, because a file can name
+anyone: it keeps the original name and date (`source_author`, `source_date`)
+and the thread shows them as „Name (BCF)“. The
+answer lists every topic with its outcome and notes; the toast names, by
+annotation number, those whose status was kept, whose assignee or due date
+could not be taken, whose view lost elements, and those shortened or without
+their picture, and says `otherModel` when
+the file names another IfcProject than this model's. The import is audited as
+`document.annotations.bcf_imported` and the PostHog event
+`annotations_bcf_imported` carries its counts. The agent reaches all of this
+through `annotation-viewpoint-get`, `annotation-viewpoint-snapshot-get`,
+`model-marks-bcf-export` and `model-marks-bcf-import`.
+
 ## Known debts
 
 - A guest's actions (a reply, a done, a new item) reach the office live on the room and in the review, but raise no notification yet.
 - A guest's "done" is sent to the raiser at once. Only the office has the separate send step.
 - „Fassungen vergleichen“ compares two documents (`revision-compare-service.ts`); two versions under the same name have no visual comparison yet, so a mark of an earlier Fassung of the same document is carried with only its ghost pin to show where it stood.
+- A mark carried to a replacing document starts its thread empty, so a BCF file that comes back to the new document brings the topic's earlier comments again, as new replies there.
+- A BCF export holds every picture of the file in memory while it zips, and an import runs in its one request, bounded by 500 topics. A larger office file wants both as a job.
 - A mark carried on to a replacing document starts a new thread there; the old one is read on the replaced document, by the link in the card. The two are not one timeline.
 
 - The chat-hosted canvas (the review open over the chat) still asks an @agent reply in the chat's conversation, under the chat's own message id, when wakes are off; only the standalone canvas uses the reply's turn id.

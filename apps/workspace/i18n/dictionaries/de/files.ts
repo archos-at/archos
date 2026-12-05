@@ -2769,6 +2769,14 @@ export const files: typeof en.files = {
     replyDeleteHint: 'Wer darin erwähnt wurde, sieht den Hinweis darauf nicht mehr.',
     replyTakenUp: '{productName} hat diese Antwort schon aufgenommen. Sie bleibt, wie sie ist; schreiben Sie eine neue.',
     edited: 'bearbeitet',
+    importedAuthor: '{name} (BCF)',
+    importedWords: 'In der BCF-Datei',
+    importedWord: {
+      type: 'Typ „{value}“',
+      status: 'Status „{value}“',
+      assignee: 'zuständig {value}',
+      due: 'Frist „{value}“',
+    },
     assigneeYou: 'Sie',
     clearDue: 'Frist entfernen',
     decided: {

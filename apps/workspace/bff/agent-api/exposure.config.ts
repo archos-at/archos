@@ -396,6 +396,12 @@ export const EXPOSURE = {
   'bim-check-withdraw': OFFERED,
   'bim-checks-export': OFFERED,
   'bim-model-get': OFFERED,
+  'annotation-viewpoint-get': OFFERED,
+  'annotation-viewpoint-snapshot-get': OFFERED,
+  'model-marks-bcf-export': OFFERED,
+  'model-marks-bcf-import': externalOnly(
+    'a BCF file comes from a person’s disk or another BIM tool; the agent in the workspace holds no file to send'
+  ),
   'bim-model-list': OFFERED,
   'bim-model-query': {
     external: true,

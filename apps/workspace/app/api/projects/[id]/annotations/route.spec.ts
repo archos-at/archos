@@ -1,3 +1,4 @@
+import { onAPage } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -83,6 +84,7 @@ const DOCS: Record<string, Document> = { [DOC_A]: doc(DOC_A, 'Grundriss EG.pdf')
 
 const record = (documentId: string, number: number, extra: Partial<ProjectAnnotationRecord> = {}): ProjectAnnotationRecord => ({
   ...noRoundFacts(),
+  ...onAPage(),
   id: `ann_${documentId.slice(-1)}_${number}`,
   organizationId: 'org_1',
   documentId,

@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -130,6 +131,7 @@ const AGENT: MarkMention = { targetId: 'agent:piloti', display: PRODUCT_NAME }
 
 const MARK: AnnotationRecord = {
   ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -305,6 +307,7 @@ describe('a reply that mentions colleagues', () => {
         ...MARK,
         replies: [
           {
+            ...writtenHere(),
             id: 'rep_1',
             organizationId: 'org_1',
             annotationId: 'ann_1',
@@ -489,6 +492,7 @@ describe('a mention whose text is gone, or whose mark is closed', () => {
       mentions: [ANNA, BEN],
       replies: [
         {
+          ...writtenHere(),
           id: 'rep_ben',
           organizationId: 'org_1',
           annotationId: 'ann_1',
@@ -522,6 +526,7 @@ describe('a mention whose text is gone, or whose mark is closed', () => {
       mentions: [BEN],
       replies: [
         {
+          ...writtenHere(),
           id: 'rep_1',
           organizationId: 'org_1',
           annotationId: 'ann_1',

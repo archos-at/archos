@@ -100,6 +100,7 @@ export function ReplyEntry({
         name={reply.createdByName}
         userId={reply.createdBy}
         at={reply.createdAt}
+        imported={reply.imported}
         body={reply.body}
         mentions={reply.mentions}
         viewerId={review.me}

@@ -3739,6 +3739,26 @@
    },
    "reason": null
   },
+  "annotation-viewpoint-get": {
+   "kind": "catalog",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "annotation-viewpoint-snapshot-get": {
+   "kind": "catalog",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
   "bim-check-confirm": {
    "kind": "catalog",
    "domain": "bim",
@@ -3828,6 +3848,26 @@
    "platform": false,
    "withheld": null,
    "reason": null
+  },
+  "model-marks-bcf-export": {
+   "kind": "catalog",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "platform": false,
+   "withheld": null,
+   "reason": null
+  },
+  "model-marks-bcf-import": {
+   "kind": "catalog",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "platform": false,
+   "withheld": null,
+   "reason": "a BCF file comes from a person’s disk or another BIM tool; the agent in the workspace holds no file to send"
   },
   "office-conventions-decide": {
    "kind": "catalog",

@@ -34,6 +34,7 @@ import { sitePhotosOfMarks } from './site-photo-evidence'
 import type { MarkSitePhotoView } from './site-photo-verdicts'
 import { messagePhotos } from '@/lib/annotation-photos/attach'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
+import { viewpointSummaryOf } from './viewpoint-view'
 
 type Names = ReadonlyMap<string, { name: string; ink?: number | null }>
 
@@ -101,6 +102,9 @@ function toReplyView(
     mentions: reply.mentions,
     editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,
     ...(photos.length > 0 ? { photos } : {}),
+    ...(reply.importedBy
+      ? { imported: { author: reply.sourceAuthor ?? null, date: reply.sourceDate ? reply.sourceDate.toISOString() : null } }
+      : {}),
   }
 }
 
@@ -179,6 +183,18 @@ export function toView(
     canDelete: own && deleteRefused === null,
     deleteRefused,
     inks: inksOf(names, record, wake),
+    anchor: record.anchor,
+    viewpoint: record.viewpoint ? viewpointSummaryOf(record.viewpoint) : null,
+    sourceTopicGuid: record.sourceTopicGuid ?? null,
+    ...(record.sourceAuthor || record.sourceDate || record.sourceWords
+      ? {
+          imported: {
+            author: record.sourceAuthor ?? null,
+            date: record.sourceDate ? record.sourceDate.toISOString() : null,
+            words: record.sourceWords ?? [],
+          },
+        }
+      : {}),
   }
 }
 

@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  *
@@ -85,6 +86,7 @@ const DOC = { id: 'doc_1', organizationId: 'org_1', scope: 'project', projectId:
 
 const RECORD: AnnotationRecord = {
   ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -126,6 +128,7 @@ const RECORD: AnnotationRecord = {
 }
 
 const REPLY: DocumentAnnotationReplyRow = {
+  ...writtenHere(),
   id: 'rep_1',
   organizationId: 'org_1',
   annotationId: 'ann_1',

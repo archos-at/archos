@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -440,6 +441,7 @@ let marks: Map<string, AnnotationRecord>
 
 const record = (patch: Partial<AnnotationRecord> = {}): AnnotationRecord => ({
   ...noRoundFacts(),
+  ...onAPage(),
   id: MARK_ID,
   organizationId: 'org_1',
   documentId: DOC_ID,
@@ -530,6 +532,7 @@ function fakeRepository() {
   vi.mocked(insertAnnotationReply).mockImplementation(async (input) => {
     const current = marks.get(input.annotationId)
     const reply: DocumentAnnotationReplyRow = {
+      ...writtenHere(),
       id: `reply_${current?.replies.length ?? 0}`,
       createdAt: NOW,
       ...input,

@@ -12,7 +12,9 @@ describe('buildModelQuery', () => {
       model: 'haus-a.ifc',
       storey: 'Erdgeschoss',
       element: '1kTvXnbbzCWw8lcMd1dR4o',
-      highlights: [{ status: 'fail', globalIds: ['1kTvXnbbzCWw8lcMd1dR4o', '0RSwXnbbzCWw8lcMd1dR9z'] }],
+      highlights: [
+        { status: 'fail', globalIds: ['1kTvXnbbzCWw8lcMd1dR4o', '0RSwXnbbzCWw8lcMd1dR9z'] },
+      ],
       xray: true,
     })
     expect(href).toContain('model=haus-a.ifc')
@@ -57,7 +59,9 @@ describe('buildModelQuery', () => {
 
   it('leaves a short, unlabelled group in the older two-part form', () => {
     expect([
-      ...new URLSearchParams(buildModelQuery({ highlights: [{ status: 'pass', globalIds: ['a'] }] })).getAll('hl'),
+      ...new URLSearchParams(
+        buildModelQuery({ highlights: [{ status: 'pass', globalIds: ['a'] }] })
+      ).getAll('hl'),
     ]).toEqual(['pass:a'])
   })
 })
@@ -78,7 +82,9 @@ describe('the label a highlight travels with', () => {
 
   it('survives a label containing the separators', () => {
     const label = 'Geschoß 1: Wände, Decken +2,60 m'
-    const query = buildModelQuery({ highlights: [{ status: 'warning', label, globalIds: ['a', 'b'] }] })
+    const query = buildModelQuery({
+      highlights: [{ status: 'warning', label, globalIds: ['a', 'b'] }],
+    })
     expect(parseModelView(query).highlights).toEqual([
       { status: 'warning', label, globalIds: ['a', 'b'] },
     ])
@@ -87,8 +93,9 @@ describe('the label a highlight travels with', () => {
   it('keeps a label and a count apart', () => {
     const label = 'Aussenwände +Dach'
     const globalIds = Array.from({ length: 90 }, (_, index) => `id${index}`)
-    const [group] = parseModelView(buildModelQuery({ highlights: [{ status: 'fail', label, globalIds }] }))
-      .highlights ?? []
+    const [group] =
+      parseModelView(buildModelQuery({ highlights: [{ status: 'fail', label, globalIds }] }))
+        .highlights ?? []
     expect(group).toMatchObject({ label, total: 90 })
     expect(group.globalIds).toHaveLength(60)
   })
@@ -155,5 +162,13 @@ describe('withModelView', () => {
 
   it('treats false as "remove", so turning x-ray off clears the parameter', () => {
     expect(withModelView({ xray: true }, { xray: false })).toEqual({})
+  })
+})
+
+describe('a link to an annotation on the model', () => {
+  it('carries the annotation beside the model', () => {
+    const query = buildModelQuery({ model: 'haus.ifc', mark: 'ann-7' })
+    expect(query).toBe('?model=haus.ifc&mark=ann-7')
+    expect(parseModelView(query)).toEqual({ model: 'haus.ifc', mark: 'ann-7' })
   })
 })

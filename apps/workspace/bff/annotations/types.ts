@@ -18,6 +18,8 @@ import { personInksSchema } from '@/lib/person-inks/wire'
 import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS, type AnnotationKind } from './item-facts'
 import { annotationPhotoViewSchema, photoIdsSchema } from '@/lib/annotation-photos/wire'
 import { AGENT_WAKE_TRIGGERS, WAKE_OUTCOMES } from './wake-states'
+import { ANNOTATION_ANCHORS, checkViewpointAnchor, viewpointInputSchema, viewpointSummarySchema } from './viewpoint-wire'
+import { importedTopicSchema } from './bcf-import-wire'
 
 export * from './item-facts'
 export * from './wake-states'
@@ -111,10 +113,18 @@ export const content = {
 }
 
 export const createAnnotationRequestSchema = z
-  .object({ ...placeFields, ...content, ...findingFields, mentions: markMentionsSchema.optional(), photoIds: photoIdsSchema.optional() })
+  .object({
+    ...placeFields,
+    ...content,
+    ...findingFields,
+    mentions: markMentionsSchema.optional(),
+    photoIds: photoIdsSchema.optional(),
+    viewpoint: viewpointInputSchema.optional(),
+  })
   .strict()
   .superRefine(checkPlace)
   .superRefine(checkFinding)
+  .superRefine(checkViewpointAnchor)
 export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSchema>
 
 export const updateAnnotationRequestSchema = z
@@ -180,6 +190,7 @@ export const annotationReplyViewSchema = z.object({
   mentions: z.array(markMentionSchema).optional(),
   editedAt: z.string().nullable().optional(),
   photos: z.array(annotationPhotoViewSchema).optional(),
+  imported: z.object({ author: z.string().nullable(), date: z.string().nullable() }).nullable().optional(),
 })
 export type AnnotationReplyView = z.infer<typeof annotationReplyViewSchema>
 
@@ -265,6 +276,10 @@ export const annotationViewSchema = z.object({
   canDelete: z.boolean(),
   deleteRefused: annotationDeleteRefusalSchema.nullable().optional(),
   inks: personInksSchema.optional(),
+  anchor: z.enum(ANNOTATION_ANCHORS).optional(),
+  viewpoint: viewpointSummarySchema.nullable().optional(),
+  sourceTopicGuid: z.string().nullable().optional(),
+  imported: importedTopicSchema.nullable().optional(),
 })
 export type AnnotationView = z.infer<typeof annotationViewSchema>
 

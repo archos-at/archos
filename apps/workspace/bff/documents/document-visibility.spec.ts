@@ -154,7 +154,7 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The next number and the count, under the insert's lock, for a document the service read for writing.",
   'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':
     "Carrying a mark (migration 0151): the next number and the count of the replacing document, the close of the replaced one's mark and the linked copy. The service read both documents for writing first (`getAccessibleDocument`, the replacing one found through `loadRevisionFacts` for the reader).",
-  'lib/annotations/repository.ts#listReplies|documentAnnotationReplies':
+  'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
   'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
     "A subquery correlated to the outer row's `document_annotations.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
@@ -203,6 +203,22 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/bim/model-service.ts#getAccessibleModel': {
     makes: ['internal:resolve-document'],
     why: "Learns WHICH document a model id belongs to; `findDocumentForSession` then decides on that document.",
+  },
+  'lib/annotations/bcf-export.ts#exportAnnotationsBcf': {
+    makes: ['internal:reloaded'],
+    why: 'The model of the document `getAccessibleDocument` just read for this reader, to name its IfcProject in the BCF file.',
+  },
+  'lib/annotations/bcf-import.ts#importAnnotationsBcf': {
+    makes: ['internal:reloaded'],
+    why: 'The model of the document `requireWritableDocument` just read for this writer, to match the file to its elements.',
+  },
+  'lib/annotations/viewpoint-carry.ts#readyModelOf': {
+    makes: ['internal:reloaded'],
+    why: "The model of the carry's target, which `requireWritableDocument` or the carry's own read authorized a moment ago.",
+  },
+  'lib/annotations/viewpoint-service.ts#requireModelDocument': {
+    makes: ['internal:reloaded'],
+    why: 'Whether a document this request already read for the person is a building model.',
   },
   'lib/bim/model-service.ts#getModelForDocument': {
     makes: ['internal:reloaded'],

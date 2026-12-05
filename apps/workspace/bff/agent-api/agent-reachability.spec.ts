@@ -29,6 +29,10 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
+    category: 'ui-state',
+    reason: 'the picture the model viewer renders in the person’s browser as they set a view on a mark; an agent sets no view in a browser, and a BCF file brings its pictures through model-marks-bcf-import',
+  },
   'POST /api/feedback/images': {
     category: 'other',
     reason: 'the image bytes the feedback editor uploads on paste or drop into the office bucket; an agent writes a report or reply as Markdown text through feedback-report-submit and feedback-thread-reply',

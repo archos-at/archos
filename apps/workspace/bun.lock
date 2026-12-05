@@ -120,6 +120,7 @@
         "remark-math": "^6.0.0",
         "roughjs": "^4.6.6",
         "safe-regex2": "5.1.2",
+        "saxes": "5.0.1",
         "server-only": "^0.0.1",
         "sonner": "^2.0.7",
         "structured-headers": "2.1.1",
@@ -179,6 +180,7 @@
         "typescript-api": "npm:typescript@6.0.3",
         "unified": "^11.0.5",
         "vitest": "^5.1.1",
+        "xmllint-wasm": "5.3.0",
       },
     },
   },
@@ -2874,6 +2876,8 @@
     "xml-naming": ["xml-naming@0.3.0", "", {}, "sha512-ghig2TBE/H11aOVgmahA3MhimvkBr6JIYknH/Dhdk10nXwdbIqBJsbfMxpvFPG8bAw77gN29aQWvKpmVoPlvPQ=="],
 
     "xmlchars": ["xmlchars@2.2.0", "", {}, "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw=="],
+
+    "xmllint-wasm": ["xmllint-wasm@5.3.0", "", { "peerDependencies": { "@types/node": ">=16" } }, "sha512-sEgRXdf2t13eYCFCURmCE6h2hwleEOIS9VL/jOh9JJJnez2YXIooi2Ghm05/JZEPXyPawN8sMASPVZlmh8Sd6A=="],
 
     "xstate": ["xstate@5.33.4", "", {}, "sha512-eGNMu3BNqU0Z85P+ouYG5OCZqIABU+QsW6vUieFt9p9gOGs3C+BL10Exg7XdRPSXPQKlP6XoYpYf93r9VmW8mQ=="],
 

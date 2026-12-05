@@ -1,3 +1,4 @@
+import { onAPage } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -78,6 +79,7 @@ const DOC = {
 
 const record = (id: string, number: number, values: Partial<AnnotationRecord>): AnnotationRecord => ({
   ...noRoundFacts(),
+  ...onAPage(),
   id,
   organizationId: 'org_1',
   documentId: 'doc_1',

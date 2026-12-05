@@ -69,6 +69,10 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'a photo someone attached to a review item, handed to a member who may read the document (annotationPhotoResponse) or to the review guest who may see the item (guestAnnotationPhotoResponse); it is no document, so the document access log has no row to record it against.',
   },
+  'lib/annotations/viewpoint-service.ts::snapshotBytes': {
+    exempt:
+      'the snapshot of a view someone set on a model, read for a member who may read the document (viewpointSnapshotResponse) or written into the BCF file they export; a picture of the screen, not the model file, so the document access log has no row to record it against.',
+  },
   'lib/product-feedback/image-service.ts::feedbackImageResponse': {
     exempt:
       'a screenshot the member put into their own feedback, handed to them, their office admin or platform staff; it is no project document, so the document access log has no row to record it against.',

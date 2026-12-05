@@ -1,0 +1,232 @@
+/**
+ * @vitest-environment node
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BcfRead, BcfTopicRead, BcfViewpointRead } from '@/lib/bcf/model'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
+import type { AnnotationRecord } from './repository'
+import { EMPTY_COMPONENTS, type ParsedViewpoint } from './viewpoint-wire'
+
+const db = vi.hoisted(() => ({
+  closings: [] as unknown[],
+  batches: [] as { filename: string }[],
+  replies: [] as unknown[],
+  views: [] as { annotationId: string; createdAt: Date; sourceGuid: string | null }[],
+}))
+
+const mocks = vi.hoisted(() => ({
+  readBcf: vi.fn(),
+  model: vi.fn(),
+  marks: vi.fn(),
+  insertMarks: vi.fn(),
+  updateAnnotation: vi.fn(),
+  viewpointsOf: vi.fn(),
+  admitSnapshot: vi.fn(),
+  storeSnapshot: vi.fn(),
+  traceSet: vi.fn(),
+  announce: vi.fn(),
+}))
+
+vi.mock('server-only', () => ({}))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
+vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
+vi.mock('@/lib/bcf/read', () => ({ readBcf: mocks.readBcf }))
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: mocks.model }))
+vi.mock('@/lib/documents/document-reader', () => ({ internalRead: () => ({}) }))
+vi.mock('@/lib/documents/may-open', () => ({ mayWriteDocument: vi.fn(async () => new Set()) }))
+vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, run: () => unknown) => run() }))
+vi.mock('@/lib/db', () => {
+  const tx = {
+    insert: () => ({ values: (rows: unknown[]) => ({ onConflictDoNothing: async () => db.replies.push(...rows) }) }),
+    update: () => ({ set: (values: unknown) => ({ where: async () => db.closings.push(values) }) }),
+  }
+  return {
+    getDb: () => ({
+      insert: () => ({ values: (batch: { filename: string }) => ({ returning: async () => (db.batches.push(batch), [{ id: 'import-1' }]) }) }),
+      update: () => ({ set: () => ({ where: async () => undefined }) }),
+      transaction: (run: (handle: typeof tx) => unknown) => run(tx),
+    }),
+    tx,
+  }
+})
+vi.mock('./annotation-access', () => ({
+  PERSON: { kind: 'person' },
+  requireWritableDocument: vi.fn(async () => ({ id: 'doc-1', organizationId: 'org-1', publishedVersionId: 'v-1', storageBucket: null })),
+}))
+vi.mock('./annotation-events', () => ({ announce: mocks.announce }))
+vi.mock('./annotation-notifications', () => ({ traceAssigned: vi.fn(), traceSet: mocks.traceSet }))
+vi.mock('./repository', () => ({ insertDocumentAnnotations: mocks.insertMarks, listDocumentAnnotations: mocks.marks }))
+vi.mock('./service', () => ({ updateAnnotation: mocks.updateAnnotation }))
+vi.mock('./viewpoint-carry', () => ({
+  presentGlobalIds: vi.fn(async (_model: string, _org: string, ids: string[]) => new Set(ids)),
+  onlyPresent: (view: unknown) => view,
+  viewGlobalIds: () => [],
+}))
+vi.mock('./viewpoint-repository', () => ({
+  viewpointsOf: mocks.viewpointsOf,
+  insertViewpoint: vi.fn(async (_tx: unknown, values: { annotationId: string; createdAt: Date; sourceGuid: string | null }) => {
+    db.views.push(values)
+    return { id: `view-${db.views.length}`, ...values }
+  }),
+}))
+vi.mock('./viewpoint-service', () => ({ admitSnapshot: mocks.admitSnapshot, storeSnapshot: mocks.storeSnapshot }))
+
+const { importAnnotationsBcf, MAX_BCF_TOPICS, MAX_IMPORTED_VIEWS_PER_TOPIC } = await import('./bcf-import')
+
+const session = { userId: 'user-anna', organizationId: 'org-1', email: 'anna@office.example' } as AuthorizedSession
+const upload = { name: '  ', bytes: new Uint8Array([1]) }
+
+const camera: ParsedViewpoint = {
+  camera: { type: 'perspective', position: { x: 1, y: 2, z: 3 }, direction: { x: 0, y: 1, z: 0 }, up: { x: 0, y: 0, z: 1 }, aspectRatio: 1.5, fieldOfView: 60 },
+  clippingPlanes: [],
+  components: EMPTY_COMPONENTS,
+  pin: null,
+}
+
+const noCuts = { planes: 0, selection: 0, coloring: 0, visibility: false, snapshot: null, camera: false }
+const viewNumbered = (n: number, snapshot = false): BcfViewpointRead => ({
+  guid: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  view: camera,
+  snapshot: snapshot ? { contentType: 'image/png', bytes: new Uint8Array([0]) } : null,
+  cuts: noCuts,
+})
+
+const topicWith = (values: Partial<BcfTopicRead> = {}): BcfTopicRead => ({
+  guid: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
+  folder: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
+  title: 'Bearing missing',
+  description: null,
+  topicType: 'Issue',
+  topicStatus: 'Open',
+  priority: null,
+  labels: [],
+  assignedTo: null,
+  dueDate: null,
+  stage: null,
+  serverAssignedId: null,
+  creationDate: null,
+  creationAuthor: 'max@other.example',
+  modifiedDate: null,
+  modifiedAuthor: null,
+  files: [],
+  relatedTopics: [],
+  comments: [],
+  viewpoints: [viewNumbered(1)],
+  viewpointsWithoutCamera: 0,
+  ...values,
+})
+
+const fileOf = (topics: BcfTopicRead[]): BcfRead => ({ version: '2.1', topics, unread: [] })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  db.closings.length = 0
+  db.batches.length = 0
+  db.replies.length = 0
+  db.views.length = 0
+  mocks.model.mockResolvedValue({ id: 'model-1', status: 'ready', summary: null })
+  mocks.marks.mockResolvedValue([])
+  mocks.viewpointsOf.mockResolvedValue([])
+  mocks.admitSnapshot.mockResolvedValue({ ok: true, snapshot: { contentType: 'image/png', bytes: new Uint8Array([0]) } })
+  mocks.storeSnapshot.mockResolvedValue(true)
+  mocks.insertMarks.mockImplementation(async (input: { marks: Partial<DocumentAnnotationRow>[] }, afterInsert?: (tx: unknown, rows: unknown[]) => Promise<void>) => {
+    const row = { id: 'mark-new', number: 1, status: 'open', assigneeUserId: null, ...input.marks[0] } as DocumentAnnotationRow
+    const { tx } = (await import('@/lib/db')) as unknown as { tx: unknown }
+    await afterInsert?.(tx, [row])
+    return [row]
+  })
+})
+
+describe('importing a BCF file onto a model', () => {
+  it('creates a closed topic as a closed mark and never announces it as a new open one', async () => {
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ topicStatus: 'Closed' })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(result.counts.created).toBe(1)
+    expect(db.closings).toEqual([expect.objectContaining({ status: 'resolved', closedBy: 'user-anna' })])
+    expect(mocks.traceSet).not.toHaveBeenCalled()
+  })
+
+  it('keeps the newest views of a topic, the last in the file the newest, and says how many it left out', async () => {
+    const views = Array.from({ length: MAX_IMPORTED_VIEWS_PER_TOPIC + 2 }, (_, at) => viewNumbered(at + 1))
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ viewpoints: views })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(db.views).toHaveLength(MAX_IMPORTED_VIEWS_PER_TOPIC)
+    expect(db.views[0].sourceGuid).toBe(views[2].guid)
+    const times = db.views.map((view) => view.createdAt.getTime())
+    expect(times).toEqual([...times].sort((a, b) => a - b))
+    expect(new Set(times).size).toBe(times.length)
+    expect(result.topics[0].notes).toContainEqual({ key: 'viewsCut', count: 2 })
+  })
+
+  it('checks a picture from a file like a captured one and stores none it refuses', async () => {
+    mocks.admitSnapshot.mockResolvedValue({ ok: false, reason: 'not-an-image' })
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ viewpoints: [viewNumbered(1, true)] })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(mocks.storeSnapshot).not.toHaveBeenCalled()
+    expect(result.topics[0].notes).toContainEqual({ key: 'snapshot', value: 'not_an_image' })
+  })
+
+  it('refuses a file with more topics than a document holds marks', async () => {
+    mocks.readBcf.mockReturnValue(fileOf(Array.from({ length: MAX_BCF_TOPICS + 1 }, () => topicWith())))
+    await expect(importAnnotationsBcf(session, 'doc-1', upload)).rejects.toMatchObject({ details: expect.objectContaining({ reason: 'too-many-topics' }) })
+    expect(mocks.insertMarks).not.toHaveBeenCalled()
+  })
+
+  it('keeps the comment a colleague added when the status change cannot be made, and says the status was kept', async () => {
+    const existing = {
+      id: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
+      number: 4,
+      anchor: 'view',
+      status: 'open',
+      updatedAt: new Date('2026-12-01T08:00:00Z'),
+      sourceTopicGuid: null,
+      replies: [],
+    } as unknown as AnnotationRecord
+    mocks.marks.mockResolvedValue([existing])
+    mocks.updateAnnotation.mockRejectedValue(new Error('changed meanwhile'))
+    const comment = { guid: '3f2504e0-4f89-11d3-9a0c-0305e82c33c1', date: new Date('2026-12-02T08:00:00Z'), author: 'max@other.example', text: 'Fixed on site.', modifiedDate: null, modifiedAuthor: null, viewpointGuid: null }
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ topicStatus: 'Closed', modifiedDate: new Date('2026-12-02T09:00:00Z'), comments: [comment], viewpoints: [] })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(result.topics[0]).toMatchObject({ outcome: 'updated', replies: 1, status: null })
+    expect(result.topics[0].notes).toContainEqual({ key: 'statusKept', value: 'Closed' })
+    expect(db.replies).toEqual([expect.objectContaining({ createdBy: 'user-anna', sourceAuthor: 'max@other.example' })])
+  })
+
+  it('keeps who wrote a new topic, when, and the words of the file it could not take as they were', async () => {
+    const written = new Date('2026-11-20T09:30:00Z')
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ creationDate: written, topicType: 'Coordination', assignedTo: 'eva@other.example' })]))
+    await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(mocks.insertMarks.mock.calls[0][0].marks[0]).toMatchObject({
+      sourceAuthor: 'max@other.example',
+      sourceDate: written,
+      sourceWords: [
+        { key: 'type', value: 'Coordination' },
+        { key: 'assignee', value: 'eva@other.example' },
+      ],
+    })
+  })
+
+  it('takes a view named twice in the file once', async () => {
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ viewpoints: [viewNumbered(1), viewNumbered(1)] })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(result.counts.created).toBe(1)
+    expect(db.views).toHaveLength(1)
+  })
+
+  it('dates nothing it brings in after the moment of the import, and names a file without a name', async () => {
+    const comments = [1, 2, 3].map((n) => ({ guid: `3f2504e0-4f89-11d3-9a0c-0305e82c33c${n}`, date: null, author: null, text: `Comment ${n}`, modifiedDate: null, modifiedAuthor: null, viewpointGuid: null }))
+    mocks.readBcf.mockReturnValue(fileOf(Array.from({ length: 3 }, (_, at) => topicWith({ guid: `3f2504e0-4f89-11d3-9a0c-0305e82c330${at}`, comments }))))
+    const before = Date.now()
+    await importAnnotationsBcf(session, 'doc-1', upload)
+    const after = Date.now()
+    const times = [...(db.replies as { createdAt: Date }[]), ...db.views].map((row) => row.createdAt.getTime())
+    expect(Math.max(...times)).toBeLessThanOrEqual(after)
+    expect(Math.min(...times)).toBeGreaterThan(before - 1000)
+    const firstThread = (db.replies as { createdAt: Date; body: string }[]).slice(0, 3)
+    expect(firstThread.map((reply) => reply.body)).toEqual(['Comment 1', 'Comment 2', 'Comment 3'])
+    expect(firstThread.map((reply) => reply.createdAt.getTime())).toEqual([...firstThread.map((reply) => reply.createdAt.getTime())].sort((a, b) => a - b))
+    expect(db.batches[0].filename).toBe('file.bcfzip')
+  })
+})

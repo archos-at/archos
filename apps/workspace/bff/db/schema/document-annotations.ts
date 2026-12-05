@@ -37,8 +37,11 @@ import {
 import { FINDING_STATES, type FindingState } from '@/lib/annotations/finding'
 import { SET_ASIDE_REASONS, type SetAsideReason } from '@/lib/annotations/set-aside-wire'
 import { MAX_MEASURE_POINTS, type KeptReading, type PagePoint } from '@/lib/annotations/measure-shapes'
+import type { BcfSourceWord } from '@/lib/annotations/bcf-import-wire'
 import { documentVersions } from './document-versions'
 import { documents } from './documents'
+import { bcfImports } from './bcf-imports'
+import { ANNOTATION_ANCHORS, type AnnotationAnchor } from '@/lib/annotations/viewpoint-wire'
 import { AGENT_KINDS } from '@/lib/agent-kind'
 
 const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '))
@@ -96,6 +99,12 @@ export const documentAnnotations = pgTable(
     /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0215). */
     foundIn: uuid('found_in'),
     foundAt: integer('found_at'),
+    anchor: text('anchor').$type<AnnotationAnchor>().notNull().default('page'),
+    sourceTopicGuid: uuid('source_topic_guid'),
+    importId: uuid('import_id'),
+    sourceAuthor: text('source_author'),
+    sourceDate: timestamp('source_date', { withTimezone: true }),
+    sourceWords: jsonb('source_words').$type<BcfSourceWord[]>(),
   },
   (table) => ({
     documentFk: foreignKey({
@@ -232,6 +241,29 @@ export const documentAnnotations = pgTable(
       'document_annotations_set_aside_note_with_reason',
       sql`${table.setAsideNote} IS NULL OR (${table.setAsideReason} IS NOT NULL AND char_length(btrim(${table.setAsideNote})) BETWEEN 1 AND 200)`
     ),
+    anchorKnown: check('document_annotations_anchor_known', sql`${table.anchor} IN (${list(ANNOTATION_ANCHORS)})`),
+    viewIsAPin: check(
+      'document_annotations_view_is_a_pin',
+      sql`${table.anchor} <> 'view' OR (${table.page} = 1 AND ${table.shape} = 'point')`
+    ),
+    importComplete: check(
+      'document_annotations_import_complete',
+      sql`(${table.sourceTopicGuid} IS NULL) = (${table.importId} IS NULL)`
+    ),
+    markSourceAuthorLength: check(
+      'document_annotations_source_author_length',
+      sql`${table.sourceAuthor} IS NULL OR char_length(${table.sourceAuthor}) BETWEEN 1 AND 255`
+    ),
+    sourceWordsList: check('document_annotations_source_words_list', sql`${table.sourceWords} IS NULL OR jsonb_typeof(${table.sourceWords}) = 'array'`),
+    importFk: foreignKey({
+      name: 'document_annotations_import_fk',
+      columns: [table.importId],
+      foreignColumns: [bcfImports.id],
+    }),
+    sourceTopicUniq: uniqueIndex('uniq_document_annotations_source_topic')
+      .on(table.documentId, table.sourceTopicGuid)
+      .where(sql`${table.sourceTopicGuid} IS NOT NULL`),
+    importIdx: index('idx_document_annotations_import').on(table.importId).where(sql`${table.importId} IS NOT NULL`),
     subjectOnAFinding: check(
       'document_annotations_subject_on_a_finding',
       sql`${table.findingSubject} IS NULL OR (${table.finding} IS NOT NULL AND char_length(btrim(${table.findingSubject})) BETWEEN 1 AND 120)`
@@ -255,6 +287,11 @@ export const documentAnnotationReplies = pgTable(
     addressesAgent: boolean('addresses_agent').notNull().default(false),
     mentions: jsonb('mentions').$type<MarkMention[]>().notNull().default([]),
     editedAt: timestamp('edited_at', { withTimezone: true }),
+    sourceCommentGuid: uuid('source_comment_guid'),
+    importId: uuid('import_id'),
+    importedBy: text('imported_by'),
+    sourceAuthor: text('source_author'),
+    sourceDate: timestamp('source_date', { withTimezone: true }),
   },
   (table) => ({
     annotationFk: foreignKey({
@@ -273,6 +310,22 @@ export const documentAnnotationReplies = pgTable(
       sql`char_length(btrim(${table.body})) BETWEEN 1 AND 2000`
     ),
     mentionsBounded: check('document_annotation_replies_mentions_bounded', mentionsBounded(table.mentions)),
+    importComplete: check(
+      'document_annotation_replies_import_complete',
+      sql`(${table.sourceCommentGuid} IS NULL) = (${table.importedBy} IS NULL) AND (${table.importId} IS NULL OR ${table.importedBy} IS NOT NULL) AND (${table.sourceDate} IS NULL OR ${table.importedBy} IS NOT NULL) AND (${table.sourceAuthor} IS NULL OR ${table.importedBy} IS NOT NULL)`
+    ),
+    sourceAuthorLength: check(
+      'document_annotation_replies_source_author_length',
+      sql`${table.sourceAuthor} IS NULL OR char_length(${table.sourceAuthor}) BETWEEN 1 AND 255`
+    ),
+    importFk: foreignKey({
+      name: 'document_annotation_replies_import_fk',
+      columns: [table.importId],
+      foreignColumns: [bcfImports.id],
+    }),
+    sourceCommentUniq: uniqueIndex('uniq_document_annotation_replies_source_comment')
+      .on(table.annotationId, table.sourceCommentGuid)
+      .where(sql`${table.sourceCommentGuid} IS NOT NULL`),
     editedAfterCreated: check(
       'document_annotation_replies_edited_after_created',
       sql`${table.editedAt} IS NULL OR ${table.editedAt} >= ${table.createdAt}`

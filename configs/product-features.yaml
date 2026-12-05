@@ -295,6 +295,13 @@ features:
       - event: model_check_run
       - event: model_check_exported
     clicks: [model-check-run, model-check-export-bcf, bim-confirm-save]
+  - id: model.marks
+    capability: The building model
+    label: Annotations on the model
+    uses:
+      - event: annotations_bcf_exported
+      - event: annotations_bcf_imported
+    clicks: [model-mark-start, model-mark-jump, model-marks-bcf-export, model-marks-bcf-import]
   - id: model.in_chat
     capability: The building model
     label: Modell im Chat

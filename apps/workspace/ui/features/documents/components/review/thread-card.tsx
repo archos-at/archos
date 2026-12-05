@@ -397,12 +397,18 @@ export function ThreadCard({
             name={annotation.createdByName}
             userId={annotation.createdBy}
             at={annotation.createdAt}
+            imported={annotation.imported}
             body={annotation.body}
             mentions={annotation.mentions}
             viewerId={review.me}
             proposal={proposed}
             attachments={<MessagePhotos documentId={review.documentId} photos={annotation.photos} testId="thread-photos" />}
           />
+        )}
+        {annotation.imported && annotation.imported.words.length > 0 && (
+          <p className="text-muted-foreground ml-8.5 text-[11px]" data-testid="thread-imported-words">
+            {t('review.importedWords')}: {annotation.imported.words.map(({ key, value }) => t(`review.importedWord.${key}`, { value })).join(' · ')}
+          </p>
         )}
         {annotation.finding && (
           <p className="text-foreground ml-8.5 flex items-center gap-1.5 text-[11px] font-medium" data-testid="thread-finding">
