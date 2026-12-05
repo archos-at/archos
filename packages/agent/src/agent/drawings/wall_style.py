@@ -93,16 +93,22 @@ def _spanning_partitions(walls: list[Wall], hatched: list[bool], pens: list[floa
     if not loose or not firm:
         return set()
     firm_tree = STRtree([walls[k].strip for k in firm])
+    loose_tree = STRtree([walls[k].strip.buffer(EPS / work.metres) for k in loose])
     out: set[int] = set()
     for k in loose:
-        used = _spans_both_ways(k, walls, loose, (firm, firm_tree), pens[k], work)
+        used = _spans_both_ways(k, walls, (loose, loose_tree), (firm, firm_tree), pens[k], work)
         if used is not None:
             out |= {k, *used}
     return out
 
 
 def _spans_both_ways(
-    k: int, walls: list[Wall], loose: list[int], firm: tuple[list[int], STRtree], pen: float, work: Linework
+    k: int,
+    walls: list[Wall],
+    loose: tuple[list[int], STRtree],
+    firm: tuple[list[int], STRtree],
+    pen: float,
+    work: Linework,
 ) -> set[int] | None:
     wall = walls[k]
     u, n = np.array(wall.u), np.array(wall.n)
@@ -144,7 +150,7 @@ def _reach(strip: Polygon, lane: Polygon, u: np.ndarray, start: float, sign: int
 def _face_runs_to_the_wall(
     k: int,
     walls: list[Wall],
-    loose: list[int],
+    loose: tuple[list[int], STRtree],
     hits: list[int],
     frame: tuple[np.ndarray, np.ndarray, float, float, int, float],
     pen: float,
@@ -166,8 +172,9 @@ def _face_runs_to_the_wall(
         if any(work.lines[index].intersection(walls[f].strip.buffer(-grow)).length > 0 for f in hits):
             continue  # runs on through the wall: an axis line
         spans.append(sorted((sign * (row[:2] @ u - start), sign * (row[2:] @ u - start))))
-    for other in loose:
-        if other != k and walls[other].strip.buffer(grow).intersects(probe):
+    for found in loose[1].query(probe, predicate="intersects"):
+        other = loose[0][int(found)]
+        if other != k:
             used.add(other)
             along = np.array(walls[other].strip.exterior.coords) @ u
             spans.append(sorted((sign * (along.min() - start), sign * (along.max() - start))))
