@@ -9,9 +9,8 @@
  * `golden-run.integration.spec.ts`.
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 import type { GoldenTurnResult } from '../wire/golden-case'
 import { conversationResult, FIRST_WORD_UNRECORDED, isDue, isRunning, nextToAsk, NO_LEDGER_CALLS, turnCost, turnUsage } from './run'

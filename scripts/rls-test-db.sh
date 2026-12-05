@@ -16,7 +16,7 @@ REPO_ROOT="$(cd "$UI_DIR/../.." && pwd)"
 # A port nobody holds, unless the caller names one. Parallel runs in one
 # container (two agents, two worktrees) each get their own: a fixed default made
 # the second die at `pg_ctl: could not start server` before any migration ran.
-# TCP on 127.0.0.1 rather than the unix socket alone, because the vitest suites
+# TCP on 127.0.0.1 rather than the unix socket alone, because the integration suites
 # below connect to 127.0.0.1:$PORT. The OS picks an ephemeral port and the
 # probe releases it; the window before `pg_ctl` binds it again is milliseconds.
 PORT="${RLS_TEST_PORT:-$(node -e '
@@ -154,6 +154,19 @@ release_databases() {
 }
 RELEASE_URLS="TEST_RELEASE_SOURCE_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_release_source TEST_RELEASE_TARGET_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_release_target TEST_CARRY_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_carry_target"
 
+# `bun test` takes a file only as `./path` and fails on one that does not exist,
+# so a suite named before its file lands (below) is left out here.
+bun_test() {
+  local args=() arg
+  for arg in "$@"; do
+    case "$arg" in
+      -*) args+=("$arg") ;;
+      *) if [ -e "$arg" ]; then args+=("./${arg#./}"); fi ;;
+    esac
+  done
+  bun run test:specs "${args[@]}"
+}
+
 # `--only <spec…>`: the migrated cluster and the restricted role, for the specs
 # named and nothing else. For one suite while you work on it, and for the
 # measurements that are not part of the gate (`task workspace:search:latency`). The
@@ -164,10 +177,10 @@ if [ "${1:-}" = "--only" ]; then
   rename_rls_roles
   release_databases
   echo "==> running $* as app_rw"
-  env $RELEASE_URLS \
+  export $RELEASE_URLS
   TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
   TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_app" \
-    npx vitest run "$@"
+    bun_test "$@"
   exit 0
 fi
 
@@ -196,7 +209,7 @@ run_step() {
 # order. The inbound mail and mail thread suites (ADR-0137) are named there before
 # their files exist, one per package that writes one: the repository (D7, D8),
 # the sweeps (D12), the review-first ratchet (D9), append (D9), follow (D10)
-# and the archive (D11). A name vitest finds no file for filters nothing, and
+# and the archive (D11). `bun_test` leaves out a name with no file yet, and
 # `integration-suite-coverage.spec.ts` fails a spec that lands under any other
 # name, so a suite cannot arrive here unrun.
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
@@ -225,13 +238,13 @@ clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_ap
 for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done
 for shard in $(seq 1 "$QUEUE_SHARDS"); do clone_db "grid_queue_$shard"; done
 
-solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" npx vitest run; }
-releases() { run_step release-transfer env $RELEASE_URLS npx vitest run && run_step carry env $RELEASE_URLS npx vitest run; }
+solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" bun_test --parallel; }
+releases() { export $RELEASE_URLS; run_step release-transfer bun_test --parallel && run_step carry bun_test --parallel; }
 queue_shard() {
   TEST_DATABASE_URL="$(app_url "grid_queue_$1")" TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_queue_$1" \
-    run_step one-at-a-time npx vitest run --no-file-parallelism --passWithNoTests --shard="$1/$QUEUE_SHARDS"
+    run_step one-at-a-time bun_test --isolate --shard="$1/$QUEUE_SHARDS"
 }
-batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch npx vitest run; }
+batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch bun_test --parallel; }
 
 STEP_LOGS="$WORKDIR/steps"
 mkdir -p "$STEP_LOGS"
