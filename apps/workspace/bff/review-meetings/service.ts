@@ -186,7 +186,7 @@ async function defaultSet(session: AuthorizedSession, doc: Document): Promise<Do
 async function chosenSet(session: AuthorizedSession, doc: Document, documentIds: readonly string[] | undefined): Promise<Document[]> {
   if (!documentIds) return defaultSet(session, doc)
   const ids = [...new Set(documentIds.includes(doc.id) ? documentIds : [doc.id, ...documentIds])]
-  const sheets = await Promise.all(ids.map((id) => (id === doc.id ? doc : readable(session, id))))
+  const sheets = await Promise.all(ids.map((id) => (id === doc.id ? Promise.resolve(doc) : readable(session, id))))
   if (sheets.some((sheet) => sheet === null || sheet.projectId !== doc.projectId)) {
     throw new UnprocessableError('A meeting walks sheets of one project that you can open.', { field: 'documentIds' })
   }

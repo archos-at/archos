@@ -87,7 +87,7 @@ export function ChangeCardBody({
           type="button"
           size="sm"
           disabled={noted || state === 'sending'}
-          onClick={note}
+          onClick={() => void note()}
           data-attr="review-change-noted"
           data-testid="change-card-noted"
           aria-pressed={noted}

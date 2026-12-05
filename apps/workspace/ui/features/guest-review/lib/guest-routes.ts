@@ -9,31 +9,24 @@ interface Rule {
   to: (match: RegExpMatchArray) => string
 }
 
-const rulesFor = (documentId: string): Rule[] => {
-  const doc = `/api/documents/${escape(encodeURIComponent(documentId))}`
-  return [
-    { methods: ['GET', 'POST'], path: new RegExp(`^${doc}/annotations$`), to: () => `${GUEST_API}/review/items` },
-    { methods: ['POST'], path: new RegExp(`^${doc}/annotations/note$`), to: () => `${GUEST_API}/review/items/note` },
-    {
-      methods: ['GET', 'PATCH'],
-      path: new RegExp(`^${doc}/annotations/([0-9a-fA-F-]{36})$`),
-      to: (match) => `${GUEST_API}/review/items/${match[1]}`,
-    },
-    {
-      methods: ['POST'],
-      path: new RegExp(`^${doc}/annotations/([0-9a-fA-F-]{36})/replies$`),
-      to: (match) => `${GUEST_API}/review/items/${match[1]}/replies`,
-    },
-    { methods: ['GET'], path: new RegExp(`^${doc}/review$`), to: () => `${GUEST_API}/review` },
-    { methods: ['POST'], path: new RegExp(`^${doc}/review/visit$`), to: () => `${GUEST_API}/review/visit` },
-    { methods: ['POST'], path: new RegExp(`^${doc}/review/response$`), to: () => `${GUEST_API}/review/response` },
-    { methods: ['GET'], path: new RegExp(`^${doc}/file$`), to: () => `${GUEST_API}/review/file` },
-  ]
-}
-
-function escape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
+const RULES: readonly Rule[] = [
+  { methods: ['GET', 'POST'], path: /^\/annotations$/, to: () => `${GUEST_API}/review/items` },
+  { methods: ['POST'], path: /^\/annotations\/note$/, to: () => `${GUEST_API}/review/items/note` },
+  {
+    methods: ['GET', 'PATCH'],
+    path: /^\/annotations\/([0-9a-fA-F-]{36})$/,
+    to: (match) => `${GUEST_API}/review/items/${match[1]}`,
+  },
+  {
+    methods: ['POST'],
+    path: /^\/annotations\/([0-9a-fA-F-]{36})\/replies$/,
+    to: (match) => `${GUEST_API}/review/items/${match[1]}/replies`,
+  },
+  { methods: ['GET'], path: /^\/review$/, to: () => `${GUEST_API}/review` },
+  { methods: ['POST'], path: /^\/review\/visit$/, to: () => `${GUEST_API}/review/visit` },
+  { methods: ['POST'], path: /^\/review\/response$/, to: () => `${GUEST_API}/review/response` },
+  { methods: ['GET'], path: /^\/file$/, to: () => `${GUEST_API}/review/file` },
+]
 
 export function guestRoute(method: string, url: string, documentId: string, origin: string): GuestRoute {
   let target: URL
@@ -44,9 +37,12 @@ export function guestRoute(method: string, url: string, documentId: string, orig
   }
   if (target.origin !== origin || !target.pathname.startsWith('/api/')) return { kind: 'pass' }
   if (target.pathname.startsWith(`${GUEST_API}/`)) return { kind: 'pass' }
+  const doc = `/api/documents/${encodeURIComponent(documentId)}`
+  if (!target.pathname.startsWith(`${doc}/`)) return { kind: 'refuse' }
+  const rest = target.pathname.slice(doc.length)
   const verb = method.toUpperCase()
-  for (const rule of rulesFor(documentId)) {
-    const match = target.pathname.match(rule.path)
+  for (const rule of RULES) {
+    const match = rest.match(rule.path)
     if (match && rule.methods.includes(verb)) return { kind: 'guest', path: rule.to(match) }
   }
   return { kind: 'refuse' }

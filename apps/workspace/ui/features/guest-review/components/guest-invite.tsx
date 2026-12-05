@@ -47,7 +47,7 @@ export function GuestInvite({ links, onInvited }: { links: Pick<GuestLinks, 'inv
 
   if (made) return <GuestLinkReveal made={made} onDone={() => setMade(null)} />
   return (
-    <form className="flex flex-col gap-2 rounded-surface border p-3" onSubmit={submit} data-testid="guest-invite">
+    <form className="flex flex-col gap-2 rounded-surface border p-3" onSubmit={(event) => void submit(event)} data-testid="guest-invite">
       <span className="text-muted-foreground text-xs font-medium">{t('review.guestInvite.title')}</span>
       <div className="grid gap-2 sm:grid-cols-3">
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder={t('review.guestInvite.name')} aria-label={t('review.guestInvite.name')} required />
@@ -102,7 +102,7 @@ export function GuestLinkReveal({ made, onDone }: { made: InviteGuestResponse; o
       <span className="text-sm font-medium">{t('review.guestInvite.linkFor', { name: made.person.name })}</span>
       <div className="flex items-center gap-2">
         <Input readOnly value={made.url} onFocus={(event) => event.currentTarget.select()} className="font-mono text-xs" aria-label={t('review.guestInvite.linkFor', { name: made.person.name })} />
-        <Button type="button" size="sm" variant="secondary" onClick={copy} className="pointer-coarse:min-h-11" data-attr="review-guest-link-copy">
+        <Button type="button" size="sm" variant="secondary" onClick={() => void copy()} className="pointer-coarse:min-h-11" data-attr="review-guest-link-copy">
           <Copy className="size-3.5" aria-hidden />
           {copied ? t('review.guestInvite.copied') : t('review.guestInvite.copy')}
         </Button>

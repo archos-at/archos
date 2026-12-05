@@ -164,9 +164,24 @@ describe.skipIf(!url)('review rounds against live Postgres', () => {
     const [change] = await insertMarks([mark({ kind: 'change', assigneeUserId: null, change: facts })], MIRIAM, AGENT_KIND)
     const [correction] = await insertMarks([mark()])
     const at = new Date('2026-12-16T09:00:00Z')
-    expect(await repo.insertNotes(ORG, ids.document, ANNA, [change.id, correction.id], at)).toEqual([change.id])
-    expect(await repo.insertNotes(ORG, ids.document, ANNA, [change.id], at)).toEqual([])
-    expect(await repo.insertNotes(ORG, ids.document, JAKOB, [change.id], at)).toEqual([change.id])
+    expect(await repo.insertNotes(ORG, ids.document, ANNA, [change.id, correction.id], at)).toEqual({ noted: [change.id], bulkNote: null })
+    expect(await repo.insertNotes(ORG, ids.document, ANNA, [change.id], at)).toEqual({ noted: [], bulkNote: null })
+    expect(await repo.insertNotes(ORG, ids.document, JAKOB, [change.id], at)).toEqual({ noted: [change.id], bulkNote: null })
+  })
+
+  it('keeps many changes noted at once as one bulk record, and one alone as none', async () => {
+    const facts = { revision: 2, guard: null, area: 'Unit 9', before: '1.00 m', after: '1.10 m' }
+    const [first, second] = await insertMarks(
+      [mark({ kind: 'change', assigneeUserId: null, change: facts }), mark({ kind: 'change', assigneeUserId: null, change: facts })],
+      MIRIAM,
+      AGENT_KIND
+    )
+    const at = new Date('2026-12-16T10:00:00Z')
+    const bulk = { groupedBy: 'area' as const, label: 'Unit 9', skipped: 1 }
+    const both = await repo.insertNotes(ORG, ids.document, ANNA, [first.id, second.id], at, bulk)
+    expect([...both.noted].sort()).toEqual([first.id, second.id].sort())
+    expect(both.bulkNote).toMatchObject({ personId: ANNA, groupedBy: 'area', label: 'Unit 9', noted: 2, skipped: 1 })
+    expect((await repo.insertNotes(ORG, ids.document, JAKOB, [first.id], at, bulk)).bulkNote).toBeNull()
   })
 
   it('closes the round, after which it no longer changes', async () => {

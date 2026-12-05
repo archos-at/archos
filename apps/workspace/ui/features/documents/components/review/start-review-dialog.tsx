@@ -213,14 +213,14 @@ export function StartReviewDialog({
         )}
         <DialogFooter>
           {editing && (
-            <Button type="button" variant="ghost" className="mr-auto" disabled={state === 'sending'} onClick={closeRound} data-attr="start-review-close-round">
+            <Button type="button" variant="ghost" className="mr-auto" disabled={state === 'sending'} onClick={() => void closeRound()} data-attr="start-review-close-round">
               {t('review.start.closeRound')}
             </Button>
           )}
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} data-attr="start-review-cancel">
             {t('review.start.cancel')}
           </Button>
-          <Button type="button" disabled={state === 'sending'} onClick={submit} data-attr="start-review-submit" data-testid="start-review-submit">
+          <Button type="button" disabled={state === 'sending'} onClick={() => void submit()} data-attr="start-review-submit" data-testid="start-review-submit">
             {editing ? t('review.start.save') : t('review.start.submit')}
           </Button>
         </DialogFooter>

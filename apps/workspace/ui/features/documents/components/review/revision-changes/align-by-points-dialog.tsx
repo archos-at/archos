@@ -160,7 +160,7 @@ export function AlignByPointsDialog({
           <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} data-attr="review-align-cancel">
             {t('review.revisionChanges.align.cancel')}
           </Button>
-          <Button type="button" onClick={submit} disabled={!ready || state === 'sending'} data-attr="review-align-submit" data-testid="align-by-points-submit">
+          <Button type="button" onClick={() => void submit()} disabled={!ready || state === 'sending'} data-attr="review-align-submit" data-testid="align-by-points-submit">
             {t('review.revisionChanges.align.submit')}
           </Button>
         </DialogFooter>

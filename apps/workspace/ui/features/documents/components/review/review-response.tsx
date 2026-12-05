@@ -54,7 +54,7 @@ export function ReviewResponseBlock({ review }: { review: DocumentReview }): JSX
         ))}
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <Button type="button" size="sm" disabled={!choice || state === 'sending'} onClick={submit} data-attr="review-response-submit" data-testid="review-response-submit">
+        <Button type="button" size="sm" disabled={!choice || state === 'sending'} onClick={() => void submit()} data-attr="review-response-submit" data-testid="review-response-submit">
           {t('review.response.submit')}
         </Button>
         {state === 'failed' && (

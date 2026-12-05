@@ -60,7 +60,7 @@ export function ReviewPanelFoot({ review, meeting = {} }: { review: DocumentRevi
             type="button"
             size="sm"
             disabled={sending !== null}
-            onClick={() => send(entry.to)}
+            onClick={() => void send(entry.to)}
             data-attr="review-send-done"
             data-testid="review-send-done"
           >

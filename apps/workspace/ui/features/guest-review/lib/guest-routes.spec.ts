@@ -31,6 +31,8 @@ describe('the guest table in front of fetch', () => {
     for (const [method, path] of [
       ['GET', `/api/documents/${OTHER}/annotations`],
       ['GET', `/api/documents/${OTHER}/file`],
+      ['GET', `/api/documents/${DOC}0/annotations`],
+      ['GET', `/api/documents/${DOC}`],
       ['DELETE', `/api/documents/${DOC}/annotations/${ITEM}`],
       ['DELETE', `/api/documents/${DOC}/annotations/${ITEM}/replies/${ITEM}`],
       ['POST', `/api/documents/${DOC}/annotations/send`],

@@ -81,7 +81,7 @@ export function NoteAll({
       className={cn('h-6 px-2 text-xs', compact && 'bg-desk shadow-none')}
       disabled={state === 'sending'}
       onClick={guarded === null ? () => void note() : undefined}
-      data-attr={group ? 'review-note-group' : 'review-note-all'}
+      data-attr={`review-note-${group ? 'group' : 'all'}`}
       data-testid={group ? 'review-note-group' : 'review-note-all'}
     >
       {group ? t('review.revisionChanges.bulk.noteGroup', { count: changes.length }) : t('review.balls.noteAll', { count: changes.length })}
