@@ -13,6 +13,7 @@ import { isIfcFilename } from '@/lib/bim/types'
 import { extractsFromRendition, isRenditionEnabledFor } from './rendition'
 import { servedAsRendition } from './document-delivery'
 import type { DocumentTypeTag } from './tag-vocabulary'
+import type { OlderRevisionChoice } from './sheet-revisions-wire'
 import type { MailOriginIngestFacts, MailThreadIngestFacts } from '@/lib/mail-thread/ingest-facts'
 import { type AgentDocumentProvenance, INGEST_DISPATCH_FAILED_MESSAGE, type IngestPriority, RENDITION_REQUIRED_MESSAGE, dispatchIngest } from './ingest-dispatch'
 import { isTextHeld } from '@/lib/base-knowledge/text-guard'
@@ -31,6 +32,7 @@ export interface UploadDocumentInput {
   mailOrigin?: MailOriginIngestFacts
   originConversationId?: string | null
   onConflict: UploadConflictPolicy
+  olderRevision?: OlderRevisionChoice
 }
 
 export type { UploadDocumentResult }

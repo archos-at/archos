@@ -6,6 +6,9 @@ import { isUniqueViolation } from '@/lib/db/errors'
 import type { DbTransaction } from '@/lib/db/executor'
 import { documentAnnotationReplies, documentAnnotations, type DocumentAnnotationReplyRow, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
+import { annotationNotes } from '@/lib/db/schema/drawing-reviews'
+import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
+import { listMessagePhotos } from '@/lib/annotation-photos/repository'
 import { documents } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
@@ -17,6 +20,8 @@ import {
   type AnnotationKind,
   type AnnotationShape,
   type AnnotationStatus,
+  type ChangeFacts,
+  type DoneHow,
   type MarkMention,
   type MarkTally,
 } from './types'
@@ -33,6 +38,10 @@ export interface CarryLink {
 export interface AnnotationRecord extends DocumentAnnotationRow {
   revisionNumber: number | null
   replies: DocumentAnnotationReplyRow[]
+  /** Who noted it, for a change. */
+  notes?: { personId: string; notedAt: Date }[]
+  /** The photos of its messages: the annotation's own and each reply's (`replyId`). */
+  photos?: AnnotationPhotoRow[]
   carriedFrom?: CarryLink | null
   carriedTo?: CarryLink | null
 }
@@ -90,15 +99,34 @@ async function listReplies(organizationId: string, annotationIds: readonly strin
   return byAnnotation
 }
 
-export async function withThreads(organizationId: string, rows: SelectedRow[]): Promise<AnnotationRecord[]> {
-  const threads = await listReplies(
-    organizationId,
-    rows.map(({ row }) => row.id)
+async function listNotes(organizationId: string, annotationIds: readonly string[]) {
+  const byAnnotation = new Map<string, { personId: string; notedAt: Date }[]>()
+  if (annotationIds.length === 0) return byAnnotation
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ annotationId: annotationNotes.annotationId, personId: annotationNotes.personId, notedAt: annotationNotes.notedAt })
+      .from(annotationNotes)
+      .where(and(eq(annotationNotes.organizationId, organizationId), inArray(annotationNotes.annotationId, [...annotationIds])))
+      .orderBy(asc(annotationNotes.notedAt))
   )
+  for (const row of rows) byAnnotation.set(row.annotationId, [...(byAnnotation.get(row.annotationId) ?? []), { personId: row.personId, notedAt: row.notedAt }])
+  return byAnnotation
+}
+
+export async function withThreads(organizationId: string, rows: SelectedRow[]): Promise<AnnotationRecord[]> {
+  const ids = rows.map(({ row }) => row.id)
+  const changes = rows.filter(({ row }) => row.kind === 'change').map(({ row }) => row.id)
+  const [threads, notes, photos] = await Promise.all([
+    listReplies(organizationId, ids),
+    listNotes(organizationId, changes),
+    listMessagePhotos(organizationId, ids),
+  ])
   return rows.map(({ row, revisionNumber, ...links }) => ({
     ...row,
     revisionNumber: revisionNumber === null ? null : Number(revisionNumber),
     replies: threads.get(row.id) ?? [],
+    notes: notes.get(row.id) ?? [],
+    photos: photos.filter((photo) => photo.annotationId === row.id),
     carriedFrom: linkOf(links.fromId, links.fromDocumentId, links.fromNumber),
     carriedTo: linkOf(links.toId, links.toDocumentId, links.toNumber),
   }))
@@ -257,6 +285,11 @@ export interface NewAnnotationValues {
   finding?: FindingState | null
   findingGroupId?: string | null
   findingSubject?: string | null
+  title?: string | null
+  sharedWith?: string[]
+  change?: ChangeFacts | null
+  foundIn?: string | null
+  foundAt?: number | null
 }
 
 export interface NewAnnotationsInput {
@@ -267,11 +300,16 @@ export interface NewAnnotationsInput {
   createdBy: string
   acceptedBy?: string | null
   marks: readonly NewAnnotationValues[]
+  /** The highest number the sheet's earlier documents gave: numbers run once over a sheet's life. */
+  numberFloor?: number
 }
 
 export class AnnotationLimitReachedError extends Error {}
 
-export async function insertDocumentAnnotations(input: NewAnnotationsInput): Promise<DocumentAnnotationRow[]> {
+export async function insertDocumentAnnotations(
+  input: NewAnnotationsInput,
+  afterInsert?: InTransaction<DocumentAnnotationRow[]>
+): Promise<DocumentAnnotationRow[]> {
   const db = getDb()
   const acceptedBy = isAgentKind(input.authorKind) ? (input.acceptedBy ?? null) : null
   const status: AnnotationStatus = isAgentKind(input.authorKind) && !acceptedBy ? 'proposed' : 'open'
@@ -296,9 +334,9 @@ export async function insertDocumentAnnotations(input: NewAnnotationsInput): Pro
       if (Number(current?.count ?? 0) + input.marks.length > MAX_ANNOTATIONS_PER_DOCUMENT) {
         throw new AnnotationLimitReachedError()
       }
-      const highest = current?.highest
-      const first = highest === null || highest === undefined ? 1 : Number(highest) + 1
-      return tx
+      const highest = Math.max(Number(current?.highest ?? 0), input.numberFloor ?? 0)
+      const first = highest + 1
+      const rows = await tx
         .insert(documentAnnotations)
         .values(
           input.marks.map((mark, index) => ({
@@ -308,12 +346,13 @@ export async function insertDocumentAnnotations(input: NewAnnotationsInput): Pro
             versionId: input.versionId,
             authorKind: input.authorKind,
             createdBy: input.createdBy,
-            status,
-            ...acceptance,
+            ...(mark.kind === 'change' ? { status: 'open' as const } : { status, ...acceptance }),
             number: first + index,
           }))
         )
         .returning()
+      await afterInsert?.(tx, rows)
+      return rows
     })
   )
 }
@@ -410,12 +449,22 @@ export interface AnnotationChanges {
   finding?: FindingState | null
   findingGroupId?: string | null
   findingSubject?: string | null
+  title?: string | null
+  sharedWith?: string[]
+  done?:
+    | { doneBy: string; doneAt: Date; doneHow: DoneHow | null; doneIn: string | null; sentAt: null }
+    | { doneBy: null; doneAt: null; doneHow: null; doneIn: null; sentAt: null }
   transition?: {
     status: AnnotationStatus
     acceptedBy?: string
     acceptedAt?: Date
     closedBy: string | null
     closedAt: Date | null
+    doneBy?: null
+    doneAt?: null
+    doneHow?: null
+    doneIn?: null
+    sentAt?: null
     setAsideReason?: null
     setAsideNote?: null
   }
@@ -433,7 +482,7 @@ export async function updateDocumentAnnotation(
   changes: AnnotationChanges,
   afterUpdate?: InTransaction<DocumentAnnotationRow>
 ): Promise<DocumentAnnotationRow | null> {
-  const { transition, delegation, revision: revision, ...fields } = changes
+  const { transition, delegation, revision: revision, done, ...fields } = changes
   const db = getDb()
   return withTenant({ organizationId }, () =>
     db.transaction(async (tx) => {
@@ -441,6 +490,7 @@ export async function updateDocumentAnnotation(
         .update(documentAnnotations)
         .set({
           ...fields,
+          ...(done ?? {}),
           ...(transition ?? {}),
           ...(delegation ?? {}),
           ...(revision ? { versionId: revision.to } : {}),

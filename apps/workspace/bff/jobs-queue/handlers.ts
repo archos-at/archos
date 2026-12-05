@@ -21,6 +21,7 @@ import { runInboxPush } from '@/lib/push/inbox-push-job'
 import { runDueRemindersSlice } from '@/lib/annotations/due-reminders'
 import { runDocumentCheckSlice } from '@/lib/document-check/job'
 import { runRevisionNotice } from '@/lib/revision-notice/job'
+import { runRevisionChanges } from '@/lib/drawing-reviews/changes-job'
 import { runInboundMailFiling } from '@/lib/inbound-mail/file-job'
 import { runInboundMailFollow } from '@/lib/inbound-mail/follow-job'
 import { runInboundMailReceive } from '@/lib/inbound-mail/receive-job'
@@ -52,6 +53,7 @@ import {
   reingestFailedPayloadSchema,
   restoreFolderBinPayloadSchema,
   revisionNoticePayloadSchema,
+  revisionChangesPayloadSchema,
   documentCheckPayloadSchema,
   inboundMailFilePayloadSchema,
   inboundMailFollowPayloadSchema,
@@ -164,6 +166,7 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   }),
   annotation_due_reminders: systemSliceHandler(annotationDueRemindersPayloadSchema, runDueRemindersSlice),
   revision_notice: systemHandler(revisionNoticePayloadSchema, runRevisionNotice),
+  revision_changes: systemHandler(revisionChangesPayloadSchema, runRevisionChanges),
   document_check: systemSliceHandler(documentCheckPayloadSchema, runDocumentCheckSlice),
   inbound_mail_receive: systemSliceHandler(inboundMailReceivePayloadSchema, runInboundMailReceive),
   inbound_mail_suggest: systemHandler(inboundMailSuggestPayloadSchema, runInboundMailSuggest),

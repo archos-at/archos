@@ -1,60 +1,86 @@
 'use client'
 
 import { memo, type JSX } from 'react'
-import { identityInk } from '@/components/ui/avatar-identity'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { paperInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isAgentKind } from '@/lib/agent-kind'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
+import { foundByAgent, waitsOn } from '../../../lib/review-balls'
 import { cn } from '@/lib/utils'
 import type { RoomPeerState } from '../../../hooks/use-document-room'
+import { titleOf } from '../../../lib/item-title'
+import { pinStacks } from '../../../lib/pin-stacks'
 import { at, box } from '../../../lib/review-overlay-geometry'
 import { pinLabel } from '../../../lib/review-pin-label'
 import { useAgentByline } from '../agent-attribution'
 import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
+import { ballOfCard } from '../thread-card/ball-line'
+import { ChangeBeforeOutline } from '../revision-changes/change-before-outline'
 
-export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'>): string {
-  return isAgentKind(annotation.authorKind) ? 'var(--paper-ink)' : identityInk(annotation.createdBy)
+export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
+  if (!isAgentKind(annotation.authorKind)) return paperInk(annotation.createdBy)
+  return annotation.acceptedBy ? paperInk(annotation.acceptedBy) : 'var(--paper-ink)'
 }
 
 export const PageMarks = memo(function PageMarks({
   marks,
   ghost = false,
+  inFocus = null,
   unread,
   focused,
   selectedId,
   hoveredId,
   selections,
+  readerId = null,
+  canDecide = false,
+  size = null,
   onPin,
   onHover,
 }: {
   marks: readonly AnnotationView[]
+  size?: { width: number; height: number } | null
   ghost?: boolean
+  /** What the list narrows to (someone else's group, or the changes lens); every other pin is a dot. */
+  inFocus?: ReadonlySet<string> | null
   unread: ReadonlySet<string>
   focused: boolean
   selectedId: string | null
   hoveredId: string | null
   selections: Map<string, RoomPeerState[]>
+  /** Whose pins fill: the reader's own tasks, and the agent's proposals when the reader may decide them. */
+  readerId?: string | null
+  canDecide?: boolean
   onPin: (annotationId: string, byKeyboard: boolean) => void
   onHover: (annotationId: string | null) => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const byline = useAgentByline()
+  const apart = new Set([selectedId, hoveredId].filter((id): id is string => id !== null))
+  const { stacks, stacked } = ghost || !size ? { stacks: [], stacked: new Set<string>() } : pinStacks(marks, size, apart)
   return (
     <>
+      {stacks.map((stack) => (
+        <PinStack key={stack[0].id} marks={stack} unread={unread} reader={{ me: readerId, canDecide }} onPin={onPin} />
+      ))}
       {marks.map((annotation) => {
         const active = annotation.id === selectedId || annotation.id === hoveredId
         const ink = markInk(annotation)
         const proposed = annotation.status === 'proposed'
+        const found = foundByAgent(annotation)
         const agentLine =
           isAgentKind(annotation.authorKind) ? byline(annotation.createdByName, { proposal: proposed }) : undefined
         const done = !isLive(annotation)
+        const forYou = !ghost && waitsOn(annotation, { me: readerId, canDecide })
+        const outside = inFocus !== null && !inFocus.has(annotation.id) && annotation.id !== selectedId
         const openBy = selections.get(annotation.id)
         const finding = annotation.finding ?? null
         const tint = active ? `color-mix(in oklch, ${ink} 9%, transparent)` : 'transparent'
         return (
           <div key={annotation.id} className={cn('contents', active && '[&>*]:z-20')}>
+            {!ghost && active && <ChangeBeforeOutline annotation={annotation} ink={ink} />}
             {annotation.shape === 'region' && annotation.w && annotation.h && (
               <span
                 data-testid="review-region"
@@ -63,9 +89,10 @@ export const PageMarks = memo(function PageMarks({
                 className={cn(
                   'absolute rounded-[2px] mix-blend-multiply transition-[background-color,opacity] duration-quick ease-out motion-reduce:transition-none',
                   finding ? FINDING_STROKE[finding] : 'border-[1.5px]',
-                  !finding && proposed && 'border-dashed',
+                  !finding && found && 'border-dashed',
                   done && 'opacity-40',
-                  ghost && 'border-dotted opacity-60'
+                  ghost && 'border-dotted opacity-60',
+                  outside && 'opacity-25'
                 )}
                 style={{
                   ...box(annotation.x, annotation.y, annotation.w, annotation.h),
@@ -75,7 +102,7 @@ export const PageMarks = memo(function PageMarks({
                 }}
               />
             )}
-            {finding && (
+            {finding && !outside && (
               <span
                 data-testid="review-finding-tag"
                 aria-hidden
@@ -94,9 +121,11 @@ export const PageMarks = memo(function PageMarks({
                 <FindingGlyph finding={finding} className="size-2.5" />
               </span>
             )}
+            {!stacked.has(annotation.id) && (
             <span
               className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT)}
               style={at(annotation.x, annotation.y)}
+              data-annotation-id={annotation.id}
             >
               <CommentPin
                 data-testid={ghost ? 'review-ghost-pin' : 'review-pin'}
@@ -104,13 +133,17 @@ export const PageMarks = memo(function PageMarks({
                 number={annotation.number}
                 color={ink}
                 proposed={proposed}
+                found={found}
                 done={done}
                 ghost={ghost}
                 unread={unread.has(annotation.id) && annotation.id !== selectedId}
+                forYou={forYou}
+                outside={outside}
                 active={annotation.id === selectedId}
                 aria-label={pinLabel(t, annotation, agentLine, openBy, {
                   ghost,
                   unread: unread.has(annotation.id) && annotation.id !== selectedId,
+                  forYou,
                 })}
                 aria-haspopup="dialog"
                 aria-expanded={focused ? annotation.id === selectedId : undefined}
@@ -123,10 +156,92 @@ export const PageMarks = memo(function PageMarks({
                   onPin(annotation.id, event.detail === 0)
                 }}
               />
+              {annotation.id === hoveredId && annotation.id !== selectedId && !ghost && !agentLine && <PinTip annotation={annotation} me={readerId} />}
             </span>
+            )}
           </div>
         )
       })}
     </>
   )
 })
+
+function PinStack({
+  marks,
+  unread,
+  reader,
+  onPin,
+}: {
+  marks: readonly AnnotationView[]
+  unread: ReadonlySet<string>
+  reader: { me: string | null; canDecide: boolean }
+  onPin: (annotationId: string, byKeyboard: boolean) => void
+}): JSX.Element {
+  const t = useTranslations(filesCopy)
+  const inks = new Set(marks.map(markInk))
+  const [lead] = marks
+  return (
+    <Popover>
+      <span className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT)} style={at(lead.x, lead.y)}>
+        <PopoverTrigger asChild>
+          <CommentPin
+            data-testid="review-pin-stack"
+            data-attr="review-pin-stack"
+            className="touch-target"
+            stack={marks.length}
+            color={inks.size === 1 ? markInk(lead) : 'var(--paper-ink)'}
+            forYou={marks.some((annotation) => waitsOn(annotation, reader))}
+            unread={marks.some((annotation) => unread.has(annotation.id))}
+            aria-label={t('review.stack', { count: marks.length, numbers: marks.map((annotation) => annotation.number).join(', ') })}
+          />
+        </PopoverTrigger>
+      </span>
+      <PopoverContent align="start" className="w-64 p-1">
+        <ul>
+          {marks.map((annotation) => (
+            <li key={annotation.id}>
+              <button
+                type="button"
+                className="hover:bg-hover flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2 text-left text-sm pointer-coarse:min-h-11"
+                onClick={() => onPin(annotation.id, false)}
+                data-attr="review-pin-stack-item"
+                data-testid="review-pin-stack-item"
+              >
+                <CommentPin
+                  as="span"
+                  number={annotation.number}
+                  color={markInk(annotation)}
+                  proposed={annotation.status === 'proposed'}
+                  found={foundByAgent(annotation)}
+                  done={!isLive(annotation)}
+                  forYou={waitsOn(annotation, reader)}
+                />
+                <span className="min-w-0 flex-1 truncate">{titleOf(annotation)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Hovering a pin: who raised it, then who holds it. */
+function PinTip({ annotation, me }: { annotation: AnnotationView; me: string | null }): JSX.Element | null {
+  const t = useTranslations(filesCopy)
+  const ball = ballOfCard(annotation, me)
+  if (!ball) return null
+  const name = (side: { userId: string | null; name: string }) =>
+    side.userId !== null && side.userId === me ? t('review.ball.you') : side.name || t('review.someone')
+  const raised = t('review.pinTip.raisedBy', { name: name(ball.from) })
+  const text = ball.to && ball.to.userId !== ball.from.userId ? `${raised} · ${t('review.pinTip.with', { name: name(ball.to) })}` : raised
+  return (
+    <span
+      role="tooltip"
+      className="bg-foreground text-background pointer-events-none absolute top-full left-full z-30 mt-1 ml-1 rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap shadow-floating"
+      data-testid="review-pin-tip"
+    >
+      {text}
+    </span>
+  )
+}

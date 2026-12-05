@@ -1,3 +1,4 @@
+import { rememberInks } from '@/lib/person-inks/known'
 import type { RealtimePeer } from '@/lib/realtime/types'
 
 export interface RosterEntry<S> {
@@ -46,6 +47,7 @@ export function createRoster<E extends PeerEvent, S>(options: RosterOptions<E, S
   const observe = (event: E): boolean => {
     const { peer } = event
     if (!peer) return false
+    rememberInks([[peer.userId, peer.ink]])
     if (peer.peerId === selfPeerId) return true
     const known = peers.get(peer.peerId)
     if (event.kind === 'presence') {

@@ -1,40 +1,21 @@
 import type { CSSProperties } from 'react'
-
-export const AVATAR_HUES = [22, 56, 92, 138, 176, 214, 250, 288, 320, 352] as const
-
-const IDENTITY_INK_LIGHTNESS = 0.52
-const IDENTITY_INK_CHROMA = 0.16
-
-const BASE_LIGHTNESS = 0.62
-const BASE_CHROMA = 0.13
+import { knownInk } from '@/lib/person-inks/known'
+import { inkVariable, paperInkVariable, tintVariable } from '@/lib/person-inks/variables'
+import { PERSON_INK_HUES } from '@/lib/person-inks/wire'
 
 const TINT_STRENGTH = 16
 const INK_STRENGTH = 55
 
-function hash32(value: string): number {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193)
-  }
-  return hash >>> 0
+export function avatarHue(personId: string): number | null {
+  const ink = knownInk(personId)
+  return ink === null ? null : PERSON_INK_HUES[ink]
 }
 
-export function avatarPaletteIndex(userId: string): number {
-  const key = userId.trim()
-  if (!key) return 0
-  return hash32(key) % AVATAR_HUES.length
-}
-
-export function avatarHue(userId: string): number {
-  return AVATAR_HUES[avatarPaletteIndex(userId)]
-}
-
-export function avatarColorStyle(userId: string): CSSProperties {
-  const base = `oklch(${BASE_LIGHTNESS} ${BASE_CHROMA} ${avatarHue(userId)})`
+export function avatarColorStyle(personId: string): CSSProperties {
+  const tint = `var(${tintVariable(personId)}, var(--person-tint-none))`
   return {
-    backgroundColor: `color-mix(in oklch, ${base} ${TINT_STRENGTH}%, var(--card))`,
-    color: `color-mix(in oklch, ${base} ${INK_STRENGTH}%, var(--foreground))`,
+    backgroundColor: `color-mix(in oklch, ${tint} ${TINT_STRENGTH}%, var(--card))`,
+    color: `color-mix(in oklch, ${tint} ${INK_STRENGTH}%, var(--foreground))`,
   }
 }
 
@@ -47,6 +28,12 @@ export function personInitials(name: string): string {
   return letters || '?'
 }
 
-export function identityInk(userId: string): string {
-  return `oklch(${IDENTITY_INK_LIGHTNESS} ${IDENTITY_INK_CHROMA} ${avatarHue(userId)})`
+/** A person's ink on the app's planes: a ring, a chip, a name. */
+export function identityInk(personId: string): string {
+  return `var(${inkVariable(personId)}, var(--person-ink-none))`
+}
+
+/** A person's ink drawn on a document's page, which stays white in both themes: a pin, a cursor, a selection. */
+export function paperInk(personId: string): string {
+  return `var(${paperInkVariable(personId)}, var(--person-paper-ink-none))`
 }

@@ -23,6 +23,7 @@ import {
 } from '@/lib/projects/document-copy-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
+import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
 import {
   searchBodyInputSchema,
   searchBodySchema,
@@ -50,6 +51,10 @@ const uploadBody = uploadBodySchemaWith({
   projectId: z.string().optional(),
   folderId: z.string().optional().describe('From project-folder-list or office-shelf-folder-list; omit for the root.'),
   revisionOf: revisionOfField,
+  olderRevision: z
+    .enum(OLDER_REVISION_CHOICES)
+    .optional()
+    .describe('Default accept; warn answers 409 older_title_block for an older title block.'),
   originConversationId: z.string().max(128).optional().describe('Set by the server to your conversation; a value you send is replaced.'),
   ...documentUploadFields,
   ...uploadConflictField,

@@ -216,9 +216,27 @@ export const tapeFetch = (inner: typeof fetch) => {
       if (operation === 'room') {
         const outline = roomAt(points[0])
         if (!outline) return json({ noNumber: { ...NO_SCALE, code: 'no_room', reason: 'no closed room was found' } })
-        return json({ measurement: { ...measured('area', outline), room: roomNameAt(points[0]) } })
+        const area = measured('area', outline)
+        const judgements = [
+          { kind: 'annexes', count: 1, otherwise: area.value - 1.6, widestM: null },
+          { kind: 'wide_openings', count: 1, otherwise: null, widestM: 1.45 },
+        ]
+        return json({ measurement: { ...area, room: roomNameAt(points[0]), judgements } })
       }
       return json({ measurement: measured(operation, points) })
+    }
+    if (url.endsWith(`${root}/rooms`) && method === 'POST') {
+      await seedOnce()
+      const { rooms } = JSON.parse(String(init?.body)) as { rooms: { index: number; body: string }[] }
+      const outlines = detectedRooms(measured).rooms
+      const created = await Promise.all(
+        rooms.flatMap(({ index, body }) => {
+          const points = outlines[index]?.points
+          return points ? [inner(`${root}/annotations`, { method: 'POST', body: JSON.stringify(seed('polygon', body, points)) })] : []
+        })
+      )
+      const ids = await Promise.all(created.map(async (response) => ((await response.json()) as { annotation: AnnotationView }).annotation.id))
+      return json({ kept: ids.length, annotationIds: ids, skipped: [] })
     }
     if (url.startsWith('/api/documents?projectId=')) return json({ documents: SCHEDULE_FILES, nextCursor: null })
     if (url.includes('/room-schedule-compare') && method === 'POST') {

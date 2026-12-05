@@ -39,7 +39,7 @@ vi.mock('./review/document-review', async (importOriginal) => {
           data-tool={props.review.tool}
           data-initial-tool={props.initialTool ?? ''}
           data-popout={props.popoutHref ?? ''}
-          data-focus={props.focusRequest?.annotationId ?? ''}
+          data-focus={props.focusRequest && 'annotationId' in props.focusRequest ? props.focusRequest.annotationId : ''}
         >
           <button type="button" onClick={() => props.onOpenChange(false)}>
             close review

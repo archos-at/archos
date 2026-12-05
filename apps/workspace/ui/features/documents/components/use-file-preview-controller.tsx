@@ -37,7 +37,6 @@ import { useReviewLink } from '../hooks/use-review-link'
 import { useVisualDetails } from '../hooks/use-visual-details'
 
 import { useRoomCompany } from './review/document-review'
-import { tabCounts } from './review/review-panel'
 
 import { reviewFilesHref } from '../lib/open-review'
 import { isLive, isMeasurement, type MarkTally } from '@/lib/annotations/types'
@@ -201,15 +200,11 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   })
   const liveMarks = review.annotations.filter((annotation) => isLive(annotation) && !isMeasurement(annotation)).length
   const marked = review.annotations.some(isLive)
-  const marksForYou = useMemo(
-    () => tabCounts(review.annotations, { on: true, me: review.me }).open,
-    [review.annotations, review.me]
-  )
   const shownMarks = file.marks ?? null
   useEffect(() => {
     if (!reviewEnabled || review.load !== 'ready' || !onMarksChanged) return
-    const { open, proposed } = review.counts
-    const tally: MarkTally | null = open + proposed > 0 ? { open, proposed, forYou: marksForYou } : null
+    const { open, proposed, forYou } = review.counts
+    const tally: MarkTally | null = open + proposed > 0 ? { open, proposed, forYou } : null
     const same =
       tally === null
         ? shownMarks === null
@@ -218,7 +213,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
           shownMarks.proposed === tally.proposed &&
           shownMarks.forYou === tally.forYou
     if (!same) onMarksChanged(file.id, tally)
-  }, [reviewEnabled, review.load, review.counts, marksForYou, shownMarks, onMarksChanged, file.id])
+  }, [reviewEnabled, review.load, review.counts, shownMarks, onMarksChanged, file.id])
   const [reviewOpen, setReviewOpen] = useState(false)
   const inlineViewer = showInlinePdf && !reviewOpen
   const reviewPage = useRef<number | null>(null)
@@ -424,7 +419,6 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
     liveMarks,
     loadPreview,
     locale,
-    marksForYou,
     onAssigneesChanged,
     onClose,
     onDeleted,

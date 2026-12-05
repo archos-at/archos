@@ -20,7 +20,7 @@ describe('SitePhotoLines', () => {
       <SitePhotoLines
         annotation={view({ sitePhotos: [photo({}), photo({ documentId: 'photo-2', name: 'Nord.jpg', verdict: 'unclear' })] })}
         busy={false}
-        onResolve={vi.fn()}
+        onDecide={vi.fn()}
       />,
     )
 
@@ -30,13 +30,22 @@ describe('SitePhotoLines', () => {
     ])
   })
 
-  it('proposes to resolve an open mark a photo shows fixed, and only the person resolves it', () => {
-    const onResolve = vi.fn()
-    render(<SitePhotoLines annotation={view({ status: 'open', canEdit: true, sitePhotos: [photo({})] })} busy={false} onResolve={onResolve} />)
+  it('proposes to close an open mark a photo shows fixed, and only the person closes it', () => {
+    const onDecide = vi.fn()
+    render(<SitePhotoLines annotation={view({ status: 'open', canEdit: true, sitePhotos: [photo({})] })} busy={false} onDecide={onDecide} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark as fixed' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close it' }))
 
-    expect(onResolve).toHaveBeenCalledTimes(1)
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith('close', 'photo-1')
+  })
+
+  it('keeps the mark open on "Not yet" and quiets that photo', () => {
+    const onDecide = vi.fn()
+    render(<SitePhotoLines annotation={view({ status: 'open', canEdit: true, sitePhotos: [photo({})] })} busy={false} onDecide={onDecide} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Not yet' }))
+
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith('not_yet', 'photo-1')
   })
 
   it.each([
@@ -53,13 +62,13 @@ describe('SitePhotoLines', () => {
       }),
     ],
   ])('proposes nothing when %s', (_name, annotation) => {
-    render(<SitePhotoLines annotation={annotation} busy={false} onResolve={vi.fn()} />)
+    render(<SitePhotoLines annotation={annotation} busy={false} onDecide={vi.fn()} />)
 
-    expect(screen.queryByRole('button', { name: 'Mark as fixed' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Close it' })).not.toBeInTheDocument()
   })
 
   it('renders nothing for a mark without a site photo', () => {
-    const { container } = render(<SitePhotoLines annotation={view({})} busy={false} onResolve={vi.fn()} />)
+    const { container } = render(<SitePhotoLines annotation={view({})} busy={false} onDecide={vi.fn()} />)
 
     expect(container).toBeEmptyDOMElement()
   })

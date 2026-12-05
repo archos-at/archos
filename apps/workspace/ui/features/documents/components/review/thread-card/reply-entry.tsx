@@ -14,6 +14,7 @@ import type { DocumentReview } from '../../../hooks/use-document-review'
 import { agentAskingIn, takenUpByAgent } from '../../../lib/reply-taken-up'
 import { Composer, type ComposerSend } from '../composer'
 import { useFocusBackOnClose } from '../focus-return'
+import { MessagePhotos } from '../photos/message-photos'
 import { Message } from './message'
 
 export function ReplyEntry({
@@ -73,7 +74,7 @@ export function ReplyEntry({
           <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(false)}>
             {t('review.editCancel')}
           </Button>
-          {(review.piloti.available || review.pilotiWakes) && (
+          {(review.piloti.available || review.agentWakes) && (
             <p className="text-muted-foreground text-[11px] leading-4">{t('review.replyEditNoWake')}</p>
           )}
         </div>
@@ -104,6 +105,7 @@ export function ReplyEntry({
         viewerId={review.me}
         woken={reply.wokenBy ? { trigger: reply.wokenBy, number: annotation.number } : null}
         editedAt={reply.editedAt}
+        attachments={<MessagePhotos documentId={review.documentId} photos={reply.photos} testId="thread-reply-photos" />}
         actions={
           mayChange ? (
             <ActionMenu

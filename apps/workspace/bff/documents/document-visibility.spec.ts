@@ -94,6 +94,14 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'A correlated count beside the document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/receive-repository.ts#findScreenedRevisionCandidates|documentVersions':
     'The newest version time orders the documents the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A timestamp, no fact.',
+  'lib/annotation-photos/repository.ts#findPhotoWithItem|documentAnnotations':
+    "Who an item's photo is shown to, on a sheet the reader passed first: `getAccessibleDocument` for the office, the guest link's one sheet for a guest.",
+  'lib/review-meetings/repository.ts#versionNumberOf|documentVersions':
+    'The number of the published version of a sheet the minutes draft read through `getAccessibleDocument` first. A number, no fact.',
+  'lib/documents/sheet-revisions-repository.ts#listIssuedRevisions|documentVersions':
+    "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
+  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
+    "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
@@ -154,6 +162,16 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The estate tree's Fassung count, a subquery correlated to the outer row's `documents.id`; the outer query, and its join to the published version, read `documents` under the search reach (`reachWhere`) or `documentVisibleTo` itself.",
   'lib/annotations/repository.ts#insertAnnotationReply|documentAnnotationReplies':
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
+  'lib/annotations/sheet-number-floor.ts#sheetNumberFloor|documentAnnotations':
+    "The revision-changes job's number floor: the highest item number on the earlier revisions of a sheet the job read through `findDocumentInOrg(SCREENED_ONLY)` and resolved through its revision links. A number, no fact.",
+  'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
+    'Which findings of a comparison already stand as items, keyed by the comparison of a document the revision-changes job read first. Indexes, no fact.',
+  'lib/drawing-reviews/repository.ts#findReview|documentVersions':
+    "The revision number of a review's round, of a document the service read through `getAccessibleDocument` / `requireWritableDocument`, or the annotation service read first.",
+  'lib/drawing-reviews/repository.ts#listReviews|documentVersions':
+    "Each round's revision number, of a document read the same way as for `findReview`.",
+  'lib/drawing-reviews/repository.ts#insertNotes|documentAnnotations':
+    "The change items among the ids a person notes, of a document `noteChanges` read through `getAccessibleDocument` first.",
   'lib/drawing-calibrations/repository.ts#setDrawingCalibration|drawingCalibrations':
     "The page's active calibrations, under the insert's lock, to supersede the same region or refuse an overlap, for a document `setCalibration` read through `getAccessibleDocument(…, 'write')` first.",
 

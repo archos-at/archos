@@ -77,6 +77,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 import { GET as list } from './route'
 import { PATCH as patch } from './[annotationId]/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -119,6 +120,7 @@ const C = doc('doc_c', { filename: 'Grundriss EG Index C.pdf' })
 const DOCS = new Map([SAME, B, C].map((entry) => [entry.id, entry]))
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_a',

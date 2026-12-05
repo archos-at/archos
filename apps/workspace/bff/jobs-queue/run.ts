@@ -23,6 +23,7 @@ export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
   bim_extract: 'rendition',
   search_facets_sync: 'search-projection',
   revision_notice: 'document-notices',
+  revision_changes: 'document-notices',
   document_check: 'document-notices',
   annotation_due_reminders: 'document-notices',
   purge_binned_chunks: 'bin-purge',

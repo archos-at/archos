@@ -67,7 +67,7 @@ async function carryAcross(
   }
   const assignee =
     existing.assigneeUserId && (await isAssignable(session, target, existing.assigneeUserId)) ? existing.assigneeUserId : null
-  const mentions = await keepMentions(session, target, existing.body, existing.mentions, { piloti: false })
+  const mentions = await keepMentions(session, target, existing.body, existing.mentions, { agent: false, sharedWith: existing.sharedWith })
   const place = await placeOnReplacement(session, doc, target, existing)
   const row = await carryAnnotationToDocument({
     organizationId: session.organizationId,

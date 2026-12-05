@@ -145,6 +145,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'an HTML draft rendered as a live page, served only into the chat’s sandboxed frame; an agent reads the draft through conversation-draft-get',
   },
+  'POST /api/documents/[id]/review/visit': {
+    category: 'ui-state',
+    reason: 'marks when the person last opened the sheet, so the panel shows what came since; an agent reading it is no visit',
+  },
   'GET /api/documents/[id]/snap-targets': {
     category: 'ui-state',
     reason: 'the linework a browser snaps a pointer to while placing a measurement; an agent measures through document-measure',
@@ -206,6 +210,8 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'DELETE /api/organization/roles/[slug]': 'access',
   'POST /api/projects/[id]/members': 'access',
   'DELETE /api/projects/[id]/members/[assignmentId]': 'access',
+  'POST /api/documents/[id]/review/guests': 'access',
+  'DELETE /api/documents/[id]/review/guests/[linkId]': 'access',
   'GET /api/organization/llm-credentials': 'secret',
   'POST /api/organization/llm-credentials': 'secret',
   'DELETE /api/organization/llm-credentials/[id]': 'secret',
@@ -275,7 +281,7 @@ interface Handler {
   readonly wrapper: string | undefined
 }
 
-const NOT_PERSON_FACING_WRAPPERS: readonly string[] = ['internalApiRoute', 'publicApiRoute']
+const NOT_PERSON_FACING_WRAPPERS: readonly string[] = ['internalApiRoute', 'publicApiRoute', 'guestApiRoute']
 
 const isMethod = (name: string): boolean => METHODS.some((method) => method === name)
 

@@ -60,6 +60,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 import { POST } from './route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 const run = async (path: string, init?: RequestInit) => {
   const id = decodeURIComponent(/^\/api\/documents\/([^/]+)\/annotations\/batch$/.exec(path)?.[1] ?? '')
@@ -76,6 +77,7 @@ const DOC = {
 } as Partial<Document> as Document
 
 const record = (id: string, number: number, values: Partial<AnnotationRecord>): AnnotationRecord => ({
+  ...noRoundFacts(),
   id,
   organizationId: 'org_1',
   documentId: 'doc_1',

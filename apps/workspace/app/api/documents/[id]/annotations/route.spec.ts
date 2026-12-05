@@ -73,6 +73,7 @@ import { expectRegistered } from '@/test-utils/audit'
 import { GET as list, POST as create } from './route'
 import { DELETE as remove, GET as readOne, PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -125,6 +126,7 @@ const DOC = {
 } as Partial<Document> as Document
 
 const RECORD: AnnotationRecord = {
+  ...noRoundFacts(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -166,6 +168,7 @@ const RECORD: AnnotationRecord = {
 }
 
 const PROPOSAL: AnnotationRecord = {
+  ...noRoundFacts(),
   ...RECORD,
   id: 'ann_p',
   authorKind: 'piloti',
@@ -350,6 +353,8 @@ describe('POST /api/documents/[id]/annotations', () => {
   })
 })
 
+const NOT_DONE = { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null }
+
 describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
   it('takes a proposal over: open, accepted by the person, compared against „proposed"', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
@@ -363,6 +368,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
         closedAt: null,
         acceptedBy: 'user_1',
         acceptedAt: expect.any(Date),
+        ...NOT_DONE,
       },
     }, undefined)
   })
@@ -384,7 +390,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     await updateAnnotation('doc_1', 'ann_p', { status: 'dismissed' }, { run })
 
     expect(vi.mocked(updateDocumentAnnotation).mock.calls[0][4]).toEqual({
-      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date) },
+      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date), ...NOT_DONE },
     })
   })
 
@@ -402,7 +408,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     })
     await updateAnnotation('doc_1', 'ann_1', { status: 'open' }, { run })
     expect(vi.mocked(updateDocumentAnnotation).mock.calls[1][4]).toEqual({
-      transition: { status: 'open', closedBy: null, closedAt: null },
+      transition: { status: 'open', closedBy: null, closedAt: null, ...NOT_DONE },
     })
   })
 

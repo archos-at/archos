@@ -14,9 +14,13 @@ import {
 import { checkFinding, FINDING_STATES, findingFields } from './finding'
 import { notRaisedViewSchema, setAsideViewSchema } from './set-aside-wire'
 import { markSitePhotoViewSchema } from './site-photo-verdicts'
+import { personInksSchema } from '@/lib/person-inks/wire'
+import { ANNOTATION_KINDS, DONE_HOWS, itemFactsViewFields, PERSON_KINDS, type AnnotationKind } from './item-facts'
+import { annotationPhotoViewSchema, photoIdsSchema } from '@/lib/annotation-photos/wire'
+import { AGENT_WAKE_TRIGGERS, WAKE_OUTCOMES } from './wake-states'
 
-export const ANNOTATION_KINDS = ['hint', 'question', 'defect'] as const
-export type AnnotationKind = (typeof ANNOTATION_KINDS)[number]
+export * from './item-facts'
+export * from './wake-states'
 
 export const ANNOTATION_SHAPES = [...PIN_SHAPES, ...MEASURE_SHAPES] as const
 export type AnnotationShape = (typeof ANNOTATION_SHAPES)[number]
@@ -26,23 +30,6 @@ export type AnnotationAuthor = (typeof ANNOTATION_AUTHORS)[number]
 
 export const ANNOTATION_STATUSES = ['proposed', 'open', 'resolved', 'dismissed'] as const
 export type AnnotationStatus = (typeof ANNOTATION_STATUSES)[number]
-
-export const AGENT_WAKE_TRIGGERS = ['thread_mention', 'thread_reply', 'assigned'] as const
-export type AgentWakeTrigger = (typeof AGENT_WAKE_TRIGGERS)[number]
-
-export const AGENT_WAKE_STATUSES = [
-  'queued',
-  'started',
-  'answered',
-  'stopped',
-  'suppressed',
-  'refused',
-  'failed',
-] as const
-export type AgentWakeStatus = (typeof AGENT_WAKE_STATUSES)[number]
-
-export const WAKE_OUTCOMES = ['none', 'off', 'queued', 'suppressed'] as const
-export type WakeOutcome = (typeof WAKE_OUTCOMES)[number]
 
 export const MAX_ANNOTATION_BODY = 2000
 export const MAX_ANNOTATION_BASIS = 300
@@ -109,8 +96,14 @@ export type MarkMention = z.infer<typeof markMentionSchema>
 
 export const markMentionsSchema = z.array(markMentionSchema).max(MAX_MENTIONS_PER_MESSAGE)
 
+export const MAX_ANNOTATION_TITLE = 120
+
+const sharedWithSchema = z.array(z.string().trim().min(1).max(128)).max(50)
+
 export const content = {
-  kind: z.enum(ANNOTATION_KINDS),
+  kind: z.enum(PERSON_KINDS),
+  title: text(MAX_ANNOTATION_TITLE).nullable().optional(),
+  sharedWith: sharedWithSchema.optional(),
   body: text(MAX_ANNOTATION_BODY),
   basis: text(MAX_ANNOTATION_BASIS).nullable().optional(),
   assigneeUserId: z.string().min(1).max(128).nullable().optional(),
@@ -118,7 +111,7 @@ export const content = {
 }
 
 export const createAnnotationRequestSchema = z
-  .object({ ...placeFields, ...content, ...findingFields, mentions: markMentionsSchema.optional() })
+  .object({ ...placeFields, ...content, ...findingFields, mentions: markMentionsSchema.optional(), photoIds: photoIdsSchema.optional() })
   .strict()
   .superRefine(checkPlace)
   .superRefine(checkFinding)
@@ -127,9 +120,17 @@ export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSche
 export const updateAnnotationRequestSchema = z
   .object({
     kind: content.kind.optional(),
+    title: content.title,
+    sharedWith: content.sharedWith,
     body: content.body.optional(),
     mentions: markMentionsSchema.optional(),
     basis: content.basis,
+    /** The drafter marks a correction done, saying how; null takes it back, or sends it back to them. */
+    done: z
+      .object({ how: z.enum(DONE_HOWS).nullable(), in: z.string().trim().min(1).max(120).nullable().optional() })
+      .strict()
+      .nullable()
+      .optional(),
     status: z.enum(['open', 'resolved', 'dismissed']).optional(),
     assigneeUserId: content.assigneeUserId,
     dueOn: content.dueOn,
@@ -153,6 +154,7 @@ export const createReplyRequestSchema = z
     body: text(MAX_ANNOTATION_BODY),
     addressesPiloti: z.boolean().optional(),
     mentions: markMentionsSchema.optional(),
+    photoIds: photoIdsSchema.optional(),
   })
   .strict()
 export type CreateReplyRequest = z.input<typeof createReplyRequestSchema>
@@ -177,6 +179,7 @@ export const annotationReplyViewSchema = z.object({
   wokenBy: z.enum(AGENT_WAKE_TRIGGERS).nullable().optional(),
   mentions: z.array(markMentionSchema).optional(),
   editedAt: z.string().nullable().optional(),
+  photos: z.array(annotationPhotoViewSchema).optional(),
 })
 export type AnnotationReplyView = z.infer<typeof annotationReplyViewSchema>
 
@@ -226,6 +229,7 @@ export const annotationViewSchema = z.object({
   body: z.string(),
   mentions: z.array(markMentionSchema).optional(),
   basis: z.string().nullable(),
+  ...itemFactsViewFields,
   finding: z.enum(FINDING_STATES).nullable().optional(),
   findingGroupId: z.string().nullable().optional(),
   subject: z.string().nullable().optional(),
@@ -256,9 +260,11 @@ export const annotationViewSchema = z.object({
   carriedTo: carryLinkViewSchema.nullable().optional(),
   carryTarget: carryTargetViewSchema.nullable().optional(),
   sitePhotos: z.array(markSitePhotoViewSchema).optional(),
+  photos: z.array(annotationPhotoViewSchema).optional(),
   canEdit: z.boolean(),
   canDelete: z.boolean(),
   deleteRefused: annotationDeleteRefusalSchema.nullable().optional(),
+  inks: personInksSchema.optional(),
 })
 export type AnnotationView = z.infer<typeof annotationViewSchema>
 
@@ -267,6 +273,8 @@ export const annotationListResponseSchema = z.object({
   canAnnotate: z.boolean(),
   canMeasure: z.boolean().optional(),
   pilotiWakes: z.boolean().default(false),
+  canInvite: z.boolean().optional(),
+  canMeet: z.boolean().optional(),
 })
 export type AnnotationListResponse = z.infer<typeof annotationListResponseSchema>
 

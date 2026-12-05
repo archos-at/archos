@@ -113,8 +113,8 @@ stored or migrated before the first slice is useful.
 ### Confirmation
 
 `packages/knowledge-layer/tests/test_sheet_reader.py` holds the frame against
-PDFium on four rotations and a cropped page, the Bézier chord, the object and
-form matrices, and that `read_characters` walks no path.
+PDFium on four rotations and a cropped page, a Bézier cut into chords that
+follow it, the object and form matrices, and that `read_characters` walks no path.
 `test_sheet_figures.py` holds reading order („185“, not „581“), the raised
 digit and the four rotations; `test_sheet_crop_text.py` the whole-or-absent
 rule and the bound. `packages/agent/tests/tools/look/test_printed_text.py`

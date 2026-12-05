@@ -5,6 +5,7 @@ import { MeasureEnd, MeasureLabel, MeasureLine } from '@/components/ui/measure-m
 import {
   labelAnchor,
   MEASURE_LABEL_AT_CLASS,
+  roomLabelAnchor,
   measureLabelClass,
   type MeasureMarkPoint,
 } from '@/components/ui/measure-mark-recipe'
@@ -181,7 +182,8 @@ export function MeasureLayer({
       ? [{ x: lx, y: ly, text: `≈ ${engineValue ?? provisional}` }]
       : [],
     kept.map((annotation) => {
-      const [x, y] = labelAnchor(px(annotation.points ?? [], size), annotation.shape === 'polygon')
+      const points = px(annotation.points ?? [], size)
+      const [x, y] = annotation.shape === 'polygon' ? roomLabelAnchor(points) : labelAnchor(points)
       return { x, y, text: keptValue(annotation, t, locale) ?? '' }
     }),
     size.width

@@ -342,6 +342,17 @@ const FEEDBACK_REPLY_LIMIT = { name: 'feedback-reply', limit: 60, windowMs: 60 *
 const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 * 60 * 1000 }
 
 /**
+ * A photo a member adds to an annotation or a reply, uploaded into the
+ * document's bucket before the message is sent.
+ *
+ * A draft holds at most twelve unsent photos per document, so this bounds how
+ * often one member can fill and empty that; a site walk of a few dozen photos
+ * an hour stays well inside it.
+ * @type {LimitRule}
+ */
+const ANNOTATION_PHOTO_LIMIT = { name: 'annotation-photo', limit: 120, windowMs: 60 * 60 * 1000 }
+
+/**
  * Reading a feedback image back through the BFF.
  *
  * Every read fetches the bytes from object storage, or from PostHog for an
@@ -475,7 +486,46 @@ const MAIL_ORIGINAL_DOWNLOAD_LIMIT = {
   burst: { limit: 10, windowMs: 60 * 1000 },
 }
 
+/**
+ * A guest's link (ADR-0214). The entry has no session, so it is charged twice,
+ * like the PostHog poke: per client address, which stops one guesser within
+ * seconds (a person opens their link a few times a day), and once for the
+ * whole deployment, which bounds what a spread-out guesser costs. A token is
+ * 48 random bytes, so these budgets guard the database, not the secret.
+ * @type {LimitRule}
+ */
+const GUEST_LINK_CLIENT_LIMIT = {
+  name: 'guest-link-client',
+  limit: 20,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const GUEST_LINK_LIMIT = {
+  name: 'guest-link',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/**
+ * Every request a guest makes through their session, reads included: a guest
+ * is outside the office, and a review page loads the sheet, its items and the
+ * round once, then a request per click.
+ * @type {LimitRule}
+ */
+const GUEST_REQUEST_LIMIT = {
+  name: 'guest-request',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 10 * 1000 },
+}
+
 module.exports = {
+  GUEST_LINK_CLIENT_LIMIT,
+  GUEST_LINK_LIMIT,
+  GUEST_REQUEST_LIMIT,
   MAIL_ORIGINAL_DOWNLOAD_LIMIT,
   INBOUND_MAIL_ADDRESS_LIMIT,
   INBOUND_MAIL_ORGANIZATION_LIMIT,
@@ -487,6 +537,7 @@ module.exports = {
   FEEDBACK_REPLY_LIMIT,
   FEEDBACK_IMAGE_LIMIT,
   FEEDBACK_IMAGE_READ_LIMIT,
+  ANNOTATION_PHOTO_LIMIT,
   POSTHOG_SUPPORT_POKE_LIMIT,
   POSTHOG_SUPPORT_POKE_TICKET_LIMIT,
   BIM_QUERY_LIMIT,

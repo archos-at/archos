@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type JSX } from 'react'
+import { useId, useState, type JSX, type ReactNode } from 'react'
 import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Sparkles, Trash2, Undo2, X } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
@@ -11,11 +11,12 @@ import { FieldError } from '@/components/ui/field'
 import { Kbd } from '@/components/ui/kbd'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { ANNOTATION_KINDS, isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
+import { PERSON_KINDS, isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { wakeTurnId } from '@/lib/annotations/wake-ids'
 import { cn } from '@/lib/utils'
 import { isAgentKind } from '@/lib/agent-kind'
 import { askRegionOf } from '../../hooks/use-canvas-ask'
+import { useAnnotationPhotos } from '../../hooks/use-annotation-photos'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { useFollowEnd } from '../../hooks/use-follow-end'
 import { useSelfAssignee } from '../../hooks/use-self-assignee'
@@ -31,8 +32,20 @@ import { RevisionLines } from './thread-card/revision-lines'
 import { SitePhotoLines } from './thread-card/site-photo-lines'
 import { FindingGlyph } from './finding-look'
 import { ReviewCard, type CardPlacement } from './thread-card/review-card'
+import { MessagePhotos } from './photos/message-photos'
+import { useShareMentioned } from './thread-card/share-mentioned'
+import { BallActions } from './thread-card/ball-actions'
+import { ChangeCardBody, ChangeKindLine } from './revision-changes/change-card-body'
+import { BallLine } from './thread-card/ball-line'
+import { VisibilityChip } from './thread-card/visibility-chip'
+import { CommentPin } from '@/components/ui/comment-pin'
+import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
+import { markInk } from './review-page-layer'
 
 export { DraftCard } from './thread-card/draft-card'
+
+export const toggleDelegation = (review: DocumentReview, annotation: AnnotationView) =>
+  review.update(annotation.id, { delegateToPiloti: !annotation.delegatedBy })
 export { KIND_ICONS } from './thread-card/kind-picker'
 export { ReviewCard, type CardPlacement } from './thread-card/review-card'
 
@@ -43,6 +56,7 @@ export function ThreadCard({
   canPickAssignee,
   onCopyLink,
   walk,
+  meetingBlock = null,
 }: {
   review: DocumentReview
   annotation: AnnotationView
@@ -50,6 +64,7 @@ export function ThreadCard({
   canPickAssignee: boolean
   onCopyLink?: (annotation: AnnotationView) => void
   walk?: { index: number; total: number; onNext: () => void } | null
+  meetingBlock?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [busy, setBusy] = useState(false)
@@ -57,6 +72,8 @@ export function ThreadCard({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [editing, setEditing] = useState(false)
   const self = useSelfAssignee(review)
+  const replyPhotos = useAnnotationPhotos(review.documentId)
+  const share = useShareMentioned()
   const headerId = useId()
   const measured = isMeasurement(annotation)
   const KindIcon = measured ? Ruler : KIND_ICONS[annotation.kind]
@@ -78,11 +95,15 @@ export function ThreadCard({
     `${annotation.replies.length}:${annotation.pilotiWork?.state ?? ''}:${threadAsk?.id ?? ''}:${threadAsk?.status ?? ''}`
   )
 
-  const sendReply = async (body: string, { piloti: mentioned, mentions }: ComposerSend) => {
+  const sendReply = async (body: string, { piloti: mentioned, mentions, photoIds }: ComposerSend) => {
+    const before = annotation.sharedWith ?? []
+    const shownTo = annotation.canEdit ? await share.confirm(mentions, before) : before
+    if (shownTo.length > before.length) await review.update(annotation.id, { sharedWith: shownTo })
     thread.follow()
     const { annotation: after, wake, replyId } = await review.reply(annotation.id, body, {
       addressesPiloti: mentioned,
       mentions,
+      photoIds,
     })
     const kept = after.replies.find((reply) => reply.id === replyId)?.mentions
     if (wake !== 'off' || !piloti.available) return kept
@@ -121,6 +142,21 @@ export function ThreadCard({
   }
 
   const menu: ActionMenuEntry[] = [
+    ...(resolvable
+      ? [
+          {
+            type: 'item' as const,
+            id: 'resolve',
+            label: t('review.resolve'),
+            icon: Check,
+            testId: 'thread-resolve',
+            onSelect: () => void move('resolved'),
+          },
+        ]
+      : []),
+    ...(annotation.canEdit && !live && !measured
+      ? [{ type: 'item' as const, id: 'reopen', label: t('review.reopen'), icon: RotateCcw, onSelect: () => void move('open') }]
+      : []),
     ...(mayReword
       ? [
           {
@@ -132,7 +168,7 @@ export function ThreadCard({
           },
         ]
       : []),
-    ...ANNOTATION_KINDS.filter((kind) => kind !== annotation.kind && annotation.canEdit && !measured).map((kind) => ({
+    ...PERSON_KINDS.filter((kind) => kind !== annotation.kind && annotation.canEdit && !measured && annotation.kind !== 'change').map((kind) => ({
       type: 'item' as const,
       id: `kind-${kind}`,
       label: t('review.makeKind', { kind: t(`annotations.kinds.${kind}`) }),
@@ -150,15 +186,14 @@ export function ThreadCard({
           },
         ]
       : []),
-    ...(review.pilotiWakes && resolvable
+    ...(review.agentWakes && resolvable
       ? [
           {
             type: 'item' as const,
             id: 'delegate',
             label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToPiloti'),
             icon: annotation.delegatedBy ? Undo2 : Sparkles,
-            onSelect: () =>
-              void act(() => review.update(annotation.id, { delegateToPiloti: !annotation.delegatedBy })),
+            onSelect: () => void act(() => toggleDelegation(review, annotation)),
           },
         ]
       : []),
@@ -230,55 +265,41 @@ export function ThreadCard({
           )}
         </div>
       )}
-      <div className={cn('flex items-center gap-1.5 border-b px-3 py-2', placement === 'docked' && 'pr-12')}>
-        <KindIcon className="text-muted-foreground size-3.5" aria-hidden />
+      <div className={cn('flex items-center gap-2 px-3 pt-2.5 pb-1', placement === 'docked' && 'pr-12')}>
+        {measured ? (
+          <KindIcon className="text-muted-foreground size-3.5" aria-hidden />
+        ) : (
+          <CommentPin
+            as="span"
+            aria-hidden
+            number={annotation.number}
+            color={markInk(annotation)}
+            proposed={proposed}
+            found={foundByAgent(annotation)}
+            forYou={waitsOn(annotation, { me: review.me, canDecide: review.canAnnotate })}
+            done={!live}
+          />
+        )}
         {/* What the card is about, which names it as a dialog: the kind, the number, its state. */}
-        <span id={headerId} className="flex min-w-0 items-center gap-1.5">
-          <span className="text-foreground text-xs font-medium">
-            {measured ? t('annotations.measurement') : t(`annotations.kinds.${annotation.kind}`)}
-          </span>{' '}
-          <span className="text-muted-foreground font-mono text-[11px]">#{annotation.number}</span>
+        <span id={headerId} className="flex min-w-0 shrink-0 items-center gap-1.5">
+          <span className="text-muted-foreground truncate text-[13px]">
+            {measured ? t('annotations.measurement') : isChange(annotation) ? <ChangeKindLine annotation={annotation} /> : t(`annotations.kinds.${annotation.kind}`)}
+            <span className="sr-only">{` #${annotation.number}`}</span>
+            {!annotation.onCurrentRevision && annotation.revisionNumber !== null && ` · ${t('review.fromRevision', { number: annotation.revisionNumber })}`}
+          </span>
           {proposed && (
             <span className="text-muted-foreground border-foreground/50 ml-1 rounded-full border border-dashed px-1.5 text-[10px] font-medium">
               {t('review.proposal')}
             </span>
           )}
           {!live && (
-            <span className="text-muted-foreground bg-muted ml-1 rounded-full px-1.5 text-[10px] font-medium">
+            <span className="text-muted-foreground bg-muted ml-1 shrink-0 rounded-full px-1.5 text-[10px] font-medium">
               {annotation.status === 'resolved' ? t('review.resolved') : t('review.dismissed')}
             </span>
           )}
         </span>
-        <span className="ml-auto flex items-center">
-          {resolvable && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 [&_svg]:size-3.5"
-              disabled={busy}
-              aria-label={t('review.resolve')}
-              title={`${t('review.resolve')} (E)`}
-              data-testid="thread-resolve"
-              onClick={() => void move('resolved')}
-            >
-              <Check aria-hidden />
-            </Button>
-          )}
-          {annotation.canEdit && !live && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 [&_svg]:size-3.5"
-              disabled={busy}
-              aria-label={t('review.reopen')}
-              title={t('review.reopen')}
-              onClick={() => void move('open')}
-            >
-              <RotateCcw aria-hidden />
-            </Button>
-          )}
+        <span className="ml-auto flex min-w-0 items-center gap-0.5">
+          {!measured && !isChange(annotation) && <VisibilityChip review={review} annotation={annotation} />}
           {menu.length > 0 && (
             <ActionMenu
               mode="dropdown"
@@ -312,6 +333,17 @@ export function ThreadCard({
           )}
         </span>
       </div>
+
+      {!measured && (
+        <div className="border-b px-3 pb-3 empty:hidden">
+          {annotation.title?.trim() && (
+            <h2 className="text-foreground text-base leading-6 font-semibold text-pretty" data-testid="thread-title">
+              {annotation.title.trim()}
+            </h2>
+          )}
+          <BallLine annotation={annotation} me={{ userId: review.me, name: review.room.self?.name ?? '' }} />
+        </div>
+      )}
 
       {annotation.delegatedBy && (
         <div className="border-b px-3 py-1.5" data-testid="thread-delegate">
@@ -351,6 +383,14 @@ export function ThreadCard({
               {t('review.editCancel')}
             </Button>
           </div>
+        ) : isChange(annotation) ? (
+          <ChangeCardBody
+            annotation={annotation}
+            revision={review.revisionChanges.changes?.revision ?? null}
+            personId={review.me}
+            onNoted={(ids) => review.round.note(ids)}
+            onAnnotate={() => review.setDraft({ page: annotation.page, shape: 'point', x: annotation.x, y: annotation.y, w: null, h: null })}
+          />
         ) : (
           <Message
             authorKind={annotation.authorKind}
@@ -361,6 +401,7 @@ export function ThreadCard({
             mentions={annotation.mentions}
             viewerId={review.me}
             proposal={proposed}
+            attachments={<MessagePhotos documentId={review.documentId} photos={annotation.photos} testId="thread-photos" />}
           />
         )}
         {annotation.finding && (
@@ -376,7 +417,7 @@ export function ThreadCard({
             <span className="font-mono whitespace-pre-line">{annotation.basis}</span>
           </p>
         )}
-        <SitePhotoLines annotation={annotation} busy={busy} onResolve={() => void move('resolved')} />
+        <SitePhotoLines annotation={annotation} busy={busy} onDecide={(decision, photoId) => void act(() => review.decideSitePhoto(annotation.id, photoId, decision))} />
         {annotation.replies.map((reply) => (
           <ReplyEntry key={reply.id} review={review} annotation={annotation} reply={reply} />
         ))}
@@ -415,27 +456,30 @@ export function ThreadCard({
         </div>
       )}
 
-      <div className="space-y-2 border-t px-3 py-2.5">
-        {!measured && (
+      <div className="space-y-2 border-t px-3 py-2.5 empty:hidden">
+        {!measured && !isChange(annotation) && (
           <ResponsibilityRow
             documentId={review.documentId}
             assigneeUserId={annotation.assigneeUserId}
             assigneeName={annotation.assigneeUserId ? (annotation.assigneeName ?? t('review.someone')) : null}
             dueOn={annotation.dueOn}
             editable={annotation.canEdit && live}
+            closed={!live}
             canPickAssignee={canPickAssignee}
             self={self}
             onAssignee={(person) => void act(() => review.update(annotation.id, { assigneeUserId: person?.userId ?? null }))}
             onDueOn={(dueOn) => void act(() => review.update(annotation.id, { dueOn }))}
           />
         )}
-        {annotation.canEdit && (
+        {annotation.canEdit && !isChange(annotation) && (
           <Composer
             testId="thread-reply"
             placeholder={t('review.replyPlaceholder')}
             submitLabel={t('review.send')}
             mentionAgent={piloti.available}
             documentId={review.documentId}
+            photos={replyPhotos}
+            round={{ people: review.round.review?.people ?? [], namesAssignee: false }}
             pickerSide="above"
             onSubmit={sendReply}
             onEscape={() => {
@@ -445,6 +489,9 @@ export function ThreadCard({
         )}
         {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
       </div>
+      {meetingBlock && <div className="border-t px-3 pb-3">{meetingBlock}</div>}
+      {share.dialog}
+      {!isChange(annotation) && <BallActions review={review} annotation={annotation} />}
 
       <ConfirmDialog
         open={confirmDelete}

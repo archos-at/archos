@@ -21,7 +21,7 @@ import type { NumberedRegion } from './lib/regions'
 import { NEWER_INK, OLDER_INK } from './lib/tint'
 import type { ActiveRegion } from './use-active-region'
 import type { SideState } from './use-page-sources'
-import type { CompareAlignment, CompareFile, CompareMode, PageSize, PageSource } from './types'
+import { shownName, type CompareAlignment, type CompareFile, type CompareMode, type PageSize, type PageSource } from './types'
 
 export interface Side {
   file: CompareFile
@@ -83,8 +83,8 @@ export function Stage(props: StageProps): JSX.Element {
 }
 
 const tails = (sides: { older: Side; newer: Side }): { older: number; newer: number } => ({
-  older: distinguishingTailLength(sides.older.file.filename, sides.newer.file.filename),
-  newer: distinguishingTailLength(sides.newer.file.filename, sides.older.file.filename),
+  older: distinguishingTailLength(shownName(sides.older.file), shownName(sides.newer.file)),
+  newer: distinguishingTailLength(shownName(sides.newer.file), shownName(sides.older.file)),
 })
 
 const sourceHasPage = (side: Side, page: number): boolean =>
@@ -107,10 +107,10 @@ function SideBySide({ sides, page, stage, scale, regions, activeRegion, pannable
   const pane = (key: 'older' | 'newer', frame: typeof olderFrame, other: typeof olderFrame): ReactNode => {
     const side = sides[key]
     const caption = t(key === 'older' ? 'compare.captionOlder' : 'compare.captionNewer')
-    const named = t(key === 'older' ? 'compare.paneOlder' : 'compare.paneNewer', { name: side.file.filename })
+    const named = t(key === 'older' ? 'compare.paneOlder' : 'compare.paneNewer', { name: shownName(side.file) })
     return (
       <section aria-label={named} className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid={`pane-${key}`}>
-        <PaneCaption caption={caption} name={side.file.filename} tail={tails(sides)[key]} />
+        <PaneCaption caption={caption} name={shownName(side.file)} tail={tails(sides)[key]} />
         <div
           ref={frame}
           data-compare-frame=""
@@ -174,8 +174,8 @@ function SingleSheet({
   const overlay = mode === 'overlay'
   const width = stage.width * scale
   const height = stage.height * scale
-  const olderName = t('compare.paneOlder', { name: sides.older.file.filename })
-  const newerName = t('compare.paneNewer', { name: sides.newer.file.filename })
+  const olderName = t('compare.paneOlder', { name: shownName(sides.older.file) })
+  const newerName = t('compare.paneNewer', { name: shownName(sides.newer.file) })
   const olderClip: CSSProperties = { clipPath: `inset(0 ${100 - divider}% 0 0)` }
   const newerClip: CSSProperties = { clipPath: `inset(0 0 0 ${divider}%)` }
 
@@ -220,10 +220,10 @@ function SingleSheet({
         {!overlay && (
           <>
             <div className="pointer-events-none absolute inset-0" style={olderClip}>
-              <SheetTag side="left" label={t('compare.olderLabel')} name={sides.older.file.filename} tail={tails(sides).older} />
+              <SheetTag side="left" label={t('compare.olderLabel')} name={shownName(sides.older.file)} tail={tails(sides).older} />
             </div>
             <div className="pointer-events-none absolute inset-0" style={newerClip}>
-              <SheetTag side="right" label={t('compare.newerLabel')} name={sides.newer.file.filename} tail={tails(sides).newer} />
+              <SheetTag side="right" label={t('compare.newerLabel')} name={shownName(sides.newer.file)} tail={tails(sides).newer} />
             </div>
           </>
         )}

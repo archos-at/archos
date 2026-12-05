@@ -102,6 +102,18 @@ export const SURFACE_CAPABILITIES = {
     canvas: { component: `${REVIEW}/thread-card.tsx` },
     chat: { exempt: PRODUCT_NAME + ' has no tool to edit a reply: its own reply is final and a person’s is theirs to change' },
   },
+  photosOnItems: {
+    summary: 'Add, look at or remove a photo on an item or a reply',
+    operations: ['annotation-photo-upload', 'annotation-photo-get', 'annotation-photo-delete'],
+    canvas: { component: `${REVIEW}/photos/photo-button.tsx` },
+    chat: { exempt: 'A photo comes from a person’s camera or disk into the item they write; the agent marks without one' },
+  },
+  moveTheBall: {
+    summary: 'Remind whoever holds an item, or hand the items marked done back for checking',
+    operations: ['annotation-remind', 'annotation-send-done'],
+    canvas: { component: `${REVIEW}/review-panel.tsx` },
+    chat: { exempt: 'A person moves their own items in the review; the agent’s reply in the thread reaches the holder' },
+  },
   readMarks: {
     summary: 'Read the marks of a document or a project',
     tool: 'canvas__marks',
@@ -144,7 +156,7 @@ export const SURFACE_CAPABILITIES = {
   sitePhotoCheck: {
     summary: 'Say which open marks a site photo shows and whether each looks fixed, then close one or say not yet',
     operations: ['site-photo-check', 'site-photo-check-get', 'site-photo-proposal-decide'],
-    canvas: { component: 'features/documents/components/review/site-photo-proposals.tsx' },
+    canvas: { component: 'features/documents/components/review/thread-card/site-photo-lines.tsx' },
     chat: { step: 'action' },
   },
   planCheck: {

@@ -83,6 +83,7 @@ import { POST as create } from './route'
 import { PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -128,6 +129,7 @@ const ME: MarkMention = { targetId: 'user_me', display: 'Miriam Hofer' }
 const AGENT: MarkMention = { targetId: 'agent:piloti', display: PRODUCT_NAME }
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',

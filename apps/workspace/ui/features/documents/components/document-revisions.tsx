@@ -397,7 +397,11 @@ export function DocumentRevisions({
 
   const renderLinkedRow = (row: LinkedRow, index: number): JSX.Element => {
     const { entry } = row
-    const menu: ActionMenuEntry[] = [compareEntry({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename })]
+    const previous = row.key === previousKey
+    const openEntry: ActionMenuEntry[] = onOpenDocument
+      ? [{ type: 'item', id: 'open', label: t('preview.revision.open'), onSelect: () => onOpenDocument(entry.id), testId: 'revision-open' }]
+      : []
+    const menu: ActionMenuEntry[] = [compareEntry({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename }), ...(previous ? openEntry : [])]
     if (canManage && row.direct) {
       menu.push({
         type: 'item',
@@ -422,17 +426,14 @@ export function DocumentRevisions({
         last={index === rows.length - 1}
         dataset={{ kind: 'linked', id: entry.id, number: String(row.number) }}
         action={
-          row.key === previousKey ? (
-            <>
-              <RowAction
-                onClick={() => openRevisionCompare({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename })}
-                data-testid="revision-compare-previous"
-                data-attr="revision-compare-open"
-              >
-                {t('preview.revision.compare')}
-              </RowAction>
-              {openAction(entry.id)}
-            </>
+          previous ? (
+            <RowAction
+              onClick={() => openRevisionCompare({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename })}
+              data-testid="revision-compare-previous"
+              data-attr="revision-compare-open"
+            >
+              {t('preview.revision.compare')}
+            </RowAction>
           ) : (
             openAction(entry.id)
           )

@@ -111,7 +111,7 @@ export type DocumentFilters = z.infer<typeof documentFiltersSchema>
 
 export const annotationFiltersSchema = z.object({
   statuses: z.array(z.enum(ANNOTATION_STATUSES)).max(4).optional().describe('Default: open and proposed.'),
-  kinds: z.array(z.enum(ANNOTATION_KINDS)).max(3).optional(),
+  kinds: z.array(z.enum(ANNOTATION_KINDS)).max(4).optional(),
   assignedToMe: z.boolean().optional(),
   createdByMe: z.boolean().optional(),
 })

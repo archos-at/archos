@@ -2080,6 +2080,55 @@
       "when": 1795605500000,
       "tag": "0296_drawing_symbol_sorting",
       "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1795605600000,
+      "tag": "0297_drawing_review_rounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1795605700000,
+      "tag": "0298_person_inks",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1795605800000,
+      "tag": "0299_review_guest_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1795605900000,
+      "tag": "0300_review_meetings",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1795606000000,
+      "tag": "0301_revision_change_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1795606100000,
+      "tag": "0302_revision_title_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1795606200000,
+      "tag": "0303_annotation_photos",
+      "breakpoints": true
     }
   ]
 }

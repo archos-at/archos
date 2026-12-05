@@ -83,8 +83,16 @@ describe('the review in the url', () => {
       open: true,
       annotationId: 'ann-7',
       tool: 'point',
+      spot: null,
       back: null,
     })
+  })
+
+  it('reads a spot on a page, and nothing from one off the page', () => {
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&spot=2:0.2500:0.7500`)).spot).toEqual({ page: 2, x: 0.25, y: 0.75 })
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&spot=2:1.4:0.5`)).spot).toBeNull()
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&spot=0:0.5:0.5`)).spot).toBeNull()
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&spot=2:0.5:0.5`)).spot).toBeNull()
   })
 
   it('opens nothing from a mark or a tool without review, and arms no tool it does not know', () => {
