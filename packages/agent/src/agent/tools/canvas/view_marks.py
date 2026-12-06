@@ -31,7 +31,7 @@ def _elements(proposal: AnnotationProposal, index: int) -> list[str]:
 
 
 def view_payload(proposal: AnnotationProposal, index: int, *, max_body: int, max_basis: int) -> dict[str, Any] | None:
-    """A mark on a building model's elements: the view names them and the viewer frames them; None for a page."""
+    """A mark on a building model's elements: the view names them and the server frames them; None for a page."""
     elements = _elements(proposal, index)
     if not elements:
         return None

@@ -22,7 +22,7 @@ import type {
   BimPropertySets,
   BimQuantitySets,
 } from '@/lib/bim/types'
-import { BIM_MODEL_STATUSES } from '@/lib/bim/types'
+import { BIM_MODEL_STATUSES, type ElementBounds } from '@/lib/bim/types'
 import type { StoredRuleInputs } from '@/lib/bim/rule-inputs'
 
 export const bimModels = pgTable(
@@ -42,6 +42,7 @@ export const bimModels = pgTable(
     elementCount: integer('element_count').notNull().default(0),
     ruleInputs: jsonb('rule_inputs').$type<StoredRuleInputs>(),
     searchKeysIndexed: boolean('search_keys_indexed').notNull().default(false),
+    boundsRead: boolean('bounds_read').notNull().default(false),
     runId: uuid('run_id'),
     errorMessage: text('error_message'),
     extractedAt: timestamp('extracted_at', { withTimezone: true }),
@@ -83,6 +84,7 @@ export const bimElements = pgTable(
     properties: jsonb('properties').$type<BimPropertySets>().notNull().default({}),
     quantities: jsonb('quantities').$type<BimQuantitySets>().notNull().default({}),
     searchKeys: jsonb('search_keys').$type<Record<string, string[]>>(),
+    bounds: jsonb('bounds').$type<ElementBounds>(),
   },
   (table) => ({
     modelExpressIdx: uniqueIndex('bim_elements_model_express_idx').on(

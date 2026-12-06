@@ -53,6 +53,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
+  'lib/annotations/view-backfill.ts#cameraLessPage':
+    "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/storage/repository.ts#aggregateStorageUsageByOrganization': 'Quota, per organization, for the platform view: every byte.',
 
   'lib/documents/placement-repository.ts#listPlacementRows':
@@ -86,6 +88,14 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/bim/model-bounds.ts#boundsRead|bimModels':
+    "Whether a model's element boxes are stored, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag, no fact.",
+  'lib/bim/model-bounds.ts#elementBoxes|bimElements':
+    'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
+  'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
+    'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
+  'lib/annotations/view-backfill.ts#cameraLessPage|bimModels':
+    'Sweep: the model of each stored view without a camera, so the backfill frames it. Ids to a job, nothing to a person.',
   'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
     'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
@@ -218,7 +228,7 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:reloaded'],
     why: "The model of the carry's target, which `requireWritableDocument` or the carry's own read authorized a moment ago.",
   },
-  'lib/annotations/view-place.ts#requireMarkPlaces': {
+  'lib/annotations/view-place.ts#placeMarkViews': {
     makes: ['internal:reloaded'],
     why: 'Whether a document this request already read for the writer is a building model, and which of its elements a new mark names.',
   },

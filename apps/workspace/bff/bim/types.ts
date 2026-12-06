@@ -9,6 +9,9 @@ export type BimQuantitySets = Record<string, Record<string, number>>
 
 export type BimContainerKind = 'storey' | 'space' | 'building' | 'site' | 'project'
 
+/** min x, y, z then max x, y, z, IFC world metres: what `bim_elements.bounds` holds. */
+export type ElementBounds = [number, number, number, number, number, number]
+
 export interface BimElement {
   globalId: string
   expressId: number

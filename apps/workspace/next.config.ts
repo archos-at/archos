@@ -40,7 +40,7 @@ export const nextConfig: NextConfig = {
     minimumCacheTTL: 300,
   },
 
-  serverExternalPackages: ['exceljs', 'ws', '@hatchet-dev/typescript-sdk', 'pdfjs-dist'],
+  serverExternalPackages: ['exceljs', 'ws', '@hatchet-dev/typescript-sdk', 'pdfjs-dist', '@ifc-lite/geometry', '@ifc-lite/wasm'],
 
   experimental: {
     instantInsights: { validationLevel: 'manual-warning' },

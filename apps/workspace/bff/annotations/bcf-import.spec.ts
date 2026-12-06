@@ -7,6 +7,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import type { AnnotationRecord } from './repository'
 import { EMPTY_COMPONENTS, type ParsedViewpoint } from './viewpoint-wire'
+import { frameBox } from './view-frame'
 
 const db = vi.hoisted(() => ({
   closings: [] as unknown[],
@@ -27,12 +28,14 @@ const mocks = vi.hoisted(() => ({
   traceSet: vi.fn(),
   announce: vi.fn(),
   readableDocument: vi.fn(),
+  selectionBox: vi.fn(),
 }))
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/bcf/read', () => ({ readBcf: mocks.readBcf }))
 vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: mocks.model }))
+vi.mock('@/lib/bim/model-bounds', () => ({ selectionBox: mocks.selectionBox }))
 vi.mock('@/lib/documents/document-reader', () => ({ internalRead: () => ({}) }))
 vi.mock('@/lib/documents/may-open', () => ({ mayWriteDocument: vi.fn(async () => new Set()) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
@@ -150,6 +153,30 @@ describe('importing a BCF file onto a model', () => {
     expect(result.counts.created).toBe(1)
     expect(db.closings).toEqual([expect.objectContaining({ status: 'resolved', closedBy: 'user-anna' })])
     expect(mocks.traceSet).not.toHaveBeenCalled()
+  })
+
+  it('stores a viewpoint that came without a camera with the camera that frames the elements it selects', async () => {
+    const box = { min: { x: -4, y: 2.7, z: 0 }, max: { x: 4, y: 3, z: 3 } }
+    mocks.selectionBox.mockResolvedValue(box)
+    const selection = ['1kTvXnbbzCWw8lcMd1dR4o']
+    const withoutCamera = { ...viewNumbered(1), view: { ...camera, camera: null, components: { ...EMPTY_COMPONENTS, selection } } }
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ viewpoints: [withoutCamera] })]))
+
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+
+    expect(result.counts.created).toBe(1)
+    expect(db.views).toEqual([expect.objectContaining({ camera: frameBox(box), selectionIds: selection })])
+  })
+
+  it('takes a viewpoint without a camera as no view when the model has no shape to frame it on', async () => {
+    mocks.selectionBox.mockResolvedValue(null)
+    const withoutCamera = { ...viewNumbered(1), view: { ...camera, camera: null, components: { ...EMPTY_COMPONENTS, selection: ['1kTvXnbbzCWw8lcMd1dR4o'] } } }
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ viewpoints: [withoutCamera] })]))
+
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+
+    expect(result.topics[0]).toMatchObject({ outcome: 'skipped', reason: 'no_view' })
+    expect(db.views).toEqual([])
   })
 
   it('keeps the newest views of a topic, the last in the file the newest, and says how many it left out', async () => {

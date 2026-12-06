@@ -86,7 +86,7 @@ import { requireShareable } from '@/lib/drawing-reviews/service'
 import { attachOwnDraftPhotos, discardPhotoObjects, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
 import { discardObject } from '@/lib/storage/discard'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
-import { insertMarkViews, requireMarkPlaces } from './view-place'
+import { insertMarkViews, placeMarkViews } from './view-place'
 import { snapshotObjectsOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
@@ -123,7 +123,7 @@ export async function createAnnotation(
   if (parsed.sharedWith?.length) await requireShareable(session, doc, parsed.sharedWith)
   const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, parsed.photoIds)
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { agent: false, sharedWith: parsed.sharedWith })
-  await requireMarkPlaces(session, doc, [parsed.viewpoint])
+  const [view] = await placeMarkViews(session, doc, [parsed.viewpoint])
   const reading = await keptReadingFor(session, doc, parsed)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
   const values = {
@@ -135,7 +135,7 @@ export async function createAnnotation(
     marks: [{ ...toMark({ ...parsed, mentions, reading }), ...(parsed.viewpoint ? { anchor: 'view' as const } : {}) }],
   }
   const afterInsert = async (tx: DbTransaction, [created]: DocumentAnnotationRow[]) => {
-    await insertMarkViews(tx, [created], [parsed.viewpoint], {
+    await insertMarkViews(tx, [created], [view], {
       organizationId: session.organizationId,
       documentId: doc.id,
       versionId: doc.publishedVersionId ?? null,
@@ -171,7 +171,7 @@ export async function createAnnotationBatch(
 ): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
   const parsed = createAnnotationBatchRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
-  await requireMarkPlaces(session, doc, parsed.annotations.map(() => undefined))
+  await placeMarkViews(session, doc, parsed.annotations.map(() => undefined))
   const held = await holdBackSetAside(
     session,
     doc,
@@ -228,8 +228,7 @@ async function insertAgentMarks(
   const held = await holdBackSetAside(session, doc, proposals.map((proposal) => annotationProposalSchema.parse(proposal)))
   const parsed = held.kept
   if (parsed.length === 0) return { annotations: [], notRaised: held.notRaised }
-  const views = parsed.map((mark) => mark.viewpoint)
-  await requireMarkPlaces(session, doc, views)
+  const views = await placeMarkViews(session, doc, parsed.map((mark) => mark.viewpoint))
   const readings = await Promise.all(parsed.map((mark) => keptReadingFor(session, doc, mark)))
   const versionId = doc.publishedVersionId ?? null
   const rows = await insertDocumentAnnotations(

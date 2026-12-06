@@ -1,6 +1,7 @@
 import { renderPoint, type Vec3 } from './viewpoint'
 import type { ViewerPin } from './viewpoint-bridge'
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame'
+import { unionBox } from '@/lib/annotations/view-frame'
 
 /** World point (render frame) to canvas CSS pixels, or null when behind the camera. */
 export type PinProjector = (point: Vec3) => { x: number; y: number } | null
@@ -8,22 +9,6 @@ export type PinProjector = (point: Vec3) => { x: number; y: number } | null
 interface Box {
   min: Vec3
   max: Vec3
-}
-
-export function unionBox(boxes: readonly (Box | null)[]): Box | null {
-  const present = boxes.filter((box): box is Box => box !== null)
-  if (present.length === 0) return null
-  const min = { x: Infinity, y: Infinity, z: Infinity }
-  const max = { x: -Infinity, y: -Infinity, z: -Infinity }
-  for (const box of present) {
-    min.x = Math.min(min.x, box.min.x)
-    min.y = Math.min(min.y, box.min.y)
-    min.z = Math.min(min.z, box.min.z)
-    max.x = Math.max(max.x, box.max.x)
-    max.y = Math.max(max.y, box.max.y)
-    max.z = Math.max(max.z, box.max.z)
-  }
-  return { min, max }
 }
 
 /** The centre of the union of these boxes, or null for none: where a pin stands on a set of elements. */

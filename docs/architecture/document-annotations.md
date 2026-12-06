@@ -1863,9 +1863,10 @@ every list, count and export that reads marks by page and box reads a model
 mark without a branch. Its place is a row in `annotation_viewpoints`, shaped as
 a BCF viewpoint and never changed once written. The row holds:
 
-- a perspective or orthographic camera, or none (migration 0305): a view
-  without a camera selects at least one element, and whoever opens it frames
-  those elements;
+- a perspective or orthographic camera. A caller may leave the camera out
+  when the view selects at least one element (migration 0305), and the server
+  then stores the camera that frames those elements (below). A view stored
+  without one before that change gets it from the backfill;
 - up to 6 clipping planes;
 - up to 500 selected GlobalIds;
 - default visibility with up to 2000 exceptions;
@@ -1886,9 +1887,20 @@ document must be a building model (422 `not-a-model`), and the mark must be a
 point on page 1 that is not a finding (`checkViewpointAnchor`). A model takes
 no mark on a page, which no viewer could place (422 `model-needs-view`). A view
 without a camera is framed on its selection, so every GlobalId it names must be
-in the ready model (422 `unknown-elements`, `model-not-ready`). All of this is
-`requireMarkPlaces` (`view-place.ts`), and the viewpoint is inserted in the
-mark's own transaction. The picture follows with
+in the ready model (422 `unknown-elements`, `model-not-ready`). The server
+gives it the camera at create time: `frameBox` (`view-frame.ts`) looks from the
+south-west and above, in perspective with the viewer's 45° field, at the
+standoff that keeps every corner of the selection's box on screen with the
+viewer's Frame Selection slack (1.2). The box is the union of the elements'
+boxes in `bim_elements.bounds` (migration 0307), which the model's reading
+takes from the same geometry kernel the viewer draws with
+(`bim/element-bounds.ts`). A model read before those boxes were stored
+(`bim_models.bounds_read` false) gets them from its stored source the first
+time a view on it is framed (`bim/model-bounds.ts`). When none of the
+selected elements has a shape, the view frames the whole model, and a model
+with no shape at all refuses the view (422 `nothing-to-frame`). All of this is
+`placeMarkViews` (`view-place.ts`), and the viewpoint is inserted, with its
+camera, in the mark's own transaction. The picture follows with
 `PUT …/annotations/{annotationId}/viewpoint/snapshot`. Only whoever set the
 view or the mark may add it, and only once: a second is 409. The server checks
 the file type, the dimensions and the size itself (`admitSnapshot`). Reading a
@@ -1904,10 +1916,20 @@ found in the model and leaves the camera out. The outside agent calls
 `annotation-create` with that `viewpoint`. The agent in the product calls
 `canvas__mark` with `elements`, which sends the same `viewpoint` to the internal
 route, and `proposeAnnotations` and `setAnnotationsForAsker` run the same
-`requireMarkPlaces` and `insertMarkViews` as the person's create. There is no
-second path for the agent. Such a view has no picture until someone sets a new
-view; the viewer frames the elements with `frameBounds` when it restores the
-view (`use-viewpoint-bridge.ts`), and the pin stands on their centre.
+`placeMarkViews` and `insertMarkViews` as the person's create. There is no
+second path for the agent. Such a view is stored with the camera the server
+framed and has no picture until someone sets a new view; the pin stands on the
+elements' centre. A view that still has no camera (stored before the server
+framed views, and not yet backfilled) opens in the viewer at the same camera:
+`restoreViewpoint` (`ui/features/bim/lib/viewpoint.ts`) runs the same
+`frameBox` on the same elements' boxes, so server and viewer cannot disagree.
+
+**The backfill.** `bun run frame:camera-less-views` (from `apps/workspace`,
+after `bun run build:jobs`; `workers/frame-camera-less-views.js`, run once
+after the release that frames views on the server) gives every stored view
+without a camera the camera `placeMarkViews` would give it
+(`view-backfill.ts`). It is idempotent: a second run finds only views on a
+model without shapes, and prints the counts.
 
 **Carrying one.** A view mark carried to a new Fassung, in place or to a
 replacing document, gets a new view (`origin` `carried`, `carried_from_id`)
@@ -1937,9 +1959,10 @@ libxml2's schema check, built to WebAssembly (`xmllint-wasm`, in
 `bff/bcf/write.spec.ts`), so it runs the same everywhere and needs nothing
 installed. 2.1 allows a field of view only
 from 45 to 60 degrees, so a wider camera goes out clamped to fit, and 2.1 has
-no aspect ratio, so a reader takes 16:9. 2.1 allows a viewpoint without a
-camera, and one is written so; 3.0 requires a camera, so a view without one
-stays out of a 3.0 file and its topic goes without it. The download is audited as
+no aspect ratio, so a reader takes 16:9. Every view carries its
+camera in both versions: a view not yet backfilled is framed for the file the
+same way, and only a view on a model without shapes, which has no camera to
+give, stays out of the file. The download is audited as
 `document.annotations.bcf_exported`.
 
 **BCF in.** `POST` on the same route takes a `.bcfzip` or `.bcf` of 2.0, 2.1 or
@@ -1978,8 +2001,9 @@ then one of four things happens:
   unreadable due date). Its opening message shows them as „Name (BCF)“ with a
   line „In the BCF file: …“; an export writes them back as the topic's author
   and date, and a carry takes them along.
-- A viewpoint without a camera that selects elements is a view framed on them;
-  one that selects none, or none the model has, is no view.
+- A viewpoint without a camera that selects elements is a view framed on them,
+  stored with the camera the server frames; one that selects none, or none the
+  model has, is no view.
 - A topic without a view is skipped as `no_view`.
 - A Guid twice in the file is skipped as `duplicate_in_file`.
 
