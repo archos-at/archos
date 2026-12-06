@@ -210,8 +210,12 @@ grid (a narrow downstand between two sample points can be missed — refine
 parts aggregated into them (a landing `IfcSlab`, a stringer `IfcMember`), and any
 body the ray starts inside (a floor build-up under the room is underfoot, not
 overhead), because neither a piano nor a spiral stair is a Raumhöhe. The
-underfoot test reads the ray's own crossings: a body whose first face the ray
-leaves through (`dot_product > 0`) holds the ray's start. `tree.select(origin)`
+underfoot test reads the crossings of two rays from the sample point, one up and
+one down: a body that both rays leave through their first face
+(`dot_product > 0`) holds the point; a face the ray down meets at the point
+itself is the one the point lies on and is passed over. The ray up alone cannot tell such a body
+from an open surface overhead that faces up, a suspended ceiling stored as
+`IfcShellBasedSurfaceModel`, which the ray down never meets. `tree.select(origin)`
 cannot decide this, since it reports no ArchiCAD `IfcFacetedBrep` as holding a
 point, and so read floor tiles laid on the room floor as a 0.010 m ceiling. Each
 ray keeps its nearest hit, since `select_ray` promises no order.

@@ -370,19 +370,18 @@ def clear_height(model: SpatialModel, space_global_id: str, samples: int = 5) ->
 def _nearest_clear_height_hit(
     model: SpatialModel, space_global_id: str, origin: tuple[float, float, float], base_z: float, length: float
 ) -> tuple[float, str] | None:
-    crossings: dict[str, list[tuple[float, bool]]] = {}
-    for hit in model.tree.select_ray(origin, (0.0, 0.0, 1.0), length=length):
-        element = model.file.by_id(hit.instance.id())
-        if element.is_a() in AIR_TYPES or element.GlobalId == space_global_id:
-            continue
-        if _lets_a_clear_height_ray_through(element):
-            continue
-        crossings.setdefault(element.GlobalId, []).append((float(hit.distance), float(hit.dot_product) > 0.0))
+    above = _first_crossings(model, space_global_id, origin, (0.0, 0.0, 1.0), length)
+    left_upwards = {global_id for global_id, (_, leaves) in above.items() if leaves}
+    below = (
+        _first_crossings(model, space_global_id, origin, (0.0, 0.0, -1.0), length, beyond=COINCIDENT_FACES)
+        if left_upwards
+        else {}
+    )
+    underfoot = {global_id for global_id in left_upwards if below.get(global_id, (0.0, False))[1]}
 
     nearest: tuple[float, str] | None = None
-    for global_id, faces in crossings.items():
-        first = min(distance for distance, _ in faces)
-        if _starts_inside(faces, first):
+    for global_id, (first, _) in above.items():
+        if global_id in underfoot:
             continue
         run = first + (origin[2] - base_z)
         if run > 0.01 and (nearest is None or run < nearest[0]):
@@ -390,8 +389,29 @@ def _nearest_clear_height_hit(
     return nearest
 
 
-def _starts_inside(faces: list[tuple[float, bool]], first: float) -> bool:
-    return any(leaves for distance, leaves in faces if distance - first <= COINCIDENT_FACES)
+def _first_crossings(
+    model: SpatialModel,
+    space_global_id: str,
+    origin: tuple[float, float, float],
+    direction: tuple[float, float, float],
+    length: float,
+    beyond: float = -1.0,
+) -> dict[str, tuple[float, bool]]:
+    crossings: dict[str, list[tuple[float, bool]]] = {}
+    for hit in model.tree.select_ray(origin, direction, length=length):
+        element = model.file.by_id(hit.instance.id())
+        if element.is_a() in AIR_TYPES or element.GlobalId == space_global_id:
+            continue
+        if _lets_a_clear_height_ray_through(element) or float(hit.distance) <= beyond:
+            continue
+        crossings.setdefault(element.GlobalId, []).append((float(hit.distance), float(hit.dot_product) > 0.0))
+
+    first: dict[str, tuple[float, bool]] = {}
+    for global_id, faces in crossings.items():
+        nearest = min(distance for distance, _ in faces)
+        leaves_first = any(leaves for distance, leaves in faces if distance - nearest <= COINCIDENT_FACES)
+        first[global_id] = (nearest, leaves_first)
+    return first
 
 
 def _lets_a_clear_height_ray_through(element: Any) -> bool:

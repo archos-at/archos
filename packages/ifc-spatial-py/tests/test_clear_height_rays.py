@@ -118,6 +118,31 @@ class _Model:
         brep = f.create_entity("IfcFacetedBrep", Outer=f.create_entity("IfcClosedShell", CfsFaces=faces))
         return self._element(cls, name, "Brep", brep)
 
+    def open_sheet(self, cls: str, name: str, sheet: tuple[float, float, float, float, float], *, faces_up: bool):
+        x0, y0, x1, y1, z = sheet
+        f = self.f
+        loop = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+        face = f.create_entity(
+            "IfcFace",
+            Bounds=[
+                f.create_entity(
+                    "IfcFaceOuterBound",
+                    Bound=f.create_entity(
+                        "IfcPolyLoop",
+                        Polygon=[
+                            f.create_entity("IfcCartesianPoint", Coordinates=point)
+                            for point in (loop if faces_up else loop[::-1])
+                        ],
+                    ),
+                    Orientation=True,
+                )
+            ],
+        )
+        surface = f.create_entity(
+            "IfcShellBasedSurfaceModel", SbsmBoundary=[f.create_entity("IfcOpenShell", CfsFaces=[face])]
+        )
+        return self._element(cls, name, "SurfaceModel", surface)
+
     def _element(self, cls: str, name: str, representation_type: str, item):
         f = self.f
         shape = f.create_entity(
@@ -242,6 +267,18 @@ def test_a_brep_floor_finish_underfoot_leaves_a_brep_beam_overhead_counted(tmp_p
         m.brep_box("IfcBeam", "Unterzug", (0.5, 0.5, 2.1, 3.5, 3.5, 2.2))
 
     assert _clear_height(tmp_path, tiles_and_beam) == pytest.approx(2.1, abs=0.01)
+
+
+@pytest.mark.parametrize("faces_up", [True, False])
+def test_an_open_surface_overhead_is_a_ceiling_whichever_way_it_faces(tmp_path: Path, faces_up: bool) -> None:
+    def suspended_ceiling(m: _Model) -> None:
+        m.open_sheet("IfcCovering", "Abhangdecke", (0.0, 0.0, ROOM[0], ROOM[1], 2.0), faces_up=faces_up)
+
+    model, space = _room(tmp_path, suspended_ceiling)
+    answer = op.clear_height(model, space)
+
+    assert answer.value == pytest.approx(2.0, abs=0.01)
+    assert "Abhangdecke" in answer.caveat
 
 
 def test_a_composite_floor_the_ray_starts_inside_is_underfoot_through_every_layer(tmp_path: Path) -> None:
