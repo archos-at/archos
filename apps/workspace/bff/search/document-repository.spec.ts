@@ -1,11 +1,10 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import type { SQL } from 'drizzle-orm'
 
-vi.mock('server-only', () => ({}))
 
 import { contentKey, documentSearchWhere, type DocumentQuery } from './document-repository'
 import type { SearchReach } from './reach'

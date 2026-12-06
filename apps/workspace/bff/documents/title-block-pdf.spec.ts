@@ -27,7 +27,7 @@ describe('readUploadedTitleBlock', () => {
       { text: '06.11.2026', x: 0.77, y: 0.93 },
       { text: 'Index D', x: 0.1, y: 0.1 },
     ])
-    await expect(readUploadedTitleBlock(file, { box: BOX })).resolves.toEqual({ code: 'B', issuedOn: '2026-11-06' })
+    await expect(readUploadedTitleBlock(file, { box: BOX, timeoutMs: 30_000 })).resolves.toEqual({ code: 'B', issuedOn: '2026-11-06' })
   })
 
   it('reads nothing from a file that is no PDF', async () => {

@@ -61,9 +61,11 @@ UI_FULL = (
     UI + "package.json",
     UI + "bun.lock",
     UI + "tsconfig*.json",
-    UI + "vitest.config.*",
+    UI + "bunfig.toml",
     UI + "next.config.ts",
-    UI + "config/vitest/**",
+    UI + "config/test-runner/**",
+    UI + "scripts/related-specs.mjs",
+    UI + "scripts/blast-radius.mjs",
     UI + "tests/mocks/**",
     UI + "ui/adapters/api/documents-schemas.ts",
     UI + "ui/features/documents/types.ts",
@@ -87,7 +89,7 @@ UI_INPUTS = (
 )
 
 _SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils")
-_VITEST_INCLUDE = (
+_SPEC_INCLUDE = (
     *(f"{root}/**/*.{kind}.{ext}" for root in _SOURCE_DIRS for kind in ("spec", "test") for ext in ("ts", "tsx")),
     "*.spec.ts",
     "*.spec.tsx",
@@ -103,7 +105,7 @@ _VITEST_INCLUDE = (
     "scripts/**/*.spec.mjs",
     "eslint-rules/**/*.spec.mjs",
 )
-UI_SPECS = _VITEST_INCLUDE + tuple(glob.replace("/**/", "/") for glob in _VITEST_INCLUDE)
+UI_SPECS = _SPEC_INCLUDE + tuple(glob.replace("/**/", "/") for glob in _SPEC_INCLUDE)
 
 # declares them in a `// @disk-inputs:` line (globs relative to apps/workspace),
 READS_DISK = re.compile(
