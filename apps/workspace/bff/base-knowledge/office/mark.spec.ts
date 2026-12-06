@@ -3,7 +3,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-url', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 
 import { markCopyPoints } from './mark'

@@ -8,7 +8,6 @@ import type { BinEntryRun } from '@/lib/db/schema/bin-entry-runs'
 const access = { levelOf: () => 'write', mayRestore: vi.fn(), restoreBlocked: 'no_write', mayPurge: vi.fn() }
 const policy = { access: vi.fn(async () => access), assertMayPurge: vi.fn() }
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({
   insertBinEntryRun: vi.fn(),
   findBinEntryRun: vi.fn(),

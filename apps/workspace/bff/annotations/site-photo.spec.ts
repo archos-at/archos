@@ -7,7 +7,6 @@ import { BadRequestError, UnprocessableError } from '@/lib/api/errors'
 import type { Document } from '@/lib/db/schema/documents'
 import type { ProjectAnnotationRecord } from './project-repository'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn() }))

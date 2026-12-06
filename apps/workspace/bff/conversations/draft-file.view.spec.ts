@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 const requireResourceAccess = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess }))
 const fetchDraftFromBackend = vi.hoisted(() => vi.fn())

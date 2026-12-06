@@ -7,7 +7,6 @@ import { ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { Document } from '@/lib/db/schema/documents'
 import type { AnnotationView } from './types'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./service', () => ({ listAnnotations: vi.fn() }))
